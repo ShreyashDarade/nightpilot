@@ -268,14 +268,17 @@ def _model_rank(ranked: list[tuple[float, HuntSuggestion, dict[str, str]]], gate
     except ProviderError as e:  # the gateway message lists provider:category pairs only, never provider text or key material
         usage.extend([*e.failed_usage, ModelUsage(provider="deterministic", model=DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason=str(e)[:200])])
         return ranked
-    usage.extend([*res.failed_usage, res.usage])  # the call happened and may have cost money, whatever the answer looks like
+    usage.extend(res.failed_usage)
     try:
         order = extract_json(res.response.text)
         order = order.get("order") if isinstance(order, dict) else None
         if not isinstance(order, list) or sorted(order) != list(range(len(idx))):
             raise OutputInvalid("order must be a permutation of the item indices")
     except (OutputInvalid, TypeError):
+        # the call happened and may have cost money, but its answer was discarded: metered, and marked as not used
+        usage.append(res.usage.model_copy(update={"degraded": True, "reason": "ranking_answer_unusable"}))
         return ranked
+    usage.append(res.usage)
     slots = [ranked[i] for i in idx]
     reordered = [slots[o] for o in order]
     out = list(ranked)

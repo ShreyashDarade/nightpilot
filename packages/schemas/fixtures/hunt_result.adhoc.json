@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "hex_01M61KJ42DW2E9N14XBZV38A3Y",
+    "id": "hex_01M61M4Z31GPVEW05Q7D9R7TWQ",
     "tenant_id": "tnt_acme",
     "hunt_id": null,
     "hunt_version": null,
@@ -22,7 +22,7 @@
     },
     "query_fingerprint": "5e2534f19872c71b1e3f8a721a03df26e1cf37243480629f0fd3b8256a7700c9",
     "executed_by": "usr_l1_acme",
-    "executed_at": "2026-10-28T15:55:17.453855Z",
+    "executed_at": "2026-10-28T16:05:34.945239Z",
     "total": 7,
     "truncated": false,
     "duration_ms": 1,
@@ -530,7 +530,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61KJ42A0GV60FWSAEN45YWH",
+    "request_id": "req_01M61M4Z2W0EG0DTCJFFT97GMG",
     "next_cursor": null
   }
 }

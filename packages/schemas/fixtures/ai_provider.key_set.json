@@ -8,7 +8,7 @@
     "key_configured": true,
     "key_last4": "0000",
     "key_set_by": "usr_admin_northstar",
-    "key_set_at": "2026-10-28T15:55:19.526877Z",
+    "key_set_at": "2026-10-28T16:05:37.055007Z",
     "status": "untested",
     "last_tested_at": null,
     "last_test_latency_ms": null,
@@ -19,7 +19,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61KJ63257DA59H11TSHC9CC",
+    "request_id": "req_01M61M514SN9TZG90YWN928TMZ",
     "next_cursor": null
   }
 }

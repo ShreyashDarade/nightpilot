@@ -140,7 +140,7 @@ def check_provider(provider: str, sdk: Any) -> list[str]:
         fail("investigation verdict differs from the scripted answer")
     if not out.usage or {u.provider for u in out.usage} != {provider}:
         fail(f"usage providers {sorted({u.provider for u in out.usage})}")
-    if any(u.latency_ms < 0 or u.input_tokens <= 0 or u.output_tokens <= 0 for u in out.usage):
+    if any(u.latency_ms < 0 or not u.input_tokens or not u.output_tokens for u in out.usage):
         fail("usage tokens/latency not recorded")
     priced = spec.model(c.gateway.selection.model) is not None and spec.model(c.gateway.selection.model).price is not None  # type: ignore[union-attr]
     if any((u.cost_usd is not None) != priced for u in out.usage):
@@ -202,12 +202,12 @@ def check_provider(provider: str, sdk: Any) -> list[str]:
 
     c = _build(provider, "report_narration", sdk, answer=answer, script=["no_usage"])
     rep = narrate_report_detailed("soc_metrics", dict(FACTS), [], gateway=c.gateway, policy=c.gateway.run_policy)
-    if rep.provider != provider or len(rep.usage) != 1 or rep.usage[0].cost_usd is not None or rep.usage[0].reason != "usage_not_reported" or cost_summary(rep.usage).complete:
+    if rep.provider != provider or len(rep.usage) != 1 or rep.usage[0].cost_usd is not None or rep.usage[0].reason != "usage_not_reported" or cost_summary(rep.usage).complete or (rep.usage[0].input_tokens, rep.usage[0].output_tokens) != (None, None):
         fail(f"a response without usage must be recorded as unknown cost: {[(u.provider, u.cost_usd, u.reason) for u in rep.usage]}")
     c = _build(provider, "report_narration", sdk, answer=answer, script=["timeout"])
     rep = narrate_report_detailed("soc_metrics", dict(FACTS), [], gateway=c.gateway, policy=c.gateway.run_policy)
     hosted = [u for u in rep.usage if u.provider == provider]
-    if len(hosted) != 1 or hosted[0].cost_usd is not None or cost_summary(rep.usage).complete or cost_summary(rep.usage).label != "unmetered":
+    if len(hosted) != 1 or hosted[0].cost_usd is not None or hosted[0].input_tokens is not None or cost_summary(rep.usage).complete or cost_summary(rep.usage).label != "unmetered":
         fail(f"a timed-out hosted call must be an unmetered row, not a free fallback: {[(u.provider, u.cost_usd) for u in rep.usage]}")
 
     # ---- hostile model output is handled identically (verifier + grounding), whichever provider produced it

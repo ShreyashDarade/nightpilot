@@ -261,11 +261,19 @@ in [evals/reports](evals/reports).
 | M3 | Web console on the real API | Done: every screen and the Phase 2 pages pass browser tests against the live API |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
-| 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified on OpenAI and Moonshot; every read p95 under 71 ms; kickoff p95 about 220 ms on Postgres |
+| 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
 
-Known limits today: reports export as print-ready HTML (no server-side PDF); the report scheduler runs in a single API
-process; the live hosted-model path has an opt-in smoke test that hasn't been run in CI.
+**Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
+121 ms on SQLite and about 220 ms on Postgres (SLO 300 ms). Investigations run on a bounded, per-tenant fair run
+queue (`TP_MAX_CONCURRENT_RUNS`, default 8), so the request path only enqueues. SOC metrics read 15-minute rollups
+maintained on the write path: at 100k alerts a 92-day window takes 113 ms against 3.1 s for a full recount, and the
+results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
+time (a database lease).
+
+Known limits today: reports export as print-ready HTML (no server-side PDF); paging is in-app only (no webhook or
+email yet); there is no external audit sink; the opt-in live tests don't run in CI; Anthropic and Mistral haven't been
+exercised live.
 
 Deferred: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, Sigma import/export, MSSP customer portal.
 

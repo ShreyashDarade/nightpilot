@@ -112,7 +112,7 @@ def _narrate(tenant_id: str, rtype: str, facts: dict[str, Any], evidence: list[E
 
             r = narrate_report_detailed(rtype, dict(facts), list(evidence), gateway=gw, policy=gw.run_policy)
             if r.degraded or r.provider == "deterministic":  # record what ACTUALLY wrote the summary, not what was requested
-                why = "; ".join(r.notes)[:120] if r.notes else "model output not used"
+                why = "; ".join(r.notes)[:256] if r.notes else "model output not used"
                 sel = {**sel, "requested_provider": sel.get("provider"), "provider": "deterministic", "model": "deterministic",
                        "hosted": False, "requested_hosted": bool(sel.get("hosted")), "reason": why or "degraded"}
             return r.markdown, r.report, list(r.usage or []), sel

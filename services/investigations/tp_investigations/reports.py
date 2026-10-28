@@ -413,7 +413,9 @@ def narrate_report_detailed(
     md, report, stats = verify_narrative(res.response.text, facts, evidence)
     if not report.passed or stats.sentences == 0:
         base.degraded = True
-        base.usage = [*res.failed_usage, res.usage]
+        # The call succeeded and was billed, but its text was discarded: the row says so, so nothing downstream can read it as
+        # "the hosted model wrote this summary".
+        base.usage = [*res.failed_usage, res.usage.model_copy(update={"degraded": True, "reason": "draft_failed_verification"})]
         base.notes.append("model draft failed verification; deterministic narrative used")
         return base
     return NarrationResult(md, report, res.provider, degraded=res.degraded, dropped_sentences=stats.dropped, labelled_sentences=stats.labelled, usage=[*res.failed_usage, res.usage])

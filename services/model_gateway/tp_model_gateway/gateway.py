@@ -215,12 +215,12 @@ class ModelGateway:
             return None
         if e.billed is not None:  # the provider answered (and billed) but the answer was unusable: tokens as reported, cost if priced
             b = e.billed
-            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), input_tokens=int(b.get("input_tokens", 0)),
-                              output_tokens=int(b.get("output_tokens", 0)), cost_usd=b.get("cost_usd"), latency_ms=elapsed_ms,
+            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), input_tokens=b.get("input_tokens"),
+                              output_tokens=b.get("output_tokens"), cost_usd=b.get("cost_usd"), latency_ms=elapsed_ms,
                               degraded=True, reason=f"{provider.name}:{e.kind}")
         if e.kind == "timeout":  # the provider may have generated (and billed) the answer we stopped waiting for: unknown, not free
-            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), cost_usd=None, latency_ms=elapsed_ms,
-                              degraded=True, reason=f"{provider.name}:timeout")
+            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), input_tokens=None, output_tokens=None,
+                              cost_usd=None, latency_ms=elapsed_ms, degraded=True, reason=f"{provider.name}:timeout")
         return None
 
     def require_ai(self, policy: str) -> None:

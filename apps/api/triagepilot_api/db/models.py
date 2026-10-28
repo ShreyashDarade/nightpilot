@@ -622,12 +622,12 @@ class AIUsageRow(Base):
     purpose: Mapped[str] = mapped_column(String(24))
     provider: Mapped[str] = mapped_column(String(24))
     model: Mapped[str] = mapped_column(String(100))
-    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NULL = the provider did not report usage (unknown, not 0)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     degraded: Mapped[bool] = mapped_column(Boolean, default=False)
-    reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(256), nullable=True)  # combined gateway reasons: "openai:timeout, deterministic:bad_request"
     settings_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ref: Mapped[str | None] = mapped_column(String(64), nullable=True)  # run id / report id
 

@@ -19,7 +19,7 @@ class ProviderError(Exception):
         self.retryable = retryable
         self.retry_after_s = retry_after_s
         # What a FAILED call may have cost, when the provider got far enough to bill it (an unusable 200, a refusal, a truncation):
-        # {"input_tokens": int, "output_tokens": int, "cost_usd": float | None}. None = the call was never billed (401, 429, connect).
+        # {"input_tokens": int | None, "output_tokens": int | None, "cost_usd": float | None} (None = not reported). The attribute itself is None = the call was never billed (401, 429, connect).
         self.billed = billed
         self.failed_usage: list[Any] = []  # ModelUsage rows for failed hosted attempts that may have cost money, set by the gateway
 
@@ -52,8 +52,8 @@ class LLMResponse:
     text: str
     provider: str
     model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
+    input_tokens: int | None = 0  # None = the provider reported no usage (unknown, not zero): see usage_reported
+    output_tokens: int | None = 0
     latency_ms: int = 0
     cost_usd: float | None = 0.0  # None = the price or the provider's usage report is missing (never guessed): reported as unmetered
     usage_reported: bool = True  # False: the provider's 200 carried no usable token counts, so tokens are unknown (0 here) and cost is None

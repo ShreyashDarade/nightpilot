@@ -1,7 +1,7 @@
 """Model gateway: providers, routing policy, redaction, metering."""
 
 from .byok import build_run_gateway, resolve_selection
-from .costs import CostSummary, cost_summary
+from .costs import CostSummary, cost_summary, token_totals
 from .deterministic import DETERMINISTIC_MODEL, DeterministicProvider
 from .egress import EgressDenied, EgressPolicy, allowed_hosts_from_env, policy_from_env
 from .gateway import (
@@ -34,6 +34,7 @@ test_connection.__test__ = False  # type: ignore[attr-defined]  # not a pytest t
 __all__ = [
     "CostSummary",
     "cost_summary",
+    "token_totals",
     "OPTIONAL_REGION_HOSTS",
     "PROVIDERS",
     "RECOMMENDED_MAX_OUTPUT_TOKENS",

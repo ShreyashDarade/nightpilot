@@ -1,29 +1,29 @@
 report,Incident report: 2026-10-21 to 2026-10-28 (UTC)
 type,incident
-content_sha256,52b0d9c5d87800d262359bf61a9d44d509cf1f3f2406143bd4dd8bce590cedd2
+content_sha256,cb387e147ae61b453a4d1f1b0b38355c6ad0cc44881666581965dba2ae30b8b1
 window,2026-10-21T12:00:00+00:00 .. 2026-10-28T12:00:00+00:00,UTC
 
 # Case overview
 metric,value
-case_id,case_01M61KJ1RM9E2Y7X9R15A8PCGN
+case_id,case_01M61M4X1B7BAHAJZS6K5MT9GM
 title,Phishing-led intrusion: bob.smith / acme-ws-014
 severity,critical
 status,open
 owner_id,'
-created_at,2026-10-28T15:55:15.092265Z
-sla_due_at,2026-10-28T19:55:15.092265Z
+created_at,2026-10-28T16:05:32.843592Z
+sla_due_at,2026-10-28T20:05:32.843592Z
 closure_reason,'
 tags,phishing; lateral-movement; seed
 
 # Timeline
 at,type,actor,body,reason
-2026-10-28T15:55:15.092842Z,created,usr_l2_acme,','
-2026-10-28T15:55:15.093258Z,alert_linked,usr_l2_acme,','
-2026-10-28T15:55:15.094039Z,alert_linked,usr_l2_acme,','
-2026-10-28T15:55:15.094620Z,alert_linked,usr_l2_acme,','
-2026-10-28T15:55:15.095187Z,alert_linked,usr_l2_acme,','
-2026-10-28T15:55:15.111931Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
-2026-10-28T15:55:15.125990Z,action_requested,usr_l2_acme,','
+2026-10-28T16:05:32.844047Z,created,usr_l2_acme,','
+2026-10-28T16:05:32.844400Z,alert_linked,usr_l2_acme,','
+2026-10-28T16:05:32.844989Z,alert_linked,usr_l2_acme,','
+2026-10-28T16:05:32.845423Z,alert_linked,usr_l2_acme,','
+2026-10-28T16:05:32.845861Z,alert_linked,usr_l2_acme,','
+2026-10-28T16:05:32.857315Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
+2026-10-28T16:05:32.867671Z,action_requested,usr_l2_acme,','
 
 # Linked alerts
 alert_id,title,priority,score,status,occurrences
@@ -34,7 +34,7 @@ al_acme_0049,Lateral Movement: Remote SMB Admin Share Access,medium,61.57,escala
 
 # Response actions
 action_id,type,target,status,proposed_by,approvals,policy_version
-act_01M61KJ1SNHQ46ENY0RXMJDJWJ,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
+act_01M61M4X23DPNDH8745HV7RC6V,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
 
 # Evidence
 id,title,source_type,observed_at,content_sha256,raw_payload_sha256

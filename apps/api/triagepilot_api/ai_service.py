@@ -318,9 +318,9 @@ def record_usage(db: Session, tenant_id: str, purpose: str, usage: list[ModelUsa
             continue
         db.add(AIUsageRow(
             tenant_id=tenant_id, ts=now, purpose=purpose, provider=u.provider[:24], model=u.model[:100],
-            input_tokens=int(u.input_tokens or 0), output_tokens=int(u.output_tokens or 0),
+            input_tokens=u.input_tokens, output_tokens=u.output_tokens,  # None stays NULL: unreported is not zero
             cost_usd=u.cost_usd,  # None stays NULL: unknown price is never coerced to 0
-            latency_ms=int(u.latency_ms or 0), degraded=bool(u.degraded), reason=(u.reason or None) and u.reason[:64],
+            latency_ms=int(u.latency_ms or 0), degraded=bool(u.degraded), reason=(u.reason or None) and u.reason[:256],
             settings_version=settings_version, ref=ref,
         ))
     db.flush()
@@ -362,8 +362,10 @@ def totals(usage: list[dict[str, Any]] | list[ModelUsage]) -> dict[str, Any]:
     """Run totals. cost_usd is None when no call had a known price; ``unmetered_calls`` counts the rest."""
     rows = [u.model_dump() if isinstance(u, ModelUsage) else u for u in usage]
     known = [float(r["cost_usd"]) for r in rows if r.get("cost_usd") is not None]
-    return {"calls": len(rows), "input_tokens": sum(int(r.get("input_tokens") or 0) for r in rows),
-            "output_tokens": sum(int(r.get("output_tokens") or 0) for r in rows),
+    unreported = sum(1 for r in rows if r.get("input_tokens") is None or r.get("output_tokens") is None)
+    return {"calls": len(rows), "input_tokens": sum(int(r["input_tokens"]) for r in rows if r.get("input_tokens") is not None),
+            "output_tokens": sum(int(r["output_tokens"]) for r in rows if r.get("output_tokens") is not None),
+            "tokens_complete": unreported == 0, "unreported_token_calls": unreported,  # token sums count only what was reported
             "cost_usd": round(sum(known), 6) if known else None,
             "unmetered_calls": sum(1 for r in rows if r.get("cost_usd") is None and r.get("provider") not in ("deterministic", "stub")),
             "latency_ms": sum(int(r.get("latency_ms") or 0) for r in rows)}
@@ -380,11 +382,13 @@ def usage_summary(db: Session, tenant_id: str, wf: datetime, wt: datetime, budge
     by: dict[str, dict[str, float]] = {}
     lat: dict[str, list[int]] = {}
     for r in rows:
-        b = by.setdefault(r.provider, {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "unmetered_calls": 0,
+        b = by.setdefault(r.provider, {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "unmetered_calls": 0, "unreported_token_calls": 0,
                                        "errors": 0, "fallbacks": 0, "p50_latency_ms": 0.0, "p95_latency_ms": 0.0})
         b["calls"] += 1
-        b["input_tokens"] += r.input_tokens
-        b["output_tokens"] += r.output_tokens
+        if r.input_tokens is None or r.output_tokens is None:
+            b["unreported_token_calls"] += 1  # excluded from the token sums, never counted as 0
+        b["input_tokens"] += r.input_tokens or 0
+        b["output_tokens"] += r.output_tokens or 0
         if r.cost_usd is None:
             if r.provider != "deterministic":
                 b["unmetered_calls"] += 1  # excluded from the cost sum, never counted as 0

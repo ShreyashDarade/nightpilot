@@ -31,10 +31,10 @@
     },
     "version": 2,
     "updated_by": "usr_admin_northstar",
-    "updated_at": "2026-10-28T15:55:19.555414Z"
+    "updated_at": "2026-10-28T16:05:37.087779Z"
   },
   "meta": {
-    "request_id": "req_01M61KJ64156S6CJW3671G2879",
+    "request_id": "req_01M61M515XTAZN396G5727V194",
     "next_cursor": null,
     "warnings": [
       "cost cap not enforceable for kimi-k3.1-pro; bounded by max_output_tokens"

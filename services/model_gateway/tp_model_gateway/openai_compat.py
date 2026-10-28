@@ -215,7 +215,7 @@ class OpenAICompatProvider:
         price = price_for(self.name, self.model)
 
         def billed() -> dict[str, Any]:
-            tin, tout = tokens or (0, 0)
+            tin, tout = tokens if tokens else (None, None)  # None = the provider did not report: unknown, never 0
             return {"input_tokens": tin, "output_tokens": tout, "cost_usd": (price.cost(tin, tout) if price and tokens else None)}
 
         def bad(why: str, kind: str = "bad_response") -> ProviderError:
@@ -233,7 +233,7 @@ class OpenAICompatProvider:
         if finish in ("error", "model_length"):
             raise bad(f"finish_reason={finish}")
         model = data.get("model") if isinstance(data.get("model"), str) and machine_token(data.get("model")) else self.model
-        tin, tout = tokens or (0, 0)
+        tin, tout = tokens if tokens else (None, None)
         return LLMResponse(
             text=text, provider=self.name, model=model, input_tokens=tin, output_tokens=tout, latency_ms=latency_ms,
             # no usable usage block -> the tokens are unknown, so the cost is unknown: never a priced 0.0

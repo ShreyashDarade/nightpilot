@@ -165,7 +165,8 @@ def one_attempt(api: Api, provider: str, model: str, priced: bool, key: str, rep
     require(ver.get("passed") is True, f"investigation verifier did not pass: {ver}")
     sel = run["ai_selection"]
     report_rows.append({"what": "investigation", "id": rid, "model": sel["model"], "calls": sel.get("calls"), "in": sel.get("input_tokens"),
-                        "out": sel.get("output_tokens"), "cost_usd": sel.get("cost_usd"), "latency_ms": sel.get("latency_ms"), "wall_s": round(wall, 1)})
+                        "out": sel.get("output_tokens"), "tokens_complete": sel.get("tokens_complete", True), "cost_usd": sel.get("cost_usd"),
+                        "latency_ms": sel.get("latency_ms"), "wall_s": round(wall, 1)})
     leaks = [("run", json.dumps(run))]
     # ONE executive report
     now = datetime.now(UTC)
@@ -182,7 +183,8 @@ def one_attempt(api: Api, provider: str, model: str, priced: bool, key: str, rep
     require((rep.get("ai_summary_verifier") or {}).get("passed") is True, f"report verifier did not pass: {rep.get('ai_summary_verifier')}")
     sel = rep["ai_selection"]
     report_rows.append({"what": "executive report", "id": repid, "model": sel["model"], "calls": sel.get("calls"), "in": sel.get("input_tokens"),
-                        "out": sel.get("output_tokens"), "cost_usd": sel.get("cost_usd"), "latency_ms": sel.get("latency_ms"), "wall_s": round(wall, 1)})
+                        "out": sel.get("output_tokens"), "tokens_complete": sel.get("tokens_complete", True), "cost_usd": sel.get("cost_usd"),
+                        "latency_ms": sel.get("latency_ms"), "wall_s": round(wall, 1)})
     leaks += [("report", json.dumps(rep))] + [(f"report export {f}", api.get(f"/v1/reports/{repid}/export", params={"format": f}).text) for f in ("json", "csv", "html")]
     # the key must be nowhere
     for name, path in (("audit events", "/v1/audit-events?limit=200"), ("usage", "/v1/ai/usage"), ("providers", "/v1/ai/providers"),
@@ -305,7 +307,7 @@ def main() -> int:
         for n in r["notes"]:
             say(f"  - {n}")
         for row in r["rows"]:
-            say(f"  {row['what']:17} {row['id']}  calls={row['calls']} in={row['in']} out={row['out']} cost_usd={row['cost_usd']} "
+            say(f"  {row['what']:17} {row['id']}  calls={row['calls']} in={row['in']} out={row['out']}{'' if row['tokens_complete'] else ' (some calls reported no tokens)'} cost_usd={row['cost_usd']} "
                 f"model_latency_ms={row['latency_ms']} wall_s={row['wall_s']}")
         for k in ("error", "cleanup_error"):
             if r.get(k):

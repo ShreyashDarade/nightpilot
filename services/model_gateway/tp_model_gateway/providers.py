@@ -146,8 +146,8 @@ class AnthropicProvider:
 
         usage = getattr(msg, "usage", None)
         reported = usage is not None and all(isinstance(getattr(usage, f, None), int | float) for f in ("input_tokens", "output_tokens"))
-        tin = (int(usage.input_tokens or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) + int(getattr(usage, "cache_read_input_tokens", 0) or 0)) if reported else 0
-        tout = int(usage.output_tokens or 0) if reported else 0
+        tin = (int(usage.input_tokens or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) + int(getattr(usage, "cache_read_input_tokens", 0) or 0)) if reported else None
+        tout = int(usage.output_tokens or 0) if reported else None  # None = unreported
 
         def billed() -> dict[str, Any]:
             return {"input_tokens": tin, "output_tokens": tout, "cost_usd": cost_usd(self.model, tin, tout) if reported else None}
@@ -256,9 +256,11 @@ class OllamaProvider:
             text = data["choices"][0]["message"]["content"] or ""
         except (ValueError, KeyError, IndexError, TypeError) as e:
             raise ProviderError("server", "malformed local model response", retryable=True) from e
-        u = data.get("usage") or {}
+        u = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        reported = isinstance(u.get("prompt_tokens"), int | float) and isinstance(u.get("completion_tokens"), int | float)
         return LLMResponse(
             text=text, provider=self.name, model=data.get("model") or self.model,
-            input_tokens=int(u.get("prompt_tokens", 0) or 0), output_tokens=int(u.get("completion_tokens", 0) or 0),
+            input_tokens=int(u["prompt_tokens"]) if reported else None, output_tokens=int(u["completion_tokens"]) if reported else None,
+            usage_reported=reported,
             latency_ms=int((time.monotonic() - t0) * 1000), cost_usd=0.0,
         )

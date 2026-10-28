@@ -3,9 +3,9 @@
     "bundle_version": "1.0",
     "tenant_id": "tnt_acme",
     "exported_by": "usr_mgr_acme",
-    "exported_at": "2026-10-28T15:55:17.538287Z",
+    "exported_at": "2026-10-28T16:05:35.022875Z",
     "execution": {
-      "id": "hex_01M61KJ435M0G0TSD2F7J9THNA",
+      "id": "hex_01M61M4Z3QHJT1AN27A61E610V",
       "tenant_id": "tnt_acme",
       "hunt_id": "hunt_acme_02",
       "hunt_version": 1,
@@ -20,14 +20,14 @@
           "entity": null
         },
         "text": null,
-        "window_from": "2026-10-21T15:55:17.477046Z",
-        "window_to": "2026-10-28T15:55:17.477046Z",
+        "window_from": "2026-10-21T16:05:34.966827Z",
+        "window_to": "2026-10-28T16:05:34.966827Z",
         "group_by": "event_type",
         "limit": 200
       },
-      "query_fingerprint": "3c9b6c38fdb56c12b6205400564e0a43e5b209d9df7c3209c1f10f6d63dc54e2",
+      "query_fingerprint": "d04032ea0149daaa6ee042d9a70ca76a4fae30b22ba5366349aa30df56a45f4f",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T15:55:17.477875Z",
+      "executed_at": "2026-10-28T16:05:34.967713Z",
       "total": 7,
       "truncated": false,
       "duration_ms": 0,
@@ -110,16 +110,16 @@
         "entity": null
       },
       "text": null,
-      "window_from": "2026-10-21T15:55:17.477046Z",
-      "window_to": "2026-10-28T15:55:17.477046Z",
+      "window_from": "2026-10-21T16:05:34.966827Z",
+      "window_to": "2026-10-28T16:05:34.966827Z",
       "group_by": "event_type",
       "limit": 200
     },
     "window": {
-      "from": "2026-10-21T15:55:17.477046+00:00",
-      "to": "2026-10-28T15:55:17.477046+00:00"
+      "from": "2026-10-21T16:05:34.966827+00:00",
+      "to": "2026-10-28T16:05:34.966827+00:00"
     },
-    "query_fingerprint": "3c9b6c38fdb56c12b6205400564e0a43e5b209d9df7c3209c1f10f6d63dc54e2",
+    "query_fingerprint": "d04032ea0149daaa6ee042d9a70ca76a4fae30b22ba5366349aa30df56a45f4f",
     "events": [
       {
         "event_id": "evt_acme_0071",
@@ -181,13 +181,13 @@
     "manifest": {
       "events_sha256": "0f0f7894b25563be7d85e4610af9d6457e52a76691625ea4aabf3cda02e6cbbc",
       "event_count": 7,
-      "query_sha256": "3c9b6c38fdb56c12b6205400564e0a43e5b209d9df7c3209c1f10f6d63dc54e2"
+      "query_sha256": "d04032ea0149daaa6ee042d9a70ca76a4fae30b22ba5366349aa30df56a45f4f"
     },
-    "manifest_sha256": "70a977de35b6b2faa2016f2a37bf28051ddf7121d68451a69c260d30535919eb",
+    "manifest_sha256": "642b46719bba4078ed5b7eb6289d30270c48f2a1bba32436bf3a359a1e6b08c8",
     "note": "Stored result set: event ids re-read from the stored execution; the query was not re-run."
   },
   "meta": {
-    "request_id": "req_01M61KJ44XZ540XXP7T3X0NTK3",
+    "request_id": "req_01M61M4Z5AJH69BTEEP5ED29E4",
     "next_cursor": null
   }
 }

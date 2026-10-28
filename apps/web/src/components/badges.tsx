@@ -1,4 +1,4 @@
-import { Eye, Sparkles, UserCheck, Waypoints, type LucideIcon } from 'lucide-react';
+import { Eye, Gavel, Sparkles, UserCheck, Waypoints, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Priority, Provenance } from '@/api/types';
 import { cn } from '@/lib/cn';
@@ -60,3 +60,22 @@ export function ProvenanceTag({ provenance }: { provenance: Provenance }) {
     </Pill>
   );
 }
+
+/** Priority was set by a policy rule (ScorePolicy.min_priority_rules), not by the computed score. */
+export function ForcedBadge({ rule, className }: { rule: string; className?: string }) {
+  return (
+    <span
+      title="A policy rule raised this to Critical regardless of the computed score, so it cannot be under-ranked."
+      className={cn('inline-flex items-center gap-1.5 rounded-md bg-sev-critical/20 px-2 py-0.5 text-xs font-bold text-sev-critical ring-1 ring-inset ring-sev-critical/60', className)}
+    >
+      <Gavel className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      Forced Critical by rule: <span className="font-mono font-semibold">{rule}</span>
+    </span>
+  );
+}
+
+/** Extracts the rule name from a score reason code like FORCED_MIN_PRIORITY:audit_log_gap. */
+export const forcedRuleOf = (reasonCodes: string[]): string | null => {
+  const hit = reasonCodes.find((r) => r.startsWith('FORCED_MIN_PRIORITY:'));
+  return hit ? hit.split(':')[1] ?? null : null;
+};

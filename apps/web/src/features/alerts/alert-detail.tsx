@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import { useActionRequests, useAlert, useAlertEvents, useApiMutations, useAlerts, useAuditEvents, useCase, useRun, useRuns } from '@/api/hooks';
 import type { ActionProposal, AlertDetail, AlertStatus, Priority, Evidence } from '@/api/types';
 import { useSession } from '@/app/session';
-import { Pill, SeverityBadge } from '@/components/badges';
+import { ForcedBadge, forcedRuleOf, Pill, SeverityBadge } from '@/components/badges';
 import { EntityChip } from '@/components/entity';
 import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel, Stat } from '@/components/panel';
@@ -77,6 +77,12 @@ function RiskPanel({ alert }: { alert: AlertDetail }) {
             </p>
           ) : (
             <p className="mt-3 text-xs text-subtle">All score inputs observed (100% data completeness).</p>
+          )}
+          {forcedRuleOf(sc.reason_codes) && (
+            <p className="mt-3">
+              <ForcedBadge rule={forcedRuleOf(sc.reason_codes)!} />
+              <span className="mt-1 block text-xs text-muted">The component scores above would not have reached Critical on their own; the rule overrides them.</span>
+            </p>
           )}
           {sc.reason_codes.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Reason codes">

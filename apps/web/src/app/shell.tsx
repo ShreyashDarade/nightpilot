@@ -187,7 +187,7 @@ function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   );
 }
 
-const GO: Record<string, string> = { o: '/', a: '/alerts', n: '/incidents', r: '/review', i: '/investigations', e: '/graph', c: '/cases', p: '/automation', t: '/integrations', u: '/admin/audit' };
+const GO: Record<string, string> = { o: '/', a: '/alerts', n: '/incidents', g: '/pages', r: '/review', i: '/investigations', e: '/graph', c: '/cases', p: '/automation', t: '/integrations', u: '/admin/audit' };
 
 export function Shell() {
   const { theme, toggle } = useTheme();

@@ -156,8 +156,8 @@ in [evals/reports](evals/reports).
 | Milestone | Scope | State |
 |---|---|---|
 | M0 | Contracts, shared schemas, plan | Done |
-| M1 | Each workstream runs standalone | AI plane done; backend and web in progress |
-| M2 | Backend ↔ AI wired end to end | In progress |
+| M1 | Each workstream runs standalone | AI plane and backend done; web in progress |
+| M2 | Backend ↔ AI wired end to end | Working in-process; Docker worker isolation written, not yet verified |
 | M3 | Web console on the real API | Planned |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity | Planned |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, decoys, agent identities, kill switch | AI items done; backend/UI in progress |

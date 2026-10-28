@@ -7,7 +7,9 @@ set -u
 # A stale DOCKER_HOST (e.g. tcp://localhost:2375) can override Docker Desktop. Use DOCKER_CONTEXT=desktop-linux (and unset
 # DOCKER_HOST for this command: `env -u DOCKER_HOST DOCKER_CONTEXT=desktop-linux sh deploy/docker/verify_worker_isolation.sh`).
 CTX=${DOCKER_CONTEXT:+--context $DOCKER_CONTEXT}
-C="docker $CTX compose -f deploy/docker/docker-compose.yml --env-file .env --profile full"
+# TP_COMPOSE overrides the compose invocation, e.g. for the prod stack:
+#   TP_COMPOSE="docker --context desktop-linux compose -p tp-prod -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env"
+C=${TP_COMPOSE:-"docker $CTX compose -f deploy/docker/docker-compose.yml --env-file .env --profile full"}
 fail=0
 LOG=/dev/null; [ -n "${VERBOSE:-}" ] && LOG=/dev/stdout   # VERBOSE=1 shows each probe's own output (a probe that errors is not a pass)
 pass() { echo "PASS  $1"; }

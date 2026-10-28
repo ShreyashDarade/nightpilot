@@ -28,6 +28,7 @@ from ..db.models import (
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..incidents import close_resolved_incidents
+from ..ratelimit import limit
 from ..serializers import (
     action_out,
     alert_detail,
@@ -204,7 +205,7 @@ def add_comment(case_id: str, body: CommentBody, ctx: RequestContext = Depends(c
     return ok(ctx, case_event_out(ev))
 
 
-@router.get("/cases/{case_id}/export")
+@router.get("/cases/{case_id}/export", dependencies=[Depends(limit("export"))])
 def export_case(case_id: str, ctx: RequestContext = Depends(current)) -> dict[str, Any]:
     ctx.require(Permission.CASES_EXPORT, f"case:{case_id}")
     case = get_or_404(ctx.db, CaseRow, ctx, case_id, "case")

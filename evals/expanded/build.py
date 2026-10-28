@@ -43,7 +43,7 @@ def scenarios_doc() -> dict[str, Any]:
             "events": [json.loads(x.model_dump_json()) for x in d.build_events()],
             "assets": [json.loads(a.model_dump_json()) for a in d.build_assets()], "neighbors": [], "intel_indicators": d.intel,
         })
-    return {"dataset_version": DATASET, "note": "inputs only; labels are in evals/answers/", "scenarios": out}
+    return {"dataset_version": DATASET, "note": "inputs only", "scenarios": out}
 
 
 def answers_doc() -> dict[str, Any]:

@@ -16,7 +16,14 @@ const fixtures = path.resolve(__dirname, '../../packages/schemas/fixtures');
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { '@': path.resolve(__dirname, 'src'), '@fixtures': fixtures } },
+  resolve: {
+    alias: [
+      { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },
+      { find: /^@fixtures\//, replacement: `${fixtures}/` },
+      // Strict CSP: Radix's scroll lock injects <style> tags; this shim uses constructable stylesheets instead.
+      { find: /^react-style-singleton$/, replacement: path.resolve(__dirname, 'src/lib/csp-style-singleton.ts') },
+    ],
+  },
   server: {
     port: 5173,
     strictPort: true,
@@ -28,6 +35,8 @@ export default defineConfig({
   preview: { port: 5173, strictPort: true },
   build: {
     sourcemap: true,
+    // Never inline assets as data: URIs, so the CSP keeps font-src/img-src at 'self'.
+    assetsInlineLimit: 0,
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {

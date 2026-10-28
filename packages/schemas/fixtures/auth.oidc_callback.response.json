@@ -2,7 +2,7 @@
   "data": {
     "token": "<access jwt, 15 min>",
     "user": {
-      "id": "usr_01M61PG76MN0QCZBJ8AK1NCDNV",
+      "id": "usr_01M61QGHPSZNVG9YJQ9SCA6R3Q",
       "email": "fx-alice@acme-soc.org",
       "display_name": "User fx-alice",
       "role": "admin"
@@ -18,7 +18,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61PG76D2VWP6KPWG6DEV59Q",
+    "request_id": "req_01M61QGHPG12FGA4VKFRYC4XZ9",
     "next_cursor": null
   }
 }

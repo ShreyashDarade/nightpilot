@@ -1,0 +1,91 @@
+# TriagePilot edge: TLS, security headers, the static console, and the API/IdP reverse proxy.
+#
+# TLS: a `*.localhost` name (the default, triagepilot.localhost) gets a certificate from Caddy's local CA automatically.
+# Set TP_DOMAIN to a real public name and Caddy obtains a certificate by ACME (ports 80/443 must reach this container;
+# compose maps them to 8080/8443 here). TP_CADDY_TLS can force a mode, e.g. "tls internal" or
+# "tls /certs/fullchain.pem /certs/privkey.pem" for a certificate you bring.
+{
+	http_port 8080
+	https_port 8443
+	admin off
+	skip_install_trust
+	email {$TP_ACME_EMAIL:ops@triagepilot.localhost}
+	metrics
+	servers {
+		trusted_proxies static private_ranges
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+# internal only (not published): container health + Caddy's Prometheus metrics
+:2020 {
+	respond /health 200
+	metrics /metrics
+}
+
+{$TP_DOMAIN:triagepilot.localhost} {
+	{$TP_CADDY_TLS}
+
+	# console and API responses
+	@spa not path /idp/*
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-X-Powered-By
+	}
+	header @spa X-Frame-Options "DENY"
+	header @spa Cross-Origin-Resource-Policy "same-origin"
+	import /etc/caddy/csp.caddy
+
+	request_body {
+		max_size 10MB
+	}
+
+	# operational endpoints that must never be public: metrics stay on the internal network, interactive docs are dev-only
+	@internal path /metrics /metrics/* /docs /docs/* /redoc /openapi.json
+	respond @internal 404
+
+	handle /v1/* {
+		encode zstd gzip
+		reverse_proxy {$TP_API_UPSTREAM:api:8000} {
+			flush_interval -1 # investigation streams (SSE) pass through unbuffered
+			lb_policy least_conn
+			health_uri /healthz
+			health_interval 5s
+			header_up X-Forwarded-Proto https
+		}
+	}
+	handle /scim/v2/* {
+		reverse_proxy {$TP_API_UPSTREAM:api:8000}
+	}
+	handle /healthz {
+		reverse_proxy {$TP_API_UPSTREAM:api:8000}
+	}
+	handle /readyz {
+		reverse_proxy {$TP_API_UPSTREAM:api:8000}
+	}
+
+	# Keycloak stand-in IdP (compose profile "idp"); a real IdP lives elsewhere and this route is simply unused
+	handle /idp/* {
+		reverse_proxy {$TP_IDP_UPSTREAM:keycloak:8080}
+	}
+
+	handle {
+		root * /srv
+		@immutable path /assets/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		@html path / /index.html
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
+}

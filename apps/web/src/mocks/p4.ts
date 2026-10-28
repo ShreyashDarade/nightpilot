@@ -31,7 +31,29 @@ const now = () => new Date().toISOString();
 /* ------------------------------------------------------------------ OIDC */
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const sha256b64url = async (v: string) => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
-const codes = new Map<string, { sub: string; challenge: string; redirect_uri: string; exp: number; used: boolean }>();
+type CodeRec = { sub: string; challenge: string; redirect_uri: string; exp: number; used: boolean };
+/** Issued codes survive the full-page redirect (and the re-auth popup): kept in localStorage, not module memory. */
+const CODES_KEY = 'tp_mock_oidc_codes';
+const codes = {
+  all(): Record<string, CodeRec> {
+    try {
+      return JSON.parse(localStorage.getItem(CODES_KEY) ?? '{}') as Record<string, CodeRec>;
+    } catch {
+      return {};
+    }
+  },
+  get(code: string): CodeRec | undefined {
+    return codes.all()[code];
+  },
+  set(code: string, v: CodeRec) {
+    const live = Object.fromEntries(Object.entries(codes.all()).filter(([, x]) => x.exp > Date.now()));
+    localStorage.setItem(CODES_KEY, JSON.stringify({ ...live, [code]: v }));
+  },
+  use(code: string) {
+    const c = codes.get(code);
+    if (c) codes.set(code, { ...c, used: true });
+  },
+};
 const localLogin = () => {
   try {
     return localStorage.getItem('tp_mock_local_login') !== '0';
@@ -172,7 +194,7 @@ export const p4Handlers = [
     const b = await body<{ code: string; code_verifier: string; redirect_uri: string }>(request);
     const c = codes.get(b.code);
     if (!c || c.used || c.exp < Date.now()) return fail('AUTHENTICATION_REQUIRED', 'The authorization code is invalid, expired or already used.', 401);
-    c.used = true;
+    codes.use(b.code);
     if (c.redirect_uri !== b.redirect_uri) return fail('AUTHENTICATION_REQUIRED', 'redirect_uri does not match the authorization request.', 401);
     if ((await sha256b64url(b.code_verifier ?? '')) !== c.challenge) return fail('AUTHENTICATION_REQUIRED', 'PKCE verification failed (code_verifier does not match the challenge).', 401);
     const u = USERS.find((x) => x.id === c.sub)!;
@@ -187,7 +209,7 @@ export const p4Handlers = [
     if (!b.oidc) return undefined;
     const c = codes.get(b.oidc.code);
     if (!c || c.used || c.exp < Date.now() || (await sha256b64url(b.oidc.code_verifier)) !== c.challenge) return fail('PERMISSION_DENIED', 'Re-authentication failed at the identity provider.', 403);
-    c.used = true;
+    codes.use(b.oidc.code);
     return ok(issueReauthToken(c.sub));
   }),
   http.post('*/v1/auth/refresh', () => {

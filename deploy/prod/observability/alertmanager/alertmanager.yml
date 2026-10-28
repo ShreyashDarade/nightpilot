@@ -1,0 +1,29 @@
+# Alert routing. Local stand-in: every alert is e-mailed through MailHog (http://127.0.0.1:${TP_MAILHOG_UI_PORT}).
+# Production: point smarthost/from/to at your SMTP relay and add your pager (PagerDuty/Opsgenie/Slack webhook) receiver.
+global:
+  smtp_smarthost: mailhog:1025
+  smtp_from: alerts@triagepilot.localhost
+  smtp_require_tls: false
+  resolve_timeout: 5m
+
+route:
+  receiver: ops-email
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: ops-email
+      group_wait: 10s
+      repeat_interval: 1h
+
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: soc-platform-oncall@triagepilot.localhost
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers: [alertname="TPPostgresDown"]
+    target_matchers: [alertname=~"TPApiDown|TPHigh5xxRate|TPBackupFailed"]

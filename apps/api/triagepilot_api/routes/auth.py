@@ -15,13 +15,14 @@ from tp_authz import REAUTH_TTL_S, TokenError, decode_token, issue_reauth_token,
 from tp_telemetry import utcnow
 from triagepilot_schemas import Tenant, User
 
-from .. import audit, identity, oidc, sessions
+from .. import audit, identity, metrics, oidc, sessions
 from ..config import get_settings, jwt_secret
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.base import system_session
 from ..db.models import AuthSessionRow, MembershipRow, TenantRow, UserRow
 from ..envelope import Envelope
 from ..errors import ApiError
+from ..ratelimit import limit_ip
 from ..serializers import tenant_out, user_out
 from .common import ok
 
@@ -106,7 +107,7 @@ def _login_data(db, user: UserRow, *, session_id: str, preferred_tenant: str | N
     return LoginData(token=token, user=user_out(user, roles[default]), tenants=[tenant_out(t) for t in tenants]), default, roles[default]
 
 
-@router.post("/auth/login", response_model=Envelope[LoginData])
+@router.post("/auth/login", response_model=Envelope[LoginData], dependencies=[Depends(limit_ip("auth"))])
 def login(body: LoginRequest, request: Request, response: Response) -> dict:
     rid = getattr(request.state, "request_id", "req_unknown")
     ip = request.client.host if request.client else "-"
@@ -128,6 +129,7 @@ def login(body: LoginRequest, request: Request, response: Response) -> dict:
                 tenant_id=failed_user[1], actor=failed_user[0], action="auth.login", resource=f"user:{failed_user[0]}",
                 correlation_id=rid, result="failure", source_ip=ip, details={"reason": "bad_credentials"},
             )
+        metrics.AUTH_EVENTS.labels("local", "failure").inc()
         raise ApiError("AUTHENTICATION_REQUIRED", "Invalid email or password")
     with system_session() as db:
         u = db.get(UserRow, user.id)
@@ -138,6 +140,7 @@ def login(body: LoginRequest, request: Request, response: Response) -> dict:
         u.last_login_at = utcnow()
         sid, uid = row.id, u.id
     _set_refresh_cookie(response, sid, refresh_token)
+    metrics.AUTH_EVENTS.labels("local", "success").inc()
     audit.record_independent(
         tenant_id=default, actor=uid, action="auth.login", resource=f"user:{uid}", correlation_id=rid, source_ip=ip,
         details={"method": "local_break_glass"} if break_glass else {},
@@ -195,7 +198,7 @@ def _verified_claims(body: OidcCallback, *, max_auth_age_s: int | None = None) -
     return oidc.verify_id_token(raw, nonce=body.nonce, max_auth_age_s=max_auth_age_s)
 
 
-@router.post("/auth/oidc/callback", response_model=Envelope[LoginData])
+@router.post("/auth/oidc/callback", response_model=Envelope[LoginData], dependencies=[Depends(limit_ip("auth"))])
 def oidc_callback(body: OidcCallback, request: Request, response: Response) -> dict:
     rid = getattr(request.state, "request_id", "req_unknown")
     ip = request.client.host if request.client else "-"
@@ -227,7 +230,9 @@ def oidc_callback(body: OidcCallback, request: Request, response: Response) -> d
             sid, uid = row.id, user.id
     if deny is not None:
         log.warning("oidc sign-in refused: %s", deny)
+        metrics.AUTH_EVENTS.labels("oidc", "failure").inc()
         raise oidc.OidcError(deny)
+    metrics.AUTH_EVENTS.labels("oidc", "success").inc()
     _set_refresh_cookie(response, sid, refresh_token)
     audit.record_independent(tenant_id=tenant, actor=uid, action="auth.oidc_login", resource=f"user:{uid}", correlation_id=rid, source_ip=ip,
                              details={"method": "oidc", "groups_mapped": len(access.tenants)})
@@ -240,7 +245,7 @@ def _tenant_of_user(user_id: str) -> str | None:
         return u.default_tenant_id if u else None
 
 
-@router.post("/auth/refresh", response_model=Envelope[LoginData])
+@router.post("/auth/refresh", response_model=Envelope[LoginData], dependencies=[Depends(limit_ip("auth"))])
 def refresh(request: Request, response: Response) -> dict:
     """Rotate the refresh cookie and issue a new 15 minute access token. Replaying an already-rotated cookie revokes the session."""
     rid = getattr(request.state, "request_id", "req_unknown")

@@ -80,9 +80,8 @@ def v1_regression(policy: Any) -> dict[str, Any]:
     return {k: m[k] for k in keep}
 
 
-def calibrate() -> dict[str, Any]:
-    ans = load_answers(DATASET)
-    # ---- steps 1-2: DEV-only sweep and the pre-registered selection
+def select_threshold(ans: dict[str, Any]) -> tuple[list[dict[str, Any]], float]:
+    """Steps 1-2: the sweep and the pre-registered selection. It only ever touches DEV rows: the test split is filtered out before any metric."""
     sweep = []
     for thr in SWEEP:
         dev = [r for r in quick_rows(ans, _threshold_policy(thr)) if r["split"] == "dev"]
@@ -90,7 +89,12 @@ def calibrate() -> dict[str, Any]:
         p, r = s["high_priority_precision"]["value"], s["high_priority_recall"]["value"]
         sweep.append({"high_threshold": thr, "dev_precision": p, "dev_recall": r, "dev_f1": round(_f1(p, r), 4), "dev_predicted_high": s["high_priority_precision"]["n"]})
     best = max(sweep, key=lambda x: (x["dev_f1"], x["high_threshold"]))
-    chosen = best["high_threshold"]
+    return sweep, best["high_threshold"]
+
+
+def calibrate() -> dict[str, Any]:
+    ans = load_answers(DATASET)
+    sweep, chosen = select_threshold(ans)
 
     # ---- step 4: evaluate once on the held-out split, before (1.2) and after (1.3)
     before_p, after_p = DEFAULT_POLICY, get_policy(POLICY_V1_3_VERSION)
@@ -131,10 +135,20 @@ def calibrate() -> dict[str, Any]:
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true", help="fail if the committed calibration report differs from a fresh run (it is deterministic)")
+    a = ap.parse_args(argv)
     rep = calibrate()
+    text = json.dumps(rep, indent=1, ensure_ascii=False) + "\n"
+    if a.check:
+        same = REPORT.exists() and REPORT.read_text("utf-8") == text
+        print("calibration report up to date" if same else "calibration report is stale: re-run python -m evals.expanded.calibrate")
+        return 0 if same else 1
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    REPORT.write_text(text, "utf-8")
     t_b, t_a = rep["before_after"]["before"]["test"], rep["before_after"]["after"]["test"]
     f = lambda m: f"{m['value']} {m['ci95']}"  # noqa: E731
     print(f"selected High threshold on dev: {rep['selected_high_threshold']} (policy 1.3 = {rep['matches_policy_1_3']})")

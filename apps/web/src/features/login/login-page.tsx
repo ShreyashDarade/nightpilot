@@ -107,7 +107,7 @@ export function LoginPage() {
         {cfg?.enabled && (
           <div className="mb-5">
             <Button variant="primary" size="lg" className="w-full" onClick={() => void sso()}>
-              <KeyRound className="h-4 w-4" aria-hidden /> Sign in with single sign-on
+              <KeyRound className="h-4 w-4" aria-hidden /> Continue with single sign-on
             </Button>
             <p className="mt-1.5 text-center text-[11px] text-subtle">Your organisation’s identity provider, with PKCE. No password is entered here.</p>
           </div>

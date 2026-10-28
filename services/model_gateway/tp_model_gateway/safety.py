@@ -119,11 +119,13 @@ def redact(text: str, *, redact_emails: bool = True) -> tuple[str, RedactionRepo
 _ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e"), None)
 _FULLWIDTH = str.maketrans({"［": "[", "］": "]", "（": "(", "）": ")", "＜": "<", "＞": ">", "：": ":", "／": "/", "＼": "\\", "﹙": "(", "﹚": ")", "〈": "<", "〉": ">",
                             "❨": "(", "❩": ")", "‹": "<", "›": ">"})
-_MD_INLINE = re.compile(r"(!?)\[([^\]\n]{0,300})\]\(([^)\n]{0,2000})\)")
+_MD_INLINE = re.compile(r"(!?)\[([^\]]{0,300})\]\(([^)]{0,2000})\)")  # link text and destination may span lines in CommonMark
 _MD_REF_DEF = re.compile(r"(?m)^[ \t]{0,3}\[([^\]\n]+)\]:[ \t]*\S.*$")
-_MD_REF_USE = re.compile(r"(!?)\[([^\]\n]{0,300})\]\[([^\]\n]*)\]")
+_MD_REF_USE = re.compile(r"(!?)\[([^\]]{0,300})\]\[([^\]]*)\]")
 _HTML_TAG = re.compile(r"<\s*/?\s*[A-Za-z!?][^>]{0,2000}>")
-_SCRIPT_URI = re.compile(r"(?i)\b(?:javascript|vbscript|data|file|blob):[^\s)\]>\"']+")
+_MD_OPEN = re.compile(r"!?\[[^\]]{0,300}\]\([^)]*$")
+_HTML_OPEN =re.compile(r"<\s*/?\s*[A-Za-z!?][^>]*$")
+_SCRIPT_URI =re.compile(r"(?i)\b(?:javascript|vbscript|data|file|blob):[^\s)\]>\"']*")
 _URL = re.compile(r"(?i)\b(?:https?|ftp|wss?)://[^\s<>\"')\]]+")
 _URL_HOST = re.compile(r"(?i)^(?:https?|ftp|wss?)://(?:[^/@\s]*@)?([^/:?#\s]+)")
 
@@ -133,13 +135,7 @@ def _defang(url: str) -> str:
     return re.sub(r"\.", "[.]", out)
 
 
-def strip_active_content(text: str, *, observed_hosts: frozenset[str] = frozenset()) -> tuple[str, list[str]]:
-    """Return (clean text, kinds found). kinds is a sorted list of: markdown_image, markdown_link, html, script_uri, url_defanged.
-
-    `observed_hosts` are hosts/IPs that are entities of the run's own evidence: a bare URL on one of them is left as plain text."""
-    t = text.translate(_ZERO_WIDTH).translate(_FULLWIDTH)
-    kinds: set[str] = set()
-
+def _strip_once(t: str, observed_hosts: frozenset[str], kinds: set[str]) -> str:
     def inline(m: re.Match[str]) -> str:
         kinds.add("markdown_image" if m.group(1) else "markdown_link")
         label = m.group(2).strip()
@@ -149,18 +145,20 @@ def strip_active_content(text: str, *, observed_hosts: frozenset[str] = frozense
     defined = {d.strip().lower() for d in _MD_REF_DEF.findall(t)}
 
     def ref(m: re.Match[str]) -> str:
-        if (m.group(3) or m.group(2)).strip().lower() not in defined:
-            return m.group(0)
+        if not m.group(1) and (m.group(3) or m.group(2)).strip().lower() not in defined:
+            return m.group(0)  # a link reference without a definition in this text is plain text; an IMAGE reference is never legitimate here
         kinds.add("markdown_image" if m.group(1) else "markdown_link")
         return m.group(2).strip()
 
     t = _MD_INLINE.sub(inline, t)
     t = _MD_REF_USE.sub(ref, t)
     t, n = _MD_REF_DEF.subn("", t)
-    if n:
+    t, n3 = _MD_OPEN.subn("", t)  # an unterminated `![x](...` could be completed by whatever is rendered after it
+    if n or n3:
         kinds.add("markdown_link")
     t, n = _HTML_TAG.subn("", t)
-    if n:
+    t, n2 = _HTML_OPEN.subn("", t)  # an unterminated trailing tag could be completed by whatever text is rendered after it
+    if n or n2:
         kinds.add("html")
     t, n = _SCRIPT_URI.subn("[removed-uri]", t)
     if n:
@@ -173,7 +171,22 @@ def strip_active_content(text: str, *, observed_hosts: frozenset[str] = frozense
         kinds.add("url_defanged")
         return _defang(m.group(0))
 
-    t = _URL.sub(bare, t)
+    return _URL.sub(bare, t)
+
+
+def strip_active_content(text: str, *, observed_hosts: frozenset[str] = frozenset()) -> tuple[str, list[str]]:
+    """Return (clean text, kinds found). kinds is a sorted list of: markdown_image, markdown_link, html, script_uri, url_defanged.
+
+    `observed_hosts` are hosts/IPs that are entities of the run's own evidence: a bare URL on one of them is left as plain text.
+    The pass is repeated until the text stops changing: removing one piece of markup can assemble another from what remains
+    (`!<b>[x](u)` becomes `![x](u)`), so a single pass is not enough."""
+    t = text.translate(_ZERO_WIDTH).translate(_FULLWIDTH)
+    kinds: set[str] = set()
+    for _ in range(8):
+        nxt = _strip_once(t, observed_hosts, kinds)
+        if nxt == t:
+            break
+        t = nxt.translate(_ZERO_WIDTH).translate(_FULLWIDTH)
     return t, sorted(kinds)
 
 

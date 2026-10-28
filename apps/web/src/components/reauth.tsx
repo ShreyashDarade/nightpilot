@@ -1,7 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { reauth } from '@/api/hooks';
-import { useOidcConfig } from '@/api/hooks-p4';
+import { oidcReauth, useOidcConfig } from '@/api/hooks-p4';
 import { startOidc } from '@/lib/oidc-flow';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
@@ -52,17 +52,25 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
   const sso = oidc.data?.enabled ? oidc.data : null;
   const localLogin = oidc.data ? oidc.data.local_login_enabled : true;
 
-  // OIDC reauth: the popup's callback page posts the reauth token back (prompt=login, fresh auth_time).
+  // OIDC reauth: the popup's callback page posts the single-use code back (prompt=login, fresh auth_time); this
+  // window exchanges it with its PKCE verifier for a reauth token, so the token never lives in the popup.
   useEffect(() => {
     if (!open || !sso) return;
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || (e.data as { type?: string })?.type !== 'tp-reauth') return;
-      const d = e.data as { token?: string; expires_at?: string; error?: string };
-      setBusy(false);
-      if (d.token && d.expires_at) {
-        cached = { token: d.token, exp: +new Date(d.expires_at) };
-        onDone(d.token);
-      } else setError(new Error(d.error ?? 'Single sign-on re-authentication failed.'));
+      const d = e.data as { code?: string; code_verifier?: string; redirect_uri?: string; error?: string };
+      if (!d.code || !d.code_verifier || !d.redirect_uri) {
+        setBusy(false);
+        setError(new Error(d.error ?? 'Single sign-on re-authentication failed.'));
+        return;
+      }
+      oidcReauth({ code: d.code, code_verifier: d.code_verifier, redirect_uri: d.redirect_uri })
+        .then((r) => {
+          cached = { token: r.reauth_token, exp: +new Date(r.expires_at) };
+          onDone(r.reauth_token);
+        })
+        .catch((err: unknown) => setError(err))
+        .finally(() => setBusy(false));
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
@@ -101,7 +109,7 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
       {sso && (
         <div className="mb-4">
           <Button variant="primary" className="w-full" onClick={() => void viaSso()} loading={busy && !password}>
-            <KeyRound className="h-4 w-4" aria-hidden /> Confirm with single sign-on
+            <KeyRound className="h-4 w-4" aria-hidden /> Re-authenticate with single sign-on
           </Button>
           <p className="mt-1 text-center text-[11px] text-subtle">Opens your identity provider and asks you to sign in again (prompt=login).</p>
         </div>

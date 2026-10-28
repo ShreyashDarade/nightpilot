@@ -27,6 +27,7 @@ from ..db.base import tenant_session
 from ..db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..ratelimit import limit
 from ..serializers import alert_summary
 from .common import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
@@ -121,7 +122,7 @@ def _run(ctx: RequestContext, query: HuntQuery, *, hunt_id: str | None = None, h
 # ------------------------------------------------------------------ ad hoc + executions (declared before /hunts/{id})
 
 
-@router.post("/hunts/run", response_model=Envelope[HuntResult])
+@router.post("/hunts/run", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))])
 def run_hunt(body: HuntQuery, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_RUN, "hunts")
     hunting.validate_window(body)
@@ -194,7 +195,7 @@ def get_execution(exec_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, hunting.result_out(ctx.db, _execution(ctx, exec_id)))  # stored ids re-read; the query is never re-run
 
 
-@router.get("/hunts/executions/{exec_id}/export")
+@router.get("/hunts/executions/{exec_id}/export", dependencies=[Depends(limit("export"))])
 def export_execution(exec_id: str, ctx: RequestContext = Depends(current)) -> dict[str, Any]:
     ctx.require(Permission.HUNTS_READ, f"hunt_execution:{exec_id}")
     r = _execution(ctx, exec_id)
@@ -287,7 +288,7 @@ def new_version(hunt_id: str, body: HuntCreate, request: Request, ctx: RequestCo
     return ok(ctx, _hunt_out(h, v))
 
 
-@router.post("/hunts/{hunt_id}/execute", response_model=Envelope[HuntResult])
+@router.post("/hunts/{hunt_id}/execute", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))])
 def execute_hunt(hunt_id: str, body: ExecuteBody | None = None, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_RUN, f"hunt:{hunt_id}")
     body = body or ExecuteBody()

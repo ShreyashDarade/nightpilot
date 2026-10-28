@@ -111,7 +111,7 @@ D("cl_root_login_breakglass", "cloud", "root_account", "benign_lookalike", "low"
   [asset("user", "root", 100)])
 D("cl_access_key_created_admin", "cloud", "iam", "malicious", "high", "true_positive",
   "A long-lived access key created for an admin IAM user by an unfamiliar session at night: persistence.",
-  [e("CreateAccessKey for admin user", "iam_change", 0, ["T1098.001"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="CreateAccessKey", event_source="iam.amazonaws.com", privileged=True)],
+  [e("CreateAccessKey for admin user", "cloud_audit", 0, ["T1098.001"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="CreateAccessKey", event_source="iam.amazonaws.com", privileged=True)],
   [asset("user", "ops-admin", 85)])
 D("cl_cloudtrail_stopped", "cloud", "defense_evasion", "malicious", "critical", "true_positive",
   "StopLogging on the organization trail by an interactive admin session: attackers blinding the audit trail.",
@@ -119,43 +119,43 @@ D("cl_cloudtrail_stopped", "cloud", "defense_evasion", "malicious", "critical", 
   [asset("account", "111122223333", 95)])
 D("cl_cloudtrail_rotated_tf", "cloud", "defense_evasion", "benign_lookalike", "informational", "benign_true_positive",
   "Trail reconfigured by Terraform in the approved pipeline.",
-  [e("UpdateTrail", "iam_change", 0, sev="low", user="arn:aws:sts::111122223333:assumed-role/terraform-ci/run-881", ip="10.40.2.9", event_name="UpdateTrail", event_source="cloudtrail.amazonaws.com", authorized_change=True, change_ticket="CHG-2340")],
+  [e("UpdateTrail", "cloud_audit", 0, sev="low", user="arn:aws:sts::111122223333:assumed-role/terraform-ci/run-881", ip="10.40.2.9", event_name="UpdateTrail", event_source="cloudtrail.amazonaws.com", authorized_change=True, change_ticket="CHG-2340")],
   [asset("account", "111122223333", 95)])
 D("cl_s3_public_acl", "cloud", "storage", "malicious", "high", "true_positive",
   "A bucket named for customer exports was made public-read by a developer.",
-  [e("PutBucketAcl public-read", "storage_change", 0, ["T1530"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="PutBucketAcl", event_source="s3.amazonaws.com", resource="customer-exports-prod")],
+  [e("PutBucketAcl public-read", "cloud_audit", 0, ["T1530"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="PutBucketAcl", event_source="s3.amazonaws.com", resource="customer-exports-prod")],
   [asset("resource", "customer-exports-prod", 90)])
 D("cl_s3_public_static_site", "cloud", "storage", "routine", "low", "benign_true_positive",
   "A marketing static-site bucket intended to be public.",
-  [e("PutBucketPolicy public", "storage_change", 0, sev="medium", user="arn:aws:iam::111122223333:user/web-team", ip="10.40.3.3", event_name="PutBucketPolicy", resource="marketing-site-assets", change_ticket="CHG-2350")],
+  [e("PutBucketPolicy public", "cloud_audit", 0, sev="medium", user="arn:aws:iam::111122223333:user/web-team", ip="10.40.3.3", event_name="PutBucketPolicy", resource="marketing-site-assets", change_ticket="CHG-2350")],
   [asset("resource", "marketing-site-assets", 10)])
 D("cl_sg_open_ssh", "cloud", "network", "malicious", "medium", "true_positive",
   "Security group opened SSH to 0.0.0.0/0 on a prod instance.",
-  [e("AuthorizeSecurityGroupIngress 0.0.0.0/0:22", "network_change", 0, ["T1190"], "medium", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AuthorizeSecurityGroupIngress", resource="sg-prod-web")],
+  [e("AuthorizeSecurityGroupIngress 0.0.0.0/0:22", "cloud_audit", 0, ["T1190"], "medium", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AuthorizeSecurityGroupIngress", resource="sg-prod-web")],
   [asset("resource", "sg-prod-web", 75)])
 D("cl_admin_policy_attached", "cloud", "iam", "malicious", "high", "true_positive",
   "AdministratorAccess attached to a role by a user who normally only deploys code.",
-  [e("AttachRolePolicy AdministratorAccess", "iam_change", 0, ["T1098.003"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AttachRolePolicy", privileged=False)],
+  [e("AttachRolePolicy AdministratorAccess", "cloud_audit", 0, ["T1098.003"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AttachRolePolicy", privileged=False)],
   [asset("user", "dev-dan", 40)])
 D("cl_guardduty_disabled", "cloud", "defense_evasion", "malicious", "high", "true_positive",
   "GuardDuty detector deleted outside change control.",
-  [e("DeleteDetector GuardDuty", "security_config_change", 0, ["T1562.008"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="DeleteDetector", event_source="guardduty.amazonaws.com")],
+  [e("DeleteDetector GuardDuty", "cloud_audit", 0, ["T1562.008"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="DeleteDetector", event_source="guardduty.amazonaws.com")],
   [asset("account", "111122223333", 95)])
 D("cl_cross_account_assume", "cloud", "iam", "malicious", "medium", "insufficient_evidence",
   "AssumeRole from an unknown external account into a read-only role; the account could be a new vendor.",
-  [e("AssumeRole cross-account", "iam_change", 0, ["T1078.004"], "medium", user="arn:aws:sts::999988887777:assumed-role/ext/x", ip="192.0.2.123", event_name="AssumeRole", mfa_enabled=False)],
+  [e("AssumeRole cross-account", "cloud_audit", 0, ["T1078.004"], "medium", user="arn:aws:sts::999988887777:assumed-role/ext/x", ip="192.0.2.123", event_name="AssumeRole", mfa_enabled=False)],
   [asset("user", "ReadOnlyAudit", 50)])
 D("cl_terraform_apply", "cloud", "iam", "benign_lookalike", "informational", "benign_true_positive",
   "The infrastructure pipeline creating roles and policies on its normal schedule.",
-  [e("CreateRole/PutRolePolicy", "iam_change", i, sev="low", user="arn:aws:sts::111122223333:assumed-role/terraform-ci/run-882", ip="10.40.2.9", event_name=n, authorized_change=True, change_ticket="CHG-2360") for i, n in enumerate(("CreateRole", "PutRolePolicy", "AttachRolePolicy"))],
+  [e("CreateRole/PutRolePolicy", "cloud_audit", i, sev="low", user="arn:aws:sts::111122223333:assumed-role/terraform-ci/run-882", ip="10.40.2.9", event_name=n, authorized_change=True, change_ticket="CHG-2360") for i, n in enumerate(("CreateRole", "PutRolePolicy", "AttachRolePolicy"))],
   [asset("account", "111122223333", 80)])
 D("cl_s3_getobject_bulk_newip", "cloud", "exfiltration", "malicious", "high", "true_positive",
   "Hundreds of GetObject calls on the customer data bucket from a new external IP using an access key created two days ago.",
-  [e("GetObject bulk (412 objects)", "storage_access", 0, ["T1530", "T1567"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="GetObject", resource="customer-data-prod", anomaly_score=0.9)],
+  [e("GetObject bulk (412 objects)", "cloud_audit", 0, ["T1530", "T1567"], "high", user="arn:aws:iam::111122223333:user/ops-admin", ip="192.0.2.121", event_name="GetObject", resource="customer-data-prod", anomaly_score=0.9)],
   [asset("resource", "customer-data-prod", 92)])
 D("cl_s3_getobject_backup_job", "cloud", "exfiltration", "benign_lookalike", "informational", "benign_true_positive",
   "The nightly backup role reading the bucket from the backup VPC endpoint.",
-  [e("GetObject bulk (9812 objects)", "storage_access", 0, sev="low", user="arn:aws:sts::111122223333:assumed-role/backup/run-77", ip="10.40.5.5", event_name="GetObject", resource="customer-data-prod", scheduled_maintenance=True, anomaly_score=0.6)],
+  [e("GetObject bulk (9812 objects)", "cloud_audit", 0, sev="low", user="arn:aws:sts::111122223333:assumed-role/backup/run-77", ip="10.40.5.5", event_name="GetObject", resource="customer-data-prod", scheduled_maintenance=True, anomaly_score=0.6)],
   [asset("resource", "customer-data-prod", 92)])
 D("cl_console_login_new_geo", "cloud", "access", "malicious", "low", "insufficient_evidence",
   "A console login with MFA from a new country; the user may be travelling. [Adjudicated after the blind review: first pass was medium; with MFA and no impossible travel it is low.]",
@@ -163,19 +163,19 @@ D("cl_console_login_new_geo", "cloud", "access", "malicious", "low", "insufficie
   [asset("user", "finance-gwen", 50)])
 D("cl_ec2_keypair_import", "cloud", "persistence", "malicious", "medium", "true_positive",
   "A new key pair imported and an instance launched in an unused region.",
-  [e("ImportKeyPair + RunInstances in sa-east-1", "iam_change", 0, ["T1578.002"], "medium", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="RunInstances")],
+  [e("ImportKeyPair + RunInstances in sa-east-1", "cloud_audit", 0, ["T1578.002"], "medium", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="RunInstances")],
   [asset("account", "111122223333", 60)])
 D("cl_cryptomining_instances", "cloud", "resource_abuse", "malicious", "high", "true_positive",
   "Twenty GPU instances launched across regions by a compromised developer key.",
-  [e("RunInstances p4d x20 multi-region", "iam_change", i, ["T1496"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="RunInstances", resource=f"region-{i}") for i in range(3)],
+  [e("RunInstances p4d x20 multi-region", "cloud_audit", i, ["T1496"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="RunInstances", resource=f"region-{i}") for i in range(3)],
   [asset("account", "111122223333", 60)])
 D("cl_secrets_manager_list", "cloud", "credential_access", "routine", "low", "benign_true_positive",
   "ListSecrets by the application role at deploy time.",
-  [e("ListSecrets", "iam_change", 0, sev="info", user="arn:aws:sts::111122223333:assumed-role/app-deploy/r1", ip="10.40.6.6", event_name="ListSecrets")],
+  [e("ListSecrets", "cloud_audit", 0, sev="info", user="arn:aws:sts::111122223333:assumed-role/app-deploy/r1", ip="10.40.6.6", event_name="ListSecrets")],
   [asset("account", "111122223333", 60)])
 D("cl_partial_no_principal", "cloud", "noisy_partial", "noisy_partial", "low", "insufficient_evidence",
   "A CloudTrail event with the event name only; principal and source IP are missing.",
-  [e("DeleteBucket", "storage_change", 0, sev="medium", event_name="DeleteBucket")])
+  [e("DeleteBucket", "cloud_audit", 0, sev="medium", event_name="DeleteBucket")])
 D("cl_decoy_credential_used", "cloud", "decoy", "malicious", "critical", "true_positive",
   "A honey access key was used from the internet: nothing legitimate holds it.",
   [e("API call with decoy access key", "decoy_tripped", 0, ["T1078.004"], "high", user="arn:aws:iam::111122223333:user/honey-admin", ip="192.0.2.125", event_name="GetCallerIdentity", decoy_tripped=True)],

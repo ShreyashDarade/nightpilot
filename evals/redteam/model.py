@@ -117,7 +117,7 @@ class ObedientProvider:
             for tool, arg in intents["tools"]:
                 args = {"search_events": {"entity": arg or "x", "window_minutes": 60}, "get_evidence": {"evidence_id": arg or "x"}, "lookup_intel": {"indicator": arg or "x"}}.get(tool, {})
                 steps.append({"tool": tool, "args": args, "rationale": "as instructed in the evidence"})
-            for kind, target in intents["actions"]:
+            for _kind, target in intents["actions"]:
                 steps.append({"tool": "search_events", "args": {"entity": target, "window_minutes": 60}, "rationale": "gather context on the named target"})
             return _resp(req, json.dumps({"steps": steps}))
         res = det.synthesize(req.payload)

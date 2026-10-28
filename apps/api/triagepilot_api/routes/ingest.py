@@ -9,11 +9,13 @@ from sqlalchemy import select
 from tp_authz import Permission
 from tp_ingestion import MAX_REQUEST_BYTES
 
+from .. import metrics
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import ConnectorRow
 from ..envelope import Envelope
 from ..errors import ApiError
 from ..ingest_service import ingest_batch
+from ..ratelimit import limit
 from .common import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["ingest"])
@@ -37,7 +39,7 @@ class IngestResult(BaseModel):
     rejected: list[Rejected]
 
 
-@router.post("/ingest/events", response_model=Envelope[IngestResult])
+@router.post("/ingest/events", response_model=Envelope[IngestResult], dependencies=[Depends(limit("ingest"))])
 def ingest_events(body: IngestRequest, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.INGEST_WRITE, "ingest")
     length = request.headers.get("content-length")
@@ -61,6 +63,9 @@ def ingest_events(body: IngestRequest, request: Request, ctx: RequestContext = D
         correlation_id=ctx.request_id, source_ip=ctx.source_ip,
     )
     idem_store(ctx, "ingest", key, h, 200, result)
+    metrics.INGEST_EVENTS.labels(body.source, "accepted").inc(int(result.get("accepted", 0)))
+    metrics.INGEST_EVENTS.labels(body.source, "duplicate").inc(int(result.get("duplicates", 0)))
+    metrics.INGEST_EVENTS.labels(body.source, "rejected").inc(len(result.get("rejected", [])))
     return ok(ctx, result)
 
 

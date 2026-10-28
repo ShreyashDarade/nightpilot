@@ -1,0 +1,10 @@
+# Egress allowlist gateway image (same template + renderer as the dev compose, which installs python at start instead).
+# Prebuilt so the prod gateway needs no package download at run time and can run on a read-only root filesystem:
+# the config is rendered into a tmpfs at start, nginx's temp/pid paths point at tmpfs too.
+ARG NGINX_IMAGE=nginx:1.28.0-alpine
+FROM ${NGINX_IMAGE}
+RUN apk add --no-cache python3 \
+ && rm -f /etc/nginx/conf.d/default.conf
+COPY deploy/docker/egress/nginx.conf.template deploy/docker/egress/render.py /templates/
+# nginx master needs root only to drop to the `nginx` worker user; compose drops every other capability.
+ENTRYPOINT ["/bin/sh", "-c", "python3 /templates/render.py /templates/nginx.conf.template /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g 'daemon off; pid /tmp/nginx.pid;'"]

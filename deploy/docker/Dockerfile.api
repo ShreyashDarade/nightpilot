@@ -1,4 +1,6 @@
-FROM python:3.11-slim AS base
+# PYTHON_IMAGE: the prod compose passes a pinned tag from the ECR Public mirror of the Docker official image (no Docker Hub rate limit)
+ARG PYTHON_IMAGE=python:3.11-slim
+FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv==0.10.6
 WORKDIR /app

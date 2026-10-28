@@ -231,7 +231,20 @@ response shapes, not recordings, so only the call to the real API is untested un
 
 **Live-verified (2026-10-28):** the smoke test passes fully hosted on OpenAI (`gpt-6-luna`, and the default
 `gpt-6.1-sol`/`gpt-6.1-terra`; about $0.002 and $0.03 per run) and Moonshot (`kimi-k3.1-pro-highspeed`, about 7k tokens,
-unpriced). Anthropic and Mistral have not been run live yet.
+unpriced). Anthropic and Mistral have not been run live yet. Each provider has a model card (what was verified live, measured
+latencies, what could not be confirmed, what data is sent after redaction, and the provider's public retention and training
+terms with their source URLs and retrieval date) in `evals/reports/model_card_<provider>.json`.
+
+**How the AI is evaluated (Phase 4).** `python -m evals.runner --strict` gates, on the deterministic path with no network:
+the 163-scenario `expanded-v2` set (Wazuh, Elastic, Kubernetes audit, cloud, proxy and identity, including benign look-alikes,
+multi-stage chains and noisy or partial data; every label has a rationale and a blind second-pass review, and metrics are
+reported per source and per priority with 95% intervals on a held-out test split); and a prompt-injection red team (67
+payload families, nine categories, placed in every normalized field the connectors produce, run against a model that obeys
+whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links.
+Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers
+are regression signals and evidence for a calibration proposal, not production accuracy. The held-out result and the
+proposed `risk-policy-1.3` calibration are in `evals/reports/calibration_expanded-v2.json`; the release-threshold status is
+`release_gate_4` in the eval report.
 
 ## Testing & evaluation
 

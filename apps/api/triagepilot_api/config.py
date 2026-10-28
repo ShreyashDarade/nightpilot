@@ -40,6 +40,20 @@ class Settings(BaseSettings):
     run_drain_s: int = 20  # shutdown: how long running investigations may finish before the process exits
     inline_workers: bool = True  # run the intake consumer and investigation worker in-process
     login_rate_limit_per_min: int = 20
+    # ---- security (see net_guard.py, ratelimit.py, security.py)
+    outbound_allow: str | None = None  # TP_OUTBOUND_ALLOW: comma list of hostnames/CIDRs that outbound calls may reach even if private
+    outbound_allow_private: bool | None = None  # default: allowed in dev/test, denied in prod
+    trusted_proxies: str | None = None  # TP_TRUSTED_PROXIES: CIDRs whose X-Forwarded-For/-Proto are believed (e.g. the Caddy container)
+    rate_limits: str | None = None  # TP_RATE_LIMITS: JSON overrides {"ingest": {"tenant": [1200, 60]}}
+    rate_limits_enabled: bool | None = None  # default: on everywhere except env=test (set it to test the limiter)
+    max_body_bytes: int = 1 * 1024 * 1024  # request body limit (streamed, so chunked bodies cannot dodge it)
+    max_ingest_body_bytes: int = 10 * 1024 * 1024  # ingest and bulk-import endpoints
+    expose_openapi: bool | None = None  # default: on in dev/test, off in prod
+    # ---- observability
+    metrics_token: str | None = None  # TP_METRICS_TOKEN: if set, /metrics requires "Authorization: Bearer <token>" (else private peer only)
+    otel_endpoint: str | None = None  # TP_OTEL_ENDPOINT: OTLP/HTTP collector base URL (e.g. http://otel-collector:4318); unset = tracing off
+    otel_service_name: str = "triagepilot-api"
+    otel_sample_ratio: float | None = None  # default 0.1 in prod, 1.0 elsewhere
     # ---- production profile (TP_ENV=prod): see prod_config.py for what is enforced at boot
     local_login: bool = False  # TP_LOCAL_LOGIN=1: password login stays enabled in prod as an audited break-glass path
     public_url: str | None = None  # the externally visible https origin of the console/API

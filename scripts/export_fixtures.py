@@ -273,6 +273,16 @@ def main() -> None:
         dump("errors.local_login_disabled.json", c.post("/v1/auth/login", json={"email": "manager@acme.test", "password": "demo1234"}).json())
         _cfg.env = "test"
 
+        from triagepilot_api import ratelimit as _rl
+
+        _cfg.rate_limits_enabled, _cfg.rate_limits = True, '{"search": {"tenant": [1, 60], "ip": [1000, 60]}}'
+        _rl.set_backend(_rl.MemoryBackend())
+        c.get("/v1/alerts?limit=1", headers=hm)
+        _limited = c.get("/v1/alerts?limit=1", headers=hm)
+        dump("errors.rate_limited.json", {**_limited.json(), "_headers": {k: v for k, v in _limited.headers.items() if k.lower() in ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-scope")}})
+        _cfg.rate_limits_enabled, _cfg.rate_limits = None, None
+        _rl.set_backend(None)
+
         errs = {}
         errs["401_no_token"] = c.get("/v1/alerts").json()
         errs["403_permission_denied"] = c.post("/v1/connectors", headers=h1, json={"type": "mock_edr", "name": "x"}).json()

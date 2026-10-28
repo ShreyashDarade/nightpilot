@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tp_authz import Permission, ReauthError, TokenError, decode_reauth_token, decode_token, permissions_for
 
-from . import audit, sessions
+from . import audit, otel, sessions
 from .config import get_settings, jwt_secret
 from .db.base import session_factory
 from .db.models import AuthSessionRow, MembershipRow, TenantRow, UserRow
@@ -132,6 +132,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
             is_platform=bool(row.UserRow.is_platform),
             session_id=claims.sid,
         )
+        otel.annotate_request(ctx.tenant_id, ctx.user_id, ctx.role)
         request.state.ctx = ctx
         yield ctx
     finally:
@@ -175,7 +176,7 @@ class UnitOfWorkRoute(APIRoute):
                     await run_in_threadpool(ctx.db.rollback)
                     await run_in_threadpool(ctx.flush_deferred_audits)
                 if isinstance(exc, ApiError):
-                    return error_response(request, exc)
+                    return error_response(request, exc, exc.headers or None)
                 raise
             ctx = getattr(request.state, "ctx", None)
             if ctx is not None:

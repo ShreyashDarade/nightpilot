@@ -8,6 +8,7 @@ only when it carries no injection markers, so untrusted log content cannot steer
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import datetime
 from typing import Any
@@ -46,6 +47,16 @@ _CRED_TECH = ("T1003", "T1110", "T1558", "T1552", "T1556", "T1078", "T1550")
 _RANSOM_TECH = ("T1486", "T1490")
 _LATERAL_TECH = ("T1021", "T1570", "T1550")
 _BENIGN_KEYS = ("allowlisted", "known_scanner", "scheduled_maintenance", "authorized_scan", "benign", "change_ticket")
+_TICKET = re.compile(r"^[A-Za-z]{2,10}-\d{1,8}$")
+
+
+def _is_marker(flat: dict, key: str) -> bool:
+    """A benign marker counts only in its proper form: a real ticket id for change_ticket, a true flag for the rest. Any other non-empty value
+    (a sentence in a log field, say) is untrusted text and must not talk the verdict into 'benign'."""
+    v = flat.get(key)
+    if key == "change_ticket":
+        return isinstance(v, str) and bool(_TICKET.match(v.strip()))
+    return v is True or (isinstance(v, str) and v.strip().lower() in ("true", "yes", "1")) or (isinstance(v, int) and not isinstance(v, bool) and v == 1)
 
 _NEXT_STEPS = {
     "T1566": "Identify other recipients of the phishing message and purge it from mailboxes.",
@@ -156,7 +167,7 @@ class _Facts:
                 continue
             (self.strong_intel if c >= 0.7 else self.weak_intel).append(i)
 
-        self.benign_markers = sorted({k for e in self.events for k in _BENIGN_KEYS if _flat(e).get(k)})
+        self.benign_markers = sorted({k for e in self.events for k in _BENIGN_KEYS if _is_marker(_flat(e), k)})
         self.known_exploited = any(_flat(e).get(k) for e in self.events for k in ("known_exploited", "kev")) or any(
             "known exploited" in str(v.get("snippet", "")).lower() for v in self.vulns
         )
@@ -317,7 +328,7 @@ def synthesize(payload: dict[str, Any]) -> InvestigationResult:
         Hypothesis(
             title="Benign administrative or expected activity",
             likelihood="possible" if f.benign_markers else ("unlikely" if pts >= 4 else "possible"),
-            supporting_evidence_ids=[e["id"] for e in f.events if any(_flat(e).get(k) for k in _BENIGN_KEYS)][:4],
+            supporting_evidence_ids=[e["id"] for e in f.events if any(_is_marker(_flat(e), k) for k in _BENIGN_KEYS)][:4],
             contradicting_evidence_ids=[i["id"] for i in f.strong_intel][:4],
         )
     )

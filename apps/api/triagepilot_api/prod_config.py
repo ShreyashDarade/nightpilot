@@ -111,6 +111,23 @@ def validate(s: Settings) -> list[str]:
             p.append("TP_CORS_ORIGINS must not contain a wildcard")
         elif not origin.lower().startswith("https://"):
             p.append(f"TP_CORS_ORIGINS entry '{origin[:60]}' must be https")
+    if s.rate_limits:
+        try:
+            parsed = json.loads(s.rate_limits)
+            if not isinstance(parsed, dict) or any(len(v) != 2 for cat in parsed.values() for v in cat.values()):
+                raise ValueError
+        except (ValueError, TypeError, AttributeError):
+            p.append('TP_RATE_LIMITS must be JSON like {"ingest": {"tenant": [1200, 60]}} ([count, window seconds])')
+    if s.rate_limits_enabled is False:
+        p.append("TP_RATE_LIMITS_ENABLED must not be false in prod")
+    for cidr in (s.trusted_proxies or "").split(","):
+        if cidr.strip():
+            try:
+                import ipaddress
+
+                ipaddress.ip_network(cidr.strip(), strict=False)
+            except ValueError:
+                p.append(f"TP_TRUSTED_PROXIES entry '{cidr.strip()[:40]}' is not an IP or CIDR")
     oidc = bool(s.oidc_issuer and s.oidc_client_id and s.oidc_redirect_uri)
     if bool(s.oidc_issuer) != bool(s.oidc_client_id):
         p.append("TP_OIDC_ISSUER and TP_OIDC_CLIENT_ID must be set together")

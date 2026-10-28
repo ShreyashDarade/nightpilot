@@ -15,6 +15,7 @@ from ..db.models import LEAN_ALERT, AlertRow, EvidenceRow, NormalizedEventRow, R
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..incidents import close_resolved_incidents
+from ..ratelimit import limit
 from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_statuses
 from .common import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
 
@@ -38,7 +39,7 @@ def _like(v: str) -> str:
     return "%" + v.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-@router.get("/alerts", response_model=Envelope[list[AlertSummary]])
+@router.get("/alerts", response_model=Envelope[list[AlertSummary]], dependencies=[Depends(limit("search"))])
 def list_alerts(
     ctx: RequestContext = Depends(current),
     status: AlertStatus | None = None,

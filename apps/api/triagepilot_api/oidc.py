@@ -59,7 +59,9 @@ def set_client_factory(factory: Any) -> None:  # noqa: ANN401 - tests inject a t
 def http() -> httpx.Client:
     if _client_factory is not None:
         return _client_factory()
-    return httpx.Client(timeout=httpx.Timeout(10.0), follow_redirects=False)
+    from .net_guard import guarded_client
+
+    return guarded_client(timeout=10.0)  # the issuer is configuration, but its metadata is network data: never reach internal addresses
 
 
 # ------------------------------------------------------------------ discovery + JWKS (cached)

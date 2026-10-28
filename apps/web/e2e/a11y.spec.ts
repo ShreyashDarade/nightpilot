@@ -1,0 +1,96 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/** axe-core on every main page, in both themes: zero serious or critical violations (WCAG 2.1 A/AA rules). */
+const STAFF: [string, RegExp][] = [
+  ['/', /Overview/],
+  ['/alerts', /Alert/],
+  ['/alerts/al_chain_3', /./],
+  ['/incidents', /Incidents/],
+  ['/pages', /Pages/],
+  ['/review', /Review/],
+  ['/investigations', /Investigations/],
+  ['/graph', /graph/i],
+  ['/cases', /Cases/],
+  ['/hunting', /Hunt/],
+  ['/intel', /intelligence/i],
+  ['/reports', /SOC reporting/],
+  ['/automation', /Automation|Approvals/],
+  ['/decoys', /Decoys/],
+  ['/identities', /identities/i],
+  ['/rules', /Detection rules/],
+  ['/integrations', /Integrations/],
+  ['/admin/audit', /Audit/],
+  ['/admin/users', /Users/],
+  ['/admin/notifications', /Notifications/],
+  ['/admin/compliance', /compliance/],
+  ['/admin/ai', /AI/],
+  ['/admin/agent-safety', /safety/i],
+];
+const PORTAL: [string, RegExp][] = [
+  ['/portal', /Overview/],
+  ['/portal/incidents', /Incidents/],
+  ['/portal/cases', /Cases/],
+  ['/portal/reports', /Reports/],
+];
+
+async function signIn(page: Page, label: RegExp) {
+  await page.goto('/login');
+  await page.getByRole('button', { name: label }).first().click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+}
+
+async function go(page: Page, path: string, h: RegExp) {
+  await page.evaluate((to) => {
+    history.pushState(null, '', to);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await expect(page.getByRole('heading', { level: 1, name: h }).first()).toBeVisible({ timeout: 60_000 });
+  // let lazy data and entrance animations settle (axe reads computed colours)
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(700);
+}
+
+async function audit(page: Page, label: string) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  return r.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${label}: [${v.impact}] ${v.id} — ${v.help} (${v.nodes.length}): ${v.nodes.slice(0, 4).map((n) => `${n.target.join(' ')} ${n.any[0]?.message?.replace(/\s+/g, ' ').slice(0, 160) ?? ''}`).join(' | ')}`);
+}
+
+async function setTheme(page: Page, theme: 'dark' | 'light') {
+  await page.evaluate((t) => {
+    localStorage.setItem('tp_theme', t);
+    document.documentElement.dataset.theme = t;
+  }, theme);
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`staff console pages have no serious/critical axe violations (${theme})`, async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.goto('/login');
+    await setTheme(page, theme);
+    const login = await audit(page, `${theme} /login`);
+    await signIn(page, /Platform admin/);
+    await setTheme(page, theme);
+    const found: string[] = [...login];
+    for (const [p, h] of STAFF) {
+      await go(page, p, h);
+      found.push(...(await audit(page, `${theme} ${p}`)));
+    }
+    expect(found, found.join('\n')).toEqual([]);
+  });
+
+  test(`customer portal pages have no serious/critical axe violations (${theme})`, async ({ page }) => {
+    await page.goto('/login');
+    await setTheme(page, theme);
+    await signIn(page, /Customer \(portal\)/);
+    const found: string[] = [];
+    for (const [p, h] of PORTAL) {
+      await go(page, p, h);
+      found.push(...(await audit(page, `${theme} ${p}`)));
+    }
+    expect(found, found.join('\n')).toEqual([]);
+  });
+}

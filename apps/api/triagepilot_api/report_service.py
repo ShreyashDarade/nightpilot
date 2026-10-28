@@ -24,7 +24,7 @@ from triagepilot_schemas import (
     VerifierReport,
 )
 
-from . import ai_plane, ai_service, audit, reporting_calc
+from . import ai_plane, ai_service, audit, otel, reporting_calc
 from .db.base import system_session, tenant_session
 from .db.models import ReportRow, ReportScheduleRow, TenantRow
 from .serializers import evidence_out
@@ -127,6 +127,11 @@ def _narrate(tenant_id: str, rtype: str, facts: dict[str, Any], evidence: list[E
 
 
 def generate_report(report_id: str, tenant_id: str) -> None:
+    with otel.span("report.generate", report_id=report_id, tenant_id=tenant_id):
+        _generate_report(report_id, tenant_id)
+
+
+def _generate_report(report_id: str, tenant_id: str) -> None:
     """Build a report. Phase A (read + compute) and C (write) use short sessions; the narrator (a model call) runs
     between them with NO transaction open. Never raises: failures are stored sanitized on the report."""
     try:

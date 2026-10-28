@@ -26,7 +26,7 @@ async function nav(page: Page, name: string, heading: string) {
 test.describe('sign-in', () => {
   test('OIDC authorization code + PKCE through the mock IdP, then sign out revokes the session', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Sign in with single sign-on' }).click();
+    await page.getByRole('button', { name: 'Continue with single sign-on' }).click();
     await expect(page).toHaveURL(/\/mock-idp\/authorize\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
@@ -48,7 +48,7 @@ test.describe('sign-in', () => {
     await page.getByRole('button', { name: /^Account menu for/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await out;
-    await expect(page.getByRole('button', { name: 'Sign in with single sign-on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
   });
 
   test('a replayed callback (state already used) is refused', async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe('sign-in', () => {
     await page.goto('/login');
     await page.evaluate(() => localStorage.setItem('tp_mock_local_login', '0'));
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Sign in with single sign-on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
     await expect(page.getByText('Local password sign-in is disabled for this deployment. Use single sign-on.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Platform admin/ })).toHaveCount(0);
@@ -192,8 +192,8 @@ test('connector wizard: manifest review, write-only credential, test, backfill p
   const w = page.getByRole('dialog', { name: 'Add a connector' });
   await w.getByRole('radio', { name: /Wazuh/ }).click();
   await w.getByRole('button', { name: 'Next' }).click();
-  await expect(w.getByText('Required scopes')).toBeVisible();
-  await expect(w.getByText('Egress hosts')).toBeVisible();
+  await expect(w.getByRole('heading', { name: 'Required scopes' })).toBeVisible();
+  await expect(w.getByRole('heading', { name: 'Egress hosts' })).toBeVisible();
   await expect(w.getByText(/Licensing:/)).toBeVisible();
   await expect(w.getByRole('button', { name: 'Next' })).toBeDisabled();
   await w.getByRole('checkbox', { name: /I have reviewed/ }).check();
@@ -252,7 +252,7 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
 
 test('report viewer exports PDF', async ({ page }) => {
   await login(page, /SOC Manager/);
-  await nav(page, 'Reports', 'Reports');
+  await nav(page, 'Reports', 'SOC reporting');
   await page.getByRole('button', { name: 'Generate report' }).click();
   const dlg = page.getByRole('dialog', { name: 'Generate a report' });
   await dlg.getByRole('radio', { name: /SOC metrics/ }).click();

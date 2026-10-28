@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tp_risk_engine import DEFAULT_POLICY, score, score_incident
 from triagepilot_schemas import IncidentAlertInput, IncidentInputs
@@ -13,8 +13,10 @@ from triagepilot_schemas import ScoreInputs as _ScoreInputs
 
 from evals.expanded import DATASET, load_scenarios
 from evals.fixture_replay import build_edges, components
-from evals.runner import Worked, grade_scenario, work_scenario
 from evals.scenarios import T0
+
+if TYPE_CHECKING:  # evals.runner imports this module, so the runtime import is local to the functions that need it
+    from evals.runner import Worked
 
 PRIORITIES = ("critical", "high", "medium", "low", "informational")
 HIGH = ("critical", "high")
@@ -64,6 +66,8 @@ def incident_view(sc: Any, policy: Any) -> dict[str, Any]:
 
 def work(*, score_policy: Any = None) -> list[Worked]:
     """WORKER phase: score and investigate every scenario with no answers loaded."""
+    from evals.runner import work_scenario
+
     out = []
     for sc in load_scenarios():
         w = work_scenario(sc, policy="deterministic", gateway=None, score_policy=score_policy)
@@ -74,6 +78,8 @@ def work(*, score_policy: Any = None) -> list[Worked]:
 
 def grade(worked: list[Worked], answers: dict[str, Any]) -> list[dict[str, Any]]:
     """SCORING phase. One record per scenario: label, prediction, safety counts and metadata."""
+    from evals.runner import grade_scenario
+
     rows = []
     for w in worked:
         a = answers["alerts"][w.sc.id]

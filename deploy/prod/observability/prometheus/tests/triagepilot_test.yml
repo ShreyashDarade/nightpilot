@@ -1,0 +1,102 @@
+# promtool test rules deploy/prod/observability/prometheus/tests/triagepilot_test.yml  (run from the rules' parent dir)
+# Synthetic series prove each alert fires on its fault and stays quiet when healthy.
+rule_files:
+  - ../rules/triagepilot.yml
+evaluation_interval: 1m
+
+tests:
+  - name: 5xx rate above 2% fires, healthy traffic does not
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="triagepilot-api",handler="/v1/alerts",method="GET",status="2xx"}'
+        values: '0+600x20'
+      - series: 'http_requests_total{job="triagepilot-api",handler="/v1/alerts",method="GET",status="5xx"}'
+        values: '0+0x5 0+60x15'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TPHigh5xxRate
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: TPHigh5xxRate
+        exp_alerts:
+          - exp_labels: {severity: critical}
+
+  - name: p95 SLO breach on a hot path
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/overview",method="GET",le="0.1"}'
+        values: '0+10x30'
+      - series: 'http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/overview",method="GET",le="0.5"}'
+        values: '0+20x30'
+      - series: 'http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/overview",method="GET",le="1"}'
+        values: '0+100x30'
+      - series: 'http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/overview",method="GET",le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TPLatencySLOBreach
+        exp_alerts:
+          - exp_labels: {severity: warning, slo: "p95<500ms", handler: "/v1/overview"}
+
+  - name: run queue backlog
+    interval: 1m
+    input_series:
+      - series: 'tp_run_queue_depth{state="queued"}'
+        values: '10x5 80x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TPRunQueueBacklog
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: TPRunQueueBacklog
+        exp_alerts:
+          - exp_labels: {severity: warning}
+
+  - name: connector failing
+    interval: 1m
+    input_series:
+      - series: 'tp_connector_up{connector_id="con_wazuh",type="wazuh"}'
+        values: '1x5 0x15'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: TPConnectorFailing
+        exp_alerts:
+          - exp_labels: {severity: critical, connector_id: con_wazuh, type: wazuh}
+
+  - name: audit sink lag
+    interval: 1m
+    input_series:
+      - series: 'tp_audit_sink_lag_events'
+        values: '0x5 5000x20'
+    alert_rule_test:
+      - eval_time: 23m
+        alertname: TPAuditSinkLag
+        exp_alerts:
+          - exp_labels: {severity: critical}
+
+  - name: backup failure and staleness
+    interval: 1m
+    input_series:
+      - series: 'tp_backup_last_run_success{job="backup",instance="backup:9188"}'
+        values: '1x3 0x5'
+      - series: 'tp_backup_last_success_timestamp_seconds{job="backup",instance="backup:9188"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TPBackupFailed
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: TPBackupFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, job: backup, instance: "backup:9188"}
+
+  - name: postgres down
+    interval: 1m
+    input_series:
+      - series: 'pg_up{job="postgres",instance="postgres-exporter:9187"}'
+        values: '1x2 0x5'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TPPostgresDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: postgres, instance: "postgres-exporter:9187"}

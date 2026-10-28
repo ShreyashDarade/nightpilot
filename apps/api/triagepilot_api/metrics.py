@@ -1,0 +1,208 @@
+"""Prometheus metrics (``GET /metrics``, internal only): RED per route, run queue depth, connector lag, model latency/cost, audit sink lag,
+security counters. A private registry (no default collectors leaking process detail beyond the standard process/gc ones).
+
+Labels are LOW CARDINALITY by design: the route TEMPLATE (``/v1/alerts/{alert_id}``), never the raw path; provider/purpose/source, never
+tenant, user, run or alert ids, never anything from a request body. (Per-tenant breakdowns belong in the audit/usage APIs, not in metrics.)
+"""
+
+from __future__ import annotations
+
+import hmac
+import ipaddress
+import threading
+import time
+from collections.abc import Iterable
+
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    GCCollector,
+    Histogram,
+    PlatformCollector,
+    ProcessCollector,
+    generate_latest,
+)
+from prometheus_client.core import GaugeMetricFamily
+from starlette.requests import Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from .config import get_settings
+
+REGISTRY = CollectorRegistry(auto_describe=True)
+ProcessCollector(registry=REGISTRY)
+PlatformCollector(registry=REGISTRY)
+GCCollector(registry=REGISTRY)
+
+_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
+
+HTTP_REQUESTS = Counter("tp_http_requests_total", "HTTP requests by route template and status (Rate, Errors)", ["method", "route", "status"], registry=REGISTRY)
+HTTP_DURATION = Histogram("tp_http_request_duration_seconds", "HTTP request latency by route template (Duration)", ["method", "route"], buckets=_BUCKETS, registry=REGISTRY)
+HTTP_INFLIGHT = Gauge("tp_http_requests_in_flight", "Requests currently being served", registry=REGISTRY)
+
+MODEL_CALLS = Counter("tp_model_calls_total", "Model calls by provider, purpose and outcome", ["provider", "purpose", "outcome"], registry=REGISTRY)
+MODEL_LATENCY = Histogram("tp_model_latency_seconds", "Model call latency", ["provider", "purpose"], buckets=(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 80, 160), registry=REGISTRY)
+MODEL_COST = Counter("tp_model_cost_usd_total", "Known model spend in USD (calls with an unknown price are NOT added; see unmetered)", ["provider", "purpose"], registry=REGISTRY)
+MODEL_UNMETERED = Counter("tp_model_unmetered_calls_total", "Hosted model calls whose price is unknown", ["provider", "purpose"], registry=REGISTRY)
+MODEL_TOKENS = Counter("tp_model_tokens_total", "Reported model tokens", ["provider", "purpose", "direction"], registry=REGISTRY)
+
+INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and result", ["source", "result"], registry=REGISTRY)
+RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
+AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
+OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)
+NOTIFICATIONS = Counter("tp_notifications_total", "Notification deliveries by channel kind and result", ["kind", "result"], registry=REGISTRY)
+
+AUDIT_SINK_LAG = Gauge("tp_audit_sink_lag_events", "Audit events written but not yet shipped to the external sink (max across tenants)", registry=REGISTRY)
+AUDIT_SINK_LAST_SHIPPED = Gauge("tp_audit_sink_last_shipped_timestamp_seconds", "Unix time of the last successful audit shipment (0 = never)", registry=REGISTRY)
+
+_lag_cache: tuple[float, list[tuple[str, float]]] | None = None
+_lag_lock = threading.Lock()
+LAG_TTL_S = 15.0
+
+
+def connector_lag_seconds() -> list[tuple[str, float]]:
+    """(connector type, seconds since its newest event) across tenants, cached 15 s. Per tenant session (RLS), bounded to 500 tenants."""
+    global _lag_cache
+    with _lag_lock:
+        if _lag_cache and _lag_cache[0] > time.monotonic():
+            return _lag_cache[1]
+    out: dict[str, float] = {}
+    try:
+        from sqlalchemy import func, select
+        from tp_telemetry import utcnow
+
+        from .db.base import system_session, tenant_session
+        from .db.models import ConnectorRow, RawEventRow, TenantRow
+
+        with system_session() as sdb:
+            tenants = list(sdb.execute(select(TenantRow.id).where(TenantRow.status == "active").limit(500)).scalars())
+        now = utcnow()
+        for tid in tenants:
+            with tenant_session(tid, read_only=True) as db:
+                types = {t for (t,) in db.execute(select(ConnectorRow.type).where(ConnectorRow.tenant_id == tid, ConnectorRow.paused.is_(False)))}
+                for t in types:
+                    last = db.execute(select(func.max(RawEventRow.received_at)).where(RawEventRow.tenant_id == tid, RawEventRow.source == t)).scalar_one()
+                    lag = (now - last).total_seconds() if last is not None else float("nan")
+                    if lag == lag:  # not NaN
+                        out[t] = max(out.get(t, 0.0), lag)
+    except Exception:  # noqa: BLE001 - a scrape must never fail because the DB hiccuped
+        return _lag_cache[1] if _lag_cache else []
+    result = sorted(out.items())
+    with _lag_lock:
+        _lag_cache = (time.monotonic() + LAG_TTL_S, result)
+    return result
+
+
+class AppCollector:
+    """Gauges computed at scrape time (queue depth, DB pool, connector lag): always current, no background updater to go stale."""
+
+    def collect(self) -> Iterable:
+        from . import runs
+
+        stats = runs.executor_stats()
+        for name, doc, value in (("tp_run_queue_depth", "Investigation runs waiting for a worker slot", stats["queued"]),
+                                 ("tp_runs_running", "Investigation runs executing now", stats["running"]),
+                                 ("tp_run_capacity", "Configured concurrent investigation runs", stats["capacity"])):
+            g = GaugeMetricFamily(name, doc)
+            g.add_metric([], float(value))
+            yield g
+        try:
+            from .db.base import get_engine
+
+            pool = get_engine().pool
+            if hasattr(pool, "checkedout"):
+                g = GaugeMetricFamily("tp_db_pool_connections_in_use", "Database connections checked out")
+                g.add_metric([], float(pool.checkedout()))
+                yield g
+        except Exception:  # noqa: BLE001
+            pass
+        lag = GaugeMetricFamily("tp_connector_lag_seconds", "Seconds since the newest event from a connector type (max across tenants)", labels=["type"])
+        for t, v in connector_lag_seconds():
+            lag.add_metric([t], v)
+        yield lag
+
+
+REGISTRY.register(AppCollector())  # type: ignore[arg-type]
+
+
+def render() -> tuple[bytes, str]:
+    return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
+
+
+def reset_for_tests() -> None:
+    global _lag_cache
+    with _lag_lock:
+        _lag_cache = None
+
+
+# ------------------------------------------------------------------ access control for /metrics
+
+
+_INTERNAL = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7")]
+
+
+def _internal_peer(request: Request) -> bool:
+    peer = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return get_settings().env != "prod"  # an in-process test client has no IP; never trust a non-IP peer in prod
+    return any(ip in n for n in _INTERNAL)  # explicit ranges (Python's is_private also covers documentation ranges)
+
+
+def allowed(request: Request) -> bool:
+    """Internal network only: a configured bearer token, else a private/loopback peer that did NOT arrive through the public proxy
+    (public traffic always carries X-Forwarded-For)."""
+    token = get_settings().metrics_token
+    if token:
+        auth = request.headers.get("authorization", "")
+        return auth.lower().startswith("bearer ") and hmac.compare_digest(auth.split(" ", 1)[1].strip(), token)
+    return _internal_peer(request) and "x-forwarded-for" not in request.headers and "x-forwarded-host" not in request.headers
+
+
+# ------------------------------------------------------------------ RED middleware
+
+
+def route_template(scope: Scope) -> str:
+    """The matched route as a template, WITH its prefix (``/v1/alerts/{alert_id}``). FastAPI keeps included routers' prefixes out of
+    ``route.path``, so the prefix is recovered from the request path: path = prefix + route path filled with the path params."""
+    route = scope.get("route")
+    fmt = getattr(route, "path_format", None) or getattr(route, "path", None)
+    if not fmt:
+        return "unmatched"
+    try:
+        filled = fmt.format(**{k: v for k, v in (scope.get("path_params") or {}).items()})
+    except (KeyError, IndexError, ValueError):
+        return fmt
+    path = scope.get("path", "")
+    return path[: len(path) - len(filled)] + fmt if path.endswith(filled) else fmt
+
+
+class MetricsMiddleware:
+    """Counts and times every HTTP request by ROUTE TEMPLATE. The template is only known after routing, so it is read after the app ran."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] in ("/metrics", "/healthz", "/readyz"):
+            await self.app(scope, receive, send)
+            return
+        status = {"code": 500}
+        t0 = time.perf_counter()
+        HTTP_INFLIGHT.inc()
+
+        async def tracking_send(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        finally:
+            HTTP_INFLIGHT.dec()
+            template = route_template(scope)  # raw paths would explode the label space (ids, scanners)
+            method = scope["method"] if scope["method"] in ("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD") else "OTHER"
+            HTTP_REQUESTS.labels(method, template, str(status["code"])).inc()
+            HTTP_DURATION.labels(method, template).observe(time.perf_counter() - t0)

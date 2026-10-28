@@ -1,12 +1,12 @@
 {
   "data": {
-    "id": "run_01M61PG3Z87GK4MCJC6AVV50DR",
+    "id": "run_01M61QGDY45R2C9YRG9V799WVJ",
     "tenant_id": "tnt_acme",
     "alert_id": "al_acme_0023",
     "status": "needs_review",
     "template": "default_triage",
-    "created_at": "2026-10-28T16:46:37.544226Z",
-    "finished_at": "2026-10-28T16:46:37.601588Z",
+    "created_at": "2026-10-28T17:04:16.323945Z",
+    "finished_at": "2026-10-28T17:04:16.395049Z",
     "verdict": "true_positive",
     "confidence": 0.9,
     "requested_by": "usr_l1_acme",
@@ -18,8 +18,8 @@
         "index": 0,
         "node": "route",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.552916Z",
-        "finished_at": "2026-10-28T16:46:37.555305Z",
+        "started_at": "2026-10-28T17:04:16.336788Z",
+        "finished_at": "2026-10-28T17:04:16.338414Z",
         "tool": null,
         "tool_args": {},
         "evidence_ids": [],
@@ -29,8 +29,8 @@
         "index": 1,
         "node": "triage",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.555714Z",
-        "finished_at": "2026-10-28T16:46:37.558986Z",
+        "started_at": "2026-10-28T17:04:16.338860Z",
+        "finished_at": "2026-10-28T17:04:16.344612Z",
         "tool": "get_alert_events",
         "tool_args": {
           "alert_id": "al_acme_0023"
@@ -44,8 +44,8 @@
         "index": 2,
         "node": "plan",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.559072Z",
-        "finished_at": "2026-10-28T16:46:37.561865Z",
+        "started_at": "2026-10-28T17:04:16.344754Z",
+        "finished_at": "2026-10-28T17:04:16.348917Z",
         "tool": null,
         "tool_args": {},
         "evidence_ids": [],
@@ -55,8 +55,8 @@
         "index": 3,
         "node": "execute_tools",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.561940Z",
-        "finished_at": "2026-10-28T16:46:37.563185Z",
+        "started_at": "2026-10-28T17:04:16.349000Z",
+        "finished_at": "2026-10-28T17:04:16.350504Z",
         "tool": "lookup_intel",
         "tool_args": {
           "indicator": "10.24.0.14"
@@ -68,14 +68,14 @@
         "index": 4,
         "node": "execute_tools",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.563248Z",
-        "finished_at": "2026-10-28T16:46:37.565978Z",
+        "started_at": "2026-10-28T17:04:16.350587Z",
+        "finished_at": "2026-10-28T17:04:16.353753Z",
         "tool": "lookup_intel",
         "tool_args": {
           "indicator": "192.0.2.44"
         },
         "evidence_ids": [
-          "ev_01M61PG3ZWX5G8G51BYRW5C8H1"
+          "ev_01M61QGDZ0Z6DF9BAHFDAYPCKM"
         ],
         "note": "1 new evidence record(s)"
       },
@@ -83,14 +83,14 @@
         "index": 5,
         "node": "execute_tools",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.566051Z",
-        "finished_at": "2026-10-28T16:46:37.568900Z",
+        "started_at": "2026-10-28T17:04:16.353837Z",
+        "finished_at": "2026-10-28T17:04:16.356793Z",
         "tool": "get_asset_context",
         "tool_args": {
           "entity_value": "acme-web-01"
         },
         "evidence_ids": [
-          "ev_01M61PG3ZZDEEGD9Z0NGDQN7AF"
+          "ev_01M61QGDZ3ZCTP0WBRXE64FGVN"
         ],
         "note": "1 new evidence record(s)"
       },
@@ -98,8 +98,8 @@
         "index": 6,
         "node": "execute_tools",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.569015Z",
-        "finished_at": "2026-10-28T16:46:37.576799Z",
+        "started_at": "2026-10-28T17:04:16.356874Z",
+        "finished_at": "2026-10-28T17:04:16.362891Z",
         "tool": "search_events",
         "tool_args": {
           "entity": "acme-web-01",
@@ -110,7 +110,7 @@
         "evidence_ids": [
           "ev_acme_0064",
           "ev_acme_0043",
-          "ev_01M61PFHZ12PWF9PB3EQH4M90Y",
+          "ev_01M61QFQHC6K0N0VWZA471G5A4",
           "ev_acme_0044",
           "ev_acme_0045",
           "ev_acme_0046"
@@ -121,14 +121,14 @@
         "index": 7,
         "node": "execute_tools",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.576922Z",
-        "finished_at": "2026-10-28T16:46:37.580422Z",
+        "started_at": "2026-10-28T17:04:16.363006Z",
+        "finished_at": "2026-10-28T17:04:16.367455Z",
         "tool": "lookup_intel",
         "tool_args": {
           "indicator": "T1190"
         },
         "evidence_ids": [
-          "ev_01M61PG40AEK96G7G4A3V07A3V"
+          "ev_01M61QGDZDX3M7ZAA25FJ86GH0"
         ],
         "note": "1 new evidence record(s)"
       },
@@ -136,17 +136,17 @@
         "index": 8,
         "node": "retrieve",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.580523Z",
-        "finished_at": "2026-10-28T16:46:37.588340Z",
+        "started_at": "2026-10-28T17:04:16.367591Z",
+        "finished_at": "2026-10-28T17:04:16.374871Z",
         "tool": "search_knowledge",
         "tool_args": {
           "query": "Suspicious User-Agent in web request T1190",
           "limit": 4
         },
         "evidence_ids": [
-          "ev_01M61PG40FBHYM0SH5B1FEZH3P",
-          "ev_01M61PG40GB5E317ZGNNAQYYP4",
-          "ev_01M61PG40JARGHWVJRG5HJSZ4B"
+          "ev_01M61QGDZKE0RXK020Z2P53SRX",
+          "ev_01M61QGDZMWPHN0XJ4PZ8MD052",
+          "ev_01M61QGDZNA1RD3Z6ZAN061WGB"
         ],
         "note": "3 new evidence record(s)"
       },
@@ -154,8 +154,8 @@
         "index": 9,
         "node": "synthesize",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.588427Z",
-        "finished_at": "2026-10-28T16:46:37.594095Z",
+        "started_at": "2026-10-28T17:04:16.374956Z",
+        "finished_at": "2026-10-28T17:04:16.385541Z",
         "tool": null,
         "tool_args": {},
         "evidence_ids": [],
@@ -165,8 +165,8 @@
         "index": 10,
         "node": "verify",
         "status": "ok",
-        "started_at": "2026-10-28T16:46:37.594171Z",
-        "finished_at": "2026-10-28T16:46:37.599050Z",
+        "started_at": "2026-10-28T17:04:16.385630Z",
+        "finished_at": "2026-10-28T17:04:16.392130Z",
         "tool": null,
         "tool_args": {},
         "evidence_ids": [],
@@ -242,12 +242,12 @@
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG3ZWX5G8G51BYRW5C8H1",
+        "id": "ev_01M61QGDZ0Z6DF9BAHFDAYPCKM",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "intel",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:intel:demo-feed-beta:192.0.2.44",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:intel:demo-feed-beta:192.0.2.44",
         "title": "Threat intel: 192.0.2.44 (demo-feed-beta)",
         "snippet": "192.0.2.44 confidence=0.5 Sample source of malformed web requests (synthetic).",
         "fields": {
@@ -262,18 +262,18 @@
           "summary": "Sample source of malformed web requests (synthetic).",
           "license_ref": "synthetic-demo (no third-party data)"
         },
-        "observed_at": "2026-10-28T16:46:37.564733Z",
+        "observed_at": "2026-10-28T17:04:16.352383Z",
         "hash": "99b1439334d3f6ef442bd874c33b2a1edcafffaa4c1d9f10bf0e03040ab4e32b",
         "access_label": "default",
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG3ZZDEEGD9Z0NGDQN7AF",
+        "id": "ev_01M61QGDZ3ZCTP0WBRXE64FGVN",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "asset",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:asset:as_acme_acme-web-01",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:asset:as_acme_acme-web-01",
         "title": "Asset context: acme-web-01",
         "snippet": "host acme-web-01 criticality=70 labels=dmz,web",
         "fields": {
@@ -286,10 +286,10 @@
           ],
           "owner": "it-acme@acme.test",
           "source": "cmdb",
-          "updated_at": "2026-10-28T16:46:00.931989+00:00"
+          "updated_at": "2026-10-28T17:03:38.318812+00:00"
         },
-        "observed_at": "2026-10-28T16:46:37.567690Z",
-        "hash": "a4f933dc77e9875ac59d6a71bbfa3890b57ff6745081a55f8b8cedfb948f6614",
+        "observed_at": "2026-10-28T17:04:16.355600Z",
+        "hash": "e442089e5ad1d9b11ea03fd898101879b4943c79077165e127f3281a0ecc53b3",
         "access_label": "default",
         "provenance": "observed"
       },
@@ -424,18 +424,18 @@
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PFHZ12PWF9PB3EQH4M90Y",
+        "id": "ev_01M61QFQHC6K0N0VWZA471G5A4",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "event",
-        "source_ref": "evt_01M61PFHZ04Q6BZ3JKQ8VT3E3E",
+        "source_ref": "evt_01M61QFQHA3X4PSD21D9S7TM1C",
         "title": "Suspicious DNS query to rare domain",
         "snippet": "Suspicious DNS query to rare domain; host=acme-web-01",
         "fields": {
-          "id": "evt_01M61PFHZ04Q6BZ3JKQ8VT3E3E",
+          "id": "evt_01M61QFQHA3X4PSD21D9S7TM1C",
           "tenant_id": "tnt_acme",
-          "raw_event_id": "raw_01M61PFHYVE7HQVQR25DBT4NN4",
+          "raw_event_id": "raw_01M61QFQH48GZS9DPZ0MPY8VGS",
           "source": "elastic",
           "source_event_id": null,
           "event_time": "2026-10-28T07:07:26Z",
@@ -473,7 +473,7 @@
           "parser_version": "elastic-1.0.0"
         },
         "observed_at": "2026-10-28T07:07:26Z",
-        "hash": "043fe9446ff536345ca2bdbd3fc9d31d4d4052e4958d429573e9440b64ec237e",
+        "hash": "bd9dcc0ebfd14210d9b0e2e82d16aea1c446cc5eeb7e3ad0d9d5f311d180ecad",
         "access_label": "default",
         "provenance": "observed"
       },
@@ -700,12 +700,12 @@
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG40AEK96G7G4A3V07A3V",
+        "id": "ev_01M61QGDZDX3M7ZAA25FJ86GH0",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "intel",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:intel:mitre-attack-bundled:T1190",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:intel:mitre-attack-bundled:T1190",
         "title": "Threat intel: T1190 (mitre-attack-bundled)",
         "snippet": "T1190 confidence=0.5 Exploit Public-Facing Application (initial-access): Exploiting a flaw in an internet-exposed service.",
         "fields": {
@@ -720,18 +720,18 @@
           "summary": "Exploit Public-Facing Application (initial-access): Exploiting a flaw in an internet-exposed service.",
           "license_ref": "MITRE ATT&CK terms of use (CC BY 4.0); subset snapshot"
         },
-        "observed_at": "2026-10-28T16:46:37.578939Z",
+        "observed_at": "2026-10-28T17:04:16.365292Z",
         "hash": "7dbd2a3e11ec726f156383f7cfb7c3a27ee5a1c580a6ecf93c9c867f13caf281",
         "access_label": "default",
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG40FBHYM0SH5B1FEZH3P",
+        "id": "ev_01M61QGDZKE0RXK020Z2P53SRX",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:kb:rb_identity_compromise",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:kb:rb_identity_compromise",
         "title": "Impossible travel and identity compromise",
         "snippet": "# Identity compromise\nUse for impossible-travel alerts, sign-ins without MFA, new MFA methods, or unusual privilege changes.\n\n## Verify\nCompare the two sign-in locations, devices and user agents. VPN or corporate egress points can explain apparent\ntravel. Contact the user through a separate channel.",
         "fields": {
@@ -750,18 +750,18 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T16:46:37.583193Z",
+        "observed_at": "2026-10-28T17:04:16.371043Z",
         "hash": "98acaedd85d8d4be2f17c8ed45ec37d864c0462f1583f5656e8a56cb3e6fcbdc",
         "access_label": "default",
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG40GB5E317ZGNNAQYYP4",
+        "id": "ev_01M61QGDZMWPHN0XJ4PZ8MD052",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:kb:rb_phishing_triage",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:kb:rb_phishing_triage",
         "title": "Phishing email triage",
         "snippet": "# Phishing email triage\nUse when an alert reports a suspicious email, attachment, link, or a user who clicked a link.\n\n## Identify\nFind the message and every recipient. Record sender, reply-to, subject, attachment hashes and URLs.\nCheck whether the sender domain is a lookalike of a company domain.\n\n",
         "fields": {
@@ -779,18 +779,18 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T16:46:37.584471Z",
+        "observed_at": "2026-10-28T17:04:16.372227Z",
         "hash": "b1bccaec06fa9c25a33711c2a06e77476371aefe1d8e41376daccfa685b6dc3f",
         "access_label": "default",
         "provenance": "observed"
       },
       {
-        "id": "ev_01M61PG40JARGHWVJRG5HJSZ4B",
+        "id": "ev_01M61QGDZNA1RD3Z6ZAN061WGB",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61PG3Z87GK4MCJC6AVV50DR:kb:rb_suspicious_powershell",
+        "source_ref": "run_01M61QGDY45R2C9YRG9V799WVJ:kb:rb_suspicious_powershell",
         "title": "Suspicious PowerShell execution",
         "snippet": "# Suspicious PowerShell execution\nUse for encoded commands, download cradles, hidden windows or PowerShell spawned by Office applications.\n\n## Collect\nGather the full command line, parent process, user and host. Retrieve PowerShell script-block logs (event 4104)\nto decode obfuscated or base64 conten",
         "fields": {
@@ -808,7 +808,7 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T16:46:37.586185Z",
+        "observed_at": "2026-10-28T17:04:16.373414Z",
         "hash": "e01ff5ec5660e5c1b058c5ca98b1e6b96cc0c6594679bd2aa1504432f64a3ef6",
         "access_label": "default",
         "provenance": "observed"
@@ -831,7 +831,7 @@
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0,
-        "latency_ms": 3,
+        "latency_ms": 4,
         "degraded": false,
         "reason": "provider_deterministic"
       }
@@ -869,7 +869,7 @@
         {
           "text": "Suspicious DNS query to rare domain (network_conn) was observed at 2026-10-28 07:07 UTC involving host acme-web-01, domain cdn-update.example.",
           "evidence_ids": [
-            "ev_01M61PFHZ12PWF9PB3EQH4M90Y"
+            "ev_01M61QFQHC6K0N0VWZA471G5A4"
           ],
           "support": "direct",
           "provenance": "observed"
@@ -904,7 +904,7 @@
             "ev_acme_0064",
             "ev_acme_0042",
             "ev_acme_0043",
-            "ev_01M61PFHZ12PWF9PB3EQH4M90Y",
+            "ev_01M61QFQHC6K0N0VWZA471G5A4",
             "ev_acme_0044",
             "ev_acme_0045",
             "ev_acme_0046"
@@ -915,7 +915,7 @@
         {
           "text": "192.0.2.44 is listed by demo-feed-beta with confidence 0.5 (last seen 2026-10-27 00:00 UTC); reputation alone is not proof of compromise.",
           "evidence_ids": [
-            "ev_01M61PG3ZWX5G8G51BYRW5C8H1"
+            "ev_01M61QGDZ0Z6DF9BAHFDAYPCKM"
           ],
           "support": "corroborating",
           "provenance": "observed"
@@ -923,7 +923,7 @@
         {
           "text": "ATT&CK reference: T1190 confidence=0.5 Exploit Public-Facing Application (initial-access): Exploiting a flaw in an internet-exposed service.",
           "evidence_ids": [
-            "ev_01M61PG40AEK96G7G4A3V07A3V"
+            "ev_01M61QGDZDX3M7ZAA25FJ86GH0"
           ],
           "support": "contextual",
           "provenance": "observed"
@@ -931,7 +931,7 @@
         {
           "text": "Asset context: acme-web-01 has recorded criticality 70.",
           "evidence_ids": [
-            "ev_01M61PG3ZZDEEGD9Z0NGDQN7AF"
+            "ev_01M61QGDZ3ZCTP0WBRXE64FGVN"
           ],
           "support": "contextual",
           "provenance": "observed"
@@ -939,7 +939,7 @@
         {
           "text": "Runbook 'Impossible travel and identity compromise' is relevant to this alert.",
           "evidence_ids": [
-            "ev_01M61PG40FBHYM0SH5B1FEZH3P"
+            "ev_01M61QGDZKE0RXK020Z2P53SRX"
           ],
           "support": "contextual",
           "provenance": "observed"
@@ -947,7 +947,7 @@
         {
           "text": "Runbook 'Phishing email triage' is relevant to this alert.",
           "evidence_ids": [
-            "ev_01M61PG40GB5E317ZGNNAQYYP4"
+            "ev_01M61QGDZMWPHN0XJ4PZ8MD052"
           ],
           "support": "contextual",
           "provenance": "observed"
@@ -955,7 +955,7 @@
         {
           "text": "Runbook 'Suspicious PowerShell execution' is relevant to this alert.",
           "evidence_ids": [
-            "ev_01M61PG40JARGHWVJRG5HJSZ4B"
+            "ev_01M61QGDZNA1RD3Z6ZAN061WGB"
           ],
           "support": "contextual",
           "provenance": "observed"
@@ -1025,13 +1025,13 @@
       "unreported_token_calls": 0,
       "cost_usd": 0.0,
       "unmetered_calls": 0,
-      "latency_ms": 3,
+      "latency_ms": 4,
       "degraded": false,
       "cost_complete": true
     }
   },
   "meta": {
-    "request_id": "req_01M61PG41CCPSE4WSJWK8RPK3V",
+    "request_id": "req_01M61QGE0TH8H7GDFQSP3YS3XE",
     "next_cursor": null
   }
 }

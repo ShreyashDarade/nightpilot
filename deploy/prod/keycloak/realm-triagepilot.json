@@ -1,0 +1,130 @@
+{
+  "realm": "triagepilot",
+  "displayName": "TriagePilot (test IdP stand-in)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "permanentLockout": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "idp@triagepilot.localhost",
+    "fromDisplayName": "TriagePilot IdP",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
+  },
+  "clientScopes": [
+    {
+      "name": "groups",
+      "description": "Group membership (maps to TriagePilot role and tenant via TP_OIDC_ROLE_MAP)",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "true", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "triagepilot-api-audience",
+      "description": "Adds the API as an audience of SPA tokens",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "aud-triagepilot-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.client.audience": "triagepilot-api", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true"}
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "triagepilot-spa",
+      "name": "TriagePilot console (public, authorization code + PKCE S256)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": ["${TP_PUBLIC_URL}/auth/callback", "${TP_PUBLIC_URL}/auth/reauth-callback"],
+      "webOrigins": ["${TP_PUBLIC_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${TP_PUBLIC_URL}/login",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "backchannel.logout.session.required": "true"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "email", "groups", "triagepilot-api-audience"],
+      "optionalClientScopes": ["offline_access"]
+    },
+    {
+      "clientId": "triagepilot-api",
+      "name": "TriagePilot API (confidential): code redemption with PKCE + secret, token introspection, service account",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_API_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": ["${TP_PUBLIC_URL}/auth/callback", "${TP_PUBLIC_URL}/auth/reauth-callback"],
+      "webOrigins": ["${TP_PUBLIC_URL}"],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "email", "groups"]
+    }
+  ],
+  "groups": [
+    {"name": "tp-acme-analyst-l1"},
+    {"name": "tp-acme-responder-l2"},
+    {"name": "tp-acme-soc-manager"},
+    {"name": "tp-acme-customer-viewer"},
+    {"name": "tp-globex-analyst-l1"},
+    {"name": "tp-globex-soc-manager"},
+    {"name": "tp-northstar-admin"}
+  ],
+  "users": [
+    {"username": "oidc.l1@acme.test", "email": "oidc.l1@acme.test", "firstName": "Ada", "lastName": "Analyst", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-acme-analyst-l1"]},
+    {"username": "oidc.l2@acme.test", "email": "oidc.l2@acme.test", "firstName": "Remy", "lastName": "Responder", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-acme-responder-l2"]},
+    {"username": "oidc.manager@acme.test", "email": "oidc.manager@acme.test", "firstName": "Morgan", "lastName": "Manager", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-acme-soc-manager"]},
+    {"username": "oidc.viewer@acme.test", "email": "oidc.viewer@acme.test", "firstName": "Casey", "lastName": "Customer", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-acme-customer-viewer"]},
+    {"username": "oidc.analyst@globex.test", "email": "oidc.analyst@globex.test", "firstName": "Gil", "lastName": "Globex", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-globex-analyst-l1"]},
+    {"username": "oidc.admin@northstar.test", "email": "oidc.admin@northstar.test", "firstName": "Nia", "lastName": "Admin", "enabled": true, "emailVerified": true,
+     "credentials": [{"type": "password", "value": "${KC_TEST_USER_PASSWORD}", "temporary": false}], "groups": ["tp-northstar-admin"]}
+  ]
+}

@@ -1,0 +1,214 @@
+{
+ "card_version": 1,
+ "provider": "moonshot",
+ "name": "Moonshot Kimi",
+ "retrieved": "2026-10-28",
+ "how_policy_facts_were_gathered": "Pages were read through a fetch tool that returns a model-generated summary; quotes are as relayed. Re-read the primary pages before relying on them. Not legal advice.",
+ "integration": {
+  "api_host": "api.moonshot.ai",
+  "regions": [
+   "cn",
+   "global"
+  ],
+  "adapter": "openai_compat",
+  "egress_allowlist_entry": "api.moonshot.ai",
+  "key_handling": "Per-run, passed by the backend; held only by the provider object; sent only as an auth header to the provider's own host; never logged, stored in usage records or echoed in errors; redirects are never followed."
+ },
+ "catalog": {
+  "price_source": "https://platform.kimi.ai/docs/pricing/chat",
+  "prices_retrieved": null,
+  "models": [
+   {
+    "id": "kimi-k3.1-pro",
+    "display_name": "Kimi K3.1 Pro",
+    "context_window": 1048576,
+    "input_usd_per_mtok": null,
+    "output_usd_per_mtok": null,
+    "price_tier_note": null,
+    "recommended_for": [
+     "investigation"
+    ]
+   },
+   {
+    "id": "kimi-k3.1-pro-highspeed",
+    "display_name": "Kimi K3.1 Pro (high speed)",
+    "context_window": 1048576,
+    "input_usd_per_mtok": null,
+    "output_usd_per_mtok": null,
+    "price_tier_note": null,
+    "recommended_for": [
+     "investigation",
+     "report_narration",
+     "hunt_ranking"
+    ]
+   },
+   {
+    "id": "kimi-k3",
+    "display_name": "Kimi K3",
+    "context_window": 1048576,
+    "input_usd_per_mtok": null,
+    "output_usd_per_mtok": null,
+    "price_tier_note": null,
+    "recommended_for": [
+     "report_narration"
+    ]
+   }
+  ],
+  "recommended_defaults": {
+   "investigation": "kimi-k3.1-pro-highspeed",
+   "report_narration": "kimi-k3.1-pro-highspeed",
+   "hunt_ranking": "kimi-k3.1-pro-highspeed"
+  },
+  "recommended_limits": {
+   "investigation": {
+    "timeout_s": 75,
+    "max_output_tokens": 8192
+   },
+   "report_narration": {
+    "timeout_s": 60,
+    "max_output_tokens": 4096
+   },
+   "hunt_ranking": {
+    "timeout_s": 30,
+    "max_output_tokens": 2048
+   }
+  },
+  "price_policy": "Every price comes from the provider's official pricing page on the retrieval date; where it could not be confirmed it is null and cost shows as unmetered. Prices are never guessed."
+ },
+ "live_verification": {
+  "verified_live": true,
+  "date": "2026-10-28",
+  "what_passed": [
+   "connection test: ok (about 0.35 s), live model list of 6 models",
+   "one investigation per run: both calls served by Moonshot, run completed, verifier passed",
+   "report narration served by Moonshot on the first attempt",
+   "egress: only api.moonshot.ai was contacted (the global endpoint; api.moonshot.cn was never contacted)"
+  ],
+  "models_exercised": [
+   "kimi-k3.1-pro-highspeed",
+   "kimi-k3 (narration debug)"
+  ],
+  "latency_seconds_single_runs": {
+   "kimi-k3.1-pro-highspeed": {
+    "plan": [
+     10.7
+    ],
+    "synthesis": 40.2,
+    "report_narration": [
+     13.3,
+     20.3,
+     21.4
+    ],
+    "hunt_ranking": [
+     5.9,
+     16.0
+    ]
+   }
+  },
+  "cost_usd_per_investigation": null,
+  "cost_note": "No price could be confirmed from the official pricing pages (the tables did not render), so cost is reported as unmetered, and runs are bounded by tokens.",
+  "variability": "Moonshot's chat latency varied more between runs than OpenAI's; one whole live test took 84 s against 56 s for another. K3 models always reason."
+ },
+ "unconfirmed_api_facts": [
+  "every price (the pricing tables did not render): cost is unmetered",
+  "api.moonshot.cn: not in any fetched page (platform.moonshot.cn redirects to platform.kimi.com); kept as an explicit region option",
+  "per-model json_object support and whether it combines with thinking",
+  "rate-limit headers on the chat endpoint (only Retry-After is documented, for engine_overloaded_error)",
+  "temperature is fixed per model, so it is never sent"
+ ],
+ "data_sent": {
+  "sent": [
+   "The static system prompt (planner / synthesizer / narrator / ranker instructions).",
+   "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called.",
+   "For report narration: the metric keys and numeric values of the report, and (incident reports) up to 20 evidence titles and snippets.",
+   "For hunt ranking: static template titles and technique ids only, no customer data.",
+   "The tenant's own API key, as an Authorization header (or x-api-key via the Anthropic SDK), to that provider's host only."
+  ],
+  "not_sent": [
+   "The structured payload used by the deterministic provider (stripped for every hosted call).",
+   "Another provider's key, or any key in a prompt, log, error or usage record.",
+   "Raw events beyond the normalized fields shown above, and anything from another tenant (evidence is tenant-scoped before it reaches a prompt)."
+  ],
+  "redaction_before_hosted": {
+   "setting": "AISettings.redact_before_hosted (default true)",
+   "always_redacted_patterns": [
+    "private_key",
+    "anthropic_key",
+    "generic_api_key",
+    "aws_access_key",
+    "github_token",
+    "jwt",
+    "bearer_token",
+    "credential_assignment",
+    "basic_auth_url"
+   ],
+   "email_addresses": "redacted while redact_before_hosted is true",
+   "NOT_redacted": [
+    "hostnames, usernames that are not email addresses, IP addresses, domains, URLs without credentials, file hashes, process names, and command lines (except credential-looking assignments such as password=...)",
+    "free text inside evidence snippets, which can contain anything the source logged"
+   ],
+   "consequence": "Security telemetry identifiers (hosts, users, IPs, domains) are sent to the provider. Treat the provider as a processor of that data."
+  },
+  "output_handling": "Model output is untrusted: it is verified (citations, grounded actions, injection flags, a rules-based reference verdict), and anything that would render or fetch (markdown images/links, HTML, script URIs) is stripped before storage."
+ },
+ "provider_policy": {
+  "training_on_api_data": {
+   "default": "CONFLICTING official pages: rely on the written contract.",
+   "detail": "The API help page says API data is 'not used to train or improve Kimi's models' and the ZDR page says the platform 'does not use enterprise customer data to train models' by default; the Terms (last updated 2026-07-30) say 'Unless otherwise expressly agreed in writing, Customer Content may be used for' providing, maintaining, developing and improving the services, and the privacy policy says content helps 'optimize our models'.",
+   "sources": [
+    "https://www.kimi.ai/help/kimi-api/api-data-security",
+    "https://platform.kimi.ai/docs/guide/zero-data-retention",
+    "https://platform.kimi.ai/docs/agreement/modeluse.md",
+    "https://platform.kimi.ai/docs/agreement/userprivacy.md"
+   ],
+   "action": "Do not send customer telemetry without an enterprise agreement that states no-training and retention terms in writing."
+  },
+  "retention": {
+   "default": "No default period is stated.",
+   "quote": "Retention periods vary based on factors such as information type, sensitivity, and legal requirements.",
+   "source": "https://platform.kimi.ai/docs/agreement/userprivacy.md",
+   "page_date": "2025-04-30"
+  },
+  "zero_data_retention": {
+   "available": true,
+   "name": "zero-data-retention mode",
+   "how": "Enterprise customers on request; contact sales for evaluation.",
+   "source": "https://platform.kimi.ai/docs/guide/zero-data-retention",
+   "not_covered": [
+    "batch",
+    "direct image/video file uploads",
+    "operational data (security logs, billing)",
+    "third-party models, connectors and plugins"
+   ]
+  },
+  "residency": {
+   "options": "Two independent platforms: the global platform (Moonshot AI PTE. LTD., Singapore) stores data on servers in Singapore and may transfer it abroad; the China platform (platform.moonshot.cn now redirects to platform.kimi.com; Beijing Moonshot AI Technology Co., Ltd.) stores data within mainland China (policy version dated 2026-08-24, Chinese text, summarized).",
+   "keys": "Accounts and keys from the two regional platforms are independent and cannot be mixed (a wrong-platform key returns 401).",
+   "this_gateway": "Defaults to api.moonshot.ai (global). api.moonshot.cn is only used if a tenant explicitly selects the cn region; whether it still serves API traffic after the move to platform.kimi.com is UNCONFIRMED."
+  },
+  "access_and_subprocessors": {
+   "summary": "The privacy policy names provider categories (hosting, cloud, support, analytics, payment) but no named subprocessor list. Internal access policy: UNCONFIRMED."
+  },
+  "agreements": {
+   "privacy_policy": "https://platform.kimi.ai/docs/agreement/userprivacy.md (2025-04-30)",
+   "terms": "https://platform.kimi.ai/docs/agreement/modeluse.md (2026-07-30; Singapore law, SIAC arbitration)",
+   "dpa": "No DPA was found. The Terms require customers handling personal data to give legally adequate privacy notices."
+  },
+  "unconfirmed": [
+   "DPA availability",
+   "default retention period",
+   "named subprocessors",
+   "trust center",
+   "internal access policy",
+   "whether the help-page no-training statement overrides the Terms",
+   "China-platform API terms in English"
+  ]
+ },
+ "controls_that_apply_to_every_provider": [
+  "verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded",
+  "actions are proposals only and must target an observed entity",
+  "prompt-injection red team: an obedient adversary model against 67 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
+  "a model may not quietly de-escalate against the rules-based reading of the same evidence",
+  "deterministic fallback on any provider failure, marked degraded, with the reason"
+ ]
+}

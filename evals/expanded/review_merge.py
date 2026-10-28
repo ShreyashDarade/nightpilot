@@ -34,7 +34,7 @@ def main(argv: list[str]) -> int:
     d = Path(argv[0])
     idmap = json.loads((d / "id_map.json").read_text("utf-8"))
     results = {}
-    for i, f in enumerate(sorted(d.glob("result_*.json")), start=1):
+    for f in sorted(d.glob("result_*.json")):
         for r in json.loads(f.read_text("utf-8")):
             results[idmap[r["id"]]] = {**r, "reviewer": f"blind-model-reviewer-{f.stem.split('_')[1]}"}
     doc = json.loads(REVIEW.read_text("utf-8"))

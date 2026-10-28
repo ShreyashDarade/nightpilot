@@ -26,7 +26,7 @@ class GetAlertEventsArgs(_Args):
 
 # An entity name is an identifier (host, user, process, cloud resource), never a sentence. Evidence text is untrusted, so a planner that copies a
 # log message into a tool argument must be refused: the value would be sent to the tool (and, for intel, possibly to an external service).
-_IDENT_RE = re.compile(r"^[A-Za-z0-9_.\-@:/\$ ]{1,128}$")
+_IDENT_RE = re.compile(r"^[A-Za-z0-9_.\-@:/\\$ ]{1,128}$")  # letters, digits and the separators real host/user/resource names use (incl. DOMAIN\user)
 
 
 def _check_identifier(v: str | None) -> str | None:

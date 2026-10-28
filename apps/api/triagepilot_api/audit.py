@@ -53,6 +53,12 @@ def record(
     return row
 
 
+def outbound_blocked(db: Session, *, tenant_id: str, actor: str, kind: str, reason: str, correlation_id: str, host: str | None = None) -> None:
+    """Every refused outbound destination (connector, webhook, sink, notification) leaves a record: kind + reason + host, never the full URL."""
+    record(db, tenant_id=tenant_id, actor=actor, action="security.outbound_blocked", resource=f"{kind}", correlation_id=correlation_id,
+           result="denied", details={"reason": reason, "host": (host or "")[:120]})
+
+
 def record_independent(**kwargs: Any) -> None:
     """Write an audit event in its own transaction (used for denied/failed attempts whose main
     transaction is rolled back)."""

@@ -41,6 +41,7 @@ class ApiError(Exception):
         self.message = message
         self.details = details or []
         self.status = status or STATUS_BY_CODE.get(code, 400)
+        self.headers: dict[str, str] = {}  # extra response headers (Retry-After on 429)
 
 
 def not_found(what: str = "resource") -> ApiError:
@@ -65,7 +66,7 @@ def error_response(request: Request, err: ApiError, headers: dict[str, str] | No
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return error_response(request, exc)
+        return error_response(request, exc, exc.headers or None)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:

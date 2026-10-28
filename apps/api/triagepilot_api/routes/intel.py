@@ -12,6 +12,7 @@ from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import LEAN_ALERT, AlertRow, AssetRow, VulnerabilityRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..ratelimit import limit
 from ..serializers import alert_summary
 from .common import ok
 
@@ -27,7 +28,7 @@ class AssetDetail(AssetRecord):
     vulnerabilities: list[VulnerabilityRecord] = []
 
 
-@router.get("/intel/lookup", response_model=Envelope[IntelLookup])
+@router.get("/intel/lookup", response_model=Envelope[IntelLookup], dependencies=[Depends(limit("search"))])
 def lookup(ctx: RequestContext = Depends(current), indicator: str = Query(min_length=1, max_length=2048)):
     ctx.require(Permission.INTEL_READ, "intel")
     if not indicator.strip():

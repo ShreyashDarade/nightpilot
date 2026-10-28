@@ -14,10 +14,11 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse, Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import perf, prod_config, readiness, runs
+from . import metrics, otel, perf, prod_config, readiness, runs
 from .config import Settings, get_settings
 from .db.base import init_engine, system_session
-from .errors import ApiError, error_response, install_error_handlers
+from .errors import install_error_handlers
+from .metrics import MetricsMiddleware
 from .routes import (
     actions,
     agentic,
@@ -34,8 +35,7 @@ from .routes import (
     platform,
     reports,
 )
-
-MAX_BODY = 8 * 1024 * 1024
+from .security import BodyLimitMiddleware, SecurityHeadersMiddleware
 
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
@@ -67,7 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        init_engine(settings)
+        otel.instrument_engine(init_engine(settings))
+        otel.instrument_httpx()
         if settings.env == "prod":  # the seeded demo accounts must never exist in a production database
             with system_session() as _db:
                 prod_config.assert_no_demo_users(_db)
@@ -80,30 +81,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
         yield
         stop.set()
+        otel.shutdown()  # flush pending spans
         left = runs.shutdown_executor()  # running investigations get run_drain_s to finish; queued ones are recovered next start
         if left.get("queued") or left.get("running"):
             logging.getLogger("triagepilot.run_executor").warning("shutdown with runs outstanding: %s", left)
 
+    expose = settings.expose_openapi if settings.expose_openapi is not None else settings.env != "prod"  # no schema/docs UI in prod by default
     app = FastAPI(
         title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,
         redirect_slashes=False,  # a 307 to an absolute URL breaks behind the dev proxy; /v1/x/ is simply 404
         description="Phase 1 REST API. Contract: docs/contracts/api.md",
+        docs_url="/docs" if expose else None, redoc_url=None, openapi_url="/openapi.json" if expose else None,
     )
+    app.add_middleware(MetricsMiddleware)  # RED per route template; sits inside the security headers so it times the real handler work
+    app.add_middleware(BodyLimitMiddleware)  # innermost of ours: 413 on the streamed byte count, not only on Content-Length
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)  # responses >= 1 KB; SSE streams are skipped by Starlette
     app.add_middleware(
-        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,  # explicit origins only (never "*": the prod profile refuses it)
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Reauth-Token", "If-Match"],
-        expose_headers=["X-Request-ID", "Idempotent-Replay", "Server-Timing"],
+        expose_headers=["X-Request-ID", "Idempotent-Replay", "Server-Timing", "Retry-After"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)  # outermost: every response, including errors and CORS preflights, carries the headers
 
     @app.middleware("http")
     async def request_id_and_limits(request: Request, call_next):  # noqa: ANN001, ANN202
         rid = new_request_id()
         request.state.request_id = rid
-        length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_BODY:
-            return error_response(request, ApiError("PAYLOAD_TOO_LARGE", "request body too large"))
         timing = perf.start_request()
         t0 = time.perf_counter()
         response: Response = await call_next(request)
@@ -117,6 +121,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai):
         app.include_router(module.router, prefix="/v1")
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics(request: Request) -> Response:
+        if not metrics.allowed(request):  # internal network only; do not even reveal that the route exists
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "route not found", "details": []}, "meta": {"request_id": "req_none"}}, status_code=404)
+        body, ctype = metrics.render()
+        return Response(body, media_type=ctype, headers={"Cache-Control": "no-store"})
+
+    otel.setup(app, settings)  # tracing is on only when TP_OTEL_ENDPOINT is set
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

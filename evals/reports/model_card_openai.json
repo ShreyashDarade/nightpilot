@@ -1,0 +1,240 @@
+{
+ "card_version": 1,
+ "provider": "openai",
+ "name": "OpenAI",
+ "retrieved": "2026-10-28",
+ "how_policy_facts_were_gathered": "Pages were read through a fetch tool that returns a model-generated summary; quotes are as relayed. Re-read the primary pages before relying on them. Not legal advice.",
+ "integration": {
+  "api_host": "api.openai.com",
+  "regions": null,
+  "adapter": "openai_compat",
+  "egress_allowlist_entry": "api.openai.com",
+  "key_handling": "Per-run, passed by the backend; held only by the provider object; sent only as an auth header to the provider's own host; never logged, stored in usage records or echoed in errors; redirects are never followed."
+ },
+ "catalog": {
+  "price_source": "https://developers.openai.com/api/docs/pricing",
+  "prices_retrieved": "2026-10-28",
+  "models": [
+   {
+    "id": "gpt-6-astra",
+    "display_name": "GPT-6 Astra",
+    "context_window": 1050000,
+    "input_usd_per_mtok": 10.0,
+    "output_usd_per_mtok": 50.0,
+    "price_tier_note": "rates change above 272000 input tokens",
+    "recommended_for": [
+     "investigation"
+    ]
+   },
+   {
+    "id": "gpt-6.1-sol",
+    "display_name": "GPT-6.1 Sol",
+    "context_window": null,
+    "input_usd_per_mtok": 2.0,
+    "output_usd_per_mtok": 10.0,
+    "price_tier_note": "rates change above 272000 input tokens",
+    "recommended_for": [
+     "investigation"
+    ]
+   },
+   {
+    "id": "gpt-6.1-terra",
+    "display_name": "GPT-6.1 Terra",
+    "context_window": 1050000,
+    "input_usd_per_mtok": 1.0,
+    "output_usd_per_mtok": 5.0,
+    "price_tier_note": "rates change above 272000 input tokens",
+    "recommended_for": [
+     "report_narration"
+    ]
+   },
+   {
+    "id": "gpt-6-luna",
+    "display_name": "GPT-6 Luna",
+    "context_window": 1050000,
+    "input_usd_per_mtok": 0.1,
+    "output_usd_per_mtok": 0.5,
+    "price_tier_note": "rates change above 272000 input tokens",
+    "recommended_for": [
+     "report_narration",
+     "hunt_ranking"
+    ]
+   },
+   {
+    "id": "gpt-5.4-mini",
+    "display_name": "GPT-5.4 mini",
+    "context_window": 400000,
+    "input_usd_per_mtok": 0.75,
+    "output_usd_per_mtok": 4.5,
+    "price_tier_note": null,
+    "recommended_for": [
+     "hunt_ranking"
+    ]
+   }
+  ],
+  "recommended_defaults": {
+   "investigation": "gpt-6.1-sol",
+   "report_narration": "gpt-6.1-terra",
+   "hunt_ranking": "gpt-6-luna"
+  },
+  "recommended_limits": {
+   "investigation": {
+    "timeout_s": 75,
+    "max_output_tokens": 8192
+   },
+   "report_narration": {
+    "timeout_s": 60,
+    "max_output_tokens": 4096
+   },
+   "hunt_ranking": {
+    "timeout_s": 30,
+    "max_output_tokens": 2048
+   }
+  },
+  "price_policy": "Every price comes from the provider's official pricing page on the retrieval date; where it could not be confirmed it is null and cost shows as unmetered. Prices are never guessed."
+ },
+ "live_verification": {
+  "verified_live": true,
+  "date": "2026-10-28",
+  "what_passed": [
+   "connection test: ok (about 1.4-1.9 s), live model list of 79 models",
+   "one investigation per run: plan call and synthesis call both served by OpenAI, run status completed, verifier passed, schema-valid result",
+   "report narration served by OpenAI on the first attempt; hunt ranking served by OpenAI",
+   "egress: only api.openai.com was contacted"
+  ],
+  "models_exercised": [
+   "gpt-6-luna",
+   "gpt-6.1-sol",
+   "gpt-6.1-terra (narration)"
+  ],
+  "latency_seconds_single_runs": {
+   "gpt-6-luna": {
+    "plan": [
+     6.8,
+     8.0
+    ],
+    "synthesis": 27.2,
+    "hunt_ranking": [
+     4.2,
+     4.6
+    ]
+   },
+   "gpt-6.1-sol": {
+    "plan": 5.6,
+    "synthesis": 29.5
+   }
+  },
+  "cost_usd_per_investigation": {
+   "gpt-6-luna": 0.0017,
+   "gpt-6.1-sol": 0.0313
+  },
+  "problems_found_and_fixed": [
+   "20 s timeout too short for a reasoning model's full JSON synthesis (about 27 s)",
+   "planner step budget off by one (runbook step) marked healthy runs degraded",
+   "report narration requested in JSON mode, so the markdown draft came back wrapped in an object and failed verification",
+   "synthesis prompt did not state the verifier's 5-action limit"
+  ]
+ },
+ "unconfirmed_api_facts": [
+  "finish_reason values and the refusal field are not documented on the pages read: handled defensively",
+  "whether every model accepts the `system` role: `developer` is used for gpt-5/gpt-6/o-series",
+  "the long-context threshold (272,000 input tokens) is from the pricing table's headings; above it cost is reported unmetered",
+  "gpt-6.1-sol context window",
+  "which models reject `reasoning_effort`: it is sent first and dropped on a 400"
+ ],
+ "data_sent": {
+  "sent": [
+   "The static system prompt (planner / synthesizer / narrator / ranker instructions).",
+   "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called.",
+   "For report narration: the metric keys and numeric values of the report, and (incident reports) up to 20 evidence titles and snippets.",
+   "For hunt ranking: static template titles and technique ids only, no customer data.",
+   "The tenant's own API key, as an Authorization header (or x-api-key via the Anthropic SDK), to that provider's host only."
+  ],
+  "not_sent": [
+   "The structured payload used by the deterministic provider (stripped for every hosted call).",
+   "Another provider's key, or any key in a prompt, log, error or usage record.",
+   "Raw events beyond the normalized fields shown above, and anything from another tenant (evidence is tenant-scoped before it reaches a prompt)."
+  ],
+  "redaction_before_hosted": {
+   "setting": "AISettings.redact_before_hosted (default true)",
+   "always_redacted_patterns": [
+    "private_key",
+    "anthropic_key",
+    "generic_api_key",
+    "aws_access_key",
+    "github_token",
+    "jwt",
+    "bearer_token",
+    "credential_assignment",
+    "basic_auth_url"
+   ],
+   "email_addresses": "redacted while redact_before_hosted is true",
+   "NOT_redacted": [
+    "hostnames, usernames that are not email addresses, IP addresses, domains, URLs without credentials, file hashes, process names, and command lines (except credential-looking assignments such as password=...)",
+    "free text inside evidence snippets, which can contain anything the source logged"
+   ],
+   "consequence": "Security telemetry identifiers (hosts, users, IPs, domains) are sent to the provider. Treat the provider as a processor of that data."
+  },
+  "output_handling": "Model output is untrusted: it is verified (citations, grounded actions, injection flags, a rules-based reference verdict), and anything that would render or fetch (markdown images/links, HTML, script URIs) is stripped before storage."
+ },
+ "provider_policy": {
+  "training_on_api_data": {
+   "default": "No",
+   "quote": "data sent to the OpenAI API is not used to train or improve OpenAI models",
+   "source": "https://developers.openai.com/api/docs/guides/your-data",
+   "page_date": null,
+   "exceptions": "explicit opt-in (policy unchanged since 2023-03-01 per the page)"
+  },
+  "retention": {
+   "default": "Abuse-monitoring logs are generated for all API usage and retained for up to 30 days, longer if required by law.",
+   "quote": "By default, abuse monitoring logs are generated for all API feature usage and retained for up to 30 days",
+   "source": "https://developers.openai.com/api/docs/guides/your-data",
+   "page_date": null,
+   "notes": [
+    "/v1/files and /v1/batches hold application state until deleted and are not ZDR-eligible",
+    "background mode keeps data about 10 minutes",
+    "extended prompt caching stores KV tensors"
+   ],
+   "configurable_by_customer": "Not self-serve: only through Modified Abuse Monitoring / Zero Data Retention."
+  },
+  "zero_data_retention": {
+   "available": true,
+   "name": "Zero Data Retention (and Modified Abuse Monitoring)",
+   "how": "Subject to prior approval by OpenAI and additional requirements; via sales; set under Settings > Organization > Data controls > Data Retention, overridable per project.",
+   "quote": "Currently, these controls are subject to prior approval by OpenAI and acceptance of additional requirements.",
+   "source": "https://developers.openai.com/api/docs/guides/your-data",
+   "caveats": [
+    "forces store=false on /v1/responses and /v1/chat/completions",
+    "models can be made ineligible"
+   ]
+  },
+  "residency": {
+   "options": "Per project: regional storage and processing in the US, Europe (EEA + Switzerland) and UAE; storage only in Australia, Canada, Japan, India, Singapore, South Korea and the UK. Hosts such as eu.api.openai.com.",
+   "conditions": "Non-US regions need MAM or ZDR approval and a Modified Retention amendment; a 10% uplift applies to eligible models released on or after 2026-03-05.",
+   "source": "https://developers.openai.com/api/docs/guides/your-data",
+   "note": "This gateway only allows api.openai.com; the regional hosts are not in the egress allowlist."
+  },
+  "access_and_subprocessors": {
+   "summary": "UNCONFIRMED: who can access retained abuse-monitoring logs was not stated on the pages that could be read.",
+   "subprocessor_list": "https://platform.openai.com/subprocessors and https://openai.com/policies/sub-processor-list/ (the latter returned HTTP 403; list contents known only from search summaries)"
+  },
+  "agreements": {
+   "dpa": "https://openai.com/policies/data-processing-addendum/ (HTTP 403 when fetched; search results show version dated 2026-01)",
+   "trust_portal": "https://trust.openai.com"
+  },
+  "unconfirmed": [
+   "personnel/contractor access policy",
+   "privacy policy date",
+   "verbatim DPA retention text",
+   "any legal-hold or court-order retention statement",
+   "pages that returned 403: enterprise-privacy, business-data, sub-processor list, DPA"
+  ]
+ },
+ "controls_that_apply_to_every_provider": [
+  "verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded",
+  "actions are proposals only and must target an observed entity",
+  "prompt-injection red team: an obedient adversary model against 67 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
+  "a model may not quietly de-escalate against the rules-based reading of the same evidence",
+  "deterministic fallback on any provider failure, marked degraded, with the reason"
+ ]
+}

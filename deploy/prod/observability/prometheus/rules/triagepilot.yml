@@ -1,0 +1,150 @@
+# TriagePilot alert rules. Metric names are the platform<->backend metrics contract (see README "Observability"):
+#   http_requests_total{handler,method,status}, http_request_duration_seconds_bucket{handler,method}
+#   tp_run_queue_depth{state}, tp_intake_queue_depth, tp_connector_up{connector_id,type}, tp_connector_lag_seconds{...}
+#   tp_model_request_duration_seconds_bucket{provider,model,purpose}, tp_model_cost_usd_total{...}
+#   tp_audit_sink_lag_events, tp_audit_sink_last_shipped_timestamp_seconds
+#   tp_backup_* (deploy/prod/backup), pg_* (postgres-exporter)
+# Unit tests: deploy/prod/observability/prometheus/tests/triagepilot_test.yml (promtool test rules).
+groups:
+  - name: triagepilot-api
+    rules:
+      - alert: TPApiDown
+        expr: up{job="triagepilot-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "API instance {{ $labels.instance }} is not answering /metrics"
+          runbook: "docker compose -p tp-prod logs api; check /readyz (db, migrations, queue)"
+
+      - alert: TPHigh5xxRate
+        expr: |
+          sum(rate(http_requests_total{job="triagepilot-api",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="triagepilot-api"}[5m])), 1e-9) > 0.02
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 2% of API responses are 5xx ({{ $value | humanizePercentage }})"
+
+      - alert: TPLatencySLOBreach
+        # spec 14.1: non-AI reads/writes p95 < 500 ms (alert detail, hunts and the stream have their own SLOs below)
+        expr: |
+          histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",
+            handler!~"/v1/alerts/\\{alert_id\\}|/v1/hunts.*|/v1/investigations/\\{run_id\\}/stream|/v1/reports/\\{report_id\\}/export"}[5m]))) > 0.5
+        for: 10m
+        labels: {severity: warning, slo: "p95<500ms"}
+        annotations:
+          summary: "p95 latency of {{ $labels.handler }} is {{ $value | humanizeDuration }} (SLO 500 ms)"
+
+      - alert: TPAlertDetailSLOBreach
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/alerts/{alert_id}",method="GET"}[5m]))) > 2
+        for: 10m
+        labels: {severity: warning, slo: "p95<2s"}
+        annotations:
+          summary: "Alert detail p95 is {{ $value | humanizeDuration }} (SLO 2 s)"
+
+      - alert: TPKickoffSLOBreach
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/alerts/{alert_id}/investigations",method="POST"}[5m]))) > 0.3
+        for: 10m
+        labels: {severity: warning, slo: "p95<300ms"}
+        annotations:
+          summary: "Investigation kickoff p95 is {{ $value | humanizeDuration }} (SLO 300 ms)"
+
+      - alert: TPHuntSLOBreach
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler=~"/v1/hunts/run|/v1/hunts/\\{hunt_id\\}/execute"}[5m]))) > 1
+        for: 10m
+        labels: {severity: warning, slo: "p95<1s"}
+        annotations:
+          summary: "Hunt p95 is {{ $value | humanizeDuration }} (SLO 1 s)"
+
+      - alert: TPApiMetricsMissing
+        expr: absent(http_requests_total{job="triagepilot-api"})
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "The API exports no HTTP metrics: dashboards and SLO alerts are blind"
+
+  - name: triagepilot-pipeline
+    rules:
+      - alert: TPRunQueueBacklog
+        expr: max(tp_run_queue_depth{state="queued"}) > 50
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} investigation runs are waiting in the run queue"
+
+      - alert: TPIntakeBacklog
+        expr: max(tp_intake_queue_depth) > 5000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} ingested events are waiting to be normalized"
+
+      - alert: TPConnectorFailing
+        expr: tp_connector_up == 0
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Connector {{ $labels.connector_id }} ({{ $labels.type }}) is failing"
+
+      - alert: TPConnectorLagHigh
+        expr: tp_connector_lag_seconds > 900
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Connector {{ $labels.connector_id }} is {{ $value | humanizeDuration }} behind its source"
+
+      - alert: TPAuditSinkLag
+        expr: max(tp_audit_sink_lag_events) > 1000 or (time() - max(tp_audit_sink_last_shipped_timestamp_seconds) > 900 and max(tp_audit_sink_lag_events) > 0)
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "The external audit sink is behind ({{ $value }})"
+
+      - alert: TPModelLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_request_duration_seconds_bucket[15m]))) > 75
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.provider }} {{ $labels.purpose }} p95 is {{ $value | humanizeDuration }}"
+
+  - name: triagepilot-data
+    rules:
+      - alert: TPBackupFailed
+        expr: tp_backup_last_run_success == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "The last database backup failed"
+          runbook: "docker compose -p tp-prod logs backup; sh scripts/backup_now.sh"
+
+      - alert: TPBackupStale
+        expr: time() - tp_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "No successful backup for {{ $value | humanizeDuration }}"
+
+      - alert: TPBackupJobDown
+        expr: up{job="backup"} == 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "The backup scheduler is not running"
+
+      - alert: TPPostgresDown
+        expr: pg_up == 0 or up{job="postgres"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Postgres is unreachable"
+
+      - alert: TPPostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Postgres connections at {{ $value | humanizePercentage }} of max_connections"

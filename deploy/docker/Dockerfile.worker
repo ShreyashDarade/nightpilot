@@ -1,6 +1,7 @@
 # Investigation worker image. Built WITH network (build stage), run WITHOUT it (internal network only).
 # Runtime image has: no pip, no npm, no curl/wget, no shell tooling beyond busybox-less python, non-root, read-only rootfs.
-FROM python:3.11-slim AS build
+ARG PYTHON_IMAGE=python:3.11-slim
+FROM ${PYTHON_IMAGE} AS build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv==0.10.6
 WORKDIR /app
@@ -12,7 +13,7 @@ RUN uv sync --frozen --all-packages --no-dev
 # optional, build-time only: pre-fetch the local embedding model so nothing is downloaded at run time
 # RUN /app/.venv/bin/python -m tp_retrieval.prefetch --out /opt/models/minilm
 
-FROM python:3.11-slim
+FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 COPY --from=build /app /app
 # remove package managers so runtime installs are impossible even if egress existed

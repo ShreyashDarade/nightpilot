@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { oidcCallback, oidcReauth } from '@/api/hooks-p4';
+import { oidcCallback } from '@/api/hooks-p4';
 import { ErrorState } from '@/components/ui/feedback';
 import { auth } from '@/lib/auth';
 import { homeFor } from '@/lib/oidc-flow';
@@ -33,9 +33,10 @@ export function OidcCallbackPage() {
         if (!code || !pending) throw new Error('This sign-in link is invalid or expired. Start again from the login page.');
         const body = { code, code_verifier: pending.verifier, redirect_uri: pending.redirectUri };
         if (pending.mode === 'reauth') {
+          // Hand the single-use code back to the window that asked; it exchanges it for the reauth token.
           setMsg('Confirming your identity…');
-          const r = await oidcReauth(body);
-          window.opener?.postMessage({ type: 'tp-reauth', token: r.reauth_token, expires_at: r.expires_at }, window.location.origin);
+          if (!window.opener) throw new Error('The window that asked for re-authentication is gone. Try again.');
+          window.opener.postMessage({ type: 'tp-reauth', ...body }, window.location.origin);
           window.close();
           return;
         }

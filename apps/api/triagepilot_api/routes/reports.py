@@ -20,6 +20,7 @@ from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import CaseRow, ReportRow, ReportScheduleRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..ratelimit import limit
 from .common import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["reports"])
@@ -112,7 +113,7 @@ def get_report(report_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, svc.report_out(_row(ctx, report_id)))
 
 
-@router.get("/reports/{report_id}/export")
+@router.get("/reports/{report_id}/export", dependencies=[Depends(limit("export"))])
 def export_report(report_id: str, format: Literal["json", "csv", "html"] = "json",  # noqa: A002
                   ctx: RequestContext = Depends(current)) -> Response:
     ctx.require(Permission.REPORTS_READ, f"report:{report_id}")

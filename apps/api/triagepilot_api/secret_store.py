@@ -51,6 +51,7 @@ def delete(db: Session, tenant_id: str, ref: str) -> bool:
     if row is None:
         return False
     db.delete(row)
+    db.flush()
     return True
 
 

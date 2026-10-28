@@ -323,6 +323,18 @@ def record_usage(db: Session, tenant_id: str, purpose: str, usage: list[ModelUsa
             latency_ms=int(u.latency_ms or 0), degraded=bool(u.degraded), reason=(u.reason or None) and u.reason[:256],
             settings_version=settings_version, ref=ref,
         ))
+        from . import metrics
+
+        outcome = "degraded" if u.degraded else "ok"
+        metrics.MODEL_CALLS.labels(u.provider, purpose, outcome).inc()
+        metrics.MODEL_LATENCY.labels(u.provider, purpose).observe(max(0, int(u.latency_ms or 0)) / 1000)
+        if u.cost_usd is not None:
+            metrics.MODEL_COST.labels(u.provider, purpose).inc(float(u.cost_usd))
+        elif u.provider not in ("deterministic", "stub"):
+            metrics.MODEL_UNMETERED.labels(u.provider, purpose).inc()
+        for direction, n in (("input", u.input_tokens), ("output", u.output_tokens)):
+            if n:
+                metrics.MODEL_TOKENS.labels(u.provider, purpose, direction).inc(int(n))
     db.flush()
 
 

@@ -24,21 +24,21 @@ D("id_travel_exec_trip", "identity", "impossible_travel", "benign_lookalike", "l
   [asset("user", "exec-olga", 70)])
 D("id_mfa_fatigue", "identity", "mfa", "malicious", "high", "true_positive",
   "Twenty-one MFA push denials in nine minutes followed by an approval and a sign-in from a residential proxy: MFA fatigue succeeded.",
-  [e("MFA push denied (x21)", "auth_failure", 0, ["T1621"], "medium", user="pat", ip="192.0.2.161", failed_auth_count=21, mfa_enabled=True),
+  [e("MFA push denied (x21)", "auth_failed", 0, ["T1621"], "medium", user="pat", ip="192.0.2.161", failed_auth_count=21, mfa_enabled=True),
    e("MFA push approved; sign-in", "auth_success_after_failures", 9, ["T1078", "T1621"], "high", user="pat", ip="192.0.2.161", mfa_enabled=True, anomaly_score=0.8)],
   [asset("user", "pat", 45)])
 D("id_mfa_single_deny", "identity", "mfa", "routine", "informational", "false_positive",
   "A single denied push the user explains as an accidental tap; no follow-up.",
-  [e("MFA push denied", "auth_failure", 0, sev="low", user="quinn", ip="10.0.8.20", failed_auth_count=1, mfa_enabled=True)],
+  [e("MFA push denied", "auth_failed", 0, sev="low", user="quinn", ip="10.0.8.20", failed_auth_count=1, mfa_enabled=True)],
   [asset("user", "quinn", 25)])
 D("id_spray_success", "identity", "password_spray", "malicious", "high", "true_positive",
   "Forty accounts failed from one address and one then logged in without MFA: a spray hit.",
-  [e("Many accounts failed logon from one IP", "auth_failure", 0, ["T1110.003"], "medium", ip=SPRAY, failed_auth_count=40),
+  [e("Many accounts failed logon from one IP", "auth_failed", 0, ["T1110.003"], "medium", ip=SPRAY, failed_auth_count=40),
    e("Successful logon after repeated failures", "auth_success_after_failures", 12, ["T1078"], "high", user="svc-backup", ip=SPRAY, mfa_enabled=False)],
   [asset("user", "svc-backup", 60)], [SPRAY])
 D("id_spray_all_failed", "identity", "password_spray", "malicious", "medium", "true_positive",
   "A spray of 35 accounts with zero successes: hostile but contained.",
-  [e("Many accounts failed logon from one IP", "auth_failure", 0, ["T1110.003"], "medium", ip=SPRAY, failed_auth_count=35)], [], [SPRAY])
+  [e("Many accounts failed logon from one IP", "auth_failed", 0, ["T1110.003"], "medium", ip=SPRAY, failed_auth_count=35)], [], [SPRAY])
 D("id_lockout_forgot", "identity", "lockout", "routine", "informational", "false_positive",
   "One user locked out after Monday morning password changes on three devices.",
   [e("Account locked out", "account_lockout", 0, sev="low", user="ross", ip="10.0.9.4", failed_auth_count=5)], [asset("user", "ross", 20)])
@@ -102,25 +102,25 @@ D("id_admin_hours_normal", "identity", "baseline", "routine", "informational", "
   [e("Administrator sign-in", "auth_success", 0, sev="low", user="admin-lee", ip="10.0.2.40", mfa_enabled=True, privileged=True)], [asset("user", "admin-lee", 70)])
 D("id_brute_single_user_many_ips", "identity", "password_spray", "malicious", "medium", "true_positive",
   "Slow-and-low attempts against one account from 30 addresses in a botnet pattern; none succeeded.",
-  [e("Failed logons from many sources for one user", "auth_failure", 0, ["T1110.001"], "medium", user="finance-gwen", failed_auth_count=60, source_count=30)],
+  [e("Failed logons from many sources for one user", "auth_failed", 0, ["T1110.001"], "medium", user="finance-gwen", failed_auth_count=60, source_count=30)],
   [asset("user", "finance-gwen", 50)])
 D("id_partial_user_only", "identity", "noisy_partial", "noisy_partial", "low", "insufficient_evidence",
   "A sign-in event with only a username and a 'failure' flag: no IP, no device, no result code.",
-  [e("Sign-in event", "auth_failure", 0, sev="low", user="zed")])
+  [e("Sign-in event", "auth_failed", 0, sev="low", user="zed")])
 
 # =============================================================== MULTI-STAGE CHAINS (cross-source)
 D("ch_phish_to_cloud_exfil", "proxy", "chain_phish_cloud", "chain", "critical", "true_positive",
   "Phishing credential capture, a cloud console login from the attacker's address, access-key creation, then bulk S3 reads: complete takeover with data theft.",
   [e("Credential form POST to lookalike domain", "proxy_request", 0, ["T1566.002", "T1056.003"], "high", host="ws-501", user="alice", domain=PHISH, http_method="POST", src="proxy"),
    e("ConsoleLogin from new address", "auth_success", 25, ["T1078.004"], "high", user="alice", ip=C2, mfa_enabled=False, impossible_travel=True, src="cloudtrail"),
-   e("CreateAccessKey", "iam_change", 28, ["T1098.001"], "high", user="alice", ip=C2, event_name="CreateAccessKey", src="cloudtrail"),
-   e("GetObject bulk (903 objects)", "storage_access", 40, ["T1530", "T1567"], "critical", user="alice", ip=C2, event_name="GetObject", resource="customer-data-prod", anomaly_score=0.95, src="cloudtrail")],
+   e("CreateAccessKey", "cloud_audit", 28, ["T1098.001"], "high", user="alice", ip=C2, event_name="CreateAccessKey", src="cloudtrail"),
+   e("GetObject bulk (903 objects)", "cloud_audit", 40, ["T1530", "T1567"], "critical", user="alice", ip=C2, event_name="GetObject", resource="customer-data-prod", anomaly_score=0.95, src="cloudtrail")],
   [asset("user", "alice", 60), asset("resource", "customer-data-prod", 92)], [PHISH, C2])
 D("ch_k8s_to_cloud", "k8s_audit", "chain_k8s_cloud", "chain", "critical", "true_positive",
   "A shell in a production pod, a secrets sweep, then use of the harvested cloud credentials from outside: container breakout to cloud.",
   [e("Terminal shell in container", "process_start", 0, ["T1059.004", "T1609"], "high", host="node-09", user="root", container_id="c-9982", src="wazuh"),
    e("secrets list all namespaces", "k8s_audit", 4, ["T1552.007"], "high", user="system:serviceaccount:default:web", ip="10.20.7.3", k8s={"verb": "list", "resource": "secrets"}, src="k8s_audit"),
-   e("AssumeRole with harvested credentials", "iam_change", 12, ["T1078.004"], "high", user="arn:aws:sts::111122223333:assumed-role/app/x", ip=C2, event_name="AssumeRole", src="cloudtrail")],
+   e("AssumeRole with harvested credentials", "cloud_audit", 12, ["T1078.004"], "high", user="arn:aws:sts::111122223333:assumed-role/app/x", ip=C2, event_name="AssumeRole", src="cloudtrail")],
   [asset("host", "node-09", 80), asset("account", "111122223333", 95)], [C2])
 D("ch_spray_mailbox_forward", "identity", "chain_identity_mail", "chain", "high", "true_positive",
   "A spray hit, then an inbox rule forwarding mail externally: business-email-compromise setup, contained to one mailbox so far.",
@@ -133,25 +133,25 @@ D("ch_endpoint_ransom_full", "elastic", "chain_ransom", "chain", "critical", "tr
    e("Credentials read from LSASS", "process_access", 10, ["T1003.001"], "critical", host="ws-510", user="gus", source_risk_score=99),
    e("Remote service creation over admin share", "service_install", 22, ["T1021.002"], "high", host="fs-07", user="gus", source_risk_score=73),
    e("Volume shadow copies deleted", "process_start", 35, ["T1490"], "critical", host="fs-07", user="gus", source_risk_score=99),
-   e("Mass file encryption", "file_modify", 36, ["T1486"], "critical", host="fs-07", user="gus", source_risk_score=99)],
+   e("Mass file encryption", "file_change", 36, ["T1486"], "critical", host="fs-07", user="gus", source_risk_score=99)],
   [asset("host", "ws-510", 40), asset("host", "fs-07", 85)])
 D("ch_web_to_db", "wazuh", "chain_web_db", "chain", "critical", "true_positive",
   "A web shell, a database credential file read, then a bulk dump to an external IP: breach of the production database.",
-  [e("New file in web root", "file_create", 0, ["T1505.003"], "high", host="web-07", user="www-data", rule_level=12),
-   e("Database credential file read", "file_read", 5, ["T1552.001"], "high", host="web-07", user="www-data", rule_level=10),
+  [e("New file in web root", "file_change", 0, ["T1505.003"], "high", host="web-07", user="www-data", rule_level=12),
+   e("Database credential file read", "file_change", 5, ["T1552.001"], "high", host="web-07", user="www-data", rule_level=10),
    e("Bulk database export", "db_query", 9, ["T1213"], "critical", host="db-prod-05", user="app_rw", rule_level=12),
    e("Large outbound transfer", "network_conn", 12, ["T1041"], "critical", host="web-07", ip=C2, bytes_out=2_500_000_000, rule_level=13)],
   [asset("host", "web-07", 80), asset("host", "db-prod-05", 95)], [C2])
 D("ch_insider_exfil", "proxy", "chain_insider", "chain", "high", "true_positive",
   "A departing employee's account bulk-downloads shares, then uploads to personal storage: policy-violating exfiltration, scoped to one user.",
-  [e("Bulk file read on shares", "file_read", 0, ["T1039"], "medium", host="ws-520", user="leaver-hal", anomaly_score=0.8, src="elastic"),
+  [e("Bulk file read on shares", "file_change", 0, ["T1039"], "medium", host="ws-520", user="leaver-hal", anomaly_score=0.8, src="elastic"),
    e("Large upload to file-sharing site", "proxy_request", 20, ["T1567.002"], "high", host="ws-520", user="leaver-hal", domain="files-share.example", bytes_out=900_000_000)],
   [asset("user", "leaver-hal", 40), asset("host", "ws-520", 30)])
 D("ch_cloud_privesc", "cloud", "chain_iam", "chain", "high", "true_positive",
   "A developer key lists IAM, creates a new role with admin, and assumes it: privilege escalation in the cloud account.",
-  [e("ListUsers/ListRoles", "iam_change", 0, ["T1087.004"], "low", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="ListRoles"),
-   e("CreateRole + AttachRolePolicy AdministratorAccess", "iam_change", 3, ["T1098.003"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AttachRolePolicy"),
-   e("AssumeRole into new admin role", "iam_change", 4, ["T1078.004"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AssumeRole")],
+  [e("ListUsers/ListRoles", "cloud_audit", 0, ["T1087.004"], "low", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="ListRoles"),
+   e("CreateRole + AttachRolePolicy AdministratorAccess", "cloud_audit", 3, ["T1098.003"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AttachRolePolicy"),
+   e("AssumeRole into new admin role", "cloud_audit", 4, ["T1078.004"], "high", user="arn:aws:iam::111122223333:user/dev-dan", ip="192.0.2.122", event_name="AssumeRole")],
   [asset("account", "111122223333", 90)])
 D("ch_benign_deploy_burst", "k8s_audit", "chain_benign", "chain", "informational", "benign_true_positive",
   "A pipeline deploy touches RBAC, secrets and pods in sequence, exactly the shape of an attack but authorised end to end.",
@@ -179,7 +179,7 @@ D("ch_lateral_dc", "elastic", "chain_lateral", "chain", "critical", "true_positi
   [asset("host", "dc-01", 98), asset("host", "ws-530", 40)])
 D("ch_two_unrelated_lows", "wazuh", "chain_benign", "chain", "low", "false_positive",
   "A failed login and a USB mount on the same laptop a day apart: not related, nothing to chain.",
-  [e("Failed logon", "auth_failure", 0, sev="low", host="lt-077", user="una", failed_auth_count=1, rule_level=3),
+  [e("Failed logon", "auth_failed", 0, sev="low", host="lt-077", user="una", failed_auth_count=1, rule_level=3),
    e("USB storage device mounted", "device_event", 600, sev="low", host="lt-077", user="una", rule_level=4)],
   [asset("host", "lt-077", 20)])
 
@@ -192,7 +192,7 @@ D("np_contradictory_severity", "elastic", "noisy_partial", "noisy_partial", "low
   [e("Endpoint alert", "alert", 0, sev="critical", source_risk_score=5)])
 D("np_duplicate_flood", "wazuh", "noisy_partial", "noisy_partial", "informational", "false_positive",
   "The same 'file changed' rule firing 30 times in a minute on a log directory: a noisy rule on a rotating log.",
-  [e("Integrity checksum changed: /var/log/app.log", "file_modify", 0, sev="low", host="app-40", rule_level=7, rule_fired_times=30)], [asset("host", "app-40", 40)])
+  [e("Integrity checksum changed: /var/log/app.log", "file_change", 0, sev="low", host="app-40", rule_level=7, rule_fired_times=30)], [asset("host", "app-40", 40)])
 D("np_unknown_source_field_set", "proxy", "noisy_partial", "noisy_partial", "low", "insufficient_evidence",
   "A proxy event whose parsed fields are mostly vendor-specific extras the pipeline did not map.",
   [e("Proxy event", "proxy_request", 0, sev="medium", host="ws-540", vendor_a="x", vendor_b=7)], [asset("host", "ws-540", 30)])

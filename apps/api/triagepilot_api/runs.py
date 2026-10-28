@@ -20,7 +20,7 @@ from tp_authz import issue_run_token
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import RunContext, RunStatus, RunStep
 
-from . import ai_plane, ai_service, audit
+from . import ai_plane, ai_service, audit, otel
 from .config import get_settings, run_token_secret
 from .db.base import tenant_session
 from .db.models import AlertRow, InvestigationRunRow
@@ -48,14 +48,19 @@ def executor() -> RunExecutor:
     global _executor
     with _executor_lock:
         if _executor is None:
-            _executor = RunExecutor(dispatch_run, get_settings().max_concurrent_runs)
+            _executor = RunExecutor(traced_dispatch, get_settings().max_concurrent_runs)
         return _executor
+
+
+def traced_dispatch(run_id: str, tenant_id: str) -> None:
+    with otel.span("investigation.run", run_id=run_id, tenant_id=tenant_id):  # ids only
+        dispatch_run(run_id, tenant_id)
 
 
 def submit(run_id: str, tenant_id: str) -> None:
     """Called after the request transaction committed. Never blocks on a run (pool mode); inline in sync/test mode."""
     if get_settings().run_executor == "sync":
-        dispatch_run(run_id, tenant_id)
+        traced_dispatch(run_id, tenant_id)
     elif not executor().submit(tenant_id, run_id):
         log.warning("run left queued (shutting down) run=%s", run_id)  # recover() re-enqueues it on the next start
 

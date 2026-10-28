@@ -1,0 +1,641 @@
+# TriagePilot production-shaped stack (project `tp-prod`).
+#
+#   sh deploy/prod/init-secrets.sh                                    # once: generates deploy/prod/secrets/* (git-ignored)
+#   docker compose -p tp-prod -f deploy/prod/docker-compose.yml up -d --build            # core stack
+#   docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile idp up -d      # + Keycloak
+#   ... --profile siem (Elasticsearch + Wazuh manager), --profile streaming (Redpanda), --profile heavy (all three)
+#
+# No secret lives in this file or in any image: every credential is a Docker secret file under ./secrets, read at start
+# (bin/with-secrets.sh, or the image's own *_FILE support). Knobs that are not secret come from ./.env (see .env.example).
+#
+# Networks (all `internal: true` networks have no route to the internet):
+#   public           caddy (published 80/443 -> 8080/8443, ACME), api (outbound webhooks/SMTP/SIEM in production)
+#   edge     internal caddy <-> api, keycloak (the public hostname is an alias of caddy here, so the API reaches the IdP
+#                     through the same TLS URL a browser uses)
+#   backend  internal api, postgres, redis, minio, mailhog, connector targets, exporters, prometheus
+#   workers_internal  internal  api <-> investigation-worker <-> egress-gateway (the worker's only network)
+#   egress           egress-gateway only (forwards allowlisted model-provider SNI names)
+#   ops              published 127.0.0.1-only UIs (grafana, prometheus, alertmanager, mailhog, minio console)
+name: tp-prod
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+x-api-env: &api-env
+  TP_ENV: prod
+  TP_PUBLIC_URL: ${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}
+  TP_CORS_ORIGINS: '["${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}"]'
+  TP_JWT_TTL_S: "900"
+  TP_APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+  TP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+  TP_JWT_SECRET_FILE: /run/secrets/jwt_secret
+  TP_RUN_TOKEN_SECRET_FILE: /run/secrets/run_token_secret
+  TP_SECRETS_KEY_FILE: /run/secrets/secrets_key
+  TP_WORKER_URL: http://investigation-worker:9000
+  TP_BLOB_DIR: /app/data/blobs
+  TP_MAX_CONCURRENT_RUNS: ${TP_MAX_CONCURRENT_RUNS:-8}
+  # --- auth: OIDC against the Keycloak stand-in (profile "idp"); replace with your IdP for go-live
+  TP_OIDC_ISSUER: ${TP_OIDC_ISSUER:-https://triagepilot.localhost:8443/idp/realms/triagepilot}
+  TP_OIDC_CLIENT_ID: ${TP_OIDC_CLIENT_ID:-triagepilot-spa}
+  TP_OIDC_CLIENT_SECRET_FILE: /run/secrets/keycloak_api_client_secret
+  TP_OIDC_REDIRECT_URI: ${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}/auth/callback
+  TP_OIDC_SCOPES: openid profile email groups
+  TP_OIDC_ROLE_MAP: ${TP_OIDC_ROLE_MAP:-}    # JSON group -> {role, tenant}; set in deploy/prod/.env (init-secrets.sh creates it from .env.example)
+  TP_LOCAL_LOGIN: ${TP_LOCAL_LOGIN:-0}        # 1 = audited break-glass password login (the load-test overlay sets it)
+  # the API trusts the Caddy local CA (for the IdP URL) in addition to the public roots
+  SSL_CERT_FILE: /app/data/ca/bundle.pem
+  # --- integrations (local stand-ins; change for go-live, see README "Deploying to production")
+  TP_SMTP_HOST: ${TP_SMTP_HOST:-mailhog}
+  TP_SMTP_PORT: ${TP_SMTP_PORT:-1025}
+  TP_SMTP_FROM: ${TP_SMTP_FROM:-triagepilot@triagepilot.localhost}
+  TP_SMTP_STARTTLS: ${TP_SMTP_STARTTLS:-0}
+  TP_S3_ENDPOINT: ${TP_S3_ENDPOINT:-http://minio:9000}
+  TP_S3_REGION: ${TP_S3_REGION:-us-east-1}
+  TP_S3_ACCESS_KEY: ${TP_S3_APP_ACCESS_KEY:-tp-app}
+  TP_S3_SECRET_KEY_FILE: /run/secrets/minio_app_secret_key
+  TP_S3_AUDIT_BUCKET: ${TP_S3_AUDIT_BUCKET:-tp-audit}
+  TP_S3_EXPORT_BUCKET: ${TP_S3_EXPORT_BUCKET:-tp-exports}
+  TP_KAFKA_BOOTSTRAP: ${TP_KAFKA_BOOTSTRAP:-redpanda:9092}
+  TP_ELASTIC_URL: ${TP_ELASTIC_URL:-http://elasticsearch:9200}
+  TP_WAZUH_API_URL: ${TP_WAZUH_API_URL:-https://wazuh-manager:55000}
+  # --- telemetry
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_SERVICE_NAME: triagepilot-api
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
+  PYTHONDONTWRITEBYTECODE: "1"
+
+secrets:
+  postgres_owner_password: {file: ./secrets/postgres_owner_password}
+  app_db_password: {file: ./secrets/app_db_password}
+  backup_db_password: {file: ./secrets/backup_db_password}
+  monitor_db_password: {file: ./secrets/monitor_db_password}
+  redis_password: {file: ./secrets/redis_password}
+  jwt_secret: {file: ./secrets/jwt_secret}
+  run_token_secret: {file: ./secrets/run_token_secret}
+  secrets_key: {file: ./secrets/secrets_key}
+  minio_root_password: {file: ./secrets/minio_root_password}
+  minio_backup_secret_key: {file: ./secrets/minio_backup_secret_key}
+  minio_app_secret_key: {file: ./secrets/minio_app_secret_key}
+  backup_age_recipient: {file: ./secrets/backup_age_recipient}
+  keycloak_admin_password: {file: ./secrets/keycloak_admin_password}
+  keycloak_api_client_secret: {file: ./secrets/keycloak_api_client_secret}
+  keycloak_test_user_password: {file: ./secrets/keycloak_test_user_password}
+  grafana_admin_password: {file: ./secrets/grafana_admin_password}
+  elastic_password: {file: ./secrets/elastic_password}
+  elastic_triagepilot_password: {file: ./secrets/elastic_triagepilot_password}
+  wazuh_api_password: {file: ./secrets/wazuh_api_password}
+
+services:
+  # ------------------------------------------------------------------ edge
+  caddy:
+    <<: *hardening
+    image: tp-prod-web:${TP_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/prod/web/Dockerfile
+    environment:
+      TP_DOMAIN: ${TP_DOMAIN:-triagepilot.localhost}
+      TP_ACME_EMAIL: ${TP_ACME_EMAIL:-ops@triagepilot.localhost}
+      TP_CADDY_TLS: ${TP_CADDY_TLS:-}
+    ports:
+      - "${TP_BIND:-127.0.0.1}:${TP_HTTPS_PORT:-8443}:8443"
+      - "${TP_BIND:-127.0.0.1}:${TP_HTTP_PORT:-8081}:8080"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    networks:
+      public: {}
+      edge:
+        aliases: ["${TP_DOMAIN:-triagepilot.localhost}"]
+      backend: {}
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 256M}
+
+  # ------------------------------------------------------------------ application
+  migrate:  # one-shot, schema OWNER role; the API starts only after it succeeded
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    build: &api-build
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.api
+      args:
+        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.14-slim-bookworm}
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      TP_ENV: prod
+      TP_DB_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
+    secrets: [postgres_owner_password]
+    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  ca-bundle:  # one-shot: public CA roots + Caddy's local root, so the API can verify the IdP URL served by Caddy
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e; mkdir -p /app/data/ca
+        for i in $$(seq 1 60); do [ -s /caddy/caddy/pki/authorities/local/root.crt ] && break; sleep 1; done
+        cat /etc/ssl/certs/ca-certificates.crt > /app/data/ca/bundle.pem
+        if [ -s /caddy/caddy/pki/authorities/local/root.crt ]; then cat /caddy/caddy/pki/authorities/local/root.crt >> /app/data/ca/bundle.pem; echo "bundle: public roots + caddy local CA"; else echo "bundle: public roots only (no local CA: ACME/BYO cert)"; fi
+        chown -R 10001 /app/data/ca
+    volumes:
+      - apidata:/app/data
+      - caddy_data:/caddy:ro
+    network_mode: none
+    depends_on:
+      caddy: {condition: service_healthy}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    restart: "no"
+
+  api:
+    <<: *hardening
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    build: *api-build
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command:
+      - uvicorn
+      - triagepilot_api.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=${TP_API_WORKERS:-1}
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+      - --no-server-header
+      - --timeout-graceful-shutdown=25
+    environment: *api-env
+    secrets: [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, keycloak_api_client_secret, minio_app_secret_key]
+    volumes:
+      - apidata:/app/data
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    networks: [public, edge, backend, workers_internal]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      ca-bundle: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "${TP_API_CPUS:-4.0}", memory: "${TP_API_MEMORY:-2G}"}
+
+  investigation-worker:
+    <<: *hardening
+    image: tp-prod-worker:${TP_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.worker
+      args:
+        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.14-slim-bookworm}
+    environment:
+      TRIAGEPILOT_MODEL_PROVIDER: deterministic
+      TP_API_BASE: http://api:8000
+    networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 768M, pids: 128}
+
+  egress-gateway:
+    <<: *hardening
+    image: tp-prod-egress:${TP_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.egress
+      args:
+        NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28.0-alpine
+    environment:
+      TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}
+      TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}
+      TP_EGRESS_MOONSHOT_CN: ${TP_EGRESS_MOONSHOT_CN:-0}
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
+    read_only: true
+    tmpfs: ["/tmp:size=8m", "/var/cache/nginx:size=16m", "/run:size=1m"]
+    networks:
+      workers_internal:
+        aliases: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai, api.moonshot.cn]  # DNS only; nginx allowlists by SNI
+      egress: {}
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 64M}
+
+  # ------------------------------------------------------------------ data
+  postgres:
+    <<: *hardening
+    image: tp-prod-postgres:${TP_IMAGE_TAG:-local}
+    build: {context: ./postgres}
+    user: postgres
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB",
+              "-c", "log_min_duration_statement=500", "-c", "password_encryption=scram-sha-256", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_USER: triagepilot
+      POSTGRES_DB: triagepilot
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      TP_APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+      TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
+      TP_MONITOR_DB_PASSWORD_FILE: /run/secrets/monitor_db_password
+    secrets: [postgres_owner_password, app_db_password, backup_db_password, monitor_db_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
+      - ./postgres/02-backup-role.sh:/docker-entrypoint-initdb.d/02-backup-role.sh:ro
+    read_only: true
+    tmpfs: ["/var/run/postgresql:size=1m,uid=999,gid=999", "/tmp:size=64m,uid=999,gid=999"]
+    shm_size: 256m
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triagepilot -d triagepilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: {cpus: "${TP_PG_CPUS:-4.0}", memory: "${TP_PG_MEMORY:-1536M}"}
+
+  redis:
+    <<: *hardening
+    image: public.ecr.aws/docker/library/redis:7.4.6-alpine
+    user: "999:1000"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - printf 'requirepass %s\n' "$$(cat /run/secrets/redis_password)" > /tmp/redis.conf && exec redis-server /tmp/redis.conf --save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction --protected-mode yes
+    secrets: [redis_password]
+    read_only: true
+    tmpfs: ["/tmp:size=1m,mode=0700,uid=999", "/data:size=8m,uid=999"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 384M}
+
+  minio:  # S3 stand-in: audit sink, exports, backups
+    <<: *hardening
+    image: ${TP_MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
+    command: ["server", "/data", "--console-address", ":9001"]
+    user: "10005:10005"
+    environment:
+      MINIO_ROOT_USER: ${TP_MINIO_ROOT_USER:-tp-root}
+      MINIO_ROOT_PASSWORD_FILE: minio_root_password
+      MINIO_BROWSER_REDIRECT: "off"
+    secrets: [minio_root_password]
+    volumes: [minio_data:/data]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    ports: ["127.0.0.1:${TP_MINIO_CONSOLE_PORT:-9002}:9001"]
+    networks: [backend, ops]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+
+  minio-setup:
+    image: tp-prod-backup:${TP_IMAGE_TAG:-local}
+    build: &backup-build
+      context: ../..
+      dockerfile: deploy/prod/backup/Dockerfile
+    command: ["/usr/local/bin/minio_setup.sh"]
+    environment:
+      MINIO_ROOT_USER: ${TP_MINIO_ROOT_USER:-tp-root}
+      MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_root_password
+      TP_MINIO_BACKUP_SECRET_FILE: /run/secrets/minio_backup_secret_key
+      TP_MINIO_APP_SECRET_FILE: /run/secrets/minio_app_secret_key
+    secrets: [minio_root_password, minio_backup_secret_key, minio_app_secret_key]
+    read_only: true
+    tmpfs: ["/tmp:size=4m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      minio: {condition: service_healthy}
+    restart: "no"
+
+  backup:  # scheduled encrypted pg_dump -> S3, retention, metrics on :9188
+    <<: *hardening
+    image: tp-prod-backup:${TP_IMAGE_TAG:-local}
+    build: *backup-build
+    environment:
+      TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
+      TP_BACKUP_AGE_RECIPIENT_FILE: /run/secrets/backup_age_recipient
+      TP_S3_ENDPOINT: ${TP_BACKUP_S3_ENDPOINT:-http://minio:9000}
+      TP_S3_ACCESS_KEY: ${TP_BACKUP_S3_ACCESS_KEY:-tp-backup}
+      TP_S3_SECRET_KEY_FILE: /run/secrets/minio_backup_secret_key
+      TP_BACKUP_BUCKET: ${TP_BACKUP_BUCKET:-tp-backups}
+      TP_BACKUP_INTERVAL_S: ${TP_BACKUP_INTERVAL_S:-86400}
+      TP_BACKUP_INITIAL_DELAY_S: ${TP_BACKUP_INITIAL_DELAY_S:-120}
+      TP_BACKUP_RETENTION_DAYS: ${TP_BACKUP_RETENTION_DAYS:-14}
+    secrets: [backup_db_password, backup_age_recipient, minio_backup_secret_key]
+    read_only: true
+    tmpfs: ["/work:size=${TP_BACKUP_WORKDIR_SIZE:-1g},uid=10004", "/tmp:size=8m,uid=10004"]
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio-setup: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 256M}
+
+  mailhog:  # SMTP stand-in (alerts, notifications, IdP mail); UI on 127.0.0.1:${TP_MAILHOG_UI_PORT}
+    <<: *hardening
+    image: mailhog/mailhog:v1.0.1
+    read_only: true
+    ports: ["127.0.0.1:${TP_MAILHOG_UI_PORT:-8026}:8025"]
+    networks: [backend, ops]
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
+
+  # ------------------------------------------------------------------ observability
+  otel-collector:
+    <<: *hardening
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.128.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./observability/otel/collector.yaml:/etc/otelcol/config.yaml:ro"]
+    read_only: true
+    networks: [backend]
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+
+  prometheus:
+    <<: *hardening
+    image: quay.io/prometheus/prometheus:v3.4.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${TP_PROM_RETENTION:-15d}
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    read_only: true
+    ports: ["127.0.0.1:${TP_PROMETHEUS_PORT:-9095}:9090"]
+    networks: [backend, ops]
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 768M}
+
+  alertmanager:
+    <<: *hardening
+    image: quay.io/prometheus/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    read_only: true
+    ports: ["127.0.0.1:${TP_ALERTMANAGER_PORT:-9094}:9093"]
+    networks: [backend, ops]
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SERVER_ROOT_URL: http://127.0.0.1:${TP_GRAFANA_PORT:-3300}/
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_COOKIE_SECURE: "false"   # served on plain http on loopback only; put it behind TLS for remote access
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_PATHS_DATA: /var/lib/grafana/data
+      GF_PATHS_PLUGINS: /var/lib/grafana/data/plugins
+      GF_PATHS_LOGS: /tmp
+    secrets: [grafana_admin_password]
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana/data
+    read_only: true
+    tmpfs: ["/tmp:size=32m"]
+    ports: ["127.0.0.1:${TP_GRAFANA_PORT:-3300}:3000"]
+    networks: [backend, ops]
+    depends_on: [prometheus]
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+
+  postgres-exporter:
+    <<: *hardening
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/triagepilot?sslmode=disable
+      DATA_SOURCE_USER: triagepilot_monitor
+      DATA_SOURCE_PASS_FILE: /run/secrets/monitor_db_password
+    secrets: [monitor_db_password]
+    read_only: true
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
+
+  # ------------------------------------------------------------------ heavy, behind profiles
+  keycloak:  # OIDC stand-in, served at ${TP_PUBLIC_URL}/idp (same origin as the console)
+    <<: *hardening
+    profiles: [idp, heavy]
+    image: quay.io/keycloak/keycloak:26.3.3
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/opt/keycloak/bin/kc.sh"]
+    command:
+      - start
+      - --import-realm
+      - --db=dev-file
+      - --http-enabled=true
+      - --http-port=8080
+      - --http-relative-path=/idp
+      - --hostname=${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}/idp
+      - --proxy-headers=xforwarded
+      - --health-enabled=true
+      - --metrics-enabled=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: tp-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/keycloak_admin_password
+      KC_API_CLIENT_SECRET_FILE: /run/secrets/keycloak_api_client_secret
+      KC_TEST_USER_PASSWORD_FILE: /run/secrets/keycloak_test_user_password
+      TP_PUBLIC_URL: ${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx768m
+    secrets: [keycloak_admin_password, keycloak_api_client_secret, keycloak_test_user_password]
+    volumes:
+      - ./keycloak/realm-triagepilot.json:/opt/keycloak/data/import/realm-triagepilot.json:ro
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - keycloak_data:/opt/keycloak/data/h2
+    networks: [edge]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /idp/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 1G}
+
+  elasticsearch:  # connector target + optional search adapter backend; security on
+    <<: *hardening
+    profiles: [siem, heavy]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"   # internal network only; enable HTTP TLS for a remote cluster
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.ml.enabled: "false"
+      ELASTIC_PASSWORD_FILE: /run/secrets/elastic_password
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    secrets: [elastic_password]
+    volumes: [es_data:/usr/share/elasticsearch/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200/ | grep -q 401"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 2G}
+
+  elastic-setup:
+    profiles: [siem, heavy]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    entrypoint: ["/bin/sh", "/opt/tp/setup.sh"]
+    environment:
+      ELASTIC_PASSWORD_FILE: /run/secrets/elastic_password
+      TP_ELASTIC_PASSWORD_FILE: /run/secrets/elastic_triagepilot_password
+    secrets: [elastic_password, elastic_triagepilot_password]
+    volumes: ["./elastic/setup.sh:/opt/tp/setup.sh:ro"]
+    networks: [backend]
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: "no"
+
+  wazuh-manager:  # connector target: Wazuh server API on :55000 (https, self-signed). No indexer/dashboard (not needed).
+    <<: *hardening
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-manager:4.12.0
+    # the image's s6 init runs as root and manages its own users; capabilities it needs to start its daemons:
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SYS_CHROOT, AUDIT_WRITE]
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/init"]
+    environment:
+      API_USERNAME: wazuh-wui
+      API_PASSWORD_FILE: /run/secrets/wazuh_api_password
+      INDEXER_URL: https://wazuh-indexer.invalid:9200
+      FILEBEAT_SSL_VERIFICATION_MODE: none
+    secrets: [wazuh_api_password]
+    volumes:
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+      - wazuh_queue:/var/ossec/queue
+      - wazuh_api_config:/var/ossec/api/configuration
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:55000/ | grep -q 401"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 1536M}
+
+  redpanda:  # Kafka API (IntakeQueue backend option)
+    <<: *hardening
+    profiles: [streaming, heavy]
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.11
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=768M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+      - --rpc-addr=0.0.0.0:33145
+      - --advertise-rpc-addr=redpanda:33145
+    volumes: [redpanda_data:/var/lib/redpanda/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --exit-when-healthy -X brokers=localhost:9092 | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+networks:
+  public: {}
+  edge: {internal: true}
+  backend: {internal: true}
+  workers_internal: {internal: true}
+  egress: {}
+  ops: {}
+
+volumes:
+  pgdata: {}
+  apidata: {}
+  caddy_data: {}
+  caddy_config: {}
+  minio_data: {}
+  prometheus_data: {}
+  alertmanager_data: {}
+  grafana_data: {}
+  keycloak_data: {}
+  es_data: {}
+  redpanda_data: {}
+  wazuh_etc: {}
+  wazuh_logs: {}
+  wazuh_queue: {}
+  wazuh_api_config: {}

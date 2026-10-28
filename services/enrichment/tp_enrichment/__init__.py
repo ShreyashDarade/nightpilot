@@ -17,8 +17,22 @@ from .provider import (
     technique_card,
     technique_info,
 )
+from .sigma import (
+    FIELD_MAP,
+    SUPPORTED_LOGSOURCES,
+    SigmaAttackMapping,
+    SigmaValidation,
+    sigma_tags_to_attack,
+    validate_sigma,
+)
 
 __all__ = [
+    "FIELD_MAP",
+    "SUPPORTED_LOGSOURCES",
+    "SigmaAttackMapping",
+    "SigmaValidation",
+    "sigma_tags_to_attack",
+    "validate_sigma",
     "ATTACK_VERSION",
     "TACTICS",
     "TECHNIQUES",

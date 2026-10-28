@@ -166,6 +166,7 @@ class Outcome:
     prompt_version: str = "stub-1"
     retrieval_version: str = "stub-1"
     error: str | None = None
+    security_events: list[dict[str, Any]] = field(default_factory=list)  # persisted as audit events (FR-013)
 
 
 Investigator = Callable[..., Outcome]
@@ -233,6 +234,7 @@ def get_investigator() -> tuple[Investigator, str]:
             return Outcome(
                 result=o.result, status=RunStatus(o.status), steps=list(o.steps), usage=list(o.usage),
                 prompt_version=o.prompt_version, retrieval_version=o.retrieval_version, error=o.error,
+                security_events=list(getattr(o, "security_events", []) or []),
             )
 
         return run, "tp_investigations"

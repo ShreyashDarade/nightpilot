@@ -157,6 +157,12 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
             run.status = RunStatus(outcome.status).value
             run.error = outcome.error
             run.prompt_version, run.retrieval_version = outcome.prompt_version, outcome.retrieval_version
+            for sec in outcome.security_events[:50]:  # redaction counts, dropped foreign evidence, injection flags...
+                audit.record(
+                    db, tenant_id=tenant_id, actor=f"run:{run_id}", action="investigation.security_event",
+                    resource=f"run:{run_id}", correlation_id=run.correlation_id,
+                    result="denied" if "denied" in str(sec.get("type", "")) else "success", details=_safe_event(sec),
+                )
             run.usage = [u.model_dump(mode="json") for u in outcome.usage]
             if outcome.steps:
                 run.steps = [s.model_dump(mode="json") for s in outcome.steps]
@@ -174,6 +180,12 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
         if alert is not None and alert.tenant_id == tenant_id and alert.status == "triaging":
             alert.status = "investigating"
             alert.updated_at = now
+
+
+def _safe_event(sec: dict[str, Any]) -> dict[str, Any]:
+    from tp_telemetry import redact
+
+    return redact({k: v for k, v in sec.items() if k != "raw_model_output"})
 
 
 _ = timedelta

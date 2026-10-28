@@ -629,6 +629,11 @@ services:
     profiles: [siem, heavy]
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    # ES insists on 0400/0600 for ELASTIC_PASSWORD_FILE, which Docker Desktop bind mounts can't provide: read it in the
+    # wrapper instead (process environment only, never compose or `docker inspect`)
+    # bash, not sh: dash drops dotted variables such as xpack.security.enabled from the environment it passes on
+    entrypoint: ["/bin/bash", "/opt/tp/with-secrets.sh", "/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
+    command: ["eswrapper"]
     environment:
       discovery.type: single-node
       xpack.security.enabled: "true"
@@ -639,7 +644,9 @@ services:
       ES_JAVA_OPTS: -Xms1g -Xmx1g
       cluster.routing.allocation.disk.threshold_enabled: "false"
     secrets: [elastic_password]
-    volumes: [es_data:/usr/share/elasticsearch/data]
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200/ | grep -q 401"]

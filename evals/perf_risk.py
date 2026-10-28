@@ -43,7 +43,7 @@ def alert_costs() -> list[str]:
     for n in (1, 10, 100, 1000):
         evs = [sc.events[0].model_copy(update={"id": f"o{i}", "event_time": T0 + timedelta(seconds=i)}) for i in range(n + 30)]
         inp = ScoreInputs(tenant_id="t", alert_id="a", events=evs[:n], asset_context=sc.assets)
-        full = best(lambda: score(inp, DEFAULT_POLICY))
+        full = best(lambda inp=inp: score(inp, DEFAULT_POLICY))
         st = AlertScoreState.from_events(evs[:n], DEFAULT_POLICY)
         marg = []
         for e in evs[n:]:
@@ -70,8 +70,8 @@ def incident_costs() -> list[str]:
         nxt = IncidentInputs(tenant_id="t", incident_id="i", alerts=members, edges=edges)
         cache = StageCache()
         score_incident(base, cache=cache)
-        cold = best(lambda: score_incident(nxt), 3)
-        warm = best(lambda: score_incident(nxt, cache=cache), 3)
+        cold = best(lambda nxt=nxt: score_incident(nxt), 3)
+        warm = best(lambda nxt=nxt, cache=cache: score_incident(nxt, cache=cache), 3)
         rows.append(f"  incident with {m + 1:4d} alerts ({3 * (m + 1):5d} events): score_incident no cache {cold:8.2f} ms | one new alert, warm StageCache {warm:7.2f} ms")
     return rows
 

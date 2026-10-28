@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from tp_normalization.core import assigned_field_names
 from triagepilot_schemas import Entity, NormalizedEvent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,11 +53,7 @@ def _source_keys() -> dict[str, set[str]]:
     """Field names assigned in each normalizer's source: fields["x"] = ... and dict-literal keys of fields = {...}."""
     out: dict[str, set[str]] = {}
     for f in sorted(NORMALIZER_DIR.glob("*.py")):
-        s = f.read_text("utf-8")
-        ks = set(re.findall(r'fields\["(\w+)"\]', s)) | set(re.findall(r'\bf\["(\w+)"\]', s))
-        for m in re.finditer(r"fields[^=\n]*=\s*\{([^}]*)\}", s, re.S):
-            ks |= set(re.findall(r'"(\w+)"\s*:', m.group(1)))
-        out[f.stem] = ks
+        out[f.stem] = assigned_field_names(f.read_text("utf-8"))
     return out
 
 
@@ -73,7 +69,7 @@ def inventory() -> list[Site]:
     for k in ENTITY_KINDS:
         add("entity", k, "generic", "universal")
     add("extension", "vendor_unmapped_field", "generic", "universal")
-    group_of = {"wazuh": "wazuh", "elastic": "elastic", "infra": "infra", "core": "generic", "__init__": "generic"}
+    group_of = {"wazuh": "wazuh", "endpoint": "wazuh", "elastic": "elastic", "infra": "infra", "core": "generic", "__init__": "generic"}
     for stem, keys in _source_keys().items():
         for k in keys:
             add("field", k, group_of.get(stem, "generic"), "normalizer_source")

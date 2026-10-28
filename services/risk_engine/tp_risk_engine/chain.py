@@ -15,6 +15,7 @@ least one observed/analyst-confirmed link (heuristic-only links cannot page).
 from __future__ import annotations
 
 from collections import OrderedDict, defaultdict
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -44,9 +45,16 @@ def score_incident(
     *,
     computed_at: datetime | None = None,
     cache: StageCache | None = None,
+    event_ids: Mapping[str, Sequence[str]] | None = None,
+    load_events: Callable[[str], list[NormalizedEvent]] | None = None,
 ) -> IncidentScore:
     """Score an incident. `cache` (optional) remembers each member alert's stage candidates, so re-scoring an incident after ONE new or changed alert only matches stage rules
-    against that alert's events instead of every event of every member; the result is identical with or without it (see `StageCache` for the contract)."""
+    against that alert's events instead of every event of every member; the result is identical with or without it (see `StageCache` for the contract).
+
+    Skipping the event load for cached alerts: pass `event_ids={alert_id: [event ids in event_time order]}` (what a cheap `SELECT id, event_time` returns, with the SAME limit and
+    order the full load would use) and leave `IncidentAlertInput.events` EMPTY for members you did not load. A member found in the cache is served from it without touching its events;
+    for a member NOT in the cache the events come from `IncidentAlertInput.events` if present, else from `load_events(alert_id)`; if neither exists a ValueError names the alert
+    (a silent empty scan would under-score the incident). Alerts without an `event_ids` entry fall back to the ids of their `events`. `cache.is_cached(...)` tells beforehand."""
     cp = chain_policy or DEFAULT_CHAIN_POLICY
     sp = score_policy or DEFAULT_POLICY
     now = computed_at or datetime.now(UTC)
@@ -84,7 +92,7 @@ def score_incident(
     cands: dict[str, list[tuple[Any, str | None, datetime, Entity | None]]] = defaultdict(list)  # stage -> (alert, technique, time, entity)
     exempt_events = 0
     for al in members:
-        items, exempt = _alert_candidates(al, cp, cache)
+        items, exempt = _alert_candidates(al, cp, cache, event_ids=event_ids, load_events=load_events)
         exempt_events += exempt
         for stage, tech, at, entity in items:
             cands[stage].append((al, tech, at, entity))
@@ -225,6 +233,15 @@ class StageCache:
         while len(self._d) > self.max_alerts:
             self._d.popitem(last=False)
 
+    @staticmethod
+    def key(alert_id: str, event_ids: Sequence[str], cp: ChainPolicy | None = None) -> tuple[Any, ...]:
+        cp = cp or DEFAULT_CHAIN_POLICY
+        return (alert_id, tuple(event_ids), cp.version, tuple(cp.exempt_fields))
+
+    def is_cached(self, alert_id: str, event_ids: Sequence[str], chain_policy: ChainPolicy | None = None) -> bool:
+        """True if `score_incident(..., cache=self, event_ids={alert_id: event_ids})` can serve this alert without its events (does not touch hit/miss counters or LRU order)."""
+        return self.key(alert_id, event_ids, chain_policy) in self._d
+
     def invalidate(self, alert_id: str) -> None:
         for k in [k for k in self._d if k[0] == alert_id]:
             del self._d[k]
@@ -236,15 +253,31 @@ class StageCache:
         return len(self._d)
 
 
-def _alert_candidates(al: Any, cp: ChainPolicy, cache: StageCache | None) -> tuple[list[tuple[str, str | None, datetime, Entity | None]], int]:
+def _alert_candidates(
+    al: Any, cp: ChainPolicy, cache: StageCache | None, *, event_ids: Mapping[str, Sequence[str]] | None = None,
+    load_events: Callable[[str], list[NormalizedEvent]] | None = None,
+) -> tuple[list[tuple[str, str | None, datetime, Entity | None]], int]:
     """(stage, technique, time, entity) candidates of ONE alert in the order the full scan produces them, and its count of exempt events."""
-    ordered = sorted(al.events, key=lambda e: e.event_time)
+    given = event_ids.get(al.alert_id) if event_ids is not None else None
+    ordered = None
     key = None
     if cache is not None:
-        key = (al.alert_id, tuple(e.id for e in ordered), cp.version, tuple(cp.exempt_fields))
+        if given is not None:
+            ids = tuple(given)
+        else:
+            ordered = sorted(al.events, key=lambda e: e.event_time)
+            ids = tuple(e.id for e in ordered)
+        key = cache.key(al.alert_id, ids, cp)
         hit = cache.get(key)
         if hit is not None:
             return hit
+    events = al.events
+    if not events and given is not None and load_events is not None:
+        events = load_events(al.alert_id)
+    if not events and given:  # ids were announced but nothing to scan: refuse instead of scoring an empty alert
+        raise ValueError(f"stage candidates for alert {al.alert_id} are not cached and no events were supplied (pass them or a load_events callback)")
+    if ordered is None or events is not al.events:
+        ordered = sorted(events, key=lambda e: e.event_time)
     items: list[tuple[str, str | None, datetime, Entity | None]] = []
     exempt = 0
     seen: set[tuple[str, str | None]] = set()

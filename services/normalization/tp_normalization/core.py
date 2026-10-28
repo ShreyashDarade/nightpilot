@@ -138,6 +138,21 @@ def clean_techniques(values: Any) -> list[str]:
     return out
 
 
+def assigned_field_names(text: str) -> set[str]:
+    """Normalized `fields` names a normalizer module's SOURCE assigns, for tools that must know them without running it (the Sigma validator's "does any connector emit this
+    field" check and the red-team site inventory). Recognised: `fields["x"] = ...`, the keys of a `fields = {...}` literal, mapping-table rows `("source.path", "x", "kind"|None)`
+    and a module-level `PRODUCED_FIELDS = ("x", ...)` declaration (for fields written through helpers). The tests run the normalizers on real-shaped events and fail if one emits
+    a field this function cannot see."""
+    keys = set(re.findall(r'fields\["(\w+)"\]', text)) | set(re.findall(r'\bf\["(\w+)"\]', text))
+    for m in re.finditer(r"fields[^=\n]*=\s*\{([^}]*)\}", text, re.S):
+        keys |= set(re.findall(r'"(\w+)"\s*:', m.group(1)))
+    keys |= set(re.findall(r'\(\s*"[\w.@\[\]-]+"\s*,\s*"(\w+)"\s*,\s*(?:"\w+"|None)\s*\)', text))
+    decl = re.search(r"PRODUCED_FIELDS\s*=\s*\(([^)]*)\)", text, re.S)
+    if decl:
+        keys |= set(re.findall(r'"(\w+)"', decl.group(1)))
+    return keys
+
+
 def snapshot_remaining(raw: dict[str, Any]) -> dict[str, Any]:
     """Deep copy used by normalizers to track unconsumed (unknown) fields."""
     return copy.deepcopy(raw)

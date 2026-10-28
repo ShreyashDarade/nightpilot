@@ -62,6 +62,7 @@ class ProcessOutcome:
     message: str | None = None
     issues: list[dict[str, str]] = field(default_factory=list)
     touched: set[str] = field(default_factory=set)  # alert ids created/updated (incl. decoy-trip alerts)
+    event: NormalizedEvent | None = None  # the normalized event just stored (a deferred batch feeds it to the alert's incremental score state)
     created_info: dict[str, Any] | None = None  # for a deferred batch: what finalize_alerts needs to audit the alert it created
 
 
@@ -141,14 +142,36 @@ def _is_public(value: str) -> bool:
 # ------------------------------------------------------------------ scoring & correlation
 
 
-def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime) -> None:
-    rows = db.execute(
-        select(NormalizedEventRow)
-        .where(NormalizedEventRow.tenant_id == alert.tenant_id, NormalizedEventRow.alert_id == alert.id)
-        .order_by(NormalizedEventRow.event_time)
-        .limit(200)
-    ).scalars().all()
-    events = [event_out(r) for r in rows]
+MAX_REBUILD_EVENTS = 1000  # when the state has to be rebuilt from stored events: the first N (in arrival order)
+
+
+def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None) -> None:
+    """Score the alert. With the AI plane's incremental ``AlertScoreState`` the cost of a new occurrence is flat: the stored state absorbs ONLY ``new_events``
+    (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
+    ``new_events`` not known) is rebuilt once from the stored events. Results equal scoring all events from scratch."""
+    policy = tenant_policy.resolve(db, alert.tenant_id, enrich.policy)  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
+    incremental = getattr(enrich.scorer, "__module__", "").startswith("tp_risk_engine")
+    state = None
+    if incremental and alert.score_state and new_events is not None:
+        try:
+            from tp_risk_engine import AlertScoreState, PolicyMismatch
+
+            state = AlertScoreState.from_dict(alert.score_state)
+            for e in new_events:
+                state.add_event(e, policy)
+        except ImportError:
+            state = None
+        except (ValueError, KeyError, TypeError, PolicyMismatch):  # stale state / different rules: rebuild below
+            state = None
+    events: list[NormalizedEvent] = []
+    if state is None:
+        rows = db.execute(
+            select(NormalizedEventRow)
+            .where(NormalizedEventRow.tenant_id == alert.tenant_id, NormalizedEventRow.alert_id == alert.id)
+            .order_by(NormalizedEventRow.event_time)
+            .limit(MAX_REBUILD_EVENTS if incremental else 200)
+        ).scalars().all()
+        events = [event_out(r) for r in rows]
     assets: list[Entity] = []
     intel = []
     seen_ind: set[str] = set()
@@ -165,10 +188,16 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime)
         elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
             seen_ind.add(ent.value)
             intel.extend(enrich.intel.lookup(ent.value))
-    result = enrich.scorer(
-        ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel),
-        tenant_policy.resolve(db, alert.tenant_id, enrich.policy),  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
-    )
+    if incremental:
+        if state is None:
+            from tp_risk_engine import AlertScoreState
+
+            state = AlertScoreState.from_events(events, policy)
+        result = state.score(policy, asset_context=assets, intel_matches=intel, computed_at=now)
+        alert.score_state = state.to_dict()
+    else:
+        result = enrich.scorer(
+            ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel), policy)
     alert.score = result.model_dump(mode="json")
     alert.risk_score = result.score
     override = alert.priority_override
@@ -297,7 +326,7 @@ def process_raw(
     ))
     db.flush()
     if not defer_scoring:
-        score_alert(db, enrich, alert, now)
+        score_alert(db, enrich, alert, now, new_events=[ev])
         correlate_alert(db, alert, now)
         if created:
             audit.record(
@@ -324,17 +353,18 @@ def process_raw(
                          correlation_id=correlation_id, result="denied",
                          details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
     return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched,
-                          created_info={"fingerprint": fp.value, "source": ev.source} if created else None)
+                          created_info={"fingerprint": fp.value, "source": ev.source} if created else None, event=ev)
 
 
-def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: dict[str, dict[str, Any]], touched: set[str], *, actor: str, correlation_id: str) -> None:
+def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: dict[str, dict[str, Any]], touched: set[str], *, actor: str, correlation_id: str,
+                    new_events: dict[str, list[NormalizedEvent]] | None = None) -> None:
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
     for aid in sorted(touched):
         alert = db.get(AlertRow, aid)
         if alert is None or alert.tenant_id != tenant_id:
             continue
-        score_alert(db, enrich, alert, now)
+        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(aid))
         correlate_alert(db, alert, now)
         db.flush()  # the next alert's link lookup must see the links this one just created (autoflush is off)
         if aid in created:
@@ -348,9 +378,14 @@ def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datet
     want = {(e.kind, e.value): e for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300}
     if not want:
         return
+    seen: set[tuple[str, str, str]] = db.info.setdefault("tp_assets_seen", set())  # assets this transaction already knows exist: no query for them again
+    todo = {k: e for k, e in want.items() if (tenant_id, *k) not in seen}
+    if not todo:
+        return
     have = {(a.kind, a.value) for a in db.execute(select(AssetRow).where(
-        AssetRow.tenant_id == tenant_id, AssetRow.value.in_([v for _, v in want]))).scalars()}
-    for (kind, value), ent in want.items():
+        AssetRow.tenant_id == tenant_id, AssetRow.value.in_([v for _, v in todo]))).scalars()}
+    for (kind, value), ent in todo.items():
+        seen.add((tenant_id, kind, value))
         if (kind, value) in have:
             continue
         digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode(), usedforsecurity=False).hexdigest()[:16]  # noqa: S324 - an id, not a security use

@@ -21,8 +21,10 @@ jobs:
         run: |
           mkdir -p deploy/prod/secrets && touch deploy/prod/secrets/placeholder   # build needs no secret; compose wants the dir
           $DC build
-      - name: trivy (HIGH/CRITICAL with a released fix fail the job; the full list is in the artifact)
-        run: TRIVY_FLAGS=--ignore-unfixed SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh
+      - name: trivy, every HIGH/CRITICAL (the report is the artifact; the gate is the next step)
+        run: SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh || true
+      - name: Gate 2 - every finding is fixed or has a documented acceptance (deploy/SECURITY_EXCEPTIONS.json)
+        run: python3 deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify
       - name: Summary
         if: always()
         run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"

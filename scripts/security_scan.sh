@@ -118,7 +118,7 @@ fi
 # ---------------------------------------------------------------- trivy
 if ! skip trivy; then
   note "## trivy (images built by the prod stack; HIGH and CRITICAL)"
-  IMAGES=${TRIVY_IMAGES:-"tp-prod-api:local tp-prod-worker:local tp-prod-web:local tp-prod-egress:local tp-prod-postgres:local tp-prod-backup:local"}
+  IMAGES=${TRIVY_IMAGES:-"tp-prod-api:local tp-prod-worker:local tp-prod-web:local tp-prod-egress:local tp-prod-postgres:local tp-prod-backup:local tp-prod-pdf:local"}
   for img in $IMAGES; do
     f="$OUT/trivy-$(echo "$img" | tr '/:' '__').json"
     $D run --rm -v /var/run/docker.sock:/var/run/docker.sock -v tp-trivy-cache:/root/.cache/ ghcr.io/aquasecurity/trivy:0.64.1 \

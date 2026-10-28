@@ -23,6 +23,7 @@ ARG PGVECTOR_PKG=postgresql-16-pgvector
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends "${PGVECTOR_PKG}" libsodium23 \
+ && apt-get purge -y gnupg dirmngr gnupg-l10n gpg gpg-agent gpgconf gpgsm \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /usr/local/bin/gosu
 COPY --from=walg /tmp/wal-g /usr/local/bin/wal-g

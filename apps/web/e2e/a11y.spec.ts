@@ -2,6 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 /** axe-core on every main page, in both themes: zero serious or critical violations (WCAG 2.1 A/AA rules). */
+// Long multi-page tests: a retained trace is hundreds of MB and adds nothing to an axe report.
+test.use({ trace: 'off' });
 const STAFF: [string, RegExp][] = [
   ['/', /Overview/],
   ['/alerts', /Alert/],

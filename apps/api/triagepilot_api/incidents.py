@@ -37,11 +37,58 @@ def min_priority_ok(priority: str, minimum: str | None) -> bool:
     return minimum is None or _RANK[priority] >= _RANK[minimum]
 
 
-def _score_incident(inputs: IncidentInputs) -> IncidentScore:
+_STAGES: Any = None  # tp_risk_engine.chain.StageCache: each member alert's stage candidates, so only a new/changed alert is matched against the stage rules (per worker)
+
+
+def _has_event_free_scoring() -> bool:
+    try:
+        from tp_risk_engine.chain import StageCache
+
+        return hasattr(StageCache, "is_cached")
+    except ImportError:
+        return False
+
+
+def _stage_cache() -> Any:  # noqa: ANN401
+    global _STAGES
+    if _STAGES is None:
+        from tp_risk_engine.chain import StageCache  # type: ignore[import-not-found]
+
+        _STAGES = StageCache()
+    return _STAGES
+
+
+EVENTS_PER_ALERT = 100  # events of one member alert that feed the chain scorer (first N in time order)
+
+
+def _member_event_ids(db: Session, tenant_id: str, alert_ids: list[str]) -> dict[str, list[str]]:
+    """alert id -> its first EVENTS_PER_ALERT event ids in event_time order: ONE query of ids only (no row-to-model work), the cache key the chain scorer uses."""
+    from sqlalchemy import func
+
+    rn = func.row_number().over(partition_by=NormalizedEventRow.alert_id, order_by=(NormalizedEventRow.event_time, NormalizedEventRow.id)).label("rn")
+    sub = select(NormalizedEventRow.alert_id.label("alert_id"), NormalizedEventRow.id.label("id"), NormalizedEventRow.event_time.label("t"), rn).where(
+        NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.alert_id.in_(alert_ids)).subquery()
+    out: dict[str, list[str]] = {a: [] for a in alert_ids}
+    for alert_id, eid in db.execute(select(sub.c.alert_id, sub.c.id).where(sub.c.rn <= EVENTS_PER_ALERT).order_by(sub.c.alert_id, sub.c.t, sub.c.id)):
+        out[alert_id].append(eid)
+    return out
+
+
+def _load_events(db: Session, tenant_id: str, alert_id: str) -> list[Any]:
+    evs = db.execute(
+        select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.alert_id == alert_id)
+        .order_by(NormalizedEventRow.event_time, NormalizedEventRow.id).limit(EVENTS_PER_ALERT)
+    ).scalars().all()
+    return [event_out(e) for e in evs]
+
+
+def _score_incident(inputs: IncidentInputs, event_ids: dict[str, list[str]] | None = None, load_events: Any = None) -> IncidentScore:  # noqa: ANN401
     try:
         from tp_risk_engine import score_incident  # type: ignore[import-not-found]
 
-        return score_incident(inputs)
+        if event_ids is not None:
+            return score_incident(inputs, cache=_stage_cache(), event_ids=event_ids, load_events=load_events)
+        return score_incident(inputs, cache=_stage_cache())
     except ImportError:  # AI plane without chain scoring: conservative max-of-members fallback
         top = max(inputs.alerts, key=lambda a: a.score.score)
         pr = max((a.score.priority for a in inputs.alerts), key=lambda p: _RANK[p.value])
@@ -113,16 +160,16 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         inc = existing[0] if existing else None
         was_critical = bool(inc and inc.priority == "critical")
         inc_id = inc.id if inc else new_id("inc")
+        ids = _member_event_ids(db, tenant_id, [a.id for a in alerts])
+        cache = _stage_cache() if _has_event_free_scoring() else None
         alert_inputs = []
         for a in alerts:
-            evs = db.execute(
-                select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.alert_id == a.id)
-                .order_by(NormalizedEventRow.event_time).limit(100)
-            ).scalars().all()
-            alert_inputs.append(IncidentAlertInput(
-                alert_id=a.id, score=ScoreResult(**a.score), events=[event_out(e) for e in evs], first_seen=a.first_seen, last_seen=a.last_seen))
+            # an alert whose stage candidates are cached for exactly these event ids is scored WITHOUT loading its events (a new occurrence changes the ids: that alert, only, is loaded)
+            lean = cache is not None and cache.is_cached(a.id, ids[a.id])
+            alert_inputs.append(IncidentAlertInput(alert_id=a.id, score=ScoreResult(**a.score), events=[] if lean else _load_events(db, tenant_id, a.id),
+                                                   first_seen=a.first_seen, last_seen=a.last_seen))
         inputs = IncidentInputs(tenant_id=tenant_id, incident_id=inc_id, alerts=alert_inputs, edges=edges)
-        score = _score_incident(inputs)
+        score = _score_incident(inputs, event_ids=ids if cache is not None else None, load_events=(lambda aid: _load_events(db, tenant_id, aid)) if cache is not None else None)
         ents: list[dict[str, Any]] = []
         have: set[tuple[str, str]] = set()
         for a in alerts:

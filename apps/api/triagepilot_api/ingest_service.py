@@ -39,6 +39,7 @@ def ingest_batch(
     touched: set[str] = set()
     store, enrich = blobs(), enrichment()
     created: dict[str, dict[str, Any]] = {}
+    arrived: dict[str, list[Any]] = {}  # alert id -> the new events of this batch (a decoy-tripped alert is rescored in full: it is not listed)
     for index, event in enumerate(events):
         data, rej = serialize_event(index, event)
         if rej is not None or data is None:
@@ -69,11 +70,13 @@ def ingest_batch(
             touched |= out.touched
             if out.created_alert and out.alert_id and out.created_info:
                 created[out.alert_id] = out.created_info
+            if out.alert_id and out.event is not None:
+                arrived.setdefault(out.alert_id, []).append(out.event)
         elif out.status == "duplicate":
             duplicates += 1
         else:
             rejected.append({"index": index, "code": out.code or "PARSE_ERROR", "message": out.message or "rejected"})
-    finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation_id)  # score + correlate each alert ONCE per batch
+    finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation_id, new_events=arrived)  # score + correlate each alert ONCE per batch
     refresh_incidents(db, tenant_id, touched, correlation_id=correlation_id)
     audit.record(
         db, tenant_id=tenant_id, actor=actor, action="ingest.batch", resource=f"source:{source}",

@@ -61,7 +61,7 @@ def _identity_names(ev: NormalizedEvent) -> set[str]:
 
 def check_agent_scope(db: Session, tenant_id: str, ev: NormalizedEvent, alert_id: str, correlation_id: str) -> int:
     """Record out-of-scope actions by registered agent identities. Returns number of violations."""
-    identities = db.execute(select(AgentIdentityRow).where(AgentIdentityRow.tenant_id == tenant_id)).scalars().all()
+    identities = _identities(db, tenant_id)
     if not identities:
         return 0
     names = _identity_names(ev)
@@ -90,7 +90,7 @@ def canonical_aliases(db: Session, tenant_id: str, ev: NormalizedEvent) -> list[
     Sourced ONLY from the admin-registered identity inventory (name + aliases), never from event text, so an attacker
     controlling a log field cannot manufacture a link between two identities.
     """
-    identities = db.execute(select(AgentIdentityRow).where(AgentIdentityRow.tenant_id == tenant_id)).scalars().all()
+    identities = _identities(db, tenant_id)
     if not identities:
         return []
     names = _identity_names(ev)
@@ -109,9 +109,21 @@ def canonical_aliases(db: Session, tenant_id: str, ev: NormalizedEvent) -> list[
 # ------------------------------------------------------------------ decoys
 
 
+def _cached(db: Session, key: tuple[str, str], load: Any) -> Any:  # noqa: ANN401
+    """Per-transaction memo: a batch of events reads the tenant's identity/decoy lists ONCE, not once per event (the lists cannot change mid-request)."""
+    cache = db.info.setdefault("tp_cache", {})
+    if key not in cache:
+        cache[key] = load()
+    return cache[key]
+
+
+def _identities(db: Session, tenant_id: str) -> list[AgentIdentityRow]:
+    return _cached(db, ("identities", tenant_id), lambda: list(db.execute(select(AgentIdentityRow).where(AgentIdentityRow.tenant_id == tenant_id)).scalars().all()))
+
+
 def tripped_decoys(db: Session, tenant_id: str, payload_text: str) -> list[DecoyRow]:
-    armed = db.execute(select(DecoyRow).where(DecoyRow.tenant_id == tenant_id, DecoyRow.status == "armed")).scalars().all()
-    return [d for d in armed if d.marker in payload_text]
+    armed = _cached(db, ("decoys", tenant_id), lambda: list(db.execute(select(DecoyRow).where(DecoyRow.tenant_id == tenant_id, DecoyRow.status == "armed")).scalars().all()))
+    return [d for d in armed if d.status == "armed" and d.marker in payload_text]
 
 
 def decoy_event_payload(decoy: DecoyRow, observed_source: str, actor: str | None, at: datetime) -> dict[str, Any]:

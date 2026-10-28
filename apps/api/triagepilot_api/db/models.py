@@ -305,6 +305,7 @@ class AlertRow(Base):
     case_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     attack_techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
     score: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    score_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # tp_risk_engine.AlertScoreState: scoring a new occurrence is O(1), not O(events)
     priority_override: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     correlation_reasons: Mapped[list[str]] = mapped_column(JSONType, default=list)
     search_text: Mapped[str] = mapped_column(Text, default="")
@@ -878,8 +879,8 @@ TENANT_SCOPED_TABLES = [
 
 
 # Lean loads for list/aggregate paths: skip the wide JSON/Text columns that those responses never read.
-LEAN_ALERT = (defer(AlertRow.search_text), defer(AlertRow.score), defer(AlertRow.entities), defer(AlertRow.correlation_reasons),
+LEAN_ALERT = (defer(AlertRow.search_text), defer(AlertRow.score), defer(AlertRow.score_state), defer(AlertRow.entities), defer(AlertRow.correlation_reasons),
               defer(AlertRow.priority_override))
-LEAN_ALERT_KEEP_SCORE = (defer(AlertRow.search_text), defer(AlertRow.entities), defer(AlertRow.correlation_reasons), defer(AlertRow.priority_override))
+LEAN_ALERT_KEEP_SCORE = (defer(AlertRow.search_text), defer(AlertRow.score_state), defer(AlertRow.entities), defer(AlertRow.correlation_reasons), defer(AlertRow.priority_override))
 LEAN_RUN = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.result), defer(InvestigationRunRow.error))
 LEAN_RUN_KEEP_RESULT = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.error))  # metrics read result.verifier

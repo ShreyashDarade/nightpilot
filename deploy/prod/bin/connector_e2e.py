@@ -105,7 +105,9 @@ print("\n== Wazuh manager -> Filebeat -> indexer -> connector -> alert")
 wcid = connector("wazuh", "Wazuh (stand-in indexer)", {
     "base_url": "http://wazuh-indexer:9200", "index": "wazuh-alerts-*", "auth": "basic", "poll_interval_s": 60},
     "triagepilot:lab-indexer-without-auth")
-alert = wait_alert("wazuh", wcid, "tp-wazuh-host-07")
+# Wazuh puts the sending host in predecoder.hostname (agent = the manager itself); the attacker IP from the injected sshd
+# lines (deploy/prod/wazuh/inject_events.py) is unique to this test, so search for it
+alert = wait_alert("wazuh", wcid, "203.0.113.77")
 res(alert is not None, "wazuh: the manager's alert became a TriagePilot alert")
 if alert:
     evidence("wazuh", alert)

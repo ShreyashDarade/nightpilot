@@ -44,14 +44,21 @@ class LogsourceSupport:
 
 # key: (category, product, service); None = not specified. Looked up from most to least specific. The event types are the ones the normalizers
 # really emit (tests compare them with the normalizer sources). Logsources with NO connector are absent on purpose, so they fail validation
-# instead of importing as a rule that can never match: DNS, identity-provider sign-in logs (Okta, Entra), the Windows registry.
+# instead of importing as a rule that can never match: network-wide DNS logs (only ENDPOINT DNS, Sysmon 22 / ECS, is served), identity-provider sign-in logs (Okta, Entra).
 SUPPORTED_LOGSOURCES: dict[tuple[str | None, str | None, str | None], LogsourceSupport] = {
     ("process_creation", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("process_start",), "Sysmon event 1 / Security 4688 via Wazuh; Elastic Defend process events"),
     ("process_creation", "linux", None): LogsourceSupport(("wazuh", "elastic"), ("process_start",)),
     ("network_connection", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("network_conn",), "Sysmon event 3"),
     ("network_connection", "linux", None): LogsourceSupport(("wazuh", "elastic"), ("network_conn",)),
-    ("file_event", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("file_change",)),
-    ("file_event", "linux", None): LogsourceSupport(("wazuh", "elastic"), ("file_change",)),
+    ("file_event", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("file_change", "file_create", "file_delete"), "Sysmon events 11/23/26 via Wazuh; Elastic Defend file events"),
+    ("file_event", "linux", None): LogsourceSupport(("wazuh", "elastic"), ("file_change", "file_create", "file_delete"), "Wazuh syscheck (FIM) and auditd; Elastic Defend file events"),
+    ("process_access", "windows", None): LogsourceSupport(("wazuh",), ("process_access",), "Sysmon event 10 via Wazuh (LSASS access and similar)"),
+    ("image_load", "windows", None): LogsourceSupport(("wazuh",), ("image_load",), "Sysmon event 7 via Wazuh"),
+    ("dns_query", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("dns_query",), "Sysmon event 22 via Wazuh; ECS dns.question.name on Elastic network events"),
+    ("registry_set", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_set",), "Sysmon event 13 via Wazuh; ECS registry events"),
+    ("registry_add", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_set", "registry_change"), "Sysmon events 12/13; ECS registry events"),
+    ("registry_delete", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_change",), "Sysmon events 12/14; ECS registry deletions"),
+    ("registry_event", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_set", "registry_change"), "Sysmon events 12/13/14; ECS registry events"),
     (None, "windows", "security"): LogsourceSupport(("wazuh",), ("auth_success", "auth_failed", "process_start", "alert"), "Windows Security event ids (4624, 4688, ...) through Wazuh"),
     (None, "linux", "auth"): LogsourceSupport(("wazuh",), ("auth_success", "auth_failed")),
     (None, "linux", "auditd"): LogsourceSupport(("wazuh",), ("process_start", "file_change", "alert")),
@@ -65,17 +72,20 @@ SUPPORTED_LOGSOURCES: dict[tuple[str | None, str | None, str | None], LogsourceS
 # Sigma field (lower-cased, modifiers stripped) -> normalized field. A value starting with "entity:" refers to an entity of that kind.
 FIELD_MAP: dict[str, str] = {
     # process
-    "commandline": "fields.command_line", "image": "fields.process_name", "originalfilename": "fields.process_name", "processname": "fields.process_name",
+    "commandline": "fields.command_line", "image": "fields.process_name", "originalfilename": "fields.original_file_name", "processname": "fields.process_name",
     "parentimage": "fields.parent_process", "parentcommandline": "fields.parent_command_line", "currentdirectory": "fields.working_dir",
+    "sourceimage": "fields.process_name", "targetimage": "fields.target_process", "grantedaccess": "fields.granted_access", "imageloaded": "fields.image_loaded",
+    "signed": "fields.signed", "signature": "fields.signature", "processid": "fields.pid", "parentprocessid": "fields.parent_pid", "integritylevel": "fields.integrity_level",
     "user": "entity:user", "username": "entity:user", "targetusername": "entity:user", "subjectusername": "entity:user", "accountname": "entity:user",
     "computername": "entity:host", "hostname": "entity:host", "workstationname": "entity:host", "host": "entity:host",
-    "hashes": "entity:file_hash", "md5": "entity:file_hash", "sha1": "entity:file_hash", "sha256": "entity:file_hash", "imphash": "entity:file_hash",
+    "hashes": "fields.hashes", "md5": "entity:file_hash", "sha1": "fields.hash_sha1", "sha256": "entity:file_hash", "imphash": "fields.hash_imphash",
     # windows events
-    "eventid": "fields.win_event_id", "channel": "fields.location", "provider_name": "fields.decoder", "targetfilename": "fields.path", "targetobject": "fields.registry_key",
+    "eventid": "fields.win_event_id", "channel": "fields.location", "provider_name": "fields.win_provider", "targetfilename": "fields.file_path", "targetobject": "fields.registry_path",
+    "details": "fields.registry_value", "queryname": "fields.dns_query", "queryresults": "fields.dns_answer",
     "servicename": "fields.service_name", "taskname": "fields.task_name", "logontype": "fields.logon_type",
     # network
-    "sourceip": "entity:ip", "src_ip": "fields.src_ip", "destinationip": "entity:ip", "dst_ip": "fields.dst_ip", "destinationport": "fields.dest_port",
-    "sourceport": "fields.src_port", "destinationhostname": "fields.dest_host", "dest_host": "fields.dest_host", "initiated": "fields.initiated",
+    "sourceip": "fields.src_ip", "src_ip": "fields.src_ip", "destinationip": "fields.dest_ip", "dst_ip": "fields.dst_ip", "protocol": "fields.protocol", "initiated": "fields.initiated", "destinationport": "fields.dest_port",
+    "sourceport": "fields.src_port", "destinationhostname": "fields.dest_host", "dest_host": "fields.dest_host",
     "cs-method": "fields.http_method", "c-uri": "fields.url_path", "cs-uri-stem": "fields.url_path", "cs-uri-query": "fields.url_query", "cs-host": "fields.dest_host",
     "sc-status": "fields.http_status", "cs-user-agent": "fields.user_agent", "c-ip": "fields.src_ip", "r-dns": "fields.dest_host", "query": "fields.dns_query", "answer": "fields.dns_answer",
     # cloudtrail
@@ -94,7 +104,9 @@ FIELD_MAP: dict[str, str] = {
 
 
 _PRODUCED: dict[str, set[str]] = {}
-_NORMALIZER_MODULE = {"wazuh": "wazuh", "elastic": "elastic"}  # every other normalizer (k8s_audit, proxy, falco, cloudtrail, ...) lives in infra.py
+# the source files that define what each normalizer emits ("endpoint" holds the process/file/network/registry/DNS fields shared by wazuh and elastic); every other normalizer
+# (k8s_audit, proxy, falco, cloudtrail, ...) lives in infra.py
+_NORMALIZER_MODULES = {"wazuh": ("wazuh", "endpoint"), "elastic": ("elastic", "endpoint")}
 
 
 def produced_fields(normalizers: tuple[str, ...] | None = None) -> set[str] | None:
@@ -105,17 +117,14 @@ def produced_fields(normalizers: tuple[str, ...] | None = None) -> set[str] | No
         import tp_normalization
     except ImportError:
         return None
-    modules = sorted({_NORMALIZER_MODULE.get(n, "infra") for n in normalizers}) if normalizers else ["elastic", "infra", "wazuh"]
+    from tp_normalization.core import assigned_field_names
+
+    modules = sorted({m for n in normalizers for m in _NORMALIZER_MODULES.get(n, ("infra",))}) if normalizers else ["elastic", "endpoint", "infra", "wazuh"]
     found: set[str] = set()
     for mod in modules:
         if mod not in _PRODUCED:
-            keys: set[str] = set()
             path = Path(tp_normalization.__file__).parent / f"{mod}.py"
-            text = path.read_text("utf-8") if path.exists() else ""
-            keys |= set(re.findall(r'fields\["(\w+)"\]', text))
-            for m in re.finditer(r"fields[^=\n]*=\s*\{([^}]*)\}", text, re.S):
-                keys |= set(re.findall(r'"(\w+)"\s*:', m.group(1)))
-            _PRODUCED[mod] = keys
+            _PRODUCED[mod] = assigned_field_names(path.read_text("utf-8") if path.exists() else "")
         found |= _PRODUCED[mod]
     return found
 

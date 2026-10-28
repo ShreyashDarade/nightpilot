@@ -19,8 +19,9 @@ from .core import (
     pop_path,
     snapshot_remaining,
 )
+from .endpoint import ecs_event_type, extract_ecs
 
-PARSER_VERSION = "elastic-1.0.0"
+PARSER_VERSION = "elastic-1.1.0"
 
 _CATEGORY_TO_TYPE = {
     "authentication": ("auth_success", 3002),
@@ -105,17 +106,8 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
         ("host.ip", "host_ip", "ip"),
         ("user.name", "user", "user"),
         ("source.ip", "src_ip", "ip"),
-        ("destination.ip", "dst_ip", "ip"),
         ("destination.domain", "domain", "domain"),
-        ("dns.question.name", "domain", "domain"),
         ("url.full", "url", "url"),
-        ("process.name", "process_name", "process"),
-        ("process.command_line", "command_line", None),
-        ("process.pid", "pid", None),
-        ("process.parent.name", "parent_process", "process"),
-        ("process.parent.command_line", "parent_command_line", None),
-        ("file.path", "file_path", None),
-        ("file.hash.sha256", "sha256", "file_hash"),
         ("file.name", "file_name", None),
         ("message", "message", None),
     ]:
@@ -126,11 +118,18 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
         if ent_kind:
             add_entity(entities, ent_kind, val)
 
+    # process / file / network / DNS / registry evidence (ECS, nested or flat), validated; whatever is not understood stays in `extensions`
+    extract_ecs(rest, fields, entities)
+    types = _listify(get_path(raw, "event.type"))
     event_type, ocsf = "alert", None
-    for cat in categories:
-        if cat in _CATEGORY_TO_TYPE:
-            event_type, ocsf = _CATEGORY_TO_TYPE[cat]
-            break
+    rich = ecs_event_type(categories, types, has_dns="dns_query" in fields)
+    if rich:
+        event_type, ocsf = rich  # richer vocabulary: process_start/process_end, network_conn/dns_query, file_create/file_delete/file_change, registry_set/registry_change
+    else:
+        for cat in categories:
+            if cat in _CATEGORY_TO_TYPE:
+                event_type, ocsf = _CATEGORY_TO_TYPE[cat]
+                break
     if event_type == "auth_success" and outcome == "failure":
         event_type = "auth_failed"
     if not entities:

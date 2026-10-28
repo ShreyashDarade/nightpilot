@@ -694,6 +694,12 @@ class AISettings(Model):
     monthly_budget_usd: float | None = Field(default=None, ge=0)
     redact_before_hosted: bool = True
     provider_regions: dict[AIProviderId, str] = {}  # only "moonshot": "global" | "cn" is meaningful today
+    # Replace host/user/ip/domain/url/hash/process/resource values with typed tokens (HOST_1, ...) before any
+    # hosted call; mapping held in memory for that call only, rehydrated before verification and storage.
+    pseudonymize_entities: bool = True
+    # AI verdicts are advisory: priority comes from the deterministic score and forced rules, nothing AI-derived can
+    # close, suppress or de-escalate, and every AI verdict needs an analyst disposition (release gate 4 not yet met).
+    ai_verdicts_advisory: bool = True
     version: int
     updated_by: str
     updated_at: datetime

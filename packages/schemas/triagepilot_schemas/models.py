@@ -189,6 +189,12 @@ class ScorePolicy(Model):
     weights: dict[str, float]
     thresholds: dict[Priority, float]  # minimum score for each label
     min_priority_rules: list[dict[str, Any]] = []  # e.g. {"technique": "T1486", "min": "critical"}
+    # Completeness guard: a score-derived High/Critical needs at least this completeness, otherwise it is capped at
+    # Medium and routed to human review (forced min-priority rules still apply). None = no guard.
+    high_requires_completeness: float | None = Field(default=None, ge=0, le=1)
+    # Structured dampening, e.g. {"id": "authorized_change", "when": {...structured fields...}, "max_priority": "medium"}.
+    # Conditions must be structured evidence (ticket id format, signed binary + allowlisted vendor), never free text.
+    dampening_rules: list[dict[str, Any]] = []
 
 
 class ScoreResult(Model):

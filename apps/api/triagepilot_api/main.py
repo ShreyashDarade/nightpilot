@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,
+        redirect_slashes=False,  # a 307 to an absolute URL breaks behind the dev proxy; /v1/x/ is simply 404
         description="Phase 1 REST API. Contract: docs/contracts/api.md",
     )
     app.add_middleware(

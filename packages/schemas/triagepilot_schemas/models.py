@@ -457,6 +457,7 @@ class HuntExecution(Model):
     groups: list[HuntGroup] = []
     event_ids: list[str] = []
     related_alert_ids: list[str] = []
+    event_alert_ids: dict[str, list[str]] = {}  # event id -> alert ids it belongs to (per-row links)
 
 
 class HuntResult(HuntExecution):

@@ -6,8 +6,8 @@ import re
 from datetime import datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
-from fastapi.responses import Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import Permission
@@ -20,7 +20,7 @@ from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import CaseRow, ReportRow, ReportScheduleRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
-from .common import ok
+from .common import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["reports"])
 
@@ -60,8 +60,14 @@ def soc_metrics(ctx: RequestContext = Depends(current), from_: datetime | None =
 
 
 @router.post("/reports", response_model=Envelope[ReportAccepted], status_code=202)
-def create_report(body: ReportCreate, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+def create_report(body: ReportCreate, request: Request, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.REPORTS_GENERATE, "reports")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash(body.model_dump(mode="json"))
+    cached = idem_lookup(ctx, "report.create", key, h)
+    if cached is not None:
+        return cached  # a replay never starts a second generation
     p = body.params
     reporting_calc.validate_window(p.window_from, p.window_to)
     reporting_calc.zone(p.timezone)
@@ -74,8 +80,10 @@ def create_report(body: ReportCreate, background: BackgroundTasks, ctx: RequestC
         raise ApiError("VALIDATION_ERROR", "params.case_id is only valid for incident reports")
     row = svc.create_report_row(ctx.db, tenant_id=ctx.tenant_id, user_id=ctx.user_id, rtype=body.type, title=body.title, params=p)
     ctx.audit("report.create", f"report:{row.id}", {"type": body.type, "case_id": p.case_id, "tz": p.timezone})
+    accepted = ReportAccepted(report_id=row.id, status_url=f"/v1/reports/{row.id}")
+    idem_store(ctx, "report.create", key, h, 202, accepted.model_dump(mode="json"))
     background.add_task(svc.generate_report, row.id, ctx.tenant_id)  # after the request transaction commits
-    return ok(ctx, ReportAccepted(report_id=row.id, status_url=f"/v1/reports/{row.id}"))
+    return ok(ctx, accepted)
 
 
 @router.get("/reports", response_model=Envelope[list[ReportSummary]])
@@ -142,8 +150,14 @@ def list_schedules(ctx: RequestContext = Depends(current)):
 
 
 @router.post("/report-schedules", response_model=Envelope[ReportSchedule], status_code=201)
-def create_schedule(body: ScheduleCreate, ctx: RequestContext = Depends(current)):
+def create_schedule(body: ScheduleCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.REPORT_SCHEDULES_MANAGE, "report_schedules")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash(body.model_dump())
+    cached = idem_lookup(ctx, "report_schedule.create", key, h)
+    if cached is not None:
+        return cached
     _check_schedule(body)
     now = utcnow()
     s = ReportScheduleRow(id=new_id("sch"), tenant_id=ctx.tenant_id, type=body.type, title=body.title.strip(), frequency=body.frequency,
@@ -152,11 +166,19 @@ def create_schedule(body: ScheduleCreate, ctx: RequestContext = Depends(current)
     ctx.db.add(s)
     ctx.db.flush()
     ctx.audit("report_schedule.create", f"report_schedule:{s.id}", {"type": s.type, "frequency": s.frequency, "recipients": len(s.recipients)})
+    idem_store(ctx, "report_schedule.create", key, h, 201, svc.schedule_out(s).model_dump(mode="json"))
     return ok(ctx, svc.schedule_out(s))
 
 
-def _toggle(ctx: RequestContext, schedule_id: str, enabled: bool) -> ReportSchedule:
+def _toggle(ctx: RequestContext, request: Request, schedule_id: str, enabled: bool) -> ReportSchedule | JSONResponse:
     ctx.require(Permission.REPORT_SCHEDULES_MANAGE, f"report_schedule:{schedule_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    scope = f"report_schedule.{'enable' if enabled else 'disable'}:{schedule_id}"
+    h = request_hash({"id": schedule_id})
+    cached = idem_lookup(ctx, scope, key, h)
+    if cached is not None:
+        return cached
     s = _sched(ctx, schedule_id, for_update=True)
     if s.enabled == enabled:
         raise ApiError("CONFLICT", "schedule is already " + ("enabled" if enabled else "disabled"))
@@ -165,25 +187,37 @@ def _toggle(ctx: RequestContext, schedule_id: str, enabled: bool) -> ReportSched
         s.next_run_at = svc.next_run(s.frequency, s.timezone, utcnow())  # never "catch up" a backlog
     ctx.audit("report_schedule.enable" if enabled else "report_schedule.disable", f"report_schedule:{s.id}", {})
     ctx.db.flush()
-    return svc.schedule_out(s)
+    out = svc.schedule_out(s)
+    idem_store(ctx, scope, key, h, 200, out.model_dump(mode="json"))
+    return out
 
 
 @router.post("/report-schedules/{schedule_id}/disable", response_model=Envelope[ReportSchedule])
-def disable_schedule(schedule_id: str, ctx: RequestContext = Depends(current)):
-    return ok(ctx, _toggle(ctx, schedule_id, False))
+def disable_schedule(schedule_id: str, request: Request, ctx: RequestContext = Depends(current)):
+    out = _toggle(ctx, request, schedule_id, False)
+    return out if isinstance(out, JSONResponse) else ok(ctx, out)
 
 
 @router.post("/report-schedules/{schedule_id}/enable", response_model=Envelope[ReportSchedule])
-def enable_schedule(schedule_id: str, ctx: RequestContext = Depends(current)):
-    return ok(ctx, _toggle(ctx, schedule_id, True))
+def enable_schedule(schedule_id: str, request: Request, ctx: RequestContext = Depends(current)):
+    out = _toggle(ctx, request, schedule_id, True)
+    return out if isinstance(out, JSONResponse) else ok(ctx, out)
 
 
 @router.post("/report-schedules/{schedule_id}/run-now", response_model=Envelope[ReportSchedule])
-def run_now(schedule_id: str, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+def run_now(schedule_id: str, request: Request, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.REPORT_SCHEDULES_MANAGE, f"report_schedule:{schedule_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    scope = f"report_schedule.run_now:{schedule_id}"
+    h = request_hash({"id": schedule_id})
+    cached = idem_lookup(ctx, scope, key, h)
+    if cached is not None:
+        return cached  # replay: no second report
     s = _sched(ctx, schedule_id, for_update=True)
     row = svc.run_schedule_now(ctx.db, s, ctx.user_id, utcnow(), advance=False)
     ctx.audit("report_schedule.run_now", f"report_schedule:{s.id}", {"report_id": row.id, "recipients_stored_not_sent": len(s.recipients)})
     ctx.db.flush()
+    idem_store(ctx, scope, key, h, 200, svc.schedule_out(s).model_dump(mode="json"))
     background.add_task(svc.generate_report, row.id, ctx.tenant_id)
     return ok(ctx, svc.schedule_out(s))

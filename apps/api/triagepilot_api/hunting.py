@@ -183,12 +183,24 @@ def record_execution(
     return row
 
 
-def execution_out(r: HuntExecutionRow) -> HuntExecution:
+def event_alert_map(db: Session, tenant_id: str, event_ids: list[str]) -> dict[str, list[str]]:
+    """event id -> alert ids, read from the stored events (tenant filtered). Events with no alert are omitted."""
+    if not event_ids:
+        return {}
+    rows = db.execute(select(NormalizedEventRow.id, NormalizedEventRow.alert_id).where(
+        NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.id.in_(event_ids),
+        NormalizedEventRow.alert_id.is_not(None))).all()
+    return {eid: [aid] for eid, aid in rows}
+
+
+def execution_out(r: HuntExecutionRow, db: Session | None = None) -> HuntExecution:
+    """`db` is given where per-row alert links are wanted (single result / export); list views skip the lookup."""
     return HuntExecution(
         id=r.id, tenant_id=r.tenant_id, hunt_id=r.hunt_id, hunt_version=r.hunt_version, query=HuntQuery(**r.query),
         query_fingerprint=r.query_fingerprint, executed_by=r.executed_by, executed_at=r.executed_at, total=r.total,
         truncated=r.truncated, duration_ms=r.duration_ms, rows_scanned=r.rows_scanned,
         groups=[HuntGroup(**g) for g in r.groups], event_ids=list(r.event_ids), related_alert_ids=list(r.related_alert_ids),
+        event_alert_ids=event_alert_map(db, r.tenant_id, list(r.event_ids)) if db is not None else {},
     )
 
 
@@ -202,7 +214,7 @@ def read_events(db: Session, tenant_id: str, event_ids: list[str]) -> list[Norma
 
 
 def result_out(db: Session, r: HuntExecutionRow) -> HuntResult:
-    return HuntResult(**execution_out(r).model_dump(), events=read_events(db, r.tenant_id, list(r.event_ids)))
+    return HuntResult(**execution_out(r, db).model_dump(), events=read_events(db, r.tenant_id, list(r.event_ids)))
 
 
 def event_hashes(db: Session, tenant_id: str, event_ids: list[str]) -> dict[str, str]:

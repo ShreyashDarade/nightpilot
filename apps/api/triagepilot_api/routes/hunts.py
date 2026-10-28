@@ -6,7 +6,7 @@ import hashlib
 from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
 from tp_authz import Permission
@@ -27,7 +27,7 @@ from ..db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..serializers import alert_summary
-from .common import ok
+from .common import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["hunting"])
 
@@ -106,13 +106,14 @@ def _add_version(ctx: RequestContext, h: HuntRow, body: HuntCreate, version: int
     return v
 
 
-def _run(ctx: RequestContext, query: HuntQuery, *, hunt_id: str | None = None, hunt_version: int | None = None) -> HuntResult:
+def _run(ctx: RequestContext, query: HuntQuery, *, hunt_id: str | None = None, hunt_version: int | None = None,
+         params: dict[str, str] | None = None) -> HuntResult:
     outcome = hunting.execute_query(ctx.db, ctx.tenant_id, query)
     row = hunting.record_execution(ctx.db, tenant_id=ctx.tenant_id, user_id=ctx.user_id, query=query, outcome=outcome,
                                    hunt_id=hunt_id, hunt_version=hunt_version)
     ctx.audit("hunt.execute" if hunt_id else "hunt.run", f"hunt_execution:{row.id}", {
         "hunt_id": hunt_id, "hunt_version": hunt_version, "fingerprint": row.query_fingerprint, "total": row.total,
-        "truncated": row.truncated, "rows_scanned": row.rows_scanned})
+        "truncated": row.truncated, "rows_scanned": row.rows_scanned, "resolved_params": params or {}})
     return hunting.result_out(ctx.db, row)
 
 
@@ -183,7 +184,7 @@ def get_execution(exec_id: str, ctx: RequestContext = Depends(current)):
 def export_execution(exec_id: str, ctx: RequestContext = Depends(current)) -> dict[str, Any]:
     ctx.require(Permission.HUNTS_READ, f"hunt_execution:{exec_id}")
     r = _execution(ctx, exec_id)
-    ex = hunting.execution_out(r)
+    ex = hunting.execution_out(r, ctx.db)
     hashes = hunting.event_hashes(ctx.db, ctx.tenant_id, list(r.event_ids))
     events = hunting.read_events(ctx.db, ctx.tenant_id, list(r.event_ids))
     items = [{"event_id": e.id, "event_time": e.event_time.isoformat().replace("+00:00", "Z"), "event_type": e.event_type,
@@ -221,8 +222,14 @@ def list_hunts(ctx: RequestContext = Depends(current)):
 
 
 @router.post("/hunts", response_model=Envelope[SavedHunt], status_code=201)
-def create_hunt(body: HuntCreate, ctx: RequestContext = Depends(current)):
+def create_hunt(body: HuntCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_WRITE, "hunts")
+    key = idempotency_key(request)
+    assert key is not None
+    h_ = request_hash(body.model_dump(mode="json"))
+    cached = idem_lookup(ctx, "hunt.create", key, h_)
+    if cached is not None:
+        return cached
     _validate_spec(body)
     h = HuntRow(id=new_id("hunt"), tenant_id=ctx.tenant_id, name=body.name.strip(), shared=body.shared, created_by=ctx.user_id,
                 created_at=utcnow(), current_version=1)
@@ -230,6 +237,7 @@ def create_hunt(body: HuntCreate, ctx: RequestContext = Depends(current)):
     ctx.db.flush()
     v = _add_version(ctx, h, body, 1)
     ctx.audit("hunt.create", f"hunt:{h.id}", {"name": h.name, "version": 1, "shared": h.shared})
+    idem_store(ctx, "hunt.create", key, h_, 201, _hunt_out(h, v).model_dump(mode="json"))
     return ok(ctx, _hunt_out(h, v))
 
 
@@ -244,8 +252,15 @@ def get_hunt(hunt_id: str, ctx: RequestContext = Depends(current)):
 
 
 @router.post("/hunts/{hunt_id}/versions", response_model=Envelope[SavedHunt], status_code=201)
-def new_version(hunt_id: str, body: HuntCreate, ctx: RequestContext = Depends(current)):
+def new_version(hunt_id: str, body: HuntCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_WRITE, f"hunt:{hunt_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    scope = f"hunt.version:{hunt_id}"
+    h_ = request_hash(body.model_dump(mode="json"))
+    cached = idem_lookup(ctx, scope, key, h_)
+    if cached is not None:
+        return cached  # a retried save must not mint a second version
     h = ctx.db.execute(select(HuntRow).where(HuntRow.tenant_id == ctx.tenant_id, HuntRow.id == hunt_id).with_for_update()).scalar_one_or_none()
     if h is None or not _visible(ctx, h):
         raise not_found("hunt")
@@ -254,6 +269,7 @@ def new_version(hunt_id: str, body: HuntCreate, ctx: RequestContext = Depends(cu
     h.name, h.shared = body.name.strip(), body.shared
     v = _add_version(ctx, h, body, h.current_version)
     ctx.audit("hunt.version", f"hunt:{h.id}", {"version": v.version})
+    idem_store(ctx, scope, key, h_, 201, _hunt_out(h, v).model_dump(mode="json"))
     return ok(ctx, _hunt_out(h, v))
 
 
@@ -268,8 +284,12 @@ def execute_hunt(hunt_id: str, body: ExecuteBody | None = None, ctx: RequestCont
     unknown = set(body.params) - {p.name for p in saved.params}
     if unknown:
         raise ApiError("VALIDATION_ERROR", f"unknown parameters: {sorted(unknown)}")
+    missing = [p.name for p in saved.params if not (params.get(p.name) or "").strip()]
+    if missing:  # no default and no value: never run a broadened query silently
+        raise ApiError("VALIDATION_ERROR", f"missing value for parameter(s): {', '.join(missing)}",
+                       [{"param": n, "problem": "no default and no value supplied"} for n in missing])
     resolved = hunting.resolve_query(saved.query, params, saved.window_relative, utcnow())
-    return ok(ctx, _run(ctx, resolved, hunt_id=h.id, hunt_version=v.version))
+    return ok(ctx, _run(ctx, resolved, hunt_id=h.id, hunt_version=v.version, params=params))
 
 
 _ = (AlertSummary, alert_summary)

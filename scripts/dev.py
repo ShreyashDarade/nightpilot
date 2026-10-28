@@ -72,7 +72,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-docker", action="store_true", help="use SQLite instead of Docker Postgres/Redis")
     ap.add_argument("--no-seed", action="store_true")
-    ap.add_argument("--reset", action="store_true", help="wipe and reseed demo data")
+    ap.add_argument("--reset", action="store_true", help="wipe and reseed demo data, then start the API")
+    ap.add_argument("--reseed", action="store_true",
+                    help="wipe and reseed demo data, then EXIT without starting the API (for repeatable e2e runs; "
+                         "a running dev API on SQLite keeps serving the fresh data)")
+    ap.add_argument("--no-history", action="store_true", help="with --reseed/--reset: skip the 14-day history (fastest)")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--no-reload", action="store_true")
     args = ap.parse_args()
@@ -100,14 +104,19 @@ def main() -> int:
     uv = ["uv", "run", "--no-sync"]
     print(f"database: {backend}; migrating...")
     subprocess.run([*uv, "alembic", "upgrade", "head"], cwd=ROOT, env=run_env, check=True)
-    if not args.no_seed:
+    if not args.no_seed or args.reseed:
+        reset = args.reset or args.reseed
         code = (
             "from triagepilot_api.config import get_settings;from triagepilot_api.db.base import init_engine;"
             "init_engine(get_settings());from triagepilot_api.seed import seed, seed_demo_case;"
-            f"r=seed(reset={args.reset});print('seeded', r);"
+            f"r=seed(reset={reset}, history={not args.no_history});print('seeded', r);"
             "seed_demo_case() if r else None"
         )
+        started = time.time()
         subprocess.run([*uv, "python", "-c", code], cwd=ROOT, env=run_env, check=True)
+        if args.reseed:
+            print(f"reseeded in {time.time() - started:.0f}s (history={'off' if args.no_history else 'on'})")
+            return 0
     cmd = [*uv, "uvicorn", "triagepilot_api.main:app", "--host", "127.0.0.1", "--port", str(args.port)]
     if not args.no_reload:
         cmd += ["--reload", "--reload-dir", str(ROOT / "apps"), "--reload-dir", str(ROOT / "services"), "--reload-dir", str(ROOT / "packages")]

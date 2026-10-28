@@ -177,8 +177,8 @@ ranking), one of Anthropic Claude, OpenAI, Mistral or Moonshot (Kimi) and a mode
 the purpose names that provider, and a key is set; anything else runs deterministically and the run records why. A
 provider error, timeout or exhausted budget falls back to the deterministic result and marks the run degraded (or
 fails the run if the tenant turned the fallback off). Reasoning models are slow: a full hosted investigation takes
-about 30-55 s (plan about 8 s, synthesis about 27 s on `gpt-6-luna`), which is why the model call never runs on the
-request path and the recommended per-purpose timeouts are 60 / 30 / 15 s. The worker may only reach the selected provider's host:
+about 35-85 s (measured synthesis: 27 s `gpt-6-luna`, 30 s `gpt-6.1-sol`, 40 s `kimi-k3.1-pro-highspeed`), which is why the model call never runs on the
+request path and the recommended per-purpose timeouts are 75 / 30 / 15 s (investigation / narration / ranking). The worker may only reach the selected provider's host:
 `api.anthropic.com`, `api.openai.com`, `api.mistral.ai`, `api.moonshot.ai` (Moonshot's China endpoint,
 `api.moonshot.cn`, is an explicit region option). The model list comes from the provider live with your key; the
 bundled catalog (`tp_model_gateway.registry`) carries recommended fast defaults and prices. Every price there comes

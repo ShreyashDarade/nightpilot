@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Compass, Eye } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { exportHuntExecution, useHuntExecution, useHuntMutations, useHunts } from '@/api/hooks-phase2';
+import { exportHuntExecution, qk2, useHuntExecution, useHuntMutations, useHunts } from '@/api/hooks-phase2';
 import type { HuntQuery, HuntSuggestion, SavedHunt } from '@/api/types';
 import { useSession } from '@/app/session';
 import { PageHeader, Panel } from '@/components/panel';
@@ -29,6 +30,7 @@ const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ b
 export function HuntingPage() {
   const s = useSession();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const search = useSearch({ strict: false }) as HuntingSearch;
   const m = useHuntMutations();
   const { toast, fromError } = useToast();
@@ -68,6 +70,15 @@ export function HuntingPage() {
 
   const showExecution = (id: string, live: boolean) => {
     if (live) setLiveIds((x) => new Set(x).add(id));
+    else {
+      // Reopened from history: drop any cached live copy so the stored result is re-read from the server.
+      setLiveIds((x) => {
+        const n = new Set(x);
+        n.delete(id);
+        return n;
+      });
+      qc.removeQueries({ queryKey: qk2.execution(id) });
+    }
     void navigate({ to: '/hunting', search: { execution: id } } as never);
     setTimeout(() => scrollTo('results'), 60);
   };

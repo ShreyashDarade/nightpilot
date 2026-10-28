@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citationKind, citedKeys, parseCitations, parseMarkdown, resolvePath } from './citations';
+import { citationKind, citedKeys, parseCitations, parseMarkdown, resolveMetric, resolvePath } from './citations';
 
 describe('report citation-chip parser', () => {
   it('splits metric citations out of text, keeping the prose', () => {
@@ -44,6 +44,14 @@ describe('report citation-chip parser', () => {
     expect(resolvePath(m, 'metrics.time_to_close_p50_s')).toBeNull();
     expect(resolvePath(m, 'metrics.nope.deeper')).toBeUndefined();
     expect(resolvePath(null, 'metrics.x')).toBeUndefined();
+  });
+
+  it('derives unit-converted metric citations (minutes/hours/days) from the _s field', () => {
+    const m = { time_to_triage_p50_s: 2760, time_to_close_p50_s: null };
+    expect(resolveMetric(m, 'metrics.time_to_triage_p50_minutes')).toBe(46);
+    expect(resolveMetric(m, 'metrics.time_to_triage_p50_s')).toBe(2760);
+    expect(resolveMetric(m, 'metrics.time_to_close_p50_days')).toBeNull();
+    expect(resolveMetric(m, 'metrics.unknown_minutes')).toBeUndefined();
   });
 
   it('parses the narrative markdown subset and never treats HTML as markup', () => {

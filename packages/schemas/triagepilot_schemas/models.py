@@ -599,6 +599,9 @@ class Report(ReportSummary):
     sections: list[ReportSection] = []
     ai_summary: str | None = None  # generated; every factual sentence cites evidence/metric keys
     ai_summary_verifier: VerifierReport | None = None
+    # The exact flattened facts the narrator was given (raw metrics + derived display facts such as
+    # "metrics.time_to_close_p50_days"), so every [metrics.*] citation in ai_summary resolves later.
+    narrator_facts: dict[str, Any] = {}
     error: str | None = None
 
 

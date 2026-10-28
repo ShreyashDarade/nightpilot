@@ -185,16 +185,16 @@ export function HuntResults({
                 >
                   <td className="whitespace-nowrap px-4 py-2 text-xs text-subtle"><Time iso={e.event_time} /></td>
                   <td className="px-4 py-2"><span className="font-mono text-xs text-muted">{e.event_type}</span><span className="block font-mono text-[10px] uppercase text-subtle">{e.source}</span></td>
-                  <td className="max-w-[22rem] px-4 py-2">
+                  <td className="max-w-[20rem] px-4 py-2">
                     <span className="line-clamp-2">{e.title}</span>
                     {typeof e.fields.command_line === 'string' && <code className="mt-0.5 block truncate font-mono text-[11px] text-subtle" title={e.fields.command_line}>{e.fields.command_line}</code>}
                   </td>
                   <td className="px-4 py-2">
-                    <ul className="flex max-w-[18rem] flex-wrap gap-1">
-                      {e.entities.slice(0, 4).map((x, i) => (
-                        <li key={`${i}-${x.value}`} className={cn('truncate rounded bg-fg/[0.06] px-1.5 font-mono text-[11px]', detectIocType(x.value) !== 'unknown' && x.kind !== 'host' && 'text-cyan-text')} title={`${x.kind}: ${x.value}`}>{x.value}</li>
+                    <ul className="flex max-w-[13rem] flex-wrap gap-1">
+                      {e.entities.slice(0, 3).map((x, i) => (
+                        <li key={`${i}-${x.value}`} className={cn('max-w-full truncate rounded bg-fg/[0.06] px-1.5 font-mono text-[11px]', detectIocType(x.value) !== 'unknown' && x.kind !== 'host' && 'text-cyan-text')} title={`${x.kind}: ${x.value}`}>{x.value}</li>
                       ))}
-                      {e.entities.length > 4 && <li className="text-[11px] text-subtle">+{e.entities.length - 4}</li>}
+                      {e.entities.length > 3 && <li className="text-[11px] text-subtle">+{e.entities.length - 3}</li>}
                     </ul>
                   </td>
                   <td className="px-4 py-2 font-mono text-xs">{e.attack_techniques.join(', ') || <span className="text-subtle">—</span>}</td>

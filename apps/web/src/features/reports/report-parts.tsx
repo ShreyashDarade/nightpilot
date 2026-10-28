@@ -8,7 +8,7 @@ import { Time } from '@/components/time';
 import { ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Dialog } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
-import { citedKeys, parseCitations, parseMarkdown, resolvePath, type CitationKind } from '@/lib/citations';
+import { citedKeys, parseCitations, parseMarkdown, resolveMetric, resolvePath, type CitationKind } from '@/lib/citations';
 import { durationShort, humanize, pct, usd } from '@/lib/format';
 
 export const reportTypeLabel: Record<ReportType, string> = { soc_metrics: 'SOC metrics', incident: 'Incident', executive: 'Executive' };
@@ -23,6 +23,9 @@ export function formatMetric(key: string, v: unknown): string {
   if (v === null || v === undefined) return '—';
   if (typeof v === 'number') {
     if (/_s$/.test(key)) return durationShort(v);
+    if (/_minutes$/.test(key)) return `${v} min`;
+    if (/_hours$/.test(key)) return `${v} h`;
+    if (/_days$/.test(key)) return `${v} d`;
     if (/usd$/.test(key)) return usd(v);
     if (/validity|coverage/.test(key)) return pct(v);
     return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
@@ -34,8 +37,11 @@ export function formatMetric(key: string, v: unknown): string {
 const sectionByCase = (r: Report) => r.sections.find((s) => typeof s.data.case_id === 'string');
 /** Resolves a cited key to the value it points at, within this report. */
 export function resolveCitation(r: Report, key: string, kind: CitationKind): unknown {
-  if (kind === 'metric') return resolvePath(r.metrics, key);
   if (kind === 'evidence') return undefined;
+  // The facts the narrator actually saw win; the metrics object / sections are the fallback for older reports.
+  const facts = r.narrator_facts;
+  if (facts && Object.prototype.hasOwnProperty.call(facts, key)) return facts[key];
+  if (kind === 'metric') return resolveMetric(r.metrics, key);
   const [head, ...rest] = key.split('.');
   const field = rest.join('.');
   if (head === 'case') return sectionByCase(r)?.data[field];
@@ -100,6 +106,7 @@ export function ReportCitation({ report, k, kind }: { report: Report; k: string;
       >
         {kind === 'evidence' ? <FileSearch className="h-3 w-3 shrink-0" aria-hidden /> : <Hash className="h-3 w-3 shrink-0" aria-hidden />}
         <span className="truncate">{k.replace(/^metrics\./, '')}</span>
+        {!resolved && <span className="shrink-0 font-sans font-semibold uppercase tracking-wide">· unresolved citation</span>}
       </button>
       {openEv && <EvidenceDialog id={k} onClose={() => setOpenEv(false)} />}
     </>

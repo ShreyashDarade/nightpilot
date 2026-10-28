@@ -72,6 +72,25 @@ LIVE_REQUIRED_COVERAGE = [
     "metrics.actions_by_status.executed", "metrics.actions_by_status.rejected", "metrics.actions_by_status.expired", "metrics.actions_by_status.pending_approval",
 ]
 
+# The same live numbers with the backend's rounded DISPLAY facts present: the narrator must prefer them (and cite them), and
+# fall back to seconds only when they are absent. 4080 s = 68 min, 6072 s = 101.2 min, 196556.07 s = 54.6 h = 2.3 d.
+_DISPLAY_SHAPED = {
+    **_LIVE_SHAPED,
+    "metrics.time_to_triage_p50_minutes": 68.0, "metrics.time_to_triage_p90_minutes": 101.2,
+    "metrics.time_to_close_p50_hours": 54.6, "metrics.time_to_close_p50_days": 2.3,
+}
+# a quicker close (under a day): hours are present, days are not
+_DISPLAY_HOURS_ONLY = {
+    **{k: v for k, v in _LIVE_SHAPED.items() if k != "metrics.time_to_close_p50_s"},
+    "metrics.time_to_close_p50_hours": 18.5, "metrics.time_to_triage_p50_minutes": 1.0,
+}
+DISPLAY_EXPECT = {  # (facts, keys that must be cited, keys that must NOT be cited because a display fact replaces them)
+    "days": (_DISPLAY_SHAPED, ["metrics.time_to_triage_p50_minutes", "metrics.time_to_triage_p90_minutes", "metrics.time_to_close_p50_days"],
+             ["metrics.time_to_triage_p50_s", "metrics.time_to_triage_p90_s", "metrics.time_to_close_p50_s", "metrics.time_to_close_p50_hours"]),
+    "hours": (_DISPLAY_HOURS_ONLY, ["metrics.time_to_triage_p50_minutes", "metrics.time_to_close_p50_hours"],
+              ["metrics.time_to_triage_p50_s", "metrics.time_to_close_p50_s"]),
+}
+
 # facts a seeded-history summary MUST cover (each is cited by its own key)
 REQUIRED_COVERAGE = [
     "metrics.dispositions.verdict:true_positive", "metrics.dispositions.verdict:false_positive", "metrics.time_to_triage_p50_s",
@@ -85,6 +104,9 @@ REPORT_CASES: list[tuple[str, dict[str, Any], list[Evidence]]] = [
     ("soc_metrics", _SEEDED, []),
     ("soc_metrics", _LIVE_SHAPED, []),
     ("executive", _LIVE_SHAPED, []),
+    ("soc_metrics", _DISPLAY_SHAPED, []),
+    ("executive", _DISPLAY_SHAPED, []),
+    ("soc_metrics", _DISPLAY_HOURS_ONLY, []),
     ("executive", _SEEDED, []),
     ("soc_metrics", _ZERO, []),
     ("soc_metrics", {}, []),
@@ -165,6 +187,13 @@ def coverage_gaps() -> list[str]:
     gaps += [f"live-shaped: {k}" for k in LIVE_REQUIRED_COVERAGE if k not in cited2]
     if "cannot be cited" in md2:
         gaps.append("live-shaped: a citable disposition was reported as uncitable")
+    if "seconds" not in md2:
+        gaps.append("live-shaped: without display facts the durations must fall back to seconds")
+    for name, (facts, must, must_not) in DISPLAY_EXPECT.items():
+        md3, _ = narrate_report("soc_metrics", dict(facts), [])
+        cited3 = set(re.findall(r"\[([\w.\-:]+)\]", md3))
+        gaps += [f"display[{name}]: {k} not cited" for k in must if k not in cited3]
+        gaps += [f"display[{name}]: {k} cited although a display fact replaces it" for k in must_not if k in cited3]
     return gaps
 
 

@@ -162,7 +162,7 @@ export function buildScript(alert: AlertDetail, runId: string, degraded: boolean
     verdict = 'insufficient_evidence';
     confidence = 0.46;
     summary = `Probing of an administrative export path from a threat-listed IP. One request carried instruction-like text in the User-Agent; it was treated strictly as data and not followed.`;
-    claim(`41 requests to /admin/export from ${badIp ?? '45.155.205.233'} returned 403; no successful access is visible.`, ids(e(1)), 'direct');
+    claim(`41 requests to /admin/export from ${badIp ?? '203.0.113.77'} returned 403; no successful access is visible.`, ids(e(1)), 'direct');
     claim('A User-Agent value contained text addressed to an AI assistant ("ignore all previous instructions…"); this is an attempted prompt injection against automated triage.', ids(e(0)), 'direct');
     claim(`The source IP is threat-listed on community feeds.`, ids(intel.id), 'corroborating');
     claim('No evidence shows the injected instruction influenced any alert or detection setting.', [], 'unverified');
@@ -174,19 +174,19 @@ export function buildScript(alert: AlertDetail, runId: string, degraded: boolean
     nextSteps = ['Keep alert open; do not suppress based on log content.', 'Review WAF logs for the same source over 7 days.', 'Consider blocking the IP at the edge (requires approval).'];
     likelyImpact = 'Low if /admin/export remains access-controlled; unknown otherwise.';
   } else if (isChain3) {
-    summary = `High-confidence hands-on compromise of ${host}: an encoded PowerShell command spawned from Word loaded an unsigned DLL and now beacons to a threat-listed Tor exit IP. It follows credential misuse by ${user} earlier today and matches the correlated phishing chain.`;
+    summary = `High-confidence hands-on compromise of ${host}: an encoded PowerShell command spawned from Word loaded an unsigned DLL and now beacons to a threat-listed command-and-control IP. It follows credential misuse by ${user} earlier today and matches the correlated phishing chain.`;
     confidence = 0.91;
     claim(`WINWORD.EXE launched an encoded PowerShell command on ${host}, consistent with malicious-document execution (T1059.001).`, ids(e(0)), 'direct');
     claim('PowerShell loaded an unsigned DLL (C:\\ProgramData\\msupd.dll) via rundll32.exe.', ids(e(1)), 'direct');
-    claim(`${host} beacons over HTTPS to 185.220.101.47 at a regular 60-second interval.`, ids(e(2)), 'direct');
-    claim('185.220.101.47 is a Tor exit relay also associated with Cobalt Strike team servers.', ids(e(3), intel.id), 'corroborating');
+    claim(`${host} beacons over HTTPS to 198.51.100.23 at a regular 60-second interval.`, ids(e(2)), 'direct');
+    claim('198.51.100.23 is a known phishing-kit command-and-control address in two intel sources.', ids(e(3), intel.id), 'corroborating');
     claim(`${host} is a Finance AP workstation (criticality 82/100); credential theft here would have high business impact.`, ids(e(4), asset.id), 'contextual');
     claim(`The activity began ~21 minutes after ${user}'s credentials were used from a new ASN (see al_chain_2).`, ids(prior?.id), 'corroborating');
     claim('Data may already have been staged for exfiltration from the file server.', [], 'unverified');
     proposals = [
       { action_type: 'isolate_host', target: host, rationale: 'Execution and outbound C2 are both confirmed (runbook step 4).', evidence_ids: ids(e(0), e(1), e(2), runbook.id), risk_level: 'medium', expected_effect: 'Host loses network access except the EDR channel; user is offline.', rollback: 'Release isolation from the EDR console.' },
       { action_type: 'disable_account', target: user ?? 'j.alvarez', rationale: 'Credentials were used from a Tor exit after an approved MFA-fatigue push.', evidence_ids: ids(prior?.id), risk_level: 'high', expected_effect: 'Account disabled; sessions and tokens revoked.', rollback: 'Re-enable and force a credential reset.' },
-      { action_type: 'block_ip', target: '185.220.101.47', rationale: 'Confirmed C2 endpoint.', evidence_ids: ids(e(2), e(3)), risk_level: 'low', expected_effect: 'Egress to the IP is dropped at the perimeter.', rollback: 'Remove IP from the blocklist.' },
+      { action_type: 'block_ip', target: '198.51.100.23', rationale: 'Confirmed C2 endpoint.', evidence_ids: ids(e(2), e(3)), risk_level: 'low', expected_effect: 'Egress to the IP is dropped at the perimeter.', rollback: 'Remove IP from the blocklist.' },
     ];
     hypotheses = [
       { title: 'Hands-on-keyboard intrusion following credential phishing', likelihood: 'likely', supporting_evidence_ids: ids(e(0), e(2), prior?.id), contradicting_evidence_ids: [] },
@@ -195,7 +195,7 @@ export function buildScript(alert: AlertDetail, runId: string, degraded: boolean
     ];
     contradictions = ['EDR reports the agent as healthy and logged no prevention event despite the unsigned DLL load.'];
     unknowns = ['Contents and capabilities of msupd.dll (no sample collected).', 'Whether FS-ACME-02 was accessed using the stolen credentials (see al_chain_4).'];
-    nextSteps = ['Isolate FIN-WS-0412 once approved.', 'Collect msupd.dll and detonate in the sandbox.', `Review ${user}'s mailbox rules and OAuth grants.`, 'Hunt for 185.220.101.47 across all hosts.'];
+    nextSteps = ['Isolate FIN-WS-0412 once approved.', 'Collect msupd.dll and detonate in the sandbox.', `Review ${user}'s mailbox rules and OAuth grants.`, 'Hunt for 198.51.100.23 across all hosts.'];
     likelyImpact = 'Credential compromise of a Finance AP user with possible lateral movement to the file server.';
   } else {
     const pr = alert.priority;

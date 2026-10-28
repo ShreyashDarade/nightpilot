@@ -548,6 +548,7 @@ class ReportRow(Base):
     sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     ai_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     ai_summary_verifier: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    narrator_facts: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # exact facts the narrator was given
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 

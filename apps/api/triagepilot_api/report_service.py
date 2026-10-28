@@ -46,7 +46,8 @@ def report_out(r: ReportRow) -> Report:
     return Report(
         **summary_out(r).model_dump(), metrics=SocMetrics(**r.metrics) if r.metrics else None,
         sections=[ReportSection(**s) for s in r.sections], ai_summary=r.ai_summary,
-        ai_summary_verifier=VerifierReport(**r.ai_summary_verifier) if r.ai_summary_verifier else None, error=r.error,
+        ai_summary_verifier=VerifierReport(**r.ai_summary_verifier) if r.ai_summary_verifier else None,
+        narrator_facts=dict(r.narrator_facts or {}), error=r.error,
     )
 
 
@@ -57,7 +58,8 @@ def schedule_out(s: ReportScheduleRow) -> ReportSchedule:
 
 
 def content_hash(r: ReportRow) -> str:
-    body = {"type": r.type, "title": r.title, "params": r.params, "metrics": r.metrics, "sections": r.sections, "ai_summary": r.ai_summary}
+    body = {"type": r.type, "title": r.title, "params": r.params, "metrics": r.metrics, "sections": r.sections, "ai_summary": r.ai_summary,
+            "narrator_facts": r.narrator_facts}
     return hashlib.sha256(canonical_json(body).encode()).hexdigest()
 
 
@@ -93,6 +95,12 @@ def _verify(text: str, v: VerifierReport, facts: dict[str, Any], evidence: list[
     )
 
 
+def _jsonable(facts: dict[str, Any]) -> dict[str, Any]:
+    import json
+
+    return json.loads(canonical_json({k: v for k, v in facts.items()}))
+
+
 def generate_report(report_id: str, tenant_id: str) -> None:
     """Build a report. Phase A (read + compute) and C (write) use short sessions; the narrator (a model call) runs
     between them with NO transaction open. Never raises: failures are stored sanitized on the report."""
@@ -114,6 +122,7 @@ def generate_report(report_id: str, tenant_id: str) -> None:
                 metrics = reporting_calc.compute_metrics(db, tenant_id, params.window_from, params.window_to, params.timezone)
                 sections = reporting_calc.soc_sections(metrics, db, tenant_id, executive=rtype == "executive")
                 facts = reporting_calc.flatten("metrics", metrics)
+                facts.update(reporting_calc.derived_facts(metrics))  # minutes/hours/days beside the raw seconds
             sec_dump = [s.model_dump(mode="json") for s in sections]
             metrics_dump = metrics.model_dump(mode="json") if metrics else None
         summary, verifier = None, None
@@ -128,6 +137,7 @@ def generate_report(report_id: str, tenant_id: str) -> None:
             row = db.execute(select(ReportRow).where(ReportRow.tenant_id == tenant_id, ReportRow.id == report_id)).scalar_one()
             row.metrics, row.sections = metrics_dump, sec_dump
             row.ai_summary = summary
+            row.narrator_facts = _jsonable(facts) if summary else None  # what the summary may cite: resolvable later
             row.ai_summary_verifier = verifier.model_dump(mode="json") if verifier else None
             if summary:
                 row.sections = [*row.sections, ReportSection(

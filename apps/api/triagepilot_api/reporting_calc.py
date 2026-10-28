@@ -188,6 +188,23 @@ def flatten(prefix: str, obj: Any, out: dict[str, Any] | None = None) -> dict[st
     return out
 
 
+def derived_facts(m: SocMetrics) -> dict[str, float]:
+    """Human-unit display facts for the narrator (it may only state exact fact values). Raw seconds facts stay too.
+
+    Each is ``round(seconds / unit, 1)`` and omitted when its source is null; days only when the value is >= 1 day.
+    """
+    out: dict[str, float] = {}
+    if m.time_to_triage_p50_s is not None:
+        out["metrics.time_to_triage_p50_minutes"] = round(m.time_to_triage_p50_s / 60, 1)
+    if m.time_to_triage_p90_s is not None:
+        out["metrics.time_to_triage_p90_minutes"] = round(m.time_to_triage_p90_s / 60, 1)
+    if m.time_to_close_p50_s is not None:
+        out["metrics.time_to_close_p50_hours"] = round(m.time_to_close_p50_s / 3600, 1)
+        if m.time_to_close_p50_s >= 86400:
+            out["metrics.time_to_close_p50_days"] = round(m.time_to_close_p50_s / 86400, 1)
+    return out
+
+
 # ---------------------------------------------------------------- sections
 
 

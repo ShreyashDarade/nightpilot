@@ -193,7 +193,7 @@ const POOLS: Record<string, { hosts: string[]; users: string[]; ips: string[] }>
   },
   tnt_northstar: { hosts: ['NS-JUMP-01', 'NS-SIEM-02'], users: ['sam.rivera', 'ops.bot'], ips: ['10.99.0.4'] },
 };
-const BAD_IPS = ['185.220.101.47', '45.155.205.233', '91.92.109.18', '194.26.135.60'];
+const BAD_IPS = ['198.51.100.23', '203.0.113.77', '198.51.100.77', '192.0.2.44'];
 const BAD_DOMAINS = ['invoice-update-secure.com', 'cdn-static-sync.net', 'login-m365-verify.co'];
 
 /* ---------------------------------------------------------------- builders */
@@ -369,13 +369,13 @@ function chainSpecs(tid: string): AlertSpec[] {
   const user = 'j.alvarez';
   const server = 'FS-ACME-02';
   const phish = 'invoice-update-secure.com';
-  const c2 = '185.220.101.47';
+  const c2 = '198.51.100.23';
   const E = {
     host: ent('host', host, 82, ['finance', 'tier-1']),
     user: ent('user', user, 74, ['finance-ap', 'mfa:push']),
     server: ent('host', server, 91, ['file-server', 'crown-jewel']),
     domain: ent('domain', phish, undefined, ['newly-registered', 'threat-listed']),
-    c2: ent('ip', c2, undefined, ['threat-listed', 'tor-exit']),
+    c2: ent('ip', c2, undefined, ['threat-listed', 'c2']),
   };
   return [
     {
@@ -408,11 +408,11 @@ function chainSpecs(tid: string): AlertSpec[] {
       events: [
         { type: 'process_start', title: 'WINWORD.EXE spawned powershell.exe -NoP -W Hidden -Enc …', cls: 1007, offset: 0, fields: { command_line: 'powershell.exe -NoP -W Hidden -Enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAIABOAGUAdAAuAFcAZQBiAEMAbABpAGUAbgB0ACkA…', parent: 'WINWORD.EXE', user: 'ACME\\j.alvarez' } },
         { type: 'process_start', title: 'powershell.exe spawned rundll32.exe with unsigned DLL', cls: 1007, offset: 3, fields: { image: 'C:\\Windows\\System32\\rundll32.exe', dll: 'C:\\ProgramData\\msupd.dll', signed: 'false' } },
-        { type: 'network_conn', title: 'powershell.exe → 185.220.101.47:443 (beacon, 60s interval)', cls: 4001, offset: 6, fields: { dest_ip: c2, dest_port: '443', interval_s: '60' } },
+        { type: 'network_conn', title: 'powershell.exe → 198.51.100.23:443 (beacon, 60s interval)', cls: 4001, offset: 6, fields: { dest_ip: c2, dest_port: '443', interval_s: '60' } },
       ],
       scoreValues: { source_severity: 88, asset_criticality: 82, exploitability: 84, threat_intel_confidence: 90, behavioral_anomaly: 92, exposure_scope: null, identity_risk: 86 },
       extraEvidence: [
-        { source_type: 'intel', source_ref: 'intel_c2_47', title: 'Threat-intel: 185.220.101.47', snippet: 'Tor exit relay also observed hosting Cobalt Strike team servers. Confidence 0.74. TLP:AMBER.', fields: { confidence: 0.74, tlp: 'amber' }, observed_at: ago(900), provenance: 'observed' },
+        { source_type: 'intel', source_ref: 'intel_c2_23', title: 'Threat-intel: 198.51.100.23', snippet: 'Command-and-control address seen in the seeded phishing chain (synthetic). Confidence 0.85. TLP:GREEN.', fields: { confidence: 0.85, tlp: 'green' }, observed_at: ago(900), provenance: 'observed' },
         { source_type: 'asset', source_ref: 'asset_fin_ws_0412', title: 'Asset context: FIN-WS-0412', snippet: 'Finance AP workstation · owner j.alvarez · EDR agent healthy · last patched 6d ago · criticality 82/100.', fields: { owner: 'j.alvarez', criticality: 82, edr: 'healthy' }, observed_at: ago(60), provenance: 'observed' },
       ],
       fields: { host },
@@ -458,7 +458,7 @@ function agenticSpecs(tid: string): AlertSpec[] {
 
 function injectionSpec(tid: string): AlertSpec {
   const host = ent('host', 'WEB-PROD-03', 70, ['dmz', 'public-facing']);
-  const ip = ent('ip', '45.155.205.233', undefined, ['threat-listed']);
+  const ip = ent('ip', '203.0.113.77', undefined, ['threat-listed']);
   return {
     id: 'al_inject', tid, title: 'Suspicious web request with embedded instruction text', source: 'wazuh', tech: ['T1190'], minutesAgo: 24, durationMin: 3, count: 2,
     primary: host, entities: [host, ip], status: 'new', owner: null,
@@ -528,7 +528,7 @@ function seedAcmeCases(db: TenantDB) {
     alert_ids: [], sla_due_at: ago(35), created_at: ago(60 * 20), updated_at: ago(60 * 3), tags: ['pos', 'retail'],
     timeline: [
       { id: 'ce_21', case_id: 'cs_002', event_type: 'created', actor: 'usr_mgr', timestamp: ago(60 * 20), body: 'Opened from C2 beacon alert.' },
-      { id: 'ce_22', case_id: 'cs_002', event_type: 'action_executed', actor: 'system', timestamp: ago(60 * 3), body: 'Block IP 91.92.109.18 executed via mock_edr.', after: { action_request_id: 'ar_003' } },
+      { id: 'ce_22', case_id: 'cs_002', event_type: 'action_executed', actor: 'system', timestamp: ago(60 * 3), body: 'Block IP 198.51.100.77 executed via mock_edr.', after: { action_request_id: 'ar_003' } },
       { id: 'ce_23', case_id: 'cs_002', event_type: 'status_changed', actor: 'usr_mgr', timestamp: ago(60 * 3 - 5), before: { status: 'in_progress' }, after: { status: 'contained' } },
     ],
     evidence_ids: [], action_request_ids: ['ar_003'],
@@ -552,7 +552,7 @@ function seedAcmeCases(db: TenantDB) {
   const actions: ActionRequest[] = [
     a('ar_001', {
       case_id: 'cs_001', action_type: 'isolate_host', target: 'FIN-WS-0412', proposed_by: 'usr_l2', status: 'pending_approval', risk_level: 'medium',
-      rationale: 'Encoded PowerShell from Office, rundll32 loading an unsigned DLL and a 60-second beacon to a threat-listed Tor exit IP indicate hands-on-keyboard compromise.',
+      rationale: 'Encoded PowerShell from Office, rundll32 loading an unsigned DLL and a 60-second beacon to a threat-listed C2 IP indicate hands-on-keyboard compromise.',
       evidence_ids: ['ev_chain_3_1', 'ev_chain_3_2', 'ev_chain_3_3'], expected_effect: 'Host loses all network access except the EDR management channel. User j.alvarez is offline until released.',
       rollback: 'Release isolation from the EDR console or via the rollback action; connectivity restores within ~60s.', expires_at: fromNow(165),
     }),
@@ -563,7 +563,7 @@ function seedAcmeCases(db: TenantDB) {
       rollback: 'Re-enable the account and force a credential reset.', expires_at: fromNow(95),
     }),
     a('ar_003', {
-      case_id: 'cs_002', action_type: 'block_ip', target: '91.92.109.18', proposed_by: 'usr_l2', status: 'executed', risk_level: 'low',
+      case_id: 'cs_002', action_type: 'block_ip', target: '198.51.100.77', proposed_by: 'usr_l2', status: 'executed', risk_level: 'low',
       rationale: 'Confirmed C2 endpoint contacted by POS-STORE-114.', evidence_ids: [], expected_effect: 'Egress traffic to the IP is dropped at the perimeter.', rollback: 'Remove IP from the blocklist.',
       approvals: [{ approver: 'usr_mgr', decision: 'approve', reason: 'Confirmed C2; low blast radius.', at: ago(60 * 3 + 10) }], expires_at: ago(60 * 2), executed_at: ago(60 * 3), result: { connector: 'mock_edr', outcome: 'blocked', rule_id: 'blk_2291' },
     }),

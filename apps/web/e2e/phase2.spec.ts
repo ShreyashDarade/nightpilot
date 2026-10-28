@@ -78,7 +78,7 @@ test('hunting: build, run, save, execute, then reopen a stored run from history'
   const history = page.locator('#history');
   await history.getByRole('button', { name: /Ad-hoc query/ }).first().click();
   await expect(results.getByText('Stored result · not re-run')).toBeVisible();
-  await expect(results.getByText('Fingerprint')).toBeVisible();
+  await expect(results.getByText('Fingerprint', { exact: true })).toBeVisible();
 
   // export the evidence bundle
   const dl = page.waitForEvent('download');

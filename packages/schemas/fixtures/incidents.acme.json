@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "inc_01M612VD0DG9YDFGQJ7ZDVPEBV",
+      "id": "inc_01M613MT7AF9K937S6FF612Y42",
       "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
       "priority": "critical",
       "score": 100.0,
@@ -29,7 +29,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612VCD35WT086K4C32MVMM3",
+      "id": "inc_01M613MSK4VK6WEBY8QSCQ2QSY",
       "title": "Lateral Movement: Remote SMB Admin Share Access (+3 linked alerts)",
       "priority": "critical",
       "score": 91.88,
@@ -53,7 +53,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612VCD0F0FRGV6W7YH4X8R3",
+      "id": "inc_01M613MSK2C03XX3PH1YEVN32Z",
       "title": "Credential dumping: LSASS memory access by non-system process (+2 linked alerts)",
       "priority": "critical",
       "score": 85.87,
@@ -75,7 +75,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612VCZ8PG1ZQ88X781GEN8C",
+      "id": "inc_01M613MT5ZW67SQP8DP8X8KBP3",
       "title": "Potential Data Exfiltration: Large Outbound Transfer (+2 linked alerts)",
       "priority": "medium",
       "score": 66.74,
@@ -96,7 +96,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612VCCA2D9PQSAZA12275HD",
+      "id": "inc_01M613MSJGQRVG3ASA5NWWHYZD",
       "title": "sshd: brute force trying to get access to the system (+6 linked alerts)",
       "priority": "medium",
       "score": 62.83,
@@ -121,7 +121,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612TZTAXWKW5VHJ5ES8B4TN",
+      "id": "inc_01M613M4QVZJJE0M212ZVJD0YY",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
       "score": 54.07,
@@ -130,7 +130,7 @@
         "impact"
       ],
       "alert_ids": [
-        "al_01M612TZT6EZR3GD9PMG10DP5Z"
+        "al_01M613M4QNP6XS5DZSCKB1Y63V"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-22T13:00:00Z",
@@ -139,7 +139,7 @@
       "forced_by_rule": "ransomware_technique"
     },
     {
-      "id": "inc_01M612VCZH2WNFEX5FZCDYEEF0",
+      "id": "inc_01M613MT6CX4D1HV5392DXJG3R",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
       "score": 53.22,
@@ -157,7 +157,7 @@
       "forced_by_rule": "ransomware_technique"
     },
     {
-      "id": "inc_01M612VCCSVHWHWHW84CCNMZ9V",
+      "id": "inc_01M613MSJW457497039KJH72W4",
       "title": "Windows logon failure (+2 linked alerts)",
       "priority": "medium",
       "score": 50.86,
@@ -178,7 +178,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612TYZH9DDMWQWQMSMJ4VAQ",
+      "id": "inc_01M613M3CHB7FVAV07ES519R4R",
       "title": "Multiple failed logons followed by a successful logon (+1 linked alerts)",
       "priority": "medium",
       "score": 42.34,
@@ -187,17 +187,17 @@
         "credential_access"
       ],
       "alert_ids": [
-        "al_01M612TYN2C1GCS7373B408DDD",
-        "al_01M612TYZB0WG61M74Q5011GWK"
+        "al_01M613M2T4Y34XWYPXZHPEZ04J",
+        "al_01M613M3CABXV3B414595EAZ0E"
       ],
       "entity_count": 6,
       "first_seen": "2026-10-20T20:25:31Z",
       "last_seen": "2026-10-21T00:44:01Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M612TYN2C1GCS7373B408DDD"
+      "forced_by_rule": "alert_priority:al_01M613M2T4Y34XWYPXZHPEZ04J"
     },
     {
-      "id": "inc_01M612TY7G4P0HZXXR7NK5RX1H",
+      "id": "inc_01M613M22WZ6VAWFKF3EXPEXBM",
       "title": "Suspicious DNS query to rare domain (+2 linked alerts)",
       "priority": "medium",
       "score": 37.26,
@@ -206,18 +206,18 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M612TXBP0YAWYKEP3HVMDN15",
-        "al_01M612TY79YA5ZWPFSZTRM6CZ6",
-        "al_01M612TYPH5P00AV9WZWRP6X4A"
+        "al_01M613M0TH5N7VRMQ5CADJDKKH",
+        "al_01M613M22MCPQ07HWD1XJW03Z5",
+        "al_01M613M2V9PSKCZ7WFCAM31E2K"
       ],
       "entity_count": 4,
       "first_seen": "2026-10-19T03:51:49Z",
       "last_seen": "2026-10-20T21:26:03Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M612TY79YA5ZWPFSZTRM6CZ6"
+      "forced_by_rule": "alert_priority:al_01M613M22MCPQ07HWD1XJW03Z5"
     },
     {
-      "id": "inc_01M612VCZ592595D56BCS8304M",
+      "id": "inc_01M613MT5W6Q2PD106RDFCPG4S",
       "title": "Unusual Process Execution Path (+1 linked alerts)",
       "priority": "medium",
       "score": 36.5,
@@ -236,7 +236,7 @@
       "forced_by_rule": "alert_priority:al_acme_0031"
     },
     {
-      "id": "inc_01M612VCCH15S05S6E9VECACM5",
+      "id": "inc_01M613MSJPPXSBH97ZY9RQQ2BF",
       "title": "Multiple web server 400 error codes from same source IP (+1 linked alerts)",
       "priority": "low",
       "score": 33.09,
@@ -255,7 +255,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M612V3ARA3VWB8BER8A5DBXM",
+      "id": "inc_01M613MABDZCJR78KMDPVBKRDK",
       "title": "Suspicious DNS query to rare domain (+1 linked alerts)",
       "priority": "low",
       "score": 32.64,
@@ -264,8 +264,8 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M612V37JZNEMMJRA93TE2BH4",
-        "al_01M612V3AJY52CHF49QFZVAFHY"
+        "al_01M613MA5QSKS3NHDHVH4P576G",
+        "al_01M613MAB7GDRZKFMX5DRZNXP0"
       ],
       "entity_count": 3,
       "first_seen": "2026-10-28T04:57:31Z",
@@ -275,7 +275,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M612VGPE4QN7P1K31EBM7F2D",
+    "request_id": "req_01M613MZRP80BAHHMG5A63SC95",
     "next_cursor": null
   }
 }

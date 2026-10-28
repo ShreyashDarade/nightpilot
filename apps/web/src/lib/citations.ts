@@ -66,6 +66,23 @@ export function resolvePath(root: unknown, key: string): unknown {
   return cur;
 }
 
+const UNIT: Record<string, number> = { minutes: 60, hours: 3600, days: 86_400 };
+
+/**
+ * Resolves a cited metric key against SocMetrics. The AI plane also cites unit-converted forms
+ * (`time_to_triage_p50_minutes`, `time_to_close_p50_days`) that are not SocMetrics fields; those are
+ * derived from the `_s` field they come from so the chip still points at a real value.
+ */
+export function resolveMetric(metrics: unknown, key: string): unknown {
+  const direct = resolvePath(metrics, key);
+  if (direct !== undefined) return direct;
+  const m = /^(.*)_(minutes|hours|days)$/.exec(key);
+  if (!m) return undefined;
+  const base = resolvePath(metrics, `${m[1]}_s`);
+  if (base === null) return null;
+  return typeof base === 'number' ? Math.round((base / UNIT[m[2]!]!) * 100) / 100 : undefined;
+}
+
 export type MdBlock = { type: 'heading'; text: string } | { type: 'bullet'; text: string } | { type: 'para'; text: string };
 
 /** Minimal, safe markdown subset for narrative sections: `#` headings, `-`/`*` bullets, paragraphs. No HTML. */

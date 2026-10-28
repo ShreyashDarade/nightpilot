@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-28T11:11:25.221405+00:00",
+  "created_at": "2026-10-28T11:17:29.597766+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.2",
   "chain_policy_version": "chain-policy-1.0",
@@ -54,7 +54,7 @@
     "answer_key_access_count": 0,
     "report_number_mismatch_count": 0,
     "report_uncited_claim_count": 0,
-    "report_cases": 18,
+    "report_cases": 21,
     "report_coverage_gap_count": 0,
     "hunt_suggestion_invalid_count": 0,
     "hunt_suggestions_checked": 90,

@@ -9,6 +9,15 @@ import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { componentLabel } from '@/lib/meta';
 import type { ScoreComponentName } from '@/api/types';
 
+const REVIEW_CODES: Record<string, string> = {
+  low_score_low_completeness: 'Low score, but too few scoring inputs were observed to trust it. A human must confirm it is benign; it is never auto-suppressed.',
+};
+/** The real API sends a code (`review:low_score_low_completeness`); older/mock data sends prose. */
+export const reviewReasonText = (r: string) => {
+  const m = /^review:([a-z_]+)$/.exec(r.trim());
+  return m ? (REVIEW_CODES[m[1]!] ?? m[1]!.replace(/_/g, ' ')) : r;
+};
+
 export function ReviewQueuePage() {
   const q = useReviewQueue();
   return (
@@ -34,7 +43,7 @@ export function ReviewQueuePage() {
                       <Link to="/alerts/$alertId" params={{ alertId: a.id }} className="font-medium hover:text-cyan-text hover:underline">{a.title}</Link>
                     </p>
                     <p className="mt-1 text-xs text-subtle"><span className="font-mono">{a.primary_entity?.value ?? '—'}</span> · {a.source} · <Time iso={a.last_seen} /></p>
-                    {a.review_reason && <p className="mt-2 text-sm text-muted">{a.review_reason}</p>}
+                    {a.review_reason && <p className="mt-2 text-sm text-muted">{reviewReasonText(a.review_reason)}</p>}
                     {a.missing_inputs && a.missing_inputs.length > 0 && (
                       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="inline-flex items-center gap-1 font-semibold text-warn"><EyeOff className="h-3.5 w-3.5" aria-hidden /> Missing context:</span>

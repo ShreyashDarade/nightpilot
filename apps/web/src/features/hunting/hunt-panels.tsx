@@ -16,6 +16,8 @@ import { actorLabel } from '@/lib/people';
 /* ------------------------------------------------------------------ suggestions */
 export function SuggestionsPanel({ onLoad }: { onLoad: (s: HuntSuggestion) => void }) {
   const q = useHuntSuggestions();
+  const [all, setAll] = useState(false);
+  const list = all ? (q.data ?? []) : (q.data ?? []).slice(0, 3);
   return (
     <Panel title="AI suggested hunts" icon={Sparkles} ai id="suggestions">
       <p className="mb-3 text-xs text-muted">Proposals from this tenant’s recent techniques. Loading one fills the builder; nothing runs until you choose to.</p>
@@ -23,7 +25,7 @@ export function SuggestionsPanel({ onLoad }: { onLoad: (s: HuntSuggestion) => vo
         <p className="text-sm text-subtle">No suggestions right now. They appear as alerts with ATT&amp;CK techniques come in.</p>
       ) : (
         <ul className="space-y-2.5">
-          {q.data.map((s, i) => (
+          {list.map((s, i) => (
             <li key={`${i}-${s.title}`} className="rounded-lg border border-violet/25 bg-void/30 p-3">
               <p className="text-sm font-medium">{s.title}</p>
               <p className="mt-1 text-xs text-muted"><span className="font-medium text-violet-text">Why: </span>{s.rationale}</p>
@@ -38,6 +40,11 @@ export function SuggestionsPanel({ onLoad }: { onLoad: (s: HuntSuggestion) => vo
             </li>
           ))}
         </ul>
+      )}
+      {(q.data?.length ?? 0) > 3 && (
+        <Button size="xs" variant="ghost" className="mt-2" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          {all ? 'Show fewer' : `Show all ${q.data!.length} suggestions`}
+        </Button>
       )}
     </Panel>
   );

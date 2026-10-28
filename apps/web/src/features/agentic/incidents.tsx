@@ -10,14 +10,14 @@ import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/feedback';
 import { cn } from '@/lib/cn';
 import { humanize, utc } from '@/lib/format';
-import { KILL_CHAIN, priorityMeta, stageLabel } from '@/lib/meta';
+import { priorityMeta, stageLabel, stagesFor } from '@/lib/meta';
 
-/** Four pips (one per kill-chain stage): filled = seen. Icon + text, so never colour-only. */
-export function StageProgress({ seen, reached }: { seen: KillChainStage[]; reached: KillChainStage }) {
+/** One pip per relevant kill-chain stage: filled = seen. Icon + text, so never colour-only. */
+export function StageProgress({ seen, reached }: { seen: KillChainStage[]; reached: KillChainStage | null }) {
   return (
     <ol className="flex items-center gap-1" aria-label={`Kill-chain progress: reached ${stageLabel(reached)}; seen ${seen.map(stageLabel).join(', ')}`}>
-      {KILL_CHAIN.map((k) => {
-        const on = seen.includes(k.id);
+      {stagesFor(seen).map((k) => {
+        const on = seen.includes(k.id as KillChainStage);
         return (
           <li key={k.id} title={k.label} className={cn('inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium ring-1 ring-inset', on ? 'bg-sev-critical/15 text-sev-critical ring-sev-critical/40' : 'text-subtle ring-line/25')}>
             {on ? <Check className="h-3 w-3" aria-hidden /> : <Circle className="h-3 w-3" aria-hidden />}
@@ -81,7 +81,7 @@ export function IncidentsPage() {
 function KillChainTimeline({ inc }: { inc: IncidentDetail }) {
   return (
     <ol className="grid gap-3 lg:grid-cols-4" aria-label="Kill chain">
-      {KILL_CHAIN.map((k, idx) => {
+      {stagesFor([...new Set([...inc.stages_seen, ...inc.chain.map((c) => c.stage)])]).map((k, idx) => {
         const links = inc.chain.filter((c) => c.stage === k.id).sort((a, b) => +new Date(a.at) - +new Date(b.at));
         const seen = links.length > 0;
         return (
@@ -95,7 +95,7 @@ function KillChainTimeline({ inc }: { inc: IncidentDetail }) {
             <p className="mt-1 text-xs text-subtle">{k.blurb}</p>
             <ul className="mt-3 space-y-2">
               {links.map((c) => (
-                <li key={c.alert_id}>
+                <li key={`${c.alert_id}-${c.at}`}>
                   <Link to="/alerts/$alertId" params={{ alertId: c.alert_id }} className="block rounded-lg border border-line/20 bg-raised/50 p-2.5 text-sm hover:border-cyan/50">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs text-cyan-text">{c.technique}</span>
@@ -242,7 +242,7 @@ export function IncidentDetailPage() {
           <Panel title={`Linked alerts (${inc.alert_ids.length})`} icon={Waypoints} id="alerts">
             <ul className="space-y-1.5">
               {inc.chain.map((c) => (
-                <li key={c.alert_id}>
+                <li key={`${c.alert_id}-${c.at}`}>
                   <Link to="/alerts/$alertId" params={{ alertId: c.alert_id }} className="flex items-center gap-2 rounded-lg border border-line/20 bg-raised/40 px-2.5 py-1.5 text-sm hover:border-cyan/50">
                     <span className="font-mono text-xs text-cyan-text">{c.alert_id}</span>
                     <span className="min-w-0 flex-1 truncate text-muted">{humanize(c.stage)} · {c.technique}</span>

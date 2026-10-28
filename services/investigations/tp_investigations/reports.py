@@ -237,6 +237,16 @@ def _uncitable(facts: dict[str, Any], prefix: str) -> int:
     return sum(1 for k in facts if isinstance(k, str) and k.startswith(prefix + ".") and not _SAFE_KEY.match(k) and _is_num(facts[k]))
 
 
+def _pick(facts: dict[str, Any], candidates: list[tuple[str, str]]) -> tuple[str, str] | None:
+    """First numeric fact among `candidates` [(key, unit word)] as ("<value> <unit>", key). The unit is the fact's own, so
+    the number written equals the cited fact exactly (the verifier's rule is unchanged)."""
+    for key, unit in candidates:
+        v = facts.get(key)
+        if _is_num(v):
+            return f"{_fmt(v)} {unit if _num(v) == 1 else unit + 's'}", key
+    return None
+
+
 def _scalar(facts: dict[str, Any], label: str, key: str, unit: str = "") -> str | None:
     v = facts.get(key)
     if not _is_num(v):
@@ -256,12 +266,15 @@ def _metrics_sentences(facts: dict[str, Any], *, executive: bool) -> list[str]:
         omitted = _uncitable(facts, "metrics.dispositions")
         if omitted:
             s.append(f"Note: {omitted} disposition value(s) have names that cannot be cited and were left out of this summary.")
-    p50, p90 = facts.get("metrics.time_to_triage_p50_s"), facts.get("metrics.time_to_triage_p90_s")
-    if _is_num(p50):
-        extra = f" (90th percentile {_fmt(p90)} seconds)" if _is_num(p90) else ""
-        keys = ["metrics.time_to_triage_p50_s"] + (["metrics.time_to_triage_p90_s"] if _is_num(p90) else [])
-        s.append(f"Median time to triage: {_fmt(p50)} seconds{extra} {_tags(*keys)}.")
-    s.append(_scalar(facts, "Median time to close", "metrics.time_to_close_p50_s", " seconds"))
+    # Durations: prefer the backend's rounded display facts when present (minutes / hours / days), else the exact seconds.
+    p50 = _pick(facts, [("metrics.time_to_triage_p50_minutes", "minute"), ("metrics.time_to_triage_p50_s", "second")])
+    p90 = _pick(facts, [("metrics.time_to_triage_p90_minutes", "minute"), ("metrics.time_to_triage_p90_s", "second")])
+    if p50:
+        extra = f" (90th percentile {p90[0]})" if p90 else ""
+        s.append(f"Median time to triage: {p50[0]}{extra} {_tags(*([p50[1]] + ([p90[1]] if p90 else [])))}.")
+    close = _pick(facts, [("metrics.time_to_close_p50_days", "day"), ("metrics.time_to_close_p50_hours", "hour"), ("metrics.time_to_close_p50_s", "second")])
+    if close:
+        s.append(f"Median time to close: {close[0]} {_tags(close[1])}.")
     s.append(_scalar(facts, "Investigations run", "metrics.investigations_total"))
     if not executive:
         g = _group(facts, "metrics.investigations_by_status")

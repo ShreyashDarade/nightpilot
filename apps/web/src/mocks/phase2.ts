@@ -60,6 +60,7 @@ import type {
   TechniqueStat,
   VulnerabilityRecord,
 } from '@/api/types';
+import { citedKeys, resolveMetric } from '@/lib/citations';
 import { detectIocType } from '@/lib/ioc';
 import { audit, body, fail, guarded, invalid, notFound, ok } from './handlers';
 import { fakeSha256 } from './seed';
@@ -121,7 +122,7 @@ function build(tid: string): P2DB {
   db.executions = stored.map((x) => ({ ...x, events: db.events.filter((e) => x.event_ids.includes(e.id)) }));
   const templates: Record<string, Report> = {};
   [reportSocFx, reportExecutiveFx, reportIncidentFx].forEach((fx) => {
-    const r = fresh(data<Report>(fx));
+    const r = withFacts(fresh(data<Report>(fx)));
     templates[r.id] = r;
   });
   fresh(data<ReportSummary[]>(reportsFx)).forEach((s) => {
@@ -256,7 +257,21 @@ const summaryOf = (r: HuntResult): HuntExecution => {
 };
 
 /* ------------------------------------------------------------------ reports */
-const templateFor = (type: ReportType): Report => fresh(data<Report>(type === 'incident' ? reportIncidentFx : type === 'executive' ? reportExecutiveFx : reportSocFx));
+/**
+ * Report.narrator_facts: the flattened facts behind the AI summary. Served from the fixture when it has them;
+ * older fixtures lack the field, so it is derived from the summary's [metrics.*] citations.
+ */
+function withFacts(r: Report): Report {
+  if (r.narrator_facts && Object.keys(r.narrator_facts).length) return r;
+  const facts: Record<string, unknown> = {};
+  citedKeys(r.ai_summary ?? '').forEach((k) => {
+    if (!k.startsWith('metrics.')) return;
+    const v = resolveMetric(r.metrics, k);
+    if (v !== undefined) facts[k] = v;
+  });
+  return { ...r, narrator_facts: facts };
+}
+const templateFor = (type: ReportType): Report => withFacts(fresh(data<Report>(type === 'incident' ? reportIncidentFx : type === 'executive' ? reportExecutiveFx : reportSocFx)));
 const typeTitle: Record<ReportType, string> = { soc_metrics: 'SOC metrics', incident: 'Incident report', executive: 'Executive summary' };
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -279,6 +294,7 @@ function createReport(tid: string, sub: string, type: ReportType, params: Report
   if (!params.include_ai_summary) {
     r.ai_summary = null;
     r.ai_summary_verifier = null;
+    r.narrator_facts = {};
     r.sections = r.sections.filter((s) => !(s.kind === 'narrative' && s.provenance === 'generated'));
   }
   const ready = { ...r, status: 'ready' as const, content_hash: fakeSha256(JSON.stringify({ ...r, status: 'ready' })) };

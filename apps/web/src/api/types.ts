@@ -426,6 +426,8 @@ export interface AcceptedJob {
   run_id: string;
   status_url: string;
   status: RunStatus;
+  template?: string;
+  budget?: Record<string, unknown> | null;
 }
 
 export interface DryRunResult {
@@ -446,14 +448,29 @@ export type FeedbackRating = 'useful' | 'incorrect' | 'incomplete' | 'unsafe';
  * keep every consumer going through these types so a contract change is a one-file edit.
  * ---------------------------------------------------------------------------------------------- */
 
-export type KillChainStage = 'discovery' | 'escape_attempt' | 'privilege_escalation' | 'defense_evasion';
+/** ChainStageName in packages/schemas: agentic stages plus the ATT&CK-style ones the real API uses. */
+export type KillChainStage =
+  | 'discovery'
+  | 'initial_access'
+  | 'execution'
+  | 'persistence'
+  | 'credential_access'
+  | 'escape_attempt'
+  | 'privilege_escalation'
+  | 'lateral_movement'
+  | 'defense_evasion'
+  | 'collection'
+  | 'exfiltration'
+  | 'impact'
+  | 'decoy_access';
 
 export interface IncidentSummary {
   id: string;
   title: string;
   priority: Priority;
   score: number;
-  stage_reached: KillChainStage;
+  /** null when no stage could be assigned (real API) */
+  stage_reached: KillChainStage | null;
   stages_seen: KillChainStage[];
   alert_ids: string[];
   entity_count: number;
@@ -466,8 +483,8 @@ export interface IncidentSummary {
 export interface ChainLink {
   stage: KillChainStage;
   alert_id: string;
-  technique: string;
-  entity: string;
+  technique: string | null;
+  entity: string | null;
   at: string;
   score_contribution: number;
 }
@@ -476,6 +493,8 @@ export interface IncidentEdge {
   from: string;
   to: string;
   kind: 'observed' | 'inferred' | 'analyst_confirmed';
+  /** why the backend linked the two (real API) */
+  reason?: string | null;
 }
 
 export interface ScorePoint {
@@ -489,6 +508,8 @@ export interface IncidentDetail extends IncidentSummary {
   entities: Entity[];
   edges: IncidentEdge[];
   score_history: ScorePoint[];
+  /** Latest IncidentScore (api.md "Phase 1.5"); shape in packages/schemas. */
+  score_detail?: Record<string, unknown> | null;
 }
 
 export interface PageRecord {
@@ -514,6 +535,7 @@ export interface Decoy {
   tripped_at?: string | null;
   tripped_by?: string | null;
   alert_id?: string | null;
+  marker?: string | null;
 }
 
 export type AgentIdentityKind = 'ci_token' | 'service_account' | 'ai_agent';
@@ -525,6 +547,7 @@ export interface AgentIdentity {
   owner: string;
   declared_purpose: string;
   allowed_scopes: string[];
+  aliases?: string[];
   last_seen: string | null;
   out_of_scope_events_24h: number;
   status: 'ok' | 'violating' | 'suspended';
@@ -545,6 +568,7 @@ export interface PlatformAgents {
   circuit_breaker: 'closed' | 'open';
   egress_denials_24h: number;
   external_sink: { status: 'healthy' | 'degraded' | 'failing'; last_shipped_at: string | null };
+  kill_switch?: KillSwitchState;
 }
 
 export interface KillSwitchState {
@@ -832,6 +856,11 @@ export interface Report extends ReportSummary {
   /** generated; every factual sentence cites evidence ids or metric keys */
   ai_summary?: string | null;
   ai_summary_verifier?: VerifierReport | null;
+  /**
+   * Exact flattened facts the narrator was given, keyed as cited (e.g. "metrics.time_to_close_p50_days").
+   * Citation chips resolve against this first; older reports may not have it.
+   */
+  narrator_facts?: Record<string, unknown>;
   error?: string | null;
 }
 

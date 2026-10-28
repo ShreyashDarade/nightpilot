@@ -118,11 +118,32 @@ export const GRAPH_NODES = [
   { id: 'verify', label: 'Verify' },
 ] as const;
 
-/** Kill-chain stages for agentic-threat incidents, in progression order. */
+/** Every chain stage (ChainStageName), in kill-chain progression order. */
 export const KILL_CHAIN: { id: KillChainStage; label: string; blurb: string }[] = [
   { id: 'discovery', label: 'Discovery', blurb: 'Probing the environment' },
+  { id: 'initial_access', label: 'Initial access', blurb: 'Getting a foothold' },
+  { id: 'execution', label: 'Execution', blurb: 'Running attacker code' },
+  { id: 'persistence', label: 'Persistence', blurb: 'Surviving restarts' },
+  { id: 'credential_access', label: 'Credential access', blurb: 'Stealing or guessing secrets' },
   { id: 'escape_attempt', label: 'Escape attempt', blurb: 'Leaving the sandbox boundary' },
   { id: 'privilege_escalation', label: 'Privilege escalation', blurb: 'Gaining broader access' },
+  { id: 'lateral_movement', label: 'Lateral movement', blurb: 'Moving to other systems' },
   { id: 'defense_evasion', label: 'Defense evasion', blurb: 'Hiding or disabling telemetry' },
+  { id: 'collection', label: 'Collection', blurb: 'Gathering target data' },
+  { id: 'exfiltration', label: 'Exfiltration', blurb: 'Moving data out' },
+  { id: 'impact', label: 'Impact', blurb: 'Disrupting or destroying' },
+  { id: 'decoy_access', label: 'Decoy access', blurb: 'Touched a planted tripwire' },
 ];
-export const stageLabel = (s: KillChainStage) => KILL_CHAIN.find((k) => k.id === s)?.label ?? s;
+/** The four agentic-threat stages (docs: AGENTIC_THREATS). Shown as the full lane when an incident stays within them. */
+export const AGENTIC_STAGES: KillChainStage[] = ['discovery', 'escape_attempt', 'privilege_escalation', 'defense_evasion'];
+export const stageLabel = (s: KillChainStage | string | null | undefined) => (s ? (KILL_CHAIN.find((k) => k.id === s)?.label ?? s.replace(/_/g, ' ')) : '—');
+/**
+ * Stages to draw for an incident: the agentic lane (with "not seen" gaps) when every observed stage is agentic,
+ * otherwise every observed stage in progression order, so no chain entry is ever hidden.
+ */
+export function stagesFor(seen: string[]): { id: string; label: string; blurb: string }[] {
+  const agentic = seen.every((s) => AGENTIC_STAGES.includes(s as KillChainStage));
+  const known = KILL_CHAIN.filter((k) => (agentic ? AGENTIC_STAGES.includes(k.id) : seen.includes(k.id)));
+  const unknown = seen.filter((s) => !KILL_CHAIN.some((k) => k.id === s)).map((s) => ({ id: s, label: stageLabel(s), blurb: 'Stage reported by the backend' }));
+  return [...known, ...unknown];
+}

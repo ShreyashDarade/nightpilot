@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "LOCAL_LOGIN_DISABLED",
+    "message": "Password login is disabled; sign in through your identity provider",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61PG7886N20C26EEM0MSGJS"
+  }
+}

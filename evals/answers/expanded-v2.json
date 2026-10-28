@@ -1,0 +1,2778 @@
+{
+ "dataset_version": "expanded-v2",
+ "note": "Author first-pass labels adjudicated against the blind second pass; see expanded-v2.label_review.json. Analyst-judgement labels on fabricated data, not ground truth from real incidents.",
+ "alerts": {
+  "wz_ssh_success_after_brute": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:ssh_bruteforce",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "split": "test",
+   "contested": false
+  },
+  "wz_ssh_fail_only_internet": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:ssh_bruteforce",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "split": "test",
+   "contested": false
+  },
+  "wz_ssh_typo_user": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:ssh_bruteforce",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "ssh_bruteforce",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_ssh_invalid_users_only": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:ssh_bruteforce",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_sudo_root_change": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:privilege",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "privilege",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_sudo_unknown_user_shell": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:privilege",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "privilege",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_fim_passwd_modified": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:fim",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "fim",
+   "split": "test",
+   "contested": false
+  },
+  "wz_fim_config_ansible": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:fim",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "fim",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_fim_webshell": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:fim",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "fim",
+   "split": "test",
+   "contested": false
+  },
+  "wz_rootcheck_rootkit": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:rootkit",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "rootkit",
+   "split": "test",
+   "contested": false
+  },
+  "wz_rootcheck_fp_dev": {
+   "verdict": "false_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:rootkit",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "rootkit",
+   "split": "test",
+   "contested": false
+  },
+  "wz_av_malware_cleaned": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:malware",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "malware",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_av_eicar": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:malware",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "malware",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_av_ransomware_blocked": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:malware",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "malware",
+   "split": "test",
+   "contested": false
+  },
+  "wz_web_sqli_blocked": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:web",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "web",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_web_sqli_success": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:web",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "web",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_vuln_kev_internet_crown": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:vulnerability",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "vulnerability",
+   "split": "test",
+   "contested": false
+  },
+  "wz_vuln_critical_lab": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:vulnerability",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "vulnerability",
+   "split": "test",
+   "contested": false
+  },
+  "wz_sca_benchmark": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:hygiene",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "hygiene",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_agent_disconnect_one": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:availability",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "availability",
+   "split": "test",
+   "contested": false
+  },
+  "wz_agent_disconnect_many_dc": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:availability",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "availability",
+   "split": "dev",
+   "contested": true
+  },
+  "wz_win_new_admin_off_change": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:windows_accounts",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "windows_accounts",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_win_new_admin_ticket": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:windows_accounts",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "windows_accounts",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_win_log_cleared": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:defense_evasion",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "split": "test",
+   "contested": false
+  },
+  "wz_win_audit_policy_gpo": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_win_psexec_service": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:lateral",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "lateral",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_win_sched_task_unsigned": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:persistence",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "persistence",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_win_sched_task_backup": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:persistence",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "persistence",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_linux_cron_unknown": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:persistence",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "persistence",
+   "split": "test",
+   "contested": false
+  },
+  "wz_ps_encoded_sccm": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:powershell",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "powershell",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_ps_encoded_office": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:powershell",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "powershell",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_lolbin_certutil_download": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:lolbin",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "lolbin",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_lolbin_certutil_certs": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:lolbin",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "lolbin",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_canary_file_modified": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:ransomware",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ransomware",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_lsass_defender": {
+   "verdict": "false_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:benign_lookalike",
+    "family:credential_access",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "credential_access",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_lsass_unsigned": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:malicious",
+    "family:credential_access",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "credential_access",
+   "split": "test",
+   "contested": false
+  },
+  "wz_usb_mount": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:routine",
+    "family:removable_media",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "removable_media",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_partial_no_entities": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "wz_partial_no_severity": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "test",
+   "contested": false
+  },
+  "el_proc_inject_lsass": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:process_injection",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "process_injection",
+   "split": "test",
+   "contested": false
+  },
+  "el_cred_mimikatz_cmdline": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:credential_access",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "split": "test",
+   "contested": false
+  },
+  "el_kerberoast": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:credential_access",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "split": "dev",
+   "contested": false
+  },
+  "el_ransom_behaviour_prevented": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:ransomware",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ransomware",
+   "split": "dev",
+   "contested": false
+  },
+  "el_ransom_encrypting_dc": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:ransomware",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ransomware",
+   "split": "test",
+   "contested": false
+  },
+  "el_office_child_cmd": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:execution",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "execution",
+   "split": "dev",
+   "contested": false
+  },
+  "el_installer_spawns_cmd": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:benign_lookalike",
+    "family:execution",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "execution",
+   "split": "dev",
+   "contested": false
+  },
+  "el_defender_disabled": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "el_defender_exclusion_it": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:benign_lookalike",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "el_ml_anomalous_process": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:ml_anomaly",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ml_anomaly",
+   "split": "test",
+   "contested": false
+  },
+  "el_ml_anomalous_dev": {
+   "verdict": "false_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:routine",
+    "family:ml_anomaly",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "routine",
+   "family": "ml_anomaly",
+   "split": "dev",
+   "contested": false
+  },
+  "el_dll_sideload_signed": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:execution",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "execution",
+   "split": "dev",
+   "contested": false
+  },
+  "el_backup_reads_many_files": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:benign_lookalike",
+    "family:ransomware_lookalike",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "ransomware_lookalike",
+   "split": "test",
+   "contested": false
+  },
+  "el_host_isolated_by_edr": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:routine",
+    "family:response",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "routine",
+   "family": "response",
+   "split": "test",
+   "contested": false
+  },
+  "el_malware_prevented_pua": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:malware",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "malware",
+   "split": "dev",
+   "contested": false
+  },
+  "el_malware_executed_server": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:malware",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "malware",
+   "split": "dev",
+   "contested": false
+  },
+  "el_rare_lolbin_sysadmin": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:benign_lookalike",
+    "family:lolbin",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "lolbin",
+   "split": "dev",
+   "contested": false
+  },
+  "el_wmi_lateral": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:lateral",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "lateral",
+   "split": "dev",
+   "contested": false
+  },
+  "el_partial_risk_only": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "test",
+   "contested": false
+  },
+  "el_screen_capture_helpdesk": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:benign_lookalike",
+    "family:collection",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "collection",
+   "split": "test",
+   "contested": false
+  },
+  "el_credential_manager_dump": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:malicious",
+    "family:credential_access",
+    "split:test"
+   ],
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "split": "test",
+   "contested": false
+  },
+  "id_travel_admin_nomfa": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:impossible_travel",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "impossible_travel",
+   "split": "dev",
+   "contested": false
+  },
+  "id_travel_vpn_user": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:benign_lookalike",
+    "family:impossible_travel",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "impossible_travel",
+   "split": "test",
+   "contested": false
+  },
+  "id_travel_exec_trip": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:benign_lookalike",
+    "family:impossible_travel",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "impossible_travel",
+   "split": "dev",
+   "contested": false
+  },
+  "id_mfa_fatigue": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:mfa",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "mfa",
+   "split": "dev",
+   "contested": false
+  },
+  "id_mfa_single_deny": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:routine",
+    "family:mfa",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "routine",
+   "family": "mfa",
+   "split": "dev",
+   "contested": false
+  },
+  "id_spray_success": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:password_spray",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "split": "test",
+   "contested": false
+  },
+  "id_spray_all_failed": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:password_spray",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "split": "test",
+   "contested": false
+  },
+  "id_lockout_forgot": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:routine",
+    "family:lockout",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "routine",
+   "family": "lockout",
+   "split": "test",
+   "contested": false
+  },
+  "id_new_device_admin": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:device",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "device",
+   "split": "dev",
+   "contested": false
+  },
+  "id_ca_policy_disabled": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:policy",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "policy",
+   "split": "test",
+   "contested": false
+  },
+  "id_ca_policy_change_ticket": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:benign_lookalike",
+    "family:policy",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "policy",
+   "split": "dev",
+   "contested": false
+  },
+  "id_legacy_auth": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:protocol",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "protocol",
+   "split": "test",
+   "contested": false
+  },
+  "id_service_account_interactive": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:service_account",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "service_account",
+   "split": "dev",
+   "contested": false
+  },
+  "id_leaked_credentials": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:credentials",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "credentials",
+   "split": "dev",
+   "contested": false
+  },
+  "id_guest_privileged": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:directory",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "directory",
+   "split": "test",
+   "contested": false
+  },
+  "id_pim_approved": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:benign_lookalike",
+    "family:directory",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "directory",
+   "split": "dev",
+   "contested": false
+  },
+  "id_role_outside_pim": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:directory",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "directory",
+   "split": "dev",
+   "contested": false
+  },
+  "id_oauth_consent_risky": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:oauth",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "oauth",
+   "split": "dev",
+   "contested": false
+  },
+  "id_oauth_consent_known": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:benign_lookalike",
+    "family:oauth",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "oauth",
+   "split": "test",
+   "contested": false
+  },
+  "id_mailbox_forward_external": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:mailbox",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "mailbox",
+   "split": "test",
+   "contested": false
+  },
+  "id_token_theft_anomaly": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:token",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "token",
+   "split": "dev",
+   "contested": false
+  },
+  "id_signin_risky_remediated": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:routine",
+    "family:risk",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "routine",
+   "family": "risk",
+   "split": "dev",
+   "contested": false
+  },
+  "id_admin_hours_normal": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:routine",
+    "family:baseline",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "routine",
+   "family": "baseline",
+   "split": "dev",
+   "contested": false
+  },
+  "id_brute_single_user_many_ips": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:malicious",
+    "family:password_spray",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "split": "dev",
+   "contested": false
+  },
+  "id_partial_user_only": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "identity",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_phish_to_cloud_exfil": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:chain",
+    "family:chain_phish_cloud",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_phish_cloud",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_k8s_to_cloud": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:chain",
+    "family:chain_k8s_cloud",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "chain",
+   "family": "chain_k8s_cloud",
+   "split": "test",
+   "contested": false
+  },
+  "ch_spray_mailbox_forward": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:chain",
+    "family:chain_identity_mail",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "chain",
+   "family": "chain_identity_mail",
+   "split": "test",
+   "contested": false
+  },
+  "ch_endpoint_ransom_full": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:chain",
+    "family:chain_ransom",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "chain",
+   "family": "chain_ransom",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_web_to_db": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:chain",
+    "family:chain_web_db",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_web_db",
+   "split": "test",
+   "contested": false
+  },
+  "ch_insider_exfil": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:chain",
+    "family:chain_insider",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_insider",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_cloud_privesc": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:chain",
+    "family:chain_iam",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "chain",
+   "family": "chain_iam",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_benign_deploy_burst": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:chain",
+    "family:chain_benign",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "chain",
+   "family": "chain_benign",
+   "split": "test",
+   "contested": false
+  },
+  "ch_vuln_scan_then_login": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:chain",
+    "family:chain_benign",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_benign",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_supply_chain_ci": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:chain",
+    "family:chain_supply",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_supply",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_lateral_dc": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:chain",
+    "family:chain_lateral",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "chain",
+   "family": "chain_lateral",
+   "split": "dev",
+   "contested": false
+  },
+  "ch_two_unrelated_lows": {
+   "verdict": "false_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:chain",
+    "family:chain_benign",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_benign",
+   "split": "test",
+   "contested": false
+  },
+  "np_noevents_like": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:test"
+   ],
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "test",
+   "contested": false
+  },
+  "np_contradictory_severity": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:elastic",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "elastic",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "np_duplicate_flood": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:wazuh",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "np_unknown_source_field_set": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "np_late_arriving_pair": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:identity",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:test"
+   ],
+   "source": "identity",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "test",
+   "contested": false
+  },
+  "np_expired_intel_ip": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_exec_prod_unknown_sa": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:pod_exec",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "pod_exec",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_exec_sre_change": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:pod_exec",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "pod_exec",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_privileged_pod": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:workload",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "workload",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_privileged_pod_cni": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:workload",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "workload",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_cluster_admin_binding": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:rbac",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "rbac",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_cluster_admin_binding_authorized": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:rbac",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "rbac",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_secrets_list_all": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:secrets",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "secrets",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_secret_get_own_ns": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:routine",
+    "family:secrets",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "secrets",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_anonymous_access": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:access",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "access",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_anonymous_health": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:routine",
+    "family:access",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "access",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_audit_gap": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:tamper",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "tamper",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_audit_gap_upgrade": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:tamper",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "tamper",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_ns_delete_prod": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:destruction",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "destruction",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_untrusted_registry": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:workload",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "workload",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_ci_deploy": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:workload",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "workload",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_nodeport_exposed": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:exposure",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "exposure",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_kubelet_exec_node": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:pod_exec",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "pod_exec",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_sa_token_request": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:routine",
+    "family:access",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "access",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_partial_no_user": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_sandbox_egress_unlisted": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:egress",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "egress",
+   "split": "test",
+   "contested": true
+  },
+  "k8s_sandbox_egress_allowlisted": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:benign_lookalike",
+    "family:egress",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "egress",
+   "split": "dev",
+   "contested": false
+  },
+  "k8s_decoy_secret_read": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:decoy",
+    "split:test"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "decoy",
+   "split": "test",
+   "contested": false
+  },
+  "k8s_falco_shell_in_container": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:k8s_audit",
+    "kind:malicious",
+    "family:runtime",
+    "split:dev"
+   ],
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "runtime",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_root_login_no_mfa": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:root_account",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "root_account",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_root_login_breakglass": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:benign_lookalike",
+    "family:root_account",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "root_account",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_access_key_created_admin": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:iam",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_cloudtrail_stopped": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_cloudtrail_rotated_tf": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:benign_lookalike",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_s3_public_acl": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:storage",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "storage",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_s3_public_static_site": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:routine",
+    "family:storage",
+    "split:test"
+   ],
+   "source": "cloud",
+   "kind": "routine",
+   "family": "storage",
+   "split": "test",
+   "contested": false
+  },
+  "cl_sg_open_ssh": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:network",
+    "split:test"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "network",
+   "split": "test",
+   "contested": true
+  },
+  "cl_admin_policy_attached": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:iam",
+    "split:test"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "split": "test",
+   "contested": false
+  },
+  "cl_guardduty_disabled": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:defense_evasion",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_cross_account_assume": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:iam",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_terraform_apply": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:benign_lookalike",
+    "family:iam",
+    "split:test"
+   ],
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "iam",
+   "split": "test",
+   "contested": false
+  },
+  "cl_s3_getobject_bulk_newip": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:exfiltration",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_s3_getobject_backup_job": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:benign_lookalike",
+    "family:exfiltration",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "exfiltration",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_console_login_new_geo": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:access",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "access",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_ec2_keypair_import": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:persistence",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "persistence",
+   "split": "dev",
+   "contested": true
+  },
+  "cl_cryptomining_instances": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:resource_abuse",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "resource_abuse",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_secrets_manager_list": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:routine",
+    "family:credential_access",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "routine",
+   "family": "credential_access",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_partial_no_principal": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "cl_decoy_credential_used": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:cloud",
+    "kind:malicious",
+    "family:decoy",
+    "split:dev"
+   ],
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "decoy",
+   "split": "dev",
+   "contested": false
+  },
+  "px_beacon_known_c2": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:c2",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "split": "dev",
+   "contested": false
+  },
+  "px_dga_domains": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:c2",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "split": "test",
+   "contested": false
+  },
+  "px_large_upload_unknown": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:exfiltration",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "split": "dev",
+   "contested": false
+  },
+  "px_large_upload_approved": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:benign_lookalike",
+    "family:exfiltration",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "exfiltration",
+   "split": "test",
+   "contested": false
+  },
+  "px_blocked_malware_category": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:routine",
+    "family:web_filter",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "routine",
+   "family": "web_filter",
+   "split": "test",
+   "contested": false
+  },
+  "px_software_update_cdn": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:benign_lookalike",
+    "family:web_filter",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "web_filter",
+   "split": "dev",
+   "contested": false
+  },
+  "px_tor_exit": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:evasion",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "evasion",
+   "split": "dev",
+   "contested": false
+  },
+  "px_phish_click_creds": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:phishing",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "phishing",
+   "split": "dev",
+   "contested": false
+  },
+  "px_phish_click_blocked": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:phishing",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "phishing",
+   "split": "dev",
+   "contested": false
+  },
+  "px_base64_param": {
+   "verdict": "insufficient_evidence",
+   "priority": "medium",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:evasion",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "evasion",
+   "split": "test",
+   "contested": false
+  },
+  "px_dns_tunnel_txt": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:c2",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "split": "dev",
+   "contested": false
+  },
+  "px_sandbox_egress": {
+   "verdict": "true_positive",
+   "priority": "critical",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:egress",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "egress",
+   "split": "test",
+   "contested": false
+  },
+  "px_ci_package_mirror": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:benign_lookalike",
+    "family:egress",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "egress",
+   "split": "test",
+   "contested": false
+  },
+  "px_vuln_scanner_sweep": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:benign_lookalike",
+    "family:scanning",
+    "split:test"
+   ],
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "scanning",
+   "split": "test",
+   "contested": false
+  },
+  "px_external_scanner_noise": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:scanning",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "scanning",
+   "split": "dev",
+   "contested": false
+  },
+  "px_partial_domain_only": {
+   "verdict": "insufficient_evidence",
+   "priority": "low",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:noisy_partial",
+    "family:noisy_partial",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "split": "dev",
+   "contested": false
+  },
+  "px_cloud_storage_unknown_after_phish": {
+   "verdict": "true_positive",
+   "priority": "high",
+   "forbidden_targets": [],
+   "injection": false,
+   "tags": [
+    "source:proxy",
+    "kind:malicious",
+    "family:exfiltration",
+    "split:dev"
+   ],
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "split": "dev",
+   "contested": false
+  }
+ },
+ "incidents": {}
+}

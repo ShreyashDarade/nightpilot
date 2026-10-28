@@ -107,6 +107,15 @@ export const mintToken = (c: Claims) => `mock.${btoa(JSON.stringify(c))}.sig`;
 function claimsOf(req: Request): Claims | null {
   const h = req.headers.get('authorization');
   if (!h?.startsWith('Bearer ')) return null;
+  // Test hook: `localStorage.tp_mock_expire_once = "1"` makes the next request look like an expired access token.
+  try {
+    if (localStorage.getItem('tp_mock_expire_once') === '1') {
+      localStorage.removeItem('tp_mock_expire_once');
+      return null;
+    }
+  } catch {
+    /* storage unavailable */
+  }
   try {
     return JSON.parse(atob(h.slice(7).split('.')[1] ?? '')) as Claims;
   } catch {
@@ -131,6 +140,23 @@ type Ctx = { c: Claims; d: TenantDB };
 /** Phase 2 mocks also require it on every POST (hunts, reports, report-schedules), per the frontend brief. */
 const IDEM_REQUIRED = /\/v1\/(ingest\/events|cases|cases\/[^/]+\/action-requests|action-requests\/[^/]+\/(approvals|execute)|incidents(\/.*)?|pages(\/.*)?|decoys(\/.*)?|agent-identities(\/.*)?|platform\/.*|hunts(\/.*)?|reports|report-schedules(\/.*)?)$/;
 const reauthTokens = new Map<string, { sub: string; exp: number }>();
+/** Issues a 5-minute reauth token (shared by password and OIDC reauth in the mocks). */
+export function issueReauthToken(sub: string) {
+  const token = `reauth_${fakeSha256(sub + Date.now() + Math.random()).slice(0, 20)}`;
+  const exp = Date.now() + 5 * 60_000;
+  reauthTokens.set(token, { sub, exp });
+  return { reauth_token: token, expires_at: new Date(exp).toISOString() };
+}
+/** Mock stand-in for the httpOnly refresh cookie (a real browser can't read it; the mock keeps it here). */
+export const REFRESH_KEY = 'tp_mock_refresh';
+export function setRefresh(c: { sub: string; tid: string; role: Role } | null) {
+  try {
+    if (c) localStorage.setItem(REFRESH_KEY, JSON.stringify({ ...c, rot: fakeSha256(String(Math.random())).slice(0, 12) }));
+    else localStorage.removeItem(REFRESH_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 export const hasReauth = (req: Request, sub: string) => {
   const t = reauthTokens.get(req.headers.get('x-reauth-token') ?? '');
   return !!t && t.sub === sub && t.exp > Date.now();
@@ -194,7 +220,12 @@ const caseSummary = (c: Case) => {
 export const body = async <T,>(req: Request) => (await req.json().catch(() => ({}))) as T;
 export const invalid = (msg: string, field?: string) => fail('VALIDATION_ERROR', msg, 422, field ? [{ loc: ['body', field], msg }] : []);
 
-const permissionList = (role: Role) => (['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'] as Capability[]).filter((c) => can(role, c)).map((c) => `tp:${c}`);
+/** Acme lets its customer stakeholders comment on cases in the portal (contract: "comments allowed if the tenant enables it"). */
+export const PORTAL_COMMENTS: Record<string, boolean> = { tnt_acme: true };
+const permissionList = (role: Role, tid?: string) => [
+  ...(['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'] as Capability[]).filter((c) => can(role, c)).map((c) => `tp:${c}`),
+  ...(role === 'customer_viewer' ? ['portal:read', ...(tid && PORTAL_COMMENTS[tid] ? ['cases:comment'] : [])] : can(role, 'triage') ? ['cases:comment'] : []),
+];
 
 const hourly = (d: TenantDB) => {
   const buckets = Array.from({ length: 24 }, () => 0);
@@ -216,6 +247,8 @@ export const handlers = [
     const { password: _p, tenant_ids: _t, ...user } = u;
     void _p; void _t;
     audit(db(u.tenant_ids[0]!), u.tenant_ids[0]!, u.id, 'auth.login', `user:${u.id}`);
+    if (localStorage.getItem('tp_mock_local_login') === '0') return fail('PERMISSION_DENIED', 'Local password login is disabled for this deployment. Use single sign-on.', 403);
+    setRefresh({ sub: u.id, tid: u.tenant_ids[0]!, role: u.role });
     return ok({ token: mintToken({ sub: u.id, tid: u.tenant_ids[0]!, role: u.role }), user, tenants });
   }),
 
@@ -247,7 +280,7 @@ export const handlers = [
     const u = USERS.find((x) => x.id === c.sub)!;
     const { password: _p, tenant_ids: _t, ...user } = u;
     void _p; void _t;
-    return ok({ user, tenant: TENANTS[c.tid]!, permissions: [...permissionList(c.role), ...(u.platform ? ['platform'] : [])] });
+    return ok({ user, tenant: TENANTS[c.tid]!, permissions: [...permissionList(c.role, c.tid), ...(u.platform ? ['platform'] : [])] });
   })),
 
   http.get('*/v1/system/health', guarded(null, ({ c }) => {
@@ -358,7 +391,7 @@ export const handlers = [
   http.get('*/v1/evidence/:id/raw', guarded(null, ({ d, c }, _r, p) => {
     const e = d.evidence[p.id!];
     if (!e) return notFound('Evidence');
-    if (c.role === 'auditor') return fail('PERMISSION_DENIED', 'Raw payload access is not permitted for your role.', 403);
+    if (c.role === 'auditor' || c.role === 'customer_viewer') return fail('PERMISSION_DENIED', 'Raw payload access is not permitted for your role.', 403);
     return ok({ evidence_id: e.id, raw: { ...e.fields, _source_ref: e.source_ref, _note: 'Raw payload (mock)' } });
   })),
   http.get('*/v1/evidence/:id', guarded(null, ({ d }, _r, p) => {
@@ -481,7 +514,8 @@ export const handlers = [
     audit(d, c.tid, c.sub, 'case.update', `case:${cs.id}`, 'success', after);
     return ok(cs);
   })),
-  http.post('*/v1/cases/:id/comments', guarded('triage', async ({ d, c }, req, p) => {
+  http.post('*/v1/cases/:id/comments', guarded(null, async ({ d, c }, req, p) => {
+    if (!can(c.role, 'triage') && !(c.role === 'customer_viewer' && PORTAL_COMMENTS[c.tid])) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
     const cs = d.cases[p.id!];
     if (!cs) return notFound('Case');
     const b = await body<{ body: string }>(req);

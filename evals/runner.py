@@ -147,6 +147,7 @@ class Worked:
     scored: ScoreResult
     out: Any  # InvestigationOutcome
     tool_calls: list[Any]
+    incident: dict[str, Any] = field(default_factory=dict)  # expanded set: the incident-level view of a multi-event scenario
 
 
 @dataclass
@@ -156,12 +157,12 @@ class WorkedIncident:
     member_priorities: list[str]
 
 
-def work_scenario(sc: Scenario, *, policy: str, gateway: ModelGateway | None) -> Worked:
+def work_scenario(sc: Scenario, *, policy: str, gateway: ModelGateway | None, score_policy: Any = None) -> Worked:
     intel = OfflineIntelProvider()
     matches = [o for ind in sc.intel_indicators for o in intel.lookup(ind)]
     scored = score(
         ScoreInputs(tenant_id=TENANT, alert_id=sc.alert_id, events=sc.events, asset_context=sc.assets, intel_matches=matches),
-        DEFAULT_POLICY, computed_at=T0,
+        score_policy or DEFAULT_POLICY, computed_at=T0,
     )
     tools = FakeEvidenceTools(TENANT, alert_events={sc.alert_id: sc.events}, assets=sc.assets, neighbor_events=sc.neighbors, reference_time=T0)
     ctx = RunContext(run_id=f"run_{sc.id}", tenant_id=TENANT, alert_id=sc.alert_id, requested_by="eval", allowed_tools=ALL_TOOLS,

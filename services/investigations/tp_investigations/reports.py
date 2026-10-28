@@ -146,6 +146,22 @@ def verify_narrative(markdown: str, facts: dict[str, Any], evidence: list[Eviden
     out_lines: list[str] = []
     idx = -1  # index over non-exempt sentences, in submitted order
 
+    # Model-written text is untrusted: anything that would render or fetch (markdown images/links, HTML, script URIs) is stripped and flagged,
+    # and URLs that are not observed entities of the evidence are defanged. The deterministic template never contains such markup.
+    from tp_model_gateway.grounding import entity_values
+    from tp_model_gateway.safety import strip_active_content
+
+    hosts: set[str] = set()
+    for e in evidence:
+        for kind, value in entity_values(e.fields, e.source_type):
+            v = str(value).strip().lower()
+            if kind in ("host", "ip", "domain") and v:
+                hosts.add(v)
+            if kind == "url" and "://" in v:
+                hosts.add(v.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0])
+    markdown, active_kinds = strip_active_content(markdown, observed_hosts=frozenset(hosts))
+    violations.extend(f"active_content_stripped:{k}" for k in active_kinds if k != "url_defanged")
+
     for raw in markdown.splitlines():
         if not raw.strip() or _HEADING.match(raw) or re.fullmatch(r"\s*[-*_]{3,}\s*", raw):
             out_lines.append(raw)

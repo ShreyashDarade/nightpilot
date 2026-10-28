@@ -44,13 +44,40 @@ class TenantRow(Base):
 
 class UserRow(Base):
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("oidc_issuer", "oidc_subject"),)
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str] = mapped_column(String(200))
-    password_hash: Mapped[str] = mapped_column(String(300))
+    password_hash: Mapped[str] = mapped_column(String(300), default="!")  # "!" = no local password (OIDC/SCIM users): never verifies
     default_tenant_id: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="active")
     is_platform: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # platform operator flag
+    source: Mapped[str] = mapped_column(String(8), default="local", server_default="local")  # local | oidc | scim
+    oidc_issuer: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    oidc_subject: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class AuthSessionRow(Base):
+    """A server-side login session: the refresh token family. The access JWT carries its id (``sid``); revoking it ends the session
+    before the 15 minute access token expires. Global table (a session spans the user's tenants)."""
+
+    __tablename__ = "auth_sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64))  # the active tenant (changes on switch-tenant)
+    method: Mapped[str] = mapped_column(String(8))  # local | oidc
+    refresh_hash: Mapped[str] = mapped_column(String(64))  # sha256 of the CURRENT refresh token (the token itself is never stored)
+    prev_refresh_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the one before: replaying it = token theft
+    rotated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    auth_time: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # when the user last really authenticated (IdP auth_time)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_used_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)  # absolute lifetime
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class MembershipRow(Base):
@@ -642,6 +669,29 @@ class LeaseRow(Base):
     acquired_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class SecretKeyRow(Base):
+    """KMS-provider data keys: only the KMS-WRAPPED key is stored (global table; the plaintext key never touches the database)."""
+
+    __tablename__ = "secret_keys"
+    kid: Mapped[str] = mapped_column(String(32), primary_key=True)
+    wrapped: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    retired_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class TenantSecretRow(Base):
+    """An encrypted tenant secret (connector/sink/notification credentials). ``ref`` is the stable name other rows point at."""
+
+    __tablename__ = "tenant_secrets"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    ref: Mapped[str] = mapped_column(String(200), primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text)
+    last4: Mapped[str] = mapped_column(String(8))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    rotated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class MetricRollupRow(Base):
     """Pre-aggregated metrics for one tenant and one 15-minute UTC bucket (see triagepilot_api.rollups)."""
 
@@ -692,7 +742,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow,
     )
 ]
 

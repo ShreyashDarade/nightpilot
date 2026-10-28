@@ -20,15 +20,15 @@ class TokenClaims:
     role: str
     exp: int
     jti: str
+    sid: str | None = None  # server-side session id: lets logout / admin revoke end a session before the token expires
 
 
-def issue_token(*, secret: str, user_id: str, tenant_id: str, role: str, ttl_s: int = 8 * 3600) -> str:
+def issue_token(*, secret: str, user_id: str, tenant_id: str, role: str, ttl_s: int = 8 * 3600, session_id: str | None = None) -> str:
     now = int(time.time())
-    return jwt.encode(
-        {"sub": user_id, "tid": tenant_id, "role": role, "iat": now, "exp": now + ttl_s, "jti": uuid.uuid4().hex},
-        secret,
-        algorithm="HS256",
-    )
+    claims = {"sub": user_id, "tid": tenant_id, "role": role, "iat": now, "exp": now + ttl_s, "jti": uuid.uuid4().hex}
+    if session_id:
+        claims["sid"] = session_id
+    return jwt.encode(claims, secret, algorithm="HS256")
 
 
 def decode_token(token: str, *, secret: str) -> TokenClaims:
@@ -37,5 +37,5 @@ def decode_token(token: str, *, secret: str) -> TokenClaims:
     except jwt.PyJWTError as exc:
         raise TokenError(type(exc).__name__) from exc
     return TokenClaims(
-        sub=data["sub"], tid=data["tid"], role=data["role"], exp=int(data["exp"]), jti=data.get("jti", "")
+        sub=data["sub"], tid=data["tid"], role=data["role"], exp=int(data["exp"]), jti=data.get("jti", ""), sid=data.get("sid")
     )

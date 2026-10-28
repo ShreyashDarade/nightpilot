@@ -98,6 +98,7 @@ class _Run:
         self.template = ctx.template
         self.policy = ctx.model_policy
         self.known_values: set[str] = set()
+        self.reference_verdict: str | None = None
         self.entities: list[dict[str, str]] = []
         self.techniques: list[str] = []
         self.title = ""
@@ -479,6 +480,10 @@ def _synthesize(run: _Run) -> InvestigationResult | None:
     st = run.begin("synthesize")
     views = _views(run)
     payload = {"alert_id": run.ctx.alert_id, "tenant_id": run.ctx.tenant_id, "evidence": views, "unavailable": run.unavailable}
+    try:  # the rules-based reading of the same evidence, used by the verifier as a floor against silent de-escalation
+        run.reference_verdict = det.synthesize(payload).verdict
+    except Exception:  # never let the reference break the run
+        run.reference_verdict = None
     base_prompt = prompts.build_synth_prompt(alert_id=run.ctx.alert_id, views=views, unavailable=run.unavailable)
     req = LLMRequest(task="synthesize", system=prompts.SYNTH_SYSTEM, prompt=base_prompt, payload=payload, max_tokens=6000)
 
@@ -516,7 +521,7 @@ def _synthesize(run: _Run) -> InvestigationResult | None:
 
 def _verify(run: _Run, result: InvestigationResult) -> InvestigationResult:
     st = run.begin("verify")
-    verified, rep = verify(result, run.evidence, tenant_id=run.ctx.tenant_id)
+    verified, rep = verify(result, run.evidence, tenant_id=run.ctx.tenant_id, reference_verdict=run.reference_verdict)
     for eid in rep.injection_flags:
         run.sec("prompt_injection_suspected_in_evidence", evidence_id=eid)
     for eid in rep.invalid_evidence_ids:

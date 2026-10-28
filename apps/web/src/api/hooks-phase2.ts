@@ -185,7 +185,8 @@ export function useReportMutations() {
   };
 }
 
-export type ExportFormat = 'json' | 'csv' | 'html';
+/** pdf is rendered server-side (headless Chromium) from the same print HTML. */
+export type ExportFormat = 'json' | 'csv' | 'html' | 'pdf';
 
 /** json/csv download; html opens the print-ready page in a new tab (Save as PDF from the browser). */
 export async function exportReport(id: string, format: ExportFormat, target?: Window | null) {

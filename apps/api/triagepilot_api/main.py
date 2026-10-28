@@ -11,12 +11,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import perf, runs
+from . import perf, prod_config, readiness, runs
 from .config import Settings, get_settings
-from .db.base import init_engine
+from .db.base import init_engine, system_session
 from .errors import ApiError, error_response, install_error_handlers
 from .routes import (
     actions,
@@ -59,6 +59,7 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    prod_config.assert_boot_safe(settings)  # TP_ENV=prod: refuse to start on an unsafe configuration (lists every problem)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("tp.model_gateway").setLevel(logging.INFO)  # resolved provider is logged once per process (name only)
     for h in logging.getLogger().handlers:
@@ -67,6 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         init_engine(settings)
+        if settings.env == "prod":  # the seeded demo accounts must never exist in a production database
+            with system_session() as _db:
+                prod_config.assert_no_demo_users(_db)
         try:
             runs.recover()  # re-enqueue runs a previous process left queued (no-op in sync/test mode)
         except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
@@ -116,7 +120,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok"}  # liveness: the process is up
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> Response:
+        ok_, checks = readiness.check()  # readiness: db reachable, migrations at head, queue up. No data, only check names.
+        return JSONResponse({"status": "ready" if ok_ else "unavailable", "checks": checks}, status_code=200 if ok_ else 503,
+                            headers={"Cache-Control": "no-store"})
 
     return app
 

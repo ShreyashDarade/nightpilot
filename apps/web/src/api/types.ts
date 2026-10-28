@@ -4,7 +4,8 @@
  * Timestamps are UTC ISO-8601 strings.
  */
 
-export type Role = 'analyst_l1' | 'responder_l2' | 'soc_manager' | 'admin' | 'auditor';
+/** customer_viewer (Phase 4): MSSP customer stakeholder, read-only portal at /portal. */
+export type Role = 'analyst_l1' | 'responder_l2' | 'soc_manager' | 'admin' | 'auditor' | 'customer_viewer';
 export type Priority = 'critical' | 'high' | 'medium' | 'low' | 'informational';
 export type AlertStatus = 'new' | 'triaging' | 'investigating' | 'escalated' | 'suppressed' | 'closed';
 export type Provenance = 'observed' | 'inferred' | 'generated' | 'analyst_confirmed';
@@ -347,7 +348,7 @@ export interface ActionRequestCreate {
   from_run_id?: string | null;
 }
 
-export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'mock_edr' | 'threat_intel';
+export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'mock_edr' | 'threat_intel' | 'webhook_action';
 
 export interface ConnectorHealth {
   status: 'healthy' | 'degraded' | 'failing' | 'paused';
@@ -1046,4 +1047,166 @@ export interface AIUsageSummary {
   by_provider: Record<string, Partial<AIUsageProvider>>;
   month_to_date_cost_usd: number;
   monthly_budget_usd?: number | null;
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Phase 4: production auth, administration, integrations (docs/contracts/api.md "Phase 4").
+ * The backend's Pydantic models aren't in packages/schemas; shapes follow the contract text.
+ * ---------------------------------------------------------------------------------------------- */
+
+export interface OidcConfig {
+  enabled: boolean;
+  issuer: string | null;
+  client_id: string | null;
+  scopes: string[] | string;
+  redirect_uri: string | null;
+  /** false in prod (unless break-glass): hide the password form and demo users */
+  local_login_enabled: boolean;
+}
+
+export type UserStatus = 'active' | 'disabled';
+export type UserSource = 'oidc' | 'scim' | 'local';
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: Role;
+  status: UserStatus;
+  source: UserSource;
+  last_login_at?: string | null;
+  created_at: string;
+}
+export interface AdminUserCreate {
+  email: string;
+  display_name: string;
+  role: Role;
+}
+
+export interface ScimToken {
+  id: string;
+  /** present only in the create response, never again */
+  token?: string;
+  last4: string;
+  created_at: string;
+  created_by?: string;
+  revoked_at?: string | null;
+}
+
+export type ChannelKind = 'webhook' | 'email' | 'slack';
+export const CHANNEL_EVENTS = ['page.created', 'page.unacked_sla', 'incident.critical', 'action.pending_approval', 'report.ready', 'connector.failing'] as const;
+export type ChannelEvent = (typeof CHANNEL_EVENTS)[number];
+export interface NotificationChannel {
+  id: string;
+  kind: ChannelKind;
+  name: string;
+  /** secret fields are write-only: the API omits them and returns `<field>_set: true` */
+  config: Record<string, unknown>;
+  enabled: boolean;
+  events: ChannelEvent[];
+  last_delivery?: { at: string; status: 'delivered' | 'failed' | 'retrying'; http_status?: number | null } | null;
+}
+export interface NotificationDelivery {
+  id: string;
+  channel_id: string;
+  event: string;
+  at: string;
+  status: 'delivered' | 'failed' | 'retrying';
+  attempts: number;
+  http_status?: number | null;
+  error?: string | null;
+}
+
+export type AuditSinkKind = 'none' | 'syslog' | 's3';
+export interface AuditSink {
+  kind: AuditSinkKind;
+  config: Record<string, unknown>;
+  enabled: boolean;
+  last_shipped_at?: string | null;
+  lag_events: number;
+  status: string;
+}
+export interface AuditSinkVerify {
+  ok: boolean;
+  verified_through?: string | null;
+  broken_at?: string | null;
+}
+
+export const RETENTION_CLASSES = ['raw_events', 'normalized_events', 'embeddings', 'model_traces', 'cases', 'audit', 'exports'] as const;
+export type RetentionClass = (typeof RETENTION_CLASSES)[number];
+export interface RetentionSettings {
+  days: Partial<Record<RetentionClass, number>>;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+export interface DataExport {
+  id: string;
+  status: 'queued' | 'running' | 'ready' | 'failed';
+  progress: number;
+  created_at: string;
+  created_by?: string;
+  files?: { name: string; bytes: number; sha256: string }[];
+  manifest_sha256?: string | null;
+  download_url?: string | null;
+  error?: string | null;
+}
+
+export interface UsageMetering {
+  from: string;
+  to: string;
+  ingest_events: number;
+  analyzed_alerts: number;
+  model_tokens: number;
+  storage_bytes: number;
+  connector_count: number;
+  daily?: { day: string; ingest_events: number; analyzed_alerts: number; model_tokens: number }[];
+}
+
+export interface ConnectorTypeField {
+  name: string;
+  label: string;
+  kind: 'text' | 'url' | 'secret' | 'number' | 'select';
+  required: boolean;
+  help?: string;
+  options?: string[];
+}
+export interface ConnectorTypeManifest {
+  type: string;
+  name: string;
+  direction: 'intake' | 'action';
+  description: string;
+  required_scopes: string[];
+  fields_collected: string[];
+  egress_hosts: string[];
+  supported_versions: string[];
+  licensing_note: string;
+  config_fields: ConnectorTypeField[];
+}
+export interface BackfillJob {
+  id: string;
+  connector_id: string;
+  from: string;
+  to: string;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  progress: number;
+  events: number;
+}
+
+export type RuleStatus = 'draft' | 'testing' | 'production' | 'disabled';
+export interface DetectionRule {
+  id: string;
+  title: string;
+  sigma_id: string;
+  status: RuleStatus;
+  version: number;
+  techniques: string[];
+  source: string;
+  license: string;
+  fixtures: { name: string; expect: 'match' | 'no_match' }[];
+  last_test?: { passed: boolean; at: string; results?: { fixture: string; passed: boolean; detail?: string }[] } | null;
+  yaml?: string;
+  created_by?: string;
+  /** set when someone asks for promotion; a different user must approve */
+  promotion?: { requested_by: string; requested_at: string } | null;
+  promoted_by?: string | null;
 }

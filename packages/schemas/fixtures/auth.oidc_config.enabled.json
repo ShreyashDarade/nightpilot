@@ -1,0 +1,16 @@
+{
+  "data": {
+    "enabled": true,
+    "issuer": "https://idp.test/realms/soc",
+    "client_id": "triagepilot",
+    "scopes": "openid profile email groups",
+    "redirect_uri": "https://console.test/auth/callback",
+    "local_login_enabled": true,
+    "authorization_endpoint": "https://idp.test/realms/soc/protocol/openid-connect/auth",
+    "end_session_endpoint": "https://idp.test/realms/soc/protocol/openid-connect/logout"
+  },
+  "meta": {
+    "request_id": "req_01M61PG7612S6VKSJ5K0NWJFMV",
+    "next_cursor": null
+  }
+}

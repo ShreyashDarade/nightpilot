@@ -1,0 +1,182 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, fetchFile, http, isUnavailable, saveBlob, type Query } from './client';
+import type {
+  AdminUser,
+  AdminUserCreate,
+  AuditSink,
+  AuditSinkVerify,
+  BackfillJob,
+  ConnectorTypeManifest,
+  DataExport,
+  DetectionRule,
+  LoginResult,
+  NotificationChannel,
+  NotificationDelivery,
+  OidcConfig,
+  RetentionSettings,
+  Role,
+  ScimToken,
+  UsageMetering,
+} from './types';
+
+/** Phase 4: production auth, administration, integrations (docs/contracts/api.md "Phase 4"). */
+const unwrap = async <T,>(p: Promise<{ data: T }>) => (await p).data;
+const retry = (n: number, err: unknown) => !isUnavailable(err) && ![401, 403, 404].includes((err as { status?: number }).status ?? 0) && n < 1;
+
+export const qk4 = {
+  oidc: ['oidc-config'] as const,
+  users: ['admin-users'] as const,
+  scim: ['scim-tokens'] as const,
+  channels: ['notification-channels'] as const,
+  deliveries: (c?: string) => ['notification-deliveries', c ?? 'all'] as const,
+  sink: ['audit-sink'] as const,
+  retention: ['retention'] as const,
+  exports: ['data-exports'] as const,
+  exp: (id: string) => ['data-export', id] as const,
+  metering: (f: object) => ['metering', f] as const,
+  connectorTypes: ['connector-types'] as const,
+  backfill: (id: string) => ['backfill', id] as const,
+  rules: ['rules'] as const,
+  rule: (id: string) => ['rule', id] as const,
+};
+
+/* ------------------------------------------------------------------ auth */
+/** A backend without OIDC (404) behaves like local login only. */
+export const LOCAL_ONLY: OidcConfig = { enabled: false, issuer: null, client_id: null, scopes: [], redirect_uri: null, local_login_enabled: true };
+export const useOidcConfig = () =>
+  useQuery({
+    queryKey: qk4.oidc,
+    queryFn: async () => {
+      try {
+        return await unwrap(http.get<OidcConfig>('/v1/auth/oidc/config'));
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 404 || isUnavailable(e))) return LOCAL_ONLY;
+        throw e;
+      }
+    },
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+export const oidcCallback = (body: { code: string; code_verifier: string; redirect_uri: string }) => unwrap(http.post<LoginResult>('/v1/auth/oidc/callback', body));
+/** OIDC re-authentication: exchanges a prompt=login code for a reauth token (same shape as password reauth). */
+export const oidcReauth = (body: { code: string; code_verifier: string; redirect_uri: string }) =>
+  unwrap(http.post<{ reauth_token: string; expires_at: string }>('/v1/auth/reauth', { oidc: body }));
+
+/** Authorization endpoint from the issuer's discovery document (Keycloak-style path as the fallback). */
+export async function authorizationEndpoint(issuer: string): Promise<string> {
+  const base = issuer.replace(/\/$/, '');
+  try {
+    const r = await fetch(`${base}/.well-known/openid-configuration`, { headers: { Accept: 'application/json' } });
+    if (r.ok) {
+      const d = (await r.json()) as { authorization_endpoint?: string };
+      if (d.authorization_endpoint) return d.authorization_endpoint;
+    }
+  } catch {
+    /* fall through */
+  }
+  return `${base}/protocol/openid-connect/auth`;
+}
+
+/* ------------------------------------------------------------------ users & SCIM */
+export const useAdminUsers = (enabled = true) => useQuery({ queryKey: qk4.users, queryFn: () => unwrap(http.get<AdminUser[]>('/v1/admin/users')), enabled, retry });
+export const useScimTokens = (enabled = true) => useQuery({ queryKey: qk4.scim, queryFn: () => unwrap(http.get<ScimToken[]>('/v1/admin/scim/tokens')), enabled, retry });
+
+export function useAdminMutations() {
+  const qc = useQueryClient();
+  const inv = (...k: (readonly unknown[])[]) => k.forEach((x) => void qc.invalidateQueries({ queryKey: x as unknown[] }));
+  return {
+    createUser: useMutation({ mutationFn: ({ key, ...b }: AdminUserCreate & { key?: string }) => unwrap(http.post<AdminUser>('/v1/admin/users', b, { idempotencyKey: key })), onSuccess: () => inv(qk4.users) }),
+    patchUser: useMutation({ mutationFn: ({ id, ...b }: { id: string; role?: Role; status?: 'active' | 'disabled' }) => unwrap(http.patch<AdminUser>(`/v1/admin/users/${id}`, b)), onSuccess: () => inv(qk4.users, ['audit']) }),
+    revokeSessions: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<{ revoked: number }>(`/v1/admin/users/${id}/sessions/revoke`, undefined, { idempotencyKey: key })) }),
+    createScim: useMutation({ mutationFn: ({ key, reauthToken }: { key?: string; reauthToken?: string }) => unwrap(http.post<ScimToken>('/v1/admin/scim/tokens', {}, { idempotencyKey: key, reauthToken })), onSuccess: () => inv(qk4.scim) }),
+    revokeScim: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<ScimToken>(`/v1/admin/scim/tokens/${id}/revoke`, undefined, { idempotencyKey: key })), onSuccess: () => inv(qk4.scim) }),
+  };
+}
+
+/* ------------------------------------------------------------------ notifications */
+export const useChannels = (enabled = true) => useQuery({ queryKey: qk4.channels, queryFn: () => unwrap(http.get<NotificationChannel[]>('/v1/notification-channels')), enabled, retry });
+export const useDeliveries = (channelId?: string, enabled = true) =>
+  useQuery({ queryKey: qk4.deliveries(channelId), queryFn: () => unwrap(http.get<NotificationDelivery[]>('/v1/notification-deliveries', { channel_id: channelId, limit: 50 })), enabled, retry, refetchInterval: 15_000 });
+
+export function useChannelMutations() {
+  const qc = useQueryClient();
+  const inv = () => {
+    void qc.invalidateQueries({ queryKey: qk4.channels });
+    void qc.invalidateQueries({ queryKey: ['notification-deliveries'] });
+  };
+  return {
+    create: useMutation({ mutationFn: ({ key, ...b }: Omit<NotificationChannel, 'id' | 'last_delivery'> & { key?: string }) => unwrap(http.post<NotificationChannel>('/v1/notification-channels', b, { idempotencyKey: key })), onSuccess: inv }),
+    patch: useMutation({ mutationFn: ({ id, ...b }: Partial<NotificationChannel> & { id: string }) => unwrap(http.patch<NotificationChannel>(`/v1/notification-channels/${id}`, b)), onSuccess: inv }),
+    test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-channels/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: inv }),
+  };
+}
+
+/* ------------------------------------------------------------------ audit sink, retention, export, metering */
+export const useAuditSink = (enabled = true) => useQuery({ queryKey: qk4.sink, queryFn: () => unwrap(http.get<AuditSink>('/v1/admin/audit-sink')), enabled, retry, refetchInterval: 20_000 });
+export const useRetention = (enabled = true) => useQuery({ queryKey: qk4.retention, queryFn: () => unwrap(http.get<RetentionSettings>('/v1/admin/retention')), enabled, retry });
+export const useExports = (enabled = true) =>
+  useQuery({
+    queryKey: qk4.exports,
+    queryFn: () => unwrap(http.get<DataExport[]>('/v1/admin/exports')),
+    enabled,
+    retry,
+    refetchInterval: (q) => ((q.state.data as DataExport[] | undefined)?.some((x) => x.status === 'queued' || x.status === 'running') ? 1_000 : false),
+  });
+export const useMetering = (f: { from: string; to: string }, enabled = true) =>
+  useQuery({ queryKey: qk4.metering(f), queryFn: () => unwrap(http.get<UsageMetering>('/v1/usage/metering', f as Query)), enabled, retry, placeholderData: keepPreviousData });
+
+export function useOpsMutations() {
+  const qc = useQueryClient();
+  return {
+    saveSink: useMutation({
+      mutationFn: (b: Pick<AuditSink, 'kind' | 'config' | 'enabled'>) => unwrap(http.put<AuditSink>('/v1/admin/audit-sink', b)),
+      onSuccess: (s) => qc.setQueryData(qk4.sink, s),
+    }),
+    verifySink: useMutation({ mutationFn: (key?: string) => unwrap(http.post<AuditSinkVerify>('/v1/admin/audit-sink/verify', undefined, { idempotencyKey: key })) }),
+    saveRetention: useMutation({
+      mutationFn: (b: RetentionSettings) => unwrap(http.put<RetentionSettings>('/v1/admin/retention', b)),
+      onSuccess: (s) => qc.setQueryData(qk4.retention, s),
+    }),
+    startExport: useMutation({
+      mutationFn: (key?: string) => unwrap(http.post<DataExport>('/v1/admin/exports', {}, { idempotencyKey: key })),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: qk4.exports }),
+    }),
+  };
+}
+export async function downloadMeteringCsv(f: { from: string; to: string }) {
+  const { blob, filename } = await fetchFile('/v1/usage/metering', { ...f, format: 'csv' });
+  saveBlob(blob, filename ?? `usage-metering-${f.from.slice(0, 10)}-${f.to.slice(0, 10)}.csv`);
+}
+
+/* ------------------------------------------------------------------ connectors */
+export const useConnectorTypes = (enabled = true) => useQuery({ queryKey: qk4.connectorTypes, queryFn: () => unwrap(http.get<ConnectorTypeManifest[]>('/v1/connector-types')), enabled, retry, staleTime: 10 * 60_000 });
+export const useBackfill = (id: string | null) =>
+  useQuery({
+    queryKey: qk4.backfill(id ?? ''),
+    queryFn: () => unwrap(http.get<BackfillJob>(`/v1/connectors/backfills/${id}`)),
+    enabled: !!id,
+    refetchInterval: (q) => ((q.state.data as BackfillJob | undefined)?.status === 'done' || (q.state.data as BackfillJob | undefined)?.status === 'failed' ? false : 1_000),
+  });
+export const startBackfill = (id: string, body: { from: string; to: string }, key?: string) => unwrap(http.post<BackfillJob>(`/v1/connectors/${id}/backfill`, body, { idempotencyKey: key }));
+
+/* ------------------------------------------------------------------ detection rules */
+export const useRules = () => useQuery({ queryKey: qk4.rules, queryFn: () => unwrap(http.get<DetectionRule[]>('/v1/rules')), retry });
+export const useRule = (id: string | null) => useQuery({ queryKey: qk4.rule(id ?? ''), queryFn: () => unwrap(http.get<DetectionRule>(`/v1/rules/${id}`)), enabled: !!id, retry });
+export function useRuleMutations() {
+  const qc = useQueryClient();
+  const set = (r: DetectionRule) => {
+    qc.setQueryData(qk4.rule(r.id), r);
+    void qc.invalidateQueries({ queryKey: qk4.rules });
+  };
+  return {
+    importYaml: useMutation({ mutationFn: ({ yaml, key }: { yaml: string; key?: string }) => unwrap(http.post<DetectionRule>('/v1/rules', { yaml }, { idempotencyKey: key })), onSuccess: set }),
+    test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: set }),
+    /** Two-person: the first call records the request; a different user's call promotes. */
+    promote: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/promote`, undefined, { idempotencyKey: key })), onSuccess: set }),
+  };
+}
+export async function exportRule(id: string) {
+  const { blob, filename } = await fetchFile(`/v1/rules/${id}/export`);
+  saveBlob(blob, filename ?? `${id}.yml`);
+}

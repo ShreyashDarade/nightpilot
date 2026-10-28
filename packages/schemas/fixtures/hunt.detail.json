@@ -31,18 +31,18 @@
     "techniques": [],
     "version": 1,
     "created_by": "usr_l2_acme",
-    "updated_at": "2026-10-28T16:05:10.537970Z",
+    "updated_at": "2026-10-28T16:46:00.931989Z",
     "shared": true,
     "versions": [
       {
         "version": 1,
-        "updated_at": "2026-10-28T16:05:10.537970Z",
+        "updated_at": "2026-10-28T16:46:00.931989Z",
         "updated_by": "usr_l2_acme"
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M61M4Z2EMZ60T9ZV23CV2W15",
+    "request_id": "req_01M61PG4SERQ6P4C3GQF81W727",
     "next_cursor": null
   }
 }

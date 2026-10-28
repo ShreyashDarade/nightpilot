@@ -22,7 +22,14 @@ export type Capability =
   // Phase 3 (api.md "Phase 3"): AI model selection
   | 'viewAi'
   | 'testAi'
-  | 'manageAi';
+  | 'manageAi'
+  // Phase 4 (api.md "Phase 4")
+  | 'manageUsers'
+  | 'manageRules'
+  | 'promoteRules'
+  | 'viewNotifications'
+  | 'manageNotifications'
+  | 'portal';
 
 const P2_L1: Capability[] = ['runHunt', 'exportReport'];
 const P2_L2: Capability[] = [...P2_L1, 'writeHunt', 'generateReport'];
@@ -30,11 +37,13 @@ const P2_MGR: Capability[] = [...P2_L2, 'manageSchedules', 'viewAi', 'testAi'];
 
 const matrix: Record<Role, Capability[]> = {
   analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage', ...P2_L1],
-  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2],
-  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR],
-  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR, 'manageAi'],
+  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2, 'manageRules'],
+  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR, 'manageRules', 'promoteRules', 'viewNotifications'],
+  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR, 'manageAi', 'manageUsers', 'manageRules', 'promoteRules', 'viewNotifications', 'manageNotifications'],
   // Auditor: read-only everywhere; may read and export reports.
   auditor: ['readAudit', 'exportReport'],
+  // MSSP customer stakeholder: the read-only portal only.
+  customer_viewer: ['portal', 'exportReport'],
 };
 
 export const can = (role: Role | undefined, cap: Capability): boolean => !!role && matrix[role].includes(cap);
@@ -45,6 +54,7 @@ export const roleLabel: Record<Role, string> = {
   soc_manager: 'SOC Manager',
   admin: 'Administrator',
   auditor: 'Auditor (read-only)',
+  customer_viewer: 'Customer (portal)',
 };
 
 export const denyReason: Record<Capability, string> = {
@@ -67,7 +77,40 @@ export const denyReason: Record<Capability, string> = {
   viewAi: 'AI model settings are visible to SOC managers and admins.',
   testAi: 'Testing provider connections needs the SOC manager or admin role.',
   manageAi: 'Only administrators can change AI keys and model settings.',
+  manageUsers: 'User, SCIM, retention, export and audit-sink administration needs the admin role.',
+  manageRules: 'Importing and testing detection rules needs the L2 responder role or higher.',
+  promoteRules: 'Promoting a rule to production needs the SOC manager or admin role.',
+  viewNotifications: 'Notification channels are visible to SOC managers and admins.',
+  manageNotifications: 'Changing notification channels needs the admin role.',
+  portal: 'The customer portal is for customer accounts.',
 };
+
+/**
+ * Users & roles guard (api.md "Users and roles"): an admin can't demote or disable themselves, and the last
+ * active admin can't be demoted or disabled. Returns the reason, or null when the change is allowed.
+ */
+export function userChangeBlock(
+  target: { id: string; role: Role; status: string },
+  change: { role?: Role; status?: 'active' | 'disabled' },
+  me: string | undefined,
+  users: { id: string; role: Role; status: string }[],
+): string | null {
+  const demotes = change.role !== undefined && target.role === 'admin' && change.role !== 'admin';
+  const disables = change.status === 'disabled' && target.status !== 'disabled';
+  if (target.id === me && (demotes || disables)) return demotes ? 'You cannot remove your own admin role. Ask another admin.' : 'You cannot disable your own account.';
+  const activeAdmins = users.filter((u) => u.role === 'admin' && u.status === 'active').length;
+  if (target.role === 'admin' && target.status === 'active' && (demotes || disables) && activeAdmins <= 1) return 'This is the last active admin. Make someone else an admin first.';
+  return null;
+}
+
+/** Detection rules: promotion needs passing tests, and the promoter must not be the person who requested it. */
+export function promotionBlock(rule: { last_test?: { passed: boolean } | null; promotion?: { requested_by: string } | null; status: string }, me: string | undefined, role: Role | undefined): string | null {
+  if (!can(role, 'promoteRules')) return denyReason.promoteRules;
+  if (rule.status === 'production') return 'Already in production.';
+  if (!rule.last_test?.passed) return 'Tests must pass before promotion.';
+  if (rule.promotion && rule.promotion.requested_by === me) return 'Two-person rule: you requested this promotion, so a different reviewer must approve it.';
+  return null;
+}
 
 /** Administration → AI models: admin edits; soc_manager reads and can run Test; everyone else doesn't see the page. */
 export function aiAccess(role: Role | undefined): { view: boolean; test: boolean; edit: boolean } {

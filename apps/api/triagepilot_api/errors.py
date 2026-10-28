@@ -15,6 +15,7 @@ log = logging.getLogger("triagepilot.api")
 STATUS_BY_CODE = {
     "AUTHENTICATION_REQUIRED": 401,
     "PERMISSION_DENIED": 403,
+    "LOCAL_LOGIN_DISABLED": 403,  # password login is off in prod (OIDC only) unless break-glass is enabled
     "REAUTH_REQUIRED": 403,  # fresh password re-entry needed; never a reason to sign the user out
     "PRECONDITION_REQUIRED": 428,
     "NOT_FOUND": 404,

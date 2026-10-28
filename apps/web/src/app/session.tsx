@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
+import { logoutSession } from '@/api/client';
 import { switchTenant, useMe } from '@/api/hooks';
 import type { Me, Role, Tenant } from '@/api/types';
 import { auth, useToken } from '@/lib/auth';
@@ -29,9 +30,12 @@ export function useSession(): Session {
   const role = me?.user.role;
 
   const logout = useCallback(() => {
-    auth.clear();
-    qc.clear();
-    void navigate({ to: '/login' });
+    // Revoke the server session (and refresh cookie) first, then clear local state either way.
+    void logoutSession().finally(() => {
+      auth.clear();
+      qc.clear();
+      void navigate({ to: '/login' });
+    });
   }, [qc, navigate]);
 
   const changeTenant = useCallback(

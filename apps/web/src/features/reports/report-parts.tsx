@@ -4,6 +4,7 @@ import { useEvidence } from '@/api/hooks';
 import type { Report, ReportSection, ReportStatus, ReportType } from '@/api/types';
 import { Pill, ProvenanceTag, type Tone } from '@/components/badges';
 import { EvidenceCard } from '@/components/evidence';
+import { usePortalMode } from '@/lib/portal-mode';
 import { Time } from '@/components/time';
 import { ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Dialog } from '@/components/ui/overlay';
@@ -85,6 +86,7 @@ function EvidenceDialog({ id, onClose }: { id: string; onClose: () => void }) {
 /** A citation chip: metric/record keys jump to the cited value; evidence ids jump to (or open) the evidence. */
 export function ReportCitation({ report, k, kind }: { report: Report; k: string; kind: CitationKind }) {
   const [openEv, setOpenEv] = useState(false);
+  const portal = usePortalMode();
   const value = resolveCitation(report, k, kind);
   const resolved = kind === 'evidence' || value !== undefined;
   const label = kind === 'evidence' ? `Evidence ${k}` : `${k} = ${formatMetric(k, value)}`;
@@ -94,7 +96,7 @@ export function ReportCitation({ report, k, kind }: { report: Report; k: string;
         type="button"
         onClick={() => {
           if (kind === 'evidence') {
-            if (!flash(`rev-${k}`)) setOpenEv(true);
+            if (!flash(`rev-${k}`) && !portal) setOpenEv(true);
           } else flash(citeAnchor(k));
         }}
         title={resolved ? label : `${k} (could not be resolved in this report)`}
@@ -236,7 +238,7 @@ export function SectionBody({ report, s }: { report: Report; s: ReportSection })
     case 'timeline':
       return <TimelineSection s={s} />;
     case 'evidence':
-      return <EvidenceSection s={s} />;
+      return <EvidenceSection s={s} />; // the portal filters evidence sections out before rendering
     case 'narrative':
       return (
         <>

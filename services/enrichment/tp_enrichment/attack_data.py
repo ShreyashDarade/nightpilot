@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-ATTACK_VERSION = "bundled-subset-2"
+ATTACK_VERSION = "bundled-subset-3"
 ATTACK_SOURCE = "mitre-attack-bundled"
 ATTACK_LICENSE = "MITRE ATT&CK terms of use (CC BY 4.0); subset snapshot"
 
@@ -127,6 +127,50 @@ _T: list[tuple[str, str, tuple[str, ...], str]] = [
     ("T1496", "Resource Hijacking", (_IM,), "Compute resources abused, for example cryptocurrency mining."),
     ("T1565", "Data Manipulation", (_IM,), "Altering data to affect integrity or decisions."),
     ("T1565.001", "Stored Data Manipulation", (_IM,), "Altering data at rest to affect integrity."),
+    ("T1003.006", "OS Credential Dumping: DCSync", (_CA,), "Abusing directory replication to pull password hashes from a domain controller."),
+    ("T1098.001", "Account Manipulation: Additional Cloud Credentials", (_PE, _PR), "Adding keys or secrets to a cloud account to keep access."),
+    ("T1098.003", "Account Manipulation: Additional Cloud Roles", (_PE, _PR), "Granting extra cloud roles or policies to widen access."),
+    ("T1098.004", "Account Manipulation: SSH Authorized Keys", (_PE, _PR), "Adding SSH public keys to an account for persistent login."),
+    ("T1098.005", "Account Manipulation: Device Registration", (_PE, _PR), "Registering an attacker-controlled device to pass multi-factor checks."),
+    ("T1505", "Server Software Component", (_PE,), "Abusing extensible server software to keep access."),
+    ("T1505.003", "Server Software Component: Web Shell", (_PE,), "A script on a web server that gives the attacker remote command execution."),
+    ("T1053.003", "Scheduled Task/Job: Cron", (_EX, _PE, _PR), "Using cron to run code on a schedule on Linux or macOS."),
+    ("T1052", "Exfiltration Over Physical Medium", (_EF,), "Data taken out on removable media."),
+    ("T1052.001", "Exfiltration Over Physical Medium: Exfiltration over USB", (_EF,), "Data copied to a USB device."),
+    ("T1574.002", "Hijack Execution Flow: DLL Side-Loading", (_PE, _PR, _DE), "A trusted program made to load an attacker's library."),
+    ("T1047", "Windows Management Instrumentation", (_EX,), "WMI used to run commands locally or on remote hosts."),
+    ("T1113", "Screen Capture", (_CO,), "Capturing what is shown on a screen."),
+    ("T1555", "Credentials from Password Stores", (_CA,), "Reading credentials from stores kept by the system or applications."),
+    ("T1555.003", "Credentials from Password Stores: Credentials from Web Browsers", (_CA,), "Reading saved logins from browser stores."),
+    ("T1621", "Multi-Factor Authentication Request Generation", (_CA,), "Repeated MFA prompts sent until the user approves one."),
+    ("T1078.002", "Valid Accounts: Domain Accounts", _VALID_ACCOUNT, "Using stolen domain accounts."),
+    ("T1078.003", "Valid Accounts: Local Accounts", _VALID_ACCOUNT, "Using stolen local accounts."),
+    ("T1136.003", "Create Account: Cloud Account", (_PE,), "Creating an account in a cloud or identity service."),
+    ("T1528", "Steal Application Access Token", (_CA,), "Stealing OAuth or API tokens to act as a user or application."),
+    ("T1114", "Email Collection", (_CO,), "Collecting email from mailboxes or servers."),
+    ("T1114.003", "Email Collection: Email Forwarding Rule", (_CO,), "Rules that forward a mailbox's mail to another address."),
+    ("T1550.001", "Use Alternate Authentication Material: Application Access Token", (_DE, _LM), "Using stolen application tokens to authenticate."),
+    ("T1110.001", "Brute Force: Password Guessing", (_CA,), "Guessing passwords for a known account."),
+    ("T1056", "Input Capture", (_CO, _CA), "Capturing what a user types or submits."),
+    ("T1056.003", "Input Capture: Web Portal Capture", (_CO, _CA), "A fake login page that captures submitted credentials."),
+    ("T1059.004", "Command and Scripting Interpreter: Unix Shell", (_EX,), "Running commands through a Unix shell."),
+    ("T1609", "Container Administration Command", (_EX,), "Running commands inside a container through the container's administration interface."),
+    ("T1610", "Deploy Container", (_DE, _EX), "Starting a container to run code or evade controls."),
+    ("T1552.007", "Unsecured Credentials: Container API", (_CA,), "Credentials read from a container platform's API, such as secrets."),
+    ("T1039", "Data from Network Shared Drive", (_CO,), "Collecting files from shared network drives."),
+    ("T1567.002", "Exfiltration Over Web Service: Exfiltration to Cloud Storage", (_EF,), "Data uploaded to a cloud storage service."),
+    ("T1087.004", "Account Discovery: Cloud Account", (_DI,), "Listing accounts in a cloud tenant."),
+    ("T1195", "Supply Chain Compromise", (_IA,), "Tampering with products or delivery channels before they reach the victim."),
+    ("T1195.002", "Supply Chain Compromise: Compromise Software Supply Chain", (_IA,), "Tampering with software or its build and update path."),
+    ("T1578", "Modify Cloud Compute Infrastructure", (_DE,), "Creating or changing cloud compute resources to evade defences."),
+    ("T1578.002", "Modify Cloud Compute Infrastructure: Create Cloud Instance", (_DE,), "Launching new cloud instances, often in unused regions."),
+    ("T1568", "Dynamic Resolution", (_C2,), "Command-and-control addresses computed or changed on the fly."),
+    ("T1568.002", "Dynamic Resolution: Domain Generation Algorithms", (_C2,), "Algorithmically generated domains used for control traffic."),
+    ("T1189", "Drive-by Compromise", (_IA,), "Compromise through a victim visiting a web page."),
+    ("T1090", "Proxy", (_C2,), "Routing control traffic through intermediaries."),
+    ("T1090.003", "Proxy: Multi-hop Proxy", (_C2,), "Chaining several proxies, such as Tor, to hide the source."),
+    ("T1132", "Data Encoding", (_C2,), "Encoding control traffic to make it harder to inspect."),
+    ("T1132.001", "Data Encoding: Standard Encoding", (_C2,), "Using standard encodings such as base64 in control traffic."),
 ]
 
 TECHNIQUES: dict[str, Technique] = {t[0]: Technique(*t) for t in _T}

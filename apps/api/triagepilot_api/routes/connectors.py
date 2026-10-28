@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
 from datetime import timedelta
-from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -12,7 +10,7 @@ from tp_connectors import CONNECTOR_MANIFESTS, run_connection_test
 from tp_telemetry import new_id, redact, utcnow
 from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
-from ..config import REPO_ROOT, get_settings
+from .. import secret_store
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import ConnectorRow, RawEventRow
 from ..envelope import Envelope
@@ -26,24 +24,6 @@ router = APIRouter(route_class=UnitOfWorkRoute, tags=["connectors"])
 class TestResult(BaseModel):
     ok: bool
     diagnostics: list[str]
-
-
-def _secret_dir() -> Path:
-    d = Path(os.environ.get("TP_SECRET_DIR", str(Path(get_settings().blob_dir) / "_secrets")))
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
-def store_secret(tenant_id: str, connector_id: str, secret: str) -> str:
-    """Dev secret store: value lives only in a git-ignored file, never in operational tables or logs."""
-    ref = f"secret://{tenant_id}/{connector_id}"
-    path = _secret_dir() / f"{tenant_id}__{connector_id}"
-    path.write_text(secret, encoding="utf-8")
-    try:
-        path.chmod(0o600)
-    except OSError:
-        pass
-    return ref
 
 
 def _with_live_health(ctx: RequestContext, row: ConnectorRow) -> Connector:
@@ -74,7 +54,7 @@ def create_connector(body: ConnectorCreate, ctx: RequestContext = Depends(curren
     if redact(body.config) != body.config:  # secret-looking keys/values must go through `secret`
         raise ApiError("VALIDATION_ERROR", "config must not contain secrets; pass credentials via the write-only 'secret' field")
     cid = new_id("con")
-    ref = store_secret(ctx.tenant_id, cid, body.secret) if body.secret else None
+    ref = secret_store.put(ctx.db, ctx.tenant_id, secret_store.ref_for(ctx.tenant_id, cid), body.secret, ctx.user_id) if body.secret else None
     row = ConnectorRow(
         id=cid, tenant_id=ctx.tenant_id, type=body.type, name=body.name.strip()[:200], secret_ref=ref, config=body.config,
         config_version=1, paused=False, health={"status": "healthy"}, created_at=utcnow(),
@@ -123,4 +103,4 @@ def resume(connector_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, _set_paused(ctx, connector_id, False))
 
 
-_ = (CONNECTOR_MANIFESTS, REPO_ROOT)
+_ = CONNECTOR_MANIFESTS

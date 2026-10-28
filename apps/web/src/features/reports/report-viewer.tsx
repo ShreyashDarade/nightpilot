@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Braces, CalendarClock, FileBarChart, FileCode2, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Braces, CalendarClock, FileBarChart, FileCode2, FileDown, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSystemHealth } from '@/api/hooks';
 import { exportReport, useReport, type ExportFormat } from '@/api/hooks-phase2';
@@ -16,6 +16,7 @@ import { Tooltip } from '@/components/ui/overlay';
 import { pct, utc } from '@/lib/format';
 import { actorLabel } from '@/lib/people';
 import { denyReason } from '@/lib/permissions';
+import { usePortalMode } from '@/lib/portal-mode';
 import { CitedValues, Narrative, ReportStatusPill, SectionBody, reportTypeLabel } from './report-parts';
 
 function VerifierBadge({ v }: { v?: VerifierReport | null }) {
@@ -86,6 +87,7 @@ export function ReportViewerPage() {
   const { toast, fromError } = useToast();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const canExport = s.can('exportReport');
+  const portal = usePortalMode();
 
   async function doExport(f: ExportFormat) {
     // Open the tab synchronously so the browser doesn't treat it as a popup; fill it once the file arrives.
@@ -103,13 +105,16 @@ export function ReportViewerPage() {
     }
   }
 
-  const back = <Link to="/reports" search={{ tab: 'reports' } as never} className="inline-flex items-center gap-1 text-sm text-cyan-text hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All reports</Link>;
+  const back = portal ? (
+    <Link to="/portal/reports" className="inline-flex items-center gap-1 text-sm text-cyan-text hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All reports</Link>
+  ) : <Link to="/reports" search={{ tab: 'reports' } as never} className="inline-flex items-center gap-1 text-sm text-cyan-text hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All reports</Link>;
   if (q.isLoading) return <><PageHeader eyebrow="Reports" title="Report" actions={back} /><LoadingRows rows={8} /></>;
   if (q.isError || !q.data) return <><PageHeader eyebrow="Reports" title="Report" actions={back} /><div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div></>;
   const r = q.data;
   const summary = r.ai_summary?.trim() ?? '';
   // The generated summary is often also stored as a narrative section; show it once.
-  const sections = r.sections.filter((x) => !(summary && x.kind === 'narrative' && x.body.trim() === summary));
+  // In the customer portal, evidence sections (raw record listings) are not shown.
+  const sections = r.sections.filter((x) => !(summary && x.kind === 'narrative' && x.body.trim() === summary) && !(portal && x.kind === 'evidence'));
   const generatedTexts = [summary, ...sections.filter((x) => x.provenance === 'generated').map((x) => x.body)].filter(Boolean);
   const exportBtn = (f: ExportFormat, icon: typeof Braces, label: string) => {
     const Icon = icon;
@@ -126,7 +131,7 @@ export function ReportViewerPage() {
         eyebrow={`Reports · ${reportTypeLabel[r.type]}`}
         title={r.title}
         subtitle={<>Window {utc(r.params.window_from)} → {utc(r.params.window_to)} · displayed in <span className="font-mono">{r.params.timezone}</span></>}
-        actions={<>{back}{exportBtn('json', Braces, 'JSON')}{exportBtn('csv', FileSpreadsheet, 'CSV')}{exportBtn('html', FileCode2, 'HTML / print')}</>}
+        actions={portal ? <>{back}{exportBtn('pdf', FileDown, 'PDF')}</> : <>{back}{exportBtn('pdf', FileDown, 'PDF')}{exportBtn('json', Braces, 'JSON')}{exportBtn('csv', FileSpreadsheet, 'CSV')}{exportBtn('html', FileCode2, 'HTML / print')}</>}
       />
       <div className="glass mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Status"><ReportStatusPill status={r.status} /></Stat>

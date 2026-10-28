@@ -1,0 +1,24 @@
+{
+  "data": {
+    "token": "<access jwt, 15 min>",
+    "user": {
+      "id": "usr_01M61PG76MN0QCZBJ8AK1NCDNV",
+      "email": "fx-alice@acme-soc.org",
+      "display_name": "User fx-alice",
+      "role": "admin"
+    },
+    "tenants": [
+      {
+        "id": "tnt_acme",
+        "name": "Acme Retail",
+        "parent_id": "tnt_northstar",
+        "region": "ap-south-1",
+        "status": "active"
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_example"
+  },
+  "_note": "POST /v1/auth/refresh with the httpOnly tp_refresh cookie; the cookie rotates; same shape as the callback"
+}

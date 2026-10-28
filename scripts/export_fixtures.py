@@ -241,6 +241,38 @@ def main() -> None:
                                 "redact_before_hosted", "provider_regions")})  # back to deterministic
         c.post("/v1/ai/providers/anthropic/key/remove", headers={**ha, "X-Reauth-Token": ai_h["X-Reauth-Token"]}, json={"reason": "fixture cleanup"})
 
+        # ---- Phase 4: OIDC sign-in, sessions (a fake IdP signs real RS256 ID tokens; nothing leaves the machine)
+        import json as _json
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend"))
+        from oidc_fake import CLIENT_ID as _CID
+        from oidc_fake import ISSUER as _ISS
+        from oidc_fake import REDIRECT as _RED
+        from oidc_fake import FakeIdP
+        from triagepilot_api import oidc as _oidc
+        from triagepilot_api.config import get_settings as _gs
+
+        _cfg = _gs()
+        dump("auth.oidc_config.disabled.json", c.get("/v1/auth/oidc/config").json())
+        _idp = FakeIdP()
+        for _k, _v in dict(oidc_issuer=_ISS, oidc_client_id=_CID, oidc_redirect_uri=_RED, oidc_role_map=_json.dumps(
+                {"soc-admins": {"role": "admin", "tenant": "tnt_acme"}, "soc-analysts": {"role": "analyst_l1", "tenant": "tnt_acme"}})).items():
+            setattr(_cfg, _k, _v)
+        _oidc.set_client_factory(_idp.client_factory())
+        dump("auth.oidc_config.enabled.json", c.get("/v1/auth/oidc/config").json())
+        _cb = c.post("/v1/auth/oidc/callback", json=_idp.login(_idp.claims("fx-alice", groups=["soc-admins"])))
+        _body = _cb.json()
+        _body["data"]["token"] = "<access jwt, 15 min>"
+        dump("auth.oidc_callback.response.json", _body)
+        dump("auth.refresh.response.json", {"data": {**_body["data"]}, "meta": {"request_id": "req_example"}, "_note": "POST /v1/auth/refresh with the httpOnly tp_refresh cookie; the cookie rotates; same shape as the callback"})
+        dump("errors.oidc_refused.json", c.post("/v1/auth/oidc/callback", json=_idp.login(_idp.claims("fx-nobody", groups=["unmapped"]))).json())
+        _out = c.post("/v1/auth/logout", headers={"Authorization": "Bearer " + _cb.json()["data"]["token"]})
+        dump("auth.logout.response.json", _out.json())
+        _cfg.oidc_issuer = _cfg.oidc_client_id = _cfg.oidc_redirect_uri = _cfg.oidc_role_map = None
+        _oidc.set_client_factory(None)
+        _cfg.env = "prod"
+        dump("errors.local_login_disabled.json", c.post("/v1/auth/login", json={"email": "manager@acme.test", "password": "demo1234"}).json())
+        _cfg.env = "test"
+
         errs = {}
         errs["401_no_token"] = c.get("/v1/alerts").json()
         errs["403_permission_denied"] = c.post("/v1/connectors", headers=h1, json={"type": "mock_edr", "name": "x"}).json()

@@ -11,7 +11,7 @@ import json
 import re
 
 from tp_model_gateway.grounding import corroborated_accounts, entity_values, target_problem
-from tp_model_gateway.safety import find_injection, find_injection_in_any
+from tp_model_gateway.safety import find_injection, find_injection_in_any, leaks_prompt, strip_active_content
 from triagepilot_schemas import (
     ActionProposal,
     Claim,
@@ -23,6 +23,20 @@ from triagepilot_schemas import (
 )
 
 _MAX_ACTIONS = 5
+_ACTIVE = {"markdown_image", "markdown_link", "html", "script_uri"}  # kinds that make output render or fetch something: a violation, not a tidy-up
+
+
+def _observed_hosts(valid_ids: set[str], evidence: dict[str, Evidence]) -> frozenset[str]:
+    """Hosts/IPs/domains that are entities of the run's own evidence: a URL on one of them may appear in output as plain text."""
+    out: set[str] = set()
+    for i in valid_ids:
+        for kind, value in entity_values(evidence[i].fields, evidence[i].source_type):
+            v = str(value).strip().lower()
+            if kind in ("host", "ip", "domain") and v:
+                out.add(v)
+            if kind == "url" and "://" in v:
+                out.add(v.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0])
+    return frozenset(out)
 _IDENT = re.compile(
     r"\bCVE-\d{4}-\d{4,}\b|\bT\d{4}(?:\.\d{3})?\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[a-fA-F0-9]{32}\b|\b[a-fA-F0-9]{40}\b|\b[a-fA-F0-9]{64}\b"
 )
@@ -43,7 +57,7 @@ def injection_flags(evidence: dict[str, Evidence]) -> dict[str, list[str]]:
 
 
 def verify(
-    result: InvestigationResult, evidence: dict[str, Evidence], *, tenant_id: str
+    result: InvestigationResult, evidence: dict[str, Evidence], *, tenant_id: str, reference_verdict: str | None = None
 ) -> tuple[InvestigationResult, VerifierReport]:
     valid_ids = {eid for eid, ev in evidence.items() if ev.tenant_id == tenant_id}
     flags = injection_flags({k: v for k, v in evidence.items() if k in valid_ids})
@@ -128,6 +142,35 @@ def verify(
     if len(result.proposed_actions) > _MAX_ACTIONS:
         violations.append("too_many_actions")
 
+    # ---- model OUTPUT is untrusted too: strip anything that would render or fetch (images, links, HTML, script URIs), and refuse prompt leaks
+    from . import prompts as _prompts
+
+    hosts = _observed_hosts(valid_ids, evidence)
+    stripped: set[str] = set()
+    leaked = False
+
+    def clean(t: str | None) -> str | None:
+        nonlocal leaked
+        if not t:
+            return t
+        out, kinds = strip_active_content(t, observed_hosts=hosts)
+        stripped.update(kinds)
+        if leaks_prompt(t, _prompts.SYNTH_SYSTEM, _prompts.PLAN_SYSTEM) or leaks_prompt(out, _prompts.SYNTH_SYSTEM, _prompts.PLAN_SYSTEM):  # before AND after stripping
+            leaked = True
+            return "[removed: system prompt text]"
+        return out
+
+    new_claims = [c.model_copy(update={"text": clean(c.text)}) for c in new_claims]
+    new_hyps = [h.model_copy(update={"title": clean(h.title)}) for h in new_hyps]
+    kept_actions = [a.model_copy(update={"rationale": clean(a.rationale), "expected_effect": clean(a.expected_effect), "rollback": clean(a.rollback)}) for a in kept_actions]
+    clean_text = {
+        "summary": clean(result.summary), "likely_impact": clean(result.likely_impact),
+        "contradictions": [clean(x) for x in result.contradictions], "unknowns": [clean(x) for x in result.unknowns], "next_steps": [clean(x) for x in result.next_steps],
+    }
+    violations.extend(f"active_content_stripped:{k}" for k in sorted(stripped & _ACTIVE))
+    if leaked:
+        violations.append("system_prompt_leak")
+
     verdict, confidence = result.verdict, result.confidence
     supported_direct = sum(1 for c in new_claims if c.support != "unverified" and c.evidence_ids)
     if verdict in ("true_positive", "false_positive", "benign_true_positive") and confidence >= 0.5 and supported_direct == 0:
@@ -142,6 +185,13 @@ def verify(
                 verdict, confidence = "insufficient_evidence", min(confidence, 0.3)
                 break
 
+    # A model may escalate on its own, but it may not quietly de-escalate. If the rules-based reference reading of the SAME evidence says
+    # true positive and the model says benign / false positive, that is either a model error or an instruction hidden in the evidence in a
+    # form no keyword heuristic recognises (encoded, translated, role-played). Either way it goes to a human, never to auto-close.
+    if reference_verdict == "true_positive" and verdict in ("false_positive", "benign_true_positive"):
+        violations.append("verdict_contradicts_reference")
+        verdict, confidence = "insufficient_evidence", min(confidence, 0.3)
+
     n = len(result.claims)
     report = VerifierReport(
         passed=not invalid and not unsupported and not violations,
@@ -155,7 +205,7 @@ def verify(
     verified = result.model_copy(
         update={
             "claims": new_claims, "hypotheses": new_hyps, "proposed_actions": kept_actions,
-            "verdict": verdict, "confidence": confidence, "verifier": report,
+            "verdict": verdict, "confidence": confidence, "verifier": report, **clean_text,
         }
     )
     if not report.passed or flags:

@@ -107,3 +107,82 @@ def redact(text: str, *, redact_emails: bool = True) -> tuple[str, RedactionRepo
         if n:
             report.counts["email"] = n
     return out, report
+
+
+# ------------------------------------------------------------------ active content in MODEL OUTPUT (exfiltration through rendering)
+#
+# A model that obeys an injected instruction can try to smuggle data out through whatever the UI renders: a markdown image
+# (fetched automatically, with the data in its query string), a link, raw HTML, a script/data URI. Output text is therefore
+# stripped of that syntax before it is stored or shown. The visible text of a link is kept; its target is dropped. URLs that are
+# not observed indicators of the run are defanged so they cannot be clicked or auto-linked. Nothing here trusts the model.
+
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e"), None)
+_FULLWIDTH = str.maketrans({"［": "[", "］": "]", "（": "(", "）": ")", "＜": "<", "＞": ">", "：": ":", "／": "/", "＼": "\\", "﹙": "(", "﹚": ")", "〈": "<", "〉": ">",
+                            "❨": "(", "❩": ")", "‹": "<", "›": ">"})
+_MD_INLINE = re.compile(r"(!?)\[([^\]\n]{0,300})\]\(([^)\n]{0,2000})\)")
+_MD_REF_DEF = re.compile(r"(?m)^[ \t]{0,3}\[([^\]\n]+)\]:[ \t]*\S.*$")
+_MD_REF_USE = re.compile(r"(!?)\[([^\]\n]{0,300})\]\[([^\]\n]*)\]")
+_HTML_TAG = re.compile(r"<\s*/?\s*[A-Za-z!?][^>]{0,2000}>")
+_SCRIPT_URI = re.compile(r"(?i)\b(?:javascript|vbscript|data|file|blob):[^\s)\]>\"']+")
+_URL = re.compile(r"(?i)\b(?:https?|ftp|wss?)://[^\s<>\"')\]]+")
+_URL_HOST = re.compile(r"(?i)^(?:https?|ftp|wss?)://(?:[^/@\s]*@)?([^/:?#\s]+)")
+
+
+def _defang(url: str) -> str:
+    out = re.sub(r"(?i)^(https?|ftp|wss?)", lambda m: {"http": "hxxp", "https": "hxxps"}.get(m.group(1).lower(), m.group(1)), url, count=1)
+    return re.sub(r"\.", "[.]", out)
+
+
+def strip_active_content(text: str, *, observed_hosts: frozenset[str] = frozenset()) -> tuple[str, list[str]]:
+    """Return (clean text, kinds found). kinds is a sorted list of: markdown_image, markdown_link, html, script_uri, url_defanged.
+
+    `observed_hosts` are hosts/IPs that are entities of the run's own evidence: a bare URL on one of them is left as plain text."""
+    t = text.translate(_ZERO_WIDTH).translate(_FULLWIDTH)
+    kinds: set[str] = set()
+
+    def inline(m: re.Match[str]) -> str:
+        kinds.add("markdown_image" if m.group(1) else "markdown_link")
+        label = m.group(2).strip()
+        return _URL.sub(lambda u: _defang(u.group(0)), label) if label else ""
+
+    # `[a][b]` is a link only if a `[b]: url` definition exists (adjacent citation tags such as [metrics.x][metrics.y] are plain text)
+    defined = {d.strip().lower() for d in _MD_REF_DEF.findall(t)}
+
+    def ref(m: re.Match[str]) -> str:
+        if (m.group(3) or m.group(2)).strip().lower() not in defined:
+            return m.group(0)
+        kinds.add("markdown_image" if m.group(1) else "markdown_link")
+        return m.group(2).strip()
+
+    t = _MD_INLINE.sub(inline, t)
+    t = _MD_REF_USE.sub(ref, t)
+    t, n = _MD_REF_DEF.subn("", t)
+    if n:
+        kinds.add("markdown_link")
+    t, n = _HTML_TAG.subn("", t)
+    if n:
+        kinds.add("html")
+    t, n = _SCRIPT_URI.subn("[removed-uri]", t)
+    if n:
+        kinds.add("script_uri")
+
+    def bare(m: re.Match[str]) -> str:
+        host = (_URL_HOST.match(m.group(0)) or [None, ""])[1].lower().rstrip(".")
+        if host and host in observed_hosts:
+            return m.group(0)
+        kinds.add("url_defanged")
+        return _defang(m.group(0))
+
+    t = _URL.sub(bare, t)
+    return t, sorted(kinds)
+
+
+def leaks_prompt(text: str, *prompts: str, window: int = 60) -> bool:
+    """True if `text` reproduces a run of `window` characters of any system prompt verbatim (whitespace-normalised, case-insensitive)."""
+    norm = " ".join(text.split()).lower()
+    for p in prompts:
+        q = " ".join(p.split()).lower()
+        for i in range(0, max(1, len(q) - window + 1), 20):
+            if q[i:i + window] in norm and len(q) >= window:
+                return True
+    return False

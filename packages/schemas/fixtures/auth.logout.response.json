@@ -1,0 +1,10 @@
+{
+  "data": {
+    "ok": true,
+    "end_session_url": "https://idp.test/realms/soc/protocol/openid-connect/logout?client_id=triagepilot"
+  },
+  "meta": {
+    "request_id": "req_01M61PG77SHVWRS4Y1E0RYB6BH",
+    "next_cursor": null
+  }
+}

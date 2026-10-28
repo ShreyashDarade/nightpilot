@@ -1,5 +1,9 @@
 import {
   Activity,
+  Archive,
+  FileCode2,
+  Megaphone,
+  Users,
   BellRing,
   Bot,
   BrainCircuit,
@@ -68,6 +72,7 @@ export const NAV: NavGroup[] = [
       { to: '/automation', label: 'Automation · Approvals', icon: Workflow, badge: 'approvals', shortcut: 'g p', keywords: 'approval queue actions playbooks' },
       { to: '/decoys', label: 'Decoys', icon: Crosshair, keywords: 'honeytoken canary tripwire' },
       { to: '/identities', label: 'Agent identities', icon: Fingerprint, keywords: 'non-human service account ci token ai agent' },
+      { to: '/rules', label: 'Detection rules', icon: FileCode2, cap: 'manageRules', keywords: 'sigma rule yaml detection content fixtures promote att&ck' },
     ],
   },
   {
@@ -75,6 +80,9 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
+      { to: '/admin/users', label: 'Administration · Users', icon: Users, cap: 'manageUsers', keywords: 'users roles invite disable sessions scim provisioning token sso' },
+      { to: '/admin/notifications', label: 'Administration · Notifications', icon: Megaphone, cap: 'viewNotifications', keywords: 'notification channel webhook email slack delivery log' },
+      { to: '/admin/compliance', label: 'Administration · Compliance', icon: Archive, adminOnly: true, keywords: 'audit sink syslog s3 retention data export metering usage csv' },
       { to: '/admin/ai', label: 'Administration · AI models', icon: Bot, cap: 'viewAi', keywords: 'ai model provider llm claude anthropic openai mistral moonshot kimi ollama api key byok budget latency' },
       { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },
     ],

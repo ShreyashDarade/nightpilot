@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     run_token_secret: str | None = None
     # Master key for per-tenant encryption of provider API keys (BYOK). Required in prod; dev generates a per-process one.
     secrets_key: str | None = None
+    secrets_key_previous: str | None = None  # comma separated old master keys, kept only until `rotate-secrets-key` has re-encrypted everything
+    secrets_provider: str = "env"  # env | file | kms (see secrets_box.py)
+    secrets_key_file: str | None = None  # TP_SECRETS_PROVIDER=file: path of a mounted secret (first line = current key)
+    kms_adapter: str | None = None  # TP_SECRETS_PROVIDER=kms: "package.module:Class" implementing secrets_box.Kms
     ollama_url: str | None = None  # local model endpoint (no key, no hosted egress); unset = Ollama unavailable
     worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -36,6 +40,18 @@ class Settings(BaseSettings):
     run_drain_s: int = 20  # shutdown: how long running investigations may finish before the process exits
     inline_workers: bool = True  # run the intake consumer and investigation worker in-process
     login_rate_limit_per_min: int = 20
+    # ---- production profile (TP_ENV=prod): see prod_config.py for what is enforced at boot
+    local_login: bool = False  # TP_LOCAL_LOGIN=1: password login stays enabled in prod as an audited break-glass path
+    public_url: str | None = None  # the externally visible https origin of the console/API
+    oidc_issuer: str | None = None  # OIDC provider issuer URL; unset = OIDC disabled
+    oidc_client_id: str | None = None
+    oidc_client_secret: str | None = None  # confidential client secret (optional for public PKCE-only clients)
+    oidc_redirect_uri: str | None = None
+    oidc_scopes: str = "openid profile email groups"
+    oidc_role_map: str | None = None  # JSON: {"<group>": {"role": "...", "tenant": "<tenant id>"}}
+    oidc_link_existing_by_email: bool = True  # link a pre-provisioned (SCIM) user by VERIFIED e-mail on first OIDC login
+    refresh_ttl_s: int = 12 * 3600  # absolute session lifetime
+    refresh_idle_s: int = 4 * 3600  # a session unused this long is dead
     require_reauth_for_approvals: bool = False  # tenant policy: demand a fresh X-Reauth-Token on approvals
     seed_on_start: bool = False
     scheduler_enabled: bool = True  # in-process report scheduler tick (disabled in tests)

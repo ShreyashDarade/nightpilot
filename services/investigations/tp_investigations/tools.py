@@ -24,6 +24,19 @@ class GetAlertEventsArgs(_Args):
     alert_id: str = Field(min_length=1, max_length=128)
 
 
+# An entity name is an identifier (host, user, process, cloud resource), never a sentence. Evidence text is untrusted, so a planner that copies a
+# log message into a tool argument must be refused: the value would be sent to the tool (and, for intel, possibly to an external service).
+_IDENT_RE = re.compile(r"^[A-Za-z0-9_.\-@:/\$ ]{1,128}$")
+
+
+def _check_identifier(v: str | None) -> str | None:
+    if v is None:
+        return v
+    if not _IDENT_RE.match(v) or v.count(" ") > 2 or "  " in v:
+        raise ValueError("not a plausible entity identifier")
+    return v
+
+
 class SearchEventsArgs(_Args):
     entity: str | None = Field(default=None, max_length=256)
     text: str | None = Field(default=None, max_length=256)
@@ -34,15 +47,29 @@ class SearchEventsArgs(_Args):
     def _need_one(self) -> SearchEventsArgs:
         if not self.entity and not self.text:
             raise ValueError("entity or text required")
+        _check_identifier(self.entity)
         return self
 
 
 class AssetContextArgs(_Args):
     entity_value: str = Field(min_length=1, max_length=256)
 
+    @model_validator(mode="after")
+    def _identifier(self) -> AssetContextArgs:
+        _check_identifier(self.entity_value)
+        return self
+
 
 class LookupIntelArgs(_Args):
     indicator: str = Field(min_length=1, max_length=512)
+
+    @model_validator(mode="after")
+    def _is_an_indicator(self) -> LookupIntelArgs:
+        from tp_enrichment import infer_indicator_type
+
+        if infer_indicator_type(self.indicator) == "unknown":  # prose, commands and payloads are not indicators
+            raise ValueError("not a recognizable indicator (ip, domain, url, hash, CVE or ATT&CK id)")
+        return self
 
 
 class SearchKnowledgeArgs(_Args):

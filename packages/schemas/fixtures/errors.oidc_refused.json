@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Sign-in with your identity provider failed",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61PG77DFEJEPB9SE9ZTB76Q"
+  }
+}

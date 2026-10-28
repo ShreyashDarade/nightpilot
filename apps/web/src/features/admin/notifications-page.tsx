@@ -1,0 +1,193 @@
+import { BellRing, CheckCircle2, Mail, Plus, Send, Slack, Webhook, XCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useChannelMutations, useChannels, useDeliveries } from '@/api/hooks-p4';
+import { CHANNEL_EVENTS, type ChannelEvent, type ChannelKind, type NotificationChannel } from '@/api/types';
+import { useSession } from '@/app/session';
+import { Pill } from '@/components/badges';
+import { PageHeader, Panel } from '@/components/panel';
+import { Time } from '@/components/time';
+import { Button } from '@/components/ui/button';
+import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
+import { Field, Input } from '@/components/ui/form';
+import { Dialog, Tooltip } from '@/components/ui/overlay';
+import { cn } from '@/lib/cn';
+import { useIntentKey } from '@/lib/intent';
+import { denyReason } from '@/lib/permissions';
+
+const KIND: Record<ChannelKind, { label: string; icon: typeof Webhook; secret: { name: string; label: string; hint: string } }> = {
+  webhook: { label: 'Webhook', icon: Webhook, secret: { name: 'secret', label: 'HMAC signing secret', hint: 'Signs each delivery (X-TP-Signature). Write-only.' } },
+  email: { label: 'Email', icon: Mail, secret: { name: 'smtp_password', label: 'SMTP password (optional)', hint: 'Only if this channel uses its own SMTP relay. Write-only.' } },
+  slack: { label: 'Slack-compatible', icon: Slack, secret: { name: 'webhook_url', label: 'Incoming webhook URL', hint: 'The URL is itself a credential, so it is write-only.' } },
+};
+const EVENT_LABEL: Record<ChannelEvent, string> = {
+  'page.created': 'Page created',
+  'page.unacked_sla': 'Page not acknowledged within SLA',
+  'incident.critical': 'Critical incident',
+  'action.pending_approval': 'Action awaiting approval',
+  'report.ready': 'Report ready',
+  'connector.failing': 'Connector failing',
+};
+
+/** A write-only secret is never rendered back: the field starts empty, and the API only says whether one is set. */
+export function SecretField({ label, hint, isSet, inputRef, onPresence, name }: { label: string; hint: string; isSet: boolean; inputRef: React.RefObject<HTMLInputElement>; onPresence?: (has: boolean) => void; name: string }) {
+  return (
+    <Field label={label} hint={`${hint} ${isSet ? 'A value is stored; leave blank to keep it.' : 'Not set.'}`}>
+      {(p) => <Input {...p} ref={inputRef} name={name} type="password" autoComplete="new-password" spellCheck={false} defaultValue="" data-1p-ignore data-lpignore="true" placeholder={isSet ? '•••••••• (stored)' : ''} onChange={(e) => onPresence?.(e.target.value.length > 0)} className="font-mono" />}
+    </Field>
+  );
+}
+
+function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; onClose: () => void }) {
+  const m = useChannelMutations();
+  const { toast, fromError } = useToast();
+  const intent = useIntentKey();
+  const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? 'webhook');
+  const [name, setName] = useState(channel?.name ?? '');
+  const [url, setUrl] = useState(String(channel?.config.url ?? ''));
+  const [to, setTo] = useState(Array.isArray(channel?.config.to) ? (channel!.config.to as string[]).join(', ') : '');
+  const [events, setEvents] = useState<ChannelEvent[]>(channel?.events ?? ['page.created', 'incident.critical']);
+  const secretRef = useRef<HTMLInputElement>(null);
+  const meta = KIND[kind];
+  const isSet = !!channel?.config[`${meta.secret.name}_set`];
+  async function save() {
+    let secret = secretRef.current?.value ?? '';
+    if (secretRef.current) secretRef.current.value = '';
+    const config: Record<string, unknown> = kind === 'webhook' ? { url: url.trim() } : kind === 'email' ? { to: to.split(/[,\s]+/).filter(Boolean) } : {};
+    if (secret) config[meta.secret.name] = secret;
+    secret = '';
+    try {
+      if (channel) await m.patch.mutateAsync({ id: channel.id, name, events, config });
+      else await m.create.mutateAsync({ kind, name, events, config, enabled: true, key: intent.key });
+      intent.reset();
+      toast({ tone: 'success', title: channel ? 'Channel updated' : 'Channel created', description: 'Secrets are stored write-only and never shown again.' });
+      onClose();
+    } catch (e) {
+      fromError(e, 'Could not save the channel');
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={channel ? `Edit ${channel.name}` : 'Add a notification channel'} width="max-w-xl"
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.create.isPending || m.patch.isPending} disabled={!name.trim() || events.length === 0}>Save channel</Button></>}>
+      <form className="space-y-4" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+        {!channel && (
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-muted">Kind</legend>
+            <div role="radiogroup" className="flex flex-wrap gap-2">
+              {(Object.keys(KIND) as ChannelKind[]).map((k) => {
+                const Icon = KIND[k].icon;
+                return <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={cn('inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm', kind === k ? 'border-cyan bg-cyan/15 text-cyan-text' : 'border-line/25 text-muted hover:text-fg')}><Icon className="h-3.5 w-3.5" aria-hidden /> {KIND[k].label}</button>;
+              })}
+            </div>
+          </fieldset>
+        )}
+        <Field label="Name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="On-call bridge" />}</Field>
+        {kind === 'webhook' && <Field label="Endpoint URL" hint="https only. Deliveries are retried with backoff.">{(p) => <Input {...p} type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono" placeholder="https://hooks.example.com/triagepilot" />}</Field>}
+        {kind === 'email' && <Field label="Recipients" hint="Comma-separated.">{(p) => <Input {...p} value={to} onChange={(e) => setTo(e.target.value)} placeholder="soc-leads@acme.test" />}</Field>}
+        <SecretField label={meta.secret.label} hint={meta.secret.hint} isSet={isSet} inputRef={secretRef} name={`tp-ch-${meta.secret.name}`} />
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium text-muted">Events</legend>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {CHANNEL_EVENTS.map((ev) => (
+              <label key={ev} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={events.includes(ev)} onChange={(e) => setEvents(e.target.checked ? [...events, ev] : events.filter((x) => x !== ev))} className="h-4 w-4 rounded border-line/40 bg-void/40 text-cyan focus:ring-0 focus:ring-offset-0" />
+                {EVENT_LABEL[ev]} <span className="font-mono text-[11px] text-subtle">{ev}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </form>
+    </Dialog>
+  );
+}
+
+function ChannelCard({ c, canEdit }: { c: NotificationChannel; canEdit: boolean }) {
+  const m = useChannelMutations();
+  const { toast, fromError } = useToast();
+  const [edit, setEdit] = useState(false);
+  const Icon = KIND[c.kind].icon;
+  async function test() {
+    try {
+      const d = await m.test.mutateAsync({ id: c.id });
+      toast(d.status === 'delivered' ? { tone: 'success', title: 'Test delivered', description: `${c.name}${d.http_status ? ` · HTTP ${d.http_status}` : ''}` } : { tone: 'error', title: 'Test failed', description: d.error ?? `Status ${d.status}` });
+    } catch (e) {
+      fromError(e, 'Test could not run');
+    }
+  }
+  async function toggle() {
+    try {
+      await m.patch.mutateAsync({ id: c.id, enabled: !c.enabled });
+    } catch (e) {
+      fromError(e, 'Could not change the channel');
+    }
+  }
+  const ld = c.last_delivery;
+  return (
+    <li className="glass p-4" aria-label={`${c.name} channel`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-medium"><Icon className="h-4 w-4 text-cyan-text" aria-hidden /> {c.name}</p>
+          <p className="mt-0.5 truncate font-mono text-xs text-subtle">{c.kind === 'webhook' ? String(c.config.url ?? '') : c.kind === 'email' ? (c.config.to as string[] | undefined)?.join(', ') : 'Slack-compatible webhook'}</p>
+        </div>
+        <Pill tone={c.enabled ? 'ok' : 'neutral'}>{c.enabled ? 'Enabled' : 'Disabled'}</Pill>
+      </div>
+      <p className="mt-2 flex flex-wrap gap-1">{c.events.map((e) => <span key={e} className="rounded bg-fg/[0.07] px-1.5 py-0.5 font-mono text-[11px]">{e}</span>)}</p>
+      <p className="mt-2 text-xs text-subtle">
+        Last delivery: {ld ? <>{ld.status === 'delivered' ? <CheckCircle2 className="mr-0.5 inline h-3 w-3 text-ok" aria-hidden /> : <XCircle className="mr-0.5 inline h-3 w-3 text-sev-critical" aria-hidden />}{ld.status}{ld.http_status ? ` · HTTP ${ld.http_status}` : ''} · <Time iso={ld.at} /></> : 'never'}
+        {' · '}secret {c.config[`${KIND[c.kind].secret.name}_set`] ? 'set' : 'not set'}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="xs" onClick={() => void test()} loading={m.test.isPending} aria-label={`Send a test to ${c.name}`}><Send className="h-3 w-3" aria-hidden /> Test</Button>
+        {canEdit && <Button size="xs" variant="ghost" onClick={() => setEdit(true)}>Edit</Button>}
+        {canEdit && <Button size="xs" variant="ghost" onClick={() => void toggle()}>{c.enabled ? 'Disable' : 'Enable'}</Button>}
+      </div>
+      {edit && <ChannelDialog channel={c} onClose={() => setEdit(false)} />}
+    </li>
+  );
+}
+
+function DeliveryLog() {
+  const q = useDeliveries();
+  return (
+    <Panel title="Delivery log" icon={Send} bodyClassName="p-0">
+      {q.isLoading ? <LoadingRows className="p-4" rows={3} /> : q.isError ? <ErrorState error={q.error} compact /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm" aria-label="Notification deliveries">
+            <thead><tr className="border-b border-line/20 text-left">{['When', 'Channel', 'Event', 'Status', 'Attempts', 'Detail'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>
+              {(q.data ?? []).map((d) => (
+                <tr key={d.id} className="border-b border-line/10">
+                  <td className="whitespace-nowrap px-4 py-1.5 text-xs text-subtle"><Time iso={d.at} /></td>
+                  <td className="px-4 py-1.5 font-mono text-xs">{d.channel_id}</td>
+                  <td className="px-4 py-1.5 font-mono text-xs">{d.event}</td>
+                  <td className="px-4 py-1.5"><Pill tone={d.status === 'delivered' ? 'ok' : d.status === 'retrying' ? 'warn' : 'danger'}>{d.status}</Pill></td>
+                  <td className="num px-4 py-1.5">{d.attempts}</td>
+                  <td className="px-4 py-1.5 text-xs text-muted">{d.http_status ? `HTTP ${d.http_status}` : ''}{d.error ? ` · ${d.error}` : ''}</td>
+                </tr>
+              ))}
+              {!q.data?.length && <tr><td colSpan={6} className="px-4 py-3 text-subtle">No deliveries yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export function NotificationsPage() {
+  const s = useSession();
+  const q = useChannels(s.can('viewNotifications'));
+  const [add, setAdd] = useState(false);
+  const canEdit = s.can('manageNotifications');
+  if (s.me && !s.can('viewNotifications')) return <><PageHeader eyebrow="Administration" title="Notifications" /><div className="glass"><EmptyState icon={BellRing} title="Restricted">{denyReason.viewNotifications}</EmptyState></div></>;
+  return (
+    <>
+      <PageHeader eyebrow="Administration" title="Notifications" subtitle="Where pages, critical incidents and approvals are sent. Webhooks are HMAC-signed; every delivery is retried and logged."
+        actions={<Tooltip content={canEdit ? 'Add a channel' : denyReason.manageNotifications}><span><Button variant="primary" onClick={() => setAdd(true)} disabled={!canEdit}><Plus className="h-4 w-4" aria-hidden /> Add channel</Button></span></Tooltip>} />
+      {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : (
+        <ul className="mb-4 grid gap-3 lg:grid-cols-2">{(q.data ?? []).map((c) => <ChannelCard key={c.id} c={c} canEdit={canEdit} />)}</ul>
+      )}
+      <DeliveryLog />
+      {add && <ChannelDialog onClose={() => setAdd(false)} />}
+    </>
+  );
+}

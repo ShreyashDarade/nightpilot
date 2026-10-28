@@ -1,5 +1,9 @@
-import { CheckCircle2, CircleAlert, Pause, Play, Plug, Plus, RefreshCw, XCircle, TestTube2 } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, CircleAlert, DatabaseBackup, Pause, Play, Plug, Plus, RefreshCw, XCircle, TestTube2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { isUnavailable } from '@/api/client';
+import { useConnectorTypes } from '@/api/hooks-p4';
+import { Sparkline } from '@/components/viz';
+import { BackfillForm, ConnectorWizard } from './connector-wizard';
 import { useApiMutations, useConnectors } from '@/api/hooks';
 import type { Connector, ConnectorType } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -13,7 +17,23 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { durationShort, humanize } from '@/lib/format';
 import { denyReason } from '@/lib/permissions';
 
-const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed' };
+const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge' };
+
+/** Lag history: the API's `health.history` when present, else samples gathered while this page is open. */
+type LagPoint = { at: string; lag_seconds: number | null };
+function useLagHistory(c: Connector): LagPoint[] {
+  const fromApi = (c.health as { history?: LagPoint[] }).history;
+  const samples = useRef<LagPoint[]>([]);
+  const [, force] = useState(0);
+  useEffect(() => {
+    const last = samples.current[samples.current.length - 1];
+    if (!last || last.lag_seconds !== c.health.lag_seconds || Date.now() - +new Date(last.at) > 15_000) {
+      samples.current = [...samples.current, { at: new Date().toISOString(), lag_seconds: c.health.lag_seconds ?? null }].slice(-60);
+      force((n) => n + 1);
+    }
+  }, [c.health.lag_seconds, c.health.last_success_at]);
+  return fromApi?.length ? fromApi : samples.current;
+}
 const statusMeta: Record<Connector['health']['status'], { tone: Tone; icon: typeof CheckCircle2; label: string }> = {
   healthy: { tone: 'ok', icon: CheckCircle2, label: 'Healthy' },
   degraded: { tone: 'warn', icon: CircleAlert, label: 'Degraded' },
@@ -57,6 +77,9 @@ function ConnectorCard({ c }: { c: Connector }) {
   const m = useApiMutations();
   const { fromError } = useToast();
   const [diag, setDiag] = useState<{ ok: boolean; lines: string[] } | null>(null);
+  const [backfill, setBackfill] = useState(false);
+  const history = useLagHistory(c);
+  const fromApi = !!(c.health as { history?: unknown[] }).history?.length;
   const meta = statusMeta[c.health.status];
   const can = s.can('manageConnectors');
   async function test() {
@@ -88,6 +111,10 @@ function ConnectorCard({ c }: { c: Connector }) {
         <div><dt className="label-caps">Lag</dt><dd className="num mt-1">{c.health.lag_seconds != null ? durationShort(c.health.lag_seconds) : '—'}</dd></div>
         <div><dt className="label-caps">Events 24h</dt><dd className="num mt-1">{c.health.events_24h.toLocaleString()}</dd></div>
       </dl>
+      <div className="mt-3">
+        <p className="label-caps mb-1 flex items-center justify-between">Lag history <span className="normal-case tracking-normal text-subtle">{fromApi ? 'from the API' : `${history.length} sample${history.length === 1 ? '' : 's'} this session`}</span></p>
+        <div className="h-10">{history.filter((h) => h.lag_seconds != null).length >= 2 ? <Sparkline values={history.map((h) => h.lag_seconds ?? 0)} label={`${c.name} lag over time, latest ${c.health.lag_seconds ?? 'unknown'} seconds`} /> : <p className="text-xs text-subtle">Collecting… (lag {c.health.lag_seconds != null ? durationShort(c.health.lag_seconds) : 'unknown'})</p>}</div>
+      </div>
       {c.health.last_error_category && (
         <p className="mt-3 rounded-lg bg-warn/10 p-2 text-xs text-fg">
           <strong className="text-warn">Last error:</strong> {humanize(c.health.last_error_category)} <span className="text-subtle">(sanitized category; raw errors and secrets are never shown)</span>
@@ -106,7 +133,13 @@ function ConnectorCard({ c }: { c: Connector }) {
         <Tooltip content={can ? undefined : denyReason.manageConnectors}>
           <span><Button size="sm" variant="ghost" onClick={() => void toggle()} disabled={!can}>{c.paused ? <><Play className="h-3.5 w-3.5" aria-hidden /> Resume</> : <><Pause className="h-3.5 w-3.5" aria-hidden /> Pause</>}</Button></span>
         </Tooltip>
+        {(c.type === 'wazuh' || c.type === 'elastic' || c.type === 'webhook') && (
+          <Tooltip content={can ? 'Ingest historic events (at most 30 days)' : denyReason.manageConnectors}>
+            <span><Button size="sm" variant="ghost" onClick={() => setBackfill(true)} disabled={!can} aria-label={`Backfill ${c.name}`}><DatabaseBackup className="h-3.5 w-3.5" aria-hidden /> Backfill</Button></span>
+          </Tooltip>
+        )}
       </div>
+      {backfill && <Dialog open onOpenChange={(o) => !o && setBackfill(false)} title={`Backfill ${c.name}`} description="Historic events are deduplicated, so re-running a window is safe."><BackfillForm connectorId={c.id} /></Dialog>}
     </article>
   );
 }
@@ -115,6 +148,9 @@ export function IntegrationsPage() {
   const q = useConnectors();
   const s = useSession();
   const [add, setAdd] = useState(false);
+  const types = useConnectorTypes(s.can('manageConnectors'));
+  // Manifest-driven wizard when the API serves /v1/connector-types; the simple dialog otherwise.
+  const wizard = !types.isError || !isUnavailable(types.error);
   return (
     <>
       <PageHeader eyebrow="Platform" title="Integrations" subtitle="Connector health and configuration. Failures degrade gracefully: alerts keep flowing from healthy sources."
@@ -125,7 +161,7 @@ export function IntegrationsPage() {
       {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? <div className="glass"><EmptyState icon={Plug} title="No connectors configured">Add Wazuh, Elastic or a webhook to start ingesting events.</EmptyState></div> : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{q.data.map((c) => <ConnectorCard key={c.id} c={c} />)}</div>
       )}
-      {add && <AddDialog open={add} onOpenChange={setAdd} />}
+      {add && (wizard ? <ConnectorWizard onClose={() => setAdd(false)} /> : <AddDialog open={add} onOpenChange={setAdd} />)}
     </>
   );
 }

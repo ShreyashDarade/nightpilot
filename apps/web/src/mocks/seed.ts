@@ -66,6 +66,8 @@ export const USERS: MockUser[] = [
   { id: 'usr_mgr', email: 'manager@acme.test', display_name: 'Dana Okafor', role: 'soc_manager', password: 'demo1234', tenant_ids: ['tnt_acme'] },
   { id: 'usr_admin', email: 'admin@northstar.test', display_name: 'Sam Rivera', role: 'admin', password: 'demo1234', tenant_ids: ['tnt_acme', 'tnt_northstar', 'tnt_globex'], platform: true },
   { id: 'usr_gx', email: 'analyst@globex.test', display_name: 'Lena Fischer', role: 'analyst_l1', password: 'demo1234', tenant_ids: ['tnt_globex'] },
+  // MSSP customer stakeholder (Phase 4 portal); not in the backend seed list yet.
+  { id: 'usr_cust', email: 'customer@acme.test', display_name: 'Riya Shah (Acme)', role: 'customer_viewer', password: 'demo1234', tenant_ids: ['tnt_acme'] },
 ];
 export const userName = (id: string) => USERS.find((u) => u.id === id)?.display_name ?? id;
 

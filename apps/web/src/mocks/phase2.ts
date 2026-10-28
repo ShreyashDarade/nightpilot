@@ -352,6 +352,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const htmlOf = (r: Report) =>
   `<!doctype html><html lang='en'><head><meta charset='utf-8'><title>${esc(r.title)}</title><style>body{font:14px/1.5 system-ui,sans-serif;color:#111;max-width:820px;margin:2rem auto}pre{white-space:pre-wrap}</style></head><body><h1>${esc(r.title)}</h1><p>content_sha256 ${esc(r.content_hash ?? '')}</p>${r.sections.map((s) => `<h2>${esc(s.title)}</h2>${s.body ? `<pre>${esc(s.body)}</pre>` : `<pre>${esc(JSON.stringify(s.data, null, 2))}</pre>`}`).join('')}</body></html>`;
 
+/** Minimal valid one-page PDF (the real API renders the print HTML with headless Chromium). */
+function pdfOf(r: Report) {
+  const text = `${r.title} - content sha256 ${r.content_hash ?? ''}`.replace(/[()\\]/g, '');
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const stream = `BT /F1 12 Tf 50 790 Td (${text.slice(0, 90)}) Tj ET`;
+  objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  let out = '%PDF-1.4\n';
+  const offs: number[] = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new HttpResponse(out, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${r.id}.pdf"` } });
+}
+
 const file = (text: string, type: string, name: string, inline = false) =>
   new HttpResponse(text, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${name}"`, 'X-Request-ID': `req_${fakeSha256(name + Date.now()).slice(0, 18)}` } });
 
@@ -520,7 +534,8 @@ export const phase2Handlers = [
     if (format === 'csv') return file(fromFixture ? incidentCsv : csvOf(r), 'text/csv', `${r.id}.csv`);
     if (format === 'html') return file(fromFixture ? incidentHtml : htmlOf(r), 'text/html', `${r.id}.html`, true);
     if (format === 'json') return file(JSON.stringify(r, null, 2), 'application/json', `${r.id}.json`);
-    return invalid("format must be one of 'json', 'csv', 'html'", 'format');
+    if (format === 'pdf') return pdfOf(r);
+    return invalid("format must be one of 'json', 'csv', 'html', 'pdf'", 'format');
   })),
   http.get('*/v1/reports/:id', guarded(null, ({ c }, _r, p) => {
     const x = P(c.tid).reports.get(p.id!);

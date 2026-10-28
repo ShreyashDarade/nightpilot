@@ -1,6 +1,8 @@
 import { KeyRound } from 'lucide-react';
-import { useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { reauth } from '@/api/hooks';
+import { useOidcConfig } from '@/api/hooks-p4';
+import { startOidc } from '@/lib/oidc-flow';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
 import { Field, Input } from '@/components/ui/form';
@@ -46,6 +48,37 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const oidc = useOidcConfig();
+  const sso = oidc.data?.enabled ? oidc.data : null;
+  const localLogin = oidc.data ? oidc.data.local_login_enabled : true;
+
+  // OIDC reauth: the popup's callback page posts the reauth token back (prompt=login, fresh auth_time).
+  useEffect(() => {
+    if (!open || !sso) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || (e.data as { type?: string })?.type !== 'tp-reauth') return;
+      const d = e.data as { token?: string; expires_at?: string; error?: string };
+      setBusy(false);
+      if (d.token && d.expires_at) {
+        cached = { token: d.token, exp: +new Date(d.expires_at) };
+        onDone(d.token);
+      } else setError(new Error(d.error ?? 'Single sign-on re-authentication failed.'));
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [open, sso, onDone]);
+
+  async function viaSso() {
+    if (!sso) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await startOidc(sso, 'reauth');
+    } catch (e) {
+      setBusy(false);
+      setError(e);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -65,7 +98,21 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
   const info = error ? errorInfo(error) : null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onDone(null)} title="Confirm your password" description={reason} width="max-w-md">
-      <form onSubmit={submit} className="space-y-4">
+      {sso && (
+        <div className="mb-4">
+          <Button variant="primary" className="w-full" onClick={() => void viaSso()} loading={busy && !password}>
+            <KeyRound className="h-4 w-4" aria-hidden /> Confirm with single sign-on
+          </Button>
+          <p className="mt-1 text-center text-[11px] text-subtle">Opens your identity provider and asks you to sign in again (prompt=login).</p>
+        </div>
+      )}
+      {!localLogin && info && (
+        <div role="alert" className="rounded-lg border border-sev-critical/40 bg-sev-critical/10 p-2.5 text-sm">
+          <p className="text-sev-critical">{info.message}</p>
+          <RequestId id={info.requestId} />
+        </div>
+      )}
+      {localLogin && <form onSubmit={submit} className="space-y-4">
         <Field label="Password" hint="You stay signed in. Re-authentication is valid for 5 minutes.">
           {(p) => <Input {...p} type="password" autoComplete="current-password" autoFocus required value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
@@ -81,7 +128,7 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
             <KeyRound className="h-4 w-4" aria-hidden /> Confirm
           </Button>
         </div>
-      </form>
+      </form>}
     </Dialog>
   );
 }

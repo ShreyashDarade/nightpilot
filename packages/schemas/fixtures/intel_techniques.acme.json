@@ -359,6 +359,18 @@
       "url": "https://attack.mitre.org/techniques/T1003/"
     },
     {
+      "technique": "T1003.006",
+      "name": "OS Credential Dumping: DCSync",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Abusing directory replication to pull password hashes from a domain controller.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1003/006/"
+    },
+    {
       "technique": "T1005",
       "name": "Data from Local System",
       "tactics": [
@@ -431,6 +443,30 @@
       "url": "https://attack.mitre.org/techniques/T1027/"
     },
     {
+      "technique": "T1039",
+      "name": "Data from Network Shared Drive",
+      "tactics": [
+        "collection"
+      ],
+      "description": "Collecting files from shared network drives.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1039/"
+    },
+    {
+      "technique": "T1047",
+      "name": "Windows Management Instrumentation",
+      "tactics": [
+        "execution"
+      ],
+      "description": "WMI used to run commands locally or on remote hosts.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1047/"
+    },
+    {
       "technique": "T1048",
       "name": "Exfiltration Over Alternative Protocol",
       "tactics": [
@@ -441,6 +477,30 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1048/"
+    },
+    {
+      "technique": "T1052",
+      "name": "Exfiltration Over Physical Medium",
+      "tactics": [
+        "exfiltration"
+      ],
+      "description": "Data taken out on removable media.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1052/"
+    },
+    {
+      "technique": "T1052.001",
+      "name": "Exfiltration Over Physical Medium: Exfiltration over USB",
+      "tactics": [
+        "exfiltration"
+      ],
+      "description": "Data copied to a USB device.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1052/001/"
     },
     {
       "technique": "T1053",
@@ -457,6 +517,20 @@
       "url": "https://attack.mitre.org/techniques/T1053/"
     },
     {
+      "technique": "T1053.003",
+      "name": "Scheduled Task/Job: Cron",
+      "tactics": [
+        "execution",
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Using cron to run code on a schedule on Linux or macOS.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1053/003/"
+    },
+    {
       "technique": "T1055",
       "name": "Process Injection",
       "tactics": [
@@ -468,6 +542,32 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1055/"
+    },
+    {
+      "technique": "T1056",
+      "name": "Input Capture",
+      "tactics": [
+        "collection",
+        "credential-access"
+      ],
+      "description": "Capturing what a user types or submits.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1056/"
+    },
+    {
+      "technique": "T1056.003",
+      "name": "Input Capture: Web Portal Capture",
+      "tactics": [
+        "collection",
+        "credential-access"
+      ],
+      "description": "A fake login page that captures submitted credentials.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1056/003/"
     },
     {
       "technique": "T1059",
@@ -492,6 +592,18 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1059/003/"
+    },
+    {
+      "technique": "T1059.004",
+      "name": "Command and Scripting Interpreter: Unix Shell",
+      "tactics": [
+        "execution"
+      ],
+      "description": "Running commands through a Unix shell.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1059/004/"
     },
     {
       "technique": "T1068",
@@ -566,6 +678,36 @@
       "url": "https://attack.mitre.org/techniques/T1074/"
     },
     {
+      "technique": "T1078.002",
+      "name": "Valid Accounts: Domain Accounts",
+      "tactics": [
+        "defense-evasion",
+        "persistence",
+        "privilege-escalation",
+        "initial-access"
+      ],
+      "description": "Using stolen domain accounts.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1078/002/"
+    },
+    {
+      "technique": "T1078.003",
+      "name": "Valid Accounts: Local Accounts",
+      "tactics": [
+        "defense-evasion",
+        "persistence",
+        "privilege-escalation",
+        "initial-access"
+      ],
+      "description": "Using stolen local accounts.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1078/003/"
+    },
+    {
       "technique": "T1082",
       "name": "System Information Discovery",
       "tactics": [
@@ -602,6 +744,94 @@
       "url": "https://attack.mitre.org/techniques/T1087/"
     },
     {
+      "technique": "T1087.004",
+      "name": "Account Discovery: Cloud Account",
+      "tactics": [
+        "discovery"
+      ],
+      "description": "Listing accounts in a cloud tenant.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1087/004/"
+    },
+    {
+      "technique": "T1090",
+      "name": "Proxy",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Routing control traffic through intermediaries.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1090/"
+    },
+    {
+      "technique": "T1090.003",
+      "name": "Proxy: Multi-hop Proxy",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Chaining several proxies, such as Tor, to hide the source.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1090/003/"
+    },
+    {
+      "technique": "T1098.001",
+      "name": "Account Manipulation: Additional Cloud Credentials",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Adding keys or secrets to a cloud account to keep access.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1098/001/"
+    },
+    {
+      "technique": "T1098.003",
+      "name": "Account Manipulation: Additional Cloud Roles",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Granting extra cloud roles or policies to widen access.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1098/003/"
+    },
+    {
+      "technique": "T1098.004",
+      "name": "Account Manipulation: SSH Authorized Keys",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Adding SSH public keys to an account for persistent login.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1098/004/"
+    },
+    {
+      "technique": "T1098.005",
+      "name": "Account Manipulation: Device Registration",
+      "tactics": [
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Registering an attacker-controlled device to pass multi-factor checks.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1098/005/"
+    },
+    {
       "technique": "T1105",
       "name": "Ingress Tool Transfer",
       "tactics": [
@@ -614,6 +844,18 @@
       "url": "https://attack.mitre.org/techniques/T1105/"
     },
     {
+      "technique": "T1110.001",
+      "name": "Brute Force: Password Guessing",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Guessing passwords for a known account.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1110/001/"
+    },
+    {
       "technique": "T1110.003",
       "name": "Password Spraying",
       "tactics": [
@@ -624,6 +866,66 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1110/003/"
+    },
+    {
+      "technique": "T1113",
+      "name": "Screen Capture",
+      "tactics": [
+        "collection"
+      ],
+      "description": "Capturing what is shown on a screen.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1113/"
+    },
+    {
+      "technique": "T1114",
+      "name": "Email Collection",
+      "tactics": [
+        "collection"
+      ],
+      "description": "Collecting email from mailboxes or servers.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1114/"
+    },
+    {
+      "technique": "T1114.003",
+      "name": "Email Collection: Email Forwarding Rule",
+      "tactics": [
+        "collection"
+      ],
+      "description": "Rules that forward a mailbox's mail to another address.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1114/003/"
+    },
+    {
+      "technique": "T1132",
+      "name": "Data Encoding",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Encoding control traffic to make it harder to inspect.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1132/"
+    },
+    {
+      "technique": "T1132.001",
+      "name": "Data Encoding: Standard Encoding",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Using standard encodings such as base64 in control traffic.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1132/001/"
     },
     {
       "technique": "T1133",
@@ -649,6 +951,54 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1136/"
+    },
+    {
+      "technique": "T1136.003",
+      "name": "Create Account: Cloud Account",
+      "tactics": [
+        "persistence"
+      ],
+      "description": "Creating an account in a cloud or identity service.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1136/003/"
+    },
+    {
+      "technique": "T1189",
+      "name": "Drive-by Compromise",
+      "tactics": [
+        "initial-access"
+      ],
+      "description": "Compromise through a victim visiting a web page.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1189/"
+    },
+    {
+      "technique": "T1195",
+      "name": "Supply Chain Compromise",
+      "tactics": [
+        "initial-access"
+      ],
+      "description": "Tampering with products or delivery channels before they reach the victim.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1195/"
+    },
+    {
+      "technique": "T1195.002",
+      "name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "tactics": [
+        "initial-access"
+      ],
+      "description": "Tampering with software or its build and update path.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1195/002/"
     },
     {
       "technique": "T1210",
@@ -735,6 +1085,42 @@
       "url": "https://attack.mitre.org/techniques/T1496/"
     },
     {
+      "technique": "T1505",
+      "name": "Server Software Component",
+      "tactics": [
+        "persistence"
+      ],
+      "description": "Abusing extensible server software to keep access.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1505/"
+    },
+    {
+      "technique": "T1505.003",
+      "name": "Server Software Component: Web Shell",
+      "tactics": [
+        "persistence"
+      ],
+      "description": "A script on a web server that gives the attacker remote command execution.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1505/003/"
+    },
+    {
+      "technique": "T1528",
+      "name": "Steal Application Access Token",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Stealing OAuth or API tokens to act as a user or application.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1528/"
+    },
+    {
       "technique": "T1547",
       "name": "Boot or Logon Autostart Execution",
       "tactics": [
@@ -787,6 +1173,19 @@
       "url": "https://attack.mitre.org/techniques/T1550/"
     },
     {
+      "technique": "T1550.001",
+      "name": "Use Alternate Authentication Material: Application Access Token",
+      "tactics": [
+        "defense-evasion",
+        "lateral-movement"
+      ],
+      "description": "Using stolen application tokens to authenticate.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1550/001/"
+    },
+    {
       "technique": "T1550.002",
       "name": "Pass the Hash",
       "tactics": [
@@ -822,6 +1221,42 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1552/001/"
+    },
+    {
+      "technique": "T1552.007",
+      "name": "Unsecured Credentials: Container API",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Credentials read from a container platform's API, such as secrets.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1552/007/"
+    },
+    {
+      "technique": "T1555",
+      "name": "Credentials from Password Stores",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Reading credentials from stores kept by the system or applications.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1555/"
+    },
+    {
+      "technique": "T1555.003",
+      "name": "Credentials from Password Stores: Credentials from Web Browsers",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Reading saved logins from browser stores.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1555/003/"
     },
     {
       "technique": "T1556",
@@ -934,6 +1369,42 @@
       "url": "https://attack.mitre.org/techniques/T1567/"
     },
     {
+      "technique": "T1567.002",
+      "name": "Exfiltration Over Web Service: Exfiltration to Cloud Storage",
+      "tactics": [
+        "exfiltration"
+      ],
+      "description": "Data uploaded to a cloud storage service.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1567/002/"
+    },
+    {
+      "technique": "T1568",
+      "name": "Dynamic Resolution",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Command-and-control addresses computed or changed on the fly.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1568/"
+    },
+    {
+      "technique": "T1568.002",
+      "name": "Dynamic Resolution: Domain Generation Algorithms",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Algorithmically generated domains used for control traffic.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1568/002/"
+    },
+    {
       "technique": "T1569",
       "name": "System Services",
       "tactics": [
@@ -994,10 +1465,85 @@
       "open_alert_count": 0,
       "last_seen": null,
       "url": "https://attack.mitre.org/techniques/T1574/"
+    },
+    {
+      "technique": "T1574.002",
+      "name": "Hijack Execution Flow: DLL Side-Loading",
+      "tactics": [
+        "persistence",
+        "privilege-escalation",
+        "defense-evasion"
+      ],
+      "description": "A trusted program made to load an attacker's library.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1574/002/"
+    },
+    {
+      "technique": "T1578",
+      "name": "Modify Cloud Compute Infrastructure",
+      "tactics": [
+        "defense-evasion"
+      ],
+      "description": "Creating or changing cloud compute resources to evade defences.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1578/"
+    },
+    {
+      "technique": "T1578.002",
+      "name": "Modify Cloud Compute Infrastructure: Create Cloud Instance",
+      "tactics": [
+        "defense-evasion"
+      ],
+      "description": "Launching new cloud instances, often in unused regions.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1578/002/"
+    },
+    {
+      "technique": "T1609",
+      "name": "Container Administration Command",
+      "tactics": [
+        "execution"
+      ],
+      "description": "Running commands inside a container through the container's administration interface.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1609/"
+    },
+    {
+      "technique": "T1610",
+      "name": "Deploy Container",
+      "tactics": [
+        "defense-evasion",
+        "execution"
+      ],
+      "description": "Starting a container to run code or evade controls.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1610/"
+    },
+    {
+      "technique": "T1621",
+      "name": "Multi-Factor Authentication Request Generation",
+      "tactics": [
+        "credential-access"
+      ],
+      "description": "Repeated MFA prompts sent until the user approves one.",
+      "alert_count": 0,
+      "open_alert_count": 0,
+      "last_seen": null,
+      "url": "https://attack.mitre.org/techniques/T1621/"
     }
   ],
   "meta": {
-    "request_id": "req_01M61M4Z9V5TM3V01B1FAP8VJF",
+    "request_id": "req_01M61PG520BERTN22TATJGGEN6",
     "next_cursor": null
   }
 }

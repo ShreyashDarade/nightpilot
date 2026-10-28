@@ -1,0 +1,24 @@
+{
+  "data": {
+    "token": "<access jwt, 15 min>",
+    "user": {
+      "id": "usr_01M61PG76MN0QCZBJ8AK1NCDNV",
+      "email": "fx-alice@acme-soc.org",
+      "display_name": "User fx-alice",
+      "role": "admin"
+    },
+    "tenants": [
+      {
+        "id": "tnt_acme",
+        "name": "Acme Retail",
+        "parent_id": "tnt_northstar",
+        "region": "ap-south-1",
+        "status": "active"
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M61PG76D2VWP6KPWG6DEV59Q",
+    "next_cursor": null
+  }
+}

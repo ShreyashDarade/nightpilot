@@ -13,10 +13,13 @@ import type { ReportsSearch } from '@/features/reports/reports-page';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
 import { LoginPage } from '@/features/login/login-page';
+import { OidcCallbackPage } from '@/features/login/oidc-callback';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { phase15Routes } from '@/features/agentic/routes';
 import { EmptyState } from '@/components/ui/feedback';
 import { auth } from '@/lib/auth';
+import { USE_MOCKS } from '@/lib/env';
+import { RouteError } from './route-error';
 import { Shell } from './shell';
 
 const NotFound = () => (
@@ -31,7 +34,7 @@ const NotFound = () => (
 const GraphPage = lazyRouteComponent(() => import('@/features/graph/graph-page'), 'GraphPage');
 const WorkbenchPage = lazyRouteComponent(() => import('@/features/investigations/workbench'), 'WorkbenchPage');
 
-const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
+const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound, errorComponent: RouteError });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -41,6 +44,24 @@ const loginRoute = createRoute({
     if (auth.getToken()) throw redirect({ to: '/' });
   },
 });
+
+// OIDC redirect target: public, exchanges ?code&state for a session.
+const oidcCallbackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/callback', component: OidcCallbackPage });
+// The mock identity provider page only exists in mock builds.
+const MockIdpPage = lazyRouteComponent(() => import('@/features/login/mock-idp'), 'MockIdpPage');
+const mockIdpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mock-idp/authorize', component: MockIdpPage });
+
+// MSSP customer portal: a separate, lean read-only layout.
+const portalModule = () => import('@/features/portal/portal');
+const portalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/portal',
+  component: lazyRouteComponent(portalModule, 'PortalShell'),
+  beforeLoad: ({ location }) => {
+    if (!auth.getToken()) throw redirect({ to: '/login', search: { return_to: location.pathname } as never });
+  },
+});
+const portalChild = (path: string, name: string) => createRoute({ getParentRoute: () => portalRoute, path, component: lazyRouteComponent(portalModule, name as 'PortalOverview') });
 
 const authedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -102,6 +123,10 @@ const reportsRoute = createRoute({
   component: ReportsPage,
   validateSearch: (s: Record<string, unknown>): ReportsSearch => ({ tab: s.tab === 'reports' || s.tab === 'schedules' || s.tab === 'dashboard' ? s.tab : undefined }),
 });
+const UsersAccessPage = lazyRouteComponent(() => import('@/features/admin/users-page'), 'UsersAccessPage');
+const NotificationsPage = lazyRouteComponent(() => import('@/features/admin/notifications-page'), 'NotificationsPage');
+const CompliancePage = lazyRouteComponent(() => import('@/features/admin/compliance-page'), 'CompliancePage');
+const RulesPage = lazyRouteComponent(() => import('@/features/rules/rules-page'), 'RulesPage');
 const legacyIntelRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/intelligence',
@@ -112,6 +137,16 @@ const legacyIntelRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  oidcCallbackRoute,
+  ...(USE_MOCKS ? [mockIdpRoute] : []),
+  portalRoute.addChildren([
+    portalChild('/', 'PortalOverview'),
+    portalChild('/incidents', 'PortalIncidents'),
+    portalChild('/cases', 'PortalCases'),
+    portalChild('/cases/$caseId', 'PortalCase'),
+    portalChild('/reports', 'PortalReports'),
+    createRoute({ getParentRoute: () => portalRoute, path: '/reports/$reportId', component: ReportViewerPage }),
+  ]),
   authedRoute.addChildren([
     child('/', OverviewPage),
     alertsRoute,
@@ -125,6 +160,10 @@ const routeTree = rootRoute.addChildren([
     child('/integrations', IntegrationsPage),
     child('/admin/audit', AuditPage),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/ai', component: AiModelsPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/users', component: UsersAccessPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/notifications', component: NotificationsPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/compliance', component: CompliancePage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/rules', component: RulesPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,
@@ -134,7 +173,7 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
+export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true, defaultErrorComponent: RouteError });
 
 declare module '@tanstack/react-router' {
   interface Register {

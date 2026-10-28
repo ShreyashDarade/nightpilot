@@ -1,7 +1,7 @@
 {
   "data": {
-    "window_from": "2026-09-28T16:05:36.983000Z",
-    "window_to": "2026-10-28T16:05:36.983000Z",
+    "window_from": "2026-09-28T16:46:40.587373Z",
+    "window_to": "2026-10-28T16:46:40.587373Z",
     "by_provider": {
       "deterministic": {
         "calls": 102.0,
@@ -12,8 +12,8 @@
         "unreported_token_calls": 0.0,
         "errors": 102.0,
         "fallbacks": 0.0,
-        "p50_latency_ms": 0.0,
-        "p95_latency_ms": 2.0
+        "p50_latency_ms": 1.0,
+        "p95_latency_ms": 6.0
       }
     },
     "month_to_date_cost_usd": 0.0,
@@ -21,7 +21,7 @@
     "unmetered_calls": 0
   },
   "meta": {
-    "request_id": "req_01M61M512M9KB9WJT0AHEVNDRG",
+    "request_id": "req_01M61PG6Y89TRGC0WHMWM0AJNM",
     "next_cursor": null
   }
 }

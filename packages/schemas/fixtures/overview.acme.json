@@ -11,7 +11,7 @@
     "alerts_trend": [
       {
         "t": "2026-10-27T16:00:00Z",
-        "value": 5.0
+        "value": 2.0
       },
       {
         "t": "2026-10-27T17:00:00Z",
@@ -110,7 +110,7 @@
         "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.0028597500000000003,
+    "mean_time_to_triage_s": 0.00357025,
     "investigations_running": 0,
     "investigations_completed_24h": 4,
     "pending_approvals": 1,
@@ -169,7 +169,7 @@
     "top_techniques": [
       {
         "technique": "T1110",
-        "count": 8
+        "count": 7
       },
       {
         "technique": "T1071.004",
@@ -180,29 +180,29 @@
         "count": 3
       },
       {
-        "technique": "T1595",
-        "count": 2
-      },
-      {
-        "technique": "T1078",
-        "count": 2
-      },
-      {
-        "technique": "T1014",
-        "count": 2
-      },
-      {
-        "technique": "T1562",
-        "count": 2
-      },
-      {
         "technique": "T1565.001",
+        "count": 2
+      },
+      {
+        "technique": "T1204.002",
+        "count": 2
+      },
+      {
+        "technique": "T1041",
+        "count": 2
+      },
+      {
+        "technique": "T1053.005",
+        "count": 2
+      },
+      {
+        "technique": "T1571",
         "count": 2
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M61M4YNKQ5DTJTBPGWMC9FE5",
+    "request_id": "req_01M61PG494PT2DPDEHKA7RQ6NT",
     "next_cursor": null
   }
 }

@@ -11,6 +11,7 @@ from triagepilot_schemas import Priority, ScorePolicy
 POLICY_V1_VERSION = "risk-policy-1.0"
 POLICY_V1_1_VERSION = "risk-policy-1.1"
 POLICY_V1_2_VERSION = "risk-policy-1.2"
+POLICY_V1_3_VERSION = "risk-policy-1.3"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -137,6 +138,28 @@ def policy_v1_2() -> ScorePolicy:
     )
 
 
+# risk-policy-1.3 (PROPOSED, not the default): calibrated on the DEV split of the expanded-v2 set only; evaluated once on the held-out test split.
+# See evals/reports/calibration_expanded-v2.json for the sweep, the selection rule and before/after with confidence intervals.
+#   * thresholds: High 70 -> 57.5. Chosen by the rule "maximise the High class F1 on dev, ties to the higher threshold".
+#     Analyst-High single-stage alerts cluster at 53-69 under 1.2, so most were Medium (High recall 0.49 on the whole set).
+#   * dcsync: a directory-replication (DCSync) event is domain compromise, so at least Critical (T1003 alone only forces High).
+V1_3_HIGH_THRESHOLD = 57.5
+V1_3_EXTRA_RULES: list[dict] = [
+    {"id": "dcsync_domain_compromise", "technique": "T1003.006", "min": "critical"},
+]
+
+
+def policy_v1_3() -> ScorePolicy:
+    """1.2 with the calibrated High threshold and the DCSync rule. Weights and the other thresholds are unchanged."""
+    p = policy_v1_2()
+    th = dict(p.thresholds)
+    th[Priority.HIGH] = V1_3_HIGH_THRESHOLD
+    return ScorePolicy(
+        version=POLICY_V1_3_VERSION, weights=p.weights, thresholds=th,
+        min_priority_rules=[*p.min_priority_rules, *[dict(r) for r in V1_3_EXTRA_RULES]],
+    )
+
+
 def default_policy() -> ScorePolicy:
     return policy_v1_2()
 
@@ -145,6 +168,7 @@ POLICIES: dict[str, ScorePolicy] = {
     POLICY_V1_VERSION: policy_v1_0(),
     POLICY_V1_1_VERSION: policy_v1_1(),
     POLICY_V1_2_VERSION: policy_v1_2(),
+    POLICY_V1_3_VERSION: policy_v1_3(),  # proposed: registered so scores can be computed and reproduced, but not the default
 }
 
 

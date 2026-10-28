@@ -201,6 +201,11 @@ export function Shell() {
   const [help, setHelp] = useState(false);
   const s = useSession();
 
+  // MSSP customers only ever see the lean read-only portal.
+  useEffect(() => {
+    if (s.role === 'customer_viewer') void navigate({ to: '/portal', replace: true });
+  }, [s.role, navigate]);
+
   useEffect(() => {
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
@@ -226,6 +231,7 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
 
+  if (s.role === 'customer_viewer') return null;
   return (
     <div className="flex min-h-screen">
       <a href="#main" className="sr-only z-[100] rounded-md bg-cyan px-3 py-2 font-medium text-cyan-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3">

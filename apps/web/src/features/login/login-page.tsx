@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
-import { LogIn, ShieldCheck } from 'lucide-react';
+import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { login } from '@/api/hooks';
+import { useOidcConfig } from '@/api/hooks-p4';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
 import { RequestId, errorInfo } from '@/components/ui/feedback';
 import { auth } from '@/lib/auth';
-import { USE_MOCKS } from '@/lib/env';
+import { IS_PROD, USE_MOCKS } from '@/lib/env';
+import { homeFor, startOidc } from '@/lib/oidc-flow';
 
 const DEMO = [
   { email: 'l1@acme.test', label: 'Analyst L1', tenant: 'Acme' },
@@ -16,6 +18,7 @@ const DEMO = [
   { email: 'manager@acme.test', label: 'SOC Manager', tenant: 'Acme' },
   { email: 'admin@northstar.test', label: 'Platform admin', tenant: 'MSSP · all tenants' },
   { email: 'analyst@globex.test', label: 'Analyst L1', tenant: 'Globex' },
+  ...(USE_MOCKS ? [{ email: 'customer@acme.test', label: 'Customer (portal)', tenant: 'Acme' }] : []),
 ];
 
 function Radar() {
@@ -50,6 +53,21 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const oidc = useOidcConfig();
+  const cfg = oidc.data;
+  const localLogin = cfg ? cfg.local_login_enabled : !IS_PROD;
+  // Demo users are never offered in a production build, or when the API disables local login.
+  const showDemo = !IS_PROD && localLogin;
+  const returnTo = new URLSearchParams(window.location.search).get('return_to') ?? '/';
+
+  async function sso() {
+    setError(null);
+    try {
+      if (cfg) await startOidc(cfg, 'login', returnTo);
+    } catch (e) {
+      setError(e);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -60,7 +78,7 @@ export function LoginPage() {
       qc.clear();
       auth.setTenants(r.tenants);
       auth.setToken(r.token);
-      await navigate({ to: '/' });
+      await navigate({ to: homeFor(r.user.role, returnTo) });
     } catch (err) {
       setError(err);
     } finally {
@@ -86,7 +104,25 @@ export function LoginPage() {
           </div>
         </div>
 
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        {cfg?.enabled && (
+          <div className="mb-5">
+            <Button variant="primary" size="lg" className="w-full" onClick={() => void sso()}>
+              <KeyRound className="h-4 w-4" aria-hidden /> Sign in with single sign-on
+            </Button>
+            <p className="mt-1.5 text-center text-[11px] text-subtle">Your organisation’s identity provider, with PKCE. No password is entered here.</p>
+          </div>
+        )}
+        {cfg?.enabled && localLogin && <p className="label-caps mb-3 text-center">or with a local account</p>}
+        {!localLogin && (
+          <p role="note" className="rounded-lg border border-line/20 bg-raised/40 p-3 text-sm text-muted">Local password sign-in is disabled for this deployment. Use single sign-on.</p>
+        )}
+        {!localLogin && info && (
+          <div role="alert" className="mt-3 rounded-lg border border-sev-critical/40 bg-sev-critical/10 p-3 text-sm">
+            <p className="font-medium text-sev-critical">{info.message}</p>
+            <RequestId id={info.requestId} />
+          </div>
+        )}
+        {localLogin && <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label="Email">
             {(p) => <Input {...p} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.test" autoFocus />}
           </Field>
@@ -99,12 +135,12 @@ export function LoginPage() {
               <RequestId id={info.requestId} />
             </div>
           )}
-          <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!email || !password}>
+          <Button type="submit" variant={cfg?.enabled ? 'outline' : 'primary'} size="lg" className="w-full" loading={busy} disabled={!email || !password}>
             <LogIn className="h-4 w-4" aria-hidden /> Sign in
           </Button>
-        </form>
+        </form>}
 
-        <section aria-labelledby="demo-h" className="mt-6 border-t border-line/20 pt-4">
+        {showDemo && <section aria-labelledby="demo-h" className="mt-6 border-t border-line/20 pt-4">
           <h2 id="demo-h" className="label-caps mb-2">
             Demo accounts <span className="normal-case tracking-normal text-subtle">· password demo1234{USE_MOCKS ? ' · mock API' : ''}</span>
           </h2>
@@ -126,7 +162,7 @@ export function LoginPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
       </motion.main>
     </div>
   );

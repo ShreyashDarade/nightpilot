@@ -15,10 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tp_authz import Permission, ReauthError, TokenError, decode_reauth_token, decode_token, permissions_for
 
-from . import audit
+from . import audit, sessions
 from .config import get_settings, jwt_secret
 from .db.base import session_factory
-from .db.models import MembershipRow, TenantRow, UserRow
+from .db.models import AuthSessionRow, MembershipRow, TenantRow, UserRow
 from .errors import ApiError, error_response
 
 
@@ -33,6 +33,7 @@ class RequestContext:
     email: str = ""
     display_name: str = ""
     is_platform: bool = False
+    session_id: str | None = None  # the server-side session behind this access token (None for legacy/dev tokens)
     deferred_audits: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -111,6 +112,14 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
         if row is None or row.UserRow.status != "active" or row.TenantRow.status != "active":
             db.rollback()
             raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token")
+        if claims.sid:  # logout / admin revoke / refresh-reuse end a session immediately, not at token expiry
+            sess = db.get(AuthSessionRow, claims.sid)
+            if sess is None or sess.user_id != claims.sub or sess.revoked_at is not None or sess.expires_at <= sessions.utcnow():
+                db.rollback()
+                raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token")
+        elif get_settings().env == "prod":  # in prod every token is tied to a revocable session
+            db.rollback()
+            raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token")
         ctx = RequestContext(
             db=db,
             request_id=getattr(request.state, "request_id", "req_unknown"),
@@ -121,6 +130,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
             email=row.UserRow.email,
             display_name=row.UserRow.display_name,
             is_platform=bool(row.UserRow.is_platform),
+            session_id=claims.sid,
         )
         request.state.ctx = ctx
         yield ctx

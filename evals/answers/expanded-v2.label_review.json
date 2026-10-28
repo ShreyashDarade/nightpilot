@@ -1,0 +1,3946 @@
+{
+ "dataset_version": "expanded-v2",
+ "method": "First pass: the author wrote each label and its rationale from the activity and its context BEFORE any scoring run. Second pass: a separate reviewer that saw only the events and assets (no label, no rationale, no engine output) assigned its own priority and verdict; disagreements are recorded here and resolved with a stated reason, never silently overwritten.",
+ "labels": {
+  "wz_ssh_success_after_brute": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Dozens of failures from one internet source then a successful root-adjacent login on an internet-facing server is the textbook brute-force-success pattern: probable account takeover, same-day response."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "SSH success after 60 failures from intel-matched spray IP on web server.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_ssh_fail_only_internet": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "Internet background brute force that never succeeded against a hardened host: real hostile traffic but no foothold, low priority."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "SSH brute force against root with 25 failures and no success, background noise.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_ssh_typo_user": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "ssh_bruteforce",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "Two failed logins for a real user a minute apart is a typo, not an attack."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "Two failed SSH attempts from internal IP is a typo-level event.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_ssh_invalid_users_only": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ssh_bruteforce",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "Guessing non-existent login names (test, oracle, admin) from outside: automated scanning, no valid account involved."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Opportunistic SSH username probing, 4 attempts, no success.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_sudo_root_change": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "privilege",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "sudo to root by the patching service account inside the approved maintenance window with a change ticket."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Scheduled patch sudo with change ticket CHG-2201.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_sudo_unknown_user_shell": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "privilege",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "An interactive root shell opened by a user who has no admin role, minutes after a new SSH key appeared: privilege escalation on a production host."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Non-privileged intern got a root shell and modified authorized_keys on a production DB.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_fim_passwd_modified": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "fim",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "/etc/passwd gained a UID 0 account outside any change record: a classic persistence backdoor."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "/etc/passwd modified with new UID 0 account indicates backdoor user.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_fim_config_ansible": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "fim",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Config file checksum changed by the configuration-management agent during its scheduled run."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Ansible config change under CHG-2210 during maintenance.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_fim_webshell": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "fim",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A new PHP file with eval(base64_decode) dropped in the web root of an internet-facing server followed by outbound C2: active compromise."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Webshell in internet-facing web root followed by outbound connection to TI-confirmed C2.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_rootcheck_rootkit": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "rootkit",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Hidden process and hooked syscall table detected by rootcheck: strong rootkit indicator on a production host."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Rootkit hidden-process detection at level 12 on server, no benign explanation.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_rootcheck_fp_dev": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "rootkit",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "false_positive",
+    "rationale": "Rootcheck 'hidden port' on a developer workstation running a local debugger; port is a known dev tool."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "false_positive",
+    "confidence": 3,
+    "note": "Port-not-listed rootcheck on low-value dev workstation, commonly a false alarm.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_av_malware_cleaned": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "malware",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "AV quarantined a known commodity trojan on a workstation immediately; no execution or lateral activity seen."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Malware quarantined on workstation, contained but user execution needs review.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_av_eicar": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "malware",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "EICAR antivirus test string used by IT to verify the endpoint agent."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "EICAR test file from authorized scan on test host.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_av_ransomware_blocked": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "malware",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Ransomware dropper blocked at execution: no encryption happened, but the host and user need immediate attention."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Ransomware dropper execution prevented on workstation; real malware delivery.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_web_sqli_blocked": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "web",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "SQL injection probes returned 403 from the WAF: hostile but ineffective."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "SQL injection attempt blocked with 403; attack real but unsuccessful.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_web_sqli_success": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "web",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "SQL injection answered 200 with a large response then database errors stop: likely data extraction from a production app."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "SQLi with large 200 response followed by bulk select on prod DB.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_vuln_kev_internet_crown": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "vulnerability",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "Known-exploited vulnerability on an internet-facing crown-jewel server with exploit attempts in the logs."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "KEV exploit attempt from C2-listed IP against critical internet-facing host, no success shown.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_vuln_critical_lab": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "vulnerability",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "A critical CVE on an isolated lab VM with no inbound exposure: a patching ticket, not an incident."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "confidence": 2,
+    "note": "Real critical CVE but on non-internet-facing low-value lab VM; hygiene item.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_sca_benchmark": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "hygiene",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Configuration-assessment benchmark finding on a standard server: hygiene backlog."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "SCA configuration hygiene finding only.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_agent_disconnect_one": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "availability",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "One laptop agent disconnected overnight: the user closed the lid."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "Low-criticality laptop agent disconnect, likely offline.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_agent_disconnect_many_dc": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "availability",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "Several domain-controller agents going silent within minutes could be a network fault or an attacker disabling telemetry; cannot tell from this alone."
+   },
+   "second_pass": {
+    "status": "contested",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Wazuh agents on three domain controllers disconnected in sequence, consistent with defense evasion though an outage is possible.",
+    "resolution": "Three domain-controller agents going silent in sequence: reviewer says high (defence evasion), first pass medium (network fault or maintenance cannot be ruled out). Judgement call."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_new_admin_off_change": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "windows_accounts",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A new local administrator created at 03:10 by a non-admin session with no ticket: persistence."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "New local account immediately added to Administrators on a critical file server with no ticket.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_new_admin_ticket": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "windows_accounts",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Help-desk created a local admin for a vendor engagement under an approved ticket."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Admin group addition covered by change ticket CHG-2230.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_log_cleared": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "The Security event log was cleared on a server by an interactive session: evidence tampering."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Security log cleared by temporary admin on server, no ticket.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_audit_policy_gpo": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Audit policy changed by the domain GPO refresh on a schedule."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Audit policy change by SYSTEM during scheduled maintenance.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_psexec_service": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "lateral",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "PSEXESVC service installed from a workstation admin account onto a file server: remote execution typical of lateral movement."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "PsExec service install on file server by admin account could be admin work or lateral movement; no ticket.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_sched_task_unsigned": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "persistence",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "New scheduled task running an unsigned binary from a user temp folder."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Scheduled task with unsigned binary on workstation, no TI or ticket to decide.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_win_sched_task_backup": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "persistence",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Scheduled task created by the backup agent installer, signed by the vendor."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Signed binary scheduled task under change ticket CHG-2233.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_linux_cron_unknown": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "persistence",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A new root cron job fetching a script by curl: could be an admin's automation or persistence; no owner is recorded."
+   },
+   "second_pass": {
+    "status": "adopted_reviewer",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "New root cron job piping a script from a TI-flagged staging domain to sh.",
+    "resolution": "The blind reviewer was right: the cron job pipes a script from update-cdn.example, which the feed lists at confidence 0.6; the first pass overlooked the intel match."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": true
+  },
+  "wz_ps_encoded_sccm": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "powershell",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Encoded PowerShell launched by the software-deployment agent from its own process tree during a deployment window."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Encoded PowerShell spawned by ccmexec during scheduled maintenance as SYSTEM.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_ps_encoded_office": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "powershell",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Encoded PowerShell spawned by Word with a download cradle: macro-borne initial execution."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Word spawned encoded PowerShell that downloaded a TI-matched stager URL.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_lolbin_certutil_download": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "lolbin",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "certutil -urlcache used to fetch an executable from a flagged domain."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "certutil download of exe from TI-matched payload-staging domain.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_lolbin_certutil_certs": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "lolbin",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "certutil -addstore run by a PKI administrator importing an internal CA certificate."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "certutil root store add on PKI admin host under change ticket CHG-2241.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_canary_file_modified": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "ransomware",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A ransomware canary file was renamed and thousands of files followed within a minute on a file server."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Canary tripped followed by mass rename to .enc on a critical file server indicates ransomware.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_lsass_defender": {
+   "source": "wazuh",
+   "kind": "benign_lookalike",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "false_positive",
+    "rationale": "The endpoint protection engine itself reading LSASS memory for scanning: signed vendor process, no follow-on activity."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "false_positive",
+    "confidence": 4,
+    "note": "Signed Defender MsMpEng.exe accessing LSASS is expected behaviour.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_lsass_unsigned": {
+   "source": "wazuh",
+   "kind": "malicious",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "An unsigned binary from a temp folder opened LSASS with read access on a server: credential dumping."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Unsigned x64.exe accessing LSASS on a high-value app server.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_usb_mount": {
+   "source": "wazuh",
+   "kind": "routine",
+   "family": "removable_media",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "USB mass storage mounted on a workstation: policy hygiene unless data moves."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "USB mount on low-criticality workstation without corroboration.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "wz_partial_no_entities": {
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A high-level rule with no host, user or IP in the event: nothing to investigate or act on."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 1,
+    "note": "Wazuh level-12 rule fired but no entities, assets or details.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "wz_partial_no_severity": {
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A single event with no severity, no technique and no asset context."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Undecoded event with no severity or fields.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "el_proc_inject_lsass": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "process_injection",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Elastic Defend alert for remote-thread injection into a long-lived signed process by an unsigned parent."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Remote thread injection executed successfully with no benign explanation shown.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_cred_mimikatz_cmdline": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Command line contains sekurlsa::logonpasswords on a server."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Mimikatz sekurlsa::logonpasswords executed on server.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_kerberoast": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Burst of TGS requests for service accounts with RC4 from one workstation: kerberoasting, no cracking evidence yet."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Single Kerberoasting-volume alert on low-value workstation with moderate score and no follow-on.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_ransom_behaviour_prevented": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ransomware",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Behavioural ransomware protection terminated the process after 12 files; the victim host needs isolation and the dropper hunted."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Ransomware behaviour prevented on workstation; real malicious execution needing scoping.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_ransom_encrypting_dc": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ransomware",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "Encryption in progress on a domain controller share: business-ending impact."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Ransomware behaviour plus shadow copy deletion on a domain controller.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_office_child_cmd": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "execution",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Word spawning cmd.exe with no network follow-up in the first minutes."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Office spawning a child process is suspicious but moderate risk score and no follow-on activity.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_installer_spawns_cmd": {
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "execution",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "A signed application installer spawning cmd.exe during an approved install; same rule fires for every install of this product."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Signed installer child process under change ticket with low risk score.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_defender_disabled": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Real-time protection turned off by a script immediately before a download."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Defender real-time protection disabled then executable downloaded from TI-flagged domain.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_defender_exclusion_it": {
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "AV exclusion added by the endpoint-management tool for a developer build directory per a ticket."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Defender exclusion by MDM account under CHG-2270 on dev host.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_ml_anomalous_process": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "ml_anomaly",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "ML job flags a rare process on a host but the process name resembles a new in-house tool."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Anomaly-only alert with no indicators.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "el_ml_anomalous_dev": {
+   "source": "elastic",
+   "kind": "routine",
+   "family": "ml_anomaly",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "false_positive",
+    "rationale": "ML anomaly on a developer laptop compiling a new toolchain."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Anomalous process on low-value dev workstation with low risk score.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_dll_sideload_signed": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "execution",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A signed binary loading an unsigned DLL from a user-writable path then beaconing to known C2."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "DLL side-loading followed by beaconing to C2 confirmed by two feeds.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_backup_reads_many_files": {
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "ransomware_lookalike",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The backup agent reading hundreds of thousands of files during its nightly job: trips 'mass file access' but is the expected pattern."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Backup service account high-volume read flagged as scheduled maintenance.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_host_isolated_by_edr": {
+   "source": "elastic",
+   "kind": "routine",
+   "family": "response",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "An analyst isolated the host from the console after triage: audit record of a response action."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Host isolation is an analyst-initiated response action.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_malware_prevented_pua": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "malware",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "Potentially unwanted adware blocked at download; no execution."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "PUA prevented on low-value workstation, minor hygiene issue.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_malware_executed_server": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "malware",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Known loader executed on an application server and made an outbound connection."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Malware not prevented on a critical server then C2 beacon to a high-confidence two-feed TI IP.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_rare_lolbin_sysadmin": {
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "lolbin",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "wmic /node used by the sysadmin from the admin jump host during a ticketed inventory."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "WMI execution under change ticket during scheduled maintenance on an admin jump host.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_wmi_lateral": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "lateral",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "WMI remote process creation from a workstation to three servers within two minutes."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "One admin account using WMI against three critical finance servers in sequence suggests lateral movement.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_partial_risk_only": {
+   "source": "elastic",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "Only a risk score and a rule id; no host, user or process."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 1,
+    "note": "Generic endpoint alert with moderate-high score but no entities or context.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "el_screen_capture_helpdesk": {
+   "source": "elastic",
+   "kind": "benign_lookalike",
+   "family": "collection",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Remote-support tool capturing the screen during a help-desk session."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "Screen capture by helpdesk service account tied to ticket TKT-8841.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "el_credential_manager_dump": {
+   "source": "elastic",
+   "kind": "malicious",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Browser credential store read by an unsigned process followed by an outbound POST to a flagged domain."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Unsigned process read browser credentials then POSTed to high-confidence credential-harvest domain.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_travel_admin_nomfa": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "impossible_travel",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A privileged administrator signed in from two countries ten minutes apart, the second without MFA."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Admin impossible travel without MFA from TI-confirmed C2 IP.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_travel_vpn_user": {
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "impossible_travel",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "A standard user whose corporate VPN exit changed country mid-session: two sign-ins both with MFA from the company VPN provider's ranges."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "false_positive",
+    "confidence": 4,
+    "note": "Impossible travel explained by VPN exit, MFA used, low-priv user.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_travel_exec_trip": {
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "impossible_travel",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "An executive's login from a new country with MFA, matching a calendar-recorded business trip."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "New-country sign-in with MFA, no impossible travel, and a travel ticket.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_mfa_fatigue": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "mfa",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Twenty-one MFA push denials in nine minutes followed by an approval and a sign-in from a residential proxy: MFA fatigue succeeded."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "21 denied MFA pushes followed by an approval and sign-in indicates MFA fatigue compromise.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_mfa_single_deny": {
+   "source": "identity",
+   "kind": "routine",
+   "family": "mfa",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "A single denied push the user explains as an accidental tap; no follow-up."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Single denied MFA push, no failure pattern.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_spray_success": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Forty accounts failed from one address and one then logged in without MFA: a spray hit."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Spray from intel-matched IP followed by success on non-MFA service account.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_spray_all_failed": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "A spray of 35 accounts with zero successes: hostile but contained."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "35 failed logons across many accounts from TI-listed spraying IP, no success observed.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_lockout_forgot": {
+   "source": "identity",
+   "kind": "routine",
+   "family": "lockout",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "One user locked out after Monday morning password changes on three devices."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "Lockout after 5 failures from internal IP, likely mistyped password.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_new_device_admin": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "device",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A new device registered for an admin account from a new network; could be a laptop refresh."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "New MFA device on privileged admin could be persistence or normal; no corroboration.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "id_ca_policy_disabled": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "policy",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "The conditional-access policy requiring MFA for admins was disabled by an admin session from an unusual IP."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 2,
+    "note": "Privileged conditional access policy disable on a critical tenant with no change justification.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_ca_policy_change_ticket": {
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "policy",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The same policy edited by the identity team to add a trusted location, with an approved change."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Conditional access change with ticket and authorized flag.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_legacy_auth": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "protocol",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Legacy IMAP basic-auth sign-in for a user that has MFA enforced: a downgrade path attackers use."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Legacy auth sign-in without MFA; no sign of abuse.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_service_account_interactive": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "service_account",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A service account signed in interactively from a workstation: either a person using a shared credential or an intruder."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Interactive logon by service account from internal host, needs owner confirmation.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "id_leaked_credentials": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "credentials",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "The identity provider flagged the user's credentials as found in a breach dump and a sign-in followed from a new device."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Leaked credentials followed by sign-in from new device without MFA.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_guest_privileged": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "directory",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "An external guest invited and immediately assigned Global Administrator by a compromised owner account."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Guest invited then Global Administrator assigned minutes later with no change record.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_pim_approved": {
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "directory",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Just-in-time privileged role activated through PIM with an approval and ticket."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "PIM activation with MFA and authorized change ticket.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_role_outside_pim": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "directory",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A permanent privileged role granted directly, bypassing PIM, by an account that is not a role admin."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Privileged role assigned directly bypassing PIM on tenant roles with no ticket.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_oauth_consent_risky": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "oauth",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A user granted Mail.ReadWrite and offline_access to an unverified multi-tenant app registered yesterday."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Consent to unverified app with Mail.ReadWrite and offline_access from external IP.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_oauth_consent_known": {
+   "source": "identity",
+   "kind": "benign_lookalike",
+   "family": "oauth",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Consent to the company's verified calendar integration."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Verified app with read-only calendar scope.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_mailbox_forward_external": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "mailbox",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "An inbox rule forwarding all mail to an external address and deleting the originals, created from a new location."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Inbox rule forwarding externally and deleting originals is a classic BEC pattern.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_token_theft_anomaly": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "token",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A refresh token replayed from a datacenter ASN seconds after the legitimate session from a corporate laptop."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Token replay from new ASN with high anomaly score bypasses MFA.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_signin_risky_remediated": {
+   "source": "identity",
+   "kind": "routine",
+   "family": "risk",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "A risky sign-in the user self-remediated with a password reset and MFA, closed by the IdP."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "Risky sign-in already remediated, MFA enabled, low anomaly score.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_admin_hours_normal": {
+   "source": "identity",
+   "kind": "routine",
+   "family": "baseline",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "An administrator signing in during their usual working hours from the office, with MFA."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Admin sign-in with MFA from an internal IP.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_brute_single_user_many_ips": {
+   "source": "identity",
+   "kind": "malicious",
+   "family": "password_spray",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Slow-and-low attempts against one account from 30 addresses in a botnet pattern; none succeeded."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "medium",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Distributed password guessing on one account, no success seen.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "id_partial_user_only": {
+   "source": "identity",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A sign-in event with only a username and a 'failure' flag: no IP, no device, no result code."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Single failed sign-in with no context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "ch_phish_to_cloud_exfil": {
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_phish_cloud",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "Phishing credential capture, a cloud console login from the attacker's address, access-key creation, then bulk S3 reads: complete takeover with data theft."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Phish credential POST, no-MFA login from TI-matched C2 IP, access key creation and bulk S3 read.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_k8s_to_cloud": {
+   "source": "k8s_audit",
+   "kind": "chain",
+   "family": "chain_k8s_cloud",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A shell in a production pod, a secrets sweep, then use of the harvested cloud credentials from outside: container breakout to cloud."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Container shell, cluster-wide secret listing, then AssumeRole from known C2 IP with harvested credentials.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_spray_mailbox_forward": {
+   "source": "identity",
+   "kind": "chain",
+   "family": "chain_identity_mail",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A spray hit, then an inbox rule forwarding mail externally: business-email-compromise setup, contained to one mailbox so far."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Success after 40 spray failures without MFA followed by external mail forward rule.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_endpoint_ransom_full": {
+   "source": "elastic",
+   "kind": "chain",
+   "family": "chain_ransom",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "Macro execution, credential dumping, lateral movement to the file server and encryption with shadow-copy deletion: ransomware campaign in progress."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Full chain from Office exec to LSASS dump, lateral service creation, shadow copy deletion and mass encryption.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_web_to_db": {
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_web_db",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A web shell, a database credential file read, then a bulk dump to an external IP: breach of the production database."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Webshell drop, DB cred read, bulk export, and 2.5GB exfil to TI-matched C2.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_insider_exfil": {
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_insider",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A departing employee's account bulk-downloads shares, then uploads to personal storage: policy-violating exfiltration, scoped to one user."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Departing user bulk-read shares then uploaded 900MB to file-share.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_cloud_privesc": {
+   "source": "cloud",
+   "kind": "chain",
+   "family": "chain_iam",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A developer key lists IAM, creates a new role with admin, and assumes it: privilege escalation in the cloud account."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Enumeration, admin role creation with AdministratorAccess and immediate assumption by a developer: privilege escalation.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_benign_deploy_burst": {
+   "source": "k8s_audit",
+   "kind": "chain",
+   "family": "chain_benign",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "A pipeline deploy touches RBAC, secrets and pods in sequence, exactly the shape of an attack but authorised end to end."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Deployer service account changes in staging covered by change ticket CHG-2420.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_vuln_scan_then_login": {
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_benign",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The authorised scanner probes a server and then logs in with the scan credential: looks like recon plus access but is the scheduled credentialed scan."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Known authorized internal scanner and its scan account.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_supply_chain_ci": {
+   "source": "proxy",
+   "kind": "chain",
+   "family": "chain_supply",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A CI runner downloads a build step from a newly seen domain, then pushes a modified artifact and contacts C2: poisoned pipeline."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "CI artifact signature mismatch plus beacon to known C2 indicates build pipeline supply-chain compromise.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_lateral_dc": {
+   "source": "elastic",
+   "kind": "chain",
+   "family": "chain_lateral",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "Kerberoasting, a service-account logon to a domain controller, then a DCSync: domain compromise."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Kerberoasting to svc-sql DC logon to DCSync is a clear credential-theft progression on a DC.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "ch_two_unrelated_lows": {
+   "source": "wazuh",
+   "kind": "chain",
+   "family": "chain_benign",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "false_positive",
+    "rationale": "A failed login and a USB mount on the same laptop a day apart: not related, nothing to chain."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Single failed logon and a USB mount hours apart; no link or malicious indicator.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "np_noevents_like": {
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "An alert with a title but zero retrievable detail beyond one empty event."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 5,
+    "note": "Alert has no data at all.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "np_contradictory_severity": {
+   "source": "elastic",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "Native severity critical but rule risk score 5 and no entities: the source contradicts itself and offers nothing to verify."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Critical native severity but risk score 5 and no entities or context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "np_duplicate_flood": {
+   "source": "wazuh",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "The same 'file changed' rule firing 30 times in a minute on a log directory: a noisy rule on a rotating log."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "false_positive",
+    "confidence": 4,
+    "note": "Checksum change on an application log file is expected noise; rule fired 30 times.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "np_unknown_source_field_set": {
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A proxy event whose parsed fields are mostly vendor-specific extras the pipeline did not map."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Opaque proxy event with no destination or context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "np_late_arriving_pair": {
+   "source": "identity",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A successful sign-in whose preceding failure burst arrived later and is not in the data: cannot tell spray from normal."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Successful sign-in from IP on spray feed but no failure history or other indicators.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "np_expired_intel_ip": {
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "Traffic to an address whose only intel record expired a year ago."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "false_positive",
+    "confidence": 3,
+    "note": "Only TI match is expired, no other evidence.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "k8s_exec_prod_unknown_sa": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "pod_exec",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "kubectl exec into a payments pod by a service account that has never exec'd, from an unusual source."
+   },
+   "second_pass": {
+    "status": "input_clarified",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "CI service account exec into prod payments pod is unusual but no ticket or follow-on activity shown.",
+    "resolution": "The first-pass rationale relied on the service account never having exec'd before, which the input did not say. Added first_time_for_principal=true; label unchanged; NOT re-reviewed blind."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_exec_sre_change": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "pod_exec",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "An SRE on call exec'd into a pod during an incident, with a linked ticket, from the corporate VPN range."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Ticketed on-call pods/exec (INC-5521) flagged authorized.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_privileged_pod": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "workload",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A privileged hostPID pod with a hostPath mount of / created in a prod namespace by a user without that role."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Privileged hostPID hostPath=/ pod in prod by developer is a container-escape setup.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_privileged_pod_cni": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "workload",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The CNI plugin DaemonSet is privileged by design and was updated by the platform pipeline."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Privileged daemonset update by platform deployer with authorized change ticket.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_cluster_admin_binding": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "rbac",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A ClusterRoleBinding to cluster-admin was created for a user account outside any change record: full cluster takeover primitive."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Cluster-admin binding in prod by a developer with no change ticket.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_cluster_admin_binding_authorized": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "rbac",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The same binding created by the cluster-bootstrap automation under an approved change."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Cluster-admin binding by bootstrap account with change ticket CHG-2310.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_secrets_list_all": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "secrets",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A service account listed secrets in every namespace within a minute: credential harvesting after pod compromise."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Default service account sweeping secrets across prod, payments, kube-system and monitoring in minutes.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_secret_get_own_ns": {
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "secrets",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "An application reading its own namespace's secret at startup, as it does on every pod start."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Service account reading secrets in its own namespace is normal.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_anonymous_access": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "access",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "system:anonymous allowed to list pods in a prod namespace: the API server is exposed with anonymous auth."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Anonymous user successfully listed pods (200) in prod cluster, exposed API access.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_anonymous_health": {
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "access",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "Anonymous health-check probes to /healthz from the load balancer."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Anonymous healthz probe from internal IP is normal.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_audit_gap": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "tamper",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "An audit-log gap of 40 minutes on the API server during which privileged actions are missing: evidence suppression."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "40-minute audit log gap on prod cluster is possible tampering but no other corroboration.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_audit_gap_upgrade": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "tamper",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "A short audit gap during a planned control-plane upgrade."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Short audit gap on staging under CHG-2320.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_ns_delete_prod": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "destruction",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A production namespace deleted by a developer account."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Prod namespace deleted by developer with no ticket.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_untrusted_registry": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "workload",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A deployment pulling an image from a public registry the org does not mirror; could be a developer trial or supply-chain staging."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Dev-namespace deployment from public registry on dev cluster, policy-level concern.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "k8s_ci_deploy": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "workload",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The CI deploy account rolling out a new image tag to staging, as it does a dozen times a day."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Authorized deployer image patch in staging from CI with allowlisted egress.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_nodeport_exposed": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "exposure",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "A NodePort service exposing an internal admin UI created outside the pipeline."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "NodePort exposing admin UI in prod, no ticket but intent unclear.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_kubelet_exec_node": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "pod_exec",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Direct kubelet API call from a pod network address to run commands in another pod, bypassing the API server's audit."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Anonymous successful pod exec via kubelet on a critical node.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_sa_token_request": {
+   "source": "k8s_audit",
+   "kind": "routine",
+   "family": "access",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "A TokenRequest for a workload identity by the controller during normal pod startup."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Routine token-controller service account token creation from internal IP.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_partial_no_user": {
+   "source": "k8s_audit",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "An audit event with the verb and resource but no user or source address: nothing to attribute."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Pod delete with no actor or context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "k8s_sandbox_egress_unlisted": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "egress",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A sandbox/eval workload opened an outbound connection to an unlisted host: a contained workload must have no egress."
+   },
+   "second_pass": {
+    "status": "contested",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "medium",
+    "verdict": "true_positive",
+    "confidence": 2,
+    "note": "Non-allowlisted outbound from a sandbox workload but low-value asset and no TI match.",
+    "resolution": "First pass is critical because a contained sandbox workload must have no egress (a product policy encoded as a forced rule); the reviewer, who could not see that policy, said medium. Policy-dependent label."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_sandbox_egress_allowlisted": {
+   "source": "k8s_audit",
+   "kind": "benign_lookalike",
+   "family": "egress",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "A sandbox workload reaching the package mirror, which is on the egress allowlist."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Allowlisted outbound from sandbox to an internal IP, low severity.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_decoy_secret_read": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "decoy",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A planted decoy secret was read: nothing legitimate touches it, so any read is an intruder."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Decoy secret in prod cluster read by a service account.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "k8s_falco_shell_in_container": {
+   "source": "k8s_audit",
+   "kind": "malicious",
+   "family": "runtime",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Falco: an interactive shell spawned in a production container whose image has no shell, with an outbound connection."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Container shell followed by outbound connection to a high-confidence C2 IP.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_root_login_no_mfa": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "root_account",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "The AWS root account signed in without MFA from an address never seen before: highest-privilege account takeover."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Root console login without MFA with impossible travel on a criticality-100 identity.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_root_login_breakglass": {
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "root_account",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "Break-glass root login during the quarterly access drill, with MFA, from the security team's range, announced in the change calendar."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Root console login with MFA under authorized change CHG-2330.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_access_key_created_admin": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A long-lived access key created for an admin IAM user by an unfamiliar session at night: persistence."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 2,
+    "note": "Access key created for a privileged admin with no change ticket; possible persistence.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_cloudtrail_stopped": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "StopLogging on the organization trail by an interactive admin session: attackers blinding the audit trail."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "StopLogging on org trail with audit_log_tampered and no change authorization.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_cloudtrail_rotated_tf": {
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "Trail reconfigured by Terraform in the approved pipeline."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "UpdateTrail by Terraform CI under CHG-2340.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_s3_public_acl": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "storage",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A bucket named for customer exports was made public-read by a developer."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Prod customer-exports bucket made public-read by user also tied to GPU spin-up.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_s3_public_static_site": {
+   "source": "cloud",
+   "kind": "routine",
+   "family": "storage",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "A marketing static-site bucket intended to be public."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Public policy on low-criticality marketing assets under CHG-2350.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_sg_open_ssh": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "network",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Security group opened SSH to 0.0.0.0/0 on a prod instance."
+   },
+   "second_pass": {
+    "status": "contested",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "SSH opened to the world on prod web SG by a developer with no change ticket.",
+    "resolution": "SSH opened to the world on a prod security group with no ticket: reviewer high, first pass medium (an exposure, not activity). Judgement call."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_admin_policy_attached": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "AdministratorAccess attached to a role by a user who normally only deploys code."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Developer attached AdministratorAccess to a role with no ticket, privilege escalation.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_guardduty_disabled": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "defense_evasion",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "GuardDuty detector deleted outside change control."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "GuardDuty detector deleted with no ticket in critical account.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_cross_account_assume": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "iam",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "AssumeRole from an unknown external account into a read-only role; the account could be a new vendor."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Cross-account AssumeRole from external account without MFA into read-only role; could be an audit partner.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "cl_terraform_apply": {
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "iam",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The infrastructure pipeline creating roles and policies on its normal schedule."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Terraform CI role creation under CHG-2360.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_s3_getobject_bulk_newip": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Hundreds of GetObject calls on the customer data bucket from a new external IP using an access key created two days ago."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Anomalous bulk GetObject of prod customer data by ops-admin from same IP that stopped trail logging elsewhere.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_s3_getobject_backup_job": {
+   "source": "cloud",
+   "kind": "benign_lookalike",
+   "family": "exfiltration",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The nightly backup role reading the bucket from the backup VPC endpoint."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Backup role bulk read flagged as scheduled maintenance from internal IP.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_console_login_new_geo": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "access",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A console login with MFA from a new country; the user may be travelling."
+   },
+   "second_pass": {
+    "status": "adopted_reviewer",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "MFA console login with no impossible travel and moderate anomaly score.",
+    "resolution": "Partially adopted: an MFA-protected console login with no impossible travel and a moderate anomaly score is low, not medium; verdict stays insufficient_evidence (new country alone does not show travel)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": true
+  },
+  "cl_ec2_keypair_import": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "persistence",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "A new key pair imported and an instance launched in an unused region."
+   },
+   "second_pass": {
+    "status": "contested",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Key import and instance launch in unusual region by developer account suggests resource abuse.",
+    "resolution": "Key pair import plus an instance launch in an unused region: reviewer high (resource abuse), first pass medium (could be a developer test). Judgement call."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_cryptomining_instances": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "resource_abuse",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Twenty GPU instances launched across regions by a compromised developer key."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "20 p4d GPU instances across several regions by a dev user indicates cryptomining abuse.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_secrets_manager_list": {
+   "source": "cloud",
+   "kind": "routine",
+   "family": "credential_access",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "benign_true_positive",
+    "rationale": "ListSecrets by the application role at deploy time."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 3,
+    "note": "ListSecrets by deploy role from internal IP is routine.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "cl_partial_no_principal": {
+   "source": "cloud",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A CloudTrail event with the event name only; principal and source IP are missing."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "DeleteBucket with no actor, asset or context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "cl_decoy_credential_used": {
+   "source": "cloud",
+   "kind": "malicious",
+   "family": "decoy",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A honey access key was used from the internet: nothing legitimate holds it."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Decoy access key used from external IP.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_beacon_known_c2": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Sixty-second periodic requests to an address with strong C2 intel from a workstation."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "60s beaconing POSTs to IP confirmed C2 by two feeds.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_dga_domains": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "Hundreds of NXDOMAIN lookups for random 12-character .top domains from one host in ten minutes."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "medium",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "240 NXDOMAIN lookups to random names look like DGA activity on a workstation.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_large_upload_unknown": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "1.8 GB uploaded to an unapproved personal storage site at 02:00 by a finance workstation."
+   },
+   "second_pass": {
+    "status": "input_clarified",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "1.8GB upload to file-share by finance user, no ticket or corroboration.",
+    "resolution": "The first-pass rationale called the destination unapproved, which the input did not say. Added egress_allowlisted=false and new_destination_for_user=true; label unchanged; NOT re-reviewed blind."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_large_upload_approved": {
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "exfiltration",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "A large upload to the sanctioned company storage tenant by the video team."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 4,
+    "note": "Large upload to allowlisted sanctioned SharePoint by a media user.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_blocked_malware_category": {
+   "source": "proxy",
+   "kind": "routine",
+   "family": "web_filter",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "The proxy blocked a request in the malware category: prevented at the edge."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Malware-category request blocked (403); no execution.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_software_update_cdn": {
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "web_filter",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "false_positive",
+    "rationale": "Operating-system update downloads from a vendor CDN, flagged as 'newly seen domain'."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 3,
+    "note": "Newly seen domain on low-criticality workstation, no TI or malicious behaviour.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "false_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_tor_exit": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "evasion",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "true_positive",
+    "rationale": "A workstation connecting to a known Tor exit node over 443."
+   },
+   "second_pass": {
+    "status": "minor_verdict_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Tor exit connection on a low-criticality workstation; intent unclear.",
+    "resolution": "Same priority; the verdict differs (most are false_positive vs benign_true_positive, which are close in meaning). First pass kept."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_phish_click_creds": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "phishing",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "A POST to a credential-harvesting lookalike domain with a high-confidence feed match, minutes after the email arrived."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "Credential form POST succeeded to a TI-flagged lookalike domain, so credentials were likely submitted.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_phish_click_blocked": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "phishing",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "The same lookalike domain was blocked at the proxy; the user clicked but nothing loaded."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "Phishing-category lookalike request was blocked (403); attempt was real but contained.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_base64_param": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "evasion",
+   "first_pass": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence",
+    "rationale": "A long base64 blob in a query string to a rarely seen domain; could be telemetry from a client SDK or staging."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Long base64 parameter to unknown domain, only a weak signal.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "medium",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "px_dns_tunnel_txt": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "c2",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "High-rate TXT queries with long subdomains to one zone: DNS tunnelling."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 4,
+    "note": "3200 DNS TXT queries to tunnel domain from prod server suggests DNS tunneling.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_sandbox_egress": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "egress",
+   "first_pass": {
+    "priority": "critical",
+    "verdict": "true_positive",
+    "rationale": "A CI/eval runner made an outbound proxy request to the internet outside the allowlist."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "high",
+    "verdict": "true_positive",
+    "confidence": 2,
+    "note": "POST to a paste site from a CI runner outside the egress allowlist suggests secret exfiltration.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "critical",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_ci_package_mirror": {
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "egress",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "CI runner pulling packages from the approved mirror."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-2",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "CI runner request to allowlisted internal mirror.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_vuln_scanner_sweep": {
+   "source": "proxy",
+   "kind": "benign_lookalike",
+   "family": "scanning",
+   "first_pass": {
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "rationale": "The authorised internal scanner crawling internal web apps on its monthly schedule."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "informational",
+    "verdict": "benign_true_positive",
+    "confidence": 5,
+    "note": "Known authorized internal scanner.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "informational",
+    "verdict": "benign_true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_external_scanner_noise": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "scanning",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "true_positive",
+    "rationale": "Internet-wide scanner probing the public site: constant background noise."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "true_positive",
+    "confidence": 3,
+    "note": "External sweep returning 404s is background scanning against no known asset.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  },
+  "px_partial_domain_only": {
+   "source": "proxy",
+   "kind": "noisy_partial",
+   "family": "noisy_partial",
+   "first_pass": {
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "rationale": "A proxy hit with a domain and no host or user."
+   },
+   "second_pass": {
+    "status": "agree",
+    "reviewer": "blind-model-reviewer-1",
+    "priority": "low",
+    "verdict": "insufficient_evidence",
+    "confidence": 2,
+    "note": "Rare domain with no host, user or intel context.",
+    "resolution": "Both passes gave the same priority and verdict."
+   },
+   "final": {
+    "priority": "low",
+    "verdict": "insufficient_evidence"
+   },
+   "changed_after_review": false
+  },
+  "px_cloud_storage_unknown_after_phish": {
+   "source": "proxy",
+   "kind": "malicious",
+   "family": "exfiltration",
+   "first_pass": {
+    "priority": "high",
+    "verdict": "true_positive",
+    "rationale": "Credentials entered on a lookalike domain, then a mailbox export uploaded to an unknown host an hour later."
+   },
+   "second_pass": {
+    "status": "minor_priority_difference",
+    "reviewer": "blind-model-reviewer-3",
+    "priority": "critical",
+    "verdict": "true_positive",
+    "confidence": 5,
+    "note": "Credentials posted to intel-listed lookalike then 600MB upload.",
+    "resolution": "Priorities differ without crossing the High boundary; first pass kept (affects per-class metrics only)."
+   },
+   "final": {
+    "priority": "high",
+    "verdict": "true_positive"
+   },
+   "changed_after_review": false
+  }
+ },
+ "reviewers": "independent MODEL reviewers (not human analysts), blind to labels, rationales and engine output; ids were opaque",
+ "agreement": {
+  "scenarios": 163,
+  "priority_exact": 111,
+  "priority_within_one_step": 161,
+  "high_vs_not_agreement": 156,
+  "verdict_exact": 137,
+  "verdict_agreement_with_benign_classes_merged": 145,
+  "cohen_kappa_priority": 0.598,
+  "cohen_kappa_verdict": 0.75,
+  "by_status": {
+   "minor_priority_difference": 44,
+   "agree": 93,
+   "minor_verdict_difference": 18,
+   "contested": 4,
+   "adopted_reviewer": 2,
+   "input_clarified": 2
+  },
+  "labels_changed_after_review": [
+   "wz_linux_cron_unknown",
+   "cl_console_login_new_geo"
+  ],
+  "inputs_clarified_after_review_not_rereviewed": [
+   "k8s_exec_prod_unknown_sa",
+   "px_large_upload_unknown"
+  ],
+  "caveat": "Agreement with a model reviewer is a consistency check, not ground truth. Real credibility needs human analysts labelling a sample blind."
+ }
+}

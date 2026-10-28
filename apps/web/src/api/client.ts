@@ -27,6 +27,8 @@ interface RequestOpts {
   reauthToken?: string;
   /** Extra headers, e.g. If-Match for optimistic concurrency. */
   headers?: Record<string, string>;
+  /** internal: set on the single retry after a token refresh */
+  _retried?: boolean;
 }
 
 /**
@@ -87,6 +89,8 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
     res = await fetch(buildUrl(path, opts.query), {
       method,
       headers,
+      // auth routes set/rotate the httpOnly refresh cookie
+      credentials: path.startsWith('/v1/auth/') ? 'include' : 'same-origin',
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,
     });
@@ -100,10 +104,56 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   }
   if (!res.ok) {
     const err = await toApiError(res);
-    if (err.status === 401 && path !== '/v1/auth/login' && !isReauthRequired(err)) unauthorizedHandler?.();
+    if (err.requestId) lastRequestId = err.requestId;
+    if (err.status === 401 && !NO_REFRESH.test(path) && !isReauthRequired(err)) {
+      // Access tokens are short-lived (15 min): rotate once via the httpOnly refresh cookie, then retry.
+      if (!opts._retried && (await refreshSession())) return request<T>(method, path, { ...opts, _retried: true });
+      unauthorizedHandler?.();
+    }
     throw err;
   }
-  return (await res.json()) as Envelope<T>;
+  const env = (await res.json()) as Envelope<T>;
+  lastRequestId = (env as { meta?: { request_id?: string } }).meta?.request_id ?? res.headers.get('X-Request-ID') ?? lastRequestId;
+  return env;
+}
+
+let lastRequestId: string | undefined;
+/** The request id of the most recent API response (for error reports). */
+export const getLastRequestId = () => lastRequestId;
+
+/** Auth routes never trigger a refresh (a failing login/refresh/logout must not loop). */
+const NO_REFRESH = /^\/v1\/auth\/(login|refresh|logout|oidc\/)/;
+let refreshing: Promise<boolean> | null = null;
+/**
+ * POST /v1/auth/refresh with the httpOnly refresh cookie (the client never sees the refresh token). Single-flight:
+ * concurrent 401s share one rotation. Resolves true when a new access token was stored.
+ */
+export function refreshSession(): Promise<boolean> {
+  if (!auth.getToken()) return Promise.resolve(false);
+  refreshing ??= (async () => {
+    try {
+      const r = await fetch(buildUrl('/v1/auth/refresh'), { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+      if (!r.ok) return false;
+      const body = (await r.json()) as { data?: { token?: string } };
+      if (!body.data?.token) return false;
+      auth.setToken(body.data.token);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setTimeout(() => (refreshing = null), 0);
+    }
+  })();
+  return refreshing;
+}
+
+/** POST /v1/auth/logout revokes the session (and its refresh cookie); local state is cleared regardless. */
+export async function logoutSession(): Promise<void> {
+  try {
+    await fetch(buildUrl('/v1/auth/logout'), { method: 'POST', credentials: 'include', headers: authHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }), body: '{}' });
+  } catch {
+    /* offline: still sign out locally */
+  }
 }
 
 /**

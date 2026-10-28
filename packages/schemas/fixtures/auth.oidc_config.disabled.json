@@ -1,0 +1,16 @@
+{
+  "data": {
+    "enabled": false,
+    "issuer": null,
+    "client_id": null,
+    "scopes": null,
+    "redirect_uri": null,
+    "local_login_enabled": true,
+    "authorization_endpoint": null,
+    "end_session_endpoint": null
+  },
+  "meta": {
+    "request_id": "req_01M61PG73XR2FRR0DNP23QCDDQ",
+    "next_cursor": null
+  }
+}

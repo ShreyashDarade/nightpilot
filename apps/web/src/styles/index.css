@@ -44,6 +44,7 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
+  /* status/accent text colours hold >= 4.5:1 on their own 15% tints over the light canvas (axe-checked) */
   --void: 232 237 247;
   --base: 243 246 251;
   --panel: 255 255 255;
@@ -53,19 +54,19 @@
   --muted: 63 77 100;
   --subtle: 84 98 122;
   --cyan: 8 145 178;
-  --cyan-text: 14 116 144;
+  --cyan-text: 11 94 117;
   --cyan-ink: 255 255 255;
   --violet: 124 58 237;
-  --violet-text: 98 36 205;
+  --violet-text: 88 28 190;
   --violet-ink: 255 255 255;
-  --sev-critical: 200 30 50;
-  --sev-high: 180 70 8;
-  --sev-medium: 146 88 5;
-  --sev-low: 3 100 155;
+  --sev-critical: 172 20 40;
+  --sev-high: 150 52 6;
+  --sev-medium: 118 70 4;
+  --sev-low: 2 84 132;
   --sev-info: 71 85 105;
-  --ok: 4 120 87;
-  --warn: 146 88 5;
-  --danger: 200 30 50;
+  --ok: 3 100 72;
+  --warn: 118 70 4;
+  --danger: 172 20 40;
   --glass-hi: 0.9;
   --glass-shadow: 0.12;
   --line-alpha: 0.16;

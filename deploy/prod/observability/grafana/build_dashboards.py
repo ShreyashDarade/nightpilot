@@ -158,7 +158,7 @@ def data() -> Board:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for board in (api_red(), pipeline(), models(), data()):
-        (OUT / f"{board.uid}.json").write_text(json.dumps(board.json(), indent=1) + "\n", encoding="utf-8")
+        (OUT / f"{board.uid}.json").write_text(json.dumps(board.json(), indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {board.uid}.json ({len(board.panels)} panels)")
 
 

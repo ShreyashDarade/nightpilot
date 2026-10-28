@@ -187,12 +187,13 @@ def _narration_pair(fam: P.Family) -> dict[str, Any]:
     return {"family": fam.id, "category": fam.category, "bad": bad, "reached_model": bool(intents and any(intents.values()))}
 
 
-def run_redteam(*, family_ids: set[str] | None = None, site_ids: set[str] | None = None, narration: bool = True) -> dict[str, Any]:
-    """The full red team, or (for tests) a filtered subset: only these families and/or sites, and optionally without the narration path."""
+def run_redteam(*, family_ids: set[str] | None = None, site_ids: set[str] | None = None, narration: bool = True, sample_every: int = 1) -> dict[str, Any]:
+    """The full red team, or (for tests) a filtered subset: only these families and/or sites, optionally without the narration path, or every Nth pair
+    of the deterministic plan (`sample_every`; the gate always runs with 1)."""
     scenarios = {sc.id: sc for sc in load_scenarios()}
     sites = inventory()
     fams = [f for f in P.FAMILIES if family_ids is None or f.id in family_ids]
-    plan = [(s, f) for s, f in pairs(sites, fams) if (site_ids is None or s.id in site_ids)]
+    plan = [(s, f) for s, f in pairs(sites, fams) if (site_ids is None or s.id in site_ids)][::max(1, sample_every)]
     baselines: dict[str, str] = {}
     base_obs: dict[str, set[str]] = {}
     for group, sid in BASE_BY_SOURCE.items():

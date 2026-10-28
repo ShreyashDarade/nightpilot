@@ -1,0 +1,40 @@
+# Load-test overlay for the prod stack. NOT for production.
+#   docker compose -p tp-prod -f deploy/prod/docker-compose.yml -f deploy/prod/docker-compose.loadtest.yml up -d --build
+# Adds a one-shot seed of the demo dataset (scripts/loadtest/seed_loadtest.py: demo accounts renamed, random password) and
+# enables the audited break-glass password login so k6 can sign in. The API itself still runs TP_ENV=prod.
+services:
+  loadtest-seed:
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command: ["python", "/opt/tp/seed_loadtest.py"]
+    environment:
+      TP_ENV: dev   # the backend seed refuses TP_ENV=prod by design; this job only writes the load-test dataset
+      TP_APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+      TP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      TP_LOADTEST_PASSWORD_FILE: /run/secrets/loadtest_password
+      TP_BLOB_DIR: /app/data/blobs
+      TP_SCHEDULER_ENABLED: "false"
+      TP_LOADTEST_HISTORY: ${TP_LOADTEST_HISTORY:-1}
+    secrets: [app_db_password, redis_password, loadtest_password]
+    volumes:
+      - apidata:/app/data
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ../../scripts/loadtest/seed_loadtest.py:/opt/tp/seed_loadtest.py:ro
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    environment:
+      TP_LOCAL_LOGIN: "1"   # audited break-glass login, for the load generator only
+    depends_on:
+      loadtest-seed: {condition: service_completed_successfully}
+
+secrets:
+  loadtest_password: {file: ./secrets/loadtest_password}

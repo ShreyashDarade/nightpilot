@@ -1,0 +1,42 @@
+#!/bin/sh
+# Run the k6 load test (grafana/k6 container) against the running prod stack over TLS, then summarise it.
+#
+#   1. stack with the load-test overlay (seeded data, audited break-glass login for the generator):
+#        docker compose -p tp-prod -f deploy/prod/docker-compose.yml -f deploy/prod/docker-compose.loadtest.yml up -d --build
+#   2. sh scripts/loadtest/run.sh step                 # ingest staircase: what this machine sustains
+#      EPS=500 sh scripts/loadtest/run.sh steady       # mixed load at EPS, 2x burst, recovery
+#
+# k6 joins the stack's `edge` network, where the public hostname resolves to Caddy, and verifies the certificate against
+# Caddy's local CA root (exported from the caddy volume). Results: deploy/prod/out/<mode>.{csv,txt,md,json}
+# Env: DOCKER, TP_COMPOSE_PROJECT (tp-prod), K6_IMAGE, EPS, BATCH, STEADY_S, BURST_S, RECOVER_S, READ_RPS, KICKOFF_RPS,
+#      HUNT_RPS, REPORT_PER_MIN, STEPS, STEP_S, TP_DOMAIN, TP_PUBLIC_URL
+set -eu
+MODE=${1:-steady}
+D=${DOCKER:-docker}
+P=${TP_COMPOSE_PROJECT:-tp-prod}
+K6_IMAGE=${K6_IMAGE:-grafana/k6:1.1.0}
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+OUT="$ROOT/deploy/prod/out"; mkdir -p "$OUT" "$ROOT/deploy/prod/certs"
+export MSYS_NO_PATHCONV=1
+w() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
+DOMAIN=${TP_DOMAIN:-triagepilot.localhost}
+BASE=${TP_PUBLIC_URL:-https://$DOMAIN:8443}
+
+$D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$ROOT/deploy/prod/certs/caddy-root.crt"
+EPS=${EPS:-500}; BATCH=${BATCH:-25}; STEADY_S=${STEADY_S:-300}; BURST_S=${BURST_S:-60}; RECOVER_S=${RECOVER_S:-180}
+STEPS=${STEPS:-100,200,300,400,500,600}; STEP_S=${STEP_S:-60}
+echo "k6 $MODE against $BASE (eps=$EPS batch=$BATCH steps=$STEPS)"
+set +e
+$D run --rm --network "${P}_edge" --user 0 \
+  -v "$(w "$ROOT/scripts/loadtest"):/scripts:ro" -v "$(w "$ROOT/deploy/prod/certs/caddy-root.crt"):/ca/root.crt:ro" \
+  -v "$(w "$ROOT/deploy/prod/secrets/loadtest_password"):/secrets/loadtest_password:ro" -v "$(w "$OUT"):/out" \
+  -e SSL_CERT_FILE=/ca/root.crt -e BASE_URL="$BASE" -e MODE="$MODE" -e EPS="$EPS" -e BATCH="$BATCH" -e STEADY_S="$STEADY_S" \
+  -e BURST_S="$BURST_S" -e RECOVER_S="$RECOVER_S" -e READ_RPS="${READ_RPS:-40}" -e KICKOFF_RPS="${KICKOFF_RPS:-1}" \
+  -e HUNT_RPS="${HUNT_RPS:-0.5}" -e REPORT_PER_MIN="${REPORT_PER_MIN:-2}" -e STEPS="$STEPS" -e STEP_S="$STEP_S" \
+  "$K6_IMAGE" run --quiet --out "csv=/out/$MODE.csv" --summary-export "/out/$MODE.summary.json" /scripts/triagepilot.js > "$OUT/$MODE.txt" 2>&1
+rc=$?
+set -e
+tail -60 "$OUT/$MODE.txt"
+python "$ROOT/scripts/loadtest/analyze.py" "$OUT/$MODE.csv" --mode "$MODE" --steady "$STEADY_S" --burst "$BURST_S" --recover "$RECOVER_S" \
+  --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$OUT/$MODE.analysis.json" | tee "$OUT/$MODE.md"
+echo "k6 exit code: $rc (non-zero = a k6 threshold was crossed; see the tables above)"

@@ -115,10 +115,36 @@ export function useChannelMutations() {
 /* ------------------------------------------------------------------ audit sink, retention, export, metering */
 export const useAuditSink = (enabled = true) => useQuery({ queryKey: qk4.sink, queryFn: () => unwrap(http.get<AuditSink>('/v1/admin/audit-sink')), enabled, retry, refetchInterval: 20_000 });
 export const useRetention = (enabled = true) => useQuery({ queryKey: qk4.retention, queryFn: () => unwrap(http.get<RetentionSettings>('/v1/admin/retention')), enabled, retry });
+/** Exports started in this browser session: the contract only guarantees GET /v1/admin/exports/{id}, not a list. */
+const EXPORTS_KEY = 'tp_export_ids';
+const sessionExportIds = (): string[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(EXPORTS_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+const rememberExport = (id: string) => {
+  try {
+    sessionStorage.setItem(EXPORTS_KEY, JSON.stringify([id, ...sessionExportIds().filter((x) => x !== id)].slice(0, 20)));
+  } catch {
+    /* storage unavailable */
+  }
+};
+async function listExports(): Promise<DataExport[]> {
+  try {
+    return await unwrap(http.get<DataExport[]>('/v1/admin/exports'));
+  } catch (e) {
+    if (!isUnavailable(e)) throw e;
+    // No list route: poll the exports this session started, one by one.
+    const all = await Promise.all(sessionExportIds().map((id) => unwrap(http.get<DataExport>(`/v1/admin/exports/${id}`)).catch(() => null)));
+    return all.filter((x): x is DataExport => !!x);
+  }
+}
 export const useExports = (enabled = true) =>
   useQuery({
     queryKey: qk4.exports,
-    queryFn: () => unwrap(http.get<DataExport[]>('/v1/admin/exports')),
+    queryFn: listExports,
     enabled,
     retry,
     refetchInterval: (q) => ((q.state.data as DataExport[] | undefined)?.some((x) => x.status === 'queued' || x.status === 'running') ? 1_000 : false),
@@ -140,7 +166,10 @@ export function useOpsMutations() {
     }),
     startExport: useMutation({
       mutationFn: (key?: string) => unwrap(http.post<DataExport>('/v1/admin/exports', {}, { idempotencyKey: key })),
-      onSuccess: () => void qc.invalidateQueries({ queryKey: qk4.exports }),
+      onSuccess: (x) => {
+        rememberExport(x.id);
+        void qc.invalidateQueries({ queryKey: qk4.exports });
+      },
     }),
   };
 }

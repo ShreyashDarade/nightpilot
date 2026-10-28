@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOD_REASON, approvalBlock, can, scheduleAccess } from './permissions';
+import { SOD_REASON, approvalBlock, can, denyReason, promotionBlock, scheduleAccess, userChangeBlock } from './permissions';
 
 describe('role capabilities mirror api.md', () => {
   it('L1 can investigate and ack pages but not propose or approve', () => {
@@ -72,5 +72,47 @@ describe('hold-to-approve separation of duties', () => {
   });
   it('treats an unknown user as blocked (no session yet)', () => {
     expect(approvalBlock('usr_l2', undefined, undefined).blocked).toBe(true);
+  });
+});
+
+describe('Phase 4 guards', () => {
+  const users = [
+    { id: 'u_admin', role: 'admin' as const, status: 'active' },
+    { id: 'u_mgr', role: 'soc_manager' as const, status: 'active' },
+  ];
+  it('an admin cannot demote or disable themself', () => {
+    expect(userChangeBlock(users[0]!, { role: 'soc_manager' }, 'u_admin', [...users, { id: 'u_a2', role: 'admin', status: 'active' }])).toMatch(/your own admin role/);
+    expect(userChangeBlock(users[0]!, { status: 'disabled' }, 'u_admin', users)).toMatch(/disable your own account/);
+    expect(userChangeBlock(users[0]!, { role: 'admin' }, 'u_admin', users)).toBeNull();
+  });
+  it('the last active admin cannot be removed by anyone', () => {
+    expect(userChangeBlock(users[0]!, { role: 'auditor' }, 'u_other', users)).toMatch(/last active admin/);
+    expect(userChangeBlock(users[0]!, { status: 'disabled' }, 'u_other', users)).toMatch(/last active admin/);
+    const two = [...users, { id: 'u_a2', role: 'admin' as const, status: 'active' }];
+    expect(userChangeBlock(users[0]!, { role: 'auditor' }, 'u_a2', two)).toBeNull();
+    // a disabled second admin does not count
+    const disabled = [...users, { id: 'u_a2', role: 'admin' as const, status: 'disabled' }];
+    expect(userChangeBlock(users[0]!, { status: 'disabled' }, 'u_a2', disabled)).toMatch(/last active admin/);
+  });
+  it('non-admin changes are not blocked', () => {
+    expect(userChangeBlock(users[1]!, { role: 'analyst_l1' }, 'u_admin', users)).toBeNull();
+    expect(userChangeBlock(users[1]!, { status: 'disabled' }, 'u_admin', users)).toBeNull();
+  });
+
+  it('rule promotion: two-person, tests must pass, managers/admins only', () => {
+    const rule = { status: 'testing', last_test: { passed: true }, promotion: { requested_by: 'u_mgr' } };
+    expect(promotionBlock(rule, 'u_mgr', 'soc_manager')).toMatch(/Two-person rule/);
+    expect(promotionBlock(rule, 'u_admin', 'admin')).toBeNull();
+    expect(promotionBlock(rule, 'u_l2', 'responder_l2')).toBe(denyReason.promoteRules);
+    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'u_admin', 'admin')).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, last_test: null }, 'u_admin', 'admin')).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, status: 'production' }, 'u_admin', 'admin')).toMatch(/Already in production/);
+  });
+  it('customer viewers only get the portal and report export', () => {
+    expect(can('customer_viewer', 'portal')).toBe(true);
+    expect(can('customer_viewer', 'exportReport')).toBe(true);
+    expect(can('customer_viewer', 'triage')).toBe(false);
+    expect(can('customer_viewer', 'viewAi')).toBe(false);
+    expect(can('customer_viewer', 'manageUsers')).toBe(false);
   });
 });

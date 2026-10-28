@@ -80,6 +80,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<Envelope<T>> {
+  const sentToken = auth.getToken();
   const headers = authHeaders(opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined);
   if (wantsIdempotency(method, path)) headers['Idempotency-Key'] = opts.idempotencyKey ?? crypto.randomUUID();
   if (opts.reauthToken) headers['X-Reauth-Token'] = opts.reauthToken;
@@ -107,7 +108,8 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
     if (err.requestId) lastRequestId = err.requestId;
     if (err.status === 401 && !NO_REFRESH.test(path) && !isReauthRequired(err)) {
       // Access tokens are short-lived (15 min): rotate once via the httpOnly refresh cookie, then retry.
-      if (!opts._retried && (await refreshSession())) return request<T>(method, path, { ...opts, _retried: true });
+      // If another request already rotated the token while this one was in flight, just retry with the new one.
+      if (!opts._retried && (auth.getToken() !== sentToken || (await refreshSession()))) return request<T>(method, path, { ...opts, _retried: true });
       unauthorizedHandler?.();
     }
     throw err;
@@ -141,7 +143,7 @@ export function refreshSession(): Promise<boolean> {
     } catch {
       return false;
     } finally {
-      setTimeout(() => (refreshing = null), 0);
+      refreshing = null;
     }
   })();
   return refreshing;

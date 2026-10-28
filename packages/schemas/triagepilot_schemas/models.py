@@ -684,6 +684,7 @@ class AISettings(Model):
     max_cost_per_run_usd: float = Field(default=0.50, ge=0, le=20)
     monthly_budget_usd: float | None = Field(default=None, ge=0)
     redact_before_hosted: bool = True
+    provider_regions: dict[AIProviderId, str] = {}  # only "moonshot": "global" | "cn" is meaningful today
     version: int
     updated_by: str
     updated_at: datetime
@@ -787,9 +788,10 @@ class ModelUsage(Model):
     model: str
     input_tokens: int = 0
     output_tokens: int = 0
-    cost_usd: float = 0.0
+    cost_usd: float | None = None  # None = price unknown ("unmetered"); 0.0 only for genuinely free calls
     latency_ms: int = 0
     degraded: bool = False
+    reason: str | None = None  # sanitized fallback/downgrade reason, e.g. "openai:rate_limit"
 
 
 class InvestigationRunSummary(Model):

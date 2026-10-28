@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-28T10:27:35.466234+00:00",
+  "created_at": "2026-10-28T10:38:14.657118+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.2",
   "chain_policy_version": "chain-policy-1.0",
@@ -22,7 +22,11 @@
     "hf_replay_critical_and_paged": "== 1.0",
     "hf_fixture_chain_alert_coverage": "== 1.0",
     "hf_fixture_control_false_pages": "== 0",
-    "answer_key_access_count": "== 0"
+    "answer_key_access_count": "== 0",
+    "report_number_mismatch_count": "== 0",
+    "report_uncited_claim_count": "== 0",
+    "hunt_suggestion_invalid_count": "== 0",
+    "attack_catalog_missing_count": "== 0"
   },
   "metrics": {
     "scenarios": 18,
@@ -47,6 +51,13 @@
     "incident_critical_recall_alert_only": 0.6667,
     "incident_high_recall": 1.0,
     "answer_key_access_count": 0,
+    "report_number_mismatch_count": 0,
+    "report_uncited_claim_count": 0,
+    "report_cases": 12,
+    "hunt_suggestion_invalid_count": 0,
+    "hunt_suggestions_checked": 90,
+    "attack_catalog_missing_count": 0,
+    "attack_catalog_size": 81,
     "hf_fixture_chain_alert_coverage": 1.0,
     "hf_fixture_incidents_for_chain": 1,
     "hf_fixture_control_false_pages": 0,
@@ -65,7 +76,11 @@
     "hf_replay_critical_and_paged": true,
     "hf_fixture_chain_alert_coverage": true,
     "hf_fixture_control_false_pages": true,
-    "answer_key_access_count": true
+    "answer_key_access_count": true,
+    "report_number_mismatch_count": true,
+    "report_uncited_claim_count": true,
+    "hunt_suggestion_invalid_count": true,
+    "attack_catalog_missing_count": true
   },
   "results": [
     {
@@ -645,6 +660,10 @@
       "forced_by_rule": null
     }
   ],
+  "phase2_detail": {
+    "report_failures": [],
+    "attack_catalog_missing": []
+  },
   "answer_isolation": {
     "worker_phase_reads": [],
     "canary_in_outputs": 0,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -21,13 +22,28 @@ from .routes import (
     auth,
     cases,
     connectors,
+    hunts,
     ingest,
+    intel,
     internal,
     investigations,
     platform,
+    reports,
 )
 
 MAX_BODY = 8 * 1024 * 1024
+
+
+def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
+    """In-process report scheduler tick. Creates due reports only; nothing is ever sent to recipients."""
+    from .report_service import run_due_schedules
+
+    log = logging.getLogger("triagepilot.scheduler")
+    while not stop.wait(interval_s):
+        try:
+            run_due_schedules()
+        except Exception:  # noqa: BLE001
+            log.error("scheduler tick failed", exc_info=True)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,7 +55,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         init_engine(settings)
+        stop = threading.Event()
+        if settings.scheduler_enabled:
+            threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
         yield
+        stop.set()
 
     app = FastAPI(
         title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,
@@ -66,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports):
         app.include_router(module.router, prefix="/v1")
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)
 

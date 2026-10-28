@@ -1,0 +1,189 @@
+"""Reports: live SOC metrics, generated reports (202, off-request), exports, schedules (spec 4.13, FR-020)."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from tp_authz import Permission
+from tp_telemetry import new_id, utcnow
+from triagepilot_schemas import Report, ReportParams, ReportSchedule, ReportSummary, SocMetrics
+
+from .. import report_service as svc
+from .. import reporting_calc
+from ..context import RequestContext, UnitOfWorkRoute, current
+from ..db.models import CaseRow, ReportRow, ReportScheduleRow
+from ..envelope import Envelope
+from ..errors import ApiError, not_found
+from .common import ok
+
+router = APIRouter(route_class=UnitOfWorkRoute, tags=["reports"])
+
+_EMAIL = re.compile(r"^[^@\s,;]{1,64}@[^@\s,;]{1,255}\.[A-Za-z]{2,}$")
+
+
+class ReportCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["soc_metrics", "incident", "executive"]
+    title: str | None = Field(default=None, max_length=300)
+    params: ReportParams
+
+
+class ReportAccepted(BaseModel):
+    report_id: str
+    status_url: str
+    status: str = "generating"
+
+
+class ScheduleCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["soc_metrics", "executive"]
+    title: str = Field(min_length=1, max_length=300)
+    frequency: Literal["daily", "weekly", "monthly"]
+    window: Literal["24h", "7d", "30d"]
+    timezone: str = "UTC"
+    recipients: list[str] = Field(default_factory=list, max_length=20)
+
+
+@router.get("/reports/soc-metrics", response_model=Envelope[SocMetrics])
+def soc_metrics(ctx: RequestContext = Depends(current), from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
+                tz: str = "UTC"):
+    ctx.require(Permission.REPORTS_READ, "reports")
+    wt = to or utcnow()
+    wf = from_ or (wt - timedelta(days=7))
+    return ok(ctx, reporting_calc.compute_metrics(ctx.db, ctx.tenant_id, wf, wt, tz))
+
+
+@router.post("/reports", response_model=Envelope[ReportAccepted], status_code=202)
+def create_report(body: ReportCreate, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.REPORTS_GENERATE, "reports")
+    p = body.params
+    reporting_calc.validate_window(p.window_from, p.window_to)
+    reporting_calc.zone(p.timezone)
+    if body.type == "incident":
+        if not p.case_id:
+            raise ApiError("VALIDATION_ERROR", "params.case_id is required for incident reports")
+        if ctx.db.execute(select(CaseRow.id).where(CaseRow.tenant_id == ctx.tenant_id, CaseRow.id == p.case_id)).first() is None:
+            raise not_found("case")  # other tenants' cases are indistinguishable from missing ones
+    elif p.case_id:
+        raise ApiError("VALIDATION_ERROR", "params.case_id is only valid for incident reports")
+    row = svc.create_report_row(ctx.db, tenant_id=ctx.tenant_id, user_id=ctx.user_id, rtype=body.type, title=body.title, params=p)
+    ctx.audit("report.create", f"report:{row.id}", {"type": body.type, "case_id": p.case_id, "tz": p.timezone})
+    background.add_task(svc.generate_report, row.id, ctx.tenant_id)  # after the request transaction commits
+    return ok(ctx, ReportAccepted(report_id=row.id, status_url=f"/v1/reports/{row.id}"))
+
+
+@router.get("/reports", response_model=Envelope[list[ReportSummary]])
+def list_reports(ctx: RequestContext = Depends(current), type: str | None = None, limit: int = Query(100, ge=1, le=200)):  # noqa: A002
+    ctx.require(Permission.REPORTS_READ, "reports")
+    stmt = select(ReportRow).where(ReportRow.tenant_id == ctx.tenant_id)
+    if type:
+        stmt = stmt.where(ReportRow.type == type)
+    rows = ctx.db.execute(stmt.order_by(ReportRow.created_at.desc(), ReportRow.id).limit(limit)).scalars().all()
+    return ok(ctx, [svc.summary_out(r) for r in rows])
+
+
+def _row(ctx: RequestContext, report_id: str) -> ReportRow:
+    r = ctx.db.execute(select(ReportRow).where(ReportRow.tenant_id == ctx.tenant_id, ReportRow.id == report_id)).scalar_one_or_none()
+    if r is None:
+        raise not_found("report")
+    return r
+
+
+@router.get("/reports/{report_id}", response_model=Envelope[Report])
+def get_report(report_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.REPORTS_READ, f"report:{report_id}")
+    return ok(ctx, svc.report_out(_row(ctx, report_id)))
+
+
+@router.get("/reports/{report_id}/export")
+def export_report(report_id: str, format: Literal["json", "csv", "html"] = "json",  # noqa: A002
+                  ctx: RequestContext = Depends(current)) -> Response:
+    ctx.require(Permission.REPORTS_READ, f"report:{report_id}")
+    r = _row(ctx, report_id)
+    if r.status != "ready":
+        raise ApiError("CONFLICT", f"report is {r.status}; export is available once it is ready")
+    body, media, ext = svc.EXPORTERS[format](svc.report_out(r))
+    ctx.audit("report.export", f"report:{r.id}", {"format": format, "content_hash": r.content_hash, "bytes": len(body)})
+    disposition = "inline" if format == "html" else "attachment"
+    return Response(content=body, media_type=media, headers={
+        "Content-Disposition": f'{disposition}; filename="{r.id}.{ext}"', "X-Content-SHA256": r.content_hash or "", "Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------- schedules
+
+
+def _check_schedule(body: ScheduleCreate) -> None:
+    reporting_calc.zone(body.timezone)
+    bad = [r for r in body.recipients if not _EMAIL.match(r)]
+    if bad:
+        raise ApiError("VALIDATION_ERROR", "recipients must be email addresses")
+
+
+def _sched(ctx: RequestContext, schedule_id: str, for_update: bool = False) -> ReportScheduleRow:
+    stmt = select(ReportScheduleRow).where(ReportScheduleRow.tenant_id == ctx.tenant_id, ReportScheduleRow.id == schedule_id)
+    s = ctx.db.execute(stmt.with_for_update() if for_update else stmt).scalar_one_or_none()
+    if s is None:
+        raise not_found("report schedule")
+    return s
+
+
+@router.get("/report-schedules", response_model=Envelope[list[ReportSchedule]])
+def list_schedules(ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.REPORTS_READ, "report_schedules")
+    rows = ctx.db.execute(select(ReportScheduleRow).where(ReportScheduleRow.tenant_id == ctx.tenant_id)
+                          .order_by(ReportScheduleRow.created_at.desc())).scalars().all()
+    return ok(ctx, [svc.schedule_out(s) for s in rows])
+
+
+@router.post("/report-schedules", response_model=Envelope[ReportSchedule], status_code=201)
+def create_schedule(body: ScheduleCreate, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.REPORT_SCHEDULES_MANAGE, "report_schedules")
+    _check_schedule(body)
+    now = utcnow()
+    s = ReportScheduleRow(id=new_id("sch"), tenant_id=ctx.tenant_id, type=body.type, title=body.title.strip(), frequency=body.frequency,
+                          window=body.window, timezone=body.timezone, recipients=sorted(set(body.recipients)), enabled=True,
+                          next_run_at=svc.next_run(body.frequency, body.timezone, now), created_by=ctx.user_id, created_at=now)
+    ctx.db.add(s)
+    ctx.db.flush()
+    ctx.audit("report_schedule.create", f"report_schedule:{s.id}", {"type": s.type, "frequency": s.frequency, "recipients": len(s.recipients)})
+    return ok(ctx, svc.schedule_out(s))
+
+
+def _toggle(ctx: RequestContext, schedule_id: str, enabled: bool) -> ReportSchedule:
+    ctx.require(Permission.REPORT_SCHEDULES_MANAGE, f"report_schedule:{schedule_id}")
+    s = _sched(ctx, schedule_id, for_update=True)
+    if s.enabled == enabled:
+        raise ApiError("CONFLICT", "schedule is already " + ("enabled" if enabled else "disabled"))
+    s.enabled = enabled
+    if enabled:
+        s.next_run_at = svc.next_run(s.frequency, s.timezone, utcnow())  # never "catch up" a backlog
+    ctx.audit("report_schedule.enable" if enabled else "report_schedule.disable", f"report_schedule:{s.id}", {})
+    ctx.db.flush()
+    return svc.schedule_out(s)
+
+
+@router.post("/report-schedules/{schedule_id}/disable", response_model=Envelope[ReportSchedule])
+def disable_schedule(schedule_id: str, ctx: RequestContext = Depends(current)):
+    return ok(ctx, _toggle(ctx, schedule_id, False))
+
+
+@router.post("/report-schedules/{schedule_id}/enable", response_model=Envelope[ReportSchedule])
+def enable_schedule(schedule_id: str, ctx: RequestContext = Depends(current)):
+    return ok(ctx, _toggle(ctx, schedule_id, True))
+
+
+@router.post("/report-schedules/{schedule_id}/run-now", response_model=Envelope[ReportSchedule])
+def run_now(schedule_id: str, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.REPORT_SCHEDULES_MANAGE, f"report_schedule:{schedule_id}")
+    s = _sched(ctx, schedule_id, for_update=True)
+    row = svc.run_schedule_now(ctx.db, s, ctx.user_id, utcnow(), advance=False)
+    ctx.audit("report_schedule.run_now", f"report_schedule:{s.id}", {"report_id": row.id, "recipients_stored_not_sent": len(s.recipients)})
+    ctx.db.flush()
+    background.add_task(svc.generate_report, row.id, ctx.tenant_id)
+    return ok(ctx, svc.schedule_out(s))

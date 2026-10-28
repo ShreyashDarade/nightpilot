@@ -9,7 +9,7 @@ response actions that a human must approve. It is an investigation and workflow 
 
 > Status: **Phase 1 in progress** (working name, pending trademark clearance). See [Roadmap](#roadmap).
 
-![Command Deck overview](docs/screenshots/overview.png)
+![Command Deck overview](assets/screenshots/overview.png)
 
 ## Highlights
 
@@ -27,7 +27,7 @@ response actions that a human must approve. It is an investigation and workflow 
   egress gateway allowlisting the model provider, and each run gets a short-lived, read-only, single-tenant token.
 - **Attack-chain scoring.** Linked low alerts that progress through kill-chain stages escalate to an incident
   that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
-  sandbox egress. See [Agentic threats](docs/design/AGENTIC_THREATS.md).
+  sandbox egress.
 
 ## UI
 
@@ -37,11 +37,11 @@ WCAG AA contrast, full keyboard navigation, and severity never conveyed by colou
 
 | Alert detail & explainable risk score | Approval gate with separation of duties |
 |---|---|
-| ![Alert detail](docs/screenshots/alert-detail.png) | ![Approval queue](docs/screenshots/approval-queue.png) |
+| ![Alert detail](assets/screenshots/alert-detail.png) | ![Approval queue](assets/screenshots/approval-queue.png) |
 
 **AI investigation workbench**: live execution graph, cited findings, alternative hypotheses, verifier result.
 
-<img src="docs/screenshots/investigation-workbench.png" alt="Investigation workbench" width="720">
+<img src="assets/screenshots/investigation-workbench.png" alt="Investigation workbench" width="720">
 
 ## Architecture
 
@@ -88,7 +88,6 @@ evals/                labelled scenarios, runner, reports
 tests/                backend/ and ai/ suites
 migrations/           Alembic migrations
 deploy/docker/        compose, API/worker images, egress gateway
-docs/                 plan, API contract, design docs, spec
 ```
 
 ## Quick start
@@ -162,13 +161,12 @@ in [evals/reports](evals/reports).
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity | Planned |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, decoys, agent identities, kill switch | AI items done; backend/UI in progress |
 
-Deferred beyond Phase 1: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, hunting/Sigma, MSSP customer portal.
+Deferred: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, Sigma import/export, MSSP customer portal.
 
 ## Documentation
 
-- [Build plan & ownership](docs/supervisor/PLAN.md) · [Status board](docs/supervisor/STATUS.md)
-- [API contract](docs/contracts/api.md) · [Shared schemas](packages/schemas/triagepilot_schemas/models.py)
-- [UI direction](docs/design/UI_DIRECTION.md) · [Agentic threats design](docs/design/AGENTIC_THREATS.md)
+- API: OpenAPI at `http://localhost:8000/docs` when the API is running
+- [Shared schemas](packages/schemas/triagepilot_schemas/models.py) and [fixtures](packages/schemas/fixtures)
 - [Full product specification](TriagePilot_AI_Full_Project_Specification.docx)
 
 ## Security notes

@@ -1,12 +1,14 @@
 """Deterministic risk scoring (spec section 7). Entry points: `score(inputs, policy)` and `score_incident(...)`."""
 
 from .agent_scope import (
+    AGENT_SCOPE_POLICIES,
+    AGENT_SCOPE_POLICY_V1_0,
     AGENT_SCOPE_POLICY_VERSION,
     DEFAULT_AGENT_SCOPE_POLICY,
     AgentScopePolicy,
     ScopeReport,
-    ScopingFinding,
     detect_out_of_scope,
+    get_agent_scope_policy,
     mark_out_of_scope,
     observed_action,
 )
@@ -33,12 +35,14 @@ from .policy import (
 from .rules import validate_rule
 
 __all__ = [
+    "AGENT_SCOPE_POLICIES",
+    "AGENT_SCOPE_POLICY_V1_0",
+    "get_agent_scope_policy",
     "AGENT_SCOPE_POLICY_VERSION",
     "DEFAULT_AGENT_SCOPE_POLICY",
     "POLICY_V1_2_VERSION",
     "AgentScopePolicy",
     "ScopeReport",
-    "ScopingFinding",
     "detect_out_of_scope",
     "mark_out_of_scope",
     "observed_action",

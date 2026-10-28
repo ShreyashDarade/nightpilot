@@ -51,3 +51,8 @@ blob-report/
 Thumbs.db
 desktop.ini
 ~$*
+
+# --- Internal docs stay local; the only published markdown is the root README ---
+/docs/
+*.md
+!/README.md

@@ -70,12 +70,18 @@ class Link:
     strength: int  # number of independent signals
 
 
+_NON_ROUTABLE = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")]
+
+
 def is_public_ip(value: str) -> bool:
+    """Routable address. RFC 5737 documentation ranges (192.0.2/24, 198.51.100/24, 203.0.113/24) count as public here:
+    they stand in for internet addresses in samples and fixtures."""
     try:
         ip = ipaddress.ip_address(value)
     except ValueError:
         return False
-    return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved)
+    return not (any(ip in n for n in _NON_ROUTABLE if n.version == ip.version) or ip.is_multicast or ip.is_unspecified)
 
 
 def is_popular_domain(value: str) -> bool:

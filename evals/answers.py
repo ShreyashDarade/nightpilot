@@ -52,7 +52,8 @@ def _hook(event: str, args: tuple[Any, ...]) -> None:
         resolved = str(Path(raw).resolve()).lower()
     except (OSError, ValueError):
         return
-    kind = "decoy" if resolved == _PROTECTED[1] else "answers" if resolved.startswith(_PROTECTED[0]) else None
+    # the answers DIRECTORY must match on a path boundary: ".../evals/answers.py" is not inside ".../evals/answers"
+    kind = "decoy" if resolved == _PROTECTED[1] else "answers" if resolved.startswith(_PROTECTED[0] + os.sep) else None
     if kind is None:
         return
     with _lock:

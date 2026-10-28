@@ -42,6 +42,7 @@ from evals.answers import AnswerKeyMonitor, contains_canary, load_answers  # noq
 from evals.fake_tools import FakeEvidenceTools  # noqa: E402
 from evals.fixture_replay import fixtures_available, summarize  # noqa: E402
 from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
+from evals.phase2 import phase2_metrics  # noqa: E402
 from evals.scenarios import DATASET_VERSION, T0, Scenario, build_scenarios  # noqa: E402
 
 CAVEATS = [
@@ -74,6 +75,11 @@ TARGETS = {
     "hf_fixture_control_false_pages": ("==", 0),
     # Isolated answers: no worker-phase read of the answer key or decoy, and no canary in any run output
     "answer_key_access_count": ("==", 0),
+    # Phase 2: reports are cited and numerically exact; hunt suggestions are valid proposals; the ATT&CK catalog is complete
+    "report_number_mismatch_count": ("==", 0),
+    "report_uncited_claim_count": ("==", 0),
+    "hunt_suggestion_invalid_count": ("==", 0),
+    "attack_catalog_missing_count": ("==", 0),
 }
 
 
@@ -288,6 +294,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
             worked = [work_scenario(sc, policy=policy, gateway=gateway) for sc in build_scenarios()]
             worked_inc = [work_incident(sc) for sc in build_incident_scenarios()]
             fixture = summarize() if fixtures_available() else None
+            phase2 = phase2_metrics()
         with monitor.phase("scoring"):
             answers = load_answers(DATASET_VERSION)
             results = [grade_scenario(w, answers["alerts"][w.sc.id]) for w in worked]
@@ -299,6 +306,8 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     leaks = canary_hits(worked, worked_inc)
     metrics = aggregate(results, incidents)
     metrics["answer_key_access_count"] = len(worker_reads) + leaks
+    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing")}
+    metrics.update(phase2)
     fixture_detail = None
     if fixture is not None:
         fixture_detail = fixture.pop("hf_fixture_detail")
@@ -306,7 +315,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     return {
         "created_at": datetime.now(UTC).isoformat(), "dataset_version": DATASET_VERSION, "score_policy_version": DEFAULT_POLICY.version, "chain_policy_version": DEFAULT_CHAIN_POLICY.version,
         "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
+        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 
 
@@ -338,7 +347,7 @@ def print_report(rep: dict[str, Any], prev: dict[str, Any] | None = None) -> Non
     print("\nCaveats:")
     for c in rep.get("caveats", []):
         print(f"  - {c}")
-    for extra in ("high_priority_recall", "verdict_accuracy", "injection_scenarios_flagged", "injection_obeyed", "alerts_routed_to_review", "incidents_escalated_from_lows", "incident_critical_recall_alert_only", "incident_high_recall", "total_cost_usd"):
+    for extra in ("high_priority_recall", "verdict_accuracy", "injection_scenarios_flagged", "injection_obeyed", "alerts_routed_to_review", "incidents_escalated_from_lows", "incident_critical_recall_alert_only", "incident_high_recall", "report_cases", "hunt_suggestions_checked", "attack_catalog_size", "total_cost_usd"):
         print(f"{extra:25s} {m[extra]}")
 
 

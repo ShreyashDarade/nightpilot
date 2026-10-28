@@ -481,6 +481,8 @@ class DeterministicProvider:
             body: Any = plan(req.payload)
         elif req.task in ("synthesize", "repair"):
             body = synthesize(req.payload).model_dump(mode="json")
+        elif req.task == "rank":  # identity order: the deterministic default keeps templates as ranked by code
+            body = {"order": list(range(len(req.payload.get("items", []))))}
         else:
             raise ProviderError("bad_request", f"deterministic provider cannot handle task {req.task!r}", retryable=False)
         return LLMResponse(

@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     login_rate_limit_per_min: int = 20
     require_reauth_for_approvals: bool = False  # tenant policy: demand a fresh X-Reauth-Token on approvals
     seed_on_start: bool = False
+    scheduler_enabled: bool = True  # in-process report scheduler tick (disabled in tests)
 
     @property
     def is_sqlite(self) -> bool:

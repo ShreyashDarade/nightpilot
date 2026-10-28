@@ -20,15 +20,20 @@ from ..db.models import (
     AssetRow,
     ConnectorRow,
     DecoyRow,
+    HuntRow,
+    HuntVersionRow,
     KnowledgeDocRow,
     MembershipRow,
+    ReportScheduleRow,
     TenantRow,
     UserRow,
+    VulnerabilityRow,
 )
 from ..ingest_service import ingest_batch
 from ..pipeline import SeqIds
 from .hf_replay import attack_chain
 from .samples import PROFILES, build_events
+from .vulns import HUNTS, VULNS
 
 log = logging.getLogger("triagepilot.seed")
 DEV_PASSWORD = "demo1234"  # documented dev-only credential (api.md); hashed before storage
@@ -123,6 +128,22 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
                     config={"base_url": f"https://{ctype}.{profile.domain}"} if ctype in {"wazuh", "elastic"} else {},
                     health={"status": "healthy"}, created_at=now,
                 ))
+            for host, cve, cvss, exploited, patch, days, summary in VULNS[tid]:
+                db.add(VulnerabilityRow(id=f"vul_{profile.short}_{cve.lower()}_{host}"[:64], tenant_id=tid, cve_id=cve,
+                                        asset_id=f"as_{profile.short}_{host}", cvss=cvss, exploited_status=exploited, patch_state=patch,
+                                        observed_at=anchor - timedelta(days=days), summary=summary))
+            for n, (name, desc, query, rel, params, techs) in enumerate(HUNTS, 1):
+                hid = f"hunt_{profile.short}_{n:02d}"
+                db.add(HuntRow(id=hid, tenant_id=tid, name=name, shared=True, created_by="usr_l2_acme" if tid == "tnt_acme" else "usr_admin_northstar",
+                               created_at=now, current_version=1))
+                db.add(HuntVersionRow(tenant_id=tid, hunt_id=hid, version=1, name=name, description=desc,
+                                      query={**query, "window_from": (anchor - timedelta(days=7)).isoformat(), "window_to": anchor.isoformat()},
+                                      window_relative=rel, params=params, techniques=techs,
+                                      updated_by="usr_l2_acme" if tid == "tnt_acme" else "usr_admin_northstar", updated_at=now))
+            if tid == "tnt_acme":
+                db.add(ReportScheduleRow(id="sch_acme_weekly", tenant_id=tid, type="executive", title="Weekly executive summary",
+                                         frequency="weekly", window="7d", timezone="Asia/Kolkata", recipients=["soc-leads@acme.test"],
+                                         enabled=True, next_run_at=anchor + timedelta(days=3), created_by="usr_mgr_acme", created_at=now))
             if tid == "tnt_acme":  # registered agents + a decoy so the agentic screens have data
                 for name, kind, owner, purpose, scopes in [
                     ("system:serviceaccount:eval-sandbox:eval-runner", "service_account", "ml-platform@acme.test",

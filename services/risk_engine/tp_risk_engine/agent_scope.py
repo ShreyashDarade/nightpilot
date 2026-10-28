@@ -8,9 +8,13 @@ mapped to one concrete action string in the same shape (`k8s:create:clusterroleb
 This is deliberately NOT a speed or volume heuristic (those drown in legitimate automation). It is a deterministic
 comparison of what an identity did against what it declared. Semantics:
 
-* Default-deny WITHIN the families an identity has scopes for: if an identity lists any `k8s:*` scope, every other
-  k8s action it performs is a violation. Families it has no scope entries for are not evaluated (we cannot know what
-  it was meant to do there) unless the policy lists them in `always_evaluate_families`.
+* Default-deny WITHIN the families an identity has scopes for: if an identity lists any `egress:*` scope, every other
+  egress action it performs is a violation.
+* High-risk families (k8s, cloud, audit, runtime) are ALWAYS judged (agent-scope-1.1), whether or not the identity
+  declared scopes in them: an identity that only declared egress has, by its own declaration, no business changing
+  cluster roles or reading cloud storage, so "did not declare the family" must not mean "never judged" (the same
+  principle as "missing is not zero"). agent-scope-1.0, the earlier default, judged only declared families and stays
+  frozen for reproducibility.
 * An identity with no scopes (status "unscoped") yields a single "needs scoping" finding, not a violation per event,
   so one unregistered CI token cannot flood the queue.
 * A disabled identity that acts at all is a violation (nothing it does is in scope).
@@ -24,15 +28,16 @@ changes, audit tampering and cross-org access are rated Critical (and the forced
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from fnmatch import fnmatchcase
 from typing import Any
 
-from triagepilot_schemas import AgentIdentity, NormalizedEvent, Priority, ScopeViolation
+from triagepilot_schemas import AgentIdentity, NormalizedEvent, Priority, ScopeViolation, ScopingFinding
 
 from .components import _lookup
 
-AGENT_SCOPE_POLICY_VERSION = "agent-scope-1.0"
+AGENT_SCOPE_POLICY_VERSION = "agent-scope-1.1"
+AGENT_SCOPE_POLICY_V1_0_VERSION = "agent-scope-1.0"
+HIGH_RISK_FAMILIES = ("k8s", "cloud", "audit", "runtime")
 _CASE_INSENSITIVE_FAMILIES = {"egress", "k8s", "runtime", "audit", "decoy", "event"}
 _SENSITIVE_K8S_RESOURCES = {"clusterrolebindings", "rolebindings", "clusterroles", "roles"}
 _SENSITIVE_CLOUD_EVENTS = {"StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors", "DeleteLogGroup", "DeleteFlowLogs"}
@@ -41,11 +46,22 @@ _SENSITIVE_CLOUD_EVENTS = {"StopLogging", "DeleteTrail", "UpdateTrail", "PutEven
 @dataclass(frozen=True)
 class AgentScopePolicy:
     version: str = AGENT_SCOPE_POLICY_VERSION
-    # Families judged even when an identity declares no scope in them (default: none, per the approved semantics).
-    always_evaluate_families: tuple[str, ...] = ()
+    # Families judged even when an identity declares no scope in them.
+    always_evaluate_families: tuple[str, ...] = HIGH_RISK_FAMILIES
 
 
+# 1.0 is frozen: it judged only the families an identity had declared scopes for.
+AGENT_SCOPE_POLICY_V1_0 = AgentScopePolicy(version=AGENT_SCOPE_POLICY_V1_0_VERSION, always_evaluate_families=())
 DEFAULT_AGENT_SCOPE_POLICY = AgentScopePolicy()
+AGENT_SCOPE_POLICIES: dict[str, AgentScopePolicy] = {
+    AGENT_SCOPE_POLICY_V1_0_VERSION: AGENT_SCOPE_POLICY_V1_0,
+    AGENT_SCOPE_POLICY_VERSION: DEFAULT_AGENT_SCOPE_POLICY,
+}
+
+
+def get_agent_scope_policy(version: str) -> AgentScopePolicy:
+    """The exact policy a recorded violation set was computed with."""
+    return AGENT_SCOPE_POLICIES[version]
 
 
 @dataclass(frozen=True)
@@ -54,18 +70,6 @@ class ObservedAction:
     action: str  # canonical "<family>:<rest>"
     resource: str
     sensitive: bool = False
-
-
-@dataclass
-class ScopingFinding:
-    """An identity that acts but has no declared scope. One per identity, not one per event."""
-
-    agent_id: str
-    principal: str
-    event_count: int
-    first_seen: datetime
-    last_seen: datetime
-    sample_actions: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -159,7 +163,7 @@ def detect_out_of_scope(
     policy: AgentScopePolicy = DEFAULT_AGENT_SCOPE_POLICY,
 ) -> ScopeReport:
     report = ScopeReport()
-    scoping: dict[str, ScopingFinding] = {}
+    scoping: dict[str, dict[str, Any]] = {}
     for ev in sorted(events, key=lambda e: (e.event_time, e.id)):
         candidates = event_principals(ev)
         if not candidates:
@@ -183,11 +187,12 @@ def detect_out_of_scope(
             if ident.status == "unscoped" or not ident.allowed_scopes:
                 f = scoping.get(ident.id)
                 if f is None:
-                    f = scoping[ident.id] = ScopingFinding(ident.id, principal, 0, ev.event_time, ev.event_time)
-                f.event_count += 1
-                f.last_seen = max(f.last_seen, ev.event_time)
-                if len(f.sample_actions) < 5 and label not in f.sample_actions:
-                    f.sample_actions.append(label)
+                    f = scoping[ident.id] = {"principal": principal, "first": ev.event_time, "last": ev.event_time, "count": 0, "families": {}, "samples": []}
+                f["count"] += 1
+                f["last"] = max(f["last"], ev.event_time)
+                f["families"][act.family if act else "event"] = None
+                if len(f["samples"]) < 5:
+                    f["samples"].append(ev.id)
                 continue
             if act is None:
                 report.unevaluated += 1
@@ -202,7 +207,15 @@ def detect_out_of_scope(
             sev = Priority.CRITICAL if act.sensitive else Priority.HIGH
             report.violations.append(_violation(ev, ident, principal, act, label, expected, sev))
             row["violations"] += 1
-    report.needs_scoping = list(scoping.values())
+    report.needs_scoping = [
+        ScopingFinding(
+            agent_id=aid, principal=f["principal"], first_seen=f["first"], last_seen=f["last"], event_count=f["count"],
+            families_seen=list(f["families"]), sample_event_ids=f["samples"],
+            message=f"Registered identity {aid} acted {f['count']} time(s) in {', '.join(f['families'])} with no declared scopes; "
+                    "declare allowed_scopes so its activity can be checked.",
+        )
+        for aid, f in scoping.items()
+    ]
     return report
 
 

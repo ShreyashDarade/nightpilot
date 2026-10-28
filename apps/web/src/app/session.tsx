@@ -1,0 +1,74 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { switchTenant, useMe } from '@/api/hooks';
+import type { Me, Role, Tenant } from '@/api/types';
+import { auth, useToken } from '@/lib/auth';
+import { can, type Capability } from '@/lib/permissions';
+
+export interface Session {
+  me: Me | undefined;
+  role: Role | undefined;
+  userId: string | undefined;
+  tenants: Tenant[];
+  /** MSSP-parent platform operator: sees Agent Safety and kill-switch scope "all". */
+  isPlatformOperator: boolean;
+  can: (c: Capability) => boolean;
+  isLoading: boolean;
+  error: unknown;
+  logout: () => void;
+  changeTenant: (id: string) => Promise<void>;
+}
+
+export function useSession(): Session {
+  const token = useToken();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const meQ = useMe(!!token);
+  const me = meQ.data;
+  const role = me?.user.role;
+
+  const logout = useCallback(() => {
+    auth.clear();
+    qc.clear();
+    void navigate({ to: '/login' });
+  }, [qc, navigate]);
+
+  const changeTenant = useCallback(
+    async (id: string) => {
+      const res = await switchTenant(id);
+      auth.setToken(res.token);
+      qc.clear(); // tenant scope changed: nothing cached may leak across tenants
+      await qc.invalidateQueries();
+    },
+    [qc],
+  );
+
+  const platform = !!me && (me.user.platform === true || me.permissions.includes('platform') || me.permissions.includes('platform:operator'));
+
+  return {
+    me,
+    role,
+    userId: me?.user.id,
+    tenants: auth.getTenants(),
+    isPlatformOperator: platform,
+    can: (c) => can(role, c),
+    isLoading: meQ.isLoading,
+    error: meQ.error,
+    logout,
+    changeTenant,
+  };
+}
+
+export function useTheme() {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('tp_theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+  return { theme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) };
+}

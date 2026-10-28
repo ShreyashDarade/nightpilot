@@ -1,0 +1,302 @@
+"""Ingestion processing: raw payload -> normalized event -> dedup/fingerprint -> alert -> score -> correlate.
+
+Pure orchestration over a caller-supplied tenant-bound session. Model calls never happen here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
+from tp_ingestion import BlobIntegrityError, BlobStore
+from tp_normalization import normalize
+from tp_telemetry import new_id, utcnow
+from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
+
+from . import ai_plane, audit
+from .db.models import (
+    AlertLinkRow,
+    AlertRow,
+    AssetRow,
+    DeadLetterRow,
+    EvidenceRow,
+    NormalizedEventRow,
+    RawEventRow,
+)
+from .serializers import event_out
+from tp_telemetry import canonical_json
+
+_ORDER = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
+class IdFactory:
+    def new(self, prefix: str, tenant_id: str) -> str:  # noqa: ARG002
+        return new_id(prefix)
+
+
+class SeqIds(IdFactory):
+    """Deterministic ids for seed data / fixtures: ``al_acme_0007``."""
+
+    def __init__(self) -> None:
+        self.counters: dict[tuple[str, str], int] = {}
+
+    def new(self, prefix: str, tenant_id: str) -> str:
+        key = (prefix, tenant_id)
+        self.counters[key] = self.counters.get(key, 0) + 1
+        short = tenant_id.removeprefix("tnt_")
+        return f"{prefix}_{short}_{self.counters[key]:04d}"
+
+
+@dataclass
+class ProcessOutcome:
+    status: str  # accepted | duplicate | rejected
+    alert_id: str | None = None
+    created_alert: bool = False
+    code: str | None = None
+    message: str | None = None
+    issues: list[dict[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class Enrichment:
+    scorer: Any
+    policy: Any
+    intel: Any
+
+    @staticmethod
+    def default() -> Enrichment:
+        scorer, policy, _ = ai_plane.get_scorer()
+        return Enrichment(scorer, policy, ai_plane.get_intel_provider())
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _primary_entity(entities: list[Entity]) -> Entity | None:
+    for kind in ("host", "user", "ip"):
+        for e in entities:
+            if e.kind == kind:
+                return e
+    return entities[0] if entities else None
+
+
+def _merge_entities(existing: list[dict[str, Any]], new: list[Entity]) -> list[dict[str, Any]]:
+    have = {(e["kind"], e["value"].lower()) for e in existing}
+    out = list(existing)
+    for e in new:
+        if (e.kind, e.value.lower()) not in have:
+            out.append(e.model_dump(mode="json"))
+            have.add((e.kind, e.value.lower()))
+    return out
+
+
+def _search_text(title: str, entities: list[dict[str, Any]], techniques: list[str]) -> str:
+    return " ".join([title, *[e["value"] for e in entities], *techniques]).lower()
+
+
+def event_content_hash(ev: NormalizedEvent) -> str:
+    return hashlib.sha256(canonical_json(ev.model_dump(mode="json")).encode("utf-8")).hexdigest()
+
+
+def _snippet(ev: NormalizedEvent) -> str:
+    bits = [ev.title]
+    for k in ("host", "user", "src_ip", "dst_ip", "process_name", "command_line"):
+        if ev.fields.get(k):
+            bits.append(f"{k}={str(ev.fields[k])[:120]}")
+    return "; ".join(bits)[:480]
+
+
+def _is_public(value: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return True  # domains, hashes, urls
+    return not (ip.is_private or ip.is_loopback or ip.is_link_local)
+
+
+# ------------------------------------------------------------------ scoring & correlation
+
+
+def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime) -> None:
+    rows = db.execute(
+        select(NormalizedEventRow)
+        .where(NormalizedEventRow.tenant_id == alert.tenant_id, NormalizedEventRow.alert_id == alert.id)
+        .order_by(NormalizedEventRow.event_time)
+        .limit(200)
+    ).scalars().all()
+    events = [event_out(r) for r in rows]
+    assets: list[Entity] = []
+    intel = []
+    seen_ind: set[str] = set()
+    for e in alert.entities:
+        ent = Entity(**e)
+        if ent.kind in {"host", "user"}:
+            a = db.execute(
+                select(AssetRow).where(
+                    AssetRow.tenant_id == alert.tenant_id, AssetRow.kind == ent.kind, AssetRow.value == ent.value
+                )
+            ).scalar_one_or_none()
+            if a:
+                assets.append(Entity(kind=ent.kind, value=ent.value, criticality=a.criticality, labels=a.labels))
+        elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
+            seen_ind.add(ent.value)
+            intel.extend(enrich.intel.lookup(ent.value))
+    result = enrich.scorer(
+        ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel),
+        enrich.policy,
+    )
+    alert.score = result.model_dump(mode="json")
+    alert.risk_score = result.score
+    override = alert.priority_override
+    alert.priority = override["priority"] if override else result.priority.value
+    alert.updated_at = now
+
+
+def _facts(a: AlertRow) -> AlertFacts:
+    by = lambda k: {e["value"].lower() if k != "ip" else e["value"] for e in a.entities if e["kind"] == k}  # noqa: E731
+    return AlertFacts(
+        id=a.id, tenant_id=a.tenant_id, first_seen=a.first_seen, last_seen=a.last_seen,
+        hosts=by("host"), users=by("user"), ips=by("ip"), domains=by("domain"), hashes=by("file_hash"),
+        techniques=set(a.attack_techniques), rule_keys={a.fingerprint},
+    )
+
+
+def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
+    window = timedelta(hours=24)
+    cands = db.execute(
+        select(AlertRow).where(
+            AlertRow.tenant_id == alert.tenant_id,  # never correlate across tenants
+            AlertRow.id != alert.id,
+            AlertRow.last_seen >= alert.first_seen - window,
+            AlertRow.first_seen <= alert.last_seen + window,
+        ).limit(300)
+    ).scalars().all()
+    links = correlate(_facts(alert), [_facts(c) for c in cands])
+    changed = 0
+    for ln in links:
+        existing = db.execute(
+            select(AlertLinkRow).where(
+                AlertLinkRow.tenant_id == alert.tenant_id,
+                ((AlertLinkRow.alert_id == alert.id) & (AlertLinkRow.other_alert_id == ln.other_alert_id))
+                | ((AlertLinkRow.alert_id == ln.other_alert_id) & (AlertLinkRow.other_alert_id == alert.id)),
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            db.add(AlertLinkRow(
+                tenant_id=alert.tenant_id, alert_id=alert.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id,
+                rule_version=RULESET_VERSION, link_type=ln.link_type, provenance=ln.provenance, reasons=ln.reasons,
+                created_at=now,
+            ))
+            changed += 1
+        elif existing.unlinked_at is None and existing.reasons != ln.reasons:
+            existing.reasons = ln.reasons
+            existing.rule_version = RULESET_VERSION
+    return changed
+
+
+# ------------------------------------------------------------------ main entry
+
+
+def process_raw(
+    db: Session, blobs: BlobStore, enrich: Enrichment, ids: IdFactory, raw: RawEventRow, *, actor: str = "system:ingest",
+    correlation_id: str = "-",
+) -> ProcessOutcome:
+    tenant_id = raw.tenant_id
+    now = utcnow()
+    try:
+        payload = json.loads(blobs.get(raw.payload_ref).decode("utf-8"))
+    except (KeyError, BlobIntegrityError, ValueError):
+        return _fail(db, ids, raw, now, "BLOB_UNREADABLE", "stored payload could not be read or verified", [])
+
+    event_id = ids.new("evt", tenant_id)
+    res = normalize(raw.source, payload, tenant_id=tenant_id, raw_event_id=raw.id, event_id=event_id)
+    raw.parser_version = (res.event.parser_version if res.event else raw.parser_version)
+    raw.mapping_status = res.mapping_status
+    raw.parse_issues = [i.as_dict() for i in res.issues]
+    if res.event is None:
+        first = res.issues[0] if res.issues else None
+        return _fail(db, ids, raw, now, first.code if first else "PARSE_ERROR", first.message if first else "parse error",
+                     raw.parse_issues)
+
+    ev = res.event
+    dedup = event_dedup_key(ev)
+    if dedup and db.execute(
+        select(NormalizedEventRow.id).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.dedup_key == dedup)
+    ).first():
+        raw.mapping_status = "duplicate"
+        return ProcessOutcome("duplicate", code="DUPLICATE_EVENT", message="source event already ingested")
+
+    fp = fingerprint_for(ev, res.native_alert_id)
+    alert = db.execute(
+        select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)
+    ).scalar_one_or_none()
+    created = alert is None
+    if alert is None:
+        prim = _primary_entity(ev.entities)
+        ents = _merge_entities([], ev.entities)
+        alert = AlertRow(
+            id=ids.new("al", tenant_id), tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
+            title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
+            primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents,
+            first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
+            score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
+            search_text="", created_at=now, updated_at=now,
+        )
+        db.add(alert)
+    else:
+        alert.occurrence_count += 1
+        alert.first_seen = min(alert.first_seen, ev.event_time)
+        alert.last_seen = max(alert.last_seen, ev.event_time)
+        alert.entities = _merge_entities(alert.entities, ev.entities)
+        alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
+        if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
+            alert.status = "triaging"
+    alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
+
+    db.add(NormalizedEventRow(
+        id=ev.id, tenant_id=tenant_id, raw_event_id=raw.id, alert_id=alert.id, source=ev.source,
+        source_event_id=ev.source_event_id, dedup_key=dedup, event_time=ev.event_time, event_type=ev.event_type,
+        ocsf_class_uid=ev.ocsf_class_uid, severity_native=ev.severity_native, title=ev.title,
+        entities=[e.model_dump(mode="json") for e in ev.entities], fields=ev.fields, extensions=ev.extensions,
+        attack_techniques=ev.attack_techniques, schema_version=ev.schema_version, parser_version=ev.parser_version,
+        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques),
+    ))
+    db.add(EvidenceRow(
+        id=ids.new("ev", tenant_id), tenant_id=tenant_id, source_type="event", source_ref=ev.id, title=ev.title,
+        snippet=_snippet(ev), fields=ev.model_dump(mode="json"), observed_at=ev.event_time,
+        hash=event_content_hash(ev), raw_event_id=raw.id, alert_id=alert.id, access_label="default",
+        provenance="observed", created_at=now,
+    ))
+    db.flush()
+    score_alert(db, enrich, alert, now)
+    correlate_alert(db, alert, now)
+    if created:
+        audit.record(
+            db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{alert.id}",
+            correlation_id=correlation_id,
+            details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
+        )
+    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues)
+
+
+def _fail(db: Session, ids: IdFactory, raw: RawEventRow, now: datetime, code: str, message: str, issues: list[dict]) -> ProcessOutcome:
+    raw.mapping_status = "failed"
+    db.add(DeadLetterRow(
+        id=ids.new("dlq", raw.tenant_id), tenant_id=raw.tenant_id, source=raw.source, raw_event_id=raw.id,
+        reason_code=code, detail=message[:500], created_at=now,
+    ))
+    return ProcessOutcome("rejected", code=code, message=message, issues=issues)
+
+
+def effective_priority(score_priority: str, override: dict[str, Any] | None) -> str:
+    return override["priority"] if override else score_priority
+
+
+_ = (Priority, _ORDER)

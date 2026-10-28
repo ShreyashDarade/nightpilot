@@ -1,0 +1,63 @@
+"""Gateway request/response types and the Provider interface."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol
+
+ErrorKind = Literal[
+    "timeout", "rate_limit", "server", "connection", "auth", "bad_request", "refusal", "blocked", "unavailable"
+]
+
+
+class ProviderError(Exception):
+    """A model call failed. `retryable` tells the gateway whether bounded retries make sense."""
+
+    def __init__(self, kind: ErrorKind, message: str, *, retryable: bool, retry_after_s: float | None = None):
+        super().__init__(message)
+        self.kind = kind
+        self.retryable = retryable
+        self.retry_after_s = retry_after_s
+
+
+class PolicyBlocked(ProviderError):
+    """Routing policy forbids every candidate provider (e.g. local_only with no local model)."""
+
+    def __init__(self, message: str):
+        super().__init__("blocked", message, retryable=False)
+
+
+@dataclass
+class LLMRequest:
+    """One model call.
+
+    `system` + `prompt` are what text-generating providers see. `payload` is the same information in
+    structured form, used by the deterministic provider (which never reads `prompt`).
+    """
+
+    task: str  # "plan" | "synthesize" | "repair" | ...
+    system: str
+    prompt: str
+    payload: dict[str, Any] = field(default_factory=dict)
+    max_tokens: int = 4096
+    json_output: bool = True
+
+
+@dataclass
+class LLMResponse:
+    text: str
+    provider: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    latency_ms: int = 0
+    cost_usd: float = 0.0
+    request_id: str | None = None
+
+
+class Provider(Protocol):
+    name: str
+    model: str
+    is_hosted: bool  # True = data leaves the deployment boundary; blocked under local_only
+
+    def complete(self, req: LLMRequest, *, timeout_s: float) -> LLMResponse: ...

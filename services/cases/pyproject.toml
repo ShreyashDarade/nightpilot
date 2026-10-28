@@ -1,0 +1,16 @@
+[project]
+name = "triagepilot-cases"
+version = "0.1.0"
+description = "Case lifecycle rules and timeline events"
+requires-python = ">=3.11"
+dependencies = ["triagepilot-schemas"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tp_cases"]
+
+[tool.uv.sources]
+triagepilot-schemas = { workspace = true }

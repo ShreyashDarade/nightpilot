@@ -1,0 +1,24 @@
+[project]
+name = "triagepilot-investigations"
+version = "0.1.0"
+description = "Constrained investigation workflow: route, triage, plan, execute tools, retrieve, synthesize, verify"
+requires-python = ">=3.11"
+dependencies = [
+  "triagepilot-schemas",
+  "triagepilot-model-gateway",
+  "triagepilot-enrichment",
+  "triagepilot-retrieval",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tp_investigations"]
+
+[tool.uv.sources]
+triagepilot-schemas = { workspace = true }
+triagepilot-model-gateway = { workspace = true }
+triagepilot-enrichment = { workspace = true }
+triagepilot-retrieval = { workspace = true }

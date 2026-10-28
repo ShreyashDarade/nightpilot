@@ -1,0 +1,71 @@
+"""Runtime settings. Everything comes from the environment (``TP_*``); no secrets live in code."""
+
+from __future__ import annotations
+
+import secrets
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="TP_", env_file=str(REPO_ROOT / ".env"), extra="ignore")
+
+    env: str = "dev"  # dev | test | prod
+    database_url: str = f"sqlite:///{(REPO_ROOT / 'data' / 'triagepilot.db').as_posix()}"
+    redis_url: str | None = None
+    blob_dir: str = str(REPO_ROOT / "data" / "blobs")
+    # Dev JWT signing key. If unset a random per-process key is generated (tokens die on restart);
+    # scripts/dev writes a persistent random key into the git-ignored .env.
+    jwt_secret: str | None = None
+    jwt_ttl_s: int = 8 * 3600
+    # Signs per-run worker tokens. Distinct from jwt_secret so user tokens never work as run tokens.
+    run_token_secret: str | None = None
+    worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    run_deadline_s: int = 90
+    inline_workers: bool = True  # run the intake consumer and investigation worker in-process
+    login_rate_limit_per_min: int = 20
+    seed_on_start: bool = False
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+_generated_secret: str | None = None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def jwt_secret(settings: Settings | None = None) -> str:
+    global _generated_secret
+    s = settings or get_settings()
+    if s.jwt_secret:
+        return s.jwt_secret
+    if s.env == "prod":
+        raise RuntimeError("TP_JWT_SECRET must be set in prod")
+    if _generated_secret is None:
+        _generated_secret = secrets.token_urlsafe(48)
+    return _generated_secret
+
+
+_generated_run_secret: str | None = None
+
+
+def run_token_secret(settings: Settings | None = None) -> str:
+    global _generated_run_secret
+    s = settings or get_settings()
+    if s.run_token_secret:
+        return s.run_token_secret
+    if s.env == "prod":
+        raise RuntimeError("TP_RUN_TOKEN_SECRET must be set in prod")
+    if _generated_run_secret is None:
+        _generated_run_secret = secrets.token_urlsafe(48)
+    return _generated_run_secret

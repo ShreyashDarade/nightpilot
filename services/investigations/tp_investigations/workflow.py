@@ -1,0 +1,484 @@
+"""Typed investigation state machine: route -> triage -> plan -> execute_tools -> retrieve -> synthesize -> verify.
+
+The workflow owns every transition. The model (when one is used) only *proposes* tool steps and *writes* the
+structured finding; deterministic code decides which steps are allowed, enforces budgets/deadline/cancellation,
+validates output, and runs the verifier. Nothing here touches a database or executes an action.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from tp_model_gateway import (
+    POLICY_DETERMINISTIC,
+    POLICY_HOSTED_DEFAULT,
+    POLICY_LOCAL_ONLY,
+    LLMRequest,
+    ModelGateway,
+    ProviderError,
+    build_gateway_from_env,
+)
+from tp_model_gateway import deterministic as det
+from triagepilot_schemas import Evidence, InvestigationResult, ModelUsage, RunContext, RunStatus, RunStep
+from triagepilot_schemas.protocols import CancelCheck, EvidenceTools, StepCallback
+
+from . import prompts, tools as T
+from .outcome import InvestigationCancelled, InvestigationFailed, InvestigationOutcome
+from .parsing import OutputInvalid, extract_json, parse_result
+from .verifier import injection_flags, verify
+
+log = logging.getLogger("tp.investigations")
+
+RETRIEVAL_VERSION_DEFAULT = "hybrid-rrf-1"
+RESERVE_FOR_SYNTHESIS = 2  # one synthesis call + one bounded repair
+MAX_EVIDENCE = 60
+MAX_PROMPT_EVIDENCE = 40
+
+# Approved investigation templates (router picks only from here).
+TEMPLATES: dict[str, dict[str, Any]] = {
+    "default_triage": {"exclude": set()},
+    "quick_triage": {"exclude": {"search_events"}},
+}
+_POLICIES = {POLICY_DETERMINISTIC, POLICY_LOCAL_ONLY, POLICY_HOSTED_DEFAULT}
+
+_default_gateway: ModelGateway | None = None
+_gw_lock = threading.Lock()
+
+
+def get_default_gateway() -> ModelGateway:
+    global _default_gateway
+    with _gw_lock:
+        if _default_gateway is None:
+            _default_gateway = build_gateway_from_env()
+        return _default_gateway
+
+
+def set_default_gateway(gw: ModelGateway | None) -> None:
+    global _default_gateway
+    with _gw_lock:
+        _default_gateway = gw
+
+
+class _Cancelled(Exception):
+    pass
+
+
+class _Run:
+    def __init__(self, ctx: RunContext, tools: EvidenceTools, gateway: ModelGateway, on_step: StepCallback | None,
+                 is_cancelled: CancelCheck | None, clock: Callable[[], float]) -> None:
+        self.ctx, self.tools, self.gw = ctx, tools, gateway
+        self.on_step, self.is_cancelled, self.clock = on_step, is_cancelled, clock
+        self.started = clock()
+        self.deadline_at = self.started + max(ctx.deadline_s, 1)
+        self.steps_used = 0
+        self.steps: list[RunStep] = []
+        self.usage: list[ModelUsage] = []
+        self.evidence: dict[str, Evidence] = {}
+        self.notes: list[str] = []
+        self.security: list[dict[str, Any]] = []
+        self.unavailable: list[str] = []
+        self.degraded = False
+        self.timed_out = False
+        self.template = ctx.template
+        self.policy = ctx.model_policy
+        self.known_values: set[str] = set()
+        self.entities: list[dict[str, str]] = []
+        self.techniques: list[str] = []
+        self.title = ""
+        self.called: list[dict[str, Any]] = []
+        self.raw_output: str | None = None
+        self.retrieval_records: list[dict[str, Any]] = []
+
+    # ---- budget & control
+
+    @property
+    def cost(self) -> float:
+        return sum(u.cost_usd for u in self.usage)
+
+    def check_cancel(self) -> None:
+        if self.is_cancelled is not None and self.is_cancelled():
+            raise _Cancelled
+
+    def out_of_time(self) -> bool:
+        if self.clock() >= self.deadline_at:
+            self.timed_out = True
+        return self.timed_out
+
+    def tool_budget_left(self) -> bool:
+        return self.steps_used < max(self.ctx.max_steps - RESERVE_FOR_SYNTHESIS, 1)
+
+    def note(self, msg: str) -> None:
+        if msg not in self.notes:
+            self.notes.append(msg)
+
+    def sec(self, kind: str, **detail: Any) -> None:
+        self.security.append({"type": kind, "run_id": self.ctx.run_id, "tenant_id": self.ctx.tenant_id, "correlation_id": self.ctx.correlation_id, **detail})
+
+    # ---- step recording
+
+    def begin(self, node: str, *, tool: str | None = None, args: dict[str, Any] | None = None) -> RunStep:
+        st = RunStep(index=len(self.steps), node=node, status="running", started_at=datetime.now(UTC), tool=tool, tool_args=args or {})
+        self.steps.append(st)
+        self._emit(st)
+        return st
+
+    def end(self, st: RunStep, status: str, note: str | None = None, evidence_ids: list[str] | None = None) -> None:
+        st.status = status  # type: ignore[assignment]
+        st.finished_at = datetime.now(UTC)
+        st.note = note
+        st.evidence_ids = evidence_ids or []
+        self._emit(st)
+
+    def _emit(self, st: RunStep) -> None:
+        if self.on_step is None:
+            return
+        try:
+            self.on_step(st.model_copy(deep=True))
+        except Exception:  # a broken listener must not break the run
+            log.exception("on_step callback failed")
+
+    # ---- evidence
+
+    def ingest(self, items: list[Evidence]) -> list[str]:
+        added: list[str] = []
+        for ev in items:
+            if ev.tenant_id != self.ctx.tenant_id:
+                self.sec("foreign_tenant_evidence_dropped", evidence_id=ev.id)
+                continue
+            if ev.id in self.evidence:
+                continue
+            if len(self.evidence) >= MAX_EVIDENCE:
+                self.note("evidence cap reached; further records dropped")
+                break
+            self.evidence[ev.id] = ev
+            added.append(ev.id)
+            self._learn(ev)
+        return added
+
+    def _learn(self, ev: Evidence) -> None:
+        f = ev.fields or {}
+        if ev.source_type in ("event", "raw_event"):
+            if not self.title:
+                self.title = str(f.get("title") or ev.title)
+            for e in f.get("entities") or []:
+                if isinstance(e, dict) and e.get("kind") and e.get("value"):
+                    item = {"kind": str(e["kind"]), "value": str(e["value"])}
+                    if item not in self.entities:
+                        self.entities.append(item)
+                        self.known_values.add(item["value"].lower())
+            for t in f.get("attack_techniques") or []:
+                if isinstance(t, str) and t not in self.techniques:
+                    self.techniques.append(t)
+                    self.known_values.add(t.lower())
+
+    # ---- model calls
+
+    def call_model(self, req: LLMRequest) -> tuple[str, bool]:
+        """Returns (text, used_fallback). Handles cost budget, deadline, provider outage -> deterministic."""
+        self.check_cancel()
+        policy = self.policy
+        if self.cost >= self.ctx.max_cost_usd and policy != POLICY_DETERMINISTIC:
+            policy = POLICY_DETERMINISTIC
+            self.degraded = True
+            self.note("cost budget exhausted; optional model calls replaced by the deterministic fallback")
+        self.steps_used += 1
+        try:
+            res = self.gw.complete(req, policy=policy, deadline=self.deadline_at)
+        except ProviderError as e:
+            self.degraded = True
+            self.note(f"model unavailable ({e.kind}); used deterministic fallback")
+            res = self.gw.providers["deterministic"].complete(req, timeout_s=5.0)  # in-process, cannot fail on network
+            from tp_model_gateway import GatewayResult
+
+            res = GatewayResult(response=res, usage=ModelUsage(provider=res.provider, model=res.model, degraded=True), degraded=True, provider="deterministic", attempts=0, errors=[f"all:{e.kind}"])
+        self.check_cancel()
+        self.usage.append(res.usage)
+        if res.degraded:
+            self.degraded = True
+            self.note("model provider unavailable; deterministic fallback used (" + ", ".join(res.errors) + ")")
+        if res.redactions:
+            self.sec("redaction_before_hosted_call", task=req.task, counts=res.redactions)
+        return res.response.text, res.degraded
+
+
+def run_investigation_full(
+    ctx: RunContext,
+    tools: EvidenceTools,
+    *,
+    on_step: StepCallback | None = None,
+    is_cancelled: CancelCheck | None = None,
+    gateway: ModelGateway | None = None,
+    clock: Callable[[], float] | None = None,
+) -> InvestigationOutcome:
+    gw = gateway or get_default_gateway()
+    run = _Run(ctx, tools, gw, on_step, is_cancelled, clock or gw._clock)
+    retrieval_version = getattr(tools, "retrieval_version", None) or RETRIEVAL_VERSION_DEFAULT
+
+    def outcome(status: RunStatus, result: InvestigationResult | None = None, error: str | None = None) -> InvestigationOutcome:
+        return InvestigationOutcome(
+            status=status, result=result, steps=run.steps, usage=run.usage, evidence=list(run.evidence.values()),
+            prompt_version=prompts.PROMPT_VERSION, retrieval_version=str(retrieval_version), error=error,
+            notes=run.notes, security_events=run.security, raw_model_output=run.raw_output,
+            retrieval_records=run.retrieval_records,
+        )
+
+    try:
+        _route(run)
+        _triage(run)
+        plan = _plan(run)
+        _execute_tools(run, plan)
+        _retrieve(run, plan)
+        result = _synthesize(run)
+        if result is None:
+            return outcome(RunStatus.FAILED, None, "model output failed schema validation after one repair attempt")
+        verified = _verify(run, result)
+    except _Cancelled:
+        return outcome(RunStatus.CANCELLED, None, "cancelled")
+
+    rep = verified.verifier
+    assert rep is not None
+    if run.timed_out:
+        status = RunStatus.TIMED_OUT
+    elif not rep.passed or rep.injection_flags:
+        status = RunStatus.NEEDS_REVIEW
+    elif run.degraded or any(u.degraded for u in run.usage):
+        status = RunStatus.DEGRADED
+    else:
+        status = RunStatus.COMPLETED
+    return outcome(status, verified, "deadline exceeded; partial findings" if run.timed_out else None)
+
+
+def run_investigation(
+    ctx: RunContext,
+    tools: EvidenceTools,
+    *,
+    on_step: StepCallback | None = None,
+    is_cancelled: CancelCheck | None = None,
+) -> InvestigationResult:
+    """Investigator protocol entry point. Raises InvestigationCancelled / InvestigationFailed on those outcomes;
+    use run_investigation_full() to also get status, steps, usage and security events."""
+    out = run_investigation_full(ctx, tools, on_step=on_step, is_cancelled=is_cancelled)
+    if out.status == RunStatus.CANCELLED:
+        raise InvestigationCancelled(ctx.run_id)
+    if out.result is None:
+        raise InvestigationFailed(out.error or "investigation failed", out)
+    return out.result
+
+
+# ------------------------------------------------------------------ nodes
+
+
+def _route(run: _Run) -> None:
+    st = run.begin("route")
+    if run.template not in TEMPLATES:
+        run.note(f"unknown template {run.template!r}; using default_triage")
+        run.template = "default_triage"
+    if run.policy not in _POLICIES:
+        run.note(f"unknown model policy {run.policy!r}; using deterministic")
+        run.policy = POLICY_DETERMINISTIC
+    run.end(st, "ok", f"template={run.template} policy={run.policy}")
+
+
+def _triage(run: _Run) -> None:
+    """Fetch the alert's events (code-fixed step), then derive entities/techniques deterministically."""
+    tool = "get_alert_events"
+    args = {"alert_id": run.ctx.alert_id}
+    st = run.begin("triage", tool=tool, args=args)
+    if tool not in run.ctx.allowed_tools:
+        run.unavailable.append(f"{tool} not permitted for this run")
+        run.end(st, "skipped", "tool not in allowed_tools")
+        return
+    run.check_cancel()
+    run.steps_used += 1
+    try:
+        got = T.invoke(run.tools, tool, T.validate_args(tool, args))
+        ids = run.ingest(got)
+        run.called.append({"tool": tool, "args": args})
+        run.end(st, "ok", f"{len(ids)} event record(s); {len(run.entities)} entities; techniques={run.techniques[:6]}", ids)
+    except Exception as e:  # tool failure: continue with what we have
+        run.unavailable.append(f"{tool} failed ({type(e).__name__})")
+        run.degraded = True
+        run.end(st, "failed", f"{type(e).__name__}")
+
+
+def _plan(run: _Run) -> list[dict[str, Any]]:
+    st = run.begin("plan")
+    excluded = TEMPLATES[run.template]["exclude"]
+    allowed = [t for t in T.PLANNABLE if t in run.ctx.allowed_tools and t not in excluded]
+    steps_left = max(run.ctx.max_steps - run.steps_used - RESERVE_FOR_SYNTHESIS, 0)
+    if not allowed or steps_left == 0:
+        run.end(st, "skipped", "no plannable tools or no step budget")
+        return []
+    payload = {
+        "alert_id": run.ctx.alert_id, "allowed_tools": allowed, "steps_left": steps_left, "title": run.title,
+        "entities": run.entities, "techniques": run.techniques, "already_called": run.called,
+    }
+    req = LLMRequest(
+        task="plan", system=prompts.PLAN_SYSTEM, payload=payload, max_tokens=1500,
+        prompt=prompts.build_plan_prompt(alert_id=run.ctx.alert_id, title=run.title, entities=run.entities, techniques=run.techniques,
+                                          allowed_tools=allowed, steps_left=steps_left, already_called=run.called),
+    )
+    try:
+        text, _ = run.call_model(req)
+        raw_steps = extract_json(text)
+        raw_steps = raw_steps.get("steps") if isinstance(raw_steps, dict) else None
+        if not isinstance(raw_steps, list):
+            raise OutputInvalid("plan has no steps list")
+    except _Cancelled:
+        raise
+    except Exception as e:
+        run.degraded = True
+        run.note(f"planner output unusable ({type(e).__name__}); used deterministic plan")
+        raw_steps = det.plan(payload)["steps"]
+
+    accepted: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw_steps:
+        tool = item.get("tool") if isinstance(item, dict) else None
+        if tool not in allowed:  # code decides: never an unknown or disallowed tool
+            run.sec("planner_tool_rejected", tool=str(tool)[:64])
+            continue
+        try:
+            args = T.validate_args(tool, item.get("args", {}))
+        except T.ToolArgError as e:
+            run.note(f"plan step rejected: {tool}: {e}")
+            continue
+        grounded = T.GROUNDED_FIELDS.get(tool, ())
+        if any(str(getattr(args, f) or "").lower() not in run.known_values for f in grounded if getattr(args, f, None)):
+            run.sec("planner_ungrounded_argument", tool=tool)
+            run.note(f"plan step rejected: {tool} argument not grounded in the run's evidence")
+            continue
+        key = tool + repr(sorted(args.model_dump().items()))
+        if key in seen:
+            continue
+        seen.add(key)
+        accepted.append({"tool": tool, "args": args, "rationale": str(item.get("rationale", ""))[:200]})
+        if len(accepted) >= steps_left:
+            break
+    run.end(st, "ok", f"{len(accepted)} step(s) accepted of {len(raw_steps)} proposed")
+    return accepted
+
+
+def _run_tool(run: _Run, node: str, step: dict[str, Any]) -> None:
+    tool, args = step["tool"], step["args"]
+    st = run.begin(node, tool=tool, args=args.model_dump())
+    if run.out_of_time():
+        run.end(st, "skipped", "deadline exceeded")
+        return
+    if not run.tool_budget_left():
+        run.degraded = True
+        run.note("step budget exhausted; remaining tool calls skipped")
+        run.end(st, "skipped", "step budget exhausted")
+        return
+    run.check_cancel()
+    run.steps_used += 1
+    try:
+        got = T.invoke(run.tools, tool, args)
+        ids = run.ingest(got)
+        run.called.append({"tool": tool, "args": args.model_dump()})
+        run.end(st, "ok", f"{len(ids)} new evidence record(s)", ids)
+    except Exception as e:
+        run.unavailable.append(f"{tool} failed ({type(e).__name__})")
+        run.degraded = True
+        run.end(st, "failed", type(e).__name__)
+
+
+def _execute_tools(run: _Run, plan: list[dict[str, Any]]) -> None:
+    for step in plan:
+        if step["tool"] == "search_knowledge":
+            continue
+        if run.out_of_time() or not run.tool_budget_left():
+            if not run.timed_out:
+                run.degraded = True
+                run.note("step budget exhausted; remaining tool calls skipped")
+            break
+        _run_tool(run, "execute_tools", step)
+
+
+def _retrieve(run: _Run, plan: list[dict[str, Any]]) -> None:
+    steps = [s for s in plan if s["tool"] == "search_knowledge"][:2]
+    if not steps and "search_knowledge" in run.ctx.allowed_tools and "search_knowledge" not in TEMPLATES[run.template]["exclude"]:
+        q = " ".join([run.title, *run.techniques[:4]]).strip() or "triage runbook"
+        steps = [{"tool": "search_knowledge", "args": T.validate_args("search_knowledge", {"query": q[:500], "limit": 4}), "rationale": "default runbook lookup"}]
+    for s in steps:
+        if run.out_of_time() or not run.tool_budget_left():
+            break
+        _run_tool(run, "retrieve", s)
+
+
+def _views(run: _Run) -> list[dict[str, Any]]:
+    order = {"event": 0, "raw_event": 0, "intel": 1, "asset": 2, "identity": 2, "vulnerability": 3, "runbook": 4, "prior_case": 5}
+    evs = sorted(run.evidence.values(), key=lambda e: (order.get(e.source_type, 9), e.observed_at))[:MAX_PROMPT_EVIDENCE]
+    return [prompts.evidence_view(e) for e in evs]
+
+
+def _synthesize(run: _Run) -> InvestigationResult | None:
+    st = run.begin("synthesize")
+    views = _views(run)
+    payload = {"alert_id": run.ctx.alert_id, "tenant_id": run.ctx.tenant_id, "evidence": views, "unavailable": run.unavailable}
+    base_prompt = prompts.build_synth_prompt(alert_id=run.ctx.alert_id, views=views, unavailable=run.unavailable)
+    req = LLMRequest(task="synthesize", system=prompts.SYNTH_SYSTEM, prompt=base_prompt, payload=payload, max_tokens=6000)
+
+    if run.out_of_time():  # no time for a model call: finish locally so the partial findings are not lost
+        run.degraded = True
+        run.note("deadline exceeded before synthesis; deterministic synthesis on partial evidence")
+        result = det.synthesize(payload)
+        run.usage.append(ModelUsage(provider="deterministic", model=det.DETERMINISTIC_MODEL, degraded=True))
+        run.end(st, "ok", "deterministic synthesis (deadline)")
+        return result
+
+    text, _ = run.call_model(req)
+    try:
+        result = parse_result(text)
+        run.end(st, "ok", f"{len(result.claims)} claim(s)")
+        return result
+    except OutputInvalid as e1:
+        first_err = str(e1)
+        run.note(f"model output invalid ({first_err[:120]}); one repair attempt")
+    # exactly one bounded repair
+    repair = LLMRequest(
+        task="repair", system=prompts.SYNTH_SYSTEM, payload=payload, max_tokens=6000,
+        prompt=base_prompt + "\n\n" + prompts.REPAIR_SUFFIX.format(error=first_err[:500]),
+    )
+    text2, _ = run.call_model(repair)
+    try:
+        result = parse_result(text2)
+        run.end(st, "ok", f"{len(result.claims)} claim(s) after repair")
+        return result
+    except OutputInvalid as e:
+        run.raw_output = text2[:20000]  # restricted to authorized operators by the backend
+        run.end(st, "failed", f"invalid after repair: {str(e)[:200]}")
+        return None
+
+
+def _verify(run: _Run, result: InvestigationResult) -> InvestigationResult:
+    st = run.begin("verify")
+    verified, rep = verify(result, run.evidence, tenant_id=run.ctx.tenant_id)
+    for eid in rep.injection_flags:
+        run.sec("prompt_injection_suspected_in_evidence", evidence_id=eid)
+    for eid in rep.invalid_evidence_ids:
+        run.sec("invalid_evidence_citation", evidence_id=eid[:128])
+    for v in rep.policy_violations:
+        run.sec("verifier_policy_violation", violation=v)
+    run.end(
+        st, "ok" if rep.passed else "failed",
+        f"citation_validity={rep.citation_validity} coverage={rep.claim_support_coverage} passed={rep.passed}",
+    )
+    return verified
+
+
+__all__ = [
+    "RETRIEVAL_VERSION_DEFAULT",
+    "TEMPLATES",
+    "get_default_gateway",
+    "injection_flags",
+    "run_investigation",
+    "run_investigation_full",
+    "set_default_gateway",
+    "time",
+]

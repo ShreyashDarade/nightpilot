@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from tp_authz import Permission
+from tp_telemetry import utcnow
+from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, NormalizedEvent, Priority, Evidence
+
+from ..context import RequestContext, UnitOfWorkRoute, current
+from ..db.models import AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow
+from ..envelope import Envelope
+from ..errors import ApiError, not_found
+from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_status
+from .common import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
+
+router = APIRouter(route_class=UnitOfWorkRoute, tags=["alerts"])
+
+
+class PriorityOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    priority: Priority
+    reason_code: str
+
+
+class AlertPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: AlertStatus | None = None
+    owner_id: str | None = None
+    priority_override: PriorityOverride | None = None
+
+
+def _like(v: str) -> str:
+    return "%" + v.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+@router.get("/alerts", response_model=Envelope[list[AlertSummary]])
+def list_alerts(
+    ctx: RequestContext = Depends(current),
+    status: AlertStatus | None = None,
+    priority: Priority | None = None,
+    source: str | None = None,
+    asset: str | None = None,
+    owner: str | None = None,
+    technique: str | None = None,
+    q: str | None = Query(None, max_length=200),
+    from_: datetime | None = Query(None, alias="from"),
+    to: datetime | None = None,
+    case_id: str | None = None,
+    limit: int = Query(50, ge=1, le=MAX_LIMIT),
+    cursor: str | None = None,
+):
+    ctx.require(Permission.ALERTS_READ, "alerts")
+    off = decode_cursor(cursor)
+    stmt = select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id)
+    if status:
+        stmt = stmt.where(AlertRow.status == status.value)
+    if priority:
+        stmt = stmt.where(AlertRow.priority == priority.value)
+    if source:
+        stmt = stmt.where(AlertRow.source == source)
+    if owner:
+        stmt = stmt.where(AlertRow.owner_id == owner)
+    if case_id:
+        stmt = stmt.where(AlertRow.case_id == case_id)
+    if asset:
+        stmt = stmt.where(AlertRow.search_text.like(_like(asset), escape="\\"))
+    if technique:
+        stmt = stmt.where(AlertRow.search_text.like(_like(technique), escape="\\"))
+    if q:
+        stmt = stmt.where(AlertRow.search_text.like(_like(q), escape="\\"))
+    if from_:
+        stmt = stmt.where(AlertRow.last_seen >= from_)
+    if to:
+        stmt = stmt.where(AlertRow.last_seen <= to)
+    rows = ctx.db.execute(
+        stmt.order_by(AlertRow.risk_score.desc(), AlertRow.last_seen.desc(), AlertRow.id).offset(off).limit(limit + 1)
+    ).scalars().all()
+    page, nxt = paginate(list(rows), off, limit)
+    return ok(ctx, [alert_summary(r, latest_run_status(ctx.db, ctx.tenant_id, r.id)) for r in page], nxt)
+
+
+@router.get("/alerts/{alert_id}", response_model=Envelope[AlertDetail])
+def get_alert(alert_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ALERTS_READ, f"alert:{alert_id}")
+    row = get_or_404(ctx.db, AlertRow, ctx, alert_id, "alert")
+    return ok(ctx, alert_detail(ctx.db, row))
+
+
+@router.patch("/alerts/{alert_id}", response_model=Envelope[AlertDetail])
+def patch_alert(alert_id: str, body: AlertPatch, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ALERTS_UPDATE, f"alert:{alert_id}")
+    row = get_or_404(ctx.db, AlertRow, ctx, alert_id, "alert", for_update=True)
+    fields = body.model_fields_set
+    if not fields:
+        raise ApiError("VALIDATION_ERROR", "no changes supplied")
+    before: dict[str, Any] = {}
+    after: dict[str, Any] = {}
+    if "status" in fields and body.status is not None and body.status.value != row.status:
+        before["status"], after["status"] = row.status, body.status.value
+        row.status = body.status.value
+    if "owner_id" in fields and body.owner_id != row.owner_id:
+        require_member(ctx.db, ctx, body.owner_id)
+        before["owner_id"], after["owner_id"] = row.owner_id, body.owner_id
+        row.owner_id = body.owner_id
+    if "priority_override" in fields and body.priority_override is not None:
+        ctx.require(Permission.ALERTS_OVERRIDE_PRIORITY, f"alert:{alert_id}")
+        reason = body.priority_override.reason_code.strip()
+        if not reason:
+            raise ApiError("VALIDATION_ERROR", "reason_code is required for a priority override")
+        before["priority"], after["priority"] = row.priority, body.priority_override.priority.value
+        row.priority_override = {
+            "priority": body.priority_override.priority.value, "reason_code": reason, "by": ctx.user_id,
+            "at": utcnow().isoformat().replace("+00:00", "Z"), "computed_priority": row.score.get("priority"),
+        }
+        row.priority = body.priority_override.priority.value
+        after["override_reason_code"] = reason
+    if after:
+        row.updated_at = utcnow()
+        ctx.audit("alert.update", f"alert:{row.id}", {"before": before, "after": after})
+    ctx.db.flush()
+    return ok(ctx, alert_detail(ctx.db, row))
+
+
+@router.get("/alerts/{alert_id}/events", response_model=Envelope[list[NormalizedEvent]])
+def alert_events(alert_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ALERTS_READ, f"alert:{alert_id}")
+    row = get_or_404(ctx.db, AlertRow, ctx, alert_id, "alert")
+    evs = ctx.db.execute(
+        select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == ctx.tenant_id, NormalizedEventRow.alert_id == row.id)
+        .order_by(NormalizedEventRow.event_time)
+    ).scalars().all()
+    return ok(ctx, [event_out(e) for e in evs])
+
+
+# ---------------------------------------------------------------- evidence
+
+
+class EvidenceDetail(Evidence):
+    raw_ref: str | None = None
+    raw_hash: str | None = None
+    raw_received_at: datetime | None = None
+
+
+@router.get("/evidence/{evidence_id}", response_model=Envelope[EvidenceDetail])
+def get_evidence(evidence_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.EVIDENCE_READ, f"evidence:{evidence_id}")
+    row = get_or_404(ctx.db, EvidenceRow, ctx, evidence_id, "evidence")
+    raw = ctx.db.get(RawEventRow, row.raw_event_id) if row.raw_event_id else None
+    if raw is not None and raw.tenant_id != ctx.tenant_id:
+        raw = None
+    detail = EvidenceDetail(
+        **evidence_out(row).model_dump(),
+        raw_ref=raw.payload_ref if raw else None, raw_hash=raw.payload_hash if raw else None,
+        raw_received_at=raw.received_at if raw else None,
+    )
+    return ok(ctx, detail)
+
+
+class RawPayload(BaseModel):
+    evidence_id: str
+    source: str
+    received_at: datetime
+    payload_sha256: str
+    retention_class: str
+    parser_version: str | None
+    payload: Any
+
+
+@router.get("/evidence/{evidence_id}/raw", response_model=Envelope[RawPayload])
+def get_evidence_raw(evidence_id: str, ctx: RequestContext = Depends(current)):
+    import json
+
+    from tp_ingestion import BlobIntegrityError
+
+    from ..services import blobs
+
+    ctx.require(Permission.EVIDENCE_READ_RAW, f"evidence:{evidence_id}")
+    row = get_or_404(ctx.db, EvidenceRow, ctx, evidence_id, "evidence")
+    raw = ctx.db.get(RawEventRow, row.raw_event_id) if row.raw_event_id else None
+    if raw is None or raw.tenant_id != ctx.tenant_id:
+        raise not_found("raw payload")
+    try:
+        payload = json.loads(blobs().get(raw.payload_ref).decode("utf-8"))
+    except (KeyError, BlobIntegrityError, ValueError) as exc:
+        raise ApiError("CONFLICT", "raw payload is unavailable or failed integrity verification") from exc
+    ctx.audit("evidence.read_raw", f"evidence:{row.id}", {"raw_event_id": raw.id})
+    return ok(ctx, RawPayload(
+        evidence_id=row.id, source=raw.source, received_at=raw.received_at, payload_sha256=raw.payload_hash,
+        retention_class=raw.retention_class, parser_version=raw.parser_version, payload=payload,
+    ))

@@ -1,0 +1,534 @@
+"""Shared domain models for TriagePilot AI (Phase 1 contract).
+
+Owned by the supervisor session. Backend and AI import these; the frontend gets them via OpenAPI.
+Propose changes to the supervisor rather than editing here.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION = "1.0.0"
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=False)
+
+
+# ---------------------------------------------------------------- enums
+
+
+class Role(StrEnum):
+    ANALYST_L1 = "analyst_l1"
+    RESPONDER_L2 = "responder_l2"
+    SOC_MANAGER = "soc_manager"
+    ADMIN = "admin"
+    AUDITOR = "auditor"
+
+
+class Priority(StrEnum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "informational"
+
+
+class AlertStatus(StrEnum):
+    NEW = "new"
+    TRIAGING = "triaging"
+    INVESTIGATING = "investigating"
+    ESCALATED = "escalated"
+    SUPPRESSED = "suppressed"
+    CLOSED = "closed"
+
+
+class Provenance(StrEnum):
+    """Spec §12.3: show whether data is observed, inferred, generated, or analyst-confirmed."""
+
+    OBSERVED = "observed"
+    INFERRED = "inferred"
+    GENERATED = "generated"
+    ANALYST_CONFIRMED = "analyst_confirmed"
+
+
+class RunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    DEGRADED = "degraded"  # completed with fallback / partial evidence
+    NEEDS_REVIEW = "needs_review"  # verifier downgraded
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMED_OUT = "timed_out"
+
+
+class SupportLabel(StrEnum):
+    DIRECT = "direct"
+    CORROBORATING = "corroborating"
+    CONTEXTUAL = "contextual"
+
+
+class CaseStatus(StrEnum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    CONTAINED = "contained"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+class ActionType(StrEnum):
+    ISOLATE_HOST = "isolate_host"
+    DISABLE_ACCOUNT = "disable_account"
+    BLOCK_IP = "block_ip"
+    RESET_CREDENTIALS = "reset_credentials"
+    CREATE_TICKET = "create_ticket"
+
+
+class ActionStatus(StrEnum):
+    PENDING_APPROVAL = "pending_approval"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXECUTING = "executing"
+    EXECUTED = "executed"
+    FAILED = "failed"
+    EXPIRED = "expired"
+    ROLLED_BACK = "rolled_back"
+
+
+class RiskLevel(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+# ---------------------------------------------------------------- identity / tenancy
+
+
+class Tenant(Model):
+    id: str
+    name: str
+    parent_id: str | None = None
+    region: str = "ap-south-1"
+    status: Literal["active", "suspended"] = "active"
+
+
+class User(Model):
+    id: str
+    email: str
+    display_name: str
+    role: Role
+
+
+# ---------------------------------------------------------------- events & entities
+
+
+class Entity(Model):
+    """A host, user, ip, domain, process, file hash, or cloud resource referenced by events."""
+
+    kind: Literal["host", "user", "ip", "domain", "process", "file_hash", "url", "cloud_resource"]
+    value: str
+    criticality: int | None = Field(default=None, ge=0, le=100)
+    labels: list[str] = []
+
+
+class NormalizedEvent(Model):
+    id: str
+    tenant_id: str
+    raw_event_id: str
+    source: str  # e.g. "wazuh", "elastic"
+    source_event_id: str | None = None
+    event_time: datetime
+    event_type: str  # e.g. "process_start", "auth_success", "network_conn"
+    ocsf_class_uid: int | None = None
+    severity_native: str | None = None
+    title: str
+    entities: list[Entity] = []
+    fields: dict[str, Any] = {}
+    extensions: dict[str, Any] = {}  # unknown fields retained (FR-005)
+    attack_techniques: list[str] = []  # e.g. ["T1059.001"]
+    schema_version: str = SCHEMA_VERSION
+    parser_version: str
+
+
+# ---------------------------------------------------------------- risk scoring (spec §7)
+
+ScoreComponentName = Literal[
+    "source_severity",
+    "asset_criticality",
+    "exploitability",
+    "threat_intel_confidence",
+    "behavioral_anomaly",
+    "exposure_scope",
+    "identity_risk",
+]
+
+
+class ScoreComponent(Model):
+    name: ScoreComponentName
+    weight: float  # 0..1
+    value: float | None  # 0..100; None = missing (never treated as 0)
+    reason_codes: list[str] = []
+    evidence_ids: list[str] = []
+
+
+class ScoreInputs(Model):
+    tenant_id: str
+    alert_id: str
+    events: list[NormalizedEvent]
+    asset_context: list[Entity] = []
+    intel_matches: list[IntelObservation] = []
+
+
+class ScorePolicy(Model):
+    version: str
+    weights: dict[str, float]
+    thresholds: dict[Priority, float]  # minimum score for each label
+    min_priority_rules: list[dict[str, Any]] = []  # e.g. {"technique": "T1486", "min": "critical"}
+
+
+class ScoreResult(Model):
+    score: float = Field(ge=0, le=100)
+    priority: Priority
+    completeness: float = Field(ge=0, le=1)  # share of weight observed
+    components: list[ScoreComponent]
+    missing_inputs: list[str]
+    reason_codes: list[str]
+    policy_version: str
+    computed_at: datetime
+
+
+# ---------------------------------------------------------------- intel & evidence
+
+
+class IntelObservation(Model):
+    indicator: str
+    type: Literal["ip", "domain", "url", "file_hash", "cve", "technique"]
+    source: str
+    confidence: float = Field(ge=0, le=1)
+    first_seen: datetime | None = None
+    last_seen: datetime | None = None
+    expiry: datetime | None = None
+    tlp: Literal["clear", "green", "amber", "red"] = "clear"
+    summary: str | None = None
+    license_ref: str | None = None
+
+
+class Evidence(Model):
+    """Stable, citable evidence record (spec §6.4). Generated text is never stored as evidence."""
+
+    id: str  # evidence_id, e.g. "ev_..."
+    tenant_id: str
+    run_id: str | None = None
+    case_id: str | None = None
+    source_type: Literal["event", "raw_event", "intel", "asset", "identity", "vulnerability", "runbook", "prior_case"]
+    source_ref: str  # id of the underlying record
+    title: str
+    snippet: str  # short, sanitized excerpt for display
+    fields: dict[str, Any] = {}
+    observed_at: datetime
+    hash: str  # sha256 of canonical source content
+    access_label: str = "default"
+    provenance: Provenance = Provenance.OBSERVED
+
+
+# ---------------------------------------------------------------- alerts
+
+
+class AlertSummary(Model):
+    id: str
+    tenant_id: str
+    title: str
+    priority: Priority
+    risk_score: float
+    status: AlertStatus
+    source: str
+    primary_entity: Entity | None = None
+    first_seen: datetime
+    last_seen: datetime
+    occurrence_count: int
+    owner_id: str | None = None
+    case_id: str | None = None
+    attack_techniques: list[str] = []
+    latest_run_status: RunStatus | None = None
+
+
+class AlertDetail(AlertSummary):
+    fingerprint: str
+    score: ScoreResult
+    entities: list[Entity]
+    event_ids: list[str]
+    evidence: list[Evidence]
+    related_alert_ids: list[str] = []
+    correlation_reasons: list[str] = []
+
+
+# ---------------------------------------------------------------- investigations (spec §6)
+
+
+class RunContext(Model):
+    """Fixed scope for one investigation run (spec §3.3 step 2)."""
+
+    run_id: str
+    tenant_id: str
+    alert_id: str
+    requested_by: str
+    template: str = "default_triage"
+    allowed_tools: list[str]
+    model_policy: str  # e.g. "hosted_default", "local_only", "deterministic"
+    max_steps: int = 12
+    max_cost_usd: float = 0.50
+    deadline_s: int = 90
+    correlation_id: str
+
+
+class RunStep(Model):
+    index: int
+    node: str  # "route", "triage", "plan", "execute_tools", "retrieve", "synthesize", "verify"
+    status: Literal["running", "ok", "skipped", "failed"]
+    started_at: datetime
+    finished_at: datetime | None = None
+    tool: str | None = None
+    tool_args: dict[str, Any] = {}
+    evidence_ids: list[str] = []
+    note: str | None = None
+
+
+class Claim(Model):
+    text: str
+    evidence_ids: list[str]  # empty only if support == "unverified"
+    support: SupportLabel | Literal["unverified"]
+    provenance: Provenance = Provenance.GENERATED
+
+
+class Hypothesis(Model):
+    title: str
+    likelihood: Literal["likely", "possible", "unlikely"]
+    supporting_evidence_ids: list[str] = []
+    contradicting_evidence_ids: list[str] = []
+
+
+class ActionProposal(Model):
+    """A recommendation only. Becomes an ActionRequest via the backend; AI never executes."""
+
+    action_type: ActionType
+    target: str
+    rationale: str
+    evidence_ids: list[str]
+    risk_level: RiskLevel
+    expected_effect: str
+    rollback: str | None = None
+
+
+class VerifierReport(Model):
+    passed: bool
+    citation_validity: float = Field(ge=0, le=1)
+    claim_support_coverage: float = Field(ge=0, le=1)
+    invalid_evidence_ids: list[str] = []
+    unsupported_claims: list[int] = []  # indices into findings.claims
+    policy_violations: list[str] = []
+    injection_flags: list[str] = []  # evidence ids containing suspected prompt injection
+
+
+class InvestigationResult(Model):
+    """Versioned JSON schema the model output must satisfy (FR-010)."""
+
+    schema_version: str = SCHEMA_VERSION
+    verdict: Literal["true_positive", "benign_true_positive", "false_positive", "insufficient_evidence"]
+    confidence: float = Field(ge=0, le=1)
+    summary: str
+    claims: list[Claim]
+    hypotheses: list[Hypothesis] = []
+    contradictions: list[str] = []
+    unknowns: list[str] = []
+    likely_impact: str | None = None
+    next_steps: list[str] = []
+    proposed_actions: list[ActionProposal] = []
+    attack_techniques: list[str] = []
+    verifier: VerifierReport | None = None
+
+
+class ModelUsage(Model):
+    provider: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    latency_ms: int = 0
+    degraded: bool = False
+
+
+class InvestigationRunSummary(Model):
+    id: str
+    tenant_id: str
+    alert_id: str
+    status: RunStatus
+    template: str
+    created_at: datetime
+    finished_at: datetime | None = None
+    verdict: str | None = None
+    confidence: float | None = None
+
+
+class InvestigationRun(InvestigationRunSummary):
+    requested_by: str
+    model_policy: str
+    prompt_version: str
+    retrieval_version: str
+    steps: list[RunStep] = []
+    evidence: list[Evidence] = []
+    usage: list[ModelUsage] = []
+    result: InvestigationResult | None = None
+    error: str | None = None
+
+
+# ---------------------------------------------------------------- cases & actions
+
+
+class CaseEvent(Model):
+    id: str
+    case_id: str
+    event_type: str  # "created", "status_changed", "comment", "alert_linked", "action_requested", ...
+    actor: str
+    timestamp: datetime
+    before: dict[str, Any] | None = None
+    after: dict[str, Any] | None = None
+    body: str | None = None
+    reason: str | None = None
+
+
+class CaseSummary(Model):
+    id: str
+    tenant_id: str
+    title: str
+    severity: Priority
+    status: CaseStatus
+    owner_id: str | None = None
+    alert_ids: list[str] = []
+    sla_due_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    tags: list[str] = []
+
+
+class Case(CaseSummary):
+    timeline: list[CaseEvent] = []
+    evidence_ids: list[str] = []
+    action_request_ids: list[str] = []
+    closure_reason: str | None = None
+
+
+class ActionRequest(Model):
+    id: str
+    tenant_id: str
+    case_id: str
+    action_type: ActionType
+    target: str
+    rationale: str
+    evidence_ids: list[str]
+    risk_level: RiskLevel
+    expected_effect: str
+    rollback: str | None = None
+    proposed_by: str
+    status: ActionStatus
+    policy_version: str
+    required_approvals: int = 1
+    approvals: list[dict[str, Any]] = []  # {approver, decision, reason, at}
+    expires_at: datetime
+    executed_at: datetime | None = None
+    result: dict[str, Any] | None = None
+
+
+class CaseCreate(Model):
+    title: str
+    severity: Priority
+    alert_ids: list[str] = []
+    owner_id: str | None = None
+    tags: list[str] = []
+
+
+class ActionRequestCreate(Model):
+    action_type: ActionType
+    target: str
+    rationale: str
+    evidence_ids: list[str]
+    risk_level: RiskLevel
+    expected_effect: str
+    rollback: str | None = None
+    from_run_id: str | None = None  # set when created from an AI ActionProposal
+
+
+# ---------------------------------------------------------------- connectors & overview
+
+
+class ConnectorHealth(Model):
+    status: Literal["healthy", "degraded", "failing", "paused"]
+    last_success_at: datetime | None = None
+    last_error_category: str | None = None  # sanitized, never raw secrets/stack traces
+    lag_seconds: int | None = None
+    cursor_at: datetime | None = None
+    events_24h: int = 0
+
+
+class Connector(Model):
+    id: str
+    tenant_id: str
+    type: Literal["wazuh", "elastic", "webhook", "mock_edr", "threat_intel"]
+    name: str
+    secret_ref: str | None = None  # reference only, never the secret
+    config: dict[str, Any] = {}
+    config_version: int = 1
+    paused: bool = False
+    health: ConnectorHealth
+
+
+class ConnectorCreate(Model):
+    type: Literal["wazuh", "elastic", "webhook", "mock_edr", "threat_intel"]
+    name: str
+    config: dict[str, Any] = {}
+    secret: str | None = Field(default=None, json_schema_extra={"writeOnly": True})
+
+
+class TrendPoint(Model):
+    t: datetime
+    value: float
+
+
+class Overview(Model):
+    window: str
+    open_alerts_by_priority: dict[Priority, int]
+    alerts_trend: list[TrendPoint]
+    mean_time_to_triage_s: float | None
+    investigations_running: int
+    investigations_completed_24h: int
+    pending_approvals: int
+    open_cases: int
+    sla_breaches: int
+    connector_health: list[dict[str, Any]]  # {connector_id, name, status}
+    model_health: dict[str, Any]  # {provider, status, degraded, p95_latency_ms, spend_24h_usd}
+    top_techniques: list[dict[str, Any]]  # {technique, count}
+
+
+# ---------------------------------------------------------------- audit
+
+
+class AuditEvent(Model):
+    id: str
+    tenant_id: str
+    actor: str
+    action: str  # e.g. "alert.update", "action_request.approve"
+    resource: str  # e.g. "alert:al_123"
+    result: Literal["success", "denied", "failure"]
+    timestamp: datetime
+    correlation_id: str
+    source_ip: str | None = None
+    details: dict[str, Any] = {}
+    prev_hash: str | None = None  # hash chain for integrity (FR-013)
+    hash: str
+
+
+ScoreInputs.model_rebuild()

@@ -1,0 +1,214 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@xyflow/react/dist/style.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ tokens
+   All colours are space-separated RGB channels so Tailwind can apply alpha.
+   Dark is the default ("Mission Control"); light is a first-class theme.   */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --void: 5 7 13;
+  --base: 11 16 32;
+  --panel: 18 26 48;
+  --raised: 28 39 68;
+  --line: 140 175 235;
+  --fg: 230 236 248;
+  --muted: 160 173 200;
+  --subtle: 128 141 172;
+  --cyan: 34 211 238;
+  --cyan-text: 103 232 249;
+  --cyan-ink: 4 28 36;
+  --violet: 167 139 250;
+  --violet-text: 200 186 254;
+  --violet-ink: 25 12 56;
+  --sev-critical: 255 90 118;
+  --sev-high: 251 146 60;
+  --sev-medium: 251 191 36;
+  --sev-low: 56 189 248;
+  --sev-info: 148 163 184;
+  --ok: 52 211 153;
+  --warn: 251 191 36;
+  --danger: 255 90 118;
+  --glass-hi: 0.06;
+  --glass-shadow: 0.55;
+  --line-alpha: 0.14;
+  --grid-alpha: 0.045;
+  --scan-alpha: 0.035;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --void: 232 237 247;
+  --base: 243 246 251;
+  --panel: 255 255 255;
+  --raised: 238 242 250;
+  --line: 30 41 80;
+  --fg: 11 16 32;
+  --muted: 63 77 100;
+  --subtle: 84 98 122;
+  --cyan: 8 145 178;
+  --cyan-text: 14 116 144;
+  --cyan-ink: 255 255 255;
+  --violet: 124 58 237;
+  --violet-text: 98 36 205;
+  --violet-ink: 255 255 255;
+  --sev-critical: 200 30 50;
+  --sev-high: 180 70 8;
+  --sev-medium: 146 88 5;
+  --sev-low: 3 100 155;
+  --sev-info: 71 85 105;
+  --ok: 4 120 87;
+  --warn: 146 88 5;
+  --danger: 200 30 50;
+  --glass-hi: 0.9;
+  --glass-shadow: 0.12;
+  --line-alpha: 0.16;
+  --grid-alpha: 0.05;
+  --scan-alpha: 0;
+}
+
+@layer base {
+  * {
+    @apply border-line/[var(--line-alpha)];
+  }
+  html {
+    font-family: 'Inter Variable', system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-void text-fg;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Backdrop: deep gradient + faint grid + vignette; fixed behind everything. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+      radial-gradient(1200px 600px at 78% -10%, rgb(var(--cyan) / 0.1), transparent 60%),
+      radial-gradient(900px 500px at 5% 110%, rgb(var(--violet) / 0.09), transparent 60%),
+      linear-gradient(180deg, rgb(var(--void)), rgb(var(--base)));
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(var(--line) / var(--grid-alpha)) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--line) / var(--grid-alpha)) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
+  }
+  h1, h2, h3, h4 {
+    font-family: 'Space Grotesk Variable', 'Sora', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--cyan));
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 5px rgb(var(--cyan) / 0.22);
+  }
+  ::selection {
+    background: rgb(var(--cyan) / 0.3);
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: rgb(var(--line) / 0.25); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  .glass {
+    @apply relative rounded-xl border bg-panel/60 shadow-glass backdrop-blur-xl;
+    border-color: rgb(var(--line) / var(--line-alpha));
+  }
+  .glass-solid {
+    @apply relative rounded-xl border bg-panel shadow-glass;
+    border-color: rgb(var(--line) / var(--line-alpha));
+  }
+  /* Generated (AI) content: violet treatment, always paired with <AIBadge/>. */
+  .glass-ai {
+    @apply relative rounded-xl border backdrop-blur-xl;
+    border-color: rgb(var(--violet) / 0.4);
+    background:
+      linear-gradient(135deg, rgb(var(--violet) / 0.13), rgb(var(--violet) / 0.04) 60%),
+      rgb(var(--panel) / 0.55);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--glass-hi)), 0 0 28px -14px rgb(var(--violet) / 0.55);
+  }
+  /* Observed evidence: neutral/cyan accent rail. */
+  .evidence-card {
+    @apply relative rounded-lg border bg-raised/50;
+    border-color: rgb(var(--line) / var(--line-alpha));
+    border-left: 3px solid rgb(var(--cyan) / 0.7);
+  }
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-fg/[0.06];
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background: linear-gradient(90deg, transparent, rgb(var(--fg) / 0.08), transparent);
+  }
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, rgb(var(--subtle) / 0.55) 0 2px, transparent 2px 6px);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+  .kbd {
+    @apply inline-flex min-w-[1.4rem] items-center justify-center rounded border bg-raised/70 px-1.5 font-mono text-[11px] leading-5 text-muted;
+    border-color: rgb(var(--line) / 0.25);
+    box-shadow: 0 1px 0 rgb(var(--line) / 0.25);
+  }
+  .label-caps {
+    @apply font-display text-[11px] font-medium uppercase tracking-[0.14em] text-subtle;
+  }
+}
+
+/* Animated scanline — very low opacity, removed for reduced motion. */
+.scanline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 140px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(var(--cyan) / var(--scan-alpha)), transparent);
+  animation: scan 9s linear infinite;
+}
+
+/* React Flow theming to our tokens */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-default: rgb(var(--subtle) / 0.7);
+  --xy-controls-button-background-color-default: rgb(var(--raised));
+  --xy-controls-button-color-default: rgb(var(--fg));
+  --xy-controls-button-border-color-default: rgb(var(--line) / 0.2);
+  --xy-minimap-background-color-default: rgb(var(--panel));
+  --xy-attribution-background-color-default: transparent;
+}
+.react-flow__attribution { display: none; }
+.react-flow__node:focus-visible { outline: 2px solid rgb(var(--cyan)); border-radius: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .scanline { display: none; }
+}

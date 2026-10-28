@@ -1,0 +1,153 @@
+"""Per-request context: authenticated identity (tenant from the signed token only), DB session,
+permission checks, audit helper and the unit-of-work route class."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from typing import Any
+
+from fastapi import Depends, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.routing import APIRoute
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from tp_authz import Permission, TokenError, decode_token, permissions_for
+
+from . import audit
+from .config import get_settings, jwt_secret
+from .db.base import session_factory
+from .db.models import MembershipRow, TenantRow, UserRow
+from .errors import ApiError, error_response
+
+
+@dataclass
+class RequestContext:
+    db: Session
+    request_id: str
+    source_ip: str | None
+    user_id: str
+    tenant_id: str
+    role: str
+    email: str = ""
+    display_name: str = ""
+    deferred_audits: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def permissions(self) -> frozenset[Permission]:
+        return permissions_for(self.role)
+
+    def require(self, permission: Permission, resource: str = "-") -> None:
+        if permission not in self.permissions:
+            self.deferred_audits.append(
+                dict(action="authz.denied", resource=resource, result="denied", details={"permission": permission.value})
+            )
+            raise ApiError("PERMISSION_DENIED", "You do not have permission to perform this action")
+
+    def audit(self, action: str, resource: str, details: dict[str, Any] | None = None, result: str = "success") -> None:
+        audit.record(
+            self.db,
+            tenant_id=self.tenant_id,
+            actor=self.user_id,
+            action=action,
+            resource=resource,
+            correlation_id=self.request_id,
+            result=result,
+            source_ip=self.source_ip,
+            details=details,
+        )
+
+    def flush_deferred_audits(self) -> None:
+        pending, self.deferred_audits = self.deferred_audits, []
+        for item in pending:
+            audit.record_independent(
+                tenant_id=self.tenant_id,
+                actor=self.user_id,
+                correlation_id=self.request_id,
+                source_ip=self.source_ip,
+                **item,
+            )
+
+
+def _bearer(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise ApiError("AUTHENTICATION_REQUIRED", "Authentication required")
+    return token.strip()
+
+
+def authenticate(request: Request) -> Iterator[RequestContext]:
+    """Resolve the caller. Role and membership are re-read from the DB on every request, so a
+    demoted or removed user loses access immediately even with an unexpired token."""
+    token = _bearer(request)
+    try:
+        claims = decode_token(token, secret=jwt_secret())
+    except TokenError as exc:
+        raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token") from exc
+
+    db = session_factory()()
+    db.info["tenant_id"] = claims.tid
+    try:
+        row = db.execute(
+            select(MembershipRow, UserRow, TenantRow)
+            .join(UserRow, UserRow.id == MembershipRow.user_id)
+            .join(TenantRow, TenantRow.id == MembershipRow.tenant_id)
+            .where(MembershipRow.user_id == claims.sub, MembershipRow.tenant_id == claims.tid)
+        ).first()
+        if row is None or row.UserRow.status != "active" or row.TenantRow.status != "active":
+            db.rollback()
+            raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token")
+        ctx = RequestContext(
+            db=db,
+            request_id=getattr(request.state, "request_id", "req_unknown"),
+            source_ip=request.client.host if request.client else None,
+            user_id=claims.sub,
+            tenant_id=claims.tid,
+            role=row.MembershipRow.role,  # authoritative, not the token's claim
+            email=row.UserRow.email,
+            display_name=row.UserRow.display_name,
+        )
+        request.state.ctx = ctx
+        yield ctx
+    finally:
+        db.close()
+
+
+def current(ctx: RequestContext = Depends(authenticate)) -> RequestContext:
+    return ctx
+
+
+class UnitOfWorkRoute(APIRoute):
+    """Commit the request transaction after a successful handler, roll back on any error, then
+    persist deferred audit events for denied attempts (so denials survive the rollback)."""
+
+    def get_route_handler(self) -> Callable[[Request], Any]:
+        original = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            try:
+                response = await original(request)
+            except Exception as exc:
+                ctx: RequestContext | None = getattr(request.state, "ctx", None)
+                if ctx is not None:
+                    await run_in_threadpool(ctx.db.rollback)
+                    await run_in_threadpool(ctx.flush_deferred_audits)
+                if isinstance(exc, ApiError):
+                    return error_response(request, exc)
+                raise
+            ctx = getattr(request.state, "ctx", None)
+            if ctx is not None:
+                try:
+                    await run_in_threadpool(ctx.db.commit)
+                except Exception:
+                    await run_in_threadpool(ctx.db.rollback)
+                    raise
+            response.headers["X-Request-ID"] = getattr(request.state, "request_id", "")
+            return response
+
+        return handler
+
+
+_ = (get_settings, asyncio)

@@ -1,0 +1,152 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertTriangle, CheckCircle2, Copy, Info, RefreshCw, ShieldX, X, type LucideIcon } from 'lucide-react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { ApiError } from '@/api/client';
+import { cn } from '@/lib/cn';
+import { Button } from './button';
+
+export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('skeleton h-4 w-full', className)} />;
+
+export function LoadingRows({ rows = 6, className }: { rows?: number; className?: string }) {
+  return (
+    <div className={cn('space-y-2.5', className)} role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-11" />
+      ))}
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
+export function EmptyState({ icon: Icon = Info, title, children, action }: { icon?: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-full border border-line/25 bg-raised/50 text-subtle">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <h3 className="font-display text-base font-medium">{title}</h3>
+      {children && <p className="max-w-md text-sm text-muted">{children}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+export function errorInfo(error: unknown): { title: string; message: string; code?: string; requestId?: string; forbidden: boolean } {
+  if (error instanceof ApiError) {
+    const forbidden = error.status === 403;
+    return {
+      title: forbidden ? 'Not permitted' : error.status === 404 ? 'Not found' : error.status === 0 ? 'Connection problem' : 'Something went wrong',
+      message: error.message,
+      code: error.code,
+      requestId: error.requestId,
+      forbidden,
+    };
+  }
+  return { title: 'Something went wrong', message: error instanceof Error ? error.message : 'Unexpected error.', forbidden: false };
+}
+
+export function RequestId({ id }: { id?: string }) {
+  if (!id) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 font-mono text-xs text-subtle">
+      Request ID <span className="text-muted">{id}</span>
+      <button
+        type="button"
+        aria-label="Copy request ID"
+        className="rounded p-0.5 hover:bg-fg/10 hover:text-fg"
+        onClick={() => void navigator.clipboard?.writeText(id)}
+      >
+        <Copy className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
+export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  const e = errorInfo(error);
+  const Icon = e.forbidden ? ShieldX : AlertTriangle;
+  return (
+    <div role="alert" className={cn('flex flex-col items-center gap-2 text-center', compact ? 'px-4 py-6' : 'px-6 py-14')}>
+      <span className="grid h-11 w-11 place-items-center rounded-full border border-sev-critical/40 bg-sev-critical/10 text-sev-critical">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <h3 className="font-display text-base font-medium">{e.title}</h3>
+      <p className="max-w-md text-sm text-muted">{e.message}</p>
+      {e.code && <p className="font-mono text-xs text-subtle">{e.code}</p>}
+      <RequestId id={e.requestId} />
+      {onRetry && !e.forbidden && (
+        <Button size="sm" variant="outline" className="mt-2" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ toasts */
+type Tone = 'success' | 'error' | 'info';
+interface ToastItem {
+  id: number;
+  tone: Tone;
+  title: string;
+  description?: string;
+  requestId?: string;
+}
+const ToastCtx = createContext<{ toast: (t: Omit<ToastItem, 'id'>) => void; fromError: (e: unknown, title?: string) => void }>({
+  toast: () => undefined,
+  fromError: () => undefined,
+});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const dismiss = (id: number) => setItems((xs) => xs.filter((x) => x.id !== id));
+  const toast = useCallback((t: Omit<ToastItem, 'id'>) => {
+    const id = Date.now() + Math.random();
+    setItems((xs) => [...xs.slice(-3), { ...t, id }]);
+    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), t.tone === 'error' ? 9000 : 4500);
+  }, []);
+  const fromError = useCallback(
+    (e: unknown, title = 'Action failed') => {
+      const i = errorInfo(e);
+      toast({ tone: 'error', title, description: i.message, requestId: i.requestId });
+    },
+    [toast],
+  );
+  const value = useMemo(() => ({ toast, fromError }), [toast, fromError]);
+  const icons: Record<Tone, LucideIcon> = { success: CheckCircle2, error: AlertTriangle, info: Info };
+  const tones: Record<Tone, string> = { success: 'text-ok', error: 'text-sev-critical', info: 'text-cyan-text' };
+  return (
+    <ToastCtx.Provider value={value}>
+      {children}
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[90] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" aria-atomic="false">
+        <AnimatePresence>
+          {items.map((t) => {
+            const Icon = icons[t.tone];
+            return (
+              <motion.div
+                key={t.id}
+                layout
+                initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 40 }}
+                role={t.tone === 'error' ? 'alert' : 'status'}
+                className="glass-solid pointer-events-auto flex gap-3 p-3.5"
+              >
+                <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', tones[t.tone])} aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{t.title}</p>
+                  {t.description && <p className="mt-0.5 text-sm text-muted">{t.description}</p>}
+                  <RequestId id={t.requestId} />
+                </div>
+                <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(t.id)} className="h-6 w-6 shrink-0 rounded p-1 text-subtle hover:bg-fg/10 hover:text-fg">
+                  <X className="h-4 w-4" />
+                </button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+    </ToastCtx.Provider>
+  );
+}

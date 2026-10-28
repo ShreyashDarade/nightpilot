@@ -1,0 +1,32 @@
+"""Source-specific normalizers producing the versioned NormalizedEvent (FR-005)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from . import elastic, wazuh
+from .core import NormalizeResult, ParseIssue
+
+NORMALIZERS: dict[str, Callable[..., NormalizeResult]] = {
+    "wazuh": wazuh.normalize,
+    "elastic": elastic.normalize,
+}
+
+PARSER_VERSIONS = {"wazuh": wazuh.PARSER_VERSION, "elastic": elastic.PARSER_VERSION}
+
+
+def supported_sources() -> list[str]:
+    return sorted(NORMALIZERS)
+
+
+def normalize(source: str, raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> NormalizeResult:
+    fn = NORMALIZERS.get(source)
+    if fn is None:
+        return NormalizeResult(
+            "failed", issues=[ParseIssue("UNSUPPORTED_SOURCE", "source", f"no normalizer for source '{source}'")]
+        )
+    return fn(raw, tenant_id=tenant_id, raw_event_id=raw_event_id, event_id=event_id)
+
+
+__all__ = ["NORMALIZERS", "PARSER_VERSIONS", "NormalizeResult", "ParseIssue", "normalize", "supported_sources"]

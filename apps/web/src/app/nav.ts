@@ -1,0 +1,80 @@
+import {
+  Activity,
+  BrainCircuit,
+  Briefcase,
+  Compass,
+  Crosshair,
+  FileBarChart,
+  Fingerprint,
+  Gauge,
+  Library,
+  Network,
+  Plug,
+  ScrollText,
+  ShieldAlert,
+  ShieldCheck,
+  Siren,
+  UserSearch,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** shown as a "coming soon" stub */
+  soon?: boolean;
+  /** only for the platform operator (MSSP-parent admin) */
+  platformOnly?: boolean;
+  badge?: 'approvals' | 'pages' | 'review';
+  shortcut?: string;
+  keywords?: string;
+}
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Main navigation, spec §12.1 + Phase 1.5 agentic-threat screens. */
+export const NAV: NavGroup[] = [
+  {
+    label: 'Operate',
+    items: [
+      { to: '/', label: 'Overview', icon: Gauge, shortcut: 'g o', keywords: 'command deck dashboard' },
+      { to: '/alerts', label: 'Alerts', icon: ShieldAlert, shortcut: 'g a', keywords: 'queue triage' },
+      { to: '/incidents', label: 'Incidents', icon: Siren, badge: 'pages', shortcut: 'g n', keywords: 'attack chain kill chain paging agentic' },
+      { to: '/review', label: 'Review queue', icon: UserSearch, badge: 'review', shortcut: 'g r', keywords: 'human review low score missing context' },
+      { to: '/investigations', label: 'Investigations', icon: BrainCircuit, shortcut: 'g i', keywords: 'ai workbench runs' },
+      { to: '/graph', label: 'Entity graph', icon: Network, shortcut: 'g e', keywords: 'pivot relationships' },
+      { to: '/cases', label: 'Cases', icon: Briefcase, shortcut: 'g c', keywords: 'incident response timeline' },
+    ],
+  },
+  {
+    label: 'Respond & detect',
+    items: [
+      { to: '/automation', label: 'Automation · Approvals', icon: Workflow, badge: 'approvals', shortcut: 'g p', keywords: 'approval queue actions playbooks' },
+      { to: '/decoys', label: 'Decoys', icon: Crosshair, keywords: 'honeytoken canary tripwire' },
+      { to: '/identities', label: 'Agent identities', icon: Fingerprint, keywords: 'non-human service account ci token ai agent' },
+    ],
+  },
+  {
+    label: 'Platform',
+    items: [
+      { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
+      { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
+      { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, platformOnly: true, keywords: 'kill switch circuit breaker platform' },
+    ],
+  },
+  {
+    label: 'Coming soon',
+    items: [
+      { to: '/hunting', label: 'Threat hunting', icon: Compass, soon: true },
+      { to: '/intelligence', label: 'Intelligence', icon: Library, soon: true },
+      { to: '/reports', label: 'Reports', icon: FileBarChart, soon: true },
+    ],
+  },
+];
+
+export const flatNav = NAV.flatMap((g) => g.items);
+export const PulseIcon = Activity;

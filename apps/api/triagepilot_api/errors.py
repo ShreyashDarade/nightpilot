@@ -1,0 +1,84 @@
+"""Error envelope. Never leaks secrets, stack traces, raw payloads or other-tenant existence."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+log = logging.getLogger("triagepilot.api")
+
+STATUS_BY_CODE = {
+    "AUTHENTICATION_REQUIRED": 401,
+    "PERMISSION_DENIED": 403,
+    "NOT_FOUND": 404,
+    "TENANT_SCOPE_INVALID": 403,
+    "VALIDATION_ERROR": 422,
+    "SCHEMA_VALIDATION_FAILED": 422,
+    "RATE_LIMITED": 429,
+    "CONNECTOR_UNAVAILABLE": 503,
+    "ACTION_APPROVAL_REQUIRED": 409,
+    "MODEL_PROVIDER_UNAVAILABLE": 503,
+    "RESOURCE_EXPIRED": 410,
+    "CONFLICT": 409,
+    "PAYLOAD_TOO_LARGE": 413,
+    "INTERNAL_ERROR": 500,
+}
+
+
+class ApiError(Exception):
+    def __init__(self, code: str, message: str, details: list[Any] | None = None, status: int | None = None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.details = details or []
+        self.status = status or STATUS_BY_CODE.get(code, 400)
+
+
+def not_found(what: str = "resource") -> ApiError:
+    """Used for missing AND other-tenant records so existence is never revealed."""
+    return ApiError("NOT_FOUND", f"{what} not found")
+
+
+def request_id_of(request: Request) -> str:
+    return getattr(request.state, "request_id", "req_unknown")
+
+
+def error_response(request: Request, err: ApiError, headers: dict[str, str] | None = None) -> JSONResponse:
+    rid = request_id_of(request)
+    hdrs = {"X-Request-ID": rid, **(headers or {})}
+    return JSONResponse(
+        status_code=err.status,
+        content={"error": {"code": err.code, "message": err.message, "details": err.details}, "meta": {"request_id": rid}},
+        headers=hdrs,
+    )
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(ApiError)
+    async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return error_response(request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Only location + message: never echo submitted values (could hold secrets/raw payloads).
+        details = [{"loc": [str(p) for p in e.get("loc", [])], "msg": str(e.get("msg", ""))} for e in exc.errors()]
+        return error_response(request, ApiError("VALIDATION_ERROR", "Request validation failed", details))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        if exc.status_code == 404:
+            return error_response(request, not_found("route"))
+        if exc.status_code == 405:
+            return error_response(request, ApiError("VALIDATION_ERROR", "method not allowed", status=405))
+        code = {401: "AUTHENTICATION_REQUIRED", 403: "PERMISSION_DENIED"}.get(exc.status_code, "VALIDATION_ERROR")
+        return error_response(request, ApiError(code, "request rejected", status=exc.status_code))
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        log.error("unhandled error request_id=%s type=%s", request_id_of(request), type(exc).__name__, exc_info=True)
+        return error_response(request, ApiError("INTERNAL_ERROR", "Internal error", status=500))

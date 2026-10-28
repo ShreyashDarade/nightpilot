@@ -94,8 +94,8 @@ function KillChainTimeline({ inc }: { inc: IncidentDetail }) {
             </div>
             <p className="mt-1 text-xs text-subtle">{k.blurb}</p>
             <ul className="mt-3 space-y-2">
-              {links.map((c) => (
-                <li key={`${c.alert_id}-${c.at}`}>
+              {links.map((c, j) => (
+                <li key={`${j}-${c.alert_id}-${c.at}`}>
                   <Link to="/alerts/$alertId" params={{ alertId: c.alert_id }} className="block rounded-lg border border-line/20 bg-raised/50 p-2.5 text-sm hover:border-cyan/50">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs text-cyan-text">{c.technique}</span>
@@ -151,7 +151,7 @@ export function ScoreChart({ points }: { points: ScorePoint[] }) {
         const cx = x(p.at);
         const cy = y(p.score);
         return (
-          <g key={p.at}>
+          <g key={`${i}-${p.at}`}>
             <title>{`${utc(p.at)} · score ${p.score} · ${p.reason}`}</title>
             {forced ? <path d={`M${cx} ${cy - 8} L${cx + 8} ${cy} L${cx} ${cy + 8} L${cx - 8} ${cy} Z`} fill="rgb(var(--sev-critical))" stroke="rgb(var(--base))" /> : <circle cx={cx} cy={cy} r="4.5" fill="rgb(var(--sev-critical))" />}
             <text x={cx} y={cy - 12} textAnchor="middle" className="num fill-fg text-[11px] font-semibold">{Math.round(p.score)}</text>
@@ -214,7 +214,7 @@ export function IncidentDetailPage() {
           <ScoreChart points={inc.score_history} />
           <ol className="mt-3 space-y-2" aria-label="Score changes and reasons">
             {sorted.map((p, i) => (
-              <li key={p.at} className="flex gap-3 text-sm">
+              <li key={`${i}-${p.at}`} className="flex gap-3 text-sm">
                 <span className="num w-5 shrink-0 text-right font-mono text-xs text-subtle">{i + 1}</span>
                 <span className="num w-9 shrink-0 font-semibold">{Math.round(p.score)}</span>
                 <span className="min-w-0 flex-1">
@@ -241,8 +241,8 @@ export function IncidentDetailPage() {
           </Panel>
           <Panel title={`Linked alerts (${inc.alert_ids.length})`} icon={Waypoints} id="alerts">
             <ul className="space-y-1.5">
-              {inc.chain.map((c) => (
-                <li key={`${c.alert_id}-${c.at}`}>
+              {inc.chain.map((c, j) => (
+                <li key={`${j}-${c.stage}-${c.alert_id}`}>
                   <Link to="/alerts/$alertId" params={{ alertId: c.alert_id }} className="flex items-center gap-2 rounded-lg border border-line/20 bg-raised/40 px-2.5 py-1.5 text-sm hover:border-cyan/50">
                     <span className="font-mono text-xs text-cyan-text">{c.alert_id}</span>
                     <span className="min-w-0 flex-1 truncate text-muted">{humanize(c.stage)} · {c.technique}</span>

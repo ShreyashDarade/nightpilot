@@ -86,8 +86,9 @@ export const useAlerts = (filters: AlertFilters = {}, poll = false) =>
     refetchInterval: poll ? 12_000 : false,
   });
 
+/** Disabled until there is an id: an empty id would request `/v1/alerts/` (the list route, redirected by the API). */
 export const useAlert = (id: string) =>
-  useQuery({ queryKey: qk.alert(id), queryFn: () => unwrap(http.get<AlertDetail>(`/v1/alerts/${id}`)) });
+  useQuery({ queryKey: qk.alert(id), queryFn: () => unwrap(http.get<AlertDetail>(`/v1/alerts/${id}`)), enabled: !!id });
 
 export const useAlertEvents = (id: string, enabled = true) =>
   useQuery({

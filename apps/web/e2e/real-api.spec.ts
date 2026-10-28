@@ -36,6 +36,12 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 
+/** Lets queries resolve: most screens poll, so 'networkidle' never fires. */
+const settle = async (page: Page) => {
+  await page.locator('main').waitFor();
+  await page.waitForTimeout(1800);
+};
+
 async function hold(page: Page, button: ReturnType<Page['getByRole']>, ms: number) {
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
@@ -105,6 +111,32 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
 
   // the real API used to trigger React duplicate-key errors in the workbench/findings; none may appear
   expect(consoleErrors.filter((e) => /same key|unique "key"/i.test(e))).toEqual([]);
+});
+
+test('every screen renders against the real API with no console errors or error states', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()} :: ${m.text()}`));
+  page.on('pageerror', (e) => errors.push(`${page.url()} :: ${e.message}`));
+  await signIn(page, 'admin@northstar.test'); // platform operator sees every screen incl. Agent safety
+  const paths = ['/', '/alerts', '/incidents', '/pages', '/review', '/investigations', '/graph', '/cases', '/hunting', '/intel', '/intel?tab=iocs', '/intel?tab=techniques', '/intel?tab=assets', '/intel?tab=vulnerabilities', '/reports', '/reports?tab=reports', '/reports?tab=schedules', '/automation', '/decoys', '/identities', '/integrations', '/admin/audit', '/admin/agent-safety'];
+  for (const p of paths) {
+    console.log('visit', p, new Date().toISOString());
+    await page.goto(p);
+    await settle(page); // pages poll, so networkidle never settles
+    await expect(page.locator('main [role="alert"]').filter({ hasText: /Something went wrong|Not found/ }), `error state on ${p}`).toHaveCount(0);
+  }
+  // first detail page of each kind
+  for (const [list, re] of [['/incidents', /^\/incidents\/.+/], ['/identities', /^\/identities\/.+/], ['/cases', /^\/cases\/.+/], ['/investigations', /^\/investigations\/.+/]] as const) {
+    await page.goto(list);
+    await settle(page); // pages poll, so networkidle never settles
+    const href = await page.locator('main a[href]').evaluateAll((as, src) => as.map((a) => a.getAttribute('href') ?? '').find((h) => new RegExp(src).test(h)), re.source);
+    console.log('detail', list, href ?? '(none)', new Date().toISOString());
+    if (!href) continue;
+    await page.goto(href);
+    await settle(page); // pages poll, so networkidle never settles
+    await expect(page.locator('main [role="alert"]').filter({ hasText: /Something went wrong|Not found/ }), `error state on ${href}`).toHaveCount(0);
+  }
+  expect(errors.filter((e) => !/Failed to load resource: the server responded with a status of 40[34]/.test(e))).toEqual([]);
 });
 
 test('Phase 2 pages load against the real API without errors', async ({ page }) => {

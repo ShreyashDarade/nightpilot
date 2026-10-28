@@ -21,7 +21,7 @@ import type {
   ScimToken,
 } from '@/api/types';
 import { CHANNEL_EVENTS, RETENTION_CLASSES } from '@/api/types';
-import { REFRESH_KEY, audit, body, db, fail, guarded, invalid, issueReauthToken, mintToken, notFound, ok, setRefresh } from './handlers';
+import { REFRESH_KEY, audit, body, db, fail, guarded, hasReauth, invalid, issueReauthToken, mintToken, notFound, ok, reauthRequired, setRefresh } from './handlers';
 import { TENANTS, USERS, ago, fakeSha256 } from './seed';
 
 let seq = 0;
@@ -250,7 +250,8 @@ export const p4Handlers = [
   http.post('*/v1/admin/users', guarded('manageUsers', async ({ c, d }, req) => {
     const b = await body<{ email: string; display_name: string; role: Role }>(req);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email ?? '')) return invalid('A valid email is required.', 'email');
-    if (S(c.tid).users.some((u) => u.email === b.email.toLowerCase())) return fail('CONFLICT', 'A user with that email already exists.', 409);
+    if (b.role === 'admin' && !hasReauth(req, c.sub)) return reauthRequired();
+    if (S(c.tid).users.some((u) => u.email === b.email.toLowerCase())) return fail('CONFLICT', 'A user with that email already exists.', 409, [{ reason: 'EMAIL_EXISTS' }]);
     const u: AdminUser = { id: id('usr'), email: b.email.toLowerCase(), display_name: b.display_name?.trim() || b.email, role: b.role ?? 'analyst_l1', status: 'active', source: 'local', last_login_at: null, created_at: now() };
     S(c.tid).users.push(u);
     audit(d, c.tid, c.sub, 'admin.user.create', `user:${u.id}`, 'success', { role: u.role });
@@ -261,10 +262,12 @@ export const p4Handlers = [
     const u = st.users.find((x) => x.id === p.id);
     if (!u) return notFound('User');
     const b = await body<{ role?: Role; status?: 'active' | 'disabled' }>(req);
+    if (b.role && b.role !== u.role && (b.role === 'admin' || u.role === 'admin') && !hasReauth(req, c.sub)) return reauthRequired();
     const demotes = b.role !== undefined && u.role === 'admin' && b.role !== 'admin';
     const disables = b.status === 'disabled' && u.status !== 'disabled';
-    if (u.id === c.sub && (demotes || disables)) return fail('CONFLICT', 'Admins cannot demote or disable themselves.', 409, [{ rule: 'self_demotion' }]);
-    if (u.role === 'admin' && u.status === 'active' && (demotes || disables) && st.users.filter((x) => x.role === 'admin' && x.status === 'active').length <= 1) return fail('CONFLICT', 'The last active admin cannot be removed.', 409, [{ rule: 'last_admin' }]);
+    if (b.role && b.role !== u.role && (u.source === 'oidc' || u.source === 'scim')) return fail('CONFLICT', 'Role is managed by the identity provider', 409, [{ reason: 'IDP_MANAGED' }]);
+    if (u.id === c.sub && (demotes || disables)) return fail('CONFLICT', disables ? 'You cannot disable your own account' : 'You cannot remove your own admin role', 409, [{ reason: 'SELF_CHANGE' }]);
+    if (u.role === 'admin' && u.status === 'active' && (demotes || disables) && st.users.filter((x) => x.role === 'admin' && x.status === 'active').length <= 1) return fail('CONFLICT', 'The last active admin cannot be removed.', 409, [{ reason: 'LAST_ADMIN' }]);
     if (b.role) u.role = b.role;
     if (b.status) u.status = b.status;
     audit(d, c.tid, c.sub, 'admin.user.update', `user:${u.id}`, 'success', b as Record<string, unknown>);
@@ -278,16 +281,19 @@ export const p4Handlers = [
 
   // SCIM tokens: the token is returned once, at creation
   http.get('*/v1/admin/scim/tokens', guarded('manageUsers', ({ c }) => ok(S(c.tid).scim.map(({ hash: _h, token: _t, ...t }) => (void _h, void _t, t))))),
-  http.post('*/v1/admin/scim/tokens', guarded('manageUsers', ({ c, d }) => {
-    const token = `scim_${fakeSha256(c.tid + Date.now() + seq++)}`;
-    const t = { id: id('scim'), last4: token.slice(-4), created_at: now(), created_by: c.sub, revoked_at: null, hash: fakeSha256(token) };
+  http.post('*/v1/admin/scim/tokens', guarded('manageUsers', async ({ c, d }, req) => {
+    if (!hasReauth(req, c.sub)) return reauthRequired();
+    const b = await body<{ name?: string; default_role?: Role; allow_admin?: boolean }>(req);
+    const token = `tpscim.${c.tid}.${fakeSha256(c.tid + Date.now() + seq++)}`;
+    const t = { id: id('scm'), name: (b.name ?? '').trim(), default_role: b.default_role ?? 'analyst_l1', allow_admin: !!b.allow_admin, last4: token.slice(-4), created_at: now(), created_by: c.sub, last_used_at: null, revoked_at: null, hash: fakeSha256(token) };
     S(c.tid).scim.unshift(t);
     audit(d, c.tid, c.sub, 'admin.scim_token.create', `scim_token:${t.id}`, 'success', { last4: t.last4 });
     const { hash: _h, ...pub } = t;
     void _h;
     return ok({ ...pub, token }, 201);
   })),
-  http.post('*/v1/admin/scim/tokens/:id/revoke', guarded('manageUsers', ({ c, d }, _r, p) => {
+  http.post('*/v1/admin/scim/tokens/:id/revoke', guarded('manageUsers', ({ c, d }, req, p) => {
+    if (!hasReauth(req, c.sub)) return reauthRequired();
     const t = S(c.tid).scim.find((x) => x.id === p.id);
     if (!t) return notFound('SCIM token');
     t.revoked_at = now();

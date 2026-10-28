@@ -11,7 +11,7 @@
     ],
     "owner": "it-acme@acme.test",
     "source": "cmdb",
-    "updated_at": "2026-10-28T18:06:25.824400Z",
+    "updated_at": "2026-10-28T18:25:02.076710Z",
     "open_alert_count": 5,
     "open_vulnerability_count": 1,
     "alerts": [
@@ -43,7 +43,7 @@
         "id": "al_acme_0040",
         "tenant_id": "tnt_acme",
         "title": "Suspicious Domain Admin Group Membership Change",
-        "priority": "medium",
+        "priority": "high",
         "risk_score": 63.29,
         "status": "new",
         "source": "elastic",
@@ -67,7 +67,7 @@
         "id": "al_acme_0034",
         "tenant_id": "tnt_acme",
         "title": "Potential Data Exfiltration: Large Outbound Transfer",
-        "priority": "medium",
+        "priority": "high",
         "risk_score": 63.29,
         "status": "new",
         "source": "elastic",
@@ -91,7 +91,7 @@
         "id": "al_acme_0033",
         "tenant_id": "tnt_acme",
         "title": "Endpoint Security: Malware Prevention Alert",
-        "priority": "medium",
+        "priority": "high",
         "risk_score": 63.29,
         "status": "new",
         "source": "elastic",
@@ -152,7 +152,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61V3JQJYB2N05NDA56WQFQT",
+    "request_id": "req_01M61W6NTRWVD5YFWDE4PYCV7A",
     "next_cursor": null
   }
 }

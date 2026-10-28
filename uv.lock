@@ -2977,11 +2977,15 @@ name = "triagepilot-connectors"
 version = "0.1.0"
 source = { editable = "services/connectors" }
 dependencies = [
+    { name = "httpx" },
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "triagepilot-schemas", editable = "packages/schemas" },
+]
 
 [[package]]
 name = "triagepilot-correlation"

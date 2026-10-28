@@ -45,6 +45,8 @@ class LLMRequest:
     payload: dict[str, Any] = field(default_factory=dict)
     max_tokens: int = 4096
     json_output: bool = True
+    # (kind, value) pairs the run observed (hosts, users, IPs, ...): what a hosted call must pseudonymise. Set by the caller; never sent to a provider.
+    entities: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass

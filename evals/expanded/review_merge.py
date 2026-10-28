@@ -14,9 +14,10 @@ import sys
 from pathlib import Path
 
 from evals.expanded import common, defs_host, defs_identity, defs_infra  # noqa: F401
-from evals.expanded.adjudication import decision
+from evals.expanded.adjudication import ADOPTED, ADOPTED_3, CONTESTED_3, MINOR_3, THIRD_REVIEWER, decision
 
 ROOT = Path(__file__).resolve().parents[2]
+BLIND3 = ROOT / "evals" / "answers" / "blind-review-3" / "agreement.json"
 REVIEW = ROOT / "evals" / "answers" / "expanded-v2.label_review.json"
 P = ["informational", "low", "medium", "high", "critical"]
 V = ["true_positive", "benign_true_positive", "false_positive", "insufficient_evidence"]
@@ -67,6 +68,35 @@ def main(argv: list[str]) -> int:
         "inputs_clarified_after_review_not_rereviewed": [s for s, r in doc["labels"].items() if r["second_pass"]["status"] == "input_clarified"],
         "caveat": "Agreement with a model reviewer is a consistency check, not ground truth. Real credibility needs human analysts labelling a sample blind.",
     }
+    # ---- third pass: the supervisor's blind review of 30 scenarios (AI, independent context)
+    b3 = json.loads(BLIND3.read_text("utf-8"))
+    third = {r["scenario"]: r for r in b3["rows"]}
+    for sid, r in third.items():
+        exact = (r["key_priority"], r["key_verdict"]) == (r["blind_priority"], r["blind_verdict"])
+        if sid in ADOPTED_3:
+            status, why = "adopted_reviewer", ADOPTED_3[sid][2]
+        elif sid in CONTESTED_3:
+            status, why = "contested", CONTESTED_3[sid]
+        elif sid in MINOR_3:
+            status, why = "minor_difference", MINOR_3[sid]
+        else:
+            assert exact, f"unadjudicated disagreement: {sid}"
+            status, why = "agree", "Both gave the same priority and verdict."
+        doc["labels"][sid]["third_pass"] = {
+            "status": status, "reviewer": THIRD_REVIEWER, "case": r["case"], "priority": r["blind_priority"], "verdict": r["blind_verdict"], "confidence": r["blind_conf"],
+            "reviewer_marked_contested": r["blind_contested"], "key_at_review": {"priority": r["key_priority"], "verdict": r["key_verdict"]}, "rationale": r["rationale"], "resolution": why,
+        }
+    changed_all = sorted(s for s, r in doc["labels"].items() if (r["final"]["priority"], r["final"]["verdict"]) != (r["first_pass"]["priority"], r["first_pass"]["verdict"]))
+    assert set(changed_all) == set(ADOPTED) | set(ADOPTED_3), changed_all
+    for sid in doc["labels"]:
+        doc["labels"][sid]["changed_after_review"] = sid in changed_all
+    doc["agreement"]["labels_changed_after_review"] = changed_all
+    b3s = b3["summary"]
+    doc["agreement"]["third_pass"] = {**b3s, "reviewer": THIRD_REVIEWER, "by_status": dict(collections.Counter(r["third_pass"]["status"] for r in doc["labels"].values() if "third_pass" in r)),
+                                      "sampling": "30 scenarios, 5 per source, chosen by hash (supervisor)", "files": "evals/answers/blind-review-3/"}
+    doc["reviewers"] = ("AI reviewers only, all blind to labels and rationales: three model reviewers who each covered a third of the 163 scenarios (blind-model-reviewer-1..3) and "
+                        "blind-reviewer-3 (AI, independent context) over a 30-scenario sample. NO HUMAN has reviewed this set.")
+    doc["agreement"]["caveat"] = "Agreement with AI reviewers is a consistency check, not ground truth. NO HUMAN has reviewed this set; real credibility needs human analysts labelling a sample blind."
     REVIEW.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", "utf-8")
     print(json.dumps(doc["agreement"], indent=1))
     return 0

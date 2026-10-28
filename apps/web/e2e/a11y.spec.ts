@@ -39,6 +39,7 @@ async function signIn(page: Page, label: RegExp) {
   // first load after a restart compiles on demand: give the login page time
   await page.getByRole('button', { name: label }).first().click({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 }); // the login page has an h1 too
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
 }
 

@@ -54,7 +54,7 @@ D("id_ca_policy_change_ticket", "identity", "policy", "benign_lookalike", "infor
   "The same policy edited by the identity team to add a trusted location, with an approved change.",
   [e("Conditional access policy updated", "policy_change", 0, sev="medium", user="idm-lead", ip="10.0.2.12", privileged=True, change_ticket="CHG-2400", authorized_change=True)],
   [asset("account", "tenant-policies", 95)])
-D("id_legacy_auth", "identity", "protocol", "malicious", "medium", "true_positive",
+D("id_legacy_auth", "identity", "protocol", "malicious", "medium", "insufficient_evidence",
   "Legacy IMAP basic-auth sign-in for a user that has MFA enforced: a downgrade path attackers use.",
   [e("Legacy authentication sign-in", "auth_success", 0, ["T1078"], "medium", user="rita", ip="192.0.2.163", mfa_enabled=False)], [asset("user", "rita", 35)])
 D("id_service_account_interactive", "identity", "service_account", "malicious", "medium", "insufficient_evidence",

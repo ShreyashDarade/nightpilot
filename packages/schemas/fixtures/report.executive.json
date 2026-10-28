@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M61V3KK8EF3F34YEH8C3MJSA",
+    "id": "rpt_01M61W6QHPS84ZT8G1ZRPQZW7P",
     "tenant_id": "tnt_acme",
     "type": "executive",
     "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,9 +13,9 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T18:07:10.440957Z",
+    "created_at": "2026-10-28T18:26:21.366344Z",
     "schedule_id": null,
-    "content_hash": "debc72701e1ad5f63cf531ccafe34b2d0898603e234750888a0401b106ed0577",
+    "content_hash": "1b4f7f1333ddbad76cc771bdf98255d8ca2b84700ad7195705be8eb74736947f",
     "ai_selection": {
       "purpose": "report_narration",
       "provider": "deterministic",
@@ -44,8 +44,8 @@
       "alerts_ingested": 81,
       "alerts_by_priority": {
         "critical": 6,
-        "high": 1,
-        "medium": 49,
+        "high": 20,
+        "medium": 30,
         "low": 25,
         "informational": 0
       },
@@ -97,7 +97,7 @@
       },
       "cases_opened": 16,
       "cases_closed": 15,
-      "sla_breaches": 4,
+      "sla_breaches": 5,
       "pages_sent": 1,
       "top_techniques": [
         {
@@ -254,12 +254,12 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "open_incidents": 10,
+          "open_incidents": 16,
           "critical_open_incidents": 4,
-          "critical_and_high_alerts_in_window": 7,
+          "critical_and_high_alerts_in_window": 26,
           "known_exploited_vulnerabilities_open": 2,
           "pages_sent": 1,
-          "sla_breaches": 4
+          "sla_breaches": 5
         },
         "provenance": "observed",
         "evidence_ids": []
@@ -272,8 +272,8 @@
           "alerts_ingested": 81,
           "by_priority": {
             "critical": 6,
-            "high": 1,
-            "medium": 49,
+            "high": 20,
+            "medium": 30,
             "low": 25,
             "informational": 0
           },
@@ -299,7 +299,7 @@
           "time_to_close_p50_s": 196556.07,
           "cases_opened": 16,
           "cases_closed": 15,
-          "sla_breaches": 4,
+          "sla_breaches": 5,
           "actions_by_status": {
             "pending_approval": 0,
             "approved": 0,
@@ -480,7 +480,7 @@
       {
         "title": "Executive summary (AI-generated)",
         "kind": "narrative",
-        "body": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 1, medium 49, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 46 minutes (90th percentile 99.4 minutes) [metrics.time_to_triage_p50_minutes][metrics.time_to_triage_p90_minutes].\n- Median time to close: 2.3 days [metrics.time_to_close_p50_days].\n- Investigations run: 21 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 16, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 4 [metrics.sla_breaches].\n- Pages sent: 1 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
+        "body": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 20, medium 30, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 46 minutes (90th percentile 99.4 minutes) [metrics.time_to_triage_p50_minutes][metrics.time_to_triage_p90_minutes].\n- Median time to close: 2.3 days [metrics.time_to_close_p50_days].\n- Investigations run: 21 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 16, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 5 [metrics.sla_breaches].\n- Pages sent: 1 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
         "data": {
           "verified": true
         },
@@ -488,7 +488,7 @@
         "evidence_ids": []
       }
     ],
-    "ai_summary": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 1, medium 49, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 46 minutes (90th percentile 99.4 minutes) [metrics.time_to_triage_p50_minutes][metrics.time_to_triage_p90_minutes].\n- Median time to close: 2.3 days [metrics.time_to_close_p50_days].\n- Investigations run: 21 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 16, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 4 [metrics.sla_breaches].\n- Pages sent: 1 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
+    "ai_summary": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 20, medium 30, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 46 minutes (90th percentile 99.4 minutes) [metrics.time_to_triage_p50_minutes][metrics.time_to_triage_p90_minutes].\n- Median time to close: 2.3 days [metrics.time_to_close_p50_days].\n- Investigations run: 21 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 16, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 5 [metrics.sla_breaches].\n- Pages sent: 1 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
     "ai_summary_verifier": {
       "passed": true,
       "citation_validity": 1.0,
@@ -510,10 +510,10 @@
       "metrics.ai_cost_usd": 0.0,
       "metrics.ai_unmetered_calls": 0,
       "metrics.alerts_by_priority.critical": 6,
-      "metrics.alerts_by_priority.high": 1,
+      "metrics.alerts_by_priority.high": 20,
       "metrics.alerts_by_priority.informational": 0,
       "metrics.alerts_by_priority.low": 25,
-      "metrics.alerts_by_priority.medium": 49,
+      "metrics.alerts_by_priority.medium": 30,
       "metrics.alerts_by_status.closed": 18,
       "metrics.alerts_by_status.escalated": 10,
       "metrics.alerts_by_status.investigating": 1,
@@ -575,7 +575,7 @@
       "metrics.series.7.closed": 3,
       "metrics.series.7.day": "2026-10-28",
       "metrics.series.7.investigations": 2,
-      "metrics.sla_breaches": 4,
+      "metrics.sla_breaches": 5,
       "metrics.time_to_close_p50_days": 2.3,
       "metrics.time_to_close_p50_hours": 54.6,
       "metrics.time_to_close_p50_s": 196556.07,
@@ -654,7 +654,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M61V3KNJ97SNEWMP5ZMMCS7V",
+    "request_id": "req_01M61W6QPZENT3E61G9XZ481DB",
     "next_cursor": null
   }
 }

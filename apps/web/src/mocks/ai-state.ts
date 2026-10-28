@@ -12,11 +12,11 @@ const NOW = () => new Date().toISOString();
 
 /** Bundled catalog for the mock. Claude prices are Anthropic's published rates; other prices are left unknown (null → "unmetered"). */
 export const CATALOG: Record<AIProviderId, AIModelInfo[]> = {
-  // Defaults per the AI gateway (supervisor, 2026-10-28): investigation -> claude-sonnet-5-5; fast hunt-ranking models below.
+  // Cheap by default (supervisor, 2026-10-28): every purpose recommends the cheapest capable model per provider.
   anthropic: [
-    { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', context_window: 1_000_000, input_usd_per_mtok: 2, output_usd_per_mtok: 10, supports_json: true, recommended_for: ['investigation', 'report_narration'], source: 'catalog' },
+    { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', context_window: 1_000_000, input_usd_per_mtok: 2, output_usd_per_mtok: 10, supports_json: true, recommended_for: [], source: 'catalog' },
     { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', context_window: 1_000_000, input_usd_per_mtok: 4, output_usd_per_mtok: 20, supports_json: true, recommended_for: [], source: 'catalog' },
-    { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', context_window: 1_000_000, input_usd_per_mtok: 0.1, output_usd_per_mtok: 0.5, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
+    { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', context_window: 1_000_000, input_usd_per_mtok: 0.1, output_usd_per_mtok: 0.5, supports_json: true, recommended_for: ['investigation', 'report_narration', 'hunt_ranking'], source: 'catalog' },
   ],
   openai: [
     { id: 'gpt-6-luna', display_name: 'GPT-6 Luna', context_window: null, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
@@ -61,9 +61,9 @@ const det = (max_output_tokens: number, timeout_s: number) => ({ provider: 'dete
 export const RECOMMENDED = {
   purposes: { investigation: { max_output_tokens: 4096, timeout_s: 45 }, report_narration: { max_output_tokens: 2048, timeout_s: 30 }, hunt_ranking: { max_output_tokens: 1024, timeout_s: 10 } },
   models: {
-    anthropic: { investigation: 'claude-sonnet-5-5', report_narration: 'claude-sonnet-5-5', hunt_ranking: 'claude-haiku-5-5' },
-    openai: { hunt_ranking: 'gpt-6-luna' },
-    mistral: { hunt_ranking: 'ministral-8b-latest' },
+    anthropic: { investigation: 'claude-haiku-5-5', report_narration: 'claude-haiku-5-5', hunt_ranking: 'claude-haiku-5-5' },
+    openai: { investigation: 'gpt-6-luna', report_narration: 'gpt-6-luna', hunt_ranking: 'gpt-6-luna' },
+    mistral: { investigation: 'ministral-8b-latest', report_narration: 'ministral-8b-latest', hunt_ranking: 'ministral-8b-latest' },
     moonshot: { investigation: 'kimi-k3.1-pro-highspeed', report_narration: 'kimi-k3.1-pro-highspeed', hunt_ranking: 'kimi-k3.1-pro-highspeed' },
   },
 };

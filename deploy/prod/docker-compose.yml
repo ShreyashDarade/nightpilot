@@ -52,7 +52,7 @@ x-api-env: &api-env
   TP_OIDC_CLIENT_ID: ${TP_OIDC_CLIENT_ID:-triagepilot-spa}
   TP_OIDC_CLIENT_SECRET_FILE: /run/secrets/keycloak_api_client_secret
   TP_OIDC_REDIRECT_URI: ${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}/auth/callback
-  TP_OIDC_SCOPES: openid profile email groups
+  TP_OIDC_SCOPES: openid profile email   # the groups claim is a client mapper, not a scope
   TP_OIDC_ROLE_MAP: ${TP_OIDC_ROLE_MAP:-}    # JSON group -> {role, tenant}; set in deploy/prod/.env (init-secrets.sh creates it from .env.example)
   TP_LOCAL_LOGIN: ${TP_LOCAL_LOGIN:-0}        # 1 = audited break-glass password login (the load-test overlay sets it)
   # the API trusts the Caddy local CA (for the IdP URL) in addition to the public roots
@@ -361,8 +361,8 @@ services:
   volume-init:  # one-shot: hands fresh named volumes to the non-root users of images that start as root by default
     image: tp-prod-backup:${TP_IMAGE_TAG:-local}   # built by minio-setup/backup
     user: "0:0"
-    command: ["/bin/sh", "-c", "chown 10005:10005 /v/minio && echo volumes ready"]
-    volumes: ["minio_data:/v/minio"]
+    command: ["/bin/sh", "-c", "chown 10005:10005 /v/minio && chown 1000:0 /v/keycloak && echo volumes ready"]
+    volumes: ["minio_data:/v/minio", "keycloak_data:/v/keycloak"]
     network_mode: none
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -545,6 +545,8 @@ services:
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - keycloak_data:/opt/keycloak/data/h2
     networks: [edge]
+    depends_on:
+      volume-init: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /idp/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
       interval: 10s

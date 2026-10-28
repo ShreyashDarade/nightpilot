@@ -60,8 +60,11 @@
 		reverse_proxy {$TP_API_UPSTREAM:api:8000} {
 			flush_interval -1 # investigation streams (SSE) pass through unbuffered
 			lb_policy least_conn
-			health_uri /healthz
-			health_interval 5s
+			# passive health only: an ACTIVE /healthz probe times out when the API is merely busy, and with one upstream
+			# that turns overload into "no upstreams available" (503) for every request
+			fail_duration 10s
+			max_fails 5
+			lb_try_duration 5s
 			header_up X-Forwarded-Proto https
 		}
 	}

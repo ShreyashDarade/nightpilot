@@ -1088,12 +1088,24 @@ export interface AdminUserCreate {
 
 export interface ScimToken {
   id: string;
+  /** label, e.g. the IdP's name */
+  name?: string;
   /** present only in the create response, never again */
   token?: string;
   last4: string;
+  /** role of a provisioned user that arrives without a mapped group */
+  default_role?: Role;
+  /** may this token put someone into the admin role? */
+  allow_admin?: boolean;
   created_at: string;
   created_by?: string;
+  last_used_at?: string | null;
   revoked_at?: string | null;
+}
+export interface ScimTokenCreate {
+  name: string;
+  default_role: Role;
+  allow_admin: boolean;
 }
 
 export type ChannelKind = 'webhook' | 'email' | 'slack';

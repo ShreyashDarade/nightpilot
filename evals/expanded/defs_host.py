@@ -169,7 +169,7 @@ D("wz_lsass_unsigned", "wazuh", "credential_access", "malicious", "high", "true_
   "An unsigned binary from a temp folder opened LSASS with read access on a server: credential dumping.",
   [e("Process accessed LSASS memory", "process_access", 0, ["T1003.001"], "high", host="app-srv-02", user="svc-web", rule_level=12, process_name="x64.exe", binary_signed=False)],
   [asset("host", "app-srv-02", 75)])
-D("wz_usb_mount", "wazuh", "removable_media", "routine", "low", "benign_true_positive",
+D("wz_usb_mount", "wazuh", "removable_media", "routine", "low", "insufficient_evidence",
   "USB mass storage mounted on a workstation: policy hygiene unless data moves.",
   [e("USB storage device mounted", "device_event", 0, ["T1052.001"], "low", host="ws-155", user="lena", rule_level=4)], [asset("host", "ws-155", 25)])
 D("wz_partial_no_entities", "wazuh", "noisy_partial", "noisy_partial", "low", "insufficient_evidence",
@@ -235,7 +235,7 @@ D("el_backup_reads_many_files", "elastic", "ransomware_lookalike", "benign_looka
   "The backup agent reading hundreds of thousands of files during its nightly job: trips 'mass file access' but is the expected pattern.",
   [e("High-volume file read", "file_change", 0, sev="medium", host="fs-06", user="svc-backup", source_risk_score=47, scheduled_maintenance=True, anomaly_score=0.7)],
   [asset("host", "fs-06", 70)])
-D("el_host_isolated_by_edr", "elastic", "response", "routine", "low", "benign_true_positive",
+D("el_host_isolated_by_edr", "elastic", "response", "routine", "informational", "benign_true_positive",
   "An analyst isolated the host from the console after triage: audit record of a response action.",
   [e("Host isolation started", "response_action", 0, sev="low", host="ws-240", user="soc-l2", source_risk_score=10)], [asset("host", "ws-240", 30)])
 D("el_malware_prevented_pua", "elastic", "malware", "malicious", "low", "true_positive",

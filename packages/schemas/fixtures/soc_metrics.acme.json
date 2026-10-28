@@ -6,8 +6,8 @@
     "alerts_ingested": 81,
     "alerts_by_priority": {
       "critical": 6,
-      "high": 1,
-      "medium": 49,
+      "high": 20,
+      "medium": 30,
       "low": 25,
       "informational": 0
     },
@@ -59,7 +59,7 @@
     },
     "cases_opened": 16,
     "cases_closed": 15,
-    "sla_breaches": 4,
+    "sla_breaches": 5,
     "pages_sent": 1,
     "top_techniques": [
       {
@@ -211,7 +211,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61V3JTYCPQX264XF3WBB4ZT",
+    "request_id": "req_01M61W6P55TY4JK07T3H9X0RXV",
     "next_cursor": null
   }
 }

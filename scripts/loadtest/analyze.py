@@ -58,7 +58,7 @@ def load(path: str):
 def table(rows, phase_label: str) -> list[str]:
     by = defaultdict(list)
     errs = defaultdict(int)
-    for _, name, v, status, ok, _ in rows:
+    for _, name, v, _status, ok, _ in rows:
         if name in ("POST /auth/login",):
             continue
         if ok:
@@ -83,7 +83,7 @@ def table(rows, phase_label: str) -> list[str]:
         else:
             res = "ok"
         out.append(f"| {name} | {len(vals)} | {errs.get(name, 0)} | {pct(vals, .5):.0f} | {p95:.0f} | {pct(vals, .99):.0f} | "
-                   f"{'< %d ms' % slo if slo else '-'} | {res} |")
+                   f"{f'< {slo} ms' if slo else '-'} | {res} |")
     return out
 
 

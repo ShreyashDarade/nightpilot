@@ -94,6 +94,13 @@ describe('Phase 4 guards', () => {
     const disabled = [...users, { id: 'u_a2', role: 'admin' as const, status: 'disabled' }];
     expect(userChangeBlock(users[0]!, { status: 'disabled' }, 'u_a2', disabled)).toMatch(/last active admin/);
   });
+  it('roles of SSO/SCIM users are IdP-managed, but they can still be disabled', () => {
+    const sso = { id: 'u_sso', role: 'analyst_l1' as const, status: 'active', source: 'oidc' };
+    expect(userChangeBlock(sso, { role: 'responder_l2' }, 'u_admin', users)).toMatch(/managed by your identity provider/);
+    expect(userChangeBlock({ ...sso, source: 'scim' }, { role: 'responder_l2' }, 'u_admin', users)).toMatch(/managed by your identity provider/);
+    expect(userChangeBlock(sso, { status: 'disabled' }, 'u_admin', users)).toBeNull();
+    expect(userChangeBlock({ ...sso, source: 'local' }, { role: 'responder_l2' }, 'u_admin', users)).toBeNull();
+  });
   it('non-admin changes are not blocked', () => {
     expect(userChangeBlock(users[1]!, { role: 'analyst_l1' }, 'u_admin', users)).toBeNull();
     expect(userChangeBlock(users[1]!, { status: 'disabled' }, 'u_admin', users)).toBeNull();

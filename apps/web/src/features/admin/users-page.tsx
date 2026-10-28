@@ -12,7 +12,25 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { useIntentKey } from '@/lib/intent';
-import { denyReason, roleLabel, userChangeBlock } from '@/lib/permissions';
+import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/permissions';
+import { ApiError } from '@/api/client';
+import { API_URL } from '@/lib/env';
+
+/** Where the IdP sends SCIM requests: <public URL>/scim/v2 (the API's origin; same-origin deployments use this one). */
+const scimBase = () => `${API_URL || window.location.origin}/scim/v2`;
+
+/** 409 guard reasons from the API, each with its own message. */
+const GUARD_MESSAGE: Record<string, string> = {
+  SELF_CHANGE: 'You cannot change your own admin role or disable your own account. Ask another admin.',
+  LAST_ADMIN: 'This is the last active admin in this tenant. Make someone else an admin first.',
+  IDP_MANAGED: IDP_MANAGED_REASON,
+  EMAIL_EXISTS: 'A user with this email already exists in this tenant.',
+};
+export function adminConflictMessage(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.status !== 409) return null;
+  const d = e.details[0] as { reason?: string; rule?: string } | undefined;
+  return GUARD_MESSAGE[d?.reason ?? ''] ?? null;
+}
 
 const ROLES = Object.keys(roleLabel) as Role[];
 
@@ -20,17 +38,26 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const m = useAdminMutations();
   const { toast, fromError } = useToast();
   const intent = useIntentKey();
+  const { ensure, dialog } = useReauth();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('analyst_l1');
   async function save() {
+    let reauthToken: string | undefined;
+    if (role === 'admin') {
+      const t = await ensure('Confirm your identity to create an administrator.');
+      if (!t) return;
+      reauthToken = t;
+    }
     try {
-      await m.createUser.mutateAsync({ email: email.trim(), display_name: name.trim() || email.trim(), role, key: intent.key });
+      await m.createUser.mutateAsync({ email: email.trim(), display_name: name.trim() || email.trim(), role, key: intent.key, reauthToken });
       intent.reset();
       toast({ tone: 'success', title: 'User created', description: `${email} can sign in with single sign-on. The change is audited.` });
       onClose();
     } catch (e) {
-      fromError(e, 'Could not create the user');
+      const g = adminConflictMessage(e);
+      if (g) toast({ tone: 'error', title: 'Could not create the user', description: g, requestId: (e as ApiError).requestId });
+      else fromError(e, 'Could not create the user');
     }
   }
   return (
@@ -39,8 +66,9 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
       <div className="space-y-3">
         <Field label="Email">{(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="analyst@acme.test" />}</Field>
         <Field label="Display name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Role">{(p) => <Select {...p} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
+        <Field label="Role" hint={role === 'admin' ? 'Creating an administrator asks you to re-authenticate.' : undefined}>{(p) => <Select {...p} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
       </div>
+      {dialog}
     </Dialog>
   );
 }
@@ -50,15 +78,24 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
   const m = useAdminMutations();
   const { toast, fromError } = useToast();
   const revokeKey = useIntentKey();
+  const { ensure, dialog } = useReauth();
   const me = s.userId;
   async function patch(change: { role?: Role; status?: 'active' | 'disabled' }, label: string) {
     const blocked = userChangeBlock(u, change, me, all);
     if (blocked) return toast({ tone: 'error', title: 'Not allowed', description: blocked });
+    let reauthToken: string | undefined;
+    if (change.role && change.role !== u.role && (change.role === 'admin' || u.role === 'admin')) {
+      const t = await ensure(`Confirm your identity to ${change.role === 'admin' ? 'make' : 'remove'} an administrator.`);
+      if (!t) return;
+      reauthToken = t;
+    }
     try {
-      await m.patchUser.mutateAsync({ id: u.id, ...change });
+      await m.patchUser.mutateAsync({ id: u.id, ...change, reauthToken });
       toast({ tone: 'success', title: label, description: `${u.email}. Recorded in the audit log.` });
     } catch (e) {
-      fromError(e, 'Change refused');
+      const g = adminConflictMessage(e);
+      if (g) toast({ tone: 'error', title: 'Change refused', description: g, requestId: (e as ApiError).requestId });
+      else fromError(e, 'Change refused');
     }
   }
   async function revoke() {
@@ -71,6 +108,7 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
     }
   }
   const demoteBlock = userChangeBlock(u, { role: 'soc_manager' }, me, all);
+  const idpManaged = u.source === 'oidc' || u.source === 'scim';
   const disableBlock = userChangeBlock(u, { status: 'disabled' }, me, all);
   return (
     <tr className="border-b border-line/10 align-middle">
@@ -79,15 +117,15 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
         <span className="block font-mono text-xs text-subtle">{u.email}</span>
       </td>
       <td className="px-4 py-2">
-        <Tooltip content={u.role === 'admin' && demoteBlock ? demoteBlock : 'Change role'}>
+        <Tooltip content={idpManaged ? IDP_MANAGED_REASON : u.role === 'admin' && demoteBlock ? demoteBlock : 'Change role'}>
           <span>
-            <Select aria-label={`Role for ${u.email}`} value={u.role} className="h-8 w-48 py-1 text-xs" onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
+            <Select aria-label={`Role for ${u.email}`} value={u.role} disabled={idpManaged} className="h-8 w-48 py-1 text-xs" onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
               {ROLES.map((r) => <option key={r} value={r} disabled={u.role === 'admin' && r !== 'admin' && !!demoteBlock}>{roleLabel[r]}</option>)}
             </Select>
           </span>
         </Tooltip>
       </td>
-      <td className="px-4 py-2"><Pill tone={u.status === 'active' ? 'ok' : 'neutral'}>{u.status}</Pill></td>
+      <td className="px-4 py-2"><Pill tone={u.status === 'active' ? 'ok' : 'neutral'} title="Status applies to this tenant only; the user's other tenants are unaffected.">{u.status === 'active' ? 'active in this tenant' : 'disabled in this tenant'}</Pill></td>
       <td className="px-4 py-2"><Pill>{u.source}</Pill></td>
       <td className="whitespace-nowrap px-4 py-2 text-xs text-subtle"><Time iso={u.last_login_at} /></td>
       <td className="px-4 py-2">
@@ -101,6 +139,7 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
           )}
           <Button size="xs" variant="ghost" onClick={() => void revoke()} aria-label={`Revoke sessions for ${u.email}`}><LogOut className="h-3 w-3" aria-hidden /> Revoke sessions</Button>
         </div>
+        {dialog}
       </td>
     </tr>
   );
@@ -112,11 +151,11 @@ function UsersTab() {
   const rows = q.data ?? [];
   return (
     <Panel title={`Users (${rows.length})`} icon={Users} bodyClassName="p-0" actions={<Button size="sm" variant="primary" onClick={() => setInvite(true)}><UserPlus className="h-3.5 w-3.5" aria-hidden /> Invite user</Button>}>
-      <p className="border-b border-line/15 px-4 py-2 text-xs text-muted">Every change is audited. You can’t demote or disable yourself, and the last active admin can’t be removed.</p>
+      <p className="border-b border-line/15 px-4 py-2 text-xs text-muted">Every change is audited. Role and status are per tenant. You can’t demote or disable yourself, the last active admin can’t be removed, and roles of SSO/SCIM users come from your identity provider. Granting or removing admin asks you to re-authenticate.</p>
       {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : rows.length === 0 ? <EmptyState icon={Users} title="No users" /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm" aria-label="Users">
-            <thead><tr className="border-b border-line/20 text-left">{['User', 'Role', 'Status', 'Source', 'Last sign-in', 'Actions'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-line/20 text-left">{['User', 'Role', 'Status (this tenant)', 'Source', 'Last sign-in', 'Actions'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{rows.map((u) => <UserRow key={u.id} u={u} all={rows} />)}</tbody>
           </table>
         </div>
@@ -136,7 +175,44 @@ function NewTokenDialog({ token, onClose }: { token: ScimToken; onClose: () => v
         <code className="min-w-0 flex-1 break-all font-mono text-xs" aria-label="New SCIM token">{token.token}</code>
         <Button size="xs" onClick={() => void navigator.clipboard?.writeText(token.token ?? '').then(() => setCopied(true))}><Copy className="h-3 w-3" aria-hidden /> {copied ? 'Copied' : 'Copy'}</Button>
       </div>
-      <p className="mt-3 text-xs text-subtle">Use it as the bearer token for <span className="font-mono">/scim/v2/Users</span> and <span className="font-mono">/scim/v2/Groups</span> in your identity provider.</p>
+      <p className="mt-3 text-xs text-subtle">In your identity provider, set the SCIM base URL to <span className="font-mono" data-testid="scim-base-url">{scimBase()}</span> and use this as the bearer token.</p>
+    </Dialog>
+  );
+}
+
+function NewScimDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (t: ScimToken) => void }) {
+  const m = useAdminMutations();
+  const { fromError } = useToast();
+  const { ensure, dialog } = useReauth();
+  const createKey = useIntentKey();
+  const [name, setName] = useState('');
+  const [defaultRole, setDefaultRole] = useState<Role>('analyst_l1');
+  const [allowAdmin, setAllowAdmin] = useState(false);
+  async function create() {
+    const token = await ensure('Confirm your identity to create a SCIM provisioning token.');
+    if (!token) return;
+    try {
+      const t = await m.createScim.mutateAsync({ name: name.trim(), default_role: defaultRole, allow_admin: allowAdmin, key: createKey.key, reauthToken: token });
+      createKey.reset();
+      onCreated(t);
+      onClose();
+    } catch (e) {
+      fromError(e, 'Could not create a SCIM token');
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="New SCIM token" description="One token per identity provider. It is shown once after creation."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void create()} loading={m.createScim.isPending}><KeyRound className="h-4 w-4" aria-hidden /> Create token</Button></>}>
+      <div className="space-y-3">
+        <Field label="Name" hint="For example the IdP: Okta, Entra ID, Keycloak.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Okta" />}</Field>
+        <Field label="Default role" hint="For provisioned users that arrive without a mapped group.">{(p) => <Select {...p} value={defaultRole} onChange={(e) => setDefaultRole(e.target.value as Role)}>{ROLES.filter((r) => r !== 'admin').map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={allowAdmin} onChange={(e) => setAllowAdmin(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line/40 bg-void/40 text-cyan focus:ring-0 focus:ring-offset-0" />
+          <span>Allow this token to grant the admin role <span className="block text-xs text-subtle">Off by default: without it, the IdP cannot put anyone into the admin role.</span></span>
+        </label>
+        {allowAdmin && <p role="alert" className="rounded-lg border border-warn/40 bg-warn/10 p-2 text-xs text-warn">Anyone holding this token, or able to edit groups in your IdP, can then create administrators for this tenant. Keep it off unless your IdP is the source of truth for admins.</p>}
+      </div>
+      {dialog}
     </Dialog>
   );
 }
@@ -146,42 +222,37 @@ function ScimTab() {
   const m = useAdminMutations();
   const { toast, fromError } = useToast();
   const { ensure, dialog } = useReauth();
-  const createKey = useIntentKey();
+  const [adding, setAdding] = useState(false);
   const [fresh, setFresh] = useState<ScimToken | null>(null);
-  async function create() {
-    const token = await ensure('Confirm your identity to create a SCIM provisioning token.');
+  async function revoke(t: ScimToken) {
+    const token = await ensure(`Confirm your identity to revoke the SCIM token ending ${t.last4}.`);
     if (!token) return;
     try {
-      const t = await m.createScim.mutateAsync({ key: createKey.key, reauthToken: token });
-      createKey.reset();
-      setFresh(t);
-    } catch (e) {
-      fromError(e, 'Could not create a SCIM token');
-    }
-  }
-  async function revoke(t: ScimToken) {
-    try {
-      await m.revokeScim.mutateAsync({ id: t.id });
+      await m.revokeScim.mutateAsync({ id: t.id, reauthToken: token });
       toast({ tone: 'success', title: 'SCIM token revoked', description: `Token ••••${t.last4} no longer authenticates.` });
     } catch (e) {
       fromError(e, 'Could not revoke the token');
     }
   }
   return (
-    <Panel title="SCIM 2.0 provisioning" icon={KeyRound} actions={<Button size="sm" variant="primary" onClick={() => void create()} loading={m.createScim.isPending}><KeyRound className="h-3.5 w-3.5" aria-hidden /> New token</Button>}>
-      <p className="mb-3 text-xs text-muted">Your IdP provisions users and groups at <span className="font-mono">/scim/v2</span> with a per-tenant bearer token. Groups map to roles through the tenant’s role map.</p>
+    <Panel title="SCIM 2.0 provisioning" icon={KeyRound} actions={<Button size="sm" variant="primary" onClick={() => setAdding(true)}><KeyRound className="h-3.5 w-3.5" aria-hidden /> New token</Button>}>
+      <p className="mb-3 text-xs text-muted">Your IdP provisions users and groups at <span className="font-mono">{scimBase()}</span> with a per-tenant bearer token. Groups are this tenant’s roles; removing a user from a group removes their access.</p>
       {q.isLoading ? <LoadingRows rows={2} /> : q.isError ? <ErrorState error={q.error} compact onRetry={() => void q.refetch()} /> : (
         <ul className="divide-y divide-line/10 rounded-lg border border-line/20">
           {(q.data ?? []).map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+              {t.name && <span className="font-medium">{t.name}</span>}
               <span className="font-mono">•••• {t.last4}</span>
-              <span className="text-xs text-subtle">created <Time iso={t.created_at} />{t.created_by && <> by {t.created_by}</>}</span>
+              {t.default_role && <Pill>default {roleLabel[t.default_role] ?? t.default_role}</Pill>}
+              {t.allow_admin && <Pill tone="warn">may grant admin</Pill>}
+              <span className="text-xs text-subtle">created <Time iso={t.created_at} />{t.created_by && <> by {t.created_by}</>}{t.last_used_at && <> · last used <Time iso={t.last_used_at} /></>}</span>
               {t.revoked_at ? <Pill tone="neutral" className="ml-auto">Revoked <Time iso={t.revoked_at} /></Pill> : <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void revoke(t)} aria-label={`Revoke token ending ${t.last4}`}>Revoke</Button>}
             </li>
           ))}
           {!q.data?.length && <li className="px-3 py-3 text-sm text-subtle">No tokens yet.</li>}
         </ul>
       )}
+      {adding && <NewScimDialog onClose={() => setAdding(false)} onCreated={setFresh} />}
       {fresh && <NewTokenDialog token={fresh} onClose={() => setFresh(null)} />}
       {dialog}
     </Panel>

@@ -51,6 +51,7 @@ class CatalogModel:
     price: Price | None
     recommended_for: tuple[str, ...] = ()
     supports_json: bool = True
+    cheap: bool = False  # the economy-class model the catalog recommends for every purpose; live tests may use only these
 
     def info(self) -> AIModelInfo:
         return AIModelInfo(
@@ -96,13 +97,13 @@ class ProviderSpec:
 _ANTHROPIC = ProviderSpec(
     id="anthropic", name="Anthropic Claude", hosted=True, key_required=True, hosts={"global": "api.anthropic.com"}, adapter="anthropic_sdk",
     models=(
-        CatalogModel("claude-fable-5-1", "Claude Fable 5.1", 1_000_000, Price(10.0, 50.0), ("investigation",)),
-        CatalogModel("claude-opus-5-5", "Claude Opus 5.5", 1_000_000, Price(4.0, 20.0), ("investigation",)),
-        CatalogModel("claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000, Price(2.0, 10.0), ("investigation", "report_narration")),
+        CatalogModel("claude-fable-5-1", "Claude Fable 5.1 (higher cost)", 1_000_000, Price(10.0, 50.0), ()),
+        CatalogModel("claude-opus-5-5", "Claude Opus 5.5 (higher cost)", 1_000_000, Price(4.0, 20.0), ()),
+        CatalogModel("claude-sonnet-5-5", "Claude Sonnet 5.5 (higher cost)", 1_000_000, Price(2.0, 10.0), ()),
         # priced by prompt size: $0.10/$0.50 up to 100,000 prompt tokens, $0.50/$2.50 above (both rows quoted from the page)
-        CatalogModel("claude-haiku-5-5", "Claude Haiku 5.5", 1_000_000, Price(0.10, 0.50, 100_000, 0.50, 2.50), ("report_narration", "hunt_ranking")),
+        CatalogModel("claude-haiku-5-5", "Claude Haiku 5.5 (recommended, lowest cost)", 1_000_000, Price(0.10, 0.50, 100_000, 0.50, 2.50), ("investigation", "report_narration", "hunt_ranking"), cheap=True),
     ),
-    defaults={"investigation": "claude-sonnet-5-5", "report_narration": "claude-sonnet-5-5", "hunt_ranking": "claude-haiku-5-5"},
+    defaults={"investigation": "claude-haiku-5-5", "report_narration": "claude-haiku-5-5", "hunt_ranking": "claude-haiku-5-5"},
 )
 
 # ---------------------------------------------------------------- OpenAI (Chat Completions; Standard tier, short-context rows)
@@ -113,13 +114,13 @@ _OPENAI = ProviderSpec(
     token_param="max_completion_tokens", system_role="developer", reasoning_models=_OPENAI_REASONING, quota_codes=_OPENAI_QUOTA,
     optional_params=("reasoning_effort",), efforts={"investigation": "medium", "report_narration": "low", "hunt_ranking": "low"},
     models=(
-        CatalogModel("gpt-6-astra", "GPT-6 Astra", 1_050_000, Price(10.0, 50.0, 272_000), ("investigation",)),
-        CatalogModel("gpt-6.1-sol", "GPT-6.1 Sol", None, Price(2.0, 10.0, 272_000), ("investigation",)),
-        CatalogModel("gpt-6.1-terra", "GPT-6.1 Terra", 1_050_000, Price(1.0, 5.0, 272_000), ("report_narration",)),
-        CatalogModel("gpt-6-luna", "GPT-6 Luna", 1_050_000, Price(0.10, 0.50, 272_000), ("report_narration", "hunt_ranking")),
-        CatalogModel("gpt-5.4-mini", "GPT-5.4 mini", 400_000, Price(0.75, 4.50), ("hunt_ranking",)),
+        CatalogModel("gpt-6-astra", "GPT-6 Astra (higher cost)", 1_050_000, Price(10.0, 50.0, 272_000), ()),
+        CatalogModel("gpt-6.1-sol", "GPT-6.1 Sol (higher cost)", None, Price(2.0, 10.0, 272_000), ()),
+        CatalogModel("gpt-6.1-terra", "GPT-6.1 Terra (higher cost)", 1_050_000, Price(1.0, 5.0, 272_000), ()),
+        CatalogModel("gpt-6-luna", "GPT-6 Luna (recommended, lowest cost)", 1_050_000, Price(0.10, 0.50, 272_000), ("investigation", "report_narration", "hunt_ranking"), cheap=True),
+        CatalogModel("gpt-5.4-mini", "GPT-5.4 mini (higher cost)", 400_000, Price(0.75, 4.50), ()),
     ),
-    defaults={"investigation": "gpt-6.1-sol", "report_narration": "gpt-6.1-terra", "hunt_ranking": "gpt-6-luna"},
+    defaults={"investigation": "gpt-6-luna", "report_narration": "gpt-6-luna", "hunt_ranking": "gpt-6-luna"},
 )
 
 # ---------------------------------------------------------------- Mistral
@@ -129,12 +130,12 @@ _MISTRAL = ProviderSpec(
     token_param="max_tokens",
     models=(
         # "Mistral Medium 3.5": $1.5 in / $7.5 out on docs.mistral.ai/inference/pricing; the id `mistral-medium-3-5` is the one the reasoning guide uses.
-        CatalogModel("mistral-medium-3-5", "Mistral Medium 3.5", None, Price(1.5, 7.5), ("investigation",)),
+        CatalogModel("mistral-medium-3-5", "Mistral Medium 3.5 (higher cost)", None, Price(1.5, 7.5), ()),
         # Aliases: the pricing page does not say which id each priced row belongs to and the docs disagree on alias targets, so no price.
-        CatalogModel("mistral-small-latest", "Mistral Small (latest)", None, None, ("report_narration",)),
-        CatalogModel("ministral-8b-latest", "Ministral 8B (latest)", None, None, ("hunt_ranking",)),
+        CatalogModel("mistral-small-latest", "Mistral Small (latest, higher cost)", None, None, ()),
+        CatalogModel("ministral-8b-latest", "Ministral 8B (recommended, lowest cost)", None, None, ("investigation", "report_narration", "hunt_ranking"), cheap=True),
     ),
-    defaults={"investigation": "mistral-medium-3-5", "report_narration": "mistral-small-latest", "hunt_ranking": "ministral-8b-latest"},
+    defaults={"investigation": "ministral-8b-latest", "report_narration": "ministral-8b-latest", "hunt_ranking": "ministral-8b-latest"},
 )
 
 # ---------------------------------------------------------------- Moonshot (Kimi): no price could be confirmed, so every price is None
@@ -145,9 +146,9 @@ _MOONSHOT = ProviderSpec(
     efforts={"investigation": "high", "report_narration": "low", "hunt_ranking": "low"},  # K3 accepts low/high/max (default max: slow)
     quota_codes=frozenset({"exceeded_current_quota_error"}),
     models=(
-        CatalogModel("kimi-k3.1-pro", "Kimi K3.1 Pro", 1_048_576, None, ("investigation",)),
-        CatalogModel("kimi-k3.1-pro-highspeed", "Kimi K3.1 Pro (high speed)", 1_048_576, None, ("investigation", "report_narration", "hunt_ranking")),
-        CatalogModel("kimi-k3", "Kimi K3", 1_048_576, None, ("report_narration",)),
+        CatalogModel("kimi-k3.1-pro", "Kimi K3.1 Pro (slower; price unconfirmed)", 1_048_576, None, ()),
+        CatalogModel("kimi-k3.1-pro-highspeed", "Kimi K3.1 Pro high speed (recommended)", 1_048_576, None, ("investigation", "report_narration", "hunt_ranking"), cheap=True),
+        CatalogModel("kimi-k3", "Kimi K3 (slower; price unconfirmed)", 1_048_576, None, ()),
     ),
     defaults={"investigation": "kimi-k3.1-pro-highspeed", "report_narration": "kimi-k3.1-pro-highspeed", "hunt_ranking": "kimi-k3.1-pro-highspeed"},
 )
@@ -183,12 +184,14 @@ UNCONFIRMED: dict[str, list[str]] = {
     ],
     "mistral": [
         "which API id each priced row belongs to (docs disagree on -latest alias targets): only mistral-medium-3-5 is priced, aliases are unmetered",
-        "which models support json_object / json_schema (the prompt must contain the word JSON: it is added if missing)",
+        "which models support json_object / json_schema (the prompt must contain the word JSON: it is added if missing). ministral-8b-latest is the recommended default because the official structured-output example uses it; that is evidence it supports structured output, not a per-model support list",
+        "ministral-8b-latest has no confirmed price (the pricing page does not map rows to ids), so its cost is unmetered; the 'cheapest' claim rests on the pricing page listing Ministral 3 8B at $0.15 in / $0.15 out",
         "rate-limit headers other than X-RateLimit-Remaining, retry-after, and example bodies for 401/429/5xx (both {error:{}} and {object:error} and 422 {detail:[]} shapes are handled)",
         "a workspace spend-cap 429 is indistinguishable from a rate limit, so it is retried at most twice",
         "the nested shape of thinking chunks when content is a chunk list (only type=text chunks are read)",
     ],
     "moonshot": [
+        "which Moonshot model is cheapest: no price could be read, so the recommended model is the smallest and fastest K3 variant (kimi-k3.1-pro-highspeed, about 2-3x the speed of the others per the docs), not a confirmed cheapest",
         "every price (the pricing tables did not render): cost is unmetered",
         "api.moonshot.cn: not in any fetched page (platform.moonshot.cn redirects to platform.kimi.com); kept as an explicit region option",
         "per-model json_object support and whether it combines with thinking",
@@ -205,6 +208,12 @@ def spec(provider: str) -> ProviderSpec | None:
 def catalog_models(provider: str) -> list[AIModelInfo]:
     s = PROVIDERS.get(provider)
     return [m.info() for m in s.models] if s else []
+
+
+def cheap_models(provider: str) -> set[str]:
+    """Model ids the catalog marks as the economy class for this provider. Live tests are restricted to these."""
+    s = PROVIDERS.get(provider)
+    return {m.id for m in s.models if m.cheap} if s else set()
 
 
 def recommended_model(provider: str, purpose: str) -> str | None:

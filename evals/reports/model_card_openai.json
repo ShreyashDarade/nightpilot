@@ -17,64 +17,57 @@
   "models": [
    {
     "id": "gpt-6-astra",
-    "display_name": "GPT-6 Astra",
+    "display_name": "GPT-6 Astra (higher cost)",
     "context_window": 1050000,
     "input_usd_per_mtok": 10.0,
     "output_usd_per_mtok": 50.0,
     "price_tier_note": "rates change above 272000 input tokens",
-    "recommended_for": [
-     "investigation"
-    ]
+    "recommended_for": []
    },
    {
     "id": "gpt-6.1-sol",
-    "display_name": "GPT-6.1 Sol",
+    "display_name": "GPT-6.1 Sol (higher cost)",
     "context_window": null,
     "input_usd_per_mtok": 2.0,
     "output_usd_per_mtok": 10.0,
     "price_tier_note": "rates change above 272000 input tokens",
-    "recommended_for": [
-     "investigation"
-    ]
+    "recommended_for": []
    },
    {
     "id": "gpt-6.1-terra",
-    "display_name": "GPT-6.1 Terra",
+    "display_name": "GPT-6.1 Terra (higher cost)",
     "context_window": 1050000,
     "input_usd_per_mtok": 1.0,
     "output_usd_per_mtok": 5.0,
     "price_tier_note": "rates change above 272000 input tokens",
-    "recommended_for": [
-     "report_narration"
-    ]
+    "recommended_for": []
    },
    {
     "id": "gpt-6-luna",
-    "display_name": "GPT-6 Luna",
+    "display_name": "GPT-6 Luna (recommended, lowest cost)",
     "context_window": 1050000,
     "input_usd_per_mtok": 0.1,
     "output_usd_per_mtok": 0.5,
     "price_tier_note": "rates change above 272000 input tokens",
     "recommended_for": [
+     "investigation",
      "report_narration",
      "hunt_ranking"
     ]
    },
    {
     "id": "gpt-5.4-mini",
-    "display_name": "GPT-5.4 mini",
+    "display_name": "GPT-5.4 mini (higher cost)",
     "context_window": 400000,
     "input_usd_per_mtok": 0.75,
     "output_usd_per_mtok": 4.5,
     "price_tier_note": null,
-    "recommended_for": [
-     "hunt_ranking"
-    ]
+    "recommended_for": []
    }
   ],
   "recommended_defaults": {
-   "investigation": "gpt-6.1-sol",
-   "report_narration": "gpt-6.1-terra",
+   "investigation": "gpt-6-luna",
+   "report_narration": "gpt-6-luna",
    "hunt_ranking": "gpt-6-luna"
   },
   "recommended_limits": {
@@ -135,6 +128,28 @@
    "synthesis prompt did not state the verifier's 5-action limit"
   ]
  },
+ "advisory_policy": {
+  "version": "advisory-1.0",
+  "ai_verdicts_advisory": true,
+  "priority_source": "deterministic_score_and_forced_rules",
+  "ai_may_auto_close": false,
+  "ai_may_suppress": false,
+  "ai_may_deescalate": false,
+  "analyst_disposition_required": true,
+  "dispositions": [
+   "accept",
+   "amend",
+   "reject"
+  ],
+  "rules": [
+   "Priority is set by the deterministic score and its forced rules, never by a model verdict.",
+   "A model verdict, summary or proposed action never auto-closes, suppresses or de-escalates an alert or incident.",
+   "Every AI verdict requires an analyst disposition (accept, amend or reject) before it is relied on.",
+   "Proposed actions are proposals only: they start in pending_approval and need a human approval."
+  ],
+  "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no human has reviewed the evaluation labels, so a model verdict informs an analyst and decides nothing.",
+  "setting": "AISettings.ai_verdicts_advisory (default true)"
+ },
  "unconfirmed_api_facts": [
   "finish_reason values and the refusal field are not documented on the pages read: handled defensively",
   "whether every model accepts the `system` role: `developer` is used for gpt-5/gpt-6/o-series",
@@ -145,7 +160,7 @@
  "data_sent": {
   "sent": [
    "The static system prompt (planner / synthesizer / narrator / ranker instructions).",
-   "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called.",
+   "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called. With pseudonymisation on (the default) entity values in all of this appear as typed tokens (HOST_1, USER_2, ...).",
    "For report narration: the metric keys and numeric values of the report, and (incident reports) up to 20 evidence titles and snippets.",
    "For hunt ranking: static template titles and technique ids only, no customer data.",
    "The tenant's own API key, as an Authorization header (or x-api-key via the Anthropic SDK), to that provider's host only."
@@ -170,10 +185,19 @@
    ],
    "email_addresses": "redacted while redact_before_hosted is true",
    "NOT_redacted": [
-    "hostnames, usernames that are not email addresses, IP addresses, domains, URLs without credentials, file hashes, process names, and command lines (except credential-looking assignments such as password=...)",
-    "free text inside evidence snippets, which can contain anything the source logged"
+    "process names and command lines (except credential-looking assignments such as password=...)",
+    "free text inside evidence snippets that is not one of the observed entity values, which can contain anything the source logged"
    ],
-   "consequence": "Security telemetry identifiers (hosts, users, IPs, domains) are sent to the provider. Treat the provider as a processor of that data."
+   "consequence": "Entity values are pseudonymised by default (next key); with pseudonymisation switched off, hosts, users, IPs, domains, URLs and hashes go to the provider as written and the provider is a processor of that data."
+  },
+  "pseudonymisation": {
+   "setting": "AISettings.pseudonymize_entities (default true); applies to hosted providers only",
+   "what": "Host, user, IP, domain, URL, hash, process and resource VALUES the run observed (plus any IPv4 address, e-mail address, URL or long hash found in the text) are replaced with typed tokens such as HOST_1, USER_3, IP_2 before the request is built. Whole-word, case-insensitive, longest value first, in raw and JSON-escaped form.",
+   "mapping": "Held in memory for one gateway call only, never logged, stored, sent or reused across calls or tenants.",
+   "rehydration": "Tokens in the model's answer are replaced by the original values before verification and storage, so citations, grounded action targets and stored text use real values. Tokens the model invents are left as they are.",
+   "scope": "The dynamic prompt only; the static system prompt contains no customer data.",
+   "measured": "evals/pseudonymisation.py on all 163 expanded scenarios against a fake hosted model that copies the entity values it sees: 0 raw entity values in any outbound body, 0 result differences against the un-pseudonymised run, 0 un-rehydrated tokens. Control: with it off the same check finds the values.",
+   "not_measured": "How well a real model reasons over tokens instead of names: only the live smoke runs (single runs) speak to that. Free text that mentions an entity in a form the run did not register can still carry it (for example a host named inside a command line in a different spelling)."
   },
   "output_handling": "Model output is untrusted: it is verified (citations, grounded actions, injection flags, a rules-based reference verdict), and anything that would render or fetch (markdown images/links, HTML, script URIs) is stripped before storage."
  },
@@ -231,6 +255,8 @@
   ]
  },
  "controls_that_apply_to_every_provider": [
+  "entity values are pseudonymised before any hosted call by default and re-hydrated before verification (see data_sent / pseudonymisation)",
+  "AI verdicts are advisory: priority comes from the deterministic score and forced rules, a verdict never closes, suppresses or de-escalates, and every verdict needs an analyst disposition (see advisory_policy)",
   "verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded",
   "actions are proposals only and must target an observed entity",
   "prompt-injection red team: an obedient adversary model against 67 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",

@@ -20,6 +20,7 @@ from .db.base import init_engine, system_session
 from .errors import install_error_handlers
 from .metrics import MetricsMiddleware
 from .routes import (
+    action_callbacks,
     actions,
     admin_users,
     agentic,
@@ -59,6 +60,27 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
         pass
 
 
+def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
+    """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
+    from . import action_callbacks, connector_runtime, leases
+
+    log = logging.getLogger("triagepilot.connectors")
+
+    def tick() -> None:
+        connector_runtime.run_due()
+        action_callbacks.sweep()
+
+    while not stop.wait(interval_s):
+        try:
+            leases.tick_if_leader("connector-poller", tick, ttl_s=interval_s * 4)
+        except Exception:  # noqa: BLE001
+            log.error("connector tick failed", exc_info=True)
+    try:
+        leases.release("connector-poller")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     prod_config.assert_boot_safe(settings)  # TP_ENV=prod: refuse to start on an unsafe configuration (lists every problem)
@@ -81,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stop = threading.Event()
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
+            threading.Thread(target=_connector_loop, args=(stop,), name="connector-poller", daemon=True).start()
         yield
         stop.set()
         otel.shutdown()  # flush pending spans
@@ -120,7 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

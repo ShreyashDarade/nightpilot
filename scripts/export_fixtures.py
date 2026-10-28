@@ -222,6 +222,38 @@ def main() -> None:
         dump("errors.ai_if_match_required.json", c.put("/v1/ai/settings", headers=ha, json={k: get("/v1/ai/settings", ha)["data"][k] for k in (
             "allow_hosted", "purposes", "fallback_to_deterministic", "max_cost_per_run_usd", "monthly_budget_usd", "redact_before_hosted", "provider_regions")}).json())
         dump("ai_provider.key_set.json", c.put("/v1/ai/providers/anthropic/key", headers=ai_h, json={"api_key": "sk-fixture-NOT-A-REAL-KEY-0000"}).json())
+
+        # ---- Phase 4 item 5: users/roles administration and SCIM (all secrets below are sentinels)
+        dump("admin_users.list.json", get("/v1/admin/users?limit=8", ha))
+        _nu = c.post("/v1/admin/users", headers={**ha, "Idempotency-Key": "fx-user-create"},
+                     json={"email": "new.analyst@acme.test", "display_name": "New Analyst", "role": "analyst_l1"})
+        dump("admin_user.created.json", _nu.json())
+        _uid = _nu.json()["data"]["id"]
+        dump("admin_user.role_changed.json", c.patch(f"/v1/admin/users/{_uid}", headers=ha, json={"role": "responder_l2"}).json())
+        dump("admin_user.disabled.json", c.patch(f"/v1/admin/users/{_uid}", headers=ha, json={"status": "disabled"}).json())
+        dump("admin_user.sessions_revoked.json", c.post(f"/v1/admin/users/{_uid}/sessions/revoke", headers=ha).json())
+        _me = next(u for u in get("/v1/admin/users?limit=200", ha)["data"] if u["email"] == "admin@northstar.test")
+        dump("errors.admin_user_self_change.json", c.patch(f"/v1/admin/users/{_me['id']}", headers=ha, json={"status": "disabled"}).json())
+        dump("errors.admin_user_email_exists.json", c.post("/v1/admin/users", headers={**ha, "Idempotency-Key": "fx-user-dup"},
+                                                           json={"email": "new.analyst@acme.test", "role": "analyst_l1"}).json())
+        _tk = c.post("/v1/admin/scim/tokens", headers=ai_h, json={"name": "Okta", "default_role": "analyst_l1"})
+        _tkj = _tk.json()
+        _real = _tkj["data"]["token"]
+        _tkj["data"]["token"] = "tpscim.tnt_acme." + _tkj["data"]["id"] + ".FIXTURE-TOKEN-SHOWN-ONCE-NOT-A-REAL-SECRET"
+        dump("admin_scim_token.created.json", _tkj)
+        dump("admin_scim_tokens.list.json", get("/v1/admin/scim/tokens", ha))
+        _sh = {"Authorization": f"Bearer {_real}"}
+        _su = c.post("/scim/v2/Users", headers=_sh, json={"schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"], "userName": "scim.user@acme.test",
+                                                          "displayName": "Scim User", "externalId": "okta-00u1"})
+        dump("scim.user.created.json", _su.json())
+        dump("scim.users.list.json", c.get('/scim/v2/Users?count=3', headers=_sh).json())
+        dump("scim.groups.list.json", c.get("/scim/v2/Groups", headers=_sh).json())
+        dump("scim.error.unauthorized.json", c.get("/scim/v2/Users").json())
+        dump("scim.error.mutability.json", c.patch(f"/scim/v2/Users/{next(u for u in get('/v1/admin/users?limit=200', ha)['data'] if u['email'] == 'l1@acme.test')['id']}", headers=_sh,
+                                                  json={"Operations": [{"op": "replace", "path": "active", "value": False}]}).json())
+        c.post(f"/v1/admin/scim/tokens/{_tkj['data']['id']}/revoke", headers=ai_h)
+        c.delete(f"/v1/admin/users/{_uid}", headers=ai_h)
+        c.delete(f"/v1/admin/users/{_su.json()['id']}", headers=ai_h)
         cur = get("/v1/ai/settings", ha)["data"]
         stale = c.put("/v1/ai/settings", headers={**ha, "If-Match": str(cur["version"] + 3)}, json={
             k: cur[k] for k in ("allow_hosted", "purposes", "fallback_to_deterministic", "max_cost_per_run_usd", "monthly_budget_usd",
@@ -370,6 +402,10 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   when the chosen model has no known price), `ai_models.openai.catalog.json` (bundled catalog; live lists need a key), `ai_usage.acme.json`,
   `ai_provider.key_set.json` (uses a fixture sentinel, not a real key), `system_health.ai_hosted_no_key.json` (resolved provider per purpose),
   `errors.ai_reauth_required.json` (403 REAUTH_REQUIRED), `errors.ai_if_match_required.json` (428), `errors.ai_settings_stale.json` (409).
+* Phase 4 item 5 (users and SCIM): `admin_users.list.json`, `admin_user.{created,role_changed,disabled,sessions_revoked}.json`,
+  `errors.admin_user_self_change.json` and `errors.admin_user_email_exists.json` (409 CONFLICT, `details[0].reason` = SELF_CHANGE | LAST_ADMIN |
+  IDP_MANAGED | EMAIL_EXISTS), `admin_scim_token.created.json` (token is a sentinel: the real one is shown once), `admin_scim_tokens.list.json`,
+  `scim.user.created.json`, `scim.users.list.json`, `scim.groups.list.json` (groups = roles), `scim.error.{unauthorized,mutability}.json`.
 * `errors.examples.json` - one example per error code family.
 """
 

@@ -3,7 +3,10 @@ name = "triagepilot-connectors"
 version = "0.1.0"
 description = "Connector registry and simulated mock_edr"
 requires-python = ">=3.11"
-dependencies = ["triagepilot-schemas"]
+dependencies = [
+    "httpx>=0.28.1",
+    "triagepilot-schemas",
+]
 
 [build-system]
 requires = ["hatchling"]

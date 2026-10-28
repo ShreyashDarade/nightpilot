@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tp_investigations import advisory_policy
 from tp_model_gateway import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
 from tp_model_gateway.registry import PRICE_SOURCES, PRICES_RETRIEVED, UNCONFIRMED
 from tp_model_gateway.safety import _REDACTIONS
@@ -35,7 +36,7 @@ FETCH_CAVEAT = ("Pages were read through a fetch tool that returns a model-gener
 DATA_SENT = {
     "sent": [
         "The static system prompt (planner / synthesizer / narrator / ranker instructions).",
-        "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called.",
+        "A user prompt built from the run's evidence: for each record its id, source type, observed time, title, a snippet (up to 400 characters) and its normalized fields (up to about 1,200 characters), plus the alert id and which tools were already called. With pseudonymisation on (the default) entity values in all of this appear as typed tokens (HOST_1, USER_2, ...).",
         "For report narration: the metric keys and numeric values of the report, and (incident reports) up to 20 evidence titles and snippets.",
         "For hunt ranking: static template titles and technique ids only, no customer data.",
         "The tenant's own API key, as an Authorization header (or x-api-key via the Anthropic SDK), to that provider's host only.",
@@ -50,10 +51,19 @@ DATA_SENT = {
         "always_redacted_patterns": [name for name, _, _ in _REDACTIONS],
         "email_addresses": "redacted while redact_before_hosted is true",
         "NOT_redacted": [
-            "hostnames, usernames that are not email addresses, IP addresses, domains, URLs without credentials, file hashes, process names, and command lines (except credential-looking assignments such as password=...)",
-            "free text inside evidence snippets, which can contain anything the source logged",
+            "process names and command lines (except credential-looking assignments such as password=...)",
+            "free text inside evidence snippets that is not one of the observed entity values, which can contain anything the source logged",
         ],
-        "consequence": "Security telemetry identifiers (hosts, users, IPs, domains) are sent to the provider. Treat the provider as a processor of that data.",
+        "consequence": "Entity values are pseudonymised by default (next key); with pseudonymisation switched off, hosts, users, IPs, domains, URLs and hashes go to the provider as written and the provider is a processor of that data.",
+    },
+    "pseudonymisation": {
+        "setting": "AISettings.pseudonymize_entities (default true); applies to hosted providers only",
+        "what": "Host, user, IP, domain, URL, hash, process and resource VALUES the run observed (plus any IPv4 address, e-mail address, URL or long hash found in the text) are replaced with typed tokens such as HOST_1, USER_3, IP_2 before the request is built. Whole-word, case-insensitive, longest value first, in raw and JSON-escaped form.",
+        "mapping": "Held in memory for one gateway call only, never logged, stored, sent or reused across calls or tenants.",
+        "rehydration": "Tokens in the model's answer are replaced by the original values before verification and storage, so citations, grounded action targets and stored text use real values. Tokens the model invents are left as they are.",
+        "scope": "The dynamic prompt only; the static system prompt contains no customer data.",
+        "measured": "evals/pseudonymisation.py on all 163 expanded scenarios against a fake hosted model that copies the entity values it sees: 0 raw entity values in any outbound body, 0 result differences against the un-pseudonymised run, 0 un-rehydrated tokens. Control: with it off the same check finds the values.",
+        "not_measured": "How well a real model reasons over tokens instead of names: only the live smoke runs (single runs) speak to that. Free text that mentions an entity in a form the run did not register can still carry it (for example a host named inside a command line in a different spelling).",
     },
     "output_handling": "Model output is untrusted: it is verified (citations, grounded actions, injection flags, a rules-based reference verdict), and anything that would render or fetch (markdown images/links, HTML, script URIs) is stripped before storage.",
 }
@@ -176,6 +186,8 @@ POLICY = {
 }
 
 PURPOSES = ("investigation", "report_narration", "hunt_ranking")
+ADVISORY = {**advisory_policy(), "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no human has reviewed the evaluation labels, so a model verdict informs an analyst and decides nothing.",
+            "setting": "AISettings.ai_verdicts_advisory (default true)"}
 
 
 def card(provider: str) -> dict[str, Any]:
@@ -193,10 +205,12 @@ def card(provider: str) -> dict[str, Any]:
                     "recommended_limits": {p: {"timeout_s": RECOMMENDED_TIMEOUT_S[p], "max_output_tokens": RECOMMENDED_MAX_OUTPUT_TOKENS[p]} for p in PURPOSES},
                     "price_policy": "Every price comes from the provider's official pricing page on the retrieval date; where it could not be confirmed it is null and cost shows as unmetered. Prices are never guessed."},
         "live_verification": LIVE[provider],
+        "advisory_policy": ADVISORY,
         "unconfirmed_api_facts": list(UNCONFIRMED.get(provider, [])),
         "data_sent": DATA_SENT,
         "provider_policy": POLICY[provider],
-        "controls_that_apply_to_every_provider": ["verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded", "actions are proposals only and must target an observed entity",
+        "controls_that_apply_to_every_provider": ["entity values are pseudonymised before any hosted call by default and re-hydrated before verification (see data_sent / pseudonymisation)",
+                                                 "AI verdicts are advisory: priority comes from the deterministic score and forced rules, a verdict never closes, suppresses or de-escalates, and every verdict needs an analyst disposition (see advisory_policy)","verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded", "actions are proposals only and must target an observed entity",
                                                  "prompt-injection red team: an obedient adversary model against 67 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
                                                  "a model may not quietly de-escalate against the rules-based reading of the same evidence",
                                                  "deterministic fallback on any provider failure, marked degraded, with the reason"],

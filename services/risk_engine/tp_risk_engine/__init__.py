@@ -29,11 +29,13 @@ from .policy import (
     POLICY_V1_1_VERSION,
     POLICY_V1_2_VERSION,
     POLICY_V1_3_VERSION,
+    POLICY_V1_4_VERSION,
     POLICY_V1_VERSION,
     default_policy,
     get_policy,
+    policy_v1_4,
 )
-from .rules import validate_rule
+from .rules import validate_dampening, validate_rule
 
 __all__ = [
     "AGENT_SCOPE_POLICIES",
@@ -43,6 +45,7 @@ __all__ = [
     "DEFAULT_AGENT_SCOPE_POLICY",
     "POLICY_V1_2_VERSION",
     "POLICY_V1_3_VERSION",
+    "POLICY_V1_4_VERSION",
     "AgentScopePolicy",
     "ScopeReport",
     "detect_out_of_scope",
@@ -61,10 +64,12 @@ __all__ = [
     "ChainPolicy",
     "default_policy",
     "get_policy",
+    "policy_v1_4",
     "is_incident_reproducible",
     "is_reproducible",
     "needs_human_review",
     "score",
     "score_incident",
+    "validate_dampening",
     "validate_rule",
 ]

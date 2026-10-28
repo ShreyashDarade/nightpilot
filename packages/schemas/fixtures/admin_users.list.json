@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "id": "usr_admin_northstar",
+      "email": "admin@northstar.test",
+      "display_name": "Sam Okafor (MSSP Admin)",
+      "role": "admin",
+      "status": "active",
+      "source": "local",
+      "last_login_at": "2026-10-28T18:26:13.019208Z",
+      "created_at": null
+    },
+    {
+      "id": "usr_l1_acme",
+      "email": "l1@acme.test",
+      "display_name": "Priya Nair (L1)",
+      "role": "analyst_l1",
+      "status": "active",
+      "source": "local",
+      "last_login_at": "2026-10-28T18:26:12.399500Z",
+      "created_at": null
+    },
+    {
+      "id": "usr_l2_acme",
+      "email": "l2@acme.test",
+      "display_name": "Marcus Webb (L2)",
+      "role": "responder_l2",
+      "status": "active",
+      "source": "local",
+      "last_login_at": "2026-10-28T18:26:11.762554Z",
+      "created_at": null
+    },
+    {
+      "id": "usr_mgr_acme",
+      "email": "manager@acme.test",
+      "display_name": "Elena Duarte (SOC Manager)",
+      "role": "soc_manager",
+      "status": "active",
+      "source": "local",
+      "last_login_at": "2026-10-28T18:26:11.210079Z",
+      "created_at": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61W6V7NNM4MRMJHN1G1RN3S",
+    "next_cursor": null
+  }
+}

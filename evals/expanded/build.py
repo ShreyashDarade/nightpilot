@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from evals.expanded import common, defs_host, defs_identity, defs_infra  # noqa: F401  (importing registers the definitions)
-from evals.expanded.adjudication import CONTESTED
+from evals.expanded.adjudication import ALL_CONTESTED as CONTESTED
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS = ROOT / "evals" / "data" / "expanded-v2.scenarios.json"

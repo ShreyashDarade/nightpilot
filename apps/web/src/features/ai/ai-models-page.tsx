@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
-import { MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, maskedKey, priceLabel, providerLabel, purposeLabel, statusMeta } from '@/lib/ai-format';
+import { HIGHER_COST_FACTOR, MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, isHigherCost, maskedKey, priceLabel, providerLabel, purposeLabel, sortCheapestFirst, statusMeta } from '@/lib/ai-format';
 import { cn } from '@/lib/cn';
 import { usd } from '@/lib/format';
 import { actorLabel } from '@/lib/people';
@@ -91,21 +91,25 @@ export function ProviderCard({ p, canTest, canEdit, me, region, onRegion, region
 }
 
 /* ------------------------------------------------------------------ model selection */
-const modelOption = (m: AIModelInfo, _purpose: AIPurpose, rec: boolean) =>
-  [m.display_name, `${contextLabel(m.context_window)} ctx`, priceLabel(m), m.source === 'provider_api' ? 'live' : 'catalog', rec ? 'recommended' : null].filter(Boolean).join(' · ');
+const modelOption = (m: AIModelInfo, rec: boolean, pricey: boolean) =>
+  [m.display_name, `${contextLabel(m.context_window)} ctx`, priceLabel(m), pricey ? 'higher cost' : null, m.source === 'provider_api' ? 'live' : 'catalog', rec ? 'recommended' : null].filter(Boolean).join(' · ');
 
 function ModelPicker({ purpose, value, providers, disabled, onChange, recommended }: { purpose: AIPurpose; value: AIPurposeSetting; providers: AIProviderInfo[]; disabled: boolean; onChange: (v: AIPurposeSetting) => void; recommended?: AIRecommended }) {
   const models = useAiModels(value.provider);
-  const list = value.provider === 'deterministic' ? [] : (models.data ?? []);
+  // Cheapest first (prices from the models endpoint); unpriced models last, labelled unmetered.
+  const list = value.provider === 'deterministic' ? [] : sortCheapestFirst(models.data ?? []);
+  const pricey = (m: AIModelInfo) => isHigherCost(m, list);
   const sel = list.find((m) => m.id === value.model);
   const prov = providers.find((p) => p.id === value.provider);
   const recLimits = recommended?.purposes?.[purpose];
-  // When the provider changes, pick the API's recommended model for this purpose (else one tagged for it, else the first).
+  // When the provider changes, preselect the API's recommended model for this purpose (the cheapest capable one),
+  // else one tagged for it, else the cheapest listed.
   useEffect(() => {
     if (disabled || value.provider === 'deterministic' || !models.data?.length) return;
     if (!models.data.some((m) => m.id === value.model)) {
       const recId = recommended?.models?.[value.provider]?.[purpose];
-      const best = models.data.find((m) => m.id === recId) ?? models.data.find((m) => m.recommended_for.includes(purpose)) ?? models.data[0]!;
+      const sorted = sortCheapestFirst(models.data);
+      const best = sorted.find((m) => m.id === recId) ?? sorted.find((m) => m.recommended_for.includes(purpose)) ?? sorted[0]!;
       onChange({ ...value, model: best.id });
     }
   }, [models.data, value.provider]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +141,7 @@ function ModelPicker({ purpose, value, providers, disabled, onChange, recommende
             ) : (
               <Select {...fp} value={value.model} disabled={disabled} onChange={(e) => onChange({ ...value, model: e.target.value })}>
                 {!sel && <option value="">Select a model…</option>}
-                {list.map((m) => <option key={m.id} value={m.id}>{modelOption(m, purpose, isRec(m))}</option>)}
+                {list.map((m) => <option key={m.id} value={m.id}>{modelOption(m, isRec(m), pricey(m))}</option>)}
               </Select>
             )
           }
@@ -149,6 +153,7 @@ function ModelPicker({ purpose, value, providers, disabled, onChange, recommende
           <Pill tone={sel.source === 'provider_api' ? 'cyan' : 'neutral'}>{sel.source === 'provider_api' ? 'Live from provider' : 'Bundled catalog'}</Pill>
           <Pill>{contextLabel(sel.context_window)} context</Pill>
           <Pill tone={sel.input_usd_per_mtok == null ? 'warn' : 'neutral'} title={sel.input_usd_per_mtok == null ? 'Price unknown: run cost is recorded as null, never guessed' : undefined}>{priceLabel(sel)}</Pill>
+          {pricey(sel) && <Pill tone="warn" title={`Costs ${HIGHER_COST_FACTOR}x or more than the cheapest priced model from this provider`}>higher cost · {priceLabel(sel)}</Pill>}
           {isRec(sel) && <Pill tone="ok">recommended</Pill>}
         </p>
       )}

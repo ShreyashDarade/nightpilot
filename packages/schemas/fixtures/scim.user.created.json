@@ -1,0 +1,38 @@
+{
+  "schemas": [
+    "urn:ietf:params:scim:schemas:core:2.0:User"
+  ],
+  "id": "usr_01M61W6VRC6S0JVBWZDZVVPVZY",
+  "userName": "scim.user@acme.test",
+  "displayName": "Scim User",
+  "name": {
+    "formatted": "Scim User"
+  },
+  "emails": [
+    {
+      "value": "scim.user@acme.test",
+      "type": "work",
+      "primary": true
+    }
+  ],
+  "active": true,
+  "roles": [
+    {
+      "value": "analyst_l1",
+      "primary": true
+    }
+  ],
+  "groups": [
+    {
+      "value": "grp_analyst_l1",
+      "display": "analyst_l1",
+      "$ref": "http://testserver/scim/v2/Groups/grp_analyst_l1"
+    }
+  ],
+  "meta": {
+    "resourceType": "User",
+    "created": "2026-10-28T18:26:25.676847+00:00",
+    "location": "http://testserver/scim/v2/Users/usr_01M61W6VRC6S0JVBWZDZVVPVZY"
+  },
+  "externalId": "okta-00u1"
+}

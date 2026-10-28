@@ -16,6 +16,7 @@ import type {
   RetentionSettings,
   Role,
   ScimToken,
+  ScimTokenCreate,
   UsageMetering,
 } from './types';
 
@@ -86,11 +87,12 @@ export function useAdminMutations() {
   const qc = useQueryClient();
   const inv = (...k: (readonly unknown[])[]) => k.forEach((x) => void qc.invalidateQueries({ queryKey: x as unknown[] }));
   return {
-    createUser: useMutation({ mutationFn: ({ key, ...b }: AdminUserCreate & { key?: string }) => unwrap(http.post<AdminUser>('/v1/admin/users', b, { idempotencyKey: key })), onSuccess: () => inv(qk4.users) }),
-    patchUser: useMutation({ mutationFn: ({ id, ...b }: { id: string; role?: Role; status?: 'active' | 'disabled' }) => unwrap(http.patch<AdminUser>(`/v1/admin/users/${id}`, b)), onSuccess: () => inv(qk4.users, ['audit']) }),
+    // Creating an admin, or changing a role to/from admin, is a re-authentication moment (X-Reauth-Token).
+    createUser: useMutation({ mutationFn: ({ key, reauthToken, ...b }: AdminUserCreate & { key?: string; reauthToken?: string }) => unwrap(http.post<AdminUser>('/v1/admin/users', b, { idempotencyKey: key, reauthToken })), onSuccess: () => inv(qk4.users) }),
+    patchUser: useMutation({ mutationFn: ({ id, reauthToken, ...b }: { id: string; role?: Role; status?: 'active' | 'disabled'; reauthToken?: string }) => unwrap(http.patch<AdminUser>(`/v1/admin/users/${id}`, b, { reauthToken })), onSuccess: () => inv(qk4.users, ['audit']) }),
     revokeSessions: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<{ revoked: number }>(`/v1/admin/users/${id}/sessions/revoke`, undefined, { idempotencyKey: key })) }),
-    createScim: useMutation({ mutationFn: ({ key, reauthToken }: { key?: string; reauthToken?: string }) => unwrap(http.post<ScimToken>('/v1/admin/scim/tokens', {}, { idempotencyKey: key, reauthToken })), onSuccess: () => inv(qk4.scim) }),
-    revokeScim: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<ScimToken>(`/v1/admin/scim/tokens/${id}/revoke`, undefined, { idempotencyKey: key })), onSuccess: () => inv(qk4.scim) }),
+    createScim: useMutation({ mutationFn: ({ key, reauthToken, ...b }: ScimTokenCreate & { key?: string; reauthToken?: string }) => unwrap(http.post<ScimToken>('/v1/admin/scim/tokens', b, { idempotencyKey: key, reauthToken })), onSuccess: () => inv(qk4.scim) }),
+    revokeScim: useMutation({ mutationFn: ({ id, key, reauthToken }: { id: string; key?: string; reauthToken?: string }) => unwrap(http.post<ScimToken>(`/v1/admin/scim/tokens/${id}/revoke`, undefined, { idempotencyKey: key, reauthToken })), onSuccess: () => inv(qk4.scim) }),
   };
 }
 

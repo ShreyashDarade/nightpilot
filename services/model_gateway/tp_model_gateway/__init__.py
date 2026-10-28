@@ -15,6 +15,7 @@ from .gateway import (
 from .models_api import list_models, list_models_detailed, test_connection
 from .openai_compat import OpenAICompatProvider
 from .providers import AnthropicProvider, OllamaProvider, cost_usd
+from .pseudonym import Pseudonymizer, entities_from_evidence
 from .registry import (
     OPTIONAL_REGION_HOSTS,
     PROVIDERS,
@@ -22,6 +23,7 @@ from .registry import (
     RECOMMENDED_TIMEOUT_S,
     SUPPORTED_HOSTS,
     catalog_models,
+    cheap_models,
     provider_catalog,
     recommended_model,
 )
@@ -32,6 +34,8 @@ from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderErr
 test_connection.__test__ = False  # type: ignore[attr-defined]  # not a pytest test, despite the name
 
 __all__ = [
+    "Pseudonymizer",
+    "entities_from_evidence",
     "CostSummary",
     "cost_summary",
     "token_totals",
@@ -46,6 +50,7 @@ __all__ = [
     "RunSelection",
     "build_run_gateway",
     "catalog_models",
+    "cheap_models",
     "list_models",
     "list_models_detailed",
     "provider_catalog",

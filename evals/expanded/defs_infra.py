@@ -76,7 +76,7 @@ D("k8s_kubelet_exec_node", "k8s_audit", "pod_exec", "malicious", "high", "true_p
   "Direct kubelet API call from a pod network address to run commands in another pod, bypassing the API server's audit.",
   [e("kubelet /run exec from pod ip", "k8s_audit", 0, ["T1609"], "high", user="anonymous", ip="10.244.3.17", host="node-07", k8s={"verb": "create", "resource": "pods/exec"}, http_status=200)],
   [asset("host", "node-07", 80)])
-D("k8s_sa_token_request", "k8s_audit", "access", "routine", "low", "benign_true_positive",
+D("k8s_sa_token_request", "k8s_audit", "access", "routine", "informational", "benign_true_positive",
   "A TokenRequest for a workload identity by the controller during normal pod startup.",
   [e("serviceaccounts/token create", "k8s_audit", 0, sev="info", user="system:serviceaccount:kube-system:token-controller", ip="10.20.0.3", k8s={"verb": "create", "resource": "serviceaccounts/token"})])
 D("k8s_partial_no_user", "k8s_audit", "noisy_partial", "noisy_partial", "low", "insufficient_evidence",

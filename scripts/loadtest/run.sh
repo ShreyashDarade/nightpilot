@@ -37,6 +37,6 @@ $D run --rm --network "${P}_edge" --user 0 \
 rc=$?
 set -e
 tail -60 "$OUT/$MODE.txt"
-python "$ROOT/scripts/loadtest/analyze.py" "$OUT/$MODE.csv" --mode "$MODE" --steady "$STEADY_S" --burst "$BURST_S" --recover "$RECOVER_S" \
-  --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$OUT/$MODE.analysis.json" | tee "$OUT/$MODE.md"
+python "$(w "$ROOT/scripts/loadtest/analyze.py")" "$(w "$OUT/$MODE.csv")" --mode "$MODE" --steady "$STEADY_S" --burst "$BURST_S" --recover "$RECOVER_S" \
+  --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$(w "$OUT/$MODE.analysis.json")" | tee "$OUT/$MODE.md"
 echo "k6 exit code: $rc (non-zero = a k6 threshold was crossed; see the tables above)"

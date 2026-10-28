@@ -225,6 +225,6 @@ export const http = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
   post: <T>(path: string, body?: unknown, o?: { idempotencyKey?: string; reauthToken?: string }) =>
     request<T>('POST', path, { body: body ?? {}, ...o }),
-  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
+  patch: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PATCH', path, { body, ...o }),
   put: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PUT', path, { body, ...o }),
 };

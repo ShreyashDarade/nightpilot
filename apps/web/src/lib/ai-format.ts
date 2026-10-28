@@ -39,6 +39,30 @@ export function priceLabel(m: Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_u
   return `${f(i)} in / ${f(o)} out per Mtok`;
 }
 
+/** Input + output USD per Mtok, or null when either price is unknown (never guessed). */
+export function modelCost(m: Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_usd_per_mtok'>): number | null {
+  const i = m.input_usd_per_mtok;
+  const o = m.output_usd_per_mtok;
+  return i == null || o == null ? null : i + o;
+}
+
+/** Cheapest first by the prices the models endpoint returns; unpriced ("unmetered") models last, order otherwise kept. */
+export function sortCheapestFirst<T extends Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_usd_per_mtok'>>(models: T[]): T[] {
+  return models
+    .map((m, i) => ({ m, i, c: modelCost(m) }))
+    .sort((a, b) => (a.c == null ? (b.c == null ? a.i - b.i : 1) : b.c == null ? -1 : a.c - b.c || a.i - b.i))
+    .map((x) => x.m);
+}
+
+/** A "higher cost" model costs 5x or more of the cheapest priced model of the same provider (free models don't set the bar). */
+export const HIGHER_COST_FACTOR = 5;
+export function isHigherCost(m: Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_usd_per_mtok'>, sameProvider: Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_usd_per_mtok'>[]): boolean {
+  const c = modelCost(m);
+  const priced = sameProvider.map(modelCost).filter((x): x is number => x != null && x > 0);
+  if (c == null || !priced.length) return false;
+  return c >= HIGHER_COST_FACTOR * Math.min(...priced);
+}
+
 /** 1_000_000 → "1M", 200_000 → "200K", null → "—". */
 export function contextLabel(n?: number | null): string {
   if (n == null) return '—';

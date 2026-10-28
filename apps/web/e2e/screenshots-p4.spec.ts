@@ -13,6 +13,7 @@ async function login(page: Page, label: RegExp, theme: 'dark' | 'light' = 'dark'
   await page.goto('/login');
   await page.getByRole('button', { name: label }).first().click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 }); // the login page has an h1 too
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
 }
 /** Client-side navigation keeps in-memory mock state between shots. */

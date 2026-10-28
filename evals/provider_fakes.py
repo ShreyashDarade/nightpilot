@@ -121,7 +121,7 @@ def models_body(provider: str) -> dict[str, Any]:
         def card(i: str, chat: bool, ctx: int = 262144) -> dict[str, Any]:
             return {"id": i, "object": "model", "created": 1700000000, "owned_by": "mistralai", "capabilities": {"completion_chat": chat, "function_calling": chat, "vision": False},
                     "name": i, "description": "", "max_context_length": ctx, "aliases": [], "deprecation": None, "type": "base"}
-        return {"object": "list", "data": [card("mistral-medium-3-5", True), card("mistral-small-latest", True), card("mistral-embed", False, 8192), card("codestral-latest", True, 131072)]}
+        return {"object": "list", "data": [card("ministral-8b-latest", True), card("mistral-medium-3-5", True), card("mistral-small-latest", True), card("mistral-embed", False, 8192), card("codestral-latest", True, 131072)]}
     if provider == "moonshot":
         return {"object": "list", "data": [
             {"id": "kimi-k3.1-pro", "object": "model", "created": 1700000000, "owned_by": "moonshot", "context_length": 1048576, "supports_image_in": True, "supports_video_in": False, "supports_reasoning": True},

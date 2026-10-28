@@ -126,6 +126,44 @@ class ConnectorRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class ConnectorStateRow(Base):
+    """Runtime state of a pull connector (one row per connector): the cursor, retry/backoff bookkeeping and the last outcome."""
+
+    __tablename__ = "connector_state"
+    connector_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    cursor: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # {"ts": iso|null, "sort": [..]|null}
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    blocked_config_version: Mapped[int | None] = mapped_column(Integer, nullable=True)  # auth failed at this config version: wait for a credential change
+    last_poll_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    events_total: Mapped[int] = mapped_column(Integer, default=0)
+    rejects_total: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ConnectorJobRow(Base):
+    """A backfill job: re-read an explicit time window from the source (never moves the live cursor)."""
+
+    __tablename__ = "connector_jobs"
+    __table_args__ = (Index("ix_connector_jobs_conn", "tenant_id", "connector_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    connector_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16), default="backfill")
+    window_from: Mapped[datetime] = mapped_column(UTCDateTime)
+    window_to: Mapped[datetime] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued | running | succeeded | failed
+    progress: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # {pages, fetched, accepted, duplicates, rejected}
+    error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class IdempotencyRow(Base):
     __tablename__ = "idempotency_keys"
     __table_args__ = (UniqueConstraint("tenant_id", "scope", "key"),)
@@ -387,6 +425,7 @@ class ActionRequestRow(Base):
     executed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     execution_key: Mapped[str] = mapped_column(String(64))  # idempotency key sent to the connector
+    dispatch: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # webhook_action: {connector_id, token_hash, dispatched_at, callback_expires_at, attempts}
     version: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
@@ -762,7 +801,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow,
     )
 ]
 

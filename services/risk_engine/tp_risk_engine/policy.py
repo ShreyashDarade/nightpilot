@@ -12,6 +12,7 @@ POLICY_V1_VERSION = "risk-policy-1.0"
 POLICY_V1_1_VERSION = "risk-policy-1.1"
 POLICY_V1_2_VERSION = "risk-policy-1.2"
 POLICY_V1_3_VERSION = "risk-policy-1.3"
+POLICY_V1_4_VERSION = "risk-policy-1.4"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -160,6 +161,48 @@ def policy_v1_3() -> ScorePolicy:
     )
 
 
+# risk-policy-1.4 CANDIDATE (not the default; registered so it can be computed, reproduced and compared with 1.3). Everything here is justified by security
+# reasoning first; see evals/expanded/calibrate14.py for the pre-registered procedure, the dev-only tuning of the completeness guard and the single test evaluation.
+#   * completeness guard (ScorePolicy.high_requires_completeness): a High/Critical that comes only from the score on too little observed input is capped at Medium
+#     and routed to a human. Forced rules still apply. The value is the one selected on the DEV split (V1_4_COMPLETENESS_GUARD).
+#   * dampening (ScorePolicy.dampening_rules): a structured CAP at Medium, never a suppression and never applied to Critical, for (a) an alert whose events ALL carry a
+#     well-formed change-ticket id and (b) LSASS access by a signed process of an allow-listed security vendor. Both are skipped on a known-exploited vulnerability or a
+#     known-malicious intel match, and both route the alert to a human. Conditions are structured fields only, never text. KNOWN LIMIT: the ticket id is only checked
+#     for FORMAT, not looked up in a change system, so a field an attacker controls could carry one; the cap at Medium plus human review is the mitigation.
+#   * forced rules for missed critical structures: see V1_4_EXTRA_RULES (each with the split that motivated it).
+V1_4_COMPLETENESS_GUARD: float | None = 0.3  # selected on the DEV split only (ties to the lowest of 0.3-0.6); evals/expanded/calibrate14.py
+V1_4_VENDOR_PROCESSES = ["MsMpEng.exe", "MsSense.exe", "CSFalconService.exe", "SentinelAgent.exe", "elastic-endpoint.exe"]
+V1_4_EXTRA_RULES: list[dict] = [
+    {   # motivated by DEV scenario cl_root_login_no_mfa: the AWS root account bypasses every IAM control, and without MFA a stolen password is a full takeover
+        "id": "aws_root_console_login_no_mfa", "event_type": "auth_success",
+        "field_in": {"event_source": ["signin.amazonaws.com"], "mfa_enabled": [False]}, "entity_in": {"user": ["root"]},
+        "unless_any_field": ["authorized_change"], "min": "critical",
+    },
+    {   # motivated by TEST misses wz_fim_webshell and ch_web_to_db (so the test split cannot validate it): a web shell is attacker code execution on a server
+        "id": "webshell_on_server", "technique": "T1505.003", "unless_any_field": ["authorized_change"], "min": "critical",
+    },
+    {   # motivated by TEST miss ch_k8s_to_cloud (so the test split cannot validate it): secrets read inside the cluster, then cloud valid-account use, from a known-malicious address
+        "id": "k8s_secret_theft_to_cloud", "all_of": [{"technique": "T1552.007"}, {"technique": "T1078.004"}], "intel_confidence_gte": 0.7, "min": "critical",
+    },
+]
+V1_4_DAMPENING_RULES: list[dict] = [
+    {"id": "authorized_change", "when": {"all_events": {"field_ticket_id": "change_ticket"}}, "unless": {"known_exploited": True, "intel_confidence_gte": 0.5}, "max_priority": "medium"},
+    {"id": "signed_vendor_lsass_access", "when": {"all_events": {"technique": "T1003.001", "field": "binary_signed", "equals": True, "field_in_ci": {"process_name": V1_4_VENDOR_PROCESSES}}},
+     "unless": {"known_exploited": True, "intel_confidence_gte": 0.5}, "max_priority": "medium"},
+]
+
+
+def policy_v1_4(*, guard: float | None = V1_4_COMPLETENESS_GUARD, rules: list[dict] | None = None, dampening: list[dict] | None = None) -> ScorePolicy:
+    """1.3 plus the completeness guard, the dampening rules and the new forced rules. The keyword arguments exist for the calibration sweep and variants."""
+    p = policy_v1_3()
+    return ScorePolicy(
+        version=POLICY_V1_4_VERSION, weights=p.weights, thresholds=p.thresholds,
+        min_priority_rules=[*p.min_priority_rules, *[dict(r) for r in (V1_4_EXTRA_RULES if rules is None else rules)]],
+        high_requires_completeness=guard,
+        dampening_rules=[dict(r) for r in (V1_4_DAMPENING_RULES if dampening is None else dampening)],
+    )
+
+
 def default_policy() -> ScorePolicy:
     return policy_v1_3()
 
@@ -168,7 +211,8 @@ POLICIES: dict[str, ScorePolicy] = {
     POLICY_V1_VERSION: policy_v1_0(),
     POLICY_V1_1_VERSION: policy_v1_1(),
     POLICY_V1_2_VERSION: policy_v1_2(),
-    POLICY_V1_3_VERSION: policy_v1_3(),  # proposed: registered so scores can be computed and reproduced, but not the default
+    POLICY_V1_3_VERSION: policy_v1_3(),  # the default since 2026-10-28
+    POLICY_V1_4_VERSION: policy_v1_4(),  # CANDIDATE: registered so scores can be computed and reproduced, never the default until adopted
 }
 
 

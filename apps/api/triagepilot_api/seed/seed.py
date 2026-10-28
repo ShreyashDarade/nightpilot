@@ -128,7 +128,7 @@ def seed(anchor: datetime | None = None, reset: bool = False, history: bool = Tr
                 db.add(ConnectorRow(
                     id=f"con_{profile.short}_{ctype}", tenant_id=tid, type=ctype, name=cname,
                     secret_ref=f"secret://{tid}/{ctype}" if ctype in {"wazuh", "elastic"} else None,
-                    config={"base_url": f"https://{ctype}.{profile.domain}"} if ctype in {"wazuh", "elastic"} else {},
+                    config={"base_url": f"https://{ctype}.{profile.domain}", "poll_enabled": False} if ctype in {"wazuh", "elastic"} else {},  # demo data is pushed, never polled
                     health={"status": "healthy"}, created_at=now,
                 ))
             for host, cve, cvss, exploited, patch, days, summary in VULNS[tid]:

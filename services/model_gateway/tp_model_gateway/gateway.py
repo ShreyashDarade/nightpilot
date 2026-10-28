@@ -17,6 +17,7 @@ from triagepilot_schemas import ModelUsage
 from .deterministic import DeterministicProvider
 from .egress import EgressPolicy, policy_from_env, provider_choice
 from .providers import AnthropicProvider, OllamaProvider
+from .pseudonym import Pseudonymizer
 from .runtime import BreakerRegistry
 from .safety import RedactionReport, redact
 from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError, RunSelection
@@ -61,6 +62,7 @@ class ModelGateway:
         breakers: BreakerRegistry | None = None,
         breaker_scope: str = "",
         redact_hosted: bool = True,
+        pseudonymize: bool = True,
         selection: RunSelection | None = None,
     ) -> None:
         if "deterministic" not in providers:
@@ -80,6 +82,7 @@ class ModelGateway:
         self.call_timeout_s = call_timeout_s  # per-purpose cap on a single provider call (AIPurposeSetting.timeout_s)
         self.allow_deterministic_fallback = allow_deterministic_fallback
         self.redact_hosted = redact_hosted  # AISettings.redact_before_hosted (the structured payload is never sent regardless)
+        self.pseudonymize = pseudonymize  # AISettings.pseudonymize_entities: typed tokens for entity values on every hosted call (default on)
         self.selection = selection  # set for per-run gateways (see byok.build_run_gateway)
         # Breakers are per (scope, provider). Per-run gateways pass a shared registry and the tenant id as scope.
         self._breakers = breakers or BreakerRegistry(threshold=breaker_threshold, cooldown_s=breaker_cooldown_s, clock=clock)
@@ -93,9 +96,11 @@ class ModelGateway:
             "requested": self.resolution.get("requested"), "reason": self.resolution.get("reason"),
             "egress_hosts": self.egress.sorted_hosts(), "ai_available": self.is_ai_available(POLICY_HOSTED_DEFAULT),
         }
+        if self.selection is None and self.primary != "deterministic":
+            d["pseudonymize"] = self.pseudonymize
         if self.selection is not None:  # per-run gateway: what the run record and /system/health show
             s = self.selection
-            d.update(purpose=s.purpose, settings_version=s.settings_version, region=s.region, timeout_s=s.timeout_s,
+            d.update(pseudonymize=self.pseudonymize, purpose=s.purpose, settings_version=s.settings_version, region=s.region, timeout_s=s.timeout_s,
                      max_output_tokens=s.max_output_tokens, fallback_to_deterministic=s.fallback_to_deterministic)
         return d
 
@@ -150,9 +155,15 @@ class ModelGateway:
                 errors.append(f"{provider.name}:circuit_open")
                 continue
             send = req
+            ps: Pseudonymizer | None = None
             if provider.is_hosted:
                 send, rep = self._redact_request(req)
                 redactions.merge(rep)
+                if self.pseudonymize:  # a fresh mapping per call and per provider: it exists only until this call returns
+                    ps = Pseudonymizer()
+                    send = LLMRequest(task=send.task, system=send.system, prompt=ps.apply(send.prompt, req.entities), payload={}, max_tokens=send.max_tokens, json_output=send.json_output)
+                    for kind, n in ps.counts.items():
+                        redactions.counts[f"pseudonymised_{kind}"] = redactions.counts.get(f"pseudonymised_{kind}", 0) + n
             for attempt in range(self.max_retries + 1):
                 remaining = None if deadline is None else deadline - self._clock()
                 if remaining is not None and remaining <= 0.5:
@@ -166,6 +177,8 @@ class ModelGateway:
                         budget = min(budget, self.call_timeout_s)
                     try:
                         resp = provider.complete(send, timeout_s=budget)
+                        if ps is not None:  # real values go back BEFORE anything verifies or stores the text
+                            resp.text = ps.rehydrate(resp.text, json_mode=req.json_output)
                     except ProviderError:
                         raise
                     except Exception as exc:  # an adapter bug must degrade the run, not crash it; only the class name is kept

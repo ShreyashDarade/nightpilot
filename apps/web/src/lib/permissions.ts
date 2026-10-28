@@ -89,14 +89,18 @@ export const denyReason: Record<Capability, string> = {
  * Users & roles guard (api.md "Users and roles"): an admin can't demote or disable themselves, and the last
  * active admin can't be demoted or disabled. Returns the reason, or null when the change is allowed.
  */
+export const IDP_MANAGED_REASON = 'Role is managed by your identity provider. Change the group there; disabling here is still possible.';
+
 export function userChangeBlock(
-  target: { id: string; role: Role; status: string },
+  target: { id: string; role: Role; status: string; source?: string },
   change: { role?: Role; status?: 'active' | 'disabled' },
   me: string | undefined,
   users: { id: string; role: Role; status: string }[],
 ): string | null {
   const demotes = change.role !== undefined && target.role === 'admin' && change.role !== 'admin';
   const disables = change.status === 'disabled' && target.status !== 'disabled';
+  // oidc/scim users: the IdP owns the role (status, the emergency disable, stays editable)
+  if (change.role !== undefined && change.role !== target.role && (target.source === 'oidc' || target.source === 'scim')) return IDP_MANAGED_REASON;
   if (target.id === me && (demotes || disables)) return demotes ? 'You cannot remove your own admin role. Ask another admin.' : 'You cannot disable your own account.';
   const activeAdmins = users.filter((u) => u.role === 'admin' && u.status === 'active').length;
   if (target.role === 'admin' && target.status === 'active' && (demotes || disables) && activeAdmins <= 1) return 'This is the last active admin. Make someone else an admin first.';

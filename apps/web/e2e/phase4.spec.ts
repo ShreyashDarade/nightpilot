@@ -101,6 +101,9 @@ test.describe('administration', () => {
     await expect(page.getByRole('button', { name: 'Disable admin@northstar.test' })).toBeDisabled();
     const myRole = page.getByLabel('Role for admin@northstar.test');
     await expect(myRole.locator('option[value="soc_manager"]')).toBeDisabled();
+    // SSO/SCIM users: the IdP owns the role; status is per tenant
+    await expect(page.getByLabel('Role for l1@acme.test')).toBeDisabled();
+    await expect(table.getByText('active in this tenant').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Invite user' }).click();
     const dlg = page.getByRole('dialog', { name: 'Invite a user' });
@@ -116,13 +119,20 @@ test.describe('administration', () => {
 
     await page.getByRole('tab', { name: 'SCIM tokens' }).click();
     await expect(page.getByText('•••• q7Rk')).toBeVisible();
+    await expect(page.getByText(/\/scim\/v2$/).first()).toBeVisible();
     await page.getByRole('button', { name: 'New token' }).click();
+    const nd = page.getByRole('dialog', { name: 'New SCIM token' });
+    await nd.getByLabel('Name').fill('Okta');
+    await nd.getByRole('checkbox', { name: /grant the admin role/ }).check();
+    await expect(nd.getByRole('alert')).toContainText('can then create administrators');
+    await nd.getByRole('checkbox', { name: /grant the admin role/ }).uncheck();
+    await nd.getByRole('button', { name: 'Create token' }).click();
     const reauth = page.getByRole('dialog', { name: 'Confirm your password' });
     await reauth.getByRole('textbox', { name: 'Password' }).fill('demo1234');
     await reauth.getByRole('button', { name: 'Confirm' }).click();
     const shown = page.getByRole('dialog', { name: 'SCIM token created' });
     const token = (await shown.getByLabel('New SCIM token').textContent())!.trim();
-    expect(token.length).toBeGreaterThan(20);
+    expect(token).toMatch(/^tpscim\./);
     await shown.getByRole('button', { name: 'I’ve stored it' }).click();
     await expect(page.getByText(`•••• ${token.slice(-4)}`)).toBeVisible();
     expect(await page.content()).not.toContain(token);

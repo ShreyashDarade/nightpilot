@@ -41,7 +41,15 @@ test('admin sets a Claude key, tests it, picks a model, enables hosted and saves
   // pick a model for investigation (live-listed now that a key is set)
   const inv = page.getByRole('group', { name: 'Investigation model' });
   await inv.getByLabel('Provider', { exact: true }).selectOption('anthropic');
-  await expect(inv.getByLabel('Model', { exact: true })).toHaveValue('claude-sonnet-5-5'); // the catalog's recommended model
+  // cheap by default: the API's recommended model is the cheapest capable one, and the list is cheapest-first
+  await expect(inv.getByLabel('Model', { exact: true })).toHaveValue('claude-haiku-5-5');
+  const opts = await inv.getByLabel('Model', { exact: true }).locator('option').allTextContents();
+  expect(opts[0]).toMatch(/^Claude Haiku 5\.5/);
+  expect(opts.filter((o) => /higher cost/.test(o)).length).toBeGreaterThan(0);
+  expect(opts.find((o) => o.startsWith('Claude Haiku'))).not.toMatch(/higher cost/);
+  await inv.getByLabel('Model', { exact: true }).selectOption('claude-opus-5-5');
+  await expect(inv.getByLabel('Selected model details')).toContainText('higher cost · $4.00 in / $20.00 out per Mtok');
+  await inv.getByLabel('Model', { exact: true }).selectOption('claude-haiku-5-5');
   await expect(inv.getByLabel('Selected model details')).toContainText('Live from provider');
   await expect(inv.getByLabel('Selected model details')).toContainText('recommended');
 
@@ -63,7 +71,7 @@ test('admin sets a Claude key, tests it, picks a model, enables hosted and saves
   await page.goto('/alerts/al_chain_3');
   await page.getByRole('button', { name: /Start AI investigation/ }).click();
   await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible();
-  await expect(page.getByLabel('Model: Claude · claude-sonnet-5-5')).toBeVisible();
+  await expect(page.getByLabel('Model: Claude · claude-haiku-5-5')).toBeVisible();
 });
 
 test('a stale settings version gets a clear "settings changed, reload" state', async ({ page }) => {

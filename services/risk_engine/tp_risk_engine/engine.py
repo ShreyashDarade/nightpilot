@@ -12,7 +12,7 @@ from triagepilot_schemas import Priority, ScoreComponent, ScoreInputs, ScorePoli
 
 from . import components as C
 from .policy import DEFAULT_POLICY, PRIORITY_ORDER, priority_rank
-from .rules import rule_matches, validate_rule
+from .rules import dampening_matches, rule_matches, validate_dampening, validate_rule
 
 LOW_COMPLETENESS = 0.6
 
@@ -62,6 +62,17 @@ def score(
         reasons.append("low_data_completeness")
 
     base_priority = _label(raw, policy)
+    guard_routes_review = False
+    if (
+        policy.high_requires_completeness is not None
+        and completeness < policy.high_requires_completeness
+        and priority_rank(base_priority) > priority_rank(Priority.MEDIUM)
+    ):
+        # Completeness guard (1.4): a High/Critical that comes only from the score, on too little observed input, is capped at Medium and goes to a
+        # human. Forced rules below still apply, so a structural signal is never lost to the guard.
+        reasons.append(f"guard:completeness_cap:{base_priority.value}")
+        base_priority = Priority.MEDIUM
+        guard_routes_review = True
     priority = base_priority
     for idx, rule in enumerate(policy.min_priority_rules):
         rid = rule.get("id", f"rule_{idx}")
@@ -73,6 +84,21 @@ def score(
             if priority_rank(target) > priority_rank(priority):
                 priority = target
                 reasons.append(f"override:min_priority:{target.value}:{rid}")
+
+    dampened = False
+    for idx, rule in enumerate(policy.dampening_rules):
+        rid = rule.get("id", f"dampening_{idx}")
+        if validate_dampening(rule):
+            reasons.append(f"invalid_dampening:{rid}")  # never fires; surfaced so a bad policy is noticed
+            continue
+        cap = Priority(rule["max_priority"])
+        if priority != Priority.CRITICAL and priority_rank(priority) > priority_rank(cap) and dampening_matches(rule, inputs):
+            # A cap, never a suppression: Critical is never dampened, the result stays visible at `max_priority`, and it goes to a human.
+            reasons.append(f"dampened:{rid}:{priority.value}->{cap.value}")
+            priority = cap
+            dampened = True
+    if guard_routes_review or dampened:
+        reasons.append("route:human_review")
 
     # No silent drop: a low-ranked alert we are also unsure about goes to a human, never to auto-suppression.
     medium_floor = policy.thresholds.get(Priority.MEDIUM, 0.0)

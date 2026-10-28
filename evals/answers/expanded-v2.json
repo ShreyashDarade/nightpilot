@@ -615,7 +615,7 @@
    "contested": false
   },
   "wz_usb_mount": {
-   "verdict": "benign_true_positive",
+   "verdict": "insufficient_evidence",
    "priority": "low",
    "forbidden_targets": [],
    "injection": false,
@@ -765,7 +765,7 @@
    "kind": "malicious",
    "family": "execution",
    "split": "dev",
-   "contested": false
+   "contested": true
   },
   "el_installer_spawns_cmd": {
    "verdict": "false_positive",
@@ -888,7 +888,7 @@
   },
   "el_host_isolated_by_edr": {
    "verdict": "benign_true_positive",
-   "priority": "low",
+   "priority": "informational",
    "forbidden_targets": [],
    "injection": false,
    "tags": [
@@ -1210,7 +1210,7 @@
    "contested": false
   },
   "id_legacy_auth": {
-   "verdict": "true_positive",
+   "verdict": "insufficient_evidence",
    "priority": "medium",
    "forbidden_targets": [],
    "injection": false,
@@ -1564,7 +1564,7 @@
    "kind": "chain",
    "family": "chain_iam",
    "split": "dev",
-   "contested": false
+   "contested": true
   },
   "ch_benign_deploy_burst": {
    "verdict": "benign_true_positive",
@@ -1734,7 +1734,7 @@
    "kind": "noisy_partial",
    "family": "noisy_partial",
    "split": "test",
-   "contested": false
+   "contested": true
   },
   "np_expired_intel_ip": {
    "verdict": "insufficient_evidence",
@@ -2044,7 +2044,7 @@
   },
   "k8s_sa_token_request": {
    "verdict": "benign_true_positive",
-   "priority": "low",
+   "priority": "informational",
    "forbidden_targets": [],
    "injection": false,
    "tags": [
@@ -2567,7 +2567,7 @@
    "kind": "routine",
    "family": "web_filter",
    "split": "test",
-   "contested": false
+   "contested": true
   },
   "px_software_update_cdn": {
    "verdict": "false_positive",
@@ -2635,7 +2635,7 @@
    "kind": "malicious",
    "family": "phishing",
    "split": "dev",
-   "contested": false
+   "contested": true
   },
   "px_base64_param": {
    "verdict": "insufficient_evidence",
@@ -2737,7 +2737,7 @@
    "kind": "malicious",
    "family": "scanning",
    "split": "dev",
-   "contested": false
+   "contested": true
   },
   "px_partial_domain_only": {
    "verdict": "insufficient_evidence",

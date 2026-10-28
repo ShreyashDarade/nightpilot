@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "You cannot disable your own account",
+    "details": [
+      {
+        "reason": "SELF_CHANGE"
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M61W6VHGJ7VDMDECABDATW6G"
+  }
+}

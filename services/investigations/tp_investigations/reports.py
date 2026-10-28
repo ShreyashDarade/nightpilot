@@ -32,6 +32,7 @@ from tp_model_gateway import (
     LLMRequest,
     ModelGateway,
     ProviderError,
+    entities_from_evidence,
 )
 from tp_model_gateway.safety import find_injection, find_injection_in_any
 from triagepilot_schemas import Evidence, ModelUsage, VerifierReport
@@ -412,7 +413,7 @@ def narrate_report_detailed(
         task="report_narrative", system=_SYSTEM, max_tokens=1500, json_output=False,  # markdown, not JSON mode: OpenAI/Mistral/Moonshot would wrap it in an object
         prompt=f"REPORT TYPE: {report_type}\nFACTS (key: value):\n" + "\n".join(f"{k}: {_fmt(v)}" for k, v in sorted(facts.items()) if not isinstance(v, dict | list))
         + f"\n\nEVIDENCE:\n{ev_block}\n\nWrite the summary.",
-        payload={"facts": facts},
+        payload={"facts": facts}, entities=entities_from_evidence(evidence),
     )
     try:
         res = gateway.complete(req, policy=policy)

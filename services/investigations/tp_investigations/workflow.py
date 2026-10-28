@@ -22,6 +22,7 @@ from tp_model_gateway import (
     ModelGateway,
     ProviderError,
     build_gateway_from_env,
+    entities_from_evidence,
 )
 from tp_model_gateway import deterministic as det
 from triagepilot_schemas import Evidence, InvestigationResult, ModelUsage, RunContext, RunStatus, RunStep
@@ -221,6 +222,7 @@ class _Run:
             self.degraded = True
             self.note("cost budget exhausted; optional model calls replaced by the deterministic fallback")
         self.steps_used += 1
+        req.entities = entities_from_evidence(self.evidence.values())  # what a hosted call must pseudonymise; never sent to a provider
         try:
             res = self.gw.complete(req, policy=policy, deadline=self.deadline_at)
         except ProviderError as e:

@@ -22,6 +22,7 @@ from tp_connectors import ConnectorUnavailable, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
 
+from .. import action_bridge
 from ..config import get_settings
 from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ActionRequestRow, CaseRow, ConnectorRow, EvidenceRow, InvestigationRunRow
@@ -201,13 +202,14 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
         check_executable(_state(row), now)  # re-verify approval, SoD, expiry, policy version from STORED state
     except PolicyViolation as exc:
         raise _violation(ctx, row.id, "action_request.execute", exc) from exc
-    conn = ctx.db.execute(
-        select(ConnectorRow).where(ConnectorRow.tenant_id == ctx.tenant_id, ConnectorRow.type == "mock_edr")
-    ).scalars().first()
-    if conn is None or conn.paused:
+    try:
+        target = action_bridge.select_connector(ctx.db, ctx.tenant_id, row.action_type)
+    except ApiError:
         ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}",
                                         result="failure", details={"reason": "connector_unavailable"}))
-        raise ApiError("CONNECTOR_UNAVAILABLE", "no active response connector is configured")
+        raise
+    if target.kind == "webhook_action":
+        return _dispatch_to_bridge(ctx, request, row, target.row, key, h)
     try:
         result = edr().execute(row.action_type, row.target, row.execution_key)
     except ConnectorUnavailable as exc:
@@ -227,4 +229,29 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
     ctx.db.flush()
     out = action_out(row)
     idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+    return ok(ctx, out)
+
+
+def _dispatch_to_bridge(ctx: RequestContext, request: Request, row: ActionRequestRow, connector: ConnectorRow, key: str, h: str) -> dict:
+    """webhook_action: sign and send; the action becomes ``executing`` and is only ever ``executed`` by the bridge's signed callback."""
+    try:
+        res = action_bridge.dispatch(ctx.db, row, connector, case_id=row.case_id, public_base=str(request.base_url))
+    except action_bridge.NotDelivered as exc:
+        ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}", result="failure",
+                                        details={"reason": "bridge_not_reached", "host": action_bridge.host_of((connector.config or {}).get("url"))}))
+        raise ApiError("CONNECTOR_UNAVAILABLE", f"the response bridge did not accept the request ({exc}); the action remains approved") from exc
+    row.status, row.dispatch, row.result = res["status"], res["dispatch"], res["result"]
+    row.version += 1
+    if row.status == ActionStatus.FAILED.value:
+        add_case_event(ctx, row.case_id, "action_failed", before={"status": "approved"}, after={"status": "failed", "action_request_id": row.id, "error": "bridge_rejected"},
+                       actor=ctx.user_id)
+        ctx.audit("action_request.execute", f"action_request:{row.id}", {"action_type": row.action_type, "target": row.target, "outcome": "bridge_rejected"}, result="failure")
+    else:
+        add_case_event(ctx, row.case_id, "action_dispatched", before={"status": "approved"},
+                       after={"status": "executing", "action_request_id": row.id, "connector": connector.id}, actor=ctx.user_id)
+        ctx.audit("action_request.dispatch", f"action_request:{row.id}",
+                  {"action_type": row.action_type, "target": row.target, "connector_id": connector.id, "attempts": row.dispatch["attempts"]})
+    ctx.db.flush()
+    out = action_out(row)
+    idem_store(ctx, f"action.execute:{row.id}", key, h, 200, out.model_dump(mode="json"))
     return ok(ctx, out)

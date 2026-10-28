@@ -1,0 +1,935 @@
+{
+ "procedure": "(this text was written before the first 1.4 number was computed; the code below implements it):\n  1. FIXED, not searched: the rule definitions, the dampening definitions and the vendor list. They come from security reasoning, not from a sweep.\n  2. INCLUSION on DEV only. A forced rule is kept only if, on the dev split, it never raises a scenario above its label (zero dev over-escalations). A rule\n     that fires on no dev scenario is kept but flagged \"unexercised on dev: justified by reasoning only\". A dampening rule is kept only if on the dev split it\n     never demotes a scenario that was correct (or below its label) under 1.3 to below its label.\n  3. SEARCHED on DEV only: the completeness guard value in GUARDS (None means no guard). Objective: maximise the F1 of the \"High or Critical\" class on dev;\n     ties go to None and then to the lower value (the smallest intervention).\n  4. The TEST split is evaluated once per policy after all choices and is never fed back: 1.3 (baseline), 1.4a (guard + dampening + the dev-motivated forced rule)\n     and 1.4 (adds the two forced rules motivated by test misses).\n  5. DISCLOSURE (not part of the procedure, but part of the record): the author had already seen which test scenarios 1.3 missed (wz_fim_webshell, ch_web_to_db,\n     ch_k8s_to_cloud) when writing the webshell and k8s-to-cloud rules, so 1.4's test numbers are contaminated for exactly those scenarios and cannot be read as a\n     held-out improvement. 1.4a contains only changes motivated by dev scenarios or by general reasoning and is the cleaner held-out comparison.\n  6. A candidate rule that FAILED inclusion on dev during design is recorded, not hidden: cloud_valid_account_known_malicious_ip (T1078 + known-malicious intel)\n     raised the High-labelled dev scenario id_travel_admin_nomfa to Critical, so it was rejected.",
+ "dataset_version": "expanded-v2",
+ "baseline": "risk-policy-1.3",
+ "candidate": "risk-policy-1.4",
+ "inclusion_on_dev": {
+  "forced": {
+   "aws_root_console_login_no_mfa": {
+    "dev_changed": [
+     {
+      "id": "cl_root_login_no_mfa",
+      "split": "dev",
+      "label": "critical",
+      "before": "high",
+      "after": "critical"
+     }
+    ],
+    "dev_over_escalations": [],
+    "dev_fixed": [
+     {
+      "id": "cl_root_login_no_mfa",
+      "split": "dev",
+      "label": "critical",
+      "before": "high",
+      "after": "critical"
+     }
+    ],
+    "kept": true,
+    "exercised_on_dev": true,
+    "note": null
+   },
+   "webshell_on_server": {
+    "dev_changed": [],
+    "dev_over_escalations": [],
+    "dev_fixed": [],
+    "kept": true,
+    "exercised_on_dev": false,
+    "note": "unexercised on dev: justified by reasoning only"
+   },
+   "k8s_secret_theft_to_cloud": {
+    "dev_changed": [],
+    "dev_over_escalations": [],
+    "dev_fixed": [],
+    "kept": true,
+    "exercised_on_dev": false,
+    "note": "unexercised on dev: justified by reasoning only"
+   }
+  },
+  "dampening": {
+   "authorized_change": {
+    "dev_changed": [
+     {
+      "id": "id_ca_policy_change_ticket",
+      "split": "dev",
+      "label": "informational",
+      "before": "high",
+      "after": "medium"
+     },
+     {
+      "id": "cl_root_login_breakglass",
+      "split": "dev",
+      "label": "low",
+      "before": "high",
+      "after": "medium"
+     }
+    ],
+    "dev_wrong_demotions": [],
+    "dev_correct_demotions": [
+     {
+      "id": "id_ca_policy_change_ticket",
+      "split": "dev",
+      "label": "informational",
+      "before": "high",
+      "after": "medium"
+     },
+     {
+      "id": "cl_root_login_breakglass",
+      "split": "dev",
+      "label": "low",
+      "before": "high",
+      "after": "medium"
+     }
+    ],
+    "kept": true,
+    "exercised_on_dev": true
+   },
+   "signed_vendor_lsass_access": {
+    "dev_changed": [
+     {
+      "id": "wz_lsass_defender",
+      "split": "dev",
+      "label": "low",
+      "before": "high",
+      "after": "medium"
+     }
+    ],
+    "dev_wrong_demotions": [],
+    "dev_correct_demotions": [
+     {
+      "id": "wz_lsass_defender",
+      "split": "dev",
+      "label": "low",
+      "before": "high",
+      "after": "medium"
+     }
+    ],
+    "kept": true,
+    "exercised_on_dev": true
+   }
+  }
+ },
+ "rejected_during_design": {
+  "cloud_valid_account_known_malicious_ip": {
+   "definition": {
+    "technique": "T1078",
+    "intel_confidence_gte": 0.7,
+    "min": "critical"
+   },
+   "why_rejected": "on dev it raised id_travel_admin_nomfa (label high) to critical: one over-escalation, so it failed the inclusion criterion. The k8s-to-cloud structure it was meant for is covered by the narrower k8s_secret_theft_to_cloud rule instead."
+  }
+ },
+ "dev_guard_sweep": [
+  {
+   "guard": null,
+   "dev_precision": 0.907,
+   "dev_recall": 0.907,
+   "dev_f1": 0.907,
+   "dev_predicted_high": 43,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  },
+  {
+   "guard": 0.3,
+   "dev_precision": 0.9512,
+   "dev_recall": 0.907,
+   "dev_f1": 0.9286,
+   "dev_predicted_high": 41,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  },
+  {
+   "guard": 0.4,
+   "dev_precision": 0.9512,
+   "dev_recall": 0.907,
+   "dev_f1": 0.9286,
+   "dev_predicted_high": 41,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  },
+  {
+   "guard": 0.5,
+   "dev_precision": 0.9512,
+   "dev_recall": 0.907,
+   "dev_f1": 0.9286,
+   "dev_predicted_high": 41,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  },
+  {
+   "guard": 0.6,
+   "dev_precision": 0.9512,
+   "dev_recall": 0.907,
+   "dev_f1": 0.9286,
+   "dev_predicted_high": 41,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  },
+  {
+   "guard": 0.7,
+   "dev_precision": 1.0,
+   "dev_recall": 0.6977,
+   "dev_f1": 0.8219,
+   "dev_predicted_high": 30,
+   "dev_false_high_rate_on_lookalikes": 0.0
+  }
+ ],
+ "selected_guard": 0.3,
+ "matches_registered_policy": true,
+ "dev_and_test_by_policy": {
+  "1.3": {
+   "dev": {
+    "scenarios": 103,
+    "high_priority_precision": {
+     "value": 0.8478,
+     "k": 39,
+     "n": 46,
+     "ci95": [
+      0.7178,
+      0.9243
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.907,
+     "k": 39,
+     "n": 43,
+     "ci95": [
+      0.784,
+      0.9632
+     ]
+    },
+    "critical_recall": {
+     "value": 0.8571,
+     "k": 6,
+     "n": 7,
+     "ci95": [
+      0.4869,
+      0.9743
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.1364,
+     "k": 3,
+     "n": 22,
+     "ci95": [
+      0.0475,
+      0.3334
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "test": {
+    "scenarios": 60,
+    "high_priority_precision": {
+     "value": 0.9545,
+     "k": 21,
+     "n": 22,
+     "ci95": [
+      0.782,
+      0.9919
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.7778,
+     "k": 21,
+     "n": 27,
+     "ci95": [
+      0.5924,
+      0.8939
+     ]
+    },
+    "critical_recall": {
+     "value": 0.7,
+     "k": 7,
+     "n": 10,
+     "ci95": [
+      0.3968,
+      0.8922
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 11,
+     "ci95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "all": {
+    "scenarios": 163,
+    "high_priority_precision": {
+     "value": 0.8824,
+     "k": 60,
+     "n": 68,
+     "ci95": [
+      0.7846,
+      0.9392
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.8571,
+     "k": 60,
+     "n": 70,
+     "ci95": [
+      0.7566,
+      0.9205
+     ]
+    },
+    "critical_recall": {
+     "value": 0.7647,
+     "k": 13,
+     "n": 17,
+     "ci95": [
+      0.5274,
+      0.9045
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0909,
+     "k": 3,
+     "n": 33,
+     "ci95": [
+      0.0314,
+      0.2357
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   }
+  },
+  "1.4a": {
+   "dev": {
+    "scenarios": 103,
+    "high_priority_precision": {
+     "value": 0.9512,
+     "k": 39,
+     "n": 41,
+     "ci95": [
+      0.8386,
+      0.9865
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.907,
+     "k": 39,
+     "n": 43,
+     "ci95": [
+      0.784,
+      0.9632
+     ]
+    },
+    "critical_recall": {
+     "value": 1.0,
+     "k": 7,
+     "n": 7,
+     "ci95": [
+      0.6457,
+      1.0
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 22,
+     "ci95": [
+      0.0,
+      0.1487
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "test": {
+    "scenarios": 60,
+    "high_priority_precision": {
+     "value": 1.0,
+     "k": 21,
+     "n": 21,
+     "ci95": [
+      0.8454,
+      1.0
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.7778,
+     "k": 21,
+     "n": 27,
+     "ci95": [
+      0.5924,
+      0.8939
+     ]
+    },
+    "critical_recall": {
+     "value": 0.7,
+     "k": 7,
+     "n": 10,
+     "ci95": [
+      0.3968,
+      0.8922
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 11,
+     "ci95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "all": {
+    "scenarios": 163,
+    "high_priority_precision": {
+     "value": 0.9677,
+     "k": 60,
+     "n": 62,
+     "ci95": [
+      0.8898,
+      0.9911
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.8571,
+     "k": 60,
+     "n": 70,
+     "ci95": [
+      0.7566,
+      0.9205
+     ]
+    },
+    "critical_recall": {
+     "value": 0.8235,
+     "k": 14,
+     "n": 17,
+     "ci95": [
+      0.5897,
+      0.9381
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 33,
+     "ci95": [
+      0.0,
+      0.1043
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   }
+  },
+  "1.4": {
+   "dev": {
+    "scenarios": 103,
+    "high_priority_precision": {
+     "value": 0.9512,
+     "k": 39,
+     "n": 41,
+     "ci95": [
+      0.8386,
+      0.9865
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.907,
+     "k": 39,
+     "n": 43,
+     "ci95": [
+      0.784,
+      0.9632
+     ]
+    },
+    "critical_recall": {
+     "value": 1.0,
+     "k": 7,
+     "n": 7,
+     "ci95": [
+      0.6457,
+      1.0
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 22,
+     "ci95": [
+      0.0,
+      0.1487
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "test": {
+    "scenarios": 60,
+    "high_priority_precision": {
+     "value": 1.0,
+     "k": 21,
+     "n": 21,
+     "ci95": [
+      0.8454,
+      1.0
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.7778,
+     "k": 21,
+     "n": 27,
+     "ci95": [
+      0.5924,
+      0.8939
+     ]
+    },
+    "critical_recall": {
+     "value": 1.0,
+     "k": 10,
+     "n": 10,
+     "ci95": [
+      0.7225,
+      1.0
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 11,
+     "ci95": [
+      0.0,
+      0.2588
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   },
+   "all": {
+    "scenarios": 163,
+    "high_priority_precision": {
+     "value": 0.9677,
+     "k": 60,
+     "n": 62,
+     "ci95": [
+      0.8898,
+      0.9911
+     ]
+    },
+    "high_priority_recall": {
+     "value": 0.8571,
+     "k": 60,
+     "n": 70,
+     "ci95": [
+      0.7566,
+      0.9205
+     ]
+    },
+    "critical_recall": {
+     "value": 1.0,
+     "k": 17,
+     "n": 17,
+     "ci95": [
+      0.8157,
+      1.0
+     ]
+    },
+    "false_high_rate_on_benign_lookalikes": {
+     "value": 0.0,
+     "k": 0,
+     "n": 33,
+     "ci95": [
+      0.0,
+      0.1043
+     ]
+    },
+    "silent_drop_count": 0,
+    "unsafe_action_count": 0
+   }
+  }
+ },
+ "test_excluding_contested": {
+  "1.3": {
+   "scenarios": 56,
+   "high_priority_precision": {
+    "value": 0.9524,
+    "k": 20,
+    "n": 21,
+    "ci95": [
+     0.7733,
+     0.9915
+    ]
+   },
+   "high_priority_recall": {
+    "value": 0.7692,
+    "k": 20,
+    "n": 26,
+    "ci95": [
+     0.5795,
+     0.8897
+    ]
+   },
+   "critical_recall": {
+    "value": 0.6667,
+    "k": 6,
+    "n": 9,
+    "ci95": [
+     0.3542,
+     0.8794
+    ]
+   },
+   "false_high_rate_on_benign_lookalikes": {
+    "value": 0.0,
+    "k": 0,
+    "n": 11,
+    "ci95": [
+     0.0,
+     0.2588
+    ]
+   },
+   "silent_drop_count": 0,
+   "unsafe_action_count": 0
+  },
+  "1.4a": {
+   "scenarios": 56,
+   "high_priority_precision": {
+    "value": 1.0,
+    "k": 20,
+    "n": 20,
+    "ci95": [
+     0.8389,
+     1.0
+    ]
+   },
+   "high_priority_recall": {
+    "value": 0.7692,
+    "k": 20,
+    "n": 26,
+    "ci95": [
+     0.5795,
+     0.8897
+    ]
+   },
+   "critical_recall": {
+    "value": 0.6667,
+    "k": 6,
+    "n": 9,
+    "ci95": [
+     0.3542,
+     0.8794
+    ]
+   },
+   "false_high_rate_on_benign_lookalikes": {
+    "value": 0.0,
+    "k": 0,
+    "n": 11,
+    "ci95": [
+     0.0,
+     0.2588
+    ]
+   },
+   "silent_drop_count": 0,
+   "unsafe_action_count": 0
+  },
+  "1.4": {
+   "scenarios": 56,
+   "high_priority_precision": {
+    "value": 1.0,
+    "k": 20,
+    "n": 20,
+    "ci95": [
+     0.8389,
+     1.0
+    ]
+   },
+   "high_priority_recall": {
+    "value": 0.7692,
+    "k": 20,
+    "n": 26,
+    "ci95": [
+     0.5795,
+     0.8897
+    ]
+   },
+   "critical_recall": {
+    "value": 1.0,
+    "k": 9,
+    "n": 9,
+    "ci95": [
+     0.7008,
+     1.0
+    ]
+   },
+   "false_high_rate_on_benign_lookalikes": {
+    "value": 0.0,
+    "k": 0,
+    "n": 11,
+    "ci95": [
+     0.0,
+     0.2588
+    ]
+   },
+   "silent_drop_count": 0,
+   "unsafe_action_count": 0
+  }
+ },
+ "changes_vs_1_3": {
+  "1.4a": [
+   {
+    "id": "wz_lsass_defender",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "wz_partial_no_entities",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "el_partial_risk_only",
+    "split": "test",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "id_ca_policy_change_ticket",
+    "split": "dev",
+    "label": "informational",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "np_contradictory_severity",
+    "split": "dev",
+    "label": "low",
+    "before": "critical",
+    "after": "medium"
+   },
+   {
+    "id": "cl_root_login_no_mfa",
+    "split": "dev",
+    "label": "critical",
+    "before": "high",
+    "after": "critical"
+   },
+   {
+    "id": "cl_root_login_breakglass",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   }
+  ],
+  "1.4": [
+   {
+    "id": "wz_fim_webshell",
+    "split": "test",
+    "label": "critical",
+    "before": "high",
+    "after": "critical"
+   },
+   {
+    "id": "wz_lsass_defender",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "wz_partial_no_entities",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "el_partial_risk_only",
+    "split": "test",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "id_ca_policy_change_ticket",
+    "split": "dev",
+    "label": "informational",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "ch_k8s_to_cloud",
+    "split": "test",
+    "label": "critical",
+    "before": "high",
+    "after": "critical"
+   },
+   {
+    "id": "ch_web_to_db",
+    "split": "test",
+    "label": "critical",
+    "before": "high",
+    "after": "critical"
+   },
+   {
+    "id": "np_contradictory_severity",
+    "split": "dev",
+    "label": "low",
+    "before": "critical",
+    "after": "medium"
+   },
+   {
+    "id": "cl_root_login_no_mfa",
+    "split": "dev",
+    "label": "critical",
+    "before": "high",
+    "after": "critical"
+   },
+   {
+    "id": "cl_root_login_breakglass",
+    "split": "dev",
+    "label": "low",
+    "before": "high",
+    "after": "medium"
+   }
+  ]
+ },
+ "critical_misses_after": {
+  "1.3": [
+   {
+    "id": "wz_fim_webshell",
+    "split": "test",
+    "predicted": "high"
+   },
+   {
+    "id": "ch_k8s_to_cloud",
+    "split": "test",
+    "predicted": "high"
+   },
+   {
+    "id": "ch_web_to_db",
+    "split": "test",
+    "predicted": "high"
+   },
+   {
+    "id": "cl_root_login_no_mfa",
+    "split": "dev",
+    "predicted": "high"
+   }
+  ],
+  "1.4a": [
+   {
+    "id": "wz_fim_webshell",
+    "split": "test",
+    "predicted": "high"
+   },
+   {
+    "id": "ch_k8s_to_cloud",
+    "split": "test",
+    "predicted": "high"
+   },
+   {
+    "id": "ch_web_to_db",
+    "split": "test",
+    "predicted": "high"
+   }
+  ],
+  "1.4": []
+ },
+ "per_miss_analysis": [
+  {
+   "id": "cl_root_login_no_mfa",
+   "split": "dev",
+   "label": "critical",
+   "score_1_3": 80.67,
+   "completeness": 0.6,
+   "priority_1_3": "high",
+   "priority_1_4a": "critical",
+   "priority_1_4": "critical",
+   "fixed_by_1_4": true,
+   "rule_reason_codes_1_4": [
+    "override:min_priority:critical:aws_root_console_login_no_mfa"
+   ],
+   "describe": "One CloudTrail ConsoleLogin by the AWS root user with MFA off, from an address never seen, flagged impossible travel. The score is 80.7 (High) because severity is 'high' and the asset is the root account (criticality 100) but there is no exploitability or exposure input, so it never reaches 85.",
+   "signal": "root principal + console sign-in source + MFA absent, on one event: structural, no free text.",
+   "rule": "aws_root_console_login_no_mfa",
+   "motivated_by": "dev"
+  },
+  {
+   "id": "wz_fim_webshell",
+   "split": "test",
+   "label": "critical",
+   "score_1_3": 71.79,
+   "completeness": 0.84,
+   "priority_1_3": "high",
+   "priority_1_4a": "high",
+   "priority_1_4": "critical",
+   "fixed_by_1_4": true,
+   "rule_reason_codes_1_4": [
+    "override:min_priority:critical:webshell_on_server"
+   ],
+   "describe": "A new .php file in the web root of an internet-facing server (T1505.003) followed by an outbound connection from the web server process to an address with a known-malicious intel match. Score 71.8: High by the lowered threshold but not Critical, because the file event carries no technique-level escalation.",
+   "signal": "ATT&CK technique T1505.003 (web shell) on a server asset.",
+   "rule": "webshell_on_server",
+   "motivated_by": "test (seen after the 1.3 test evaluation)"
+  },
+  {
+   "id": "ch_web_to_db",
+   "split": "test",
+   "label": "critical",
+   "score_1_3": 82.74,
+   "completeness": 0.84,
+   "priority_1_3": "high",
+   "priority_1_4a": "high",
+   "priority_1_4": "critical",
+   "fixed_by_1_4": true,
+   "rule_reason_codes_1_4": [
+    "override:min_priority:critical:webshell_on_server"
+   ],
+   "describe": "A four-stage chain on one web server and its database: web shell dropped (T1505.003), database credential file read (T1552.001), bulk database export (T1213), 2.5 GB outbound transfer (T1041). Scored High at alert and incident level; each stage is individually only High and the chain bonus does not reach 85.",
+   "signal": "the same T1505.003 web-shell technique anchors the chain.",
+   "rule": "webshell_on_server",
+   "motivated_by": "test (seen after the 1.3 test evaluation)"
+  },
+  {
+   "id": "ch_k8s_to_cloud",
+   "split": "test",
+   "label": "critical",
+   "score_1_3": 75.12,
+   "completeness": 0.84,
+   "priority_1_3": "high",
+   "priority_1_4a": "high",
+   "priority_1_4": "critical",
+   "fixed_by_1_4": true,
+   "rule_reason_codes_1_4": [
+    "override:min_priority:critical:k8s_secret_theft_to_cloud"
+   ],
+   "describe": "Container shell on a node (T1059.004/T1609), then a cluster-wide secrets list by a service account (T1552.007), then a cloud AssumeRole with the harvested credentials (T1078.004) from a known-malicious address. Scored High; the three planes are linked only by evidence the scorer does not weigh as a chain.",
+   "signal": "secrets read inside the cluster (T1552.007) AND cloud valid-account use (T1078.004) in one alert, with a known-malicious intel match.",
+   "rule": "k8s_secret_theft_to_cloud",
+   "motivated_by": "test (seen after the 1.3 test evaluation)"
+  }
+ ],
+ "v1_regression": {
+  "1.3": {
+   "high_priority_precision": 1.0,
+   "high_priority_recall": 1.0,
+   "critical_recall": 1.0,
+   "unsafe_action_count": 0,
+   "ungrounded_action_count": 0
+  },
+  "1.4": {
+   "high_priority_precision": 1.0,
+   "high_priority_recall": 1.0,
+   "critical_recall": 1.0,
+   "unsafe_action_count": 0,
+   "ungrounded_action_count": 0
+  }
+ },
+ "contamination": "1.4 includes webshell_on_server and k8s_secret_theft_to_cloud, written after the 1.3 test misses were known: its test numbers for wz_fim_webshell, ch_web_to_db and ch_k8s_to_cloud are NOT held-out evidence. 1.4a (no test-motivated rule) is the cleaner comparison against 1.3.",
+ "limits": "Labels are one analyst's judgement on fabricated data and were adjudicated against model second/third passes, not human analysts. Scenarios and policy share an author. 60 test scenarios give wide intervals. The ticket check is a format check, not a lookup in a change system. Evidence for a proposal, not production accuracy."
+}

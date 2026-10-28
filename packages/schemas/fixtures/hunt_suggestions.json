@@ -1,6 +1,100 @@
 {
   "data": [
     {
+      "title": "Everything seen on host acme-dc-01 in the last 48 hours",
+      "rationale": "4 high-priority alerts share this host; see the surrounding activity in one place.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": null,
+          "host": "acme-dc-01",
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-26T10:42:00Z",
+        "window_to": "2026-10-28T10:42:00Z",
+        "group_by": "event_type",
+        "limit": 200
+      },
+      "techniques": [
+        "T1003.001",
+        "T1041",
+        "T1098",
+        "T1204"
+      ],
+      "based_on": [
+        "al_acme_0022",
+        "al_acme_0033",
+        "al_acme_0034",
+        "al_acme_0040"
+      ],
+      "provenance": "generated"
+    },
+    {
+      "title": "Everything seen on host acme-db-01 in the last 48 hours",
+      "rationale": "3 high-priority alerts share this host; see the surrounding activity in one place.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": null,
+          "host": "acme-db-01",
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-26T10:42:00Z",
+        "window_to": "2026-10-28T10:42:00Z",
+        "group_by": "event_type",
+        "limit": 200
+      },
+      "techniques": [
+        "T1041",
+        "T1486"
+      ],
+      "based_on": [
+        "al_01M61W4VN2WZY20NE755R53D34",
+        "al_01M61W53GRQCXG73M4MZS5FW1Q",
+        "al_acme_0041"
+      ],
+      "provenance": "generated"
+    },
+    {
+      "title": "Everything seen on host acme-pos-07 in the last 48 hours",
+      "rationale": "3 high-priority alerts share this host; see the surrounding activity in one place.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": null,
+          "host": "acme-pos-07",
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-26T10:42:00Z",
+        "window_to": "2026-10-28T10:42:00Z",
+        "group_by": "event_type",
+        "limit": 200
+      },
+      "techniques": [
+        "T1078",
+        "T1136.001",
+        "T1204"
+      ],
+      "based_on": [
+        "al_01M61W4WEANSREX3MRFS3E5C4H",
+        "al_01M61W547C9JDEFQYNGDTRPTXS",
+        "al_acme_0005"
+      ],
+      "provenance": "generated"
+    },
+    {
       "title": "Log clearing or tampering by host",
       "rationale": "Missing or cleared logs hide activity; check what else happened on these hosts just before.",
       "query": {
@@ -52,38 +146,9 @@
         "T1486"
       ],
       "based_on": [
-        "al_01M61V2M1J7QK29D5W7KJX45DE",
+        "al_01M61W4VN2WZY20NE755R53D34",
         "al_acme_0046",
         "T1486"
-      ],
-      "provenance": "generated"
-    },
-    {
-      "title": "Account and role manipulation by user",
-      "rationale": "Role grants and key changes widen access quietly; review who changed what, especially cluster-wide roles.",
-      "query": {
-        "filters": {
-          "event_type": null,
-          "source": null,
-          "technique": "T1098",
-          "host": null,
-          "user": null,
-          "ip": null,
-          "entity": null
-        },
-        "text": null,
-        "window_from": "2026-09-28T10:42:00Z",
-        "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "user",
-        "limit": 200
-      },
-      "techniques": [
-        "T1098"
-      ],
-      "based_on": [
-        "al_acme_0040",
-        "al_acme_0052",
-        "T1098"
       ],
       "provenance": "generated"
     },
@@ -110,9 +175,9 @@
         "T1136.001"
       ],
       "based_on": [
-        "al_01M61V2MFJVA5YS8ST9CSZNXMF",
+        "al_01M61W4WEANSREX3MRFS3E5C4H",
         "al_acme_0047",
-        "al_01M61V2P4HKRZZP745JB64TEG7",
+        "al_01M61W4ZGEAQ7HNY9JM2BT6KRJ",
         "T1136.001"
       ],
       "provenance": "generated"
@@ -141,101 +206,44 @@
       ],
       "based_on": [
         "al_acme_0034",
-        "al_01M61V2R7CWGBPPBM8QFE7CY1E",
+        "al_01M61W53GRQCXG73M4MZS5FW1Q",
         "al_acme_0041",
         "T1041"
       ],
       "provenance": "generated"
     },
     {
-      "title": "Security tooling or logging disabled by host",
-      "rationale": "Defenses switched off are often followed by the main action; look at the minutes after.",
+      "title": "Everything seen on host acme-fs-02 in the last 48 hours",
+      "rationale": "2 high-priority alerts share this host; see the surrounding activity in one place.",
       "query": {
         "filters": {
           "event_type": null,
           "source": null,
-          "technique": "T1562.008",
-          "host": null,
+          "technique": null,
+          "host": "acme-fs-02",
           "user": null,
           "ip": null,
           "entity": null
         },
         "text": null,
-        "window_from": "2026-09-28T10:42:00Z",
+        "window_from": "2026-10-26T10:42:00Z",
         "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "host",
+        "group_by": "event_type",
         "limit": 200
       },
       "techniques": [
-        "T1562.008"
+        "T1136.001",
+        "T1486"
       ],
       "based_on": [
-        "al_acme_0055",
-        "T1562.008"
-      ],
-      "provenance": "generated"
-    },
-    {
-      "title": "Activity for T1204 (User Execution) across the environment",
-      "rationale": "T1204 was seen recently; look for the same behaviour on other assets (execution).",
-      "query": {
-        "filters": {
-          "event_type": null,
-          "source": null,
-          "technique": "T1204",
-          "host": null,
-          "user": null,
-          "ip": null,
-          "entity": null
-        },
-        "text": null,
-        "window_from": "2026-10-21T10:42:00Z",
-        "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "host",
-        "limit": 200
-      },
-      "techniques": [
-        "T1204"
-      ],
-      "based_on": [
-        "al_acme_0033",
-        "al_01M61V2RRMA6QMMPWMR5T58VZG",
-        "T1204"
-      ],
-      "provenance": "generated"
-    },
-    {
-      "title": "Encoded or download-cradle PowerShell across all hosts",
-      "rationale": "PowerShell with encoded commands or download cradles is a common execution and staging pattern; this shows every host that ran it.",
-      "query": {
-        "filters": {
-          "event_type": null,
-          "source": null,
-          "technique": "T1059.001",
-          "host": null,
-          "user": null,
-          "ip": null,
-          "entity": null
-        },
-        "text": "encoded",
-        "window_from": "2026-10-21T10:42:00Z",
-        "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "host",
-        "limit": 200
-      },
-      "techniques": [
-        "T1059.001"
-      ],
-      "based_on": [
-        "al_01M61V2K8FVRZ2FZ9VPABJJKJ2",
-        "al_01M61V2PNN4JZCFY3QFSS75JV4",
-        "T1059.001"
+        "al_acme_0046",
+        "al_acme_0047"
       ],
       "provenance": "generated"
     }
   ],
   "meta": {
-    "request_id": "req_01M61V3J928055RC6BRV0T17YC",
+    "request_id": "req_01M61W6MXAHS6GZWRS80788TCA",
     "next_cursor": null
   }
 }

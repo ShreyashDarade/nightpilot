@@ -1,29 +1,96 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from tp_authz import Permission
 from tp_connectors import CONNECTOR_MANIFESTS, run_connection_test
 from tp_telemetry import new_id, redact, utcnow
 from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
-from .. import secret_store
-from ..context import RequestContext, UnitOfWorkRoute, current
-from ..db.models import ConnectorRow, RawEventRow
+from .. import connector_runtime, net_guard, secret_store
+from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
+from ..db.models import ConnectorJobRow, ConnectorRow, ConnectorStateRow, RawEventRow
 from ..envelope import Envelope
-from ..errors import ApiError
+from ..errors import ApiError, not_found
 from ..serializers import connector_out
 from .common import get_or_404, ok
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["connectors"])
 
+CONFIGURED_TYPES = ("wazuh", "elastic", "webhook_action")  # connectors whose config is validated field by field
+MAX_BACKFILL_DAYS = 31
+
 
 class TestResult(BaseModel):
     ok: bool
     diagnostics: list[str]
+
+
+class ConnectorType(BaseModel):
+    type: str
+    version: str
+    title: str
+    category: str
+    description: str
+    capabilities: list[str]
+    required_scopes: list[str]
+    fields_collected: list[str]
+    egress_destinations: list[str]
+    supported_versions: list[str]
+    supported_actions: list[str]
+    rate_limit: str
+    retry_policy: str
+    licensing_note: str
+    data_classification: str
+    known_limitations: list[str]
+    secret: dict[str, str] | None = None  # {label, format} of the write-only secret, if the connector needs one
+    config_fields: list[dict[str, Any]]
+
+
+class ConnectorUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    config: dict[str, Any] | None = None
+
+
+class RotateSecret(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    secret: str = Field(min_length=1, max_length=4096)
+
+    def __repr_args__(self):  # noqa: ANN204 - never in a repr/log
+        return []
+
+
+class BackfillRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    from_: datetime = Field(alias="from")
+    to: datetime
+
+
+class ConnectorJob(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    id: str
+    connector_id: str
+    kind: str
+    status: str
+    from_: datetime = Field(alias="from", serialization_alias="from")
+    to: datetime
+    progress: dict[str, Any]
+    error_category: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+def _job_out(r: ConnectorJobRow) -> dict[str, Any]:
+    return ConnectorJob(id=r.id, connector_id=r.connector_id, kind=r.kind, status=r.status, from_=r.window_from, to=r.window_to, progress=r.progress or {},
+                        error_category=r.error_category, created_at=r.created_at, started_at=r.started_at,
+                        finished_at=r.finished_at).model_dump(mode="json", by_alias=True)
 
 
 def _with_live_health(ctx: RequestContext, row: ConnectorRow) -> Connector:
@@ -41,6 +108,82 @@ def _with_live_health(ctx: RequestContext, row: ConnectorRow) -> Connector:
     return out.model_copy(update={"health": h})
 
 
+# ------------------------------------------------------------------ config validation
+
+
+def _check_dest(ctx: RequestContext, kind: str, url: str) -> None:
+    try:
+        net_guard.check_url(url)
+    except net_guard.OutboundBlocked as e:
+        ctx.deferred_audits.append(dict(action="security.outbound_blocked", resource=kind, result="denied",
+                                        details={"reason": e.reason, "host": (urlparse(url).hostname or "")[:120]}))
+        raise ApiError("VALIDATION_ERROR", f"the destination is not allowed ({e.reason}); ask an administrator to allow-list it (TP_OUTBOUND_ALLOW)") from None
+
+
+def validate_config(ctx: RequestContext, ctype: str, config: dict[str, Any]) -> dict[str, Any]:
+    """Field-by-field validation for the connectors that have a manifest-described config. Unknown keys are refused so a typo cannot silently
+    leave a setting at its default; the destination goes through the SSRF guard."""
+    if ctype not in CONFIGURED_TYPES:
+        return config
+    fields = {f["name"]: f for f in CONNECTOR_MANIFESTS[ctype].config_fields}
+    unknown = sorted(set(config) - set(fields))
+    if unknown:
+        raise ApiError("VALIDATION_ERROR", f"unknown setting(s): {', '.join(unknown)}", [{"allowed": sorted(fields)}])
+    for name, f in fields.items():
+        if f.get("required") and not config.get(name):
+            raise ApiError("VALIDATION_ERROR", f"'{name}' is required")
+        if name not in config:
+            continue
+        v = config[name]
+        kind = f["type"]
+        if kind == "url":
+            if not isinstance(v, str) or urlparse(v).scheme not in ("http", "https") or not urlparse(v).hostname:
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be an http(s) URL")
+            _check_dest(ctx, f"connector:{ctype}", v)
+        elif kind == "integer":
+            if isinstance(v, bool) or not isinstance(v, int) or not (f.get("min", 0) <= v <= f.get("max", 10**9)):
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be an integer between {f.get('min', 0)} and {f.get('max')}")
+        elif kind == "boolean":
+            if not isinstance(v, bool):
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be true or false")
+        elif kind == "enum":
+            if v not in f["options"]:
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be one of {', '.join(f['options'])}")
+        elif kind == "multi":
+            if not isinstance(v, list) or not v or any(x not in f["options"] for x in v):
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be a non-empty list drawn from {', '.join(f['options'])}")
+        elif kind == "string" and (not isinstance(v, str) or len(v) > 200):
+            raise ApiError("VALIDATION_ERROR", f"'{name}' must be a string up to 200 characters")
+    if config.get("verify_tls") is False:
+        from ..config import get_settings
+
+        if get_settings().env == "prod":
+            raise ApiError("VALIDATION_ERROR", "verify_tls=false is not allowed in production")
+    return config
+
+
+# ------------------------------------------------------------------ catalogue
+
+
+@router.get("/connector-types", response_model=Envelope[list[ConnectorType]])
+def connector_types(ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_READ, "connector_types")
+    out = []
+    for m in CONNECTOR_MANIFESTS.values():
+        out.append(ConnectorType(
+            type=m.type, version=m.version, title=m.title or m.type, category=m.category, description=m.description, capabilities=list(m.capabilities),
+            required_scopes=list(m.required_scopes), fields_collected=list(m.fields_collected), egress_destinations=list(m.egress_destinations),
+            supported_versions=list(m.supported_versions), supported_actions=list(m.supported_actions), rate_limit=m.rate_limit,
+            retry_policy=m.retry_policy, licensing_note=m.licensing_note, data_classification=m.data_classification,
+            known_limitations=list(m.known_limitations), secret={"label": m.secret_label, "format": m.secret_format} if m.secret_label else None,
+            config_fields=[dict(f) for f in m.config_fields],
+        ))
+    return ok(ctx, out)
+
+
+# ------------------------------------------------------------------ connectors
+
+
 @router.get("/connectors", response_model=Envelope[list[Connector]])
 def list_connectors(ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_READ, "connectors")
@@ -53,16 +196,56 @@ def create_connector(body: ConnectorCreate, ctx: RequestContext = Depends(curren
     ctx.require(Permission.CONNECTORS_MANAGE, "connectors")
     if redact(body.config) != body.config:  # secret-looking keys/values must go through `secret`
         raise ApiError("VALIDATION_ERROR", "config must not contain secrets; pass credentials via the write-only 'secret' field")
+    config = validate_config(ctx, body.type, body.config)
     cid = new_id("con")
     ref = secret_store.put(ctx.db, ctx.tenant_id, secret_store.ref_for(ctx.tenant_id, cid), body.secret, ctx.user_id) if body.secret else None
     row = ConnectorRow(
-        id=cid, tenant_id=ctx.tenant_id, type=body.type, name=body.name.strip()[:200], secret_ref=ref, config=body.config,
+        id=cid, tenant_id=ctx.tenant_id, type=body.type, name=body.name.strip()[:200], secret_ref=ref, config=config,
         config_version=1, paused=False, health={"status": "healthy"}, created_at=utcnow(),
     )
     ctx.db.add(row)
     ctx.db.flush()
-    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "has_secret": bool(ref), "config_keys": sorted(body.config)})
+    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "has_secret": bool(ref), "config_keys": sorted(config)})
     return ok(ctx, connector_out(row))
+
+
+@router.patch("/connectors/{connector_id}", response_model=Envelope[Connector])
+def update_connector(connector_id: str, body: ConnectorUpdate, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
+    if body.name is None and body.config is None:
+        raise ApiError("VALIDATION_ERROR", "nothing to change: send name and/or config")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
+    changed: list[str] = []
+    if body.name is not None and body.name.strip() != row.name:
+        row.name = body.name.strip()[:200]
+        changed.append("name")
+    if body.config is not None:
+        if redact(body.config) != body.config:
+            raise ApiError("VALIDATION_ERROR", "config must not contain secrets; use rotate-secret")
+        config = validate_config(ctx, row.type, body.config)
+        if config != row.config:
+            changed += sorted({k for k in set(config) | set(row.config or {}) if config.get(k) != (row.config or {}).get(k)})
+            row.config = config
+            row.config_version += 1
+            connector_runtime.reset_state(ctx.db, ctx.tenant_id, row.id)  # new settings: forget backoff and any "credential rejected" block
+    if changed:
+        ctx.audit("connector.update", f"connector:{row.id}", {"changed": changed, "config_version": row.config_version})
+    ctx.db.flush()
+    return ok(ctx, _with_live_health(ctx, row))
+
+
+@router.post("/connectors/{connector_id}/rotate-secret", response_model=Envelope[Connector])
+def rotate_secret(connector_id: str, body: RotateSecret, request: Request, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
+    check_reauth(ctx, request, required=True, resource=f"connector:{connector_id}")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
+    ref = secret_store.put(ctx.db, ctx.tenant_id, row.secret_ref or secret_store.ref_for(ctx.tenant_id, row.id), body.secret, ctx.user_id)
+    row.secret_ref = ref
+    row.config_version += 1
+    connector_runtime.reset_state(ctx.db, ctx.tenant_id, row.id)
+    ctx.audit("connector.rotate_secret", f"connector:{row.id}", {"config_version": row.config_version})  # never the value, not even the last 4
+    ctx.db.flush()
+    return ok(ctx, _with_live_health(ctx, row))
 
 
 @router.post("/connectors/{connector_id}/test", response_model=Envelope[TestResult])
@@ -70,6 +253,8 @@ def test_connector(connector_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
     row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector")
     good, diag = run_connection_test(row.type, row.config, bool(row.secret_ref))
+    if good and row.type in connector_runtime.PULL_TYPES:
+        good, diag = connector_runtime.test_live(row.type, dict(row.config or {}), secret_store.get(ctx.db, ctx.tenant_id, row.secret_ref))
     ctx.audit("connector.test", f"connector:{row.id}", {"ok": good})
     return ok(ctx, TestResult(ok=good, diagnostics=diag))
 
@@ -103,4 +288,76 @@ def resume(connector_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, _set_paused(ctx, connector_id, False))
 
 
-_ = CONNECTOR_MANIFESTS
+# ------------------------------------------------------------------ polling and backfill
+
+
+class Accepted(BaseModel):
+    queued: bool = True
+
+
+@router.post("/connectors/{connector_id}/poll", response_model=Envelope[Accepted], status_code=202)
+def poll_now(connector_id: str, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+    """Ask for a poll right now (the schedule keeps running). Runs after this request commits."""
+    ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector")
+    if row.type not in connector_runtime.PULL_TYPES:
+        raise ApiError("VALIDATION_ERROR", "this connector type does not poll")
+    if row.paused:
+        raise ApiError("CONFLICT", "connector is paused")
+    if (row.config or {}).get("poll_enabled") is False:
+        raise ApiError("CONFLICT", "polling is turned off for this connector (poll_enabled=false)")
+    st = ctx.db.get(ConnectorStateRow, row.id)
+    if st is not None and st.blocked_config_version == row.config_version:
+        raise ApiError("CONFLICT", "the last credential was rejected: update the credential (rotate-secret) before polling again")
+    ctx.audit("connector.poll_requested", f"connector:{row.id}", {})
+    background.add_task(connector_runtime.poll_connector, ctx.tenant_id, row.id, force=True)
+    return ok(ctx, Accepted())
+
+
+@router.post("/connectors/{connector_id}/backfill", response_model=Envelope[ConnectorJob], status_code=202)
+def backfill(connector_id: str, body: BackfillRequest, background: BackgroundTasks, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector")
+    if row.type not in connector_runtime.PULL_TYPES:
+        raise ApiError("VALIDATION_ERROR", "backfill is only available for polling connectors (wazuh, elastic)")
+    if row.paused:
+        raise ApiError("CONFLICT", "connector is paused")
+    f, t = body.from_, body.to
+    if f.tzinfo is None or t.tzinfo is None:
+        raise ApiError("VALIDATION_ERROR", "from and to must carry a timezone (ISO 8601 with Z or an offset)")
+    now = utcnow()
+    if not f < t:
+        raise ApiError("VALIDATION_ERROR", "'from' must be before 'to'")
+    if t > now + timedelta(minutes=5):
+        raise ApiError("VALIDATION_ERROR", "'to' cannot be in the future")
+    if t - f > timedelta(days=MAX_BACKFILL_DAYS):
+        raise ApiError("VALIDATION_ERROR", f"a backfill covers at most {MAX_BACKFILL_DAYS} days; run it in slices")
+    busy = ctx.db.execute(select(ConnectorJobRow.id).where(ConnectorJobRow.tenant_id == ctx.tenant_id, ConnectorJobRow.connector_id == row.id,
+                                                           ConnectorJobRow.status.in_(["queued", "running"]))).first()
+    if busy:
+        raise ApiError("CONFLICT", "a backfill is already queued or running for this connector")
+    job = ConnectorJobRow(id=new_id("job"), tenant_id=ctx.tenant_id, connector_id=row.id, kind="backfill", window_from=f, window_to=t, status="queued",
+                          progress={}, created_by=ctx.user_id, created_at=now)
+    ctx.db.add(job)
+    ctx.db.flush()
+    ctx.audit("connector.backfill", f"connector_job:{job.id}", {"connector_id": row.id, "from": f.isoformat(), "to": t.isoformat()})
+    background.add_task(connector_runtime.run_backfill, ctx.tenant_id, job.id)
+    return ok(ctx, _job_out(job))
+
+
+@router.get("/connectors/{connector_id}/jobs", response_model=Envelope[list[ConnectorJob]])
+def list_jobs(connector_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_READ, f"connector:{connector_id}")
+    get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector")
+    rows = ctx.db.execute(select(ConnectorJobRow).where(ConnectorJobRow.tenant_id == ctx.tenant_id, ConnectorJobRow.connector_id == connector_id)
+                          .order_by(ConnectorJobRow.created_at.desc()).limit(50)).scalars().all()
+    return ok(ctx, [_job_out(r) for r in rows])
+
+
+@router.get("/connector-jobs/{job_id}", response_model=Envelope[ConnectorJob])
+def get_job(job_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.CONNECTORS_READ, f"connector_job:{job_id}")
+    row = ctx.db.execute(select(ConnectorJobRow).where(ConnectorJobRow.tenant_id == ctx.tenant_id, ConnectorJobRow.id == job_id)).scalar_one_or_none()
+    if row is None:
+        raise not_found("job")
+    return ok(ctx, _job_out(row))

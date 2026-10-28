@@ -48,7 +48,7 @@ def pkce() -> tuple[str, str]:
 
 
 def login(c: httpx.Client, disco: dict, email: str, challenge: str | None) -> tuple[int, str | None]:
-    q = {"client_id": CLIENT, "response_type": "code", "scope": "openid profile email groups", "redirect_uri": REDIRECT,
+    q = {"client_id": CLIENT, "response_type": "code", "scope": os.environ.get("TP_OIDC_SCOPES", "openid profile email"), "redirect_uri": REDIRECT,
          "state": secrets.token_urlsafe(8), "nonce": secrets.token_urlsafe(8)}
     if challenge:
         q |= {"code_challenge": challenge, "code_challenge_method": "S256"}
@@ -56,7 +56,10 @@ def login(c: httpx.Client, disco: dict, email: str, challenge: str | None) -> tu
     form = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', r.text)
     if not form:
         loc = r.headers.get("location", "")
-        return r.status_code, ("error=" + (parse_qs(urlparse(loc).query).get("error", ["?"])[0]) if loc else None)
+        qs = parse_qs(urlparse(loc).query)
+        if loc.startswith(REDIRECT) and "code" in qs:   # an existing SSO session: the IdP answers with a code directly
+            return r.status_code, qs["code"][0]
+        return r.status_code, ("error=" + qs.get("error", ["?"])[0] + ":" + qs.get("error_description", [""])[0]) if loc else None
     r2 = c.post(html.unescape(form.group(1)), data={"username": email, "password": PASSWORD, "credentialId": ""})
     loc = r2.headers.get("location", "")
     if r2.status_code in (302, 303) and loc.startswith(REDIRECT):
@@ -71,7 +74,8 @@ def main() -> int:
         res("S256" in disco.get("code_challenge_methods_supported", []), "IdP supports PKCE S256")
 
         status, err = login(httpx.Client(timeout=20, follow_redirects=False), disco, USERS[0][0], challenge=None)
-        res(err is not None and "error=" in str(err) or status == 400, f"authorization request without PKCE is refused ({status} {err})")
+        res(str(err).startswith("error=invalid_request") and "code_challenge" in str(err).lower(),
+            f"authorization request without PKCE is refused ({status} {err})")
 
         for email, role, tenant in USERS:
             jar = httpx.Client(timeout=20, follow_redirects=False)

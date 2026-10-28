@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn';
 import { useIntentKey } from '@/lib/intent';
 import { actionStatusLabel, actionTypeLabel } from '@/lib/meta';
 import { actorLabel } from '@/lib/people';
-import { denyReason } from '@/lib/permissions';
+import { approvalBlock, denyReason } from '@/lib/permissions';
 
 const blast: Record<string, string> = {
   isolate_host: 'One endpoint loses network access; its user is offline until released.',
@@ -40,10 +40,11 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
   const [reason, setReason] = useState('');
   const [dry, setDry] = useState<DryRunResult | null>(null);
 
-  const mine = a.proposed_by === s.userId;
+  const gate = approvalBlock(a.proposed_by, s.userId, s.role);
+  const mine = gate.selfProposed;
   const canApprove = s.can('approve');
   const pending = a.status === 'pending_approval';
-  const blocked = mine ? 'Separation of duties: you proposed this action, so a different approver must decide.' : !canApprove ? denyReason.approve : null;
+  const blocked = gate.reason;
 
   async function decide(decision: 'approve' | 'reject') {
     const why = decision === 'reject' ? reason.trim() : reason.trim() || 'Approved after review of evidence and blast radius.';

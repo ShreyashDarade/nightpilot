@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Command } from 'cmdk';
-import { BriefcaseBusiness, CornerDownLeft, Keyboard, LogOut, Moon, ShieldAlert, Users } from 'lucide-react';
+import { BriefcaseBusiness, Compass, CornerDownLeft, Keyboard, Library, LogOut, Moon, ShieldAlert, Users } from 'lucide-react';
+import { detectIocType, iocTypeLabel, refang } from '@/lib/ioc';
 import { useState, type ReactNode } from 'react';
 import { useAlerts, useCases } from '@/api/hooks';
 import type { Role } from '@/api/types';
@@ -103,6 +104,13 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
             <Group heading="Pivot">
               <Command.Item value={`pivot search alerts for ${q}`} onSelect={() => go('/alerts', { q })} className={itemCls}>
                 <CornerDownLeft className="h-4 w-4" aria-hidden /> Search alerts for “{q}”
+              </Command.Item>
+              <Command.Item value={`pivot intel lookup ioc ${q}`} onSelect={() => go('/intel', { tab: 'lookup', ioc: refang(q) })} className={itemCls}>
+                <Library className="h-4 w-4" aria-hidden /> Look up “{q}” in intelligence
+                {detectIocType(q) !== 'unknown' && <span className="ml-auto text-xs text-subtle">{iocTypeLabel[detectIocType(q)]}</span>}
+              </Command.Item>
+              <Command.Item value={`pivot hunt events entity ${q}`} onSelect={() => go('/hunting', /^T\d{4}/i.test(q) ? { technique: q.toUpperCase() } : detectIocType(q) === 'ip' ? { ip: refang(q) } : { entity: q })} className={itemCls}>
+                <Compass className="h-4 w-4" aria-hidden /> Hunt for “{q}” in events
               </Command.Item>
             </Group>
           )}

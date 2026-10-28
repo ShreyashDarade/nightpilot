@@ -6,8 +6,8 @@
       "execution"
     ],
     "description": "PowerShell used to run commands, download payloads or load code in memory.",
-    "alert_count": 1,
-    "open_alert_count": 1,
+    "alert_count": 7,
+    "open_alert_count": 2,
     "last_seen": "2026-10-28T10:28:00Z",
     "url": "https://attack.mitre.org/techniques/T1059/001/",
     "alerts": [
@@ -29,7 +29,151 @@
         "last_seen": "2026-10-28T10:28:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+        "case_id": "case_01M612VEXR3P0D1CN0AZRS0EHS",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612V29RF0Y0NECKT44JANEB",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 54.29,
+        "status": "closed",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-pos-07",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-26T08:28:51Z",
+        "last_seen": "2026-10-26T08:28:51Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612V2F16YM3WEEX0STHCBVG",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612V1R41D06K0WJPF370KRG",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 60.71,
+        "status": "closed",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-vpn-01",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-25T18:55:42Z",
+        "last_seen": "2026-10-25T18:55:42Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612V1VK2V0TZ4G30489FRR2",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612TZCKGY7JHBDP7FSSSTAN",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 62.0,
+        "status": "closed",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-mail-01",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-21T22:44:59Z",
+        "last_seen": "2026-10-21T22:44:59Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612TZKT74WJB5H8EJ5QN7Z7",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612TXGP03MJKY7QMAXACQP7",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 62.0,
+        "status": "closed",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-web-01",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-19T06:17:24Z",
+        "last_seen": "2026-10-19T06:17:24Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612TXPS1B1G5KTK9ZJFYSZH",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612TX3CG2TY2JTQ18BY7EMD",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 60.71,
+        "status": "closed",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-ws-021",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-18T21:33:05Z",
+        "last_seen": "2026-10-18T21:33:05Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612TX5484WKXQYHYB7P34FF",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      },
+      {
+        "id": "al_01M612TTGWJ6PFK24CRJY2YT6Z",
+        "tenant_id": "tnt_acme",
+        "title": "Encoded PowerShell command spawned by Office document",
+        "priority": "medium",
+        "risk_score": 60.71,
+        "status": "escalated",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-ws-033",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-15T23:07:19Z",
+        "last_seen": "2026-10-15T23:07:19Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M612TTS8WXAF69H8BPXJ0SKA",
         "attack_techniques": [
           "T1059.001"
         ],
@@ -38,7 +182,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M611NAJBJKSZA07VV4GFRWNM",
+    "request_id": "req_01M612VH8JDMRNRHCEVGRZ6FS4",
     "next_cursor": null
   }
 }

@@ -127,7 +127,8 @@ export const notFound = (what = 'Resource') => fail('NOT_FOUND', `${what} not fo
 type Ctx = { c: Claims; d: TenantDB };
 /** Wraps a handler with latency, auth and tenant scoping (tenant only ever comes from the token). */
 /** Routes where the contract makes Idempotency-Key mandatory (incl. all Phase 1.5 POSTs). */
-const IDEM_REQUIRED = /\/v1\/(ingest\/events|cases|cases\/[^/]+\/action-requests|action-requests\/[^/]+\/(approvals|execute)|incidents(\/.*)?|pages(\/.*)?|decoys(\/.*)?|agent-identities(\/.*)?|platform\/.*)$/;
+/** Phase 2 mocks also require it on every POST (hunts, reports, report-schedules), per the frontend brief. */
+const IDEM_REQUIRED = /\/v1\/(ingest\/events|cases|cases\/[^/]+\/action-requests|action-requests\/[^/]+\/(approvals|execute)|incidents(\/.*)?|pages(\/.*)?|decoys(\/.*)?|agent-identities(\/.*)?|platform\/.*|hunts(\/.*)?|reports|report-schedules(\/.*)?)$/;
 const reauthTokens = new Map<string, { sub: string; exp: number }>();
 export const hasReauth = (req: Request, sub: string) => {
   const t = reauthTokens.get(req.headers.get('x-reauth-token') ?? '');

@@ -123,10 +123,17 @@ On Windows without `make`: `uv run python scripts/dev.py`.
 | `manager@acme.test` | SOC manager (can approve actions) |
 | `admin@northstar.test` | MSSP platform admin (all tenants) |
 | `analyst@globex.test` | Analyst in a second tenant (isolation demo) |
+| `l2@globex.test` · `manager@globex.test` | Responder and SOC manager in the second tenant |
+
+The seed includes 14 days of realistic history per tenant (triaged and closed alerts, closed cases, executed
+and rejected actions, SLA breaches, pages), so the Reports dashboards have real numbers.
 
 ### AI provider (optional)
 
-The deterministic provider is the default and needs no key. To use a model, set these in `.env`
+The deterministic provider is the default and needs no key. Hosted inference is an explicit choice: it needs
+`TRIAGEPILOT_MODEL_PROVIDER=anthropic` (or `auto`) **and** a key. A key in your environment on its own does nothing,
+and with the provider unset no model is used and no network is touched. The provider that was resolved is logged once
+at startup (its name only, never the key) and shown by `/v1/system/health`. To use a model, set these in `.env`
 (see [.env.example](.env.example)):
 
 ```bash

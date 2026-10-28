@@ -35,19 +35,17 @@ function NavLink({ item, count }: { item: NavItem; count?: number }) {
   const active = item.to === '/' ? path === '/' : path.startsWith(item.to);
   const Icon = item.icon;
   return (
-    <Tooltip content={item.label + (item.soon ? ' (coming soon)' : '')} side="right">
+    <Tooltip content={item.label} side="right">
       <Link
         to={item.to}
         aria-current={active ? 'page' : undefined}
         className={cn(
           'group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
           active ? 'bg-cyan/15 text-cyan-text shadow-[inset_2px_0_0_rgb(var(--cyan))]' : 'text-muted hover:bg-fg/[0.06] hover:text-fg',
-          item.soon && 'opacity-70',
         )}
       >
         <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
         <span className="hidden truncate lg:block">{item.label}</span>
-        {item.soon && <span className="ml-auto hidden rounded bg-fg/10 px-1.5 text-[10px] uppercase tracking-wide text-subtle lg:block">Soon</span>}
         {!!count && (
           <span className={cn('num ml-auto rounded-full bg-sev-critical px-1.5 text-[11px] font-bold text-void', 'max-lg:absolute max-lg:-right-0.5 max-lg:-top-0.5')}>
             {count}
@@ -163,6 +161,7 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl / ⌘ + K', 'Command palette'],
   ['?', 'This help'],
   ['g then o / a / n / r / i / e / c / p', 'Go to Overview / Alerts / Incidents / Review / Investigations / Graph / Cases / Approvals'],
+  ['g then h / l / m', 'Go to Threat hunting / Intelligence / Reports'],
   ['j / k', 'Alert queue: next / previous row'],
   ['Enter', 'Alert queue: open the focused alert'],
   ['x', 'Alert queue: select / deselect row'],
@@ -187,7 +186,7 @@ function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   );
 }
 
-const GO: Record<string, string> = { o: '/', a: '/alerts', n: '/incidents', g: '/pages', r: '/review', i: '/investigations', e: '/graph', c: '/cases', p: '/automation', t: '/integrations', u: '/admin/audit' };
+const GO: Record<string, string> = { o: '/', a: '/alerts', n: '/incidents', g: '/pages', r: '/review', i: '/investigations', e: '/graph', c: '/cases', h: '/hunting', l: '/intel', m: '/reports', p: '/automation', t: '/integrations', u: '/admin/audit' };
 
 export function Shell() {
   const { theme, toggle } = useTheme();

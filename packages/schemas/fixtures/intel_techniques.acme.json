@@ -7,10 +7,108 @@
         "credential-access"
       ],
       "description": "Guessing passwords or keys against an account.",
-      "alert_count": 8,
+      "alert_count": 16,
       "open_alert_count": 8,
       "last_seen": "2026-10-28T08:29:05.047000Z",
       "url": "https://attack.mitre.org/techniques/T1110/"
+    },
+    {
+      "technique": "T1041",
+      "name": "Exfiltration Over C2 Channel",
+      "tactics": [
+        "exfiltration"
+      ],
+      "description": "Data sent out over the existing command-and-control channel.",
+      "alert_count": 9,
+      "open_alert_count": 3,
+      "last_seen": "2026-10-28T03:48:35.404000Z",
+      "url": "https://attack.mitre.org/techniques/T1041/"
+    },
+    {
+      "technique": "T1071.004",
+      "name": "DNS",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "C2 traffic carried in DNS queries and responses.",
+      "alert_count": 9,
+      "open_alert_count": 3,
+      "last_seen": "2026-10-28T07:07:26Z",
+      "url": "https://attack.mitre.org/techniques/T1071/004/"
+    },
+    {
+      "technique": "T1046",
+      "name": "Network Service Discovery",
+      "tactics": [
+        "discovery"
+      ],
+      "description": "Scanning for services listening on remote hosts.",
+      "alert_count": 8,
+      "open_alert_count": 3,
+      "last_seen": "2026-10-28T10:45:24.310000Z",
+      "url": "https://attack.mitre.org/techniques/T1046/"
+    },
+    {
+      "technique": "T1136.001",
+      "name": "Local Account",
+      "tactics": [
+        "persistence"
+      ],
+      "description": "A local account created to keep access to a host.",
+      "alert_count": 8,
+      "open_alert_count": 3,
+      "last_seen": "2026-10-28T09:18:41.386000Z",
+      "url": "https://attack.mitre.org/techniques/T1136/001/"
+    },
+    {
+      "technique": "T1053.005",
+      "name": "Scheduled Task",
+      "tactics": [
+        "execution",
+        "persistence",
+        "privilege-escalation"
+      ],
+      "description": "Windows scheduled tasks used to run code at a time or on a trigger.",
+      "alert_count": 7,
+      "open_alert_count": 2,
+      "last_seen": "2026-10-27T23:16:44.048000Z",
+      "url": "https://attack.mitre.org/techniques/T1053/005/"
+    },
+    {
+      "technique": "T1059.001",
+      "name": "PowerShell",
+      "tactics": [
+        "execution"
+      ],
+      "description": "PowerShell used to run commands, download payloads or load code in memory.",
+      "alert_count": 7,
+      "open_alert_count": 2,
+      "last_seen": "2026-10-28T10:28:00Z",
+      "url": "https://attack.mitre.org/techniques/T1059/001/"
+    },
+    {
+      "technique": "T1204",
+      "name": "User Execution",
+      "tactics": [
+        "execution"
+      ],
+      "description": "Relying on a user to run attacker-supplied content.",
+      "alert_count": 7,
+      "open_alert_count": 5,
+      "last_seen": "2026-10-28T04:04:17.665000Z",
+      "url": "https://attack.mitre.org/techniques/T1204/"
+    },
+    {
+      "technique": "T1565.001",
+      "name": "Stored Data Manipulation",
+      "tactics": [
+        "impact"
+      ],
+      "description": "Altering data at rest to affect integrity.",
+      "alert_count": 6,
+      "open_alert_count": 2,
+      "last_seen": "2026-10-27T17:23:09.979000Z",
+      "url": "https://attack.mitre.org/techniques/T1565/001/"
     },
     {
       "technique": "T1014",
@@ -37,42 +135,6 @@
       "url": "https://attack.mitre.org/techniques/T1036/"
     },
     {
-      "technique": "T1041",
-      "name": "Exfiltration Over C2 Channel",
-      "tactics": [
-        "exfiltration"
-      ],
-      "description": "Data sent out over the existing command-and-control channel.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-28T03:48:35.404000Z",
-      "url": "https://attack.mitre.org/techniques/T1041/"
-    },
-    {
-      "technique": "T1046",
-      "name": "Network Service Discovery",
-      "tactics": [
-        "discovery"
-      ],
-      "description": "Scanning for services listening on remote hosts.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-28T10:45:24.310000Z",
-      "url": "https://attack.mitre.org/techniques/T1046/"
-    },
-    {
-      "technique": "T1053.005",
-      "name": "Scheduled Task",
-      "tactics": [
-        "execution"
-      ],
-      "description": "Windows scheduled tasks used to run code at a time or on a trigger.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-27T23:16:44.048000Z",
-      "url": "https://attack.mitre.org/techniques/T1053/005/"
-    },
-    {
       "technique": "T1070",
       "name": "Indicator Removal",
       "tactics": [
@@ -85,22 +147,13 @@
       "url": "https://attack.mitre.org/techniques/T1070/"
     },
     {
-      "technique": "T1071.004",
-      "name": "DNS",
-      "tactics": [
-        "command-and-control"
-      ],
-      "description": "C2 traffic carried in DNS queries and responses.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-28T05:49:33.468000Z",
-      "url": "https://attack.mitre.org/techniques/T1071/004/"
-    },
-    {
       "technique": "T1078",
       "name": "Valid Accounts",
       "tactics": [
-        "defense-evasion"
+        "defense-evasion",
+        "persistence",
+        "privilege-escalation",
+        "initial-access"
       ],
       "description": "Use of legitimate credentials, often stolen, to access systems.",
       "alert_count": 2,
@@ -112,7 +165,10 @@
       "technique": "T1078.004",
       "name": "Cloud Accounts",
       "tactics": [
-        "defense-evasion"
+        "defense-evasion",
+        "persistence",
+        "privilege-escalation",
+        "initial-access"
       ],
       "description": "Use of valid cloud identity accounts to access cloud resources.",
       "alert_count": 2,
@@ -124,25 +180,14 @@
       "technique": "T1098",
       "name": "Account Manipulation",
       "tactics": [
-        "persistence"
+        "persistence",
+        "privilege-escalation"
       ],
       "description": "Changes to accounts (roles, keys, credentials) to keep or widen access.",
       "alert_count": 2,
       "open_alert_count": 2,
       "last_seen": "2026-10-28T07:25:00Z",
       "url": "https://attack.mitre.org/techniques/T1098/"
-    },
-    {
-      "technique": "T1136.001",
-      "name": "Local Account",
-      "tactics": [
-        "persistence"
-      ],
-      "description": "A local account created to keep access to a host.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-28T09:18:41.386000Z",
-      "url": "https://attack.mitre.org/techniques/T1136/001/"
     },
     {
       "technique": "T1190",
@@ -157,18 +202,6 @@
       "url": "https://attack.mitre.org/techniques/T1190/"
     },
     {
-      "technique": "T1204",
-      "name": "User Execution",
-      "tactics": [
-        "execution"
-      ],
-      "description": "Relying on a user to run attacker-supplied content.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-28T04:04:17.665000Z",
-      "url": "https://attack.mitre.org/techniques/T1204/"
-    },
-    {
       "technique": "T1204.002",
       "name": "Malicious File",
       "tactics": [
@@ -179,6 +212,18 @@
       "open_alert_count": 2,
       "last_seen": "2026-10-27T19:05:59.437000Z",
       "url": "https://attack.mitre.org/techniques/T1204/002/"
+    },
+    {
+      "technique": "T1486",
+      "name": "Data Encrypted for Impact",
+      "tactics": [
+        "impact"
+      ],
+      "description": "Files encrypted to disrupt availability, typically ransomware.",
+      "alert_count": 2,
+      "open_alert_count": 1,
+      "last_seen": "2026-10-28T08:31:00Z",
+      "url": "https://attack.mitre.org/techniques/T1486/"
     },
     {
       "technique": "T1530",
@@ -196,7 +241,8 @@
       "technique": "T1548.003",
       "name": "Sudo and Sudo Caching",
       "tactics": [
-        "privilege-escalation"
+        "privilege-escalation",
+        "defense-evasion"
       ],
       "description": "Abusing sudo configuration or cached credentials to run commands as another user.",
       "alert_count": 2,
@@ -215,18 +261,6 @@
       "open_alert_count": 2,
       "last_seen": "2026-10-27T20:33:49.410000Z",
       "url": "https://attack.mitre.org/techniques/T1562/"
-    },
-    {
-      "technique": "T1565.001",
-      "name": "Stored Data Manipulation",
-      "tactics": [
-        "impact"
-      ],
-      "description": "Altering data at rest to affect integrity.",
-      "alert_count": 2,
-      "open_alert_count": 2,
-      "last_seen": "2026-10-27T17:23:09.979000Z",
-      "url": "https://attack.mitre.org/techniques/T1565/001/"
     },
     {
       "technique": "T1571",
@@ -275,30 +309,6 @@
       "open_alert_count": 1,
       "last_seen": "2026-10-28T10:42:00Z",
       "url": "https://attack.mitre.org/techniques/T1021/002/"
-    },
-    {
-      "technique": "T1059.001",
-      "name": "PowerShell",
-      "tactics": [
-        "execution"
-      ],
-      "description": "PowerShell used to run commands, download payloads or load code in memory.",
-      "alert_count": 1,
-      "open_alert_count": 1,
-      "last_seen": "2026-10-28T10:28:00Z",
-      "url": "https://attack.mitre.org/techniques/T1059/001/"
-    },
-    {
-      "technique": "T1486",
-      "name": "Data Encrypted for Impact",
-      "tactics": [
-        "impact"
-      ],
-      "description": "Files encrypted to disrupt availability, typically ransomware.",
-      "alert_count": 1,
-      "open_alert_count": 1,
-      "last_seen": "2026-10-28T08:31:00Z",
-      "url": "https://attack.mitre.org/techniques/T1486/"
     },
     {
       "technique": "T1562.008",
@@ -436,7 +446,9 @@
       "technique": "T1053",
       "name": "Scheduled Task/Job",
       "tactics": [
-        "execution"
+        "execution",
+        "persistence",
+        "privilege-escalation"
       ],
       "description": "Scheduling code to run at a time or on a trigger.",
       "alert_count": 0,
@@ -448,7 +460,8 @@
       "technique": "T1055",
       "name": "Process Injection",
       "tactics": [
-        "defense-evasion"
+        "defense-evasion",
+        "privilege-escalation"
       ],
       "description": "Running code inside another process to evade detection or gain privileges.",
       "alert_count": 0,
@@ -616,7 +629,8 @@
       "technique": "T1133",
       "name": "External Remote Services",
       "tactics": [
-        "initial-access"
+        "initial-access",
+        "persistence"
       ],
       "description": "Using VPN/RDP/remote gateways exposed to the internet.",
       "alert_count": 0,
@@ -724,7 +738,8 @@
       "technique": "T1547",
       "name": "Boot or Logon Autostart Execution",
       "tactics": [
-        "persistence"
+        "persistence",
+        "privilege-escalation"
       ],
       "description": "Configuring the system to run code at boot or logon.",
       "alert_count": 0,
@@ -736,7 +751,8 @@
       "technique": "T1547.001",
       "name": "Registry Run Keys / Startup Folder",
       "tactics": [
-        "persistence"
+        "persistence",
+        "privilege-escalation"
       ],
       "description": "Autostart entries used to persist across logons.",
       "alert_count": 0,
@@ -748,7 +764,8 @@
       "technique": "T1548",
       "name": "Abuse Elevation Control Mechanism",
       "tactics": [
-        "privilege-escalation"
+        "privilege-escalation",
+        "defense-evasion"
       ],
       "description": "Bypassing UAC/sudo-style controls to gain higher privileges.",
       "alert_count": 0,
@@ -760,7 +777,8 @@
       "technique": "T1550",
       "name": "Use Alternate Authentication Material",
       "tactics": [
-        "defense-evasion"
+        "defense-evasion",
+        "lateral-movement"
       ],
       "description": "Authenticating with captured hashes, tickets or tokens instead of passwords.",
       "alert_count": 0,
@@ -772,7 +790,8 @@
       "technique": "T1550.002",
       "name": "Pass the Hash",
       "tactics": [
-        "defense-evasion"
+        "defense-evasion",
+        "lateral-movement"
       ],
       "description": "Authenticating with a captured NTLM hash instead of a password.",
       "alert_count": 0,
@@ -808,7 +827,9 @@
       "technique": "T1556",
       "name": "Modify Authentication Process",
       "tactics": [
-        "credential-access"
+        "credential-access",
+        "defense-evasion",
+        "persistence"
       ],
       "description": "Altering authentication mechanisms to obtain or bypass credentials.",
       "alert_count": 0,
@@ -964,7 +985,9 @@
       "technique": "T1574",
       "name": "Hijack Execution Flow",
       "tactics": [
-        "persistence"
+        "persistence",
+        "privilege-escalation",
+        "defense-evasion"
       ],
       "description": "Hijacking how programs load or run (DLL search order, paths).",
       "alert_count": 0,
@@ -974,7 +997,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M611NAHRTTAPKD8QXFJG8449",
+    "request_id": "req_01M612VH7YZPC9FRMMA0QH8AZG",
     "next_cursor": null
   }
 }

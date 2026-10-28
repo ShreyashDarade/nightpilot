@@ -35,19 +35,27 @@ class EgressPolicy:
         return sorted(self.hosts)
 
 
-def allowed_hosts_from_env(env: dict[str, str] | None = None) -> list[str]:
-    """Hosts this deployment may contact, derived from configuration:
+def provider_choice(env: dict[str, str]) -> str:
+    """The provider the environment explicitly asks for. UNSET means "deterministic": hosted inference is an explicit
+    choice, never a side effect of a key being present."""
+    return (env.get("TRIAGEPILOT_MODEL_PROVIDER") or "deterministic").strip().lower()
 
-    - Anthropic: api.anthropic.com (or the host of ANTHROPIC_BASE_URL) when ANTHROPIC_API_KEY is set
-    - local model: the host of TRIAGEPILOT_OLLAMA_URL when set
-    - TRIAGEPILOT_EXTRA_EGRESS_HOSTS: comma-separated additions (e.g. an internal gateway)
-    With nothing configured the list is empty: the deterministic provider needs zero egress.
+
+def allowed_hosts_from_env(env: dict[str, str] | None = None) -> list[str]:
+    """Hosts this deployment may contact, derived from configuration. A host is listed only if the selected provider could
+    actually use it, so a stray API key with the provider unset adds nothing:
+
+    - Anthropic host (api.anthropic.com, or the host of ANTHROPIC_BASE_URL): provider is "anthropic" or "auto" AND a key is set
+    - local model host (TRIAGEPILOT_OLLAMA_URL): provider is "ollama", "auto" or "anthropic" (as its fallback) AND the URL is set
+    - TRIAGEPILOT_EXTRA_EGRESS_HOSTS: comma-separated additions (e.g. an internal gateway), always honoured
+    With nothing selected the list is empty: the deterministic provider needs zero egress.
     """
     e = env if env is not None else dict(os.environ)
+    choice = provider_choice(e)
     hosts: set[str] = set()
-    if e.get("ANTHROPIC_API_KEY"):
+    if choice in ("anthropic", "auto") and e.get("ANTHROPIC_API_KEY"):
         hosts.add(host_of(e["ANTHROPIC_BASE_URL"]) if e.get("ANTHROPIC_BASE_URL") else ANTHROPIC_DEFAULT_HOST)
-    if e.get("TRIAGEPILOT_OLLAMA_URL"):
+    if choice in ("ollama", "auto", "anthropic") and e.get("TRIAGEPILOT_OLLAMA_URL"):
         hosts.add(host_of(e["TRIAGEPILOT_OLLAMA_URL"]))
     for extra in (e.get("TRIAGEPILOT_EXTRA_EGRESS_HOSTS") or "").split(","):
         if extra.strip():

@@ -7,8 +7,11 @@ import { AlertQueuePage, type AlertSearch } from '@/features/alerts/alert-queue'
 import { AutomationPage } from '@/features/automation/automation-page';
 import { CaseWorkspacePage } from '@/features/cases/case-workspace';
 import { CasesListPage } from '@/features/cases/cases-list';
-import { ComingSoonPage } from '@/features/coming-soon';
 import { GraphPage } from '@/features/graph/graph-page';
+import { HuntingPage, type HuntingSearch } from '@/features/hunting/hunting-page';
+import { INTEL_TABS, IntelPage, type IntelSearch, type IntelTab } from '@/features/intel/intel-page';
+import { ReportViewerPage } from '@/features/reports/report-viewer';
+import { ReportsPage, type ReportsSearch } from '@/features/reports/reports-page';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
 import { WorkbenchPage } from '@/features/investigations/workbench';
@@ -67,6 +70,38 @@ const graphRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { alert?: string } => ({ alert: typeof s.alert === 'string' ? s.alert : undefined }),
 });
 
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const huntingRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/hunting',
+  component: HuntingPage,
+  validateSearch: (s: Record<string, unknown>): HuntingSearch => ({ execution: str(s.execution), ip: str(s.ip), host: str(s.host), user: str(s.user), entity: str(s.entity), technique: str(s.technique) }),
+});
+const intelRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/intel',
+  component: IntelPage,
+  validateSearch: (s: Record<string, unknown>): IntelSearch => ({
+    tab: INTEL_TABS.includes(s.tab as IntelTab) ? (s.tab as IntelTab) : undefined,
+    ioc: str(s.ioc),
+    technique: str(s.technique),
+    asset: str(s.asset),
+  }),
+});
+const reportsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/reports',
+  component: ReportsPage,
+  validateSearch: (s: Record<string, unknown>): ReportsSearch => ({ tab: s.tab === 'reports' || s.tab === 'schedules' || s.tab === 'dashboard' ? s.tab : undefined }),
+});
+const legacyIntelRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/intelligence',
+  beforeLoad: () => {
+    throw redirect({ to: '/intel' });
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   authedRoute.addChildren([
@@ -81,9 +116,11 @@ const routeTree = rootRoute.addChildren([
     child('/automation', AutomationPage),
     child('/integrations', IntegrationsPage),
     child('/admin/audit', AuditPage),
-    child('/hunting', ComingSoonPage),
-    child('/intelligence', ComingSoonPage),
-    child('/reports', ComingSoonPage),
+    huntingRoute,
+    intelRoute,
+    legacyIntelRoute,
+    reportsRoute,
+    child('/reports/$reportId', ReportViewerPage),
     ...phase15Routes(authedRoute),
   ]),
 ]);

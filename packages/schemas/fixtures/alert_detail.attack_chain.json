@@ -17,7 +17,7 @@
     "last_seen": "2026-10-28T10:42:00Z",
     "occurrence_count": 1,
     "owner_id": null,
-    "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+    "case_id": "case_01M612VEXR3P0D1CN0AZRS0EHS",
     "attack_techniques": [
       "T1021.002"
     ],
@@ -107,7 +107,7 @@
         "missing:threat_intel_confidence"
       ],
       "policy_version": "risk-policy-1.2",
-      "computed_at": "2026-10-28T10:42:23.584128Z"
+      "computed_at": "2026-10-28T11:03:15.551882Z"
     },
     "entities": [
       {
@@ -229,7 +229,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M611N9CZF7HE5BMY44VKKCNZ",
+    "request_id": "req_01M612VG6Z7RCHXWEA5T09XEH7",
     "next_cursor": null
   }
 }

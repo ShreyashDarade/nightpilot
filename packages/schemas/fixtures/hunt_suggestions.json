@@ -1,35 +1,6 @@
 {
   "data": [
     {
-      "title": "Everything seen on host eval-runner-7f9c4 in the last 48 hours",
-      "rationale": "2 high-priority alerts share this host; see the surrounding activity in one place.",
-      "query": {
-        "filters": {
-          "event_type": null,
-          "source": null,
-          "technique": null,
-          "host": "eval-runner-7f9c4",
-          "user": null,
-          "ip": null,
-          "entity": null
-        },
-        "text": null,
-        "window_from": "2026-10-26T10:42:00Z",
-        "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "event_type",
-        "limit": 200
-      },
-      "techniques": [
-        "T1098",
-        "T1190"
-      ],
-      "based_on": [
-        "al_acme_0052",
-        "al_acme_0050"
-      ],
-      "provenance": "generated"
-    },
-    {
       "title": "Log clearing or tampering by host",
       "rationale": "Missing or cleared logs hide activity; check what else happened on these hosts just before.",
       "query": {
@@ -55,6 +26,35 @@
         "al_acme_0056",
         "al_acme_0055",
         "T1070"
+      ],
+      "provenance": "generated"
+    },
+    {
+      "title": "Ransomware precursors and impact",
+      "rationale": "Encryption and recovery-inhibition events; establish patient zero and the spread.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": "T1486",
+          "host": null,
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-14T10:42:00Z",
+        "window_to": "2026-10-28T10:42:00Z",
+        "group_by": "host",
+        "limit": 200
+      },
+      "techniques": [
+        "T1486"
+      ],
+      "based_on": [
+        "al_01M612TZT6EZR3GD9PMG10DP5Z",
+        "al_acme_0046",
+        "T1486"
       ],
       "provenance": "generated"
     },
@@ -88,41 +88,13 @@
       "provenance": "generated"
     },
     {
-      "title": "Exploitation of public-facing services by source IP",
-      "rationale": "Internet-facing exploitation attempts; see which sources hit which services and whether any succeeded.",
+      "title": "New account creation by host",
+      "rationale": "Unexpected new accounts are a persistence signal; confirm each with its owner.",
       "query": {
         "filters": {
           "event_type": null,
           "source": null,
-          "technique": "T1190",
-          "host": null,
-          "user": null,
-          "ip": null,
-          "entity": null
-        },
-        "text": null,
-        "window_from": "2026-10-21T10:42:00Z",
-        "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "ip",
-        "limit": 200
-      },
-      "techniques": [
-        "T1190"
-      ],
-      "based_on": [
-        "al_acme_0050",
-        "T1190"
-      ],
-      "provenance": "generated"
-    },
-    {
-      "title": "Ransomware precursors and impact",
-      "rationale": "Encryption and recovery-inhibition events; establish patient zero and the spread.",
-      "query": {
-        "filters": {
-          "event_type": null,
-          "source": null,
-          "technique": "T1486",
+          "technique": "T1136.001",
           "host": null,
           "user": null,
           "ip": null,
@@ -135,11 +107,43 @@
         "limit": 200
       },
       "techniques": [
-        "T1486"
+        "T1136.001"
       ],
       "based_on": [
-        "al_acme_0046",
-        "T1486"
+        "al_01M612V00STDJSH4CBW4P118YN",
+        "al_acme_0047",
+        "al_01M612V1BJKN1JG80X76TP40AM",
+        "T1136.001"
+      ],
+      "provenance": "generated"
+    },
+    {
+      "title": "Possible exfiltration over existing channels by destination",
+      "rationale": "Large or unusual outbound transfers on established channels.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": "T1041",
+          "host": null,
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-14T10:42:00Z",
+        "window_to": "2026-10-28T10:42:00Z",
+        "group_by": "ip",
+        "limit": 200
+      },
+      "techniques": [
+        "T1041"
+      ],
+      "based_on": [
+        "al_acme_0034",
+        "al_01M612V2SFKCTPJ742HGMYMNER",
+        "al_acme_0041",
+        "T1041"
       ],
       "provenance": "generated"
     },
@@ -195,43 +199,43 @@
       ],
       "based_on": [
         "al_acme_0033",
-        "al_acme_0043",
+        "al_01M612V31CWVGQTENEZ8E6MSVM",
         "T1204"
       ],
       "provenance": "generated"
     },
     {
-      "title": "Cloud storage reads grouped by user",
-      "rationale": "Who read which buckets, and whether any reader is outside their usual scope or organisation.",
+      "title": "Encoded or download-cradle PowerShell across all hosts",
+      "rationale": "PowerShell with encoded commands or download cradles is a common execution and staging pattern; this shows every host that ran it.",
       "query": {
         "filters": {
           "event_type": null,
           "source": null,
-          "technique": "T1530",
+          "technique": "T1059.001",
           "host": null,
           "user": null,
           "ip": null,
           "entity": null
         },
-        "text": null,
-        "window_from": "2026-10-14T10:42:00Z",
+        "text": "encoded",
+        "window_from": "2026-10-21T10:42:00Z",
         "window_to": "2026-10-28T10:42:00Z",
-        "group_by": "user",
+        "group_by": "host",
         "limit": 200
       },
       "techniques": [
-        "T1530"
+        "T1059.001"
       ],
       "based_on": [
-        "al_acme_0053",
-        "al_acme_0054",
-        "T1530"
+        "al_01M612TZCKGY7JHBDP7FSSSTAN",
+        "al_01M612V1R41D06K0WJPF370KRG",
+        "T1059.001"
       ],
       "provenance": "generated"
     }
   ],
   "meta": {
-    "request_id": "req_01M611NAEGV209EXRRKGGWH4VG",
+    "request_id": "req_01M612VH50HQMJRXCEYW3EQSTY",
     "next_cursor": null
   }
 }

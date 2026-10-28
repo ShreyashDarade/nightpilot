@@ -33,9 +33,21 @@ _WINDOWS = {"1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720}
 
 
 def model_gateway_status() -> dict[str, Any]:
-    provider = os.environ.get("TRIAGEPILOT_MODEL_PROVIDER", "deterministic")
-    degraded = provider == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY")
-    return {"status": "degraded" if degraded else "ok", "provider": provider, "degraded": degraded}
+    """Resolved model-gateway state (what will actually run), not the raw env var. No key material is ever included."""
+    try:
+        from tp_investigations import get_default_gateway  # type: ignore[import-not-found]
+
+        d = get_default_gateway().describe()
+        # degraded: a hosted provider was requested (anthropic/auto) but the gateway resolved to deterministic (e.g. no key)
+        degraded = d.get("requested") in {"anthropic", "auto"} and d.get("provider") == "deterministic"
+        out: dict[str, Any] = {"status": "degraded" if degraded else "ok", "provider": d.get("provider", "deterministic"), "degraded": degraded}
+        if d.get("reason") and degraded:
+            out["reason"] = d["reason"]
+        return out
+    except ImportError:
+        provider = os.environ.get("TRIAGEPILOT_MODEL_PROVIDER", "deterministic") or "deterministic"
+        degraded = provider == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY")
+        return {"status": "degraded" if degraded else "ok", "provider": provider, "degraded": degraded}
 
 
 @router.get("/overview", response_model=Envelope[Overview])

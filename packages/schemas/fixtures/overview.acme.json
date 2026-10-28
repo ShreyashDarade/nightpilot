@@ -4,15 +4,11 @@
     "open_alerts_by_priority": {
       "critical": 5,
       "high": 1,
-      "medium": 34,
-      "low": 16,
+      "medium": 40,
+      "low": 18,
       "informational": 0
     },
     "alerts_trend": [
-      {
-        "t": "2026-10-27T10:00:00Z",
-        "value": 0.0
-      },
       {
         "t": "2026-10-27T11:00:00Z",
         "value": 0.0
@@ -43,7 +39,7 @@
       },
       {
         "t": "2026-10-27T18:00:00Z",
-        "value": 2.0
+        "value": 3.0
       },
       {
         "t": "2026-10-27T19:00:00Z",
@@ -83,7 +79,7 @@
       },
       {
         "t": "2026-10-28T04:00:00Z",
-        "value": 1.0
+        "value": 2.0
       },
       {
         "t": "2026-10-28T05:00:00Z",
@@ -95,7 +91,7 @@
       },
       {
         "t": "2026-10-28T07:00:00Z",
-        "value": 11.0
+        "value": 12.0
       },
       {
         "t": "2026-10-28T08:00:00Z",
@@ -108,14 +104,18 @@
       {
         "t": "2026-10-28T10:00:00Z",
         "value": 3.0
+      },
+      {
+        "t": "2026-10-28T11:00:00Z",
+        "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.005228,
+    "mean_time_to_triage_s": 0.001957,
     "investigations_running": 0,
-    "investigations_completed_24h": 2,
+    "investigations_completed_24h": 4,
     "pending_approvals": 1,
-    "open_cases": 1,
-    "sla_breaches": 0,
+    "open_cases": 7,
+    "sla_breaches": 4,
     "connector_health": [
       {
         "connector_id": "con_acme_wazuh",
@@ -151,6 +151,14 @@
         "count": 8
       },
       {
+        "technique": "T1071.004",
+        "count": 4
+      },
+      {
+        "technique": "T1204",
+        "count": 3
+      },
+      {
         "technique": "T1078.004",
         "count": 2
       },
@@ -169,19 +177,11 @@
       {
         "technique": "T1562",
         "count": 2
-      },
-      {
-        "technique": "T1565.001",
-        "count": 2
-      },
-      {
-        "technique": "T1204.002",
-        "count": 2
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M611N9X2H008PDM79382ZJMH",
+    "request_id": "req_01M612VGMYSQG1EMADSZM1RAA7",
     "next_cursor": null
   }
 }

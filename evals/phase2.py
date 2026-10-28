@@ -54,6 +54,24 @@ _SEEDED = {
     "metrics.dispositions.closure:duplicate": 5, "metrics.dispositions.closure:resolved - benign": 7,
     "metrics.time_to_triage_p50_s": 312.5, "metrics.time_to_triage_p90_s": 1800, "metrics.time_to_close_p50_s": 7200.25, "metrics.sla_breaches": 3,
 }
+# The shape the live API produced once triage/closure history was seeded: long closure-reason disposition keys, MTTT/MTTC at
+# real scale, SLA breaches, pages, and every action status present.
+_LIVE_SHAPED = {
+    **{k: v for k, v in _RICH.items() if not k.startswith(("metrics.dispositions.", "metrics.actions_by_status."))},
+    "metrics.dispositions.verdict:insufficient_evidence": 20, "metrics.dispositions.verdict:true_positive": 3,
+    "metrics.dispositions.closed:true_positive_confirmed_compromise_host": 5, "metrics.dispositions.closed:true_positive_malware_removed_user_retra": 4,
+    "metrics.dispositions.closed:benign_true_positive_authorized_it_chang": 1, "metrics.dispositions.closed:false_positive_known_cdn_domain_tuning_r": 1,
+    "metrics.time_to_triage_p50_s": 4080.0, "metrics.time_to_triage_p90_s": 6072.0, "metrics.time_to_close_p50_s": 196556.07,
+    "metrics.sla_breaches": 4, "metrics.pages_sent": 5,
+    "metrics.actions_by_status.executed": 8, "metrics.actions_by_status.rejected": 3, "metrics.actions_by_status.expired": 3,
+    "metrics.actions_by_status.pending_approval": 1,
+}
+LIVE_REQUIRED_COVERAGE = [
+    "metrics.dispositions.verdict:true_positive", "metrics.dispositions.closed:true_positive_confirmed_compromise_host",
+    "metrics.time_to_triage_p50_s", "metrics.time_to_triage_p90_s", "metrics.time_to_close_p50_s", "metrics.sla_breaches", "metrics.pages_sent",
+    "metrics.actions_by_status.executed", "metrics.actions_by_status.rejected", "metrics.actions_by_status.expired", "metrics.actions_by_status.pending_approval",
+]
+
 # facts a seeded-history summary MUST cover (each is cited by its own key)
 REQUIRED_COVERAGE = [
     "metrics.dispositions.verdict:true_positive", "metrics.dispositions.verdict:false_positive", "metrics.time_to_triage_p50_s",
@@ -65,6 +83,8 @@ REPORT_CASES: list[tuple[str, dict[str, Any], list[Evidence]]] = [
     ("soc_metrics", _RICH, []),
     ("executive", _RICH, []),
     ("soc_metrics", _SEEDED, []),
+    ("soc_metrics", _LIVE_SHAPED, []),
+    ("executive", _LIVE_SHAPED, []),
     ("executive", _SEEDED, []),
     ("soc_metrics", _ZERO, []),
     ("soc_metrics", {}, []),
@@ -132,13 +152,19 @@ def _fixture_cases() -> list[tuple[str, dict[str, Any], list[Evidence]]]:
 
 def coverage_gaps() -> list[str]:
     """Required facts a seeded-history summary failed to cite (the narrator must cover them with citable keys)."""
+    gaps: list[str] = []
     md, _ = narrate_report("soc_metrics", dict(_SEEDED), [])
     cited = set(re.findall(r"\[([\w.\-:]+)\]", md))
-    gaps = [k for k in REQUIRED_COVERAGE if k not in cited]
+    gaps += [k for k in REQUIRED_COVERAGE if k not in cited]
     if "resolved - benign" in md:  # the uncitable name must be left out, with a visible note
         gaps.append("uncitable disposition leaked into the text")
     if "cannot be cited" not in md:
         gaps.append("no note about the omitted uncitable disposition")
+    md2, _ = narrate_report("soc_metrics", dict(_LIVE_SHAPED), [])
+    cited2 = set(re.findall(r"\[([\w.\-:]+)\]", md2))
+    gaps += [f"live-shaped: {k}" for k in LIVE_REQUIRED_COVERAGE if k not in cited2]
+    if "cannot be cited" in md2:
+        gaps.append("live-shaped: a citable disposition was reported as uncitable")
     return gaps
 
 

@@ -1,9 +1,9 @@
 {
   "data": [
     {
-      "id": "act_01M611N87H9M10T5WAHBK7T6SM",
+      "id": "act_01M612VEYBJ31XGFACP44Q4X85",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+      "case_id": "case_01M612VEXR3P0D1CN0AZRS0EHS",
       "action_type": "isolate_host",
       "target": "acme-ws-014",
       "rationale": "Encoded PowerShell with download cradle followed by SMB admin-share access.",
@@ -20,13 +20,481 @@
       "policy_version": "action-policy-1.0.0",
       "required_approvals": 1,
       "approvals": [],
-      "expires_at": "2026-10-29T10:42:25.649946Z",
+      "expires_at": "2026-10-29T11:03:17.707359Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612V35WKVDZ1VKQTM3HZWY1",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V34C4P4Q1PMB3PQZ140Y",
+      "action_type": "isolate_host",
+      "target": "acme-pos-07",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V31CTPB13QAD6R3B39RJ"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-pos-07 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "rejected",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "reject",
+          "reason": "Not enough evidence for a disruptive action yet.",
+          "at": "2026-10-27T23:08:06.881858Z"
+        }
+      ],
+      "expires_at": "2026-10-28T22:08:06.881858Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612V2ZZTKACE3GZFH0X6R96",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V2YWK891ENFNMEMS072M",
+      "action_type": "isolate_host",
+      "target": "acme-db-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V2SFSS8MCZVR8S7W07PV"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-27T13:58:29.373019Z"
+        }
+      ],
+      "expires_at": "2026-10-28T12:58:29.373019Z",
+      "executed_at": "2026-10-27T14:18:29.373019Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-db-01",
+        "status": "succeeded",
+        "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:05.487401Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612V2GH5M3E6ERZ1H0SPG25",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V2F16YM3WEEX0STHCBVG",
+      "action_type": "isolate_host",
+      "target": "acme-pos-07",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V29RNQ09EX480S891HVG"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-pos-07 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-26T13:27:51.322729Z"
+        }
+      ],
+      "expires_at": "2026-10-27T12:27:51.322729Z",
+      "executed_at": "2026-10-26T13:47:51.322729Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-pos-07",
+        "status": "succeeded",
+        "detail": "Host acme-pos-07 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:04.992860Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612V27FAQBTBWQ4QA72WS4E",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V22RAJEK2CXEPBMKM4F6",
+      "action_type": "isolate_host",
+      "target": "acme-ws-021",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V1ZX0TZG2SRBVZ1SGEJP"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-021 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "expired",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [],
+      "expires_at": "2026-10-27T07:13:44.214216Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612V1XKW7ZF9QXD76CFCQQH",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V1VK2V0TZ4G30489FRR2",
+      "action_type": "isolate_host",
+      "target": "acme-vpn-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V1R43JBGMG1PZPJC7346"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-vpn-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-25T23:32:42.391640Z"
+        }
+      ],
+      "expires_at": "2026-10-26T22:32:42.391640Z",
+      "executed_at": "2026-10-25T23:52:42.391640Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-vpn-01",
+        "status": "succeeded",
+        "detail": "Host acme-vpn-01 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:04.388158Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612V0ZZ2QWY7PGTT2JXZAX2",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612V0XJ4CFE5JRYDTM7Z3G1",
+      "action_type": "isolate_host",
+      "target": "acme-ws-033",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612V0QHS7VY5DQHRPF8FTWM"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-24T05:26:13.508227Z"
+        }
+      ],
+      "expires_at": "2026-10-25T04:26:13.508227Z",
+      "executed_at": "2026-10-24T05:46:13.508227Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-ws-033",
+        "status": "succeeded",
+        "detail": "Host acme-ws-033 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:03.451872Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612TZZBMMW54Z50BFKC56QN",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TZY3KJXP1WWZQTA4C3A8",
+      "action_type": "isolate_host",
+      "target": "acme-db-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TZT64ZGSHMCZPGJ272RB"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-22T16:45:00Z"
+        }
+      ],
+      "expires_at": "2026-10-23T15:45:00Z",
+      "executed_at": "2026-10-22T17:05:00Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-db-01",
+        "status": "succeeded",
+        "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:02.394282Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612TZRSP55AXMG0FPVNM186",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TZKT74WJB5H8EJ5QN7Z7",
+      "action_type": "isolate_host",
+      "target": "acme-mail-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TZCKQ1717P6FZHMF9JN3"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-mail-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "expired",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [],
+      "expires_at": "2026-10-23T02:12:59.872628Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612TZ2RNHF871K3WJ0ZWF6F",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TYXK4G1E0M11M1FRYR4K",
+      "action_type": "isolate_host",
+      "target": "acme-db-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TYN2HW698J75MB7G4RTP"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-21T02:18:31.888058Z"
+        }
+      ],
+      "expires_at": "2026-10-22T01:18:31.888058Z",
+      "executed_at": "2026-10-21T02:38:31.888058Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-db-01",
+        "status": "succeeded",
+        "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:01.492003Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612TXWA8S4FNJ7Z20D95E53",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TXT8J6D4VZW38GWHXVSE",
+      "action_type": "isolate_host",
+      "target": "acme-vpn-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TXMWZSQK3DFME2A4MGJ8"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-vpn-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-19T12:10:41.900996Z"
+        }
+      ],
+      "expires_at": "2026-10-20T11:10:41.900996Z",
+      "executed_at": "2026-10-19T12:30:41.900996Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-vpn-01",
+        "status": "succeeded",
+        "detail": "Host acme-vpn-01 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:03:00.262579Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612TXVMR927WBMGM6YNRA1Y",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TXPS1B1G5KTK9ZJFYSZH",
+      "action_type": "isolate_host",
+      "target": "acme-web-01",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TXGP5JGQ149QVGM8618M"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-web-01 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "rejected",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "reject",
+          "reason": "Not enough evidence for a disruptive action yet.",
+          "at": "2026-10-19T11:18:24.825651Z"
+        }
+      ],
+      "expires_at": "2026-10-20T10:18:24.825651Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612TX7AG3Y16327CBSQKW5T",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TX5484WKXQYHYB7P34FF",
+      "action_type": "isolate_host",
+      "target": "acme-ws-021",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TX3D052EM1F9E509TAJV"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-021 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "executed",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "approve",
+          "reason": "Evidence reviewed; isolation is proportionate.",
+          "at": "2026-10-19T02:32:05.352005Z"
+        }
+      ],
+      "expires_at": "2026-10-20T01:32:05.352005Z",
+      "executed_at": "2026-10-19T02:52:05.352005Z",
+      "result": {
+        "simulated": true,
+        "connector": "mock_edr",
+        "action_type": "isolate_host",
+        "target": "acme-ws-021",
+        "status": "succeeded",
+        "detail": "Host acme-ws-021 would be network-isolated; only the EDR management channel stays reachable.",
+        "completed_at": "2026-10-28T11:02:59.645522Z",
+        "replayed": false
+      }
+    },
+    {
+      "id": "act_01M612TWCZNNRWJHHCHDKYV11G",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TW6WKN0GETPNFK4W3J6D",
+      "action_type": "isolate_host",
+      "target": "acme-ws-033",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TVWQNVKA5TD80224JNS4"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "expired",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [],
+      "expires_at": "2026-10-19T01:01:16.852196Z",
+      "executed_at": null,
+      "result": null
+    },
+    {
+      "id": "act_01M612TTXE5BKZ32FZM8WQ655B",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M612TTS8WXAF69H8BPXJ0SKA",
+      "action_type": "isolate_host",
+      "target": "acme-ws-033",
+      "rationale": "Investigation confirms malicious activity on this host.",
+      "evidence_ids": [
+        "ev_01M612TTGWKXZCGC5DDYBV9S9N"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "rejected",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [
+        {
+          "approver": "usr_mgr_acme",
+          "approver_role": "soc_manager",
+          "decision": "reject",
+          "reason": "Not enough evidence for a disruptive action yet.",
+          "at": "2026-10-16T04:26:19.343548Z"
+        }
+      ],
+      "expires_at": "2026-10-17T03:26:19.343548Z",
       "executed_at": null,
       "result": null
     }
   ],
   "meta": {
-    "request_id": "req_01M611N9TC5HPW8C6BWQKMWGF1",
+    "request_id": "req_01M612VGJ17ENHJCY0Z3GT3DK9",
     "next_cursor": null
   }
 }

@@ -3,33 +3,41 @@
     "window_from": "2026-10-21T12:00:00Z",
     "window_to": "2026-10-28T12:00:00Z",
     "timezone": "Asia/Kolkata",
-    "alerts_ingested": 56,
+    "alerts_ingested": 81,
     "alerts_by_priority": {
-      "critical": 5,
+      "critical": 6,
       "high": 1,
-      "medium": 34,
-      "low": 16,
+      "medium": 49,
+      "low": 25,
       "informational": 0
     },
     "alerts_by_status": {
       "new": 51,
       "triaging": 0,
       "investigating": 1,
-      "escalated": 4,
-      "suppressed": 0,
-      "closed": 0
+      "escalated": 10,
+      "suppressed": 1,
+      "closed": 18
     },
     "dispositions": {
-      "verdict:true_positive": 2
+      "verdict:insufficient_evidence": 20,
+      "verdict:true_positive": 3,
+      "closed:true_positive_contained_by_isolation_no": 2,
+      "closed:true_positive_confirmed_compromise_host": 5,
+      "closed:false_positive_approved_vulnerability_sc": 1,
+      "closed:true_positive_malware_removed_user_retra": 4,
+      "closed:benign_true_positive_authorized_it_chang": 1,
+      "closed:benign_true_positive_approved_red-team_e": 1,
+      "closed:false_positive_known_cdn_domain_tuning_r": 1
     },
-    "time_to_triage_p50_s": 3.74,
-    "time_to_triage_p90_s": 4.03,
-    "time_to_close_p50_s": null,
-    "investigations_total": 2,
+    "time_to_triage_p50_s": 2760.0,
+    "time_to_triage_p90_s": 5964.0,
+    "time_to_close_p50_s": 196556.07,
+    "investigations_total": 23,
     "investigations_by_status": {
       "queued": 0,
       "running": 0,
-      "completed": 1,
+      "completed": 22,
       "degraded": 0,
       "needs_review": 1,
       "failed": 0,
@@ -41,17 +49,17 @@
     "actions_by_status": {
       "pending_approval": 1,
       "approved": 0,
-      "rejected": 0,
+      "rejected": 1,
       "executing": 0,
-      "executed": 0,
+      "executed": 5,
       "failed": 0,
-      "expired": 0,
+      "expired": 2,
       "rolled_back": 0
     },
-    "cases_opened": 1,
-    "cases_closed": 0,
-    "sla_breaches": 0,
-    "pages_sent": 4,
+    "cases_opened": 17,
+    "cases_closed": 15,
+    "sla_breaches": 4,
+    "pages_sent": 5,
     "top_techniques": [
       {
         "technique": "T1110",
@@ -60,34 +68,22 @@
           "credential-access"
         ],
         "description": "Guessing passwords or keys against an account.",
-        "alert_count": 8,
+        "alert_count": 11,
         "open_alert_count": 8,
         "last_seen": "2026-10-28T08:29:05.047000Z",
         "url": "https://attack.mitre.org/techniques/T1110/"
       },
       {
-        "technique": "T1014",
-        "name": "Rootkit",
+        "technique": "T1136.001",
+        "name": "Local Account",
         "tactics": [
-          "defense-evasion"
+          "persistence"
         ],
-        "description": "Hiding the presence of malware or activity from the operating system.",
-        "alert_count": 2,
-        "open_alert_count": 2,
-        "last_seen": "2026-10-27T19:03:01.812000Z",
-        "url": "https://attack.mitre.org/techniques/T1014/"
-      },
-      {
-        "technique": "T1036",
-        "name": "Masquerading",
-        "tactics": [
-          "defense-evasion"
-        ],
-        "description": "Making malicious content look legitimate by name, location or metadata.",
-        "alert_count": 2,
-        "open_alert_count": 2,
-        "last_seen": "2026-10-28T10:42:46.413000Z",
-        "url": "https://attack.mitre.org/techniques/T1036/"
+        "description": "A local account created to keep access to a host.",
+        "alert_count": 6,
+        "open_alert_count": 3,
+        "last_seen": "2026-10-28T09:18:41.386000Z",
+        "url": "https://attack.mitre.org/techniques/T1136/001/"
       },
       {
         "technique": "T1041",
@@ -96,8 +92,8 @@
           "exfiltration"
         ],
         "description": "Data sent out over the existing command-and-control channel.",
-        "alert_count": 2,
-        "open_alert_count": 2,
+        "alert_count": 5,
+        "open_alert_count": 3,
         "last_seen": "2026-10-28T03:48:35.404000Z",
         "url": "https://attack.mitre.org/techniques/T1041/"
       },
@@ -108,34 +104,10 @@
           "discovery"
         ],
         "description": "Scanning for services listening on remote hosts.",
-        "alert_count": 2,
-        "open_alert_count": 2,
+        "alert_count": 5,
+        "open_alert_count": 3,
         "last_seen": "2026-10-28T10:45:24.310000Z",
         "url": "https://attack.mitre.org/techniques/T1046/"
-      },
-      {
-        "technique": "T1053.005",
-        "name": "Scheduled Task",
-        "tactics": [
-          "execution"
-        ],
-        "description": "Windows scheduled tasks used to run code at a time or on a trigger.",
-        "alert_count": 2,
-        "open_alert_count": 2,
-        "last_seen": "2026-10-27T23:16:44.048000Z",
-        "url": "https://attack.mitre.org/techniques/T1053/005/"
-      },
-      {
-        "technique": "T1070",
-        "name": "Indicator Removal",
-        "tactics": [
-          "defense-evasion"
-        ],
-        "description": "Deleting or altering logs and other evidence of activity.",
-        "alert_count": 2,
-        "open_alert_count": 2,
-        "last_seen": "2026-10-28T07:58:00Z",
-        "url": "https://attack.mitre.org/techniques/T1070/"
       },
       {
         "technique": "T1071.004",
@@ -144,10 +116,46 @@
           "command-and-control"
         ],
         "description": "C2 traffic carried in DNS queries and responses.",
-        "alert_count": 2,
-        "open_alert_count": 2,
-        "last_seen": "2026-10-28T05:49:33.468000Z",
+        "alert_count": 5,
+        "open_alert_count": 3,
+        "last_seen": "2026-10-28T07:07:26Z",
         "url": "https://attack.mitre.org/techniques/T1071/004/"
+      },
+      {
+        "technique": "T1059.001",
+        "name": "PowerShell",
+        "tactics": [
+          "execution"
+        ],
+        "description": "PowerShell used to run commands, download payloads or load code in memory.",
+        "alert_count": 4,
+        "open_alert_count": 1,
+        "last_seen": "2026-10-28T10:28:00Z",
+        "url": "https://attack.mitre.org/techniques/T1059/001/"
+      },
+      {
+        "technique": "T1204",
+        "name": "User Execution",
+        "tactics": [
+          "execution"
+        ],
+        "description": "Relying on a user to run attacker-supplied content.",
+        "alert_count": 4,
+        "open_alert_count": 4,
+        "last_seen": "2026-10-28T04:04:17.665000Z",
+        "url": "https://attack.mitre.org/techniques/T1204/"
+      },
+      {
+        "technique": "T1565.001",
+        "name": "Stored Data Manipulation",
+        "tactics": [
+          "impact"
+        ],
+        "description": "Altering data at rest to affect integrity.",
+        "alert_count": 4,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-27T17:23:09.979000Z",
+        "url": "https://attack.mitre.org/techniques/T1565/001/"
       }
     ],
     "series": [
@@ -159,50 +167,50 @@
       },
       {
         "day": "2026-10-22",
-        "alerts": 0,
+        "alerts": 4,
         "closed": 0,
-        "investigations": 0
+        "investigations": 4
       },
       {
         "day": "2026-10-23",
-        "alerts": 0,
-        "closed": 0,
-        "investigations": 0
+        "alerts": 3,
+        "closed": 3,
+        "investigations": 2
       },
       {
         "day": "2026-10-24",
-        "alerts": 0,
-        "closed": 0,
-        "investigations": 0
+        "alerts": 4,
+        "closed": 5,
+        "investigations": 4
       },
       {
         "day": "2026-10-25",
-        "alerts": 0,
-        "closed": 0,
-        "investigations": 0
+        "alerts": 4,
+        "closed": 3,
+        "investigations": 2
       },
       {
         "day": "2026-10-26",
-        "alerts": 0,
-        "closed": 0,
-        "investigations": 0
+        "alerts": 4,
+        "closed": 2,
+        "investigations": 4
       },
       {
         "day": "2026-10-27",
-        "alerts": 13,
-        "closed": 0,
-        "investigations": 0
+        "alerts": 16,
+        "closed": 2,
+        "investigations": 3
       },
       {
         "day": "2026-10-28",
-        "alerts": 43,
-        "closed": 0,
-        "investigations": 2
+        "alerts": 46,
+        "closed": 3,
+        "investigations": 4
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M611NAN724S64M2V1R3S5X3H",
+    "request_id": "req_01M612VHB0JAQMBK3SRYFW8HC9",
     "next_cursor": null
   }
 }

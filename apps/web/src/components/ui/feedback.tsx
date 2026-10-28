@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Copy, Info, RefreshCw, ShieldX, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Construction, Copy, Info, RefreshCw, ShieldX, X, type LucideIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ApiError } from '@/api/client';
+import { ApiError, isUnavailable } from '@/api/client';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 
@@ -62,7 +62,23 @@ export function RequestId({ id }: { id?: string }) {
   );
 }
 
+/** Calm state for a route the connected backend doesn't serve yet (Phase rollout), instead of an error. */
+export function NotAvailableState({ error, compact, what = 'This area' }: { error?: unknown; compact?: boolean; what?: string }) {
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+  return (
+    <div role="status" className={cn('flex flex-col items-center gap-2 text-center', compact ? 'px-4 py-6' : 'px-6 py-14')}>
+      <span className="grid h-11 w-11 place-items-center rounded-full border border-line/25 bg-raised/50 text-subtle">
+        <Construction className="h-5 w-5" aria-hidden />
+      </span>
+      <h3 className="font-display text-base font-medium">Not available yet</h3>
+      <p className="max-w-md text-sm text-muted">{what} isn’t served by the connected API yet. It will appear here as soon as the backend enables it; nothing is broken on your side.</p>
+      <RequestId id={requestId} />
+    </div>
+  );
+}
+
 export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  if (isUnavailable(error)) return <NotAvailableState error={error} compact={compact} />;
   const e = errorInfo(error);
   const Icon = e.forbidden ? ShieldX : AlertTriangle;
   return (

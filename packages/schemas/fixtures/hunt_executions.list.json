@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "hex_01M611NACEM679Y177RFM3DNJE",
+      "id": "hex_01M612VH2YF6TASWE37D1VR1JA",
       "tenant_id": "tnt_acme",
       "hunt_id": "hunt_acme_02",
       "hunt_version": 1,
@@ -16,14 +16,14 @@
           "entity": null
         },
         "text": null,
-        "window_from": "2026-10-21T10:42:27.853805Z",
-        "window_to": "2026-10-28T10:42:27.853805Z",
+        "window_from": "2026-10-21T11:03:19.901813Z",
+        "window_to": "2026-10-28T11:03:19.901813Z",
         "group_by": "event_type",
         "limit": 200
       },
-      "query_fingerprint": "7e9c78d92543248cf6226a8e295fa1051f1ffa5628a08d118f7205656fdbf71b",
+      "query_fingerprint": "398712b3128278ecc9e78162218cae401cea7bdd2427735320271987c15a832d",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T10:42:27.854691Z",
+      "executed_at": "2026-10-28T11:03:19.902645Z",
       "total": 7,
       "truncated": false,
       "duration_ms": 0,
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "hex_01M611NABG0E98TEWP92S96F0T",
+      "id": "hex_01M612VH22DWBY78AV22GB1JPW",
       "tenant_id": "tnt_acme",
       "hunt_id": null,
       "hunt_version": null,
@@ -95,7 +95,7 @@
       },
       "query_fingerprint": "5e2534f19872c71b1e3f8a721a03df26e1cf37243480629f0fd3b8256a7700c9",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T10:42:27.824251Z",
+      "executed_at": "2026-10-28T11:03:19.874065Z",
       "total": 7,
       "truncated": false,
       "duration_ms": 1,
@@ -146,7 +146,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M611NACZX3D8DJW9T2B1YA5K",
+    "request_id": "req_01M612VH3DG0Q0WK798YVDTS2J",
     "next_cursor": null
   }
 }

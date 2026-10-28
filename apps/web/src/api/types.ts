@@ -556,3 +556,323 @@ export interface KillSwitchState {
   at?: string;
   reason?: string;
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Phase 2: threat hunting, intelligence, reports (docs/contracts/api.md "Phase 2"). Mirrors the
+ * "threat hunting", "intelligence" and "reports" sections of packages/schemas models.py.
+ * ---------------------------------------------------------------------------------------------- */
+
+export type HuntGroupBy = 'none' | 'host' | 'user' | 'ip' | 'technique' | 'event_type';
+
+export interface HuntFilters {
+  event_type?: string | null;
+  source?: string | null;
+  /** ATT&CK id prefix match, e.g. "T1059" */
+  technique?: string | null;
+  host?: string | null;
+  user?: string | null;
+  ip?: string | null;
+  /** any entity value, exact match */
+  entity?: string | null;
+}
+
+/** Structured filters are the scope; `text` only narrows within them (never an authorization filter). */
+export interface HuntQuery {
+  filters: HuntFilters;
+  text?: string | null;
+  window_from: string;
+  window_to: string;
+  group_by: HuntGroupBy;
+  /** 1..500 */
+  limit: number;
+}
+
+export interface HuntParam {
+  /** referenced as {{name}} in filter values or text */
+  name: string;
+  description: string;
+  default?: string | null;
+}
+
+export interface SavedHunt {
+  id: string;
+  tenant_id: string;
+  name: string;
+  description: string;
+  query: HuntQuery;
+  /** e.g. "24h", "7d"; overrides window_from/window_to on execute */
+  window_relative?: string | null;
+  params: HuntParam[];
+  techniques: string[];
+  version: number;
+  created_by: string;
+  updated_at: string;
+  shared: boolean;
+}
+
+export interface HuntVersion {
+  version: number;
+  updated_at: string;
+  updated_by: string;
+}
+
+export interface SavedHuntDetail extends SavedHunt {
+  versions: HuntVersion[];
+}
+
+export interface SavedHuntCreate {
+  name: string;
+  description: string;
+  query: HuntQuery;
+  window_relative?: string | null;
+  params: HuntParam[];
+  techniques: string[];
+  shared: boolean;
+}
+
+export interface HuntGroup {
+  key: string;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+}
+
+/** Reproducible record of one run: saved query + version + resolved query + window + time (FR-018). */
+export interface HuntExecution {
+  id: string;
+  tenant_id: string;
+  hunt_id?: string | null;
+  hunt_version?: number | null;
+  /** fully resolved (params substituted, relative window applied) */
+  query: HuntQuery;
+  query_fingerprint: string;
+  executed_by: string;
+  executed_at: string;
+  total: number;
+  truncated: boolean;
+  duration_ms: number;
+  rows_scanned: number;
+  groups: HuntGroup[];
+  event_ids: string[];
+  related_alert_ids: string[];
+}
+
+export interface HuntResult extends HuntExecution {
+  events: NormalizedEvent[];
+}
+
+/** Suggested hunt from the AI plane. A proposal only: never auto-run. */
+export interface HuntSuggestion {
+  title: string;
+  rationale: string;
+  query: HuntQuery;
+  techniques: string[];
+  based_on: string[];
+  provenance: Provenance;
+}
+
+export type IntelType = 'ip' | 'domain' | 'url' | 'file_hash' | 'cve' | 'technique';
+export type Tlp = 'clear' | 'green' | 'amber' | 'red';
+
+export interface IntelObservation {
+  indicator: string;
+  type: IntelType;
+  source: string;
+  confidence: number;
+  first_seen?: string | null;
+  last_seen?: string | null;
+  expiry?: string | null;
+  tlp: Tlp;
+  summary?: string | null;
+  license_ref?: string | null;
+}
+
+export type IntelVerdict = 'known_malicious' | 'suspicious' | 'no_intel' | 'allowlisted';
+
+export interface IntelLookup {
+  indicator: string;
+  type: IntelType | 'unknown';
+  observations: IntelObservation[];
+  /** display aid, not proof */
+  verdict: IntelVerdict;
+  sightings_alert_ids: string[];
+  sightings_event_count: number;
+  first_sighted?: string | null;
+  last_sighted?: string | null;
+  sources_checked: string[];
+  cached: boolean;
+}
+
+export interface TechniqueStat {
+  technique: string;
+  name: string;
+  tactics: string[];
+  description: string;
+  alert_count: number;
+  open_alert_count: number;
+  last_seen?: string | null;
+  url?: string | null;
+}
+
+export interface TechniqueDetail extends TechniqueStat {
+  alerts: AlertSummary[];
+}
+
+export interface AssetRecord {
+  id: string;
+  tenant_id: string;
+  kind: 'host' | 'user' | 'cloud_resource';
+  value: string;
+  criticality?: number | null;
+  labels: string[];
+  owner?: string | null;
+  source: string;
+  updated_at: string;
+  open_alert_count: number;
+  open_vulnerability_count: number;
+}
+
+export type ExploitedStatus = 'known_exploited' | 'poc_available' | 'none_known';
+export type PatchState = 'unpatched' | 'patch_available' | 'patched' | 'mitigated';
+
+export interface VulnerabilityRecord {
+  id: string;
+  tenant_id: string;
+  cve_id: string;
+  asset_id: string;
+  asset_value: string;
+  cvss?: number | null;
+  exploited_status: ExploitedStatus;
+  patch_state: PatchState;
+  observed_at: string;
+  summary: string;
+}
+
+export interface AssetDetail extends AssetRecord {
+  alerts: AlertSummary[];
+  vulnerabilities: VulnerabilityRecord[];
+}
+
+export type ReportType = 'soc_metrics' | 'incident' | 'executive';
+
+export interface ReportParams {
+  window_from: string;
+  window_to: string;
+  /** IANA name; buckets and display only, storage stays UTC */
+  timezone: string;
+  /** required for "incident" */
+  case_id?: string | null;
+  include_ai_summary: boolean;
+}
+
+export interface MetricSeriesPoint {
+  /** YYYY-MM-DD in the report timezone */
+  day: string;
+  alerts: number;
+  closed: number;
+  investigations: number;
+}
+
+export interface SocMetrics {
+  window_from: string;
+  window_to: string;
+  timezone: string;
+  alerts_ingested: number;
+  alerts_by_priority: Partial<Record<Priority, number>>;
+  alerts_by_status: Partial<Record<AlertStatus, number>>;
+  dispositions: Record<string, number>;
+  time_to_triage_p50_s: number | null;
+  time_to_triage_p90_s: number | null;
+  time_to_close_p50_s: number | null;
+  investigations_total: number;
+  investigations_by_status: Partial<Record<RunStatus, number>>;
+  citation_validity_avg: number | null;
+  ai_cost_usd: number;
+  actions_by_status: Partial<Record<ActionStatus, number>>;
+  cases_opened: number;
+  cases_closed: number;
+  sla_breaches: number;
+  pages_sent: number;
+  top_techniques: TechniqueStat[];
+  series: MetricSeriesPoint[];
+}
+
+export type ReportSectionKind = 'metrics' | 'table' | 'timeline' | 'narrative' | 'evidence';
+
+export interface ReportSection {
+  title: string;
+  kind: ReportSectionKind;
+  /** markdown for narrative sections */
+  body: string;
+  data: Record<string, unknown>;
+  /** narrative from the AI plane is "generated" */
+  provenance: Provenance;
+  evidence_ids: string[];
+}
+
+export type ReportStatus = 'generating' | 'ready' | 'failed';
+
+export interface ReportSummary {
+  id: string;
+  tenant_id: string;
+  type: ReportType;
+  title: string;
+  params: ReportParams;
+  status: ReportStatus;
+  created_by: string;
+  created_at: string;
+  schedule_id?: string | null;
+  /** sha256 over the canonical report JSON */
+  content_hash?: string | null;
+}
+
+export interface Report extends ReportSummary {
+  metrics?: SocMetrics | null;
+  sections: ReportSection[];
+  /** generated; every factual sentence cites evidence ids or metric keys */
+  ai_summary?: string | null;
+  ai_summary_verifier?: VerifierReport | null;
+  error?: string | null;
+}
+
+export interface ReportCreate {
+  type: ReportType;
+  title?: string;
+  params: ReportParams;
+}
+
+export interface ReportAccepted {
+  report_id: string;
+  status_url: string;
+  status: ReportStatus;
+}
+
+export type ScheduleFrequency = 'daily' | 'weekly' | 'monthly';
+export type ScheduleWindow = '24h' | '7d' | '30d';
+
+export interface ReportSchedule {
+  id: string;
+  tenant_id: string;
+  /** incident reports cannot be scheduled (422) */
+  type: ReportType;
+  title: string;
+  frequency: ScheduleFrequency;
+  window: ScheduleWindow;
+  timezone: string;
+  /** stored for delivery integrations; Phase 1 does not send email */
+  recipients: string[];
+  enabled: boolean;
+  next_run_at: string;
+  last_run_at?: string | null;
+  last_report_id?: string | null;
+  created_by: string;
+}
+
+export interface ReportScheduleCreate {
+  type: Exclude<ReportType, 'incident'>;
+  title: string;
+  frequency: ScheduleFrequency;
+  window: ScheduleWindow;
+  timezone: string;
+  recipients: string[];
+}

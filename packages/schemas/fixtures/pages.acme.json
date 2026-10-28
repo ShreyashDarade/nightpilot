@@ -1,48 +1,58 @@
 {
   "data": [
     {
-      "id": "page_01M611N6AHK670M5GK22RQYS4T",
-      "incident_id": "inc_01M611N6AGAB54S84VV9YSCEE5",
+      "id": "page_01M612VD0EG0R1GG0AC2GGKK0H",
+      "incident_id": "inc_01M612VD0DG9YDFGQJ7ZDVPEBV",
       "priority": "critical",
       "reason": "forced by rule sandbox_egress",
-      "created_at": "2026-10-28T10:42:23.694762Z",
+      "created_at": "2026-10-28T11:03:15.723932Z",
       "acked_by": null,
       "acked_at": null,
-      "sla_due_at": "2026-10-28T10:57:23.694762Z"
+      "sla_due_at": "2026-10-28T11:18:15.723932Z"
     },
     {
-      "id": "page_01M611N69G02NN7CPVRADB9JH4",
-      "incident_id": "inc_01M611N5TSEAWP7QEQX2PZY1PR",
+      "id": "page_01M612VCZFHWVYAQT2EKJFCF2S",
+      "incident_id": "inc_01M612VCD0F0FRGV6W7YH4X8R3",
       "priority": "critical",
       "reason": "incident score 85.87 >= critical threshold 85.0",
-      "created_at": "2026-10-28T10:42:23.645928Z",
+      "created_at": "2026-10-28T11:03:15.677938Z",
       "acked_by": null,
       "acked_at": null,
-      "sla_due_at": "2026-10-28T10:57:23.645928Z"
+      "sla_due_at": "2026-10-28T11:18:15.677938Z"
     },
     {
-      "id": "page_01M611N69M4EQNJA6QQQQE7QZP",
-      "incident_id": "inc_01M611N69KF6T1NTB7AFMWKWG4",
+      "id": "page_01M612VCZJHWCY5E625XFSCG7Z",
+      "incident_id": "inc_01M612VCZH2WNFEX5FZCDYEEF0",
       "priority": "critical",
       "reason": "forced by rule ransomware_technique",
-      "created_at": "2026-10-28T10:42:23.645928Z",
+      "created_at": "2026-10-28T11:03:15.677938Z",
       "acked_by": null,
       "acked_at": null,
-      "sla_due_at": "2026-10-28T10:57:23.645928Z"
+      "sla_due_at": "2026-10-28T11:18:15.677938Z"
     },
     {
-      "id": "page_01M611N69SCWXRHDW88B0WAK7C",
-      "incident_id": "inc_01M611N5TW4PPZMR9KBEVTCCQW",
+      "id": "page_01M612VCZQEJHWT4P4K20YRQ0F",
+      "incident_id": "inc_01M612VCD35WT086K4C32MVMM3",
       "priority": "critical",
       "reason": "incident score 91.88 >= critical threshold 85.0",
-      "created_at": "2026-10-28T10:42:23.645928Z",
+      "created_at": "2026-10-28T11:03:15.677938Z",
       "acked_by": null,
       "acked_at": null,
-      "sla_due_at": "2026-10-28T10:57:23.645928Z"
+      "sla_due_at": "2026-10-28T11:18:15.677938Z"
+    },
+    {
+      "id": "page_01M612TZTCA15ZAXHKHNCBPABQ",
+      "incident_id": "inc_01M612TZTAXWKW5VHJ5ES8B4TN",
+      "priority": "critical",
+      "reason": "forced by rule ransomware_technique",
+      "created_at": "2026-10-22T13:00:00Z",
+      "acked_by": "usr_l1_acme",
+      "acked_at": "2026-10-22T13:12:00Z",
+      "sla_due_at": "2026-10-22T13:15:00Z"
     }
   ],
   "meta": {
-    "request_id": "req_01M611NA0ERPDSE78CYFXGEFDE",
+    "request_id": "req_01M612VGQVJ51FH9T1WD73GS33",
     "next_cursor": null
   }
 }

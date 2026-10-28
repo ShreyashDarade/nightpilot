@@ -103,6 +103,43 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   return (await res.json()) as Envelope<T>;
 }
 
+/**
+ * Authenticated file fetch for export endpoints (a plain link can't send the Authorization header).
+ * Returns the body as a Blob plus the server-suggested filename.
+ */
+export async function fetchFile(path: string, query?: Query): Promise<{ blob: Blob; filename: string | null; contentType: string }> {
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path, query), { headers: authHeaders({ Accept: '*/*' }) });
+  } catch {
+    throw new ApiError({ code: 'NETWORK_ERROR', message: 'Could not reach the API. Check that the backend is running.', status: 0 });
+  }
+  if (!res.ok) {
+    const err = await toApiError(res);
+    if (err.status === 401) unauthorizedHandler?.();
+    throw err;
+  }
+  const cd = res.headers.get('Content-Disposition') ?? '';
+  const filename = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)?.[1] ?? null;
+  return { blob: await res.blob(), filename, contentType: res.headers.get('Content-Type') ?? 'application/octet-stream' };
+}
+
+/** Saves a Blob as a file download. */
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Route not deployed on this backend yet (vs. a missing record). Pages show "not available yet", never a crash. */
+export const isUnavailable = (e: unknown): boolean =>
+  e instanceof ApiError && (e.status === 405 || e.status === 501 || (e.status === 404 && (e.code === 'HTTP_404' || /route not found/i.test(e.message))));
+
 export const http = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
   post: <T>(path: string, body?: unknown, o?: { idempotencyKey?: string; reauthToken?: string }) =>

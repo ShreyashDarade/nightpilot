@@ -49,6 +49,7 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("tp.model_gateway").setLevel(logging.INFO)  # resolved provider is logged once per process (name only)
     for h in logging.getLogger().handlers:
         h.addFilter(RedactingFilter())  # secrets/tokens never reach logs
 

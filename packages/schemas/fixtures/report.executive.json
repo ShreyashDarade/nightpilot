@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M611NARFVAHKNRK1QNMKN0GB",
+    "id": "rpt_01M612VHDD7H15M9HMSZ23JNZN",
     "tenant_id": "tnt_acme",
     "type": "executive",
     "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,40 +13,48 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T10:42:28.239366Z",
+    "created_at": "2026-10-28T11:03:20.237356Z",
     "schedule_id": null,
-    "content_hash": "1374947220a5a83da56e62873cd32a8d11bfc1736ef5ee49a259512185bb9d58",
+    "content_hash": "35ac68971165e23eac3fa2e1b4c0135c95f61cc3029550697472312a2472ea30",
     "metrics": {
       "window_from": "2026-10-21T12:00:00Z",
       "window_to": "2026-10-28T12:00:00Z",
       "timezone": "Asia/Kolkata",
-      "alerts_ingested": 56,
+      "alerts_ingested": 81,
       "alerts_by_priority": {
-        "critical": 5,
+        "critical": 6,
         "high": 1,
-        "medium": 34,
-        "low": 16,
+        "medium": 49,
+        "low": 25,
         "informational": 0
       },
       "alerts_by_status": {
         "new": 51,
         "triaging": 0,
         "investigating": 1,
-        "escalated": 4,
-        "suppressed": 0,
-        "closed": 0
+        "escalated": 10,
+        "suppressed": 1,
+        "closed": 18
       },
       "dispositions": {
-        "verdict:true_positive": 2
+        "verdict:insufficient_evidence": 20,
+        "verdict:true_positive": 3,
+        "closed:true_positive_contained_by_isolation_no": 2,
+        "closed:true_positive_confirmed_compromise_host": 5,
+        "closed:false_positive_approved_vulnerability_sc": 1,
+        "closed:true_positive_malware_removed_user_retra": 4,
+        "closed:benign_true_positive_authorized_it_chang": 1,
+        "closed:benign_true_positive_approved_red-team_e": 1,
+        "closed:false_positive_known_cdn_domain_tuning_r": 1
       },
-      "time_to_triage_p50_s": 3.74,
-      "time_to_triage_p90_s": 4.03,
-      "time_to_close_p50_s": null,
-      "investigations_total": 2,
+      "time_to_triage_p50_s": 2760.0,
+      "time_to_triage_p90_s": 5964.0,
+      "time_to_close_p50_s": 196556.07,
+      "investigations_total": 23,
       "investigations_by_status": {
         "queued": 0,
         "running": 0,
-        "completed": 1,
+        "completed": 22,
         "degraded": 0,
         "needs_review": 1,
         "failed": 0,
@@ -58,17 +66,17 @@
       "actions_by_status": {
         "pending_approval": 1,
         "approved": 0,
-        "rejected": 0,
+        "rejected": 1,
         "executing": 0,
-        "executed": 0,
+        "executed": 5,
         "failed": 0,
-        "expired": 0,
+        "expired": 2,
         "rolled_back": 0
       },
-      "cases_opened": 1,
-      "cases_closed": 0,
-      "sla_breaches": 0,
-      "pages_sent": 4,
+      "cases_opened": 17,
+      "cases_closed": 15,
+      "sla_breaches": 4,
+      "pages_sent": 5,
       "top_techniques": [
         {
           "technique": "T1110",
@@ -77,34 +85,22 @@
             "credential-access"
           ],
           "description": "Guessing passwords or keys against an account.",
-          "alert_count": 8,
+          "alert_count": 11,
           "open_alert_count": 8,
           "last_seen": "2026-10-28T08:29:05.047000Z",
           "url": "https://attack.mitre.org/techniques/T1110/"
         },
         {
-          "technique": "T1014",
-          "name": "Rootkit",
+          "technique": "T1136.001",
+          "name": "Local Account",
           "tactics": [
-            "defense-evasion"
+            "persistence"
           ],
-          "description": "Hiding the presence of malware or activity from the operating system.",
-          "alert_count": 2,
-          "open_alert_count": 2,
-          "last_seen": "2026-10-27T19:03:01.812000Z",
-          "url": "https://attack.mitre.org/techniques/T1014/"
-        },
-        {
-          "technique": "T1036",
-          "name": "Masquerading",
-          "tactics": [
-            "defense-evasion"
-          ],
-          "description": "Making malicious content look legitimate by name, location or metadata.",
-          "alert_count": 2,
-          "open_alert_count": 2,
-          "last_seen": "2026-10-28T10:42:46.413000Z",
-          "url": "https://attack.mitre.org/techniques/T1036/"
+          "description": "A local account created to keep access to a host.",
+          "alert_count": 6,
+          "open_alert_count": 3,
+          "last_seen": "2026-10-28T09:18:41.386000Z",
+          "url": "https://attack.mitre.org/techniques/T1136/001/"
         },
         {
           "technique": "T1041",
@@ -113,8 +109,8 @@
             "exfiltration"
           ],
           "description": "Data sent out over the existing command-and-control channel.",
-          "alert_count": 2,
-          "open_alert_count": 2,
+          "alert_count": 5,
+          "open_alert_count": 3,
           "last_seen": "2026-10-28T03:48:35.404000Z",
           "url": "https://attack.mitre.org/techniques/T1041/"
         },
@@ -125,34 +121,10 @@
             "discovery"
           ],
           "description": "Scanning for services listening on remote hosts.",
-          "alert_count": 2,
-          "open_alert_count": 2,
+          "alert_count": 5,
+          "open_alert_count": 3,
           "last_seen": "2026-10-28T10:45:24.310000Z",
           "url": "https://attack.mitre.org/techniques/T1046/"
-        },
-        {
-          "technique": "T1053.005",
-          "name": "Scheduled Task",
-          "tactics": [
-            "execution"
-          ],
-          "description": "Windows scheduled tasks used to run code at a time or on a trigger.",
-          "alert_count": 2,
-          "open_alert_count": 2,
-          "last_seen": "2026-10-27T23:16:44.048000Z",
-          "url": "https://attack.mitre.org/techniques/T1053/005/"
-        },
-        {
-          "technique": "T1070",
-          "name": "Indicator Removal",
-          "tactics": [
-            "defense-evasion"
-          ],
-          "description": "Deleting or altering logs and other evidence of activity.",
-          "alert_count": 2,
-          "open_alert_count": 2,
-          "last_seen": "2026-10-28T07:58:00Z",
-          "url": "https://attack.mitre.org/techniques/T1070/"
         },
         {
           "technique": "T1071.004",
@@ -161,10 +133,46 @@
             "command-and-control"
           ],
           "description": "C2 traffic carried in DNS queries and responses.",
-          "alert_count": 2,
-          "open_alert_count": 2,
-          "last_seen": "2026-10-28T05:49:33.468000Z",
+          "alert_count": 5,
+          "open_alert_count": 3,
+          "last_seen": "2026-10-28T07:07:26Z",
           "url": "https://attack.mitre.org/techniques/T1071/004/"
+        },
+        {
+          "technique": "T1059.001",
+          "name": "PowerShell",
+          "tactics": [
+            "execution"
+          ],
+          "description": "PowerShell used to run commands, download payloads or load code in memory.",
+          "alert_count": 4,
+          "open_alert_count": 1,
+          "last_seen": "2026-10-28T10:28:00Z",
+          "url": "https://attack.mitre.org/techniques/T1059/001/"
+        },
+        {
+          "technique": "T1204",
+          "name": "User Execution",
+          "tactics": [
+            "execution"
+          ],
+          "description": "Relying on a user to run attacker-supplied content.",
+          "alert_count": 4,
+          "open_alert_count": 4,
+          "last_seen": "2026-10-28T04:04:17.665000Z",
+          "url": "https://attack.mitre.org/techniques/T1204/"
+        },
+        {
+          "technique": "T1565.001",
+          "name": "Stored Data Manipulation",
+          "tactics": [
+            "impact"
+          ],
+          "description": "Altering data at rest to affect integrity.",
+          "alert_count": 4,
+          "open_alert_count": 2,
+          "last_seen": "2026-10-27T17:23:09.979000Z",
+          "url": "https://attack.mitre.org/techniques/T1565/001/"
         }
       ],
       "series": [
@@ -176,45 +184,45 @@
         },
         {
           "day": "2026-10-22",
-          "alerts": 0,
+          "alerts": 4,
           "closed": 0,
-          "investigations": 0
+          "investigations": 4
         },
         {
           "day": "2026-10-23",
-          "alerts": 0,
-          "closed": 0,
-          "investigations": 0
+          "alerts": 3,
+          "closed": 3,
+          "investigations": 2
         },
         {
           "day": "2026-10-24",
-          "alerts": 0,
-          "closed": 0,
-          "investigations": 0
+          "alerts": 4,
+          "closed": 5,
+          "investigations": 4
         },
         {
           "day": "2026-10-25",
-          "alerts": 0,
-          "closed": 0,
-          "investigations": 0
+          "alerts": 4,
+          "closed": 3,
+          "investigations": 2
         },
         {
           "day": "2026-10-26",
-          "alerts": 0,
-          "closed": 0,
-          "investigations": 0
+          "alerts": 4,
+          "closed": 2,
+          "investigations": 4
         },
         {
           "day": "2026-10-27",
-          "alerts": 13,
-          "closed": 0,
-          "investigations": 0
+          "alerts": 16,
+          "closed": 2,
+          "investigations": 3
         },
         {
           "day": "2026-10-28",
-          "alerts": 43,
-          "closed": 0,
-          "investigations": 2
+          "alerts": 46,
+          "closed": 3,
+          "investigations": 4
         }
       ]
     },
@@ -224,12 +232,12 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "open_incidents": 9,
+          "open_incidents": 10,
           "critical_open_incidents": 4,
-          "critical_and_high_alerts_in_window": 6,
+          "critical_and_high_alerts_in_window": 7,
           "known_exploited_vulnerabilities_open": 2,
-          "pages_sent": 4,
-          "sla_breaches": 0
+          "pages_sent": 5,
+          "sla_breaches": 4
         },
         "provenance": "observed",
         "evidence_ids": []
@@ -239,21 +247,21 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "alerts_ingested": 56,
+          "alerts_ingested": 81,
           "by_priority": {
-            "critical": 5,
+            "critical": 6,
             "high": 1,
-            "medium": 34,
-            "low": 16,
+            "medium": 49,
+            "low": 25,
             "informational": 0
           },
           "by_status": {
             "new": 51,
             "triaging": 0,
             "investigating": 1,
-            "escalated": 4,
-            "suppressed": 0,
-            "closed": 0
+            "escalated": 10,
+            "suppressed": 1,
+            "closed": 18
           }
         },
         "provenance": "observed",
@@ -264,20 +272,20 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "time_to_triage_p50_s": 3.74,
-          "time_to_triage_p90_s": 4.03,
-          "time_to_close_p50_s": null,
-          "cases_opened": 1,
-          "cases_closed": 0,
-          "sla_breaches": 0,
+          "time_to_triage_p50_s": 2760.0,
+          "time_to_triage_p90_s": 5964.0,
+          "time_to_close_p50_s": 196556.07,
+          "cases_opened": 17,
+          "cases_closed": 15,
+          "sla_breaches": 4,
           "actions_by_status": {
             "pending_approval": 1,
             "approved": 0,
-            "rejected": 0,
+            "rejected": 1,
             "executing": 0,
-            "executed": 0,
+            "executed": 5,
             "failed": 0,
-            "expired": 0,
+            "expired": 2,
             "rolled_back": 0
           }
         },
@@ -289,11 +297,11 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "investigations_total": 2,
+          "investigations_total": 23,
           "by_status": {
             "queued": 0,
             "running": 0,
-            "completed": 1,
+            "completed": 22,
             "degraded": 0,
             "needs_review": 1,
             "failed": 0,
@@ -303,7 +311,15 @@
           "citation_validity_avg": 1.0,
           "ai_cost_usd": 0.0,
           "dispositions": {
-            "verdict:true_positive": 2
+            "verdict:insufficient_evidence": 20,
+            "verdict:true_positive": 3,
+            "closed:true_positive_contained_by_isolation_no": 2,
+            "closed:true_positive_confirmed_compromise_host": 5,
+            "closed:false_positive_approved_vulnerability_sc": 1,
+            "closed:true_positive_malware_removed_user_retra": 4,
+            "closed:benign_true_positive_authorized_it_chang": 1,
+            "closed:benign_true_positive_approved_red-team_e": 1,
+            "closed:false_positive_known_cdn_domain_tuning_r": 1
           }
         },
         "provenance": "observed",
@@ -324,49 +340,49 @@
             [
               "T1110",
               "Brute Force",
-              8,
+              11,
               8
             ],
             [
-              "T1014",
-              "Rootkit",
-              2,
-              2
-            ],
-            [
-              "T1036",
-              "Masquerading",
-              2,
-              2
+              "T1136.001",
+              "Local Account",
+              6,
+              3
             ],
             [
               "T1041",
               "Exfiltration Over C2 Channel",
-              2,
-              2
+              5,
+              3
             ],
             [
               "T1046",
               "Network Service Discovery",
-              2,
-              2
-            ],
-            [
-              "T1053.005",
-              "Scheduled Task",
-              2,
-              2
-            ],
-            [
-              "T1070",
-              "Indicator Removal",
-              2,
-              2
+              5,
+              3
             ],
             [
               "T1071.004",
               "DNS",
-              2,
+              5,
+              3
+            ],
+            [
+              "T1059.001",
+              "PowerShell",
+              4,
+              1
+            ],
+            [
+              "T1204",
+              "User Execution",
+              4,
+              4
+            ],
+            [
+              "T1565.001",
+              "Stored Data Manipulation",
+              4,
               2
             ]
           ]
@@ -394,45 +410,45 @@
             ],
             [
               "2026-10-22",
+              4,
               0,
-              0,
-              0
+              4
             ],
             [
               "2026-10-23",
-              0,
-              0,
-              0
+              3,
+              3,
+              2
             ],
             [
               "2026-10-24",
-              0,
-              0,
-              0
+              4,
+              5,
+              4
             ],
             [
               "2026-10-25",
-              0,
-              0,
-              0
+              4,
+              3,
+              2
             ],
             [
               "2026-10-26",
-              0,
-              0,
-              0
+              4,
+              2,
+              4
             ],
             [
               "2026-10-27",
-              13,
-              0,
-              0
+              16,
+              2,
+              3
             ],
             [
               "2026-10-28",
-              43,
-              0,
-              2
+              46,
+              3,
+              4
             ]
           ]
         },
@@ -442,7 +458,7 @@
       {
         "title": "Executive summary (AI-generated)",
         "kind": "narrative",
-        "body": "## Executive summary\n\n- Alerts ingested: 56 [metrics.alerts_ingested].\n- Alerts by priority: critical 5, high 1, medium 34, low 16, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 3.74 seconds (90th percentile 4.03 seconds) [metrics.time_to_triage_p50_s][metrics.time_to_triage_p90_s].\n- Investigations run: 2 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 1, closed: 0 [metrics.cases_opened][metrics.cases_closed].\n- No SLA breaches were recorded [metrics.sla_breaches].\n- Pages sent: 4 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 8 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1014 (Rootkit) with 2 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1036 (Masquerading) with 2 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
+        "body": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 1, medium 49, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 2760 seconds (90th percentile 5964 seconds) [metrics.time_to_triage_p50_s][metrics.time_to_triage_p90_s].\n- Median time to close: 196556.07 seconds [metrics.time_to_close_p50_s].\n- Investigations run: 23 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 17, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 4 [metrics.sla_breaches].\n- Pages sent: 5 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
         "data": {
           "verified": true
         },
@@ -450,7 +466,7 @@
         "evidence_ids": []
       }
     ],
-    "ai_summary": "## Executive summary\n\n- Alerts ingested: 56 [metrics.alerts_ingested].\n- Alerts by priority: critical 5, high 1, medium 34, low 16, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 3.74 seconds (90th percentile 4.03 seconds) [metrics.time_to_triage_p50_s][metrics.time_to_triage_p90_s].\n- Investigations run: 2 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 1, closed: 0 [metrics.cases_opened][metrics.cases_closed].\n- No SLA breaches were recorded [metrics.sla_breaches].\n- Pages sent: 4 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 8 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1014 (Rootkit) with 2 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1036 (Masquerading) with 2 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
+    "ai_summary": "## Executive summary\n\n- Alerts ingested: 81 [metrics.alerts_ingested].\n- Alerts by priority: critical 6, high 1, medium 49, low 25, informational 0 [metrics.alerts_by_priority.critical][metrics.alerts_by_priority.high][metrics.alerts_by_priority.medium][metrics.alerts_by_priority.low][metrics.alerts_by_priority.informational].\n- Median time to triage: 2760 seconds (90th percentile 5964 seconds) [metrics.time_to_triage_p50_s][metrics.time_to_triage_p90_s].\n- Median time to close: 196556.07 seconds [metrics.time_to_close_p50_s].\n- Investigations run: 23 [metrics.investigations_total].\n- AI usage cost: $0 [metrics.ai_cost_usd].\n- Cases opened: 17, closed: 15 [metrics.cases_opened][metrics.cases_closed].\n- SLA breaches: 4 [metrics.sla_breaches].\n- Pages sent: 5 [metrics.pages_sent].\n- Most frequent technique: T1110 (Brute Force) with 11 alerts [metrics.top_techniques.0.technique][metrics.top_techniques.0.name][metrics.top_techniques.0.alert_count].\n- Next most frequent: T1136.001 (Local Account) with 6 alerts [metrics.top_techniques.1.technique][metrics.top_techniques.1.name][metrics.top_techniques.1.alert_count].\n- Next most frequent: T1041 (Exfiltration Over C2 Channel) with 5 alerts [metrics.top_techniques.2.technique][metrics.top_techniques.2.name][metrics.top_techniques.2.alert_count].\n",
     "ai_summary_verifier": {
       "passed": true,
       "citation_validity": 1.0,
@@ -463,7 +479,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M611NAS3A5NEGSPTA1JMK3YY",
+    "request_id": "req_01M612VHE1Y31G1WXWFFR9N0WS",
     "next_cursor": null
   }
 }

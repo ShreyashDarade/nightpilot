@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M611NASME8JKR0EMD6JZCPYH",
+    "id": "rpt_01M612VHEKB5YAHXM5N02F8Q86",
     "tenant_id": "tnt_acme",
     "type": "incident",
     "title": "Incident report: 2026-10-21 to 2026-10-28 (UTC)",
@@ -8,14 +8,14 @@
       "window_from": "2026-10-21T12:00:00Z",
       "window_to": "2026-10-28T12:00:00Z",
       "timezone": "UTC",
-      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+      "case_id": "case_01M612VEXR3P0D1CN0AZRS0EHS",
       "include_ai_summary": true
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T10:42:28.276548Z",
+    "created_at": "2026-10-28T11:03:20.275242Z",
     "schedule_id": null,
-    "content_hash": "97dd4a1f12b08f5a8207cacd514206431b44795b822e4a38f8f5d446b492d5a7",
+    "content_hash": "5f22fad3a97405a5520ac837a84d4f0f74c9b1c204fe8c3b4b4b7534d08b6362",
     "metrics": null,
     "sections": [
       {
@@ -23,13 +23,13 @@
         "kind": "metrics",
         "body": "",
         "data": {
-          "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+          "case_id": "case_01M612VEXR3P0D1CN0AZRS0EHS",
           "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
           "severity": "critical",
           "status": "open",
           "owner_id": null,
-          "created_at": "2026-10-28T10:42:25.611214Z",
-          "sla_due_at": "2026-10-28T14:42:25.611214Z",
+          "created_at": "2026-10-28T11:03:17.688824Z",
+          "sla_due_at": "2026-10-28T15:03:17.688824Z",
           "closure_reason": null,
           "tags": [
             "phishing",
@@ -47,7 +47,7 @@
         "data": {
           "events": [
             {
-              "at": "2026-10-28T10:42:25.612618Z",
+              "at": "2026-10-28T11:03:17.689158Z",
               "type": "created",
               "actor": "usr_l2_acme",
               "body": null,
@@ -61,7 +61,7 @@
               }
             },
             {
-              "at": "2026-10-28T10:42:25.613471Z",
+              "at": "2026-10-28T11:03:17.689447Z",
               "type": "alert_linked",
               "actor": "usr_l2_acme",
               "body": null,
@@ -75,7 +75,7 @@
               }
             },
             {
-              "at": "2026-10-28T10:42:25.614602Z",
+              "at": "2026-10-28T11:03:17.689932Z",
               "type": "alert_linked",
               "actor": "usr_l2_acme",
               "body": null,
@@ -89,7 +89,7 @@
               }
             },
             {
-              "at": "2026-10-28T10:42:25.615025Z",
+              "at": "2026-10-28T11:03:17.690279Z",
               "type": "alert_linked",
               "actor": "usr_l2_acme",
               "body": null,
@@ -103,7 +103,7 @@
               }
             },
             {
-              "at": "2026-10-28T10:42:25.615376Z",
+              "at": "2026-10-28T11:03:17.690600Z",
               "type": "alert_linked",
               "actor": "usr_l2_acme",
               "body": null,
@@ -117,7 +117,7 @@
               }
             },
             {
-              "at": "2026-10-28T10:42:25.633632Z",
+              "at": "2026-10-28T11:03:17.699389Z",
               "type": "comment",
               "actor": "usr_l2_acme",
               "body": "Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.",
@@ -126,14 +126,14 @@
               "after": null
             },
             {
-              "at": "2026-10-28T10:42:25.650992Z",
+              "at": "2026-10-28T11:03:17.707747Z",
               "type": "action_requested",
               "actor": "usr_l2_acme",
               "body": null,
               "reason": null,
               "before": null,
               "after": {
-                "action_request_id": "act_01M611N87H9M10T5WAHBK7T6SM",
+                "action_request_id": "act_01M612VEYBJ31XGFACP44Q4X85",
                 "action_type": "isolate_host",
                 "target": "acme-ws-014",
                 "status": "pending_approval"
@@ -159,6 +159,14 @@
           ],
           "rows": [
             [
+              "al_acme_0048",
+              "Phishing: Email Link Clicked to Credential Harvesting Page",
+              "medium",
+              59.43,
+              "escalated",
+              1
+            ],
+            [
               "al_acme_0028",
               "Successful login from unusual geolocation",
               "medium",
@@ -171,14 +179,6 @@
               "Suspicious PowerShell: encoded command with download cradle",
               "medium",
               58.93,
-              "escalated",
-              1
-            ],
-            [
-              "al_acme_0048",
-              "Phishing: Email Link Clicked to Credential Harvesting Page",
-              "medium",
-              59.43,
               "escalated",
               1
             ],
@@ -211,7 +211,7 @@
           ],
           "rows": [
             [
-              "act_01M611N87H9M10T5WAHBK7T6SM",
+              "act_01M612VEYBJ31XGFACP44Q4X85",
               "isolate_host",
               "acme-ws-014",
               "pending_approval",
@@ -281,7 +281,7 @@
         "kind": "narrative",
         "body": "Reviewed 6 event(s), 1 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002.",
         "data": {
-          "run_id": "run_01M611N9G5M81HJF4AWF95T31V",
+          "run_id": "run_01M612VG9PHSPG25VJ5Y9CG28J",
           "verdict": "true_positive",
           "confidence": 0.9,
           "status": "completed",
@@ -298,12 +298,12 @@
         },
         "provenance": "generated",
         "evidence_ids": [
-          "ev_01M611N9JFJAVQPT66TMZNNS1Z",
-          "ev_01M611N9JNXB8WPJK3FWXTSD1N",
-          "ev_01M611N9K7WCJR3R7CJJS61TQT",
-          "ev_01M611N9KCHM5FFFKQ7KH89X12",
-          "ev_01M611N9KDCMYMDHMYRMWK1Q2G",
-          "ev_01M611N9KE0EF4GGRRAT2CJ8GC",
+          "ev_01M612VGAD1HA7KWZC44TWJ6Q3",
+          "ev_01M612VGAHBVC7ZQA8BX4B5KZ9",
+          "ev_01M612VGAZH2SJWM3D9AT4K7VN",
+          "ev_01M612VGB38G1G22NBQS383ZSZ",
+          "ev_01M612VGB4C7KX7Y2ZX8XAKDQW",
+          "ev_01M612VGB5A571MWDHAK2FDA6D",
           "ev_acme_0047",
           "ev_acme_0048",
           "ev_acme_0049",
@@ -341,7 +341,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M611NAT4VA1CKZE1C1A9H8EC",
+    "request_id": "req_01M612VHF05728SG8TGYCQBPJV",
     "next_cursor": null
   }
 }

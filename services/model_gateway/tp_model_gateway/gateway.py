@@ -4,6 +4,7 @@ circuit breaker, degraded flag, and token/cost metering (spec 6.5, 8.3, 17.2).
 
 from __future__ import annotations
 
+import logging
 import os
 import random
 import time
@@ -14,7 +15,7 @@ from typing import Any
 from triagepilot_schemas import ModelUsage
 
 from .deterministic import DeterministicProvider
-from .egress import EgressPolicy, policy_from_env
+from .egress import EgressPolicy, policy_from_env, provider_choice
 from .providers import AnthropicProvider, OllamaProvider
 from .safety import RedactionReport, redact
 from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError
@@ -65,8 +66,18 @@ class ModelGateway:
         self._sleep = sleep
         self._clock = clock
         self.egress: EgressPolicy = EgressPolicy()
+        self.resolution: dict[str, str] = {"requested": "(constructed directly)", "resolved": self.primary, "reason": "explicit providers"}
         self._fails: dict[str, int] = {}
         self._open_until: dict[str, float] = {}
+
+    def describe(self) -> dict[str, Any]:
+        """What this gateway will actually do, for logs and /v1/system/health. Never includes key material."""
+        p = self.providers.get(self.primary)
+        return {
+            "provider": self.primary, "model": getattr(p, "model", None), "hosted": bool(getattr(p, "is_hosted", False)),
+            "requested": self.resolution.get("requested"), "reason": self.resolution.get("reason"),
+            "egress_hosts": self.egress.sorted_hosts(), "ai_available": self.is_ai_available(POLICY_HOSTED_DEFAULT),
+        }
 
     # ---- routing
 
@@ -180,27 +191,59 @@ class ModelGateway:
             self._open_until[name] = self._clock() + self.breaker_cooldown_s
 
 
-def build_gateway_from_env(env: dict[str, str] | None = None, **kwargs: Any) -> ModelGateway:
-    """TRIAGEPILOT_MODEL_PROVIDER = auto (default) | deterministic | anthropic | ollama.
+_log = logging.getLogger("tp.model_gateway")
+_logged: set[tuple[str, str]] = set()
 
-    auto: Anthropic if ANTHROPIC_API_KEY is set, else Ollama if TRIAGEPILOT_OLLAMA_URL is set, else deterministic.
+
+def build_gateway_from_env(env: dict[str, str] | None = None, **kwargs: Any) -> ModelGateway:
+    """Build the gateway from the environment. Hosted inference is an EXPLICIT choice.
+
+    TRIAGEPILOT_MODEL_PROVIDER:
+      unset / "deterministic"  rules and templates only: no model, no network (the default, even if an API key is present)
+      "anthropic"              Claude (needs ANTHROPIC_API_KEY; without it the gateway stays deterministic)
+      "ollama"                 a local / customer-hosted OpenAI-compatible endpoint
+      "auto"                   Anthropic if a key is set, else Ollama if a URL is set, else deterministic (opt-in only)
+    The resolved provider is logged once per process (name only, never key material) and available from `describe()`.
     """
     e = env if env is not None else dict(os.environ)
-    choice = (e.get("TRIAGEPILOT_MODEL_PROVIDER") or "auto").lower()
+    requested = provider_choice(e)
     egress = policy_from_env(e)
     providers: dict[str, Provider] = {"deterministic": DeterministicProvider()}
-    if e.get("ANTHROPIC_API_KEY"):
+    reason = "explicit" if e.get("TRIAGEPILOT_MODEL_PROVIDER") else "default: TRIAGEPILOT_MODEL_PROVIDER is not set"
+    choice = requested
+    if requested in ("anthropic", "auto") and e.get("ANTHROPIC_API_KEY"):
         providers["anthropic"] = AnthropicProvider(
             api_key=e["ANTHROPIC_API_KEY"], egress=egress, base_url=e.get("ANTHROPIC_BASE_URL") or None
         )
-    if e.get("TRIAGEPILOT_OLLAMA_URL"):
+    if requested in ("ollama", "auto", "anthropic") and e.get("TRIAGEPILOT_OLLAMA_URL"):
         providers["ollama"] = OllamaProvider(base_url=e["TRIAGEPILOT_OLLAMA_URL"], egress=egress)
-    if choice == "auto":
+    if requested == "auto":
         choice = "anthropic" if "anthropic" in providers else "ollama" if "ollama" in providers else "deterministic"
-    if choice == "anthropic" and "anthropic" not in providers:
-        choice = "deterministic"  # no key: stay on the no-LLM path
-    if choice == "ollama" and "ollama" not in providers:
+        reason = f"auto resolved to {choice}"
+    elif requested == "anthropic" and "anthropic" not in providers:
+        choice, reason = "deterministic", "anthropic requested but ANTHROPIC_API_KEY is not set"
+    elif requested == "ollama" and "ollama" not in providers:
         providers["ollama"] = OllamaProvider(egress=egress)  # default localhost URL; must be allow-listed to be used
+    elif requested not in ("deterministic", "anthropic", "ollama"):
+        choice, reason = "deterministic", f"unknown TRIAGEPILOT_MODEL_PROVIDER value {requested!r}"
     gw = ModelGateway(providers, primary=choice, **kwargs)
     gw.egress = egress
+    gw.resolution = {"requested": requested if e.get("TRIAGEPILOT_MODEL_PROVIDER") else "(unset)", "resolved": choice, "reason": reason}
+    _announce(gw, key_present=bool(e.get("ANTHROPIC_API_KEY")))
     return gw
+
+
+def _announce(gw: ModelGateway, *, key_present: bool) -> None:
+    """Log the resolved provider once per process. Names only: no key, token, URL credentials or prompt content."""
+    d = gw.describe()
+    marker = (d["provider"], d["requested"])
+    if marker in _logged:
+        return
+    _logged.add(marker)
+    note = ""
+    if key_present and d["provider"] == "deterministic" and d["requested"] in ("(unset)", "deterministic"):
+        note = " (an API key is present but hosted inference was not selected; set TRIAGEPILOT_MODEL_PROVIDER to use it)"
+    _log.info(
+        "model provider resolved: provider=%s model=%s hosted=%s requested=%s egress_hosts=%s%s",
+        d["provider"], d["model"], d["hosted"], d["requested"], d["egress_hosts"], note,
+    )

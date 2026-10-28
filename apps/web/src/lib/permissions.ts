@@ -12,14 +12,25 @@ export type Capability =
   | 'ackPage'
   | 'manageDecoys'
   | 'manageIdentities'
-  | 'killSwitch';
+  | 'killSwitch'
+  // Phase 2 (api.md "Phase 2"): hunts, reports, schedules
+  | 'runHunt'
+  | 'writeHunt'
+  | 'generateReport'
+  | 'exportReport'
+  | 'manageSchedules';
+
+const P2_L1: Capability[] = ['runHunt', 'exportReport'];
+const P2_L2: Capability[] = [...P2_L1, 'writeHunt', 'generateReport'];
+const P2_MGR: Capability[] = [...P2_L2, 'manageSchedules'];
 
 const matrix: Record<Role, Capability[]> = {
-  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage'],
-  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage'],
-  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys'],
-  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch'],
-  auditor: ['readAudit'],
+  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage', ...P2_L1],
+  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2],
+  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR],
+  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR],
+  // Auditor: read-only everywhere; may read and export reports.
+  auditor: ['readAudit', 'exportReport'],
 };
 
 export const can = (role: Role | undefined, cap: Capability): boolean => !!role && matrix[role].includes(cap);
@@ -44,4 +55,24 @@ export const denyReason: Record<Capability, string> = {
   manageDecoys: 'Creating or retiring decoys needs the SOC manager or admin role.',
   manageIdentities: 'Registering agent identities needs the admin role.',
   killSwitch: 'The kill switch is limited to administrators.',
+  runHunt: 'Running hunts needs the L1 analyst role or higher.',
+  writeHunt: 'Saving or versioning hunts needs the L2 responder role or higher.',
+  generateReport: 'Generating reports needs the L2 responder role or higher.',
+  exportReport: 'Exporting reports needs the L1 analyst role or higher, or the auditor role.',
+  manageSchedules: 'Report schedules are managed by SOC managers and admins.',
 };
+
+/** Report schedules (api.md "Reports"): managers and admins create, enable/disable and run them; others don't see the controls. */
+export function scheduleAccess(role: Role | undefined): { manage: boolean; reason: string | null } {
+  const manage = can(role, 'manageSchedules');
+  return { manage, reason: manage ? null : denyReason.manageSchedules };
+}
+
+export const SOD_REASON = 'Separation of duties: you proposed this action, so a different approver must decide.';
+
+/** Hold-to-approve state for one action request: the proposer can never approve their own request (api.md "Roles"). */
+export function approvalBlock(proposedBy: string, userId: string | undefined, role: Role | undefined): { blocked: boolean; selfProposed: boolean; reason: string | null } {
+  const selfProposed = !!userId && proposedBy === userId;
+  const reason = selfProposed ? SOD_REASON : !can(role, 'approve') ? denyReason.approve : null;
+  return { blocked: reason !== null, selfProposed, reason };
+}

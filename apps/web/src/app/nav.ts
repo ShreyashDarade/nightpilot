@@ -24,8 +24,6 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** shown as a "coming soon" stub */
-  soon?: boolean;
   /** only for administrators (platform operators see the full page) */
   adminOnly?: boolean;
   badge?: 'approvals' | 'pages' | 'review';
@@ -53,6 +51,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Hunt & analyze',
+    items: [
+      { to: '/hunting', label: 'Threat hunting', icon: Compass, shortcut: 'g h', keywords: 'hunt search query saved hunts history evidence export' },
+      { to: '/intel', label: 'Intelligence', icon: Library, shortcut: 'g l', keywords: 'ioc indicator lookup threat intel att&ck mitre technique asset vulnerability cve' },
+      { to: '/reports', label: 'Reports', icon: FileBarChart, shortcut: 'g m', keywords: 'soc metrics kpi executive incident report schedule export' },
+    ],
+  },
+  {
     label: 'Respond & detect',
     items: [
       { to: '/automation', label: 'Automation · Approvals', icon: Workflow, badge: 'approvals', shortcut: 'g p', keywords: 'approval queue actions playbooks' },
@@ -66,14 +72,6 @@ export const NAV: NavGroup[] = [
       { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
       { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },
-    ],
-  },
-  {
-    label: 'Coming soon',
-    items: [
-      { to: '/hunting', label: 'Threat hunting', icon: Compass, soon: true },
-      { to: '/intelligence', label: 'Intelligence', icon: Library, soon: true },
-      { to: '/reports', label: 'Reports', icon: FileBarChart, soon: true },
     ],
   },
 ];

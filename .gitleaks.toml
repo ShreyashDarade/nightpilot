@@ -1,0 +1,15 @@
+# Gitleaks config: default rules plus a narrow allowlist of deliberate, obviously fake test values.
+# Never allowlist whole files or directories; a real key in a test file must still fail the scan.
+title = "TriagePilot gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake credentials used to test redaction and provider error handling"
+regexes = [
+  '''AKIAABCDEFGHIJKLMNOP''',
+  '''sk-test-KEY-123456789abcdef''',
+  '''sk-ant-api03-THIS-MUST-NEVER-APPEAR-IN-LOGS-0123456789''',
+  '''abcd1234efgh''',
+]

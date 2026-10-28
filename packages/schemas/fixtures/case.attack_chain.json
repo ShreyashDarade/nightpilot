@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+    "id": "case_01M614477QM4TS709B1JFWAB8V",
     "tenant_id": "tnt_acme",
     "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
     "severity": "critical",
@@ -12,9 +12,9 @@
       "al_acme_0029",
       "al_acme_0028"
     ],
-    "sla_due_at": "2026-10-28T15:17:10.654919Z",
-    "created_at": "2026-10-28T11:17:10.654919Z",
-    "updated_at": "2026-10-28T11:17:10.670642Z",
+    "sla_due_at": "2026-10-28T15:25:33.303776Z",
+    "created_at": "2026-10-28T11:25:33.303776Z",
+    "updated_at": "2026-10-28T11:25:33.318094Z",
     "tags": [
       "phishing",
       "lateral-movement",
@@ -22,11 +22,11 @@
     ],
     "timeline": [
       {
-        "id": "cev_01M613MWBZGTG4F6QPG9H4HJBY",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614477R0J46HAK5JGJS8X3P",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "created",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.655396Z",
+        "timestamp": "2026-10-28T11:25:33.304253Z",
         "before": null,
         "after": {
           "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
@@ -38,11 +38,11 @@
         "reason": null
       },
       {
-        "id": "cev_01M613MWBZGSAAPKNF7T79NCXV",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614477R77TXXMJH32FSS3Z7",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "alert_linked",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.655783Z",
+        "timestamp": "2026-10-28T11:25:33.304636Z",
         "before": {
           "alert_status": "new"
         },
@@ -54,11 +54,11 @@
         "reason": null
       },
       {
-        "id": "cev_01M613MWC0YD6PK1QVDMD13B5Z",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614477SCZKGH1HCMZMYZRXT",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "alert_linked",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.656340Z",
+        "timestamp": "2026-10-28T11:25:33.305218Z",
         "before": {
           "alert_status": "new"
         },
@@ -70,11 +70,11 @@
         "reason": null
       },
       {
-        "id": "cev_01M613MWC0133JBM8E03QETCN7",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614477SSMDEHW8HR3EJ17HT",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "alert_linked",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.656787Z",
+        "timestamp": "2026-10-28T11:25:33.305697Z",
         "before": {
           "alert_status": "new"
         },
@@ -86,11 +86,11 @@
         "reason": null
       },
       {
-        "id": "cev_01M613MWC1MTEPMGAX79T68D6W",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614477TN5K8CF8H5CXCP939",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "alert_linked",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.657279Z",
+        "timestamp": "2026-10-28T11:25:33.306180Z",
         "before": {
           "alert_status": "new"
         },
@@ -102,25 +102,25 @@
         "reason": null
       },
       {
-        "id": "cev_01M613MWCEHCKAFN8GBXEH0EKJ",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M61447865C7V66QBKJ63670N",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "comment",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.670642Z",
+        "timestamp": "2026-10-28T11:25:33.318094Z",
         "before": null,
         "after": null,
         "body": "Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.",
         "reason": null
       },
       {
-        "id": "cev_01M613MWCV074H1S02832M5ST5",
-        "case_id": "case_01M613MWBYAX5P0CC2TBVFGMP9",
+        "id": "cev_01M614478HRCAV0DKQAA80YTF0",
+        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
         "event_type": "action_requested",
         "actor": "usr_l2_acme",
-        "timestamp": "2026-10-28T11:17:10.683195Z",
+        "timestamp": "2026-10-28T11:25:33.329168Z",
         "before": null,
         "after": {
-          "action_request_id": "act_01M613MWCTTA6T1J0PBYP3X9VD",
+          "action_request_id": "act_01M614478GC5T7QVA9TF67A3R1",
           "action_type": "isolate_host",
           "target": "acme-ws-014",
           "status": "pending_approval"
@@ -136,12 +136,12 @@
       "ev_acme_0071"
     ],
     "action_request_ids": [
-      "act_01M613MWCTTA6T1J0PBYP3X9VD"
+      "act_01M614478GC5T7QVA9TF67A3R1"
     ],
     "closure_reason": null
   },
   "meta": {
-    "request_id": "req_01M613MZF2GRZKS5VRNBJ4J2BF",
+    "request_id": "req_01M61448YSCX3WXJB24AFQSWNA",
     "next_cursor": null
   }
 }

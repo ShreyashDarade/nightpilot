@@ -110,7 +110,7 @@
         "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.006576749999999999,
+    "mean_time_to_triage_s": 0.00194675,
     "investigations_running": 0,
     "investigations_completed_24h": 4,
     "pending_approvals": 1,
@@ -142,7 +142,7 @@
       "status": "ok",
       "provider": "deterministic",
       "degraded": false,
-      "p95_latency_ms": 8,
+      "p95_latency_ms": 2,
       "spend_24h_usd": 0.0
     },
     "top_techniques": [
@@ -181,7 +181,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M613MZNHEH7GVDNGF2R2XSX2",
+    "request_id": "req_01M614491X6KDPCDVPXN83K7AD",
     "next_cursor": null
   }
 }

@@ -1,0 +1,123 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+/**
+ * M3: the core flow against the REAL API (no mocks). Skipped unless E2E_REAL_API=1.
+ *
+ *   # API on :8000 (seeded); a web build with VITE_USE_MOCKS=false on some port:
+ *   VITE_USE_MOCKS=false VITE_API_URL=http://localhost:8000 npx vite --port 5181
+ *   E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5181 npx playwright test e2e/real-api.spec.ts
+ *
+ * The alert is picked at runtime (an un-cased host alert with no run yet), so the spec works on any seed
+ * and can be re-run until the seed runs out of fresh host alerts.
+ */
+const REAL = process.env.E2E_REAL_API === '1';
+const API = (process.env.E2E_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
+test.skip(!REAL, 'set E2E_REAL_API=1 (and E2E_BASE_URL to a VITE_USE_MOCKS=false build) to run against the real API');
+test.setTimeout(240_000);
+
+interface AlertRow { id: string; status: string; case_id: string | null; latest_run_status: string | null; primary_entity: { kind: string; value: string } | null }
+
+async function pickAlert(request: APIRequestContext): Promise<AlertRow> {
+  const login = await request.post(`${API}/v1/auth/login`, { data: { email: 'l2@acme.test', password: 'demo1234' } });
+  expect(login.ok()).toBeTruthy();
+  const token = (await login.json()).data.token as string;
+  const res = await request.get(`${API}/v1/alerts?limit=200`, { headers: { Authorization: `Bearer ${token}` } });
+  const rows = (await res.json()).data as AlertRow[];
+  const hit = rows.find((a) => a.status === 'new' && !a.case_id && !a.latest_run_status && a.primary_entity?.kind === 'host');
+  if (!hit) throw new Error('No fresh host alert left in this seed (status new, no case, no run). Reseed the API.');
+  return hit;
+}
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.locator('input[type="password"]').fill('demo1234');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+}
+
+async function hold(page: Page, button: ReturnType<Page['getByRole']>, ms: number) {
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (!box) throw new Error('hold button not visible');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+}
+
+test('L2 investigates, escalates and proposes isolation; a manager approves and executes; the audit log shows it', async ({ page, request }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  const alert = await pickAlert(request);
+  const host = alert.primary_entity!.value;
+
+  // L2: alert detail -> start investigation -> cited, verified findings
+  await signIn(page, 'l2@acme.test');
+  await page.goto(`/alerts/${alert.id}`);
+  await page.getByRole('button', { name: /Start AI investigation/ }).click();
+  await expect(page.getByText(/Verified/).first()).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText('AI · generated').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Evidence \d+/ }).first()).toBeVisible();
+
+  // escalate to a case
+  await page.getByRole('button', { name: 'Escalate to case' }).click();
+  await page.getByRole('dialog', { name: 'Escalate to case' }).getByRole('button', { name: 'Create case' }).click();
+  await expect(page.getByRole('button', { name: 'Escalated' })).toBeVisible();
+
+  // propose isolation from the AI proposal (a request only; nothing executes)
+  const proposal = page.getByRole('region', { name: 'AI-proposed actions' }).locator('div.glass-ai').filter({ hasText: 'Isolate host' }).filter({ hasText: host });
+  await proposal.getByRole('button', { name: 'Request approval' }).click();
+  await expect(proposal.getByText('Requested')).toBeVisible();
+
+  // self-approval is blocked (separation of duties)
+  await page.goto('/automation');
+  const card = page.locator('article').filter({ hasText: 'Isolate host' }).filter({ hasText: host }).first();
+  await expect(card.getByText('You can’t approve your own request.')).toBeVisible();
+  await expect(card.getByRole('button', { name: /Hold to approve/ })).toBeDisabled();
+  const actionId = (await card.locator('p').first().innerText()).split('·')[0]!.trim();
+
+  // manager: hold to approve (re-auth if policy asks), then execute
+  await page.evaluate(() => localStorage.clear());
+  await signIn(page, 'manager@acme.test');
+  await page.goto('/automation');
+  const mcard = page.locator('article').filter({ hasText: actionId }).first();
+  await mcard.getByLabel(/Decision rationale/).fill('E2E: verified findings, host isolation is proportionate.');
+  await hold(page, mcard.getByRole('button', { name: /Hold to approve/ }), 1700);
+  const reauth = page.getByRole('dialog', { name: 'Confirm your password' });
+  if (await reauth.isVisible().catch(() => false)) {
+    await reauth.getByRole('textbox', { name: 'Password' }).fill('demo1234');
+    await reauth.getByRole('button', { name: 'Confirm' }).click();
+  }
+  await expect(page.getByText('Approved — ready to execute')).toBeVisible({ timeout: 20_000 });
+  await hold(page, mcard.getByRole('button', { name: /Hold to execute/ }), 1700);
+  await expect(page.getByText('Action executed')).toBeVisible({ timeout: 20_000 });
+
+  // audit entry for the execution
+  await page.goto('/admin/audit');
+  await page.getByRole('textbox', { name: 'Resource' }).fill(actionId);
+  await expect(page.getByRole('table', { name: 'Audit events' }).getByRole('row').filter({ hasText: /execute/i }).first()).toBeVisible({ timeout: 20_000 });
+
+  // the real API used to trigger React duplicate-key errors in the workbench/findings; none may appear
+  expect(consoleErrors.filter((e) => /same key|unique "key"/i.test(e))).toEqual([]);
+});
+
+test('Phase 2 pages load against the real API without errors', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  await signIn(page, 'l2@acme.test');
+  await page.goto('/hunting');
+  await page.getByRole('radio', { name: '7d' }).click();
+  await page.getByRole('button', { name: 'Run hunt' }).click();
+  await expect(page.locator('#results').getByText('Live run')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/intel?tab=lookup&ioc=198.51.100.23');
+  await expect(page.locator('#lookup-result').getByText('Known malicious')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/intel?tab=techniques');
+  await expect(page.getByRole('list', { name: 'ATT&CK matrix by tactic' })).toBeVisible();
+  await page.goto('/reports');
+  await expect(page.getByText('Time to triage p50 / p90')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/reports?tab=reports');
+  await page.getByRole('table', { name: 'Reports' }).getByRole('link').first().click();
+  await expect(page.getByText('Content hash (sha256)')).toBeVisible();
+  expect(consoleErrors.filter((e) => /same key|unique "key"|Uncaught/i.test(e))).toEqual([]);
+});

@@ -340,10 +340,10 @@ function ActionPanel({ alert, onEscalate }: { alert: AlertDetail; onEscalate: ()
       {proposals.length > 0 && (
         <section aria-label="AI-proposed actions" className="mb-4 space-y-2.5">
           <h3 className="label-caps flex items-center gap-1.5 text-violet-text">AI proposals</h3>
-          {proposals.map((p) => {
+          {proposals.map((p, i) => {
             const exists = caseActions.some((a) => a.action_type === p.action_type && a.target === p.target);
             return (
-              <div key={p.action_type + p.target} className="glass-ai p-3">
+              <div key={`${i}-${p.action_type}-${p.target}`} className="glass-ai p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-fg">{actionTypeLabel[p.action_type]}</span>
                   <span className="font-mono text-xs text-cyan-text">{p.target}</span>

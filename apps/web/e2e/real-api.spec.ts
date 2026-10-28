@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import path from 'node:path';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request as pwRequest, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
  * M3: the core flow against the REAL API (no mocks). Skipped unless E2E_REAL_API=1.
@@ -163,6 +163,50 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
 
   // the real API used to trigger React duplicate-key errors in the workbench/findings; none may appear
   expect(consoleErrors.filter((e) => /same key|unique "key"/i.test(e))).toEqual([]);
+});
+
+test('AI models against the real API: fake key, test, pick model, enable hosted, save (then restored)', async ({ page }) => {
+  // Snapshot the tenant's AI settings so the test leaves the shared dev DB as it found it. Uses its own request
+  // context: the `request` fixture is disposed when a test times out, which would skip the cleanup.
+  const request = await pwRequest.newContext();
+  const login = await request.post(`${API}/v1/auth/login`, { data: { email: 'admin@northstar.test', password: 'demo1234' } });
+  const H = { Authorization: `Bearer ${(await login.json()).data.token as string}` };
+  const before = (await (await request.get(`${API}/v1/ai/settings`, { headers: H })).json()).data as Record<string, unknown> & { version: number };
+  const restore = async () => {
+    const cur = (await (await request.get(`${API}/v1/ai/settings`, { headers: H })).json()).data as { version: number };
+    const { tenant_id: _t, version: _v, updated_by: _u, updated_at: _a, ...body } = before;
+    void _t; void _v; void _u; void _a;
+    await request.put(`${API}/v1/ai/settings`, { headers: { ...H, 'If-Match': String(cur.version) }, data: body });
+    const re = await request.post(`${API}/v1/auth/reauth`, { headers: H, data: { password: 'demo1234' } });
+    const token = (await re.json()).data?.reauth_token as string | undefined;
+    if (token) await request.post(`${API}/v1/ai/providers/anthropic/key/remove`, { headers: { ...H, 'X-Reauth-Token': token, 'Idempotency-Key': crypto.randomUUID() }, data: { reason: 'e2e cleanup: remove fake key' } });
+  };
+  try {
+    await signIn(page, 'admin@northstar.test');
+    await page.goto('/admin/ai');
+    const card = page.getByRole('listitem', { name: /Claude.* provider/ });
+    await card.getByRole('button', { name: /(Set|Replace) .* key/ }).click();
+    const dlg = page.getByRole('dialog', { name: /API key/ });
+    await dlg.getByLabel('API key').fill('sk-ant-e2e-fake-key-000000000000');
+    await dlg.getByRole('button', { name: 'Save key' }).click();
+    const reauth = page.getByRole('dialog', { name: 'Confirm your password' });
+    await reauth.getByRole('textbox', { name: 'Password' }).fill('demo1234');
+    await reauth.getByRole('button', { name: 'Confirm' }).click();
+    await expect(card.getByText('•••• 0000')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI models' })).toBeVisible(); // still signed in after the re-auth round trip
+    // No real call can succeed with a fake key: expect auth_failed or unreachable.
+    await card.getByRole('button', { name: /Test connection to .*Claude/ }).click();
+    await expect(card.getByText(/^(Auth failed|Unreachable|Rate limited)$/)).toBeVisible({ timeout: 20_000 });
+    const inv = page.getByRole('group', { name: 'Investigation model' });
+    await inv.getByLabel('Provider', { exact: true }).selectOption('anthropic');
+    await expect(inv.getByLabel('Model', { exact: true })).not.toHaveValue('');
+    await page.getByRole('switch', { name: 'Allow hosted models' }).click();
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(page.getByText('AI settings saved')).toBeVisible();
+  } finally {
+    await restore();
+    await request.dispose();
+  }
 });
 
 test('every screen renders against the real API with no console errors or error states', async ({ page }) => {

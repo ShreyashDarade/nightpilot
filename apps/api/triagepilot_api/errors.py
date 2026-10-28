@@ -15,6 +15,8 @@ log = logging.getLogger("triagepilot.api")
 STATUS_BY_CODE = {
     "AUTHENTICATION_REQUIRED": 401,
     "PERMISSION_DENIED": 403,
+    "REAUTH_REQUIRED": 403,  # fresh password re-entry needed; never a reason to sign the user out
+    "PRECONDITION_REQUIRED": 428,
     "NOT_FOUND": 404,
     "TENANT_SCOPE_INVALID": 403,
     "VALIDATION_ERROR": 422,

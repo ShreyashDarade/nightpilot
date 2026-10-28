@@ -23,6 +23,7 @@ from triagepilot_schemas import (
 
 from .. import ai_plane, ai_service, hunting
 from ..context import RequestContext, UnitOfWorkRoute, current
+from ..db.base import tenant_session
 from ..db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
@@ -146,10 +147,19 @@ def suggestions(ctx: RequestContext = Depends(current)):
             techniques[t] = techniques.get(t, 0) + 1
     recent = [alert_summary(a) for a in rows[:20]]
     ordered = [t for t, _ in sorted(techniques.items(), key=lambda kv: (-kv[1], kv[0]))][:10]
+    usage: list[Any] = []
     try:
-        out = ai_plane.get_hunt_suggester()(ordered, recent, gateway=gw, policy=gw.run_policy if gw is not None else "deterministic")
+        out, usage = ai_plane.get_hunt_suggester_detailed()(
+            ordered, recent, gateway=gw, policy=gw.run_policy if gw is not None else "deterministic")
     except Exception:  # noqa: BLE001 - suggestions are best effort; fall back to deterministic templates
         out = ai_plane.fallback_suggest(ordered, recent)
+    if usage:  # metered like every other model call; a separate short write (this GET's session is read-only)
+        try:
+            with tenant_session(ctx.tenant_id) as wdb:
+                ai_service.record_usage(wdb, ctx.tenant_id, "hunt_ranking", list(usage), ref=ctx.request_id,
+                                        settings_version=gw.selection.settings_version if gw is not None and gw.selection else None)
+        except Exception:  # noqa: BLE001 - metering must not break the response
+            pass
     safe = []
     for s in out[:12]:  # proposals only: clamp to the same bounds as any hunt and never execute
         try:

@@ -141,6 +141,12 @@ make dev               # generates local secrets into .env, starts Postgres (Doc
 
 On Windows without `make`: `uv run python scripts/dev.py`.
 
+**SQLite is for development only.** Without Docker the API falls back to SQLite, which has a single writer: reads are fast, but a
+write (for example starting an investigation) can queue behind another run's writes. Measured on the seeded data, the
+investigation kickoff is p95 about 125-175 ms on SQLite and about 220 ms on Postgres (SLO < 300 ms), and every read is p95
+under 30 ms on both. Use Postgres (`make dev` with Docker) for anything that resembles production, and
+`uv run python scripts/bench.py` to measure (`scripts/dev.py --reseed --no-history` resets demo data in about 10 s between runs).
+
 **Demo users** (password `demo1234`, dev only):
 
 | User | Role |

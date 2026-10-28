@@ -1,7 +1,7 @@
 {
   "data": {
-    "window_from": "2026-09-28T14:17:45.438455Z",
-    "window_to": "2026-10-28T14:17:45.438455Z",
+    "window_from": "2026-09-28T15:04:25.416166Z",
+    "window_to": "2026-10-28T15:04:25.416166Z",
     "by_provider": {
       "deterministic": {
         "calls": 102.0,
@@ -16,10 +16,11 @@
       }
     },
     "month_to_date_cost_usd": 0.0,
-    "monthly_budget_usd": null
+    "monthly_budget_usd": null,
+    "unmetered_calls": 0
   },
   "meta": {
-    "request_id": "req_01M61DZH6TE2WF5W6MYNNS8X7H",
+    "request_id": "req_01M61GMZJ3CEB55XN3Z9CKX5KH",
     "next_cursor": null
   }
 }

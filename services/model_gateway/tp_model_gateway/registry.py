@@ -163,8 +163,10 @@ HOSTED_PROVIDERS = tuple(s.id for s in PROVIDERS.values() if s.hosted)
 SUPPORTED_HOSTS: tuple[str, ...] = tuple(sorted(s.hosts["global"] for s in PROVIDERS.values() if s.hosted))
 OPTIONAL_REGION_HOSTS: tuple[str, ...] = ("api.moonshot.cn",)
 
-RECOMMENDED_MAX_OUTPUT_TOKENS = {"investigation": 4096, "report_narration": 2048, "hunt_ranking": 1024}
-RECOMMENDED_TIMEOUT_S = {"investigation": 45, "report_narration": 30, "hunt_ranking": 10}
+# Measured live (gpt-6-luna, 2026-10-28): the plan call took ~8 s and the investigation synthesis ~27 s for ~3,000 output tokens
+# (reasoning tokens count against the cap on OpenAI and Moonshot). The limits leave about 2x headroom over what was measured.
+RECOMMENDED_MAX_OUTPUT_TOKENS = {"investigation": 8192, "report_narration": 4096, "hunt_ranking": 2048}
+RECOMMENDED_TIMEOUT_S = {"investigation": 60, "report_narration": 30, "hunt_ranking": 15}
 
 # What we could not confirm from official pages on PRICES_RETRIEVED. Shown by `provider_catalog()` so nothing is silent.
 UNCONFIRMED: dict[str, list[str]] = {

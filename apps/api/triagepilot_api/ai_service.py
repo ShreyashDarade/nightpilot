@@ -169,7 +169,7 @@ def provider_infos(db: Session, tenant_id: str) -> list[AIProviderInfo]:
             key_configured=k is not None, key_last4=k.key_last4 if k else None, key_set_by=k.set_by if k else None,
             key_set_at=k.set_at if k else None, status=status,  # type: ignore[arg-type]
             last_tested_at=k.last_tested_at if k else None, last_test_latency_ms=k.last_test_latency_ms if k else None,
-            last_error_category=k.last_error_category if k else None,
+            last_error_category=k.last_error_category if k else None, unconfirmed=list(c.get("unconfirmed") or []),
         ))
     return out
 
@@ -241,7 +241,7 @@ def selection_for_run(tenant_id: str, purpose: str, gw: Any | None) -> dict[str,
     """The selection a started run really uses: from its gateway when built here, else resolved from the stored settings."""
     if gw is not None and getattr(gw, "selection", None) is not None:
         return _sel_dict(gw.selection)
-    with tenant_session(tenant_id) as db:
+    with tenant_session(tenant_id, read_only=True) as db:
         return selection_for(db, tenant_id, purpose)
 
 
@@ -279,13 +279,13 @@ def gateway_for(tenant_id: str, purpose: str, db: Session | None = None) -> Any:
 
     if db is not None:
         return build(db)
-    with tenant_session(tenant_id) as session:
+    with tenant_session(tenant_id, read_only=True) as session:
         return build(session)
 
 
 def worker_model_config(tenant_id: str, purpose: str) -> dict[str, Any]:
     """Payload for the contained worker: settings + the decrypted key for the selected provider only (internal network)."""
-    with tenant_session(tenant_id) as db:
+    with tenant_session(tenant_id, read_only=True) as db:
         s = load_settings(db, tenant_id)
         cfg = s.purposes.get(purpose)  # type: ignore[call-overload]
         key = decrypt_key(db, tenant_id, cfg.provider) if cfg and cfg.provider not in ("deterministic", "ollama") else None
@@ -370,7 +370,7 @@ def usage_summary(db: Session, tenant_id: str, wf: datetime, wt: datetime, budge
     now = utcnow()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     mtd = db.execute(select(AIUsageRow.cost_usd).where(AIUsageRow.tenant_id == tenant_id, AIUsageRow.ts >= month_start)).scalars().all()
-    return AIUsageSummary(window_from=wf, window_to=wt, by_provider=by,
+    return AIUsageSummary(window_from=wf, window_to=wt, by_provider=by, unmetered_calls=int(sum(b["unmetered_calls"] for b in by.values())),
                           month_to_date_cost_usd=round(sum(c for c in mtd if c is not None), 6), monthly_budget_usd=budget)
 
 

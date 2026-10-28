@@ -33,6 +33,7 @@ from .types import LLMRequest, LLMResponse, ProviderError
 CONNECT_TIMEOUT_S = 5.0  # fail fast on an unreachable host; the read timeout is the per-purpose budget
 
 _QUOTA_COMMON = frozenset({"insufficient_quota", "billing_error"})
+_LIGHT_TASKS = frozenset({"plan", "rank"})
 _dropped: set[tuple[str, str, str]] = set()  # (provider, model, param) the provider rejected: not sent again
 _dropped_lock = threading.Lock()
 
@@ -156,7 +157,9 @@ class OpenAICompatProvider:
         if req.json_output and spec.json_mode:
             body["response_format"] = {"type": "json_object"}
         if optional and self._is_reasoning():
-            effort = spec.efforts.get(self.purpose or "")
+            # Planning and ranking are small decisions: minimal reasoning keeps them to a couple of seconds. Synthesis and
+            # narration use the purpose's effort.
+            effort = "low" if req.task in _LIGHT_TASKS else spec.efforts.get(self.purpose or "")
             if effort and "reasoning_effort" in spec.optional_params and (spec.id, self.model, "reasoning_effort") not in _dropped:
                 body["reasoning_effort"] = effort
         return body

@@ -13,7 +13,11 @@
       "status": "not_configured",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": [
+        "claude-sonnet-5 / claude-opus-5 (legacy) are not in the catalog: the Sonnet 5 price footnote and the id strings were not verified",
+        "x-api-key on GET /v1/models: the docs example shows a Bearer token; the SDK is used, which sends x-api-key"
+      ]
     },
     {
       "id": "openai",
@@ -28,7 +32,14 @@
       "status": "not_configured",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": [
+        "finish_reason values and the refusal field are not documented on the pages read: handled defensively",
+        "whether every model accepts the `system` role: `developer` is used for gpt-5/gpt-6/o-series",
+        "the long-context threshold (272,000 input tokens) is from the pricing table's headings; above it cost is reported unmetered",
+        "gpt-6.1-sol context window",
+        "which models reject `reasoning_effort`: it is sent first and dropped on a 400"
+      ]
     },
     {
       "id": "mistral",
@@ -43,7 +54,14 @@
       "status": "not_configured",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": [
+        "which API id each priced row belongs to (docs disagree on -latest alias targets): only mistral-medium-3-5 is priced, aliases are unmetered",
+        "which models support json_object / json_schema (the prompt must contain the word JSON: it is added if missing)",
+        "rate-limit headers other than X-RateLimit-Remaining, retry-after, and example bodies for 401/429/5xx (both {error:{}} and {object:error} and 422 {detail:[]} shapes are handled)",
+        "a workspace spend-cap 429 is indistinguishable from a rate limit, so it is retried at most twice",
+        "the nested shape of thinking chunks when content is a chunk list (only type=text chunks are read)"
+      ]
     },
     {
       "id": "moonshot",
@@ -58,7 +76,14 @@
       "status": "not_configured",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": [
+        "every price (the pricing tables did not render): cost is unmetered",
+        "api.moonshot.cn: not in any fetched page (platform.moonshot.cn redirects to platform.kimi.com); kept as an explicit region option",
+        "per-model json_object support and whether it combines with thinking",
+        "rate-limit headers on the chat endpoint (only Retry-After is documented, for engine_overloaded_error)",
+        "temperature is fixed per model, so it is never sent"
+      ]
     },
     {
       "id": "ollama",
@@ -73,7 +98,8 @@
       "status": "not_configured",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": []
     },
     {
       "id": "deterministic",
@@ -88,25 +114,26 @@
       "status": "ok",
       "last_tested_at": null,
       "last_test_latency_ms": null,
-      "last_error_category": null
+      "last_error_category": null,
+      "unconfirmed": []
     }
   ],
   "meta": {
-    "request_id": "req_01M61DZH4ZA16KP48EHQ1BP886",
+    "request_id": "req_01M61GMZG0KXF7ECR9EDZTWFSB",
     "next_cursor": null,
     "recommended": {
       "purposes": {
         "investigation": {
-          "max_output_tokens": 4096,
-          "timeout_s": 45
+          "max_output_tokens": 8192,
+          "timeout_s": 60
         },
         "report_narration": {
-          "max_output_tokens": 2048,
+          "max_output_tokens": 4096,
           "timeout_s": 30
         },
         "hunt_ranking": {
-          "max_output_tokens": 1024,
-          "timeout_s": 10
+          "max_output_tokens": 2048,
+          "timeout_s": 15
         }
       },
       "models": {

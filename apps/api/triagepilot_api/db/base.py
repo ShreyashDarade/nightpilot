@@ -55,7 +55,7 @@ def make_engine(settings: Settings) -> Engine:
             from pathlib import Path
 
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+        engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 10})
 
         @event.listens_for(engine, "connect")
         def _pragmas(dbapi_conn, _):  # noqa: ANN001
@@ -63,6 +63,9 @@ def make_engine(settings: Settings) -> Engine:
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA busy_timeout=10000")  # wait up to 10 s for the single writer instead of failing at once
+            cur.execute("PRAGMA synchronous=NORMAL")  # safe with WAL (a power loss can drop the last commits, never corrupt); halves commit cost
+            cur.execute("PRAGMA wal_autocheckpoint=2000")
             cur.close()
 
         @event.listens_for(engine, "begin")
@@ -124,9 +127,10 @@ def _install_tenant_guc(factory: sessionmaker[Session]) -> None:
 
 
 @contextmanager
-def tenant_session(tenant_id: str) -> Iterator[Session]:
-    """Session bound to one tenant. Commit on success, rollback on error."""
-    session = session_factory()()
+def tenant_session(tenant_id: str, read_only: bool = False) -> Iterator[Session]:
+    """Session bound to one tenant. Commit on success, rollback on error. ``read_only`` sessions never take the SQLite
+    writer lock and refuse to flush writes (use them for polling and lookups in background threads)."""
+    session = session_factory(read_only=read_only)()
     session.info["tenant_id"] = tenant_id
     try:
         yield session

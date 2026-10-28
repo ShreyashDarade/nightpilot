@@ -46,6 +46,7 @@
     },
     "citation_validity_avg": 1.0,
     "ai_cost_usd": 0.0,
+    "ai_unmetered_calls": 0,
     "actions_by_status": {
       "pending_approval": 0,
       "approved": 0,
@@ -210,7 +211,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61DZFBZQ64KFZT0E3E31WEG",
+    "request_id": "req_01M61GMXNXPXXYHZ7KNAWTAQ9C",
     "next_cursor": null
   }
 }

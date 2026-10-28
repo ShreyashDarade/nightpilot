@@ -3,37 +3,37 @@
     "bundle_version": "1.0",
     "tenant_id": "tnt_acme",
     "exported_by": "usr_mgr_acme",
-    "exported_at": "2026-10-28T14:17:42.343966Z",
-    "audit_chain_head": "9d17ea29c898cd2b68b860f296d000c1f99005530330d830d13cec9dc4fbed8f",
+    "exported_at": "2026-10-28T15:04:22.200857Z",
+    "audit_chain_head": "a34cbf05d3b57385ccf4e610efc3da1578c5791283b71f481f94e41908dff76c",
     "manifest": {
       "case": {
-        "sha256": "83834e4f96a4beccde4a3c60469a44cbac6a7a9b9fd0190386f799f3cea8aa19",
+        "sha256": "5852e9b7bb89935a05ec16dc7a0a95f1d9414c2adaf57a940ffbeba8ef6cac98",
         "count": 1
       },
       "alerts": {
-        "sha256": "d305b5e8a95e640516c04ae0f3866c48baa50889c1633af5847748f72b60192c",
+        "sha256": "1933c7efcd48c05e95226eaf61adba24e0d63925b9e9671d62555ca3f2826a58",
         "count": 4
       },
       "evidence": {
-        "sha256": "628fd6f6f6b47cf5ed5dd4a49cba0773d3561dc9d7ec83a544fa7e99e5d3dcb2",
-        "count": 13
+        "sha256": "753572efcb3781df4d5cfb057f540e650637f1cda5131059e70706ced9c1f58a",
+        "count": 12
       },
       "raw_events": {
-        "sha256": "701d14689f685e1502a4869b8f4b92b1396df7e5ca61a769475cd6ccdf907f91",
+        "sha256": "c1c39de722ad5f5d015aec7c6fc5942eeae235388bbacf910deaaba01834e8c5",
         "count": 6
       },
       "action_requests": {
-        "sha256": "1a3831c228fd23abf566d359188f5d3e4a3761ef727f29965117cf15815823d5",
+        "sha256": "bf3aa870fdb7993566a2dd62af17bfc951756d4a941dda76a1b609ae74a939f1",
         "count": 1
       },
       "investigation_runs": {
-        "sha256": "0ed47661db6b6bd5cc16881a61a659c9e610e05dd308b0bbb4ab7afb6c59f6e9",
+        "sha256": "64ea29244a74d40ba773461de733ec9638dab5d6314665d8906474530c416cbc",
         "count": 1
       }
     },
-    "manifest_sha256": "9f14fff1291d7cb41b0dc3a2e775869cf4293f4fe3fd22acc81496acb7f4734f",
+    "manifest_sha256": "bbcf4cd2731db463f20463d677bdfb61c2429841289539d89e0ec03102a8d11f",
     "case": {
-      "id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+      "id": "case_01M61GMSAVSZDAMTF71X6924W5",
       "tenant_id": "tnt_acme",
       "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
       "severity": "critical",
@@ -45,9 +45,9 @@
         "al_acme_0029",
         "al_acme_0028"
       ],
-      "sla_due_at": "2026-10-28T18:17:39.909946Z",
-      "created_at": "2026-10-28T14:17:39.909946Z",
-      "updated_at": "2026-10-28T14:17:39.923820Z",
+      "sla_due_at": "2026-10-28T19:04:19.035081Z",
+      "created_at": "2026-10-28T15:04:19.035081Z",
+      "updated_at": "2026-10-28T15:04:19.111238Z",
       "tags": [
         "phishing",
         "lateral-movement",
@@ -55,11 +55,11 @@
       ],
       "timeline": [
         {
-          "id": "cev_01M61DZBT6GHVH1MPS4KKE0KC0",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSAWSR0QHHHSQDEQESCZ",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "created",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.910383Z",
+          "timestamp": "2026-10-28T15:04:19.036557Z",
           "before": null,
           "after": {
             "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
@@ -71,11 +71,11 @@
           "reason": null
         },
         {
-          "id": "cev_01M61DZBT66KBHWJS923MXQF6D",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSAXCJ560DJSTWEFBT9T",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "alert_linked",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.910716Z",
+          "timestamp": "2026-10-28T15:04:19.037962Z",
           "before": {
             "alert_status": "new"
           },
@@ -87,11 +87,11 @@
           "reason": null
         },
         {
-          "id": "cev_01M61DZBT7QCSDPRZ32PF26XKQ",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSB0S50RJZHBDPW6ZPAH",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "alert_linked",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.911283Z",
+          "timestamp": "2026-10-28T15:04:19.040347Z",
           "before": {
             "alert_status": "new"
           },
@@ -103,11 +103,11 @@
           "reason": null
         },
         {
-          "id": "cev_01M61DZBT7XB9GMN79X86F53SE",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSB2DWEZ7C3Y929E8FE0",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "alert_linked",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.911749Z",
+          "timestamp": "2026-10-28T15:04:19.042350Z",
           "before": {
             "alert_status": "new"
           },
@@ -119,11 +119,11 @@
           "reason": null
         },
         {
-          "id": "cev_01M61DZBT8SKQMNHMH7GK7E3VD",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSB4SFDJ7VXNG3NF00M3",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "alert_linked",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.912202Z",
+          "timestamp": "2026-10-28T15:04:19.044486Z",
           "before": {
             "alert_status": "new"
           },
@@ -135,25 +135,25 @@
           "reason": null
         },
         {
-          "id": "cev_01M61DZBTK9HBRRY8A0907KJ8W",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSD7GZRQT39KBW8FC2F8",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "comment",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.923820Z",
+          "timestamp": "2026-10-28T15:04:19.111238Z",
           "before": null,
           "after": null,
           "body": "Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.",
           "reason": null
         },
         {
-          "id": "cev_01M61DZBV0BQGVTKF16T8MDX52",
-          "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+          "id": "cev_01M61GMSEJ3WTXDS2QFNVERF8J",
+          "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
           "event_type": "action_requested",
           "actor": "usr_l2_acme",
-          "timestamp": "2026-10-28T14:17:39.936752Z",
+          "timestamp": "2026-10-28T15:04:19.154874Z",
           "before": null,
           "after": {
-            "action_request_id": "act_01M61DZBV0F6Z9MERYVYAFFXXB",
+            "action_request_id": "act_01M61GMSEHRCS5SVJ4CD1DV4QD",
             "action_type": "isolate_host",
             "target": "acme-ws-014",
             "status": "pending_approval"
@@ -169,7 +169,7 @@
         "ev_acme_0071"
       ],
       "action_request_ids": [
-        "act_01M61DZBV0F6Z9MERYVYAFFXXB"
+        "act_01M61GMSEHRCS5SVJ4CD1DV4QD"
       ],
       "closure_reason": null
     },
@@ -192,7 +192,7 @@
         "last_seen": "2026-10-28T10:42:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
         "attack_techniques": [
           "T1021.002"
         ],
@@ -282,7 +282,7 @@
             "missing:threat_intel_confidence"
           ],
           "policy_version": "risk-policy-1.2",
-          "computed_at": "2026-10-28T14:17:37.837211Z"
+          "computed_at": "2026-10-28T15:04:15.744780Z"
         },
         "entities": [
           {
@@ -421,7 +421,7 @@
         "last_seen": "2026-10-28T09:50:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
         "attack_techniques": [
           "T1566.002"
         ],
@@ -511,7 +511,7 @@
             "missing:exploitability"
           ],
           "policy_version": "risk-policy-1.2",
-          "computed_at": "2026-10-28T14:17:37.801349Z"
+          "computed_at": "2026-10-28T15:04:15.704695Z"
         },
         "entities": [
           {
@@ -650,7 +650,7 @@
         "last_seen": "2026-10-28T10:28:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
         "attack_techniques": [
           "T1059.001"
         ],
@@ -739,7 +739,7 @@
             "missing:exploitability"
           ],
           "policy_version": "risk-policy-1.2",
-          "computed_at": "2026-10-28T14:17:37.299917Z"
+          "computed_at": "2026-10-28T15:04:15.105932Z"
         },
         "entities": [
           {
@@ -922,7 +922,7 @@
         "last_seen": "2026-10-28T10:12:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
         "attack_techniques": [
           "T1078"
         ],
@@ -1011,7 +1011,7 @@
             "missing:threat_intel_confidence"
           ],
           "policy_version": "risk-policy-1.2",
-          "computed_at": "2026-10-28T14:17:37.265175Z"
+          "computed_at": "2026-10-28T15:04:15.065969Z"
         },
         "entities": [
           {
@@ -1211,7 +1211,7 @@
           "raw_event_id": "raw_acme_0049",
           "raw_payload_sha256": "44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9",
           "source": "wazuh",
-          "received_at": "2026-10-28T14:17:37.258966+00:00",
+          "received_at": "2026-10-28T15:04:15.058496+00:00",
           "content_sha256": "16dae02612b68da6e7a691c7d658c962742a47d0cd5b14a119f8555d0b716e41"
         }
       },
@@ -1314,7 +1314,7 @@
           "raw_event_id": "raw_acme_0050",
           "raw_payload_sha256": "f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf",
           "source": "wazuh",
-          "received_at": "2026-10-28T14:17:37.293133+00:00",
+          "received_at": "2026-10-28T15:04:15.097436+00:00",
           "content_sha256": "564919b8cf12f628fd45e8df8865fe7838be36036144040f0362f6cf12f1760d"
         }
       },
@@ -1392,7 +1392,7 @@
           "raw_event_id": "raw_acme_0069",
           "raw_payload_sha256": "3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236",
           "source": "elastic",
-          "received_at": "2026-10-28T14:17:37.796820+00:00",
+          "received_at": "2026-10-28T15:04:15.698088+00:00",
           "content_sha256": "064d180dd3702afa7ca67f53822788d3b0790d4956e35655c13130a157df5336"
         }
       },
@@ -1470,17 +1470,17 @@
           "raw_event_id": "raw_acme_0071",
           "raw_payload_sha256": "532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
           "source": "elastic",
-          "received_at": "2026-10-28T14:17:37.832024+00:00",
+          "received_at": "2026-10-28T15:04:15.738704+00:00",
           "content_sha256": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d"
         }
       },
       {
-        "id": "ev_01M61DZDB306X81E2D5G9QV9CW",
+        "id": "ev_01M61GMVVFJX8PFWSP25YMHANW",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "asset",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:asset:as_acme_acme-ws-014",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:asset:as_acme_acme-ws-014",
         "title": "Asset context: acme-ws-014",
         "snippet": "host acme-ws-014 criticality=40 labels=workstation",
         "fields": {
@@ -1492,10 +1492,10 @@
           ],
           "owner": "it-acme@acme.test",
           "source": "cmdb",
-          "updated_at": "2026-10-28T14:17:07.438050+00:00"
+          "updated_at": "2026-10-28T15:03:54.600125+00:00"
         },
-        "observed_at": "2026-10-28T14:17:41.475607Z",
-        "hash": "7957f6c782dd91128a589d82ced5c2b9e511baa1ada6c851953059fa6688bf40",
+        "observed_at": "2026-10-28T15:04:21.615753Z",
+        "hash": "0223ee6f26cb62c468886fb013b342118c7a0233458fefc19852b0725252f9da",
         "access_label": "default",
         "provenance": "observed",
         "provenance_meta": {
@@ -1503,16 +1503,16 @@
           "raw_payload_sha256": null,
           "source": "asset",
           "received_at": null,
-          "content_sha256": "7957f6c782dd91128a589d82ced5c2b9e511baa1ada6c851953059fa6688bf40"
+          "content_sha256": "0223ee6f26cb62c468886fb013b342118c7a0233458fefc19852b0725252f9da"
         }
       },
       {
-        "id": "ev_01M61DZDBH8V6BSK0EANYEQC42",
+        "id": "ev_01M61GMVVMB0701ZND5PPTFBE3",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "identity",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:asset:as_acme_bob.smith",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:asset:as_acme_bob.smith",
         "title": "Asset context: bob.smith",
         "snippet": "user bob.smith criticality=50 labels=employee",
         "fields": {
@@ -1524,10 +1524,10 @@
           ],
           "owner": null,
           "source": "idp",
-          "updated_at": "2026-10-28T14:17:07.438050+00:00"
+          "updated_at": "2026-10-28T15:03:54.600125+00:00"
         },
-        "observed_at": "2026-10-28T14:17:41.488956Z",
-        "hash": "873e188524c5bf1a4878a1295c4c04b187f497ba4f889befb02976785b39c114",
+        "observed_at": "2026-10-28T15:04:21.620397Z",
+        "hash": "969595cf1064fd82ef5229d4a03ed3e9abf3d229c1aa554efe62d2c14577dfbb",
         "access_label": "default",
         "provenance": "observed",
         "provenance_meta": {
@@ -1535,7 +1535,7 @@
           "raw_payload_sha256": null,
           "source": "identity",
           "received_at": null,
-          "content_sha256": "873e188524c5bf1a4878a1295c4c04b187f497ba4f889befb02976785b39c114"
+          "content_sha256": "969595cf1064fd82ef5229d4a03ed3e9abf3d229c1aa554efe62d2c14577dfbb"
         }
       },
       {
@@ -1615,7 +1615,7 @@
           "raw_event_id": "raw_acme_0047",
           "raw_payload_sha256": "493f462634bc19ee6f265132ccae2da1a0189830cb49dd9c6668d587b5fc6fde",
           "source": "wazuh",
-          "received_at": "2026-10-28T14:17:37.216426+00:00",
+          "received_at": "2026-10-28T15:04:15.019433+00:00",
           "content_sha256": "5ab0c6c3bbf1722729ab6a1027e3d3bc74aa603a76f92c2ed87ebceb3ed1e217"
         }
       },
@@ -1696,50 +1696,17 @@
           "raw_event_id": "raw_acme_0048",
           "raw_payload_sha256": "8967eb632eb260e52bff6e94f3a5954b1179bc0c3d0bebbc79555760527d34a1",
           "source": "wazuh",
-          "received_at": "2026-10-28T14:17:37.236227+00:00",
+          "received_at": "2026-10-28T15:04:15.039526+00:00",
           "content_sha256": "91169e18f4ea2fb9675fb80390ba13b41cf092a8bc932886f2bc0abf14ea77a8"
         }
       },
       {
-        "id": "ev_01M61DZDD8810P3NTFHF7F4Q3J",
-        "tenant_id": "tnt_acme",
-        "run_id": null,
-        "case_id": null,
-        "source_type": "intel",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:intel:mitre-attack-bundled:T1021.002",
-        "title": "Threat intel: T1021.002 (mitre-attack-bundled)",
-        "snippet": "T1021.002 confidence=0.5 SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
-        "fields": {
-          "indicator": "T1021.002",
-          "type": "technique",
-          "source": "mitre-attack-bundled",
-          "confidence": 0.5,
-          "first_seen": null,
-          "last_seen": null,
-          "expiry": null,
-          "tlp": "clear",
-          "summary": "SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
-          "license_ref": "MITRE ATT&CK terms of use (CC BY 4.0); subset snapshot"
-        },
-        "observed_at": "2026-10-28T14:17:41.544859Z",
-        "hash": "e137c40484bd737f1f89d29ffe90bf551b7db25b33f565a0c502eb2d1a577012",
-        "access_label": "default",
-        "provenance": "observed",
-        "provenance_meta": {
-          "raw_event_id": null,
-          "raw_payload_sha256": null,
-          "source": "intel",
-          "received_at": null,
-          "content_sha256": "e137c40484bd737f1f89d29ffe90bf551b7db25b33f565a0c502eb2d1a577012"
-        }
-      },
-      {
-        "id": "ev_01M61DZDDWRSX930HX2QFFX8WD",
+        "id": "ev_01M61GMVWQQTAY4QK5X9HXWPPE",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_lateral_movement",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_lateral_movement",
         "title": "Lateral movement over SMB, RDP and WinRM",
         "snippet": "# Lateral movement\nUse when one account or source host authenticates to many hosts, or admin shares and remote services are used.\n\n## Establish the path\nBuild the sequence: source host, account, destination hosts and times. Note service creation (event 7045),\nadmin share writes and new remote logons",
         "fields": {
@@ -1760,7 +1727,7 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T14:17:41.564027Z",
+        "observed_at": "2026-10-28T15:04:21.655334Z",
         "hash": "74d946c55485cdc723d9f0e7ebd76ffb4d3165c17a7b6c9671d6ce163b4e3f13",
         "access_label": "default",
         "provenance": "observed",
@@ -1773,12 +1740,12 @@
         }
       },
       {
-        "id": "ev_01M61DZDDZAXZS67EA1QCG283A",
+        "id": "ev_01M61GMVWTW7XST0GC10J8QFWM",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_ransomware_precursors",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_ransomware_precursors",
         "title": "Ransomware precursors and impact",
         "snippet": "# Ransomware precursors\nUse for shadow-copy deletion, backup tampering, security tools disabled, mass file renames, or encrypted file extensions.\n\n## Act quickly\nTreat confirmed encryption or recovery inhibition as critical. Isolate affected hosts after approval and\nprotect backups by disconnecting ",
         "fields": {
@@ -1797,7 +1764,7 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T14:17:41.567019Z",
+        "observed_at": "2026-10-28T15:04:21.658286Z",
         "hash": "9d03a7501463b77216e2f55f3f7fee3b7f65e1ccf898f8e4f0283ecc6740f041",
         "access_label": "default",
         "provenance": "observed",
@@ -1810,12 +1777,12 @@
         }
       },
       {
-        "id": "ev_01M61DZDE2S3371SXS21ZDMW44",
+        "id": "ev_01M61GMVWYPMFNB9DBD2TTWHW4",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_credential_dumping",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_credential_dumping",
         "title": "Credential dumping (LSASS and credential stores)",
         "snippet": "# Credential dumping\nUse when a process reads LSASS memory, exports registry hives, or requests many service tickets.\n\n## Verify\nConfirm the accessing process, its signer and parent. Security and backup tools may legitimately read LSASS;\nunknown or renamed binaries, and tools launched from temp fold",
         "fields": {
@@ -1833,7 +1800,7 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T14:17:41.570309Z",
+        "observed_at": "2026-10-28T15:04:21.662060Z",
         "hash": "46af3f2f994e6ee41c08b3197ceb3e582688e4cb01554319aa8f6e5e970e23f1",
         "access_label": "default",
         "provenance": "observed",
@@ -1846,12 +1813,12 @@
         }
       },
       {
-        "id": "ev_01M61DZDE6V8CV3Y2Z9TDEF6FX",
+        "id": "ev_01M61GMVX15096EPER942C3K7P",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "runbook",
-        "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_suspicious_powershell",
+        "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_suspicious_powershell",
         "title": "Suspicious PowerShell execution",
         "snippet": "# Suspicious PowerShell execution\nUse for encoded commands, download cradles, hidden windows or PowerShell spawned by Office applications.\n\n## Collect\nGather the full command line, parent process, user and host. Retrieve PowerShell script-block logs (event 4104)\nto decode obfuscated or base64 conten",
         "fields": {
@@ -1869,7 +1836,7 @@
             "source": "bundled-sample"
           }
         },
-        "observed_at": "2026-10-28T14:17:41.574497Z",
+        "observed_at": "2026-10-28T15:04:21.665617Z",
         "hash": "e01ff5ec5660e5c1b058c5ca98b1e6b96cc0c6594679bd2aa1504432f64a3ef6",
         "access_label": "default",
         "provenance": "observed",
@@ -1886,7 +1853,7 @@
       {
         "id": "raw_acme_0047",
         "source": "wazuh",
-        "received_at": "2026-10-28T14:17:37.216426+00:00",
+        "received_at": "2026-10-28T15:04:15.019433+00:00",
         "payload_hash": "493f462634bc19ee6f265132ccae2da1a0189830cb49dd9c6668d587b5fc6fde",
         "payload_ref": "blob://tnt_acme/493f462634bc19ee6f265132ccae2da1a0189830cb49dd9c6668d587b5fc6fde",
         "retention_class": "raw_30d",
@@ -1895,7 +1862,7 @@
       {
         "id": "raw_acme_0048",
         "source": "wazuh",
-        "received_at": "2026-10-28T14:17:37.236227+00:00",
+        "received_at": "2026-10-28T15:04:15.039526+00:00",
         "payload_hash": "8967eb632eb260e52bff6e94f3a5954b1179bc0c3d0bebbc79555760527d34a1",
         "payload_ref": "blob://tnt_acme/8967eb632eb260e52bff6e94f3a5954b1179bc0c3d0bebbc79555760527d34a1",
         "retention_class": "raw_30d",
@@ -1904,7 +1871,7 @@
       {
         "id": "raw_acme_0049",
         "source": "wazuh",
-        "received_at": "2026-10-28T14:17:37.258966+00:00",
+        "received_at": "2026-10-28T15:04:15.058496+00:00",
         "payload_hash": "44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9",
         "payload_ref": "blob://tnt_acme/44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9",
         "retention_class": "raw_30d",
@@ -1913,7 +1880,7 @@
       {
         "id": "raw_acme_0050",
         "source": "wazuh",
-        "received_at": "2026-10-28T14:17:37.293133+00:00",
+        "received_at": "2026-10-28T15:04:15.097436+00:00",
         "payload_hash": "f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf",
         "payload_ref": "blob://tnt_acme/f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf",
         "retention_class": "raw_30d",
@@ -1922,7 +1889,7 @@
       {
         "id": "raw_acme_0069",
         "source": "elastic",
-        "received_at": "2026-10-28T14:17:37.796820+00:00",
+        "received_at": "2026-10-28T15:04:15.698088+00:00",
         "payload_hash": "3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236",
         "payload_ref": "blob://tnt_acme/3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236",
         "retention_class": "raw_30d",
@@ -1931,7 +1898,7 @@
       {
         "id": "raw_acme_0071",
         "source": "elastic",
-        "received_at": "2026-10-28T14:17:37.832024+00:00",
+        "received_at": "2026-10-28T15:04:15.738704+00:00",
         "payload_hash": "532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
         "payload_ref": "blob://tnt_acme/532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
         "retention_class": "raw_30d",
@@ -1940,9 +1907,9 @@
     ],
     "action_requests": [
       {
-        "id": "act_01M61DZBV0F6Z9MERYVYAFFXXB",
+        "id": "act_01M61GMSEHRCS5SVJ4CD1DV4QD",
         "tenant_id": "tnt_acme",
-        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
+        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
         "action_type": "isolate_host",
         "target": "acme-ws-014",
         "rationale": "Encoded PowerShell with download cradle followed by SMB admin-share access.",
@@ -1959,33 +1926,33 @@
         "policy_version": "action-policy-1.0.0",
         "required_approvals": 1,
         "approvals": [],
-        "expires_at": "2026-10-29T14:17:39.936327Z",
+        "expires_at": "2026-10-29T15:04:19.153168Z",
         "executed_at": null,
         "result": null
       }
     ],
     "investigation_runs": [
       {
-        "id": "run_01M61DZD87VGE5W53RPRVVW14K",
+        "id": "run_01M61GMVT59C4MGJ8GGTCX9210",
         "tenant_id": "tnt_acme",
         "alert_id": "al_acme_0049",
         "status": "completed",
         "template": "default_triage",
-        "created_at": "2026-10-28T14:17:41.382577Z",
-        "finished_at": "2026-10-28T14:17:41.640493Z",
+        "created_at": "2026-10-28T15:04:21.572569Z",
+        "finished_at": "2026-10-28T15:04:21.699029Z",
         "verdict": "true_positive",
         "confidence": 0.9,
         "requested_by": "usr_l1_acme",
         "model_policy": "deterministic",
-        "prompt_version": "investigation-prompts-1",
+        "prompt_version": "investigation-prompts-2",
         "retrieval_version": "hybrid-rrf-1",
         "steps": [
           {
             "index": 0,
             "node": "route",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.400628Z",
-            "finished_at": "2026-10-28T14:17:41.404424Z",
+            "started_at": "2026-10-28T15:04:21.587769Z",
+            "finished_at": "2026-10-28T15:04:21.590059Z",
             "tool": null,
             "tool_args": {},
             "evidence_ids": [],
@@ -1995,8 +1962,8 @@
             "index": 1,
             "node": "triage",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.408667Z",
-            "finished_at": "2026-10-28T14:17:41.418975Z",
+            "started_at": "2026-10-28T15:04:21.590911Z",
+            "finished_at": "2026-10-28T15:04:21.598398Z",
             "tool": "get_alert_events",
             "tool_args": {
               "alert_id": "al_acme_0049"
@@ -2010,19 +1977,19 @@
             "index": 2,
             "node": "plan",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.423787Z",
-            "finished_at": "2026-10-28T14:17:41.433387Z",
+            "started_at": "2026-10-28T15:04:21.598561Z",
+            "finished_at": "2026-10-28T15:04:21.604760Z",
             "tool": null,
             "tool_args": {},
             "evidence_ids": [],
-            "note": "8 step(s) accepted of 8 proposed"
+            "note": "7 step(s) accepted of 7 proposed"
           },
           {
             "index": 3,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.438421Z",
-            "finished_at": "2026-10-28T14:17:41.447604Z",
+            "started_at": "2026-10-28T15:04:21.604928Z",
+            "finished_at": "2026-10-28T15:04:21.607858Z",
             "tool": "lookup_intel",
             "tool_args": {
               "indicator": "10.20.0.50"
@@ -2034,8 +2001,8 @@
             "index": 4,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.452672Z",
-            "finished_at": "2026-10-28T14:17:41.461670Z",
+            "started_at": "2026-10-28T15:04:21.608074Z",
+            "finished_at": "2026-10-28T15:04:21.611575Z",
             "tool": "lookup_intel",
             "tool_args": {
               "indicator": "acme-fs-02"
@@ -2047,14 +2014,14 @@
             "index": 5,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.466476Z",
-            "finished_at": "2026-10-28T14:17:41.479295Z",
+            "started_at": "2026-10-28T15:04:21.611745Z",
+            "finished_at": "2026-10-28T15:04:21.618137Z",
             "tool": "get_asset_context",
             "tool_args": {
               "entity_value": "acme-ws-014"
             },
             "evidence_ids": [
-              "ev_01M61DZDB306X81E2D5G9QV9CW"
+              "ev_01M61GMVVFJX8PFWSP25YMHANW"
             ],
             "note": "1 new evidence record(s)"
           },
@@ -2062,14 +2029,14 @@
             "index": 6,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.483635Z",
-            "finished_at": "2026-10-28T14:17:41.494207Z",
+            "started_at": "2026-10-28T15:04:21.618248Z",
+            "finished_at": "2026-10-28T15:04:21.621757Z",
             "tool": "get_asset_context",
             "tool_args": {
               "entity_value": "bob.smith"
             },
             "evidence_ids": [
-              "ev_01M61DZDBH8V6BSK0EANYEQC42"
+              "ev_01M61GMVVMB0701ZND5PPTFBE3"
             ],
             "note": "1 new evidence record(s)"
           },
@@ -2077,8 +2044,8 @@
             "index": 7,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.498383Z",
-            "finished_at": "2026-10-28T14:17:41.513434Z",
+            "started_at": "2026-10-28T15:04:21.621858Z",
+            "finished_at": "2026-10-28T15:04:21.631708Z",
             "tool": "search_events",
             "tool_args": {
               "entity": "acme-ws-014",
@@ -2098,8 +2065,8 @@
             "index": 8,
             "node": "execute_tools",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.516457Z",
-            "finished_at": "2026-10-28T14:17:41.529786Z",
+            "started_at": "2026-10-28T15:04:21.631910Z",
+            "finished_at": "2026-10-28T15:04:21.651660Z",
             "tool": "search_events",
             "tool_args": {
               "entity": "bob.smith",
@@ -2114,55 +2081,40 @@
           },
           {
             "index": 9,
-            "node": "execute_tools",
-            "status": "ok",
-            "started_at": "2026-10-28T14:17:41.534236Z",
-            "finished_at": "2026-10-28T14:17:41.548492Z",
-            "tool": "lookup_intel",
-            "tool_args": {
-              "indicator": "T1021.002"
-            },
-            "evidence_ids": [
-              "ev_01M61DZDD8810P3NTFHF7F4Q3J"
-            ],
-            "note": "1 new evidence record(s)"
-          },
-          {
-            "index": 10,
             "node": "retrieve",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.552671Z",
-            "finished_at": "2026-10-28T14:17:41.582057Z",
+            "started_at": "2026-10-28T15:04:21.651887Z",
+            "finished_at": "2026-10-28T15:04:21.667625Z",
             "tool": "search_knowledge",
             "tool_args": {
               "query": "Lateral Movement: Remote SMB Admin Share Access T1021.002",
               "limit": 4
             },
             "evidence_ids": [
-              "ev_01M61DZDDWRSX930HX2QFFX8WD",
-              "ev_01M61DZDDZAXZS67EA1QCG283A",
-              "ev_01M61DZDE2S3371SXS21ZDMW44",
-              "ev_01M61DZDE6V8CV3Y2Z9TDEF6FX"
+              "ev_01M61GMVWQQTAY4QK5X9HXWPPE",
+              "ev_01M61GMVWTW7XST0GC10J8QFWM",
+              "ev_01M61GMVWYPMFNB9DBD2TTWHW4",
+              "ev_01M61GMVX15096EPER942C3K7P"
             ],
             "note": "4 new evidence record(s)"
           },
           {
-            "index": 11,
+            "index": 10,
             "node": "synthesize",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.587502Z",
-            "finished_at": "2026-10-28T14:17:41.606962Z",
+            "started_at": "2026-10-28T15:04:21.667772Z",
+            "finished_at": "2026-10-28T15:04:21.683895Z",
             "tool": null,
             "tool_args": {},
             "evidence_ids": [],
-            "note": "13 claim(s)"
+            "note": "12 claim(s)"
           },
           {
-            "index": 12,
+            "index": 11,
             "node": "verify",
             "status": "ok",
-            "started_at": "2026-10-28T14:17:41.613700Z",
-            "finished_at": "2026-10-28T14:17:41.626737Z",
+            "started_at": "2026-10-28T15:04:21.684059Z",
+            "finished_at": "2026-10-28T15:04:21.693944Z",
             "tool": null,
             "tool_args": {},
             "evidence_ids": [],
@@ -2242,12 +2194,12 @@
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDB306X81E2D5G9QV9CW",
+            "id": "ev_01M61GMVVFJX8PFWSP25YMHANW",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "asset",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:asset:as_acme_acme-ws-014",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:asset:as_acme_acme-ws-014",
             "title": "Asset context: acme-ws-014",
             "snippet": "host acme-ws-014 criticality=40 labels=workstation",
             "fields": {
@@ -2259,20 +2211,20 @@
               ],
               "owner": "it-acme@acme.test",
               "source": "cmdb",
-              "updated_at": "2026-10-28T14:17:07.438050+00:00"
+              "updated_at": "2026-10-28T15:03:54.600125+00:00"
             },
-            "observed_at": "2026-10-28T14:17:41.475607Z",
-            "hash": "7957f6c782dd91128a589d82ced5c2b9e511baa1ada6c851953059fa6688bf40",
+            "observed_at": "2026-10-28T15:04:21.615753Z",
+            "hash": "0223ee6f26cb62c468886fb013b342118c7a0233458fefc19852b0725252f9da",
             "access_label": "default",
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDBH8V6BSK0EANYEQC42",
+            "id": "ev_01M61GMVVMB0701ZND5PPTFBE3",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "identity",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:asset:as_acme_bob.smith",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:asset:as_acme_bob.smith",
             "title": "Asset context: bob.smith",
             "snippet": "user bob.smith criticality=50 labels=employee",
             "fields": {
@@ -2284,10 +2236,10 @@
               ],
               "owner": null,
               "source": "idp",
-              "updated_at": "2026-10-28T14:17:07.438050+00:00"
+              "updated_at": "2026-10-28T15:03:54.600125+00:00"
             },
-            "observed_at": "2026-10-28T14:17:41.488956Z",
-            "hash": "873e188524c5bf1a4878a1295c4c04b187f497ba4f889befb02976785b39c114",
+            "observed_at": "2026-10-28T15:04:21.620397Z",
+            "hash": "969595cf1064fd82ef5229d4a03ed3e9abf3d229c1aa554efe62d2c14577dfbb",
             "access_label": "default",
             "provenance": "observed"
           },
@@ -2680,38 +2632,12 @@
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDD8810P3NTFHF7F4Q3J",
-            "tenant_id": "tnt_acme",
-            "run_id": null,
-            "case_id": null,
-            "source_type": "intel",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:intel:mitre-attack-bundled:T1021.002",
-            "title": "Threat intel: T1021.002 (mitre-attack-bundled)",
-            "snippet": "T1021.002 confidence=0.5 SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
-            "fields": {
-              "indicator": "T1021.002",
-              "type": "technique",
-              "source": "mitre-attack-bundled",
-              "confidence": 0.5,
-              "first_seen": null,
-              "last_seen": null,
-              "expiry": null,
-              "tlp": "clear",
-              "summary": "SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
-              "license_ref": "MITRE ATT&CK terms of use (CC BY 4.0); subset snapshot"
-            },
-            "observed_at": "2026-10-28T14:17:41.544859Z",
-            "hash": "e137c40484bd737f1f89d29ffe90bf551b7db25b33f565a0c502eb2d1a577012",
-            "access_label": "default",
-            "provenance": "observed"
-          },
-          {
-            "id": "ev_01M61DZDDWRSX930HX2QFFX8WD",
+            "id": "ev_01M61GMVWQQTAY4QK5X9HXWPPE",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "runbook",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_lateral_movement",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_lateral_movement",
             "title": "Lateral movement over SMB, RDP and WinRM",
             "snippet": "# Lateral movement\nUse when one account or source host authenticates to many hosts, or admin shares and remote services are used.\n\n## Establish the path\nBuild the sequence: source host, account, destination hosts and times. Note service creation (event 7045),\nadmin share writes and new remote logons",
             "fields": {
@@ -2732,18 +2658,18 @@
                 "source": "bundled-sample"
               }
             },
-            "observed_at": "2026-10-28T14:17:41.564027Z",
+            "observed_at": "2026-10-28T15:04:21.655334Z",
             "hash": "74d946c55485cdc723d9f0e7ebd76ffb4d3165c17a7b6c9671d6ce163b4e3f13",
             "access_label": "default",
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDDZAXZS67EA1QCG283A",
+            "id": "ev_01M61GMVWTW7XST0GC10J8QFWM",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "runbook",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_ransomware_precursors",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_ransomware_precursors",
             "title": "Ransomware precursors and impact",
             "snippet": "# Ransomware precursors\nUse for shadow-copy deletion, backup tampering, security tools disabled, mass file renames, or encrypted file extensions.\n\n## Act quickly\nTreat confirmed encryption or recovery inhibition as critical. Isolate affected hosts after approval and\nprotect backups by disconnecting ",
             "fields": {
@@ -2762,18 +2688,18 @@
                 "source": "bundled-sample"
               }
             },
-            "observed_at": "2026-10-28T14:17:41.567019Z",
+            "observed_at": "2026-10-28T15:04:21.658286Z",
             "hash": "9d03a7501463b77216e2f55f3f7fee3b7f65e1ccf898f8e4f0283ecc6740f041",
             "access_label": "default",
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDE2S3371SXS21ZDMW44",
+            "id": "ev_01M61GMVWYPMFNB9DBD2TTWHW4",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "runbook",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_credential_dumping",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_credential_dumping",
             "title": "Credential dumping (LSASS and credential stores)",
             "snippet": "# Credential dumping\nUse when a process reads LSASS memory, exports registry hives, or requests many service tickets.\n\n## Verify\nConfirm the accessing process, its signer and parent. Security and backup tools may legitimately read LSASS;\nunknown or renamed binaries, and tools launched from temp fold",
             "fields": {
@@ -2791,18 +2717,18 @@
                 "source": "bundled-sample"
               }
             },
-            "observed_at": "2026-10-28T14:17:41.570309Z",
+            "observed_at": "2026-10-28T15:04:21.662060Z",
             "hash": "46af3f2f994e6ee41c08b3197ceb3e582688e4cb01554319aa8f6e5e970e23f1",
             "access_label": "default",
             "provenance": "observed"
           },
           {
-            "id": "ev_01M61DZDE6V8CV3Y2Z9TDEF6FX",
+            "id": "ev_01M61GMVX15096EPER942C3K7P",
             "tenant_id": "tnt_acme",
             "run_id": null,
             "case_id": null,
             "source_type": "runbook",
-            "source_ref": "run_01M61DZD87VGE5W53RPRVVW14K:kb:rb_suspicious_powershell",
+            "source_ref": "run_01M61GMVT59C4MGJ8GGTCX9210:kb:rb_suspicious_powershell",
             "title": "Suspicious PowerShell execution",
             "snippet": "# Suspicious PowerShell execution\nUse for encoded commands, download cradles, hidden windows or PowerShell spawned by Office applications.\n\n## Collect\nGather the full command line, parent process, user and host. Retrieve PowerShell script-block logs (event 4104)\nto decode obfuscated or base64 conten",
             "fields": {
@@ -2820,7 +2746,7 @@
                 "source": "bundled-sample"
               }
             },
-            "observed_at": "2026-10-28T14:17:41.574497Z",
+            "observed_at": "2026-10-28T15:04:21.665617Z",
             "hash": "e01ff5ec5660e5c1b058c5ca98b1e6b96cc0c6594679bd2aa1504432f64a3ef6",
             "access_label": "default",
             "provenance": "observed"
@@ -2843,7 +2769,7 @@
             "input_tokens": 0,
             "output_tokens": 0,
             "cost_usd": 0.0,
-            "latency_ms": 8,
+            "latency_ms": 11,
             "degraded": false,
             "reason": "provider_deterministic"
           }
@@ -2852,7 +2778,7 @@
           "schema_version": "1.0.0",
           "verdict": "true_positive",
           "confidence": 0.9,
-          "summary": "Reviewed 6 event(s), 1 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002.",
+          "summary": "Reviewed 6 event(s), 0 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002.",
           "claims": [
             {
               "text": "sshd: attempt to login using a non-existent user (auth_failed) was observed at 2026-10-28 08:11 UTC involving host acme-ws-014, ip 10.22.0.12, ip 203.0.113.77.",
@@ -2916,17 +2842,9 @@
               "provenance": "inferred"
             },
             {
-              "text": "ATT&CK reference: T1021.002 confidence=0.5 SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
-              "evidence_ids": [
-                "ev_01M61DZDD8810P3NTFHF7F4Q3J"
-              ],
-              "support": "contextual",
-              "provenance": "observed"
-            },
-            {
               "text": "Asset context: acme-ws-014 has recorded criticality 40.",
               "evidence_ids": [
-                "ev_01M61DZDB306X81E2D5G9QV9CW"
+                "ev_01M61GMVVFJX8PFWSP25YMHANW"
               ],
               "support": "contextual",
               "provenance": "observed"
@@ -2934,7 +2852,7 @@
             {
               "text": "Asset context: bob.smith has recorded criticality 50.",
               "evidence_ids": [
-                "ev_01M61DZDBH8V6BSK0EANYEQC42"
+                "ev_01M61GMVVMB0701ZND5PPTFBE3"
               ],
               "support": "contextual",
               "provenance": "observed"
@@ -2942,7 +2860,7 @@
             {
               "text": "Runbook 'Lateral movement over SMB, RDP and WinRM' is relevant to this alert.",
               "evidence_ids": [
-                "ev_01M61DZDDWRSX930HX2QFFX8WD"
+                "ev_01M61GMVWQQTAY4QK5X9HXWPPE"
               ],
               "support": "contextual",
               "provenance": "observed"
@@ -2950,7 +2868,7 @@
             {
               "text": "Runbook 'Ransomware precursors and impact' is relevant to this alert.",
               "evidence_ids": [
-                "ev_01M61DZDDZAXZS67EA1QCG283A"
+                "ev_01M61GMVWTW7XST0GC10J8QFWM"
               ],
               "support": "contextual",
               "provenance": "observed"
@@ -2958,7 +2876,7 @@
             {
               "text": "Runbook 'Credential dumping (LSASS and credential stores)' is relevant to this alert.",
               "evidence_ids": [
-                "ev_01M61DZDE2S3371SXS21ZDMW44"
+                "ev_01M61GMVWYPMFNB9DBD2TTWHW4"
               ],
               "support": "contextual",
               "provenance": "observed"
@@ -3000,7 +2918,9 @@
             }
           ],
           "contradictions": [],
-          "unknowns": [],
+          "unknowns": [
+            "No threat-intel matches were found for the observed indicators (absence is not proof of benign)."
+          ],
           "likely_impact": "Possible credential compromise and account takeover.",
           "next_steps": [
             "Check whether any of the guessed accounts later authenticated successfully.",
@@ -3054,12 +2974,30 @@
             "injection_flags": []
           }
         },
-        "error": null
+        "error": null,
+        "ai_selection": {
+          "purpose": "investigation",
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested_provider": "deterministic",
+          "hosted": false,
+          "reason": "provider_deterministic",
+          "settings_version": 1,
+          "region": null,
+          "max_cost_usd": 0.5,
+          "calls": 2,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0.0,
+          "unmetered_calls": 0,
+          "latency_ms": 11,
+          "cost_complete": true
+        }
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M61DZE4NV3ZGS3AM6AP2AJRJ",
+    "request_id": "req_01M61GMWC19DKGKSY5AGQER2SF",
     "next_cursor": null
   }
 }

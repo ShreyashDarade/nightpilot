@@ -71,18 +71,71 @@ def request_cancel(db: Session, run: InvestigationRunRow) -> None:
     run.finished_at = utcnow()
 
 
-def _persist_step(tenant_id: str, run_id: str, step: RunStep) -> None:
+def _write_steps(tenant_id: str, run_id: str, steps: dict[int, dict[str, Any]]) -> None:
     with tenant_session(tenant_id) as db:
         run = db.get(InvestigationRunRow, run_id)
         if run is None or run.tenant_id != tenant_id:
             return
-        steps = [s for s in run.steps if s.get("index") != step.index]
-        steps.append(step.model_dump(mode="json"))
-        run.steps = sorted(steps, key=lambda s: s["index"])
+        merged = {s["index"]: s for s in run.steps}
+        merged.update(steps)
+        run.steps = [merged[i] for i in sorted(merged)]
+
+
+class StepWriter:
+    """Coalesces step progress into few, short write transactions.
+
+    Steps are kept in memory and flushed at most every ``interval_s`` (and always on :meth:`close`), instead of one write
+    transaction per step. Live progress (the SSE stream polls every 0.4 s) lags by at most ``interval_s``; the final steps
+    are written by ``_finalize`` regardless. On SQLite, where writers serialize, this is what keeps request writes from
+    queueing behind a run's progress updates.
+    """
+
+    def __init__(self, tenant_id: str, run_id: str, interval_s: float = 0.6):
+        self.tenant_id, self.run_id, self.interval_s = tenant_id, run_id, interval_s
+        self._pending: dict[int, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._last = 0.0
+        self._timer: threading.Timer | None = None
+        self._closed = False
+
+    def add(self, step: RunStep) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._pending[step.index] = step.model_dump(mode="json")
+            due = time.monotonic() - self._last >= self.interval_s
+            if not due and self._timer is None:  # make sure a lone step is not stuck behind a long model call
+                self._timer = threading.Timer(self.interval_s, self.flush)
+                self._timer.daemon = True
+                self._timer.start()
+        if due:
+            self.flush()
+
+    def flush(self) -> None:
+        with self._lock:
+            batch, self._pending = self._pending, {}
+            timer, self._timer = self._timer, None
+            self._last = time.monotonic()
+        if timer is not None:
+            timer.cancel()
+        if batch:
+            try:
+                _write_steps(self.tenant_id, self.run_id, batch)
+            except Exception:  # noqa: BLE001 - progress is best effort; _finalize writes the authoritative steps
+                log.warning("step progress write failed run=%s", self.run_id, exc_info=True)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+        self.flush()
+
+
+def _persist_step(tenant_id: str, run_id: str, step: RunStep) -> None:  # kept for the remote-worker stream
+    _write_steps(tenant_id, run_id, {step.index: step.model_dump(mode="json")})
 
 
 def _is_cancelled(tenant_id: str, run_id: str) -> bool:
-    with tenant_session(tenant_id) as db:
+    with tenant_session(tenant_id, read_only=True) as db:
         run = db.get(InvestigationRunRow, run_id)
         return run is None or run.tenant_id != tenant_id or run.cancel_requested or run.status in TERMINAL
 
@@ -91,18 +144,20 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
     """Execute one run to completion. Never raises (failures are recorded on the run)."""
     settings = get_settings()
     try:
-        with tenant_session(tenant_id) as db:
+        with tenant_session(tenant_id, read_only=True) as db:  # checks and reads first: no writer lock held while we prepare
             run = db.execute(
                 select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.id == run_id)
             ).scalar_one_or_none()
             if run is None or run.status != "queued":
                 return
-            if engaged_for(db, tenant_id) is not None:  # engaged between accept and start: never begin the run
-                request_cancel(db, run)
-                return
-            run.status = "running"
-            run.started_at = utcnow()
+            engaged = engaged_for(db, tenant_id) is not None
             run_id_, alert_id_, requested_by_, template_, corr_ = run.id, run.alert_id, run.requested_by, run.template, run.correlation_id
+        if engaged:  # engaged between accept and start: never begin the run
+            with tenant_session(tenant_id) as db:
+                r0 = db.get(InvestigationRunRow, run_id)
+                if r0 is not None and r0.tenant_id == tenant_id and r0.status == "queued":
+                    request_cancel(db, r0)
+            return
         # the tenant's settings are read when the run starts (not when it was queued): the key is decrypted here, in this
         # process, handed to this run's gateway, and referenced nowhere else
         gw = None if settings.worker_url else ai_service.gateway_for(tenant_id, "investigation")
@@ -112,10 +167,14 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
             allowed_tools=list(ALLOWED_TOOLS), model_policy=ai_service.policy_for(sel), max_steps=MAX_STEPS,
             max_cost_usd=sel["max_cost_usd"], deadline_s=settings.run_deadline_s, correlation_id=corr_,
         )
-        with tenant_session(tenant_id) as db:
-            r2 = db.get(InvestigationRunRow, run_id)
-            if r2 is not None and r2.tenant_id == tenant_id:
-                r2.ai_selection, r2.model_policy = sel, ctx.model_policy
+        with tenant_session(tenant_id) as db:  # ONE short write: running + started_at + what the run will really use
+            r2 = db.execute(
+                select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.id == run_id)
+            ).scalar_one_or_none()
+            if r2 is None or r2.status != "queued":  # cancelled while we prepared
+                return
+            r2.status, r2.started_at = "running", utcnow()
+            r2.ai_selection, r2.model_policy = sel, ctx.model_policy
         enrich = enrich or Enrichment.default()
         token = issue_run_token(
             secret=run_token_secret(), run_id=run_id, tenant_id=tenant_id, alert_id=ctx.alert_id, deadline_s=ctx.deadline_s
@@ -130,16 +189,18 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
 
         holder: dict[str, Any] = {}
 
+        writer = StepWriter(tenant_id, run_id)
+
         def work() -> None:
             try:
                 holder["outcome"] = investigate(
-                    ctx, tools,
-                    on_step=lambda s: _persist_step(tenant_id, run_id, s),
-                    is_cancelled=lambda: _is_cancelled(tenant_id, run_id), gateway=gw,
+                    ctx, tools, on_step=writer.add, is_cancelled=lambda: _is_cancelled(tenant_id, run_id), gateway=gw,
                 )
             except Exception as exc:  # noqa: BLE001 - recorded, never leaked
                 log.error("investigation crashed run=%s type=%s", run_id, type(exc).__name__, exc_info=True)
                 holder["error"] = f"investigation failed ({type(exc).__name__})"
+            finally:
+                writer.close()  # stop the timer; _finalize writes the authoritative steps
 
         t = threading.Thread(target=work, name=f"run-{run_id}", daemon=True)
         t.start()

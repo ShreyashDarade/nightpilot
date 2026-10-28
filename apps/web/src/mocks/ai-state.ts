@@ -103,11 +103,12 @@ export const persistAi = () => {
  * (allow_hosted_off, key_missing, provider_deterministic, ollama_not_configured, ... or "<provider>:<failure>" on fallback).
  * `providerDown` simulates a failing provider (the mock's degraded-gateway switch).
  */
-export function resolvePurpose(tid: string, purpose: AIPurpose, providerDown = false): { provider: AIProviderId; model: string; reason: string | null; fellBack: boolean; version: number } {
+export function resolvePurpose(tid: string, purpose: AIPurpose, providerDown = false): { provider: AIProviderId; model: string; reason: string | null; fellBack: boolean; version: number; requested: AIProviderId } {
   const t = aiState(tid);
   const p = t.settings.purposes[purpose];
   const v = t.settings.version;
-  const det = (reason: string, fellBack = false) => ({ provider: 'deterministic' as const, model: 'rules-v1', reason, fellBack, version: v });
+  const requested = (p?.provider ?? 'deterministic') as AIProviderId;
+  const det = (reason: string, fellBack = false) => ({ provider: 'deterministic' as const, model: 'rules-v1', reason, fellBack, version: v, requested });
   if (!p) return det('purpose_not_configured');
   if (p.provider === 'deterministic') return det('provider_deterministic');
   const info = t.providers[p.provider];
@@ -118,9 +119,9 @@ export function resolvePurpose(tid: string, purpose: AIPurpose, providerDown = f
   if (!CATALOG[p.provider].concat(LIVE_EXTRA[p.provider] ?? []).some((m) => m.id === p.model)) return det('invalid_model');
   if (providerDown || t.keyValid[p.provider] === false) {
     const code = `${p.provider}:${t.keyValid[p.provider] === false ? 'auth_failed' : 'unreachable'}`;
-    return t.settings.fallback_to_deterministic ? det(code, true) : { provider: p.provider, model: p.model, reason: code, fellBack: false, version: v };
+    return t.settings.fallback_to_deterministic ? det(code, true) : { provider: p.provider, model: p.model, reason: code, fellBack: false, version: v, requested };
   }
-  return { provider: p.provider, model: p.model, reason: null, fellBack: false, version: v };
+  return { provider: p.provider, model: p.model, reason: null, fellBack: false, version: v, requested };
 }
 
 /** Model price lookup (null = unknown -> cost_usd null, "unmetered"). */

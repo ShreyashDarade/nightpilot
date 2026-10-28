@@ -354,6 +354,10 @@ def _plan(run: _Run) -> list[dict[str, Any]]:
     excluded = TEMPLATES[run.template]["exclude"]
     allowed = [t for t in T.PLANNABLE if t in run.ctx.allowed_tools and t not in excluded]
     steps_left = max(run.ctx.max_steps - run.steps_used - 1 - RESERVE_FOR_SYNTHESIS, 0)  # -1: the plan call itself
+    if run.retrieval_pending():
+        # The runbook lookup keeps its own step (see tool_budget_left). Tell the planner only what can really run: a plan that
+        # uses its whole allowance must execute completely, not lose its last step and mark the run degraded.
+        steps_left = max(steps_left - 1, 0)
     if not allowed or steps_left == 0:
         if allowed:  # tools exist but the budget leaves no room: evidence will be thin, say so
             run.degraded = True

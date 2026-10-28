@@ -1,10 +1,10 @@
 {
   "error": {
-    "code": "AUTHENTICATION_REQUIRED",
+    "code": "REAUTH_REQUIRED",
     "message": "Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token",
     "details": []
   },
   "meta": {
-    "request_id": "req_01M61DZH7E3HKRNE8H1HVB9RM5"
+    "request_id": "req_01M61GMZJVM83EHBY8H04T9G17"
   }
 }

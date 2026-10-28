@@ -594,6 +594,7 @@ class ReportSummary(Model):
     created_at: datetime
     schedule_id: str | None = None
     content_hash: str | None = None  # sha256 over the canonical report JSON
+    ai_selection: dict[str, Any] | None = None  # resolved narration model (same shape as InvestigationRun.ai_selection)
 
 
 class Report(ReportSummary):
@@ -656,6 +657,7 @@ class AIProviderInfo(Model):
     last_tested_at: datetime | None = None
     last_test_latency_ms: int | None = None
     last_error_category: str | None = None  # sanitized, never raw provider text that could echo the key
+    unconfirmed: list[str] = []  # capabilities/prices not confirmed from official docs (shown as a note)
 
 
 class AIProviderTestResult(Model):
@@ -695,8 +697,9 @@ class AIUsageSummary(Model):
     window_from: datetime
     window_to: datetime
     by_provider: dict[str, dict[str, float]]  # provider -> {calls, input_tokens, output_tokens, cost_usd, p50_latency_ms, p95_latency_ms, errors, fallbacks}
-    month_to_date_cost_usd: float
+    month_to_date_cost_usd: float  # priced calls only
     monthly_budget_usd: float | None
+    unmetered_calls: int = 0  # hosted calls with unknown price in the window
 
 
 # ---------------------------------------------------------------- investigations (spec §6)

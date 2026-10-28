@@ -274,6 +274,8 @@ export interface RunBase {
   degraded_reason?: string | null;
   /** why deterministic was chosen when it wasn't a fallback (e.g. allow_hosted_off) */
   choice_reason?: string | null;
+  /** provider the purpose asked for (differs from ai_provider when it resolved to deterministic) */
+  requested_provider?: string;
   settings_version?: number;
 }
 
@@ -315,7 +317,14 @@ export function snapshotRun(base: RunBase, meta: RunMeta, now: number): Investig
     id: base.id, tenant_id: base.tenant_id, alert_id: base.alert_id, status, template: base.template, created_at: base.created_at, finished_at: finishedAt,
     verdict: done ? script.result.verdict : null, confidence: done ? script.result.confidence : null, requested_by: base.requested_by, model_policy: base.model_policy,
     prompt_version: 'triage-prompt@2026.10.3', retrieval_version: 'hybrid-rrf@1.4', steps, evidence, usage: done ? usageFor(base, script.usage) : [], result: done ? script.result : null, error: null,
-    ai_provider: (base.ai_provider ?? 'deterministic') as InvestigationRun['ai_provider'], ai_model: base.ai_model ?? 'rules-v1', degraded_reason: base.degraded_reason ?? null, settings_version: base.settings_version ?? null,
-    cost_complete: done ? usageFor(base, script.usage).every((u) => u.cost_usd != null) : true,
+    ai_selection: {
+      provider: base.ai_provider ?? 'deterministic',
+      model: base.ai_model ?? 'rules-v1',
+      hosted: !!base.ai_provider && base.ai_provider !== 'deterministic' && base.ai_provider !== 'ollama',
+      requested_provider: base.requested_provider ?? base.ai_provider ?? 'deterministic',
+      reason: base.degraded_reason ?? base.choice_reason ?? null,
+      settings_version: base.settings_version ?? null,
+      cost_complete: done ? usageFor(base, script.usage).every((u) => u.cost_usd != null) : true,
+    },
   };
 }

@@ -138,15 +138,15 @@ def check_reauth(ctx: RequestContext, request: Request, *, required: bool, resou
     if not token:
         if required:
             ctx.deferred_audits.append(dict(action="authz.reauth_missing", resource=resource, result="denied", details={}))
-            raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token")
+            raise ApiError("REAUTH_REQUIRED", "Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token")
         return
     try:
         claims = decode_reauth_token(token, secret=jwt_secret())
     except ReauthError as exc:
-        raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication token is invalid or expired") from exc
+        raise ApiError("REAUTH_REQUIRED", "Re-authentication token is invalid or expired") from exc
     if claims.user_id != ctx.user_id or claims.tenant_id != ctx.tenant_id:
         ctx.deferred_audits.append(dict(action="authz.reauth_mismatch", resource=resource, result="denied", details={}))
-        raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication token is invalid or expired")
+        raise ApiError("REAUTH_REQUIRED", "Re-authentication token is invalid or expired")
 
 
 class UnitOfWorkRoute(APIRoute):

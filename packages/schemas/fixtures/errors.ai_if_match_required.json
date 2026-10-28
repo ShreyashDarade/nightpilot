@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "PRECONDITION_REQUIRED",
+    "message": "If-Match header (the settings version you edited) is required",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61GMZMHGE17VMMQDG51N5B1"
+  }
+}

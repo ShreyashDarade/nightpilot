@@ -251,7 +251,7 @@ export const handlers = [
 
   http.get('*/v1/system/health', guarded(null, ({ c }) => {
     const deg = isDegraded();
-    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : resolvePurpose(c.tid, 'investigation').provider, degraded: deg, purposes: Object.fromEntries((['investigation', 'report_narration', 'hunt_ranking'] as const).map((p) => { const r = resolvePurpose(c.tid, p, deg); return [p, { provider: r.provider, model: r.model, reason: r.reason }]; })) }, kill_switch: (() => { const k = getKillSwitch(); return k.engaged && (k.scope === 'all' || k.tenant_id === c.tid) ? k : { engaged: false }; })() });
+    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : resolvePurpose(c.tid, 'investigation').provider, degraded: deg, purposes: Object.fromEntries((['investigation', 'report_narration', 'hunt_ranking'] as const).map((p) => { const r = resolvePurpose(c.tid, p, deg); return [p, { provider: r.provider, model: r.model, requested: r.requested, reason: r.reason }]; })) }, kill_switch: (() => { const k = getKillSwitch(); return k.engaged && (k.scope === 'all' || k.tenant_id === c.tid) ? k : { engaged: false }; })() });
   })),
 
   http.get('*/v1/overview', guarded(null, ({ d, c }, req) => {
@@ -386,6 +386,7 @@ export const handlers = [
       ai_provider: deg ? 'deterministic' : ai.provider, ai_model: deg ? 'rules-v1' : ai.model, settings_version: ai.version,
       degraded_reason: deg ? (ai.fellBack ? ai.reason : 'gateway_degraded') : ai.fellBack ? ai.reason : null,
       choice_reason: !ai.fellBack && ai.provider === 'deterministic' ? ai.reason : null,
+      requested_provider: ai.requested,
     };
     runs.set(id, { base, meta: { script, startedAt } });
     persistRun(id, { base, startedAt, degraded: deg });

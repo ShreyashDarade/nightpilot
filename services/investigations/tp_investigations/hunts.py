@@ -17,9 +17,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from tp_enrichment import TECHNIQUES, tactics_of
-from tp_model_gateway import POLICY_DETERMINISTIC, LLMRequest, ModelGateway, ProviderError
+from tp_model_gateway import (
+    DETERMINISTIC_MODEL,
+    POLICY_DETERMINISTIC,
+    LLMRequest,
+    ModelGateway,
+    ProviderError,
+)
 from tp_model_gateway.safety import find_injection
-from triagepilot_schemas import AlertSummary, HuntFilters, HuntQuery, HuntSuggestion, Provenance
+from triagepilot_schemas import AlertSummary, HuntFilters, HuntQuery, HuntSuggestion, ModelUsage, Provenance
 
 from .parsing import OutputInvalid, extract_json
 
@@ -188,6 +194,23 @@ def suggest_hunts(
     policy: str = POLICY_DETERMINISTIC,
 ) -> list[HuntSuggestion]:
     """HuntSuggester protocol. Deterministic by default; `gateway` + a non-deterministic `policy` adds model ranking."""
+    return suggest_hunts_detailed(recent_techniques, recent_alerts, now=now, max_suggestions=max_suggestions, gateway=gateway, policy=policy)[0]
+
+
+def suggest_hunts_detailed(
+    recent_techniques: list[str],
+    recent_alerts: list[AlertSummary],
+    *,
+    now: datetime | None = None,
+    max_suggestions: int = 8,
+    gateway: ModelGateway | None = None,
+    policy: str = POLICY_DETERMINISTIC,
+) -> tuple[list[HuntSuggestion], list[ModelUsage]]:
+    """`suggest_hunts` plus the model usage it incurred, for metering (like `narrate_report_detailed`).
+
+    `usage` is empty when no model was called (deterministic policy, no gateway, or fewer than two rankable templates).
+    A model call that was made is always reported, even if its answer was unusable and the deterministic order was kept,
+    and a gateway fallback or failure is reported as a degraded deterministic row with a sanitized reason."""
     if now is None:
         seen = [a.last_seen for a in recent_alerts if a.last_seen]
         now = max(seen) if seen else datetime.now(UTC)
@@ -218,12 +241,13 @@ def suggest_hunts(
             uniq[fp] = (sc, sug, meta)
     ranked = sorted(uniq.values(), key=lambda c: (-c[0], c[1].title))
 
-    ranked = _model_rank(ranked, gateway, policy)
+    usage: list[ModelUsage] = []
+    ranked = _model_rank(ranked, gateway, policy, usage)
     out = [s for _, s, _ in ranked if not validate_hunt_query(s.query)]  # never emit an invalid query
-    return out[: max(0, max_suggestions)]
+    return out[: max(0, max_suggestions)], usage
 
 
-def _model_rank(ranked: list[tuple[float, HuntSuggestion, dict[str, str]]], gateway: ModelGateway | None, policy: str):
+def _model_rank(ranked: list[tuple[float, HuntSuggestion, dict[str, str]]], gateway: ModelGateway | None, policy: str, usage: list[ModelUsage]):
     """Optionally let a model REORDER the technique-template suggestions. It sees static titles only and cannot edit or
     add queries; any invalid answer leaves the deterministic order untouched."""
     if gateway is None or policy == POLICY_DETERMINISTIC:
@@ -241,11 +265,16 @@ def _model_rank(ranked: list[tuple[float, HuntSuggestion, dict[str, str]]], gate
     )
     try:
         res = gateway.complete(req, policy=policy)
+    except ProviderError as e:  # the gateway message lists provider:category pairs only, never provider text or key material
+        usage.append(ModelUsage(provider="deterministic", model=DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason=str(e)[:200]))
+        return ranked
+    usage.append(res.usage)  # the call happened and may have cost money, whatever the answer looks like
+    try:
         order = extract_json(res.response.text)
         order = order.get("order") if isinstance(order, dict) else None
         if not isinstance(order, list) or sorted(order) != list(range(len(idx))):
             raise OutputInvalid("order must be a permutation of the item indices")
-    except (ProviderError, OutputInvalid, TypeError):
+    except (OutputInvalid, TypeError):
         return ranked
     slots = [ranked[i] for i in idx]
     reordered = [slots[o] for o in order]

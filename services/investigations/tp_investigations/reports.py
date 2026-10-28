@@ -387,7 +387,7 @@ def narrate_report_detailed(
         f'<evidence id="{e.id}">{json.dumps({"title": e.title, "snippet": e.snippet[:300]}).replace("<", "&lt;")}</evidence>' for e in evidence[:20]
     )
     req = LLMRequest(
-        task="report_narrative", system=_SYSTEM, max_tokens=1500,
+        task="report_narrative", system=_SYSTEM, max_tokens=1500, json_output=False,  # markdown, not JSON mode: OpenAI/Mistral/Moonshot would wrap it in an object
         prompt=f"REPORT TYPE: {report_type}\nFACTS (key: value):\n" + "\n".join(f"{k}: {_fmt(v)}" for k, v in sorted(facts.items()) if not isinstance(v, dict | list))
         + f"\n\nEVIDENCE:\n{ev_block}\n\nWrite the summary.",
         payload={"facts": facts},

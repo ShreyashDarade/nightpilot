@@ -1,29 +1,29 @@
 report,Incident report: 2026-10-21 to 2026-10-28 (UTC)
 type,incident
-content_sha256,4fba50b20503bdd1109266331ec38ca28317643938ddd30af5c2e3e35e606052
+content_sha256,ac56edd1e99293d42008b115f62c3f04e26d87f8ce191f75ca4627cc02da2f91
 window,2026-10-21T12:00:00+00:00 .. 2026-10-28T12:00:00+00:00,UTC
 
 # Case overview
 metric,value
-case_id,case_01M61DZBT5GKX9BF2HFNN9P8H5
+case_id,case_01M61GMSAVSZDAMTF71X6924W5
 title,Phishing-led intrusion: bob.smith / acme-ws-014
 severity,critical
 status,open
 owner_id,'
-created_at,2026-10-28T14:17:39.909946Z
-sla_due_at,2026-10-28T18:17:39.909946Z
+created_at,2026-10-28T15:04:19.035081Z
+sla_due_at,2026-10-28T19:04:19.035081Z
 closure_reason,'
 tags,phishing; lateral-movement; seed
 
 # Timeline
 at,type,actor,body,reason
-2026-10-28T14:17:39.910383Z,created,usr_l2_acme,','
-2026-10-28T14:17:39.910716Z,alert_linked,usr_l2_acme,','
-2026-10-28T14:17:39.911283Z,alert_linked,usr_l2_acme,','
-2026-10-28T14:17:39.911749Z,alert_linked,usr_l2_acme,','
-2026-10-28T14:17:39.912202Z,alert_linked,usr_l2_acme,','
-2026-10-28T14:17:39.923820Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
-2026-10-28T14:17:39.936752Z,action_requested,usr_l2_acme,','
+2026-10-28T15:04:19.036557Z,created,usr_l2_acme,','
+2026-10-28T15:04:19.037962Z,alert_linked,usr_l2_acme,','
+2026-10-28T15:04:19.040347Z,alert_linked,usr_l2_acme,','
+2026-10-28T15:04:19.042350Z,alert_linked,usr_l2_acme,','
+2026-10-28T15:04:19.044486Z,alert_linked,usr_l2_acme,','
+2026-10-28T15:04:19.111238Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
+2026-10-28T15:04:19.154874Z,action_requested,usr_l2_acme,','
 
 # Linked alerts
 alert_id,title,priority,score,status,occurrences
@@ -34,7 +34,7 @@ al_acme_0049,Lateral Movement: Remote SMB Admin Share Access,medium,61.57,escala
 
 # Response actions
 action_id,type,target,status,proposed_by,approvals,policy_version
-act_01M61DZBV0F6Z9MERYVYAFFXXB,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
+act_01M61GMSEHRCS5SVJ4CD1DV4QD,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
 
 # Evidence
 id,title,source_type,observed_at,content_sha256,raw_payload_sha256
@@ -44,7 +44,7 @@ ev_acme_0050,Suspicious PowerShell: encoded command with download cradle,event,2
 ev_acme_0071,Lateral Movement: Remote SMB Admin Share Access,event,2026-10-28T10:42:00Z,f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d,532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085
 
 # AI investigation findings
-"Reviewed 6 event(s), 1 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002."
+"Reviewed 6 event(s), 0 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002."
 
 # Executive summary (AI-generated)
 "## Incident summary

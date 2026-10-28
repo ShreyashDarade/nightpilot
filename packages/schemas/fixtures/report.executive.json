@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M61DZFH4H3TY6TBV0B79PZSA",
+    "id": "rpt_01M61GMXVWT1BBYGGA7586F20Q",
     "tenant_id": "tnt_acme",
     "type": "executive",
     "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,9 +13,27 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T14:17:43.716158Z",
+    "created_at": "2026-10-28T15:04:23.677057Z",
     "schedule_id": null,
-    "content_hash": "0c3161aee8797a20c39aee0c7b3e9a11c9ba6c619da6f001a400c0956b938601",
+    "content_hash": "debc72701e1ad5f63cf531ccafe34b2d0898603e234750888a0401b106ed0577",
+    "ai_selection": {
+      "purpose": "report_narration",
+      "provider": "deterministic",
+      "model": "rules-v1",
+      "requested_provider": "deterministic",
+      "hosted": false,
+      "reason": "provider_deterministic",
+      "settings_version": 1,
+      "region": null,
+      "max_cost_usd": 0.5,
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": null,
+      "unmetered_calls": 0,
+      "latency_ms": 0,
+      "cost_complete": true
+    },
     "metrics": {
       "window_from": "2026-10-21T12:00:00Z",
       "window_to": "2026-10-28T12:00:00Z",
@@ -63,6 +81,7 @@
       },
       "citation_validity_avg": 1.0,
       "ai_cost_usd": 0.0,
+      "ai_unmetered_calls": 0,
       "actions_by_status": {
         "pending_approval": 0,
         "approved": 0,
@@ -486,6 +505,7 @@
       "metrics.actions_by_status.rejected": 1,
       "metrics.actions_by_status.rolled_back": 0,
       "metrics.ai_cost_usd": 0.0,
+      "metrics.ai_unmetered_calls": 0,
       "metrics.alerts_by_priority.critical": 6,
       "metrics.alerts_by_priority.high": 1,
       "metrics.alerts_by_priority.informational": 0,
@@ -631,7 +651,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M61DZFJAGFXFP6ZHT9N7MMD5",
+    "request_id": "req_01M61GMXXJK4BT7RGY7DEV5V7P",
     "next_cursor": null
   }
 }

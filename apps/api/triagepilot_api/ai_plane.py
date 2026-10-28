@@ -323,6 +323,17 @@ def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSumm
     return out
 
 
+def get_hunt_suggester_detailed() -> Callable[..., tuple[list[HuntSuggestion], list[ModelUsage]]]:
+    """(suggestions, usage): usage is empty when no model ranked, so hosted ranking can be metered like every other purpose."""
+    try:
+        from tp_investigations import suggest_hunts_detailed  # type: ignore[import-not-found]
+
+        return suggest_hunts_detailed
+    except ImportError:
+        plain = get_hunt_suggester()
+        return lambda *a, **kw: (plain(*a, **kw), [])
+
+
 def get_hunt_suggester() -> Callable[..., list[HuntSuggestion]]:
     try:
         from tp_investigations import suggest_hunts  # type: ignore[import-not-found]

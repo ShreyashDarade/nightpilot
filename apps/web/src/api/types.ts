@@ -250,16 +250,21 @@ export interface InvestigationRun extends InvestigationRunSummary {
   usage: ModelUsage[];
   result?: InvestigationResult | null;
   error?: string | null;
-  /**
-   * Phase 3 (api.md "Runs": the run record stores provider, model and settings version; a fallback marks the run
-   * degraded "with the reason"). Not in the shared model yet, so optional; the UI falls back to `usage`.
-   */
-  ai_provider?: AIProviderId | null;
-  ai_model?: string | null;
-  degraded_reason?: string | null;
+  /** Phase 3: which provider/model the run resolved to, and why (InvestigationRun.ai_selection). */
+  ai_selection?: AISelection | null;
+}
+
+export interface AISelection {
+  provider: AIProviderId | string;
+  model?: string | null;
+  hosted?: boolean;
+  /** what the purpose asked for; differs from `provider` when it resolved to deterministic */
+  requested_provider?: AIProviderId | string | null;
+  /** reason code, e.g. allow_hosted_off, key_missing, provider_deterministic, "anthropic:timeout" */
+  reason?: string | null;
   settings_version?: number | null;
   /** false when some calls had an unknown price, so the total cost is a lower bound */
-  cost_complete?: boolean;
+  cost_complete?: boolean | null;
 }
 
 export interface CaseEvent {
@@ -833,6 +838,8 @@ export interface SocMetrics {
   investigations_by_status: Partial<Record<RunStatus, number>>;
   citation_validity_avg: number | null;
   ai_cost_usd: number;
+  /** hosted calls whose price is unknown (excluded from ai_cost_usd) */
+  ai_unmetered_calls?: number;
   actions_by_status: Partial<Record<ActionStatus, number>>;
   cases_opened: number;
   cases_closed: number;

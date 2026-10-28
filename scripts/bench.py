@@ -166,9 +166,14 @@ async def main_async(a: argparse.Namespace) -> int:
             hdr = l2 if case.role == "l2" else mgr
             await run_case(client, case, hdr, fresh, a.warmup, a.measured, a.concurrency)
         # response-shape checks that the latency work promises
+        health = await client.get("/v1/system/health", headers=mgr)
+        sqlite_dev = health.status_code == 200 and health.json()["data"].get("search") == "basic"  # "basic" = no Postgres
         probe = await client.get("/v1/alerts?limit=50", headers=mgr)
         enc, timing = probe.headers.get("content-encoding"), probe.headers.get("server-timing")
     print(render(cases, a.strict))
+    if sqlite_dev:
+        print("note: this API runs on SQLite (dev only): writers serialize, so write paths such as the investigation kickoff can queue "
+              "behind other runs' writes. Production targets Postgres; measure there for release numbers.")
     print(f"\nlist response: content-encoding={enc or 'identity'}, server-timing={timing or 'absent'}")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:

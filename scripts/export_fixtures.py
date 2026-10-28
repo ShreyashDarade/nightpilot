@@ -219,6 +219,8 @@ def main() -> None:
         dump("ai_models.openai.catalog.json", get("/v1/ai/providers/openai/models", hm))
         dump("ai_usage.acme.json", get("/v1/ai/usage", hm))
         dump("errors.ai_reauth_required.json", c.put("/v1/ai/providers/anthropic/key", headers=ha, json={"api_key": "sk-fixture-NOT-A-REAL-KEY-0000"}).json())
+        dump("errors.ai_if_match_required.json", c.put("/v1/ai/settings", headers=ha, json={k: get("/v1/ai/settings", ha)["data"][k] for k in (
+            "allow_hosted", "purposes", "fallback_to_deterministic", "max_cost_per_run_usd", "monthly_budget_usd", "redact_before_hosted", "provider_regions")}).json())
         dump("ai_provider.key_set.json", c.put("/v1/ai/providers/anthropic/key", headers=ai_h, json={"api_key": "sk-fixture-NOT-A-REAL-KEY-0000"}).json())
         cur = get("/v1/ai/settings", ha)["data"]
         stale = c.put("/v1/ai/settings", headers={**ha, "If-Match": str(cur["version"] + 3)}, json={
@@ -325,7 +327,7 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   has the per-purpose token/time limits and recommended models), `ai_settings.acme.json`, `ai_settings.updated_with_warning.json` (`meta.warnings`
   when the chosen model has no known price), `ai_models.openai.catalog.json` (bundled catalog; live lists need a key), `ai_usage.acme.json`,
   `ai_provider.key_set.json` (uses a fixture sentinel, not a real key), `system_health.ai_hosted_no_key.json` (resolved provider per purpose),
-  `errors.ai_reauth_required.json`, `errors.ai_settings_stale.json` (409).
+  `errors.ai_reauth_required.json` (403 REAUTH_REQUIRED), `errors.ai_if_match_required.json` (428), `errors.ai_settings_stale.json` (409).
 * `errors.examples.json` - one example per error code family.
 """
 

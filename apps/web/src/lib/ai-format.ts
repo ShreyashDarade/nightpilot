@@ -1,4 +1,4 @@
-import type { AIModelInfo, AIProviderId, AIProviderStatus, AIPurpose, InvestigationRun, ModelUsage } from '@/api/types';
+import type { AIModelInfo, AIProviderId, AIProviderStatus, AIPurpose, AISelection, InvestigationRun, ModelUsage } from '@/api/types';
 
 export const PROVIDER_ORDER: AIProviderId[] = ['anthropic', 'openai', 'mistral', 'moonshot', 'ollama', 'deterministic'];
 
@@ -96,25 +96,29 @@ export function reasonText(code: string | null | undefined): string | null {
 export const maskedKey = (last4?: string | null) => (last4 ? `•••• ${last4}` : 'No key');
 
 /**
- * Which provider/model a run actually used, and why it fell back if it did. Prefers the run's own record
- * (Phase 3 fields), else the model-usage rows the run already carries.
+ * Which provider/model a run actually used, and why. Prefers the run's `ai_selection`, else the model-usage rows.
+ * `degraded` = a fallback happened (run degraded / usage degraded); `reason` is also returned for deliberate
+ * deterministic choices (e.g. allow_hosted_off) so the UI can say why without alarming styling.
  */
-export function runModel(run: Pick<InvestigationRun, 'status' | 'usage' | 'error' | 'model_policy'> & { ai_provider?: AIProviderId | null; ai_model?: string | null; degraded_reason?: string | null }): {
+export function runModel(run: Pick<InvestigationRun, 'status' | 'usage' | 'error' | 'model_policy'> & { ai_selection?: AISelection | null }): {
   provider: string;
   model: string | null;
   label: string;
   degraded: boolean;
   reason: string | null;
+  requested: string | null;
 } {
+  const sel = run.ai_selection ?? null;
   const usage: ModelUsage[] = run.usage ?? [];
   const hosted = usage.find((u) => u.provider !== 'deterministic' && !u.degraded);
   const last = usage[usage.length - 1];
-  const provider = run.ai_provider ?? hosted?.provider ?? last?.provider ?? 'deterministic';
-  const model = run.ai_model ?? hosted?.model ?? last?.model ?? null;
-  const degraded = run.status === 'degraded' || usage.some((u) => u.degraded) || !!run.degraded_reason;
+  const provider = sel?.provider ?? hosted?.provider ?? last?.provider ?? 'deterministic';
+  const model = sel?.model ?? hosted?.model ?? last?.model ?? null;
+  const degraded = run.status === 'degraded' || usage.some((u) => u.degraded);
   const name = providerLabel[provider as AIProviderId] ?? provider;
   const label = provider === 'deterministic' ? 'Deterministic' : model ? `${name} · ${model}` : name;
-  const code = run.degraded_reason ?? usage.find((u) => u.reason)?.reason ?? null;
+  const code = sel?.reason ?? usage.find((u) => u.reason)?.reason ?? null;
   const reason = degraded ? (reasonText(code) ?? run.error ?? 'The hosted model was unavailable, so the deterministic provider finished the run.') : reasonText(code);
-  return { provider, model, label, degraded, reason };
+  const requested = sel?.requested_provider && sel.requested_provider !== provider ? String(sel.requested_provider) : null;
+  return { provider, model, label, degraded, reason, requested };
 }

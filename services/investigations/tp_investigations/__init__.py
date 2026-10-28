@@ -1,6 +1,6 @@
 """Constrained investigation workflow, hunt suggestions and report narration."""
 
-from .hunts import suggest_hunts, validate_hunt_query
+from .hunts import suggest_hunts, suggest_hunts_detailed, validate_hunt_query
 from .outcome import InvestigationCancelled, InvestigationFailed, InvestigationOutcome
 from .prompts import PROMPT_VERSION
 from .reports import NarrationResult, narrate_report, narrate_report_detailed, verify_narrative
@@ -27,6 +27,7 @@ __all__ = [
     "run_investigation_full",
     "set_default_gateway",
     "suggest_hunts",
+    "suggest_hunts_detailed",
     "validate_hunt_query",
     "verify",
     "verify_narrative",

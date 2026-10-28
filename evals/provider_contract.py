@@ -22,7 +22,7 @@ from typing import Any
 
 from tp_investigations import narrate_report_detailed, run_investigation_full, suggest_hunts
 from tp_model_gateway import ModelGateway, build_run_gateway
-from tp_model_gateway.registry import PROVIDERS
+from tp_model_gateway.registry import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
 from triagepilot_schemas import AISettings, RunStatus, SupportLabel
 
 from evals.fake_tools import FakeEvidenceTools
@@ -44,7 +44,11 @@ def settings_for(provider: str, model: str | None = None, *, allow_hosted: bool 
     from triagepilot_schemas.models import AIPurposeSetting
 
     spec = PROVIDERS[provider]
-    purposes = {p: AIPurposeSetting(provider=provider, model=model or spec.defaults.get(p, "x"), max_output_tokens=4096, timeout_s=20) for p in ("investigation", "report_narration", "hunt_ranking")}
+    # the catalog's recommended per-purpose limits: a hosted reasoning model needs far more than a few seconds for a full synthesis
+    purposes = {
+        p: AIPurposeSetting(provider=provider, model=model or spec.defaults.get(p, "x"), max_output_tokens=RECOMMENDED_MAX_OUTPUT_TOKENS[p], timeout_s=RECOMMENDED_TIMEOUT_S[p])
+        for p in ("investigation", "report_narration", "hunt_ranking")
+    }
     return AISettings(tenant_id=TENANT, allow_hosted=allow_hosted, purposes=purposes, fallback_to_deterministic=fallback, redact_before_hosted=redact, version=7, updated_by="u_admin", updated_at=datetime(2026, 10, 28, tzinfo=UTC))
 
 
@@ -91,6 +95,12 @@ def scripted_answers(*, hostile: bool = False, tenant: str = TENANT) -> tuple[An
         return "{}"
 
     return answer, ref
+
+
+def deterministic_narrative_for(report_type: str, facts: dict[str, Any]) -> str:
+    from tp_investigations.reports import deterministic_narrative
+
+    return deterministic_narrative(report_type, facts, [])
 
 
 @dataclass

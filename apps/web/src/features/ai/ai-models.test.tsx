@@ -113,10 +113,10 @@ describe('settings save with If-Match', () => {
 
 describe('active model on runs', () => {
   it('labels hosted runs "Claude · model" and explains a deterministic fallback', () => {
-    expect(runModel({ status: 'completed', usage: [], error: null, model_policy: 'hosted_default', ai_provider: 'anthropic', ai_model: 'claude-sonnet-5-5' }).label).toBe('Claude · claude-sonnet-5-5');
-    const d = runModel({ status: 'degraded', usage: [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 40, degraded: true }], error: null, model_policy: 'deterministic', degraded_reason: 'Claude was unreachable; fell back to deterministic.' });
-    expect(d).toMatchObject({ label: 'Deterministic', degraded: true, reason: 'Claude was unreachable; fell back to deterministic.' });
-    expect(runModel({ status: 'degraded', usage: [], error: null, model_policy: 'deterministic', degraded_reason: 'anthropic:timeout' }).reason).toBe('Claude timed out; the deterministic provider finished the work.');
+    expect(runModel({ status: 'completed', usage: [], error: null, model_policy: 'hosted_default', ai_selection: { provider: 'anthropic', model: 'claude-sonnet-5-5', hosted: true, requested_provider: 'anthropic', reason: null } }).label).toBe('Claude · claude-sonnet-5-5');
+    const d = runModel({ status: 'degraded', usage: [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 40, degraded: true }], error: null, model_policy: 'deterministic', ai_selection: { provider: 'deterministic', model: 'rules-v1', requested_provider: 'anthropic', reason: 'Claude was unreachable; fell back to deterministic.' } });
+    expect(d).toMatchObject({ label: 'Deterministic', degraded: true, reason: 'Claude was unreachable; fell back to deterministic.', requested: 'anthropic' });
+    expect(runModel({ status: 'degraded', usage: [], error: null, model_policy: 'deterministic', ai_selection: { provider: 'deterministic', reason: 'anthropic:timeout' } }).reason).toBe('Claude timed out; the deterministic provider finished the work.');
     expect(runModel({ status: 'completed', usage: [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 1, degraded: false }], error: null, model_policy: 'deterministic' })).toMatchObject({ label: 'Deterministic', degraded: false, reason: null });
   });
 });

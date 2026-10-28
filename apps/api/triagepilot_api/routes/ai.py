@@ -175,7 +175,7 @@ def put_ai_settings(body: SettingsBody, request: Request, ctx: RequestContext = 
     ctx.require(Permission.AI_MANAGE, "ai_settings")
     header = request.headers.get("if-match")
     if header is None:
-        raise ApiError("VALIDATION_ERROR", "If-Match header (the settings version you edited) is required")
+        raise ApiError("PRECONDITION_REQUIRED", "If-Match header (the settings version you edited) is required")
     try:
         expected = int(header.strip().strip('"').removeprefix("W/").strip('"'))
     except ValueError as exc:

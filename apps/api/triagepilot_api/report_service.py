@@ -39,7 +39,7 @@ WINDOWS = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta
 def summary_out(r: ReportRow) -> ReportSummary:
     return ReportSummary(id=r.id, tenant_id=r.tenant_id, type=r.type, title=r.title, params=ReportParams(**r.params),  # type: ignore[arg-type]
                          status=r.status, created_by=r.created_by, created_at=r.created_at, schedule_id=r.schedule_id,  # type: ignore[arg-type]
-                         content_hash=r.content_hash)
+                         content_hash=r.content_hash, ai_selection=r.ai_selection)
 
 
 def report_out(r: ReportRow) -> Report:
@@ -157,6 +157,11 @@ def generate_report(report_id: str, tenant_id: str) -> None:
             row.metrics, row.sections = metrics_dump, sec_dump
             row.ai_summary = summary
             row.narrator_facts = _jsonable(facts) if summary else None  # what the summary may cite: resolvable later
+            if summary:  # the model actually used for the narration (deterministic when the tenant did not opt in or it fell back)
+                used = sel or {"purpose": "report_narration", "provider": "deterministic", "model": "deterministic", "hosted": False,
+                               "reason": "gateway_unavailable"}
+                priced = [u for u in usage if u.provider not in ("deterministic", "stub")]
+                row.ai_selection = {**used, **ai_service.totals(usage), "cost_complete": all(u.cost_usd is not None for u in priced)}
             row.ai_summary_verifier = verifier.model_dump(mode="json") if verifier else None
             if summary:
                 row.sections = [*row.sections, ReportSection(

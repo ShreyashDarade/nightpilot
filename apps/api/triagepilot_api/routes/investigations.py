@@ -123,7 +123,7 @@ def _stream(tenant_id: str, run_id: str, poll_s: float = 0.4, max_s: float = 300
     sent_findings = False
     deadline = time.monotonic() + max_s
     while time.monotonic() < deadline:
-        with tenant_session(tenant_id) as db:
+        with tenant_session(tenant_id, read_only=True) as db:
             run = db.execute(
                 select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.id == run_id)
             ).scalar_one_or_none()

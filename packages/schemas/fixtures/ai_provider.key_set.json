@@ -8,14 +8,18 @@
     "key_configured": true,
     "key_last4": "0000",
     "key_set_by": "usr_admin_northstar",
-    "key_set_at": "2026-10-28T14:17:45.478273Z",
+    "key_set_at": "2026-10-28T15:04:25.509525Z",
     "status": "untested",
     "last_tested_at": null,
     "last_test_latency_ms": null,
-    "last_error_category": null
+    "last_error_category": null,
+    "unconfirmed": [
+      "claude-sonnet-5 / claude-opus-5 (legacy) are not in the catalog: the Sonnet 5 price footnote and the id strings were not verified",
+      "x-api-key on GET /v1/models: the docs example shows a Bearer token; the SDK is used, which sends x-api-key"
+    ]
   },
   "meta": {
-    "request_id": "req_01M61DZH812Q84EPVVCFR6ZQ32",
+    "request_id": "req_01M61GMZN0KG15JMWNA10X8NCT",
     "next_cursor": null
   }
 }

@@ -35,12 +35,12 @@
       "tenant_id": "tnt_acme",
       "runs_stopped": 0,
       "engaged_by": "usr_admin_northstar",
-      "at": "2026-10-28T14:17:42.977190Z",
+      "at": "2026-10-28T15:04:22.851976Z",
       "reason": "fixture drill"
     }
   },
   "meta": {
-    "request_id": "req_01M61DZETM5XJRX6E8RPACR5DF",
+    "request_id": "req_01M61GMX2KK15V9QGXQR0J5WC2",
     "next_cursor": null
   }
 }

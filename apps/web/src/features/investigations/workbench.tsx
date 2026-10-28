@@ -179,7 +179,8 @@ export function WorkbenchPage() {
             <span className="font-mono text-xs">{run.prompt_version} · {run.retrieval_version}</span>
             {(() => {
               const rm = runModel(run);
-              return <ModelChip label={rm.label} provider={rm.provider} degraded={rm.degraded} reason={rm.reason} note={run.settings_version != null ? `AI settings version ${run.settings_version}` : undefined} />;
+              const sv = run.ai_selection?.settings_version;
+              return <ModelChip label={rm.label} provider={rm.provider} degraded={rm.degraded} reason={rm.reason} note={[rm.requested ? `Requested ${rm.requested}` : null, sv != null ? `AI settings version ${sv}` : null].filter(Boolean).join(' · ') || undefined} />;
             })()}
           </span>
         }
@@ -313,7 +314,7 @@ export function WorkbenchPage() {
                   </li>
                 ))}
                 <li className="flex justify-between border-t border-line/15 pt-2 text-xs text-muted">
-                  <span>Total cost</span><span className="num font-medium text-fg" title={run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? 'Some calls used a model with an unknown price; the total is a lower bound, capped by max output tokens' : undefined}>{run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? '≥ ' : ''}{usd(run.usage.reduce((a, u) => a + (u.cost_usd ?? 0), 0))}{run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? ' · some unmetered' : ''}</span>
+                  <span>Total cost</span><span className="num font-medium text-fg" title={run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? 'Some calls used a model with an unknown price; the total is a lower bound, capped by max output tokens' : undefined}>{run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? '≥ ' : ''}{usd(run.usage.reduce((a, u) => a + (u.cost_usd ?? 0), 0))}{run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? ' · some unmetered' : ''}</span>
                 </li>
               </ul>
             </Panel>

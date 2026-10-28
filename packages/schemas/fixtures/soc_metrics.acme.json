@@ -21,7 +21,7 @@
     },
     "dispositions": {
       "verdict:insufficient_evidence": 20,
-      "verdict:true_positive": 3,
+      "verdict:true_positive": 1,
       "closed:true_positive_contained_by_isolation_no": 2,
       "closed:true_positive_confirmed_compromise_host": 5,
       "closed:false_positive_approved_vulnerability_sc": 1,
@@ -33,13 +33,13 @@
     "time_to_triage_p50_s": 2760.0,
     "time_to_triage_p90_s": 5964.0,
     "time_to_close_p50_s": 196556.07,
-    "investigations_total": 23,
+    "investigations_total": 21,
     "investigations_by_status": {
       "queued": 0,
       "running": 0,
-      "completed": 22,
+      "completed": 21,
       "degraded": 0,
-      "needs_review": 1,
+      "needs_review": 0,
       "failed": 0,
       "cancelled": 0,
       "timed_out": 0
@@ -47,7 +47,7 @@
     "citation_validity_avg": 1.0,
     "ai_cost_usd": 0.0,
     "actions_by_status": {
-      "pending_approval": 1,
+      "pending_approval": 0,
       "approved": 0,
       "rejected": 1,
       "executing": 0,
@@ -56,10 +56,10 @@
       "expired": 2,
       "rolled_back": 0
     },
-    "cases_opened": 17,
+    "cases_opened": 16,
     "cases_closed": 15,
     "sla_breaches": 4,
-    "pages_sent": 5,
+    "pages_sent": 1,
     "top_techniques": [
       {
         "technique": "T1110",
@@ -205,12 +205,12 @@
         "day": "2026-10-28",
         "alerts": 46,
         "closed": 3,
-        "investigations": 4
+        "investigations": 2
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M61449QNTFT9CE7YVRWZE619",
+    "request_id": "req_01M61CAZMEWVPNAM71YA1WFPNP",
     "next_cursor": null
   }
 }

@@ -68,7 +68,7 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
           <Command.Empty className="px-4 py-8 text-center text-sm text-muted">No matches. Try an alert title, host, user or IP.</Command.Empty>
           <Group heading="Navigate">
             {NAV.flatMap((g) => g.items)
-              .filter((i) => !i.adminOnly || s.can('killSwitch'))
+              .filter((i) => (!i.adminOnly || s.can('killSwitch')) && (!i.cap || s.can(i.cap)))
               .map((i) => (
                 <Command.Item key={i.to} value={`go ${i.label} ${i.keywords ?? ''}`} onSelect={() => go(i.to)} className={itemCls}>
                   <i.icon className="h-4 w-4" aria-hidden />

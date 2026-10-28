@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Idempotency-Key header is required for this operation",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61CB0B5BKAR84FM4WMZ2JH2"
+  }
+}

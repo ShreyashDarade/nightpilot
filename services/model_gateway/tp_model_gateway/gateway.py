@@ -17,6 +17,7 @@ from triagepilot_schemas import ModelUsage
 from .deterministic import DeterministicProvider
 from .egress import EgressPolicy, policy_from_env, provider_choice
 from .providers import AnthropicProvider, OllamaProvider
+from .runtime import BreakerRegistry
 from .safety import RedactionReport, redact
 from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError
 
@@ -33,7 +34,7 @@ class GatewayResult:
     degraded: bool
     provider: str
     attempts: int
-    errors: list[str] = field(default_factory=list)  # sanitized, e.g. "anthropic:timeout"
+    errors: list[str] = field(default_factory=list)  # sanitized categories, e.g. "anthropic:timeout" (never provider text)
     redactions: dict[str, int] = field(default_factory=dict)  # kind -> count, for the security audit event
     skipped: list[str] = field(default_factory=list)  # providers not tried because of policy/breaker
 
@@ -52,6 +53,10 @@ class ModelGateway:
         redact_emails: bool = True,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        call_timeout_s: float | None = None,
+        allow_deterministic_fallback: bool = True,
+        breakers: BreakerRegistry | None = None,
+        breaker_scope: str = "",
     ) -> None:
         if "deterministic" not in providers:
             providers = {**providers, "deterministic": DeterministicProvider()}
@@ -67,8 +72,11 @@ class ModelGateway:
         self._clock = clock
         self.egress: EgressPolicy = EgressPolicy()
         self.resolution: dict[str, str] = {"requested": "(constructed directly)", "resolved": self.primary, "reason": "explicit providers"}
-        self._fails: dict[str, int] = {}
-        self._open_until: dict[str, float] = {}
+        self.call_timeout_s = call_timeout_s  # per-purpose cap on a single provider call (AIPurposeSetting.timeout_s)
+        self.allow_deterministic_fallback = allow_deterministic_fallback
+        # Breakers are per (scope, provider). Per-run gateways pass a shared registry and the tenant id as scope.
+        self._breakers = breakers or BreakerRegistry(threshold=breaker_threshold, cooldown_s=breaker_cooldown_s, clock=clock)
+        self._scope = breaker_scope
 
     def describe(self) -> dict[str, Any]:
         """What this gateway will actually do, for logs and /v1/system/health. Never includes key material."""
@@ -87,7 +95,7 @@ class ModelGateway:
         if policy == POLICY_DETERMINISTIC:
             return [self.providers["deterministic"]], skipped
         chain: list[Provider] = []
-        order = [self.primary] + [n for n in ("anthropic", "ollama") if n != self.primary]
+        order = [self.primary] + [n for n in self.providers if n != self.primary]
         for name in order:
             p = self.providers.get(name)
             if p is None or name == "deterministic":
@@ -98,7 +106,8 @@ class ModelGateway:
             if p.is_hosted and name != self.primary:
                 continue  # a hosted provider is used only when it is the configured primary
             chain.append(p)
-        chain.append(self.providers["deterministic"])
+        if self.allow_deterministic_fallback or not chain:
+            chain.append(self.providers["deterministic"])
         return chain, skipped
 
     def is_ai_available(self, policy: str) -> bool:
@@ -131,7 +140,10 @@ class ModelGateway:
                     break
                 attempts += 1
                 try:
-                    resp = provider.complete(send, timeout_s=remaining if remaining is not None else 60.0)
+                    budget = remaining if remaining is not None else 60.0
+                    if self.call_timeout_s is not None and provider.name != "deterministic":
+                        budget = min(budget, self.call_timeout_s)
+                    resp = provider.complete(send, timeout_s=budget)
                 except ProviderError as e:
                     errors.append(f"{provider.name}:{e.kind}")
                     self._record_failure(provider.name)
@@ -145,13 +157,15 @@ class ModelGateway:
                         break
                     self._sleep(min(delay, self.max_delay_s))
                     continue
-                self._fails[provider.name] = 0
+                self._breakers.success(self._scope, provider.name)
                 degraded = provider.name == "deterministic" and first_real and policy != POLICY_DETERMINISTIC
                 usage = ModelUsage(
                     provider=resp.provider, model=resp.model, input_tokens=resp.input_tokens,
                     output_tokens=resp.output_tokens, cost_usd=resp.cost_usd, latency_ms=resp.latency_ms,
                     degraded=degraded,
                 )
+                if degraded and errors:
+                    usage = usage.model_copy(update={"reason": ", ".join(errors)[:200]})
                 return GatewayResult(
                     response=resp, usage=usage, degraded=degraded, provider=provider.name, attempts=attempts,
                     errors=errors, redactions=dict(redactions.counts), skipped=skipped,
@@ -174,21 +188,11 @@ class ModelGateway:
         return LLMRequest(task=req.task, system=system, prompt=prompt, payload={}, max_tokens=req.max_tokens, json_output=req.json_output), total
 
     def _breaker_open(self, name: str) -> bool:
-        until = self._open_until.get(name)
-        if until is None:
-            return False
-        if self._clock() >= until:
-            del self._open_until[name]
-            self._fails[name] = 0
-            return False
-        return True
+        return name != "deterministic" and self._breakers.is_open(self._scope, name)
 
     def _record_failure(self, name: str) -> None:
-        if name == "deterministic":
-            return
-        self._fails[name] = self._fails.get(name, 0) + 1
-        if self._fails[name] >= self.breaker_threshold:
-            self._open_until[name] = self._clock() + self.breaker_cooldown_s
+        if name != "deterministic":
+            self._breakers.failure(self._scope, name)
 
 
 _log = logging.getLogger("tp.model_gateway")

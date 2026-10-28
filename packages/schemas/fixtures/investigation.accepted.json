@@ -1,7 +1,7 @@
 {
   "data": {
-    "run_id": "run_01M61448PF04FW5WAWKBWDRMNH",
-    "status_url": "/v1/investigations/run_01M61448PF04FW5WAWKBWDRMNH",
+    "run_id": "run_01M61CAVDD8AFW263CE0EQPWKH",
+    "status_url": "/v1/investigations/run_01M61CAVDD8AFW263CE0EQPWKH",
     "status": "queued",
     "budget": {
       "max_steps": 12,
@@ -11,7 +11,7 @@
     "template": "default_triage"
   },
   "meta": {
-    "request_id": "req_01M61448PDBTYVQ1SN5HDVAY3G",
+    "request_id": "req_01M61CAVD1641PD2YVNK2V08PA",
     "next_cursor": null
   }
 }

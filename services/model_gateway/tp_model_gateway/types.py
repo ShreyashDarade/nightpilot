@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 ErrorKind = Literal[
-    "timeout", "rate_limit", "server", "connection", "auth", "bad_request", "refusal", "blocked", "unavailable"
+    "timeout", "rate_limit", "quota", "server", "connection", "auth", "bad_request", "bad_response", "refusal", "blocked", "unavailable"
 ]
 
 
@@ -51,7 +51,7 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: int = 0
-    cost_usd: float = 0.0
+    cost_usd: float | None = 0.0  # None = the model's price is unknown (never guessed): reported as unmetered
     request_id: str | None = None
 
 

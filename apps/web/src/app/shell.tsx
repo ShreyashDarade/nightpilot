@@ -65,7 +65,7 @@ function Sidebar() {
       <Logo />
       <nav className="mt-2 flex-1 space-y-4 overflow-y-auto pr-0.5">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.adminOnly || s.can('killSwitch'));
+          const items = g.items.filter((i) => (!i.adminOnly || s.can('killSwitch')) && (!i.cap || s.can(i.cap)));
           if (!items.length) return null;
           return (
             <div key={g.label}>

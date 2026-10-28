@@ -69,6 +69,15 @@ class _Cancelled(Exception):
     pass
 
 
+class _ModelUnavailable(_Cancelled):
+    """The selected model could not serve a call and the tenant disabled the deterministic fallback: end the run as FAILED.
+    (A subclass of _Cancelled so the nodes' broad `except Exception` handlers re-raise it instead of papering over it.)"""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class _Run:
     def __init__(self, ctx: RunContext, tools: EvidenceTools, gateway: ModelGateway, on_step: StepCallback | None,
                  is_cancelled: CancelCheck | None, clock: Callable[[], float]) -> None:
@@ -100,7 +109,7 @@ class _Run:
 
     @property
     def cost(self) -> float:
-        return sum(u.cost_usd for u in self.usage)
+        return sum(u.cost_usd or 0.0 for u in self.usage)  # unknown prices count as 0: those calls are bounded by tokens, not dollars
 
     def check_cancel(self) -> None:
         if self.is_cancelled is not None and self.is_cancelled():
@@ -205,6 +214,8 @@ class _Run:
         self.check_cancel()
         policy = self.policy
         if self.cost >= self.ctx.max_cost_usd and policy != POLICY_DETERMINISTIC:
+            if not self.gw.allow_deterministic_fallback:
+                raise _ModelUnavailable("cost budget exhausted")
             policy = POLICY_DETERMINISTIC
             self.degraded = True
             self.note("cost budget exhausted; optional model calls replaced by the deterministic fallback")
@@ -212,12 +223,14 @@ class _Run:
         try:
             res = self.gw.complete(req, policy=policy, deadline=self.deadline_at)
         except ProviderError as e:
+            if not self.gw.allow_deterministic_fallback:
+                raise _ModelUnavailable(str(e)[:160] if e.kind == "unavailable" else e.kind) from e
             self.degraded = True
             self.note(f"model unavailable ({e.kind}); used deterministic fallback")
             res = self.gw.providers["deterministic"].complete(req, timeout_s=5.0)  # in-process, cannot fail on network
             from tp_model_gateway import GatewayResult
 
-            res = GatewayResult(response=res, usage=ModelUsage(provider=res.provider, model=res.model, degraded=True), degraded=True, provider="deterministic", attempts=0, errors=[f"all:{e.kind}"])
+            res = GatewayResult(response=res, usage=ModelUsage(provider=res.provider, model=res.model, cost_usd=0.0, degraded=True, reason=f"all:{e.kind}"), degraded=True, provider="deterministic", attempts=0, errors=[f"all:{e.kind}"])
         self.check_cancel()
         self.usage.append(res.usage)
         if res.degraded:
@@ -259,6 +272,9 @@ def run_investigation_full(
         if result is None:
             return outcome(RunStatus.FAILED, None, "model output failed schema validation after one repair attempt")
         verified = _verify(run, result)
+    except _ModelUnavailable as e:
+        run.note(f"model unavailable ({e.reason}) and the deterministic fallback is disabled for this tenant")
+        return outcome(RunStatus.FAILED, None, f"model provider unavailable ({e.reason}); deterministic fallback is disabled")
     except _Cancelled:
         return outcome(RunStatus.CANCELLED, None, "cancelled")
 
@@ -464,7 +480,7 @@ def _synthesize(run: _Run) -> InvestigationResult | None:
         run.degraded = True
         run.note("deadline exceeded before synthesis; deterministic synthesis on partial evidence")
         result = det.synthesize(payload)
-        run.usage.append(ModelUsage(provider="deterministic", model=det.DETERMINISTIC_MODEL, degraded=True))
+        run.usage.append(ModelUsage(provider="deterministic", model=det.DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True))
         run.end(st, "ok", "deterministic synthesis (deadline)")
         return result
 

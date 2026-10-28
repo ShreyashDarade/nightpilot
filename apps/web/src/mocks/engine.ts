@@ -267,6 +267,19 @@ export interface RunBase {
   created_at: string;
   requested_by: string;
   model_policy: string;
+  /** Phase 3: provider/model the run resolved to from the tenant's AI settings (absent on older stored runs = deterministic). */
+  ai_provider?: string;
+  ai_model?: string;
+  degraded_reason?: string | null;
+  settings_version?: number;
+}
+
+/** Relabels the scripted usage with the provider/model the run actually resolved to. */
+function usageFor(base: RunBase, scripted: ModelUsage[]): ModelUsage[] {
+  if (scripted.some((u) => u.degraded)) return scripted;
+  const provider = base.ai_provider ?? 'deterministic';
+  if (provider === 'deterministic') return [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 60, degraded: false }];
+  return scripted.map((u) => ({ ...u, provider, model: base.ai_model ?? u.model }));
 }
 
 /** Materialise the run as it would look `now` — shared by REST snapshots and the SSE playback. */
@@ -296,6 +309,7 @@ export function snapshotRun(base: RunBase, meta: RunMeta, now: number): Investig
   return {
     id: base.id, tenant_id: base.tenant_id, alert_id: base.alert_id, status, template: base.template, created_at: base.created_at, finished_at: finishedAt,
     verdict: done ? script.result.verdict : null, confidence: done ? script.result.confidence : null, requested_by: base.requested_by, model_policy: base.model_policy,
-    prompt_version: 'triage-prompt@2026.10.3', retrieval_version: 'hybrid-rrf@1.4', steps, evidence, usage: done ? script.usage : [], result: done ? script.result : null, error: null,
+    prompt_version: 'triage-prompt@2026.10.3', retrieval_version: 'hybrid-rrf@1.4', steps, evidence, usage: done ? usageFor(base, script.usage) : [], result: done ? script.result : null, error: null,
+    ai_provider: (base.ai_provider ?? 'deterministic') as InvestigationRun['ai_provider'], ai_model: base.ai_model ?? 'rules-v1', degraded_reason: base.degraded_reason ?? null, settings_version: base.settings_version ?? null,
   };
 }

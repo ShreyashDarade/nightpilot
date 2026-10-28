@@ -247,6 +247,14 @@ export interface InvestigationRun extends InvestigationRunSummary {
   usage: ModelUsage[];
   result?: InvestigationResult | null;
   error?: string | null;
+  /**
+   * Phase 3 (api.md "Runs": the run record stores provider, model and settings version; a fallback marks the run
+   * degraded "with the reason"). Not in the shared model yet, so optional; the UI falls back to `usage`.
+   */
+  ai_provider?: AIProviderId | null;
+  ai_model?: string | null;
+  degraded_reason?: string | null;
+  settings_version?: number | null;
 }
 
 export interface CaseEvent {
@@ -405,7 +413,13 @@ export interface SystemHealth {
   db: string;
   queue: string;
   search: string;
-  model_gateway: { status: string; provider: string; degraded: boolean };
+  model_gateway: {
+    status: string;
+    provider: string;
+    degraded: boolean;
+    /** Phase 3: this tenant's resolved provider per purpose (api.md "Runs"). Shape not pinned in the contract yet. */
+    purposes?: Partial<Record<AIPurpose, { provider: AIProviderId | string; model?: string | null; reason?: string | null }>>;
+  };
   /** Not in the draft contract yet: needed so every screen can show the engaged state. Proposed to supervisor. */
   kill_switch?: KillSwitchState;
 }
@@ -679,6 +693,8 @@ export interface HuntExecution {
   groups: HuntGroup[];
   event_ids: string[];
   related_alert_ids: string[];
+  /** event id -> alert ids it belongs to (per-row links; decided 2026-10-28) */
+  event_alert_ids?: Record<string, string[]>;
 }
 
 export interface HuntResult extends HuntExecution {
@@ -862,6 +878,10 @@ export interface Report extends ReportSummary {
    */
   narrator_facts?: Record<string, unknown>;
   error?: string | null;
+  /** Provider/model that narrated the AI summary (Phase 3; optional until the backend records it). */
+  ai_provider?: AIProviderId | null;
+  ai_model?: string | null;
+  degraded_reason?: string | null;
 }
 
 export interface ReportCreate {
@@ -904,4 +924,104 @@ export interface ReportScheduleCreate {
   window: ScheduleWindow;
   timezone: string;
   recipients: string[];
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Phase 3: AI model selection with the tenant's own keys (docs/contracts/api.md "Phase 3").
+ * Mirrors "AI model selection" in packages/schemas models.py. Key material is never returned.
+ * ---------------------------------------------------------------------------------------------- */
+
+export type AIProviderId = 'anthropic' | 'openai' | 'mistral' | 'moonshot' | 'ollama' | 'deterministic';
+export type AIPurpose = 'investigation' | 'report_narration' | 'hunt_ranking';
+export type AIProviderStatus = 'not_configured' | 'untested' | 'ok' | 'auth_failed' | 'unreachable' | 'rate_limited' | 'disabled';
+
+export interface AIModelInfo {
+  /** provider's model id, exactly as the provider API expects it */
+  id: string;
+  display_name: string;
+  context_window?: number | null;
+  /** null = unknown; cost then shows "unmetered" */
+  input_usd_per_mtok?: number | null;
+  output_usd_per_mtok?: number | null;
+  supports_json: boolean;
+  recommended_for: AIPurpose[];
+  /** live-listed with the tenant's key vs bundled default */
+  source: 'provider_api' | 'catalog';
+}
+
+export interface AIProviderInfo {
+  id: AIProviderId;
+  name: string;
+  /** false for ollama/deterministic */
+  hosted: boolean;
+  /** egress host the gateway will contact; null for deterministic */
+  api_host: string | null;
+  key_required: boolean;
+  key_configured: boolean;
+  key_last4?: string | null;
+  key_set_by?: string | null;
+  key_set_at?: string | null;
+  status: AIProviderStatus;
+  last_tested_at?: string | null;
+  last_test_latency_ms?: number | null;
+  /** sanitized, never raw provider text */
+  last_error_category?: string | null;
+}
+
+export interface AIProviderTestResult {
+  provider: AIProviderId;
+  ok: boolean;
+  latency_ms?: number | null;
+  status: 'ok' | 'auth_failed' | 'unreachable' | 'rate_limited' | 'bad_response';
+  models_found: number;
+  error_category?: string | null;
+  tested_at: string;
+}
+
+export interface AIPurposeSetting {
+  provider: AIProviderId;
+  /** must be a model id of that provider; ignored for deterministic */
+  model: string;
+  /** 64..32000 */
+  max_output_tokens: number;
+  /** 5..120 */
+  timeout_s: number;
+}
+
+export interface AISettings {
+  tenant_id: string;
+  /** master switch; false = no hosted call regardless of purposes */
+  allow_hosted: boolean;
+  purposes: Record<AIPurpose, AIPurposeSetting>;
+  fallback_to_deterministic: boolean;
+  /** 0..20 */
+  max_cost_per_run_usd: number;
+  monthly_budget_usd?: number | null;
+  redact_before_hosted: boolean;
+  version: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+/** PUT /v1/ai/settings body: AISettings without server-owned fields (version goes in If-Match). */
+export type AISettingsUpdate = Omit<AISettings, 'tenant_id' | 'version' | 'updated_by' | 'updated_at'>;
+
+export interface AIUsageProvider {
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  errors: number;
+  fallbacks: number;
+}
+
+export interface AIUsageSummary {
+  window_from: string;
+  window_to: string;
+  /** provider -> metrics */
+  by_provider: Record<string, Partial<AIUsageProvider>>;
+  month_to_date_cost_usd: number;
+  monthly_budget_usd?: number | null;
 }

@@ -5,39 +5,60 @@ Keys and endpoints come from the environment only; nothing is hardcoded.
 
 from __future__ import annotations
 
+import hashlib
 import os
+import threading
 import time
+from collections import OrderedDict
 from typing import Any
 
 import httpx
 
+from . import registry
 from .egress import ANTHROPIC_DEFAULT_HOST, EgressDenied, EgressPolicy
 from .types import LLMRequest, LLMResponse, ProviderError
 
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
 
-# USD per million tokens (input, output), from Anthropic's published list prices at time of writing.
-# Override with TRIAGEPILOT_PRICE_IN_PER_MTOK / TRIAGEPILOT_PRICE_OUT_PER_MTOK when prices change.
-_PRICES: dict[str, tuple[float, float]] = {
-    "claude-opus-5-5": (4.0, 20.0),
-    "claude-opus-5": (5.0, 25.0),
-    "claude-sonnet-5-5": (2.0, 10.0),
-    "claude-sonnet-5": (2.0, 10.0),
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-fable-5-1": (10.0, 50.0),
-}
-
-
-def price_for(model: str) -> tuple[float, float]:
+def price_for(model: str) -> tuple[float, float] | None:
+    """(input, output) USD per million tokens, or None when the price is unknown. Prices come from the catalog
+    (`registry`, official pricing page). TRIAGEPILOT_PRICE_IN_PER_MTOK / _OUT_ override them for an operator who negotiated rates."""
     env_in, env_out = os.getenv("TRIAGEPILOT_PRICE_IN_PER_MTOK"), os.getenv("TRIAGEPILOT_PRICE_OUT_PER_MTOK")
     if env_in and env_out:
         return float(env_in), float(env_out)
-    return _PRICES.get(model, (5.0, 25.0))  # unknown model: assume a high price so budgets fail safe
+    p = registry.price_for("anthropic", model)
+    return (p.input, p.output) if p else None
 
 
-def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
-    pin, pout = price_for(model)
-    return round(input_tokens / 1e6 * pin + output_tokens / 1e6 * pout, 6)
+def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """Cost of one call, or None when the model's price is unknown (reported as "unmetered", never guessed)."""
+    env = price_for(model) if os.getenv("TRIAGEPILOT_PRICE_IN_PER_MTOK") and os.getenv("TRIAGEPILOT_PRICE_OUT_PER_MTOK") else None
+    if env is not None:
+        return round(input_tokens / 1e6 * env[0] + output_tokens / 1e6 * env[1], 6)
+    p = registry.price_for("anthropic", model)
+    return p.cost(input_tokens, output_tokens) if p else None
+
+
+# One SDK client per (base URL, key digest), reused across calls and runs: keeps the connection pool (and TLS session) warm.
+_clients: OrderedDict[tuple[str, str], Any] = OrderedDict()
+_clients_lock = threading.Lock()
+_MAX_CLIENTS = 16
+
+
+def _pooled_sdk_client(base_url: str, api_key: str) -> Any:
+    import anthropic
+
+    k = (base_url, hashlib.sha256(api_key.encode()).hexdigest())
+    with _clients_lock:
+        c = _clients.get(k)
+        if c is not None:
+            _clients.move_to_end(k)
+            return c
+        c = anthropic.Anthropic(api_key=api_key, base_url=base_url, max_retries=0, timeout=30.0)
+        _clients[k] = c
+        while len(_clients) > _MAX_CLIENTS:
+            _clients.popitem(last=False)
+        return c
 
 
 class AnthropicProvider:
@@ -68,6 +89,9 @@ class AnthropicProvider:
         self._api_key = api_key if api_key is not None else os.getenv("ANTHROPIC_API_KEY")
         self._client = client
 
+    def __repr__(self) -> str:  # never reveals the key
+        return f"<AnthropicProvider model={self.model}>"
+
     def _get_client(self, timeout_s: float) -> Any:
         if self._client is not None:
             return self._client
@@ -77,7 +101,7 @@ class AnthropicProvider:
             raise ProviderError("unavailable", "the 'anthropic' package is not installed", retryable=False) from e
         if not self._api_key:
             raise ProviderError("auth", "ANTHROPIC_API_KEY is not set", retryable=False)
-        return anthropic.Anthropic(api_key=self._api_key, base_url=self.base_url, max_retries=0, timeout=timeout_s)
+        return _pooled_sdk_client(self.base_url, self._api_key)
 
     def complete(self, req: LLMRequest, *, timeout_s: float) -> LLMResponse:
         if self.egress is not None:
@@ -140,26 +164,40 @@ class AnthropicProvider:
 
         try:
             return client.with_options(timeout=timeout_s).messages.create(**kwargs)
-        except anthropic.APITimeoutError as e:
-            raise ProviderError("timeout", "model request timed out", retryable=True) from e
-        except anthropic.RateLimitError as e:
+        except Exception as e:
+            mapped = map_sdk_error(anthropic, e)
+            if mapped is None:
+                raise
+            raise mapped from e
+
+
+def map_sdk_error(anthropic: Any, e: Exception) -> ProviderError | None:
+    """Anthropic SDK exception -> ProviderError with a fixed message (never the provider's text), or None if it is not an SDK error."""
+    if isinstance(e, anthropic.APITimeoutError):  # before APIConnectionError, which it subclasses in the real SDK
+        return ProviderError("timeout", "model request timed out", retryable=False)
+    if isinstance(e, anthropic.RateLimitError):
+        if "enforced_spend_limit_reached" in str(getattr(e, "body", "")):  # a spend cap, not a rate limit: retrying cannot help
+            return ProviderError("quota", "provider spend limit reached", retryable=False)
+        ra = None
+        try:
+            ra = float(e.response.headers.get("retry-after", ""))
+        except (ValueError, AttributeError, TypeError):
+            pass
+        if ra is not None and not 0 <= ra <= 60:
             ra = None
-            try:
-                ra = float(e.response.headers.get("retry-after", ""))
-            except (ValueError, AttributeError, TypeError):
-                pass
-            raise ProviderError("rate_limit", "rate limited by provider", retryable=True, retry_after_s=ra) from e
-        except anthropic.AuthenticationError as e:
-            raise ProviderError("auth", "provider rejected credentials", retryable=False) from e
-        except anthropic.PermissionDeniedError as e:
-            raise ProviderError("auth", "provider denied permission", retryable=False) from e
-        except anthropic.BadRequestError as e:
-            raise ProviderError("bad_request", f"provider rejected request: {getattr(e, 'message', 'bad request')[:200]}", retryable=False) from e
-        except anthropic.APIConnectionError as e:
-            raise ProviderError("connection", "could not reach provider", retryable=True) from e
-        except anthropic.APIStatusError as e:
-            retry = e.status_code >= 500 or e.status_code in (408, 409, 429)
-            raise ProviderError("server" if retry else "bad_request", f"provider error {e.status_code}", retryable=retry) from e
+        return ProviderError("rate_limit", "rate limited by provider", retryable=True, retry_after_s=ra)
+    if isinstance(e, anthropic.AuthenticationError):
+        return ProviderError("auth", "provider rejected credentials", retryable=False)
+    if isinstance(e, anthropic.PermissionDeniedError):
+        return ProviderError("auth", "provider denied permission", retryable=False)
+    if isinstance(e, anthropic.BadRequestError):
+        return ProviderError("bad_request", "provider rejected the request", retryable=False)
+    if isinstance(e, anthropic.APIConnectionError):
+        return ProviderError("connection", "could not reach provider", retryable=False)
+    if isinstance(e, anthropic.APIStatusError):
+        retry = e.status_code >= 500  # 5xx incl. 529 overloaded; other 4xx are not retried
+        return ProviderError("server" if retry else "bad_request", f"provider error {e.status_code}", retryable=retry)
+    return None
 
 
 class OllamaProvider:

@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "hex_01M61449FGHGEYFWKXJSWMNJR6",
+      "id": "hex_01M61CAYGV3R4VJ59Z4AQK2PYF",
       "tenant_id": "tnt_acme",
       "hunt_id": "hunt_acme_02",
       "hunt_version": 1,
@@ -16,17 +16,17 @@
           "entity": null
         },
         "text": null,
-        "window_from": "2026-10-21T11:25:35.599931Z",
-        "window_to": "2026-10-28T11:25:35.599931Z",
+        "window_from": "2026-10-21T13:49:02.358933Z",
+        "window_to": "2026-10-28T13:49:02.358933Z",
         "group_by": "event_type",
         "limit": 200
       },
-      "query_fingerprint": "72fbcdd6da0d7c163448f2feb15efdf2e7fe4516da2aa5d587b90ae49715247e",
+      "query_fingerprint": "e7bf52e5a11b918265dec507ee9414597672d7b1c41e72958aea97fae39f5ab7",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T11:25:35.600723Z",
+      "executed_at": "2026-10-28T13:49:02.363952Z",
       "total": 7,
       "truncated": false,
-      "duration_ms": 0,
+      "duration_ms": 4,
       "rows_scanned": 7,
       "groups": [
         {
@@ -70,10 +70,11 @@
         "al_acme_0037",
         "al_acme_0048",
         "al_acme_0049"
-      ]
+      ],
+      "event_alert_ids": {}
     },
     {
-      "id": "hex_01M61449EX5W5MD12RGXCM59MJ",
+      "id": "hex_01M61CAYEHRDS59DYEMQCYXZ33",
       "tenant_id": "tnt_acme",
       "hunt_id": null,
       "hunt_version": null,
@@ -95,10 +96,10 @@
       },
       "query_fingerprint": "5e2534f19872c71b1e3f8a721a03df26e1cf37243480629f0fd3b8256a7700c9",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T11:25:35.581357Z",
+      "executed_at": "2026-10-28T13:49:02.289332Z",
       "total": 7,
       "truncated": false,
-      "duration_ms": 1,
+      "duration_ms": 9,
       "rows_scanned": 7,
       "groups": [
         {
@@ -142,11 +143,12 @@
         "al_acme_0037",
         "al_acme_0048",
         "al_acme_0049"
-      ]
+      ],
+      "event_alert_ids": {}
     }
   ],
   "meta": {
-    "request_id": "req_01M61449FZJH769TE0XD5EF1HE",
+    "request_id": "req_01M61CAYJQ71V700KFV8BDMY9S",
     "next_cursor": null
   }
 }

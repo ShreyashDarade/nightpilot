@@ -63,6 +63,7 @@ import type {
 import { citedKeys, resolveMetric } from '@/lib/citations';
 import { detectIocType } from '@/lib/ioc';
 import { audit, body, fail, guarded, invalid, notFound, ok } from './handlers';
+import { resolvePurpose } from './ai-state';
 import { fakeSha256 } from './seed';
 
 /* ------------------------------------------------------------------ fixture loading */
@@ -291,6 +292,10 @@ function createReport(tid: string, sub: string, type: ReportType, params: Report
     content_hash: null,
     metrics: t.metrics ? { ...t.metrics, window_from: params.window_from, window_to: params.window_to, timezone: params.timezone } : t.metrics,
   };
+  const ai = resolvePurpose(tid, 'report_narration');
+  r.ai_provider = params.include_ai_summary ? ai.provider : null;
+  r.ai_model = params.include_ai_summary ? ai.model : null;
+  r.degraded_reason = params.include_ai_summary && ai.fellBack ? ai.reason : null;
   if (!params.include_ai_summary) {
     r.ai_summary = null;
     r.ai_summary_verifier = null;

@@ -1,6 +1,7 @@
 import {
   Activity,
   BellRing,
+  Bot,
   BrainCircuit,
   Briefcase,
   Compass,
@@ -19,6 +20,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+import type { Capability } from '@/lib/permissions';
 
 export interface NavItem {
   to: string;
@@ -26,6 +28,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** only for administrators (platform operators see the full page) */
   adminOnly?: boolean;
+  /** hidden unless the role has this capability */
+  cap?: Capability;
   badge?: 'approvals' | 'pages' | 'review';
   shortcut?: string;
   keywords?: string;
@@ -71,6 +75,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
+      { to: '/admin/ai', label: 'Administration · AI models', icon: Bot, cap: 'viewAi', keywords: 'ai model provider llm claude anthropic openai mistral moonshot kimi ollama api key byok budget latency' },
       { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },
     ],
   },

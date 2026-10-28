@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "rpt_01M61449VF7GTEA8GZP1RW3FKB",
+      "id": "rpt_01M61CB00R31K2W3ZFR65A8STR",
       "tenant_id": "tnt_acme",
       "type": "incident",
       "title": "Incident report: 2026-10-21 to 2026-10-28 (UTC)",
@@ -9,17 +9,17 @@
         "window_from": "2026-10-21T12:00:00Z",
         "window_to": "2026-10-28T12:00:00Z",
         "timezone": "UTC",
-        "case_id": "case_01M614477QM4TS709B1JFWAB8V",
+        "case_id": "case_01M61CANTB74V0GBQB9Q4Z7ANH",
         "include_ai_summary": true
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T11:25:35.983511Z",
+      "created_at": "2026-10-28T13:49:03.896538Z",
       "schedule_id": null,
-      "content_hash": "baec826ee2f766b2867dddfc326fc8d10378240a77799309b6b251130f5ee25e"
+      "content_hash": "8a9cc81908ef35f149b30cef5b1e3d7bc71b6517eb9e072851cc16f1aa396c57"
     },
     {
-      "id": "rpt_01M61449T6F3AEFBW9MPP0VNBJ",
+      "id": "rpt_01M61CAZXF6CMYQVD1NXQ2DHYX",
       "tenant_id": "tnt_acme",
       "type": "executive",
       "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -32,12 +32,12 @@
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T11:25:35.942252Z",
+      "created_at": "2026-10-28T13:49:03.791335Z",
       "schedule_id": null,
-      "content_hash": "70b42397c65273eb304a946c344521b2c39973b144d85988f1b742844c38e9dd"
+      "content_hash": "0c3161aee8797a20c39aee0c7b3e9a11c9ba6c619da6f001a400c0956b938601"
     },
     {
-      "id": "rpt_01M61449RWD7WKVBDE5DCJ859D",
+      "id": "rpt_01M61CAZSFP6JS3G6TYCKGX8PF",
       "tenant_id": "tnt_acme",
       "type": "soc_metrics",
       "title": "SOC metrics: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -50,13 +50,13 @@
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T11:25:35.900842Z",
+      "created_at": "2026-10-28T13:49:03.663719Z",
       "schedule_id": null,
-      "content_hash": "ccc8612e110139502157226bc9897e0bae14adc21438e815eb5f1a5086ff36c5"
+      "content_hash": "678707e8b33fc6967c25cf8b8a4c43e474f2f1c16db92d398f0330e640aaa0a3"
     }
   ],
   "meta": {
-    "request_id": "req_01M61449WGW9PQVR748NWYYW3V",
+    "request_id": "req_01M61CB03WMKCEVWX8X079MCRW",
     "next_cursor": null
   }
 }

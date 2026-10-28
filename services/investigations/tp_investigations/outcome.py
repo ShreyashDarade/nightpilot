@@ -39,7 +39,13 @@ class InvestigationOutcome:
 
     @property
     def total_cost_usd(self) -> float:
-        return round(sum(u.cost_usd for u in self.usage), 6)
+        """Sum of the KNOWN call costs. A call with an unknown price (cost_usd is None) adds nothing: see `cost_complete`."""
+        return round(sum(u.cost_usd or 0.0 for u in self.usage), 6)
+
+    @property
+    def cost_complete(self) -> bool:
+        """False when any call's price was unknown, so the total is a lower bound and the UI should say "unmetered"."""
+        return all(u.cost_usd is not None for u in self.usage)
 
     @property
     def degraded(self) -> bool:

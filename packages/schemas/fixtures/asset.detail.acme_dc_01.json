@@ -11,7 +11,7 @@
     ],
     "owner": "it-acme@acme.test",
     "source": "cmdb",
-    "updated_at": "2026-10-28T11:25:12.666564Z",
+    "updated_at": "2026-10-28T13:47:19.746788Z",
     "open_alert_count": 5,
     "open_vulnerability_count": 1,
     "alerts": [
@@ -152,7 +152,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61449P7WENV94WE9Q4RPY42",
+    "request_id": "req_01M61CAZEXG92Q367HHBTNF94H",
     "next_cursor": null
   }
 }

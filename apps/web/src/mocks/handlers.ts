@@ -21,6 +21,7 @@ import type {
 import { can, type Capability } from '@/lib/permissions';
 import { buildScript, snapshotRun, speed, type RunBase, type RunMeta } from './engine';
 import { getKillSwitch, killSwitchBlocks } from './state';
+import { resolvePurpose } from './ai-state';
 import { ago, buildTenant, fakeSha256, fromNow, liveAlertSpec, materialize, NOW, POLICY_VERSION, TENANTS, USERS, userName, type TenantDB } from './seed';
 
 /* ------------------------------------------------------------------ state */
@@ -240,7 +241,7 @@ export const handlers = [
 
   http.get('*/v1/system/health', guarded(null, ({ c }) => {
     const deg = isDegraded();
-    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : 'hosted', degraded: deg }, kill_switch: (() => { const k = getKillSwitch(); return k.engaged && (k.scope === 'all' || k.tenant_id === c.tid) ? k : { engaged: false }; })() });
+    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : resolvePurpose(c.tid, 'investigation').provider, degraded: deg, purposes: Object.fromEntries((['investigation', 'report_narration', 'hunt_ranking'] as const).map((p) => { const r = resolvePurpose(c.tid, p, deg); return [p, { provider: r.provider, model: r.model, reason: r.reason }]; })) }, kill_switch: (() => { const k = getKillSwitch(); return k.engaged && (k.scope === 'all' || k.tenant_id === c.tid) ? k : { engaged: false }; })() });
   })),
 
   http.get('*/v1/overview', guarded(null, ({ d, c }, req) => {
@@ -369,7 +370,12 @@ export const handlers = [
     const script = buildScript(a, id, deg, c.tid, related, d.events[a.id] ?? []);
     script.evidence.forEach((e) => (d.evidence[e.evidence.id] = { ...e.evidence, run_id: id }));
     const startedAt = Date.now();
-    const base: RunBase = { id, tenant_id: c.tid, alert_id: a.id, template: 'default_triage', created_at: new Date(startedAt).toISOString(), requested_by: c.sub, model_policy: deg ? 'deterministic' : 'hosted_default' };
+    const ai = resolvePurpose(c.tid, 'investigation', deg);
+    const base: RunBase = {
+      id, tenant_id: c.tid, alert_id: a.id, template: 'default_triage', created_at: new Date(startedAt).toISOString(), requested_by: c.sub, model_policy: deg ? 'deterministic' : 'hosted_default',
+      ai_provider: deg ? 'deterministic' : ai.provider, ai_model: deg ? 'rules-v1' : ai.model, settings_version: ai.version,
+      degraded_reason: deg ? (ai.reason ?? 'The model gateway is degraded; the deterministic provider ran this investigation.') : ai.fellBack ? ai.reason : null,
+    };
     runs.set(id, { base, meta: { script, startedAt } });
     persistRun(id, { base, startedAt, degraded: deg });
     if (a.status === 'new' || a.status === 'triaging') a.status = 'investigating';

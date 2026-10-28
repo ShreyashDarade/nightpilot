@@ -25,6 +25,8 @@ interface RequestOpts {
   signal?: AbortSignal;
   idempotencyKey?: string;
   reauthToken?: string;
+  /** Extra headers, e.g. If-Match for optimistic concurrency. */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -79,6 +81,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   const headers = authHeaders(opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined);
   if (wantsIdempotency(method, path)) headers['Idempotency-Key'] = opts.idempotencyKey ?? crypto.randomUUID();
   if (opts.reauthToken) headers['X-Reauth-Token'] = opts.reauthToken;
+  if (opts.headers) Object.assign(headers, opts.headers);
   let res: Response;
   try {
     res = await fetch(buildUrl(path, opts.query), {
@@ -145,4 +148,5 @@ export const http = {
   post: <T>(path: string, body?: unknown, o?: { idempotencyKey?: string; reauthToken?: string }) =>
     request<T>('POST', path, { body: body ?? {}, ...o }),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
+  put: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PUT', path, { body, ...o }),
 };

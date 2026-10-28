@@ -12,4 +12,6 @@ regexes = [
   '''sk-test-KEY-123456789abcdef''',
   '''sk-ant-api03-THIS-MUST-NEVER-APPEAR-IN-LOGS-0123456789''',
   '''abcd1234efgh''',
+  # Idempotency / external keys are ULID identifiers, not secrets (exk_<26-char Crockford base32>)
+  '''exk_[0-9A-HJKMNP-TV-Z]{26}''',
 ]

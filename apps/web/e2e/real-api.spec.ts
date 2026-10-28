@@ -170,7 +170,7 @@ test('every screen renders against the real API with no console errors or error 
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()} :: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${page.url()} :: ${e.message}`));
   await signIn(page, 'admin@northstar.test'); // platform operator sees every screen incl. Agent safety
-  const paths = ['/', '/alerts', '/incidents', '/pages', '/review', '/investigations', '/graph', '/cases', '/hunting', '/intel', '/intel?tab=iocs', '/intel?tab=techniques', '/intel?tab=assets', '/intel?tab=vulnerabilities', '/reports', '/reports?tab=reports', '/reports?tab=schedules', '/automation', '/decoys', '/identities', '/integrations', '/admin/audit', '/admin/agent-safety'];
+  const paths = ['/', '/alerts', '/incidents', '/pages', '/review', '/investigations', '/graph', '/cases', '/hunting', '/intel', '/intel?tab=iocs', '/intel?tab=techniques', '/intel?tab=assets', '/intel?tab=vulnerabilities', '/reports', '/reports?tab=reports', '/reports?tab=schedules', '/automation', '/decoys', '/identities', '/integrations', '/admin/audit', '/admin/ai', '/admin/agent-safety'];
   for (const p of paths) {
     await page.goto(p);
     await settle(page); // pages poll, so networkidle never settles

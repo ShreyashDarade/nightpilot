@@ -142,7 +142,7 @@ describe('hunt execute 422 per-parameter errors', () => {
 });
 
 describe('re-auth errors never sign the user out', () => {
-  it('treats the key routes' 401 "Re-authentication required" as re-auth, not a lost session', () => {
+  it('treats a 401 "Re-authentication required" from the key routes as re-auth, not a lost session', () => {
     expect(isReauthRequired(new ApiError({ code: 'AUTHENTICATION_REQUIRED', message: 'Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token', status: 401 }))).toBe(true);
     expect(isReauthRequired(new ApiError({ code: 'PERMISSION_DENIED', message: 'x', status: 403, details: [{ rule: 'reauth_required' }] }))).toBe(true);
     expect(isReauthRequired(new ApiError({ code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.', status: 401 }))).toBe(false);

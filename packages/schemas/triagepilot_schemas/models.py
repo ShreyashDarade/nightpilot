@@ -563,7 +563,8 @@ class SocMetrics(Model):
     investigations_total: int
     investigations_by_status: dict[RunStatus, int]
     citation_validity_avg: float | None
-    ai_cost_usd: float
+    ai_cost_usd: float  # sum over priced calls only
+    ai_unmetered_calls: int = 0  # hosted calls whose price is unknown (excluded from ai_cost_usd)
     actions_by_status: dict[ActionStatus, int]
     cases_opened: int
     cases_closed: int
@@ -816,6 +817,9 @@ class InvestigationRun(InvestigationRunSummary):
     usage: list[ModelUsage] = []
     result: InvestigationResult | None = None
     error: str | None = None
+    # Resolved model selection for this run: provider, model, hosted, requested_provider, reason,
+    # settings_version, cost_complete. Never contains key material.
+    ai_selection: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------- cases & actions

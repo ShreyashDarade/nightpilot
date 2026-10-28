@@ -158,7 +158,7 @@ def run_out(db: Session, r: InvestigationRunRow) -> InvestigationRun:
         prompt_version=r.prompt_version, retrieval_version=r.retrieval_version,
         steps=[RunStep(**s) for s in r.steps], evidence=[evidence_out(e) for e in ev_rows],
         usage=[ModelUsage(**u) for u in r.usage],
-        result=InvestigationResult(**r.result) if r.result else None, error=r.error,
+        result=InvestigationResult(**r.result) if r.result else None, error=r.error, ai_selection=r.ai_selection,
     )
 
 

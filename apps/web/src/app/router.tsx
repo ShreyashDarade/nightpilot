@@ -1,4 +1,4 @@
-import { Link, Outlet, RouterProvider, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { Link, Outlet, RouterProvider, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { Compass } from 'lucide-react';
 import { onUnauthorized } from '@/api/client';
 import { AuditPage } from '@/features/admin/audit-page';
@@ -8,10 +8,9 @@ import { AutomationPage } from '@/features/automation/automation-page';
 import { CaseWorkspacePage } from '@/features/cases/case-workspace';
 import { CasesListPage } from '@/features/cases/cases-list';
 import { GraphPage } from '@/features/graph/graph-page';
-import { HuntingPage, type HuntingSearch } from '@/features/hunting/hunting-page';
-import { INTEL_TABS, IntelPage, type IntelSearch, type IntelTab } from '@/features/intel/intel-page';
-import { ReportViewerPage } from '@/features/reports/report-viewer';
-import { ReportsPage, type ReportsSearch } from '@/features/reports/reports-page';
+import type { HuntingSearch } from '@/features/hunting/hunting-page';
+import type { IntelSearch, IntelTab } from '@/features/intel/intel-page';
+import type { ReportsSearch } from '@/features/reports/reports-page';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
 import { WorkbenchPage } from '@/features/investigations/workbench';
@@ -71,6 +70,12 @@ const graphRoute = createRoute({
 });
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+// Phase 2 areas are code-split: they load on first visit.
+const HuntingPage = lazyRouteComponent(() => import('@/features/hunting/hunting-page'), 'HuntingPage');
+const IntelPage = lazyRouteComponent(() => import('@/features/intel/intel-page'), 'IntelPage');
+const ReportsPage = lazyRouteComponent(() => import('@/features/reports/reports-page'), 'ReportsPage');
+const ReportViewerPage = lazyRouteComponent(() => import('@/features/reports/report-viewer'), 'ReportViewerPage');
+const INTEL_TABS: IntelTab[] = ['lookup', 'iocs', 'techniques', 'assets', 'vulnerabilities'];
 const huntingRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/hunting',
@@ -120,7 +125,7 @@ const routeTree = rootRoute.addChildren([
     intelRoute,
     legacyIntelRoute,
     reportsRoute,
-    child('/reports/$reportId', ReportViewerPage),
+    createRoute({ getParentRoute: () => authedRoute, path: '/reports/$reportId', component: ReportViewerPage }),
     ...phase15Routes(authedRoute),
   ]),
 ]);

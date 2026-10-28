@@ -4,11 +4,11 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  * M3: the core flow against the REAL API (no mocks). Skipped unless E2E_REAL_API=1.
  *
  *   # API on :8000 (seeded); a web build with VITE_USE_MOCKS=false on some port:
- *   VITE_USE_MOCKS=false VITE_API_URL=http://localhost:8000 npx vite --port 5181
+ *   VITE_USE_MOCKS=false VITE_API_URL= npx vite --port 5181      # empty URL = same-origin /v1 proxy (vite.config)
  *   E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5181 npx playwright test e2e/real-api.spec.ts
  *
- * The alert is picked at runtime (an un-cased host alert with no run yet), so the spec works on any seed
- * and can be re-run until the seed runs out of fresh host alerts.
+ * The alert is picked at runtime (see candidates()), so the spec works on any seed. Each run escalates one
+ * alert to a case, so a seed eventually runs out of un-cased host alerts; reseed the API then.
  */
 const REAL = process.env.E2E_REAL_API === '1';
 const API = (process.env.E2E_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
@@ -20,18 +20,31 @@ test.use({ trace: 'off' });
 
 interface AlertRow { id: string; status: string; case_id: string | null; latest_run_status: string | null; primary_entity: { kind: string; value: string } | null; attack_techniques: string[] }
 
+/**
+ * Candidate alerts for the flow, best first: un-cased host alerts whose latest run already proposed an action
+ * (re-running them is deterministic), then fresh host alerts with endpoint-compromise techniques, then any fresh one.
+ */
 async function candidates(request: APIRequestContext): Promise<AlertRow[]> {
   const login = await request.post(`${API}/v1/auth/login`, { data: { email: 'l2@acme.test', password: 'demo1234' } });
   expect(login.ok()).toBeTruthy();
-  const token = (await login.json()).data.token as string;
-  const res = await request.get(`${API}/v1/alerts?limit=200`, { headers: { Authorization: `Bearer ${token}` } });
-  const rows = (await res.json()).data as AlertRow[];
-  const fresh = rows.filter((a) => a.status === 'new' && !a.case_id && !a.latest_run_status && a.primary_entity?.kind === 'host');
-  // Endpoint-compromise techniques tend to make the agent propose isolate_host; then highest risk first.
+  const headers = { Authorization: `Bearer ${(await login.json()).data.token as string}` };
+  const all = (await (await request.get(`${API}/v1/alerts?limit=200`, { headers })).json()).data as AlertRow[];
+  const rows = all.filter((a) => !a.case_id && a.primary_entity?.kind === 'host' && a.status !== 'closed' && a.status !== 'suppressed');
+  // Hosts with ransomware / credential-dumping / lateral-movement alerts: the agent finds a chain there and proposes isolation.
+  const hot = new Set(all.filter((a) => a.primary_entity?.kind === 'host' && a.attack_techniques.some((t) => /^T(1486|1003|1021)/.test(t))).map((a) => a.primary_entity!.value));
+  const runs = ((await (await request.get(`${API}/v1/investigations`, { headers })).json()).data as { id: string; alert_id: string; status: string }[]).slice(0, 25);
+  const proposing = new Set<string>();
+  for (const r of runs) {
+    if (r.status !== 'completed' && r.status !== 'needs_review') continue;
+    const run = (await (await request.get(`${API}/v1/investigations/${r.id}`, { headers })).json()).data as { result?: { proposed_actions?: unknown[] } };
+    if (run.result?.proposed_actions?.length) proposing.add(r.alert_id);
+  }
   const likely = (a: AlertRow) => a.attack_techniques.some((t) => /^T(1486|1059|1021|1611|1003|1055|1098|1136)/.test(t));
-  const order = [...fresh].sort((a, b) => Number(likely(b)) - Number(likely(a)));
-  if (!order.length) throw new Error('No fresh host alert left in this seed (status new, no case, no run). Reseed the API.');
-  return order.slice(0, 4);
+  const fresh = rows.filter((a) => a.status === 'new' && !a.latest_run_status);
+  const onHot = (a: AlertRow) => hot.has(a.primary_entity!.value);
+  const order = [...rows.filter((a) => proposing.has(a.id)), ...fresh.filter(likely), ...rows.filter(onHot), ...fresh];
+  if (!order.length) throw new Error('No un-cased host alert left in this seed. Reseed the API.');
+  return [...new Map(order.map((a) => [a.id, a])).values()].slice(0, 4);
 }
 
 async function signIn(page: Page, email: string) {
@@ -48,14 +61,13 @@ const settle = async (page: Page) => {
   await page.waitForTimeout(1800);
 };
 
+/** Keyboard hold (Space): immune to layout shifts from polling re-renders, which cancel a pointer hold. */
 async function hold(page: Page, button: ReturnType<Page['getByRole']>, ms: number) {
   await button.scrollIntoViewIfNeeded();
-  const box = await button.boundingBox();
-  if (!box) throw new Error('hold button not visible');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
+  await button.focus();
+  await page.keyboard.down(' ');
   await page.waitForTimeout(ms);
-  await page.mouse.up();
+  await page.keyboard.up(' ');
 }
 
 test('L2 investigates, escalates and proposes isolation; a manager approves and executes; the audit log shows it', async ({ page, request }) => {
@@ -68,9 +80,9 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
   let alert: AlertRow | undefined;
   for (const cand of await candidates(request)) {
     await page.goto(`/alerts/${cand.id}`);
-    await page.getByRole('button', { name: /Start AI investigation/ }).click();
+    await page.getByRole('button', { name: /Start AI investigation|Re-run investigation/ }).click();
     await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible(); // opens the live workbench
-    await expect(page.getByText(/Verified ·|Needs review/).first()).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText(/Verified|Needs review/).first()).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText('AI · generated').first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Evidence \d+/ }).first()).toBeVisible();
     await page.goto(`/alerts/${cand.id}`);
@@ -82,7 +94,6 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
     console.warn(`[real-api] ${cand.id}: the agent proposed no action; trying the next alert`);
   }
   if (!alert) throw new Error('None of the candidate alerts produced an AI action proposal.');
-  const host = alert.primary_entity!.value;
 
   // escalate to a case
   await page.getByRole('button', { name: 'Escalate to case' }).click();
@@ -93,12 +104,13 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
 
   // propose isolation from the AI proposal (a request only; nothing executes)
   await expect(proposals.first()).toBeVisible();
-  const isolate = proposals.filter({ hasText: 'Isolate host' }).filter({ hasText: host });
+  // the agent may propose isolating a related host, not only the alert's primary entity
+  const isolate = proposals.filter({ hasText: 'Isolate host' });
   const useIsolate = (await isolate.count()) > 0;
   if (!useIsolate) console.warn(`[real-api] ${alert.id}: no isolate_host proposal; using the first AI proposal instead`);
   const proposal = useIsolate ? isolate.first() : proposals.first();
   const label = useIsolate ? 'Isolate host' : (await proposal.locator('span').first().innerText()).trim();
-  const target = useIsolate ? host : (await proposal.locator('span.font-mono').first().innerText()).trim();
+  const target = (await proposal.locator('span.font-mono').first().innerText()).trim();
   await proposal.getByRole('button', { name: 'Request approval' }).click();
   await expect(proposal.getByText('Requested')).toBeVisible();
 

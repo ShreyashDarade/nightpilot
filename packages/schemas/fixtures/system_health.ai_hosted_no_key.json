@@ -28,6 +28,8 @@
           "reason": "key_missing"
         }
       },
+      "ai_verdicts_advisory": true,
+      "pseudonymize_entities": true,
       "reason": "key_missing"
     },
     "kill_switch": {
@@ -35,7 +37,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M61ZGVD261A2KZXZCYGA2R93",
+    "request_id": "req_01M621T3DSZPXK17VH8T939QDZ",
     "next_cursor": null
   }
 }

@@ -1,0 +1,24 @@
+{
+  "data": {
+    "kind": "s3",
+    "config": {
+      "endpoint": "https://10.80.90.10:9000",
+      "bucket": "tp-audit",
+      "prefix": "audit",
+      "access_key_id": "AKIDEXAMPLEACCESS",
+      "region": "us-east-1",
+      "secret_access_key_set": true
+    },
+    "enabled": true,
+    "last_shipped_at": "2026-10-28T20:04:24.205232Z",
+    "lag_events": 0,
+    "status": "ok",
+    "last_error_category": null,
+    "consecutive_failures": 0,
+    "shipped_through": "aud_01M621T8DB48QQJEKST2V2SGSJ"
+  },
+  "meta": {
+    "request_id": "req_01M621T8H8VS7WFSVGGS6WEQ5J",
+    "next_cursor": null
+  }
+}

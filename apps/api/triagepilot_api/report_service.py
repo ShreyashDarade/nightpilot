@@ -265,10 +265,11 @@ code{font-size:11px;word-break:break-all}button{margin:12px 0;padding:6px 12px}
 """
 
 
-def export_html(r: Report) -> tuple[str, str, str]:
+def export_html(r: Report, *, for_pdf: bool = False) -> tuple[str, str, str]:
     e = html.escape
     out = [f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{e(r.title)}</title><style>{_CSS}</style></head><body>",
-           f"<button onclick='window.print()'>Print / Save as PDF</button><h1>{e(r.title)}</h1>",
+           "" if for_pdf else "<button onclick='window.print()'>Print / Save as PDF</button>",  # the PDF has no scripts and no button
+           f"<h1>{e(r.title)}</h1>",
            f"<p class='meta'>Type: {e(r.type)} &middot; Tenant: {e(r.tenant_id)} &middot; Window: "
            f"{e(r.params.window_from.isoformat())} to {e(r.params.window_to.isoformat())} ({e(r.params.timezone)}) &middot; "
            f"Generated: {e(r.created_at.isoformat())}<br>Content SHA-256: <code>{e(r.content_hash or 'n/a')}</code></p>"]

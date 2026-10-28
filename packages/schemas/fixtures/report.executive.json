@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M61ZGPC5KW3ZA26C9AGYT6T9",
+    "id": "rpt_01M621SZKAT9QQ0GEZ1N7887BG",
     "tenant_id": "tnt_acme",
     "type": "executive",
     "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,7 +13,7 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T19:24:13.573879Z",
+    "created_at": "2026-10-28T20:04:15.082580Z",
     "schedule_id": null,
     "content_hash": "1b4f7f1333ddbad76cc771bdf98255d8ca2b84700ad7195705be8eb74736947f",
     "ai_selection": {
@@ -654,7 +654,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M61ZGPENV4850NJ6CS30YQ1F",
+    "request_id": "req_01M621SZPWWNNHH00C4WMX6HK3",
     "next_cursor": null
   }
 }

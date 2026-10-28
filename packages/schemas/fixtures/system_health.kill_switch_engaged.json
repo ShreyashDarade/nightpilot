@@ -27,7 +27,9 @@
           "requested": "deterministic",
           "reason": "provider_deterministic"
         }
-      }
+      },
+      "ai_verdicts_advisory": true,
+      "pseudonymize_entities": true
     },
     "kill_switch": {
       "engaged": true,
@@ -35,12 +37,12 @@
       "tenant_id": "tnt_acme",
       "runs_stopped": 0,
       "engaged_by": "usr_admin_northstar",
-      "at": "2026-10-28T19:24:10.547269Z",
+      "at": "2026-10-28T20:04:12.941585Z",
       "reason": "fixture drill"
     }
   },
   "meta": {
-    "request_id": "req_01M61ZGKEGW4BH8JVJ2Z3750CQ",
+    "request_id": "req_01M621SXH4D1PJJ6RPS8R66MCK",
     "next_cursor": null
   }
 }

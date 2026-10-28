@@ -9,3 +9,6 @@ def _perf_hooks(engine, factory) -> None:  # noqa: ANN001
     from .. import rollups
 
     rollups.install(factory)
+    from .. import audit
+
+    audit.install(factory)  # last: chains every audit event queued during the request, then the transaction commits

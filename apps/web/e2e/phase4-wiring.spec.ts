@@ -132,4 +132,15 @@ test.describe('AI safety controls', () => {
     // nothing AI-derived offers to close, suppress or de-escalate
     await expect(findings.getByRole('button', { name: /close|suppress|de-escalate/i })).toHaveCount(0);
   });
+
+  test('scoring policy: default risk-policy-1.4a and an opt-in candidate rule pack (admin)', async ({ page }) => {
+    await login(page, /Platform admin/);
+    await page.goto('/admin/ai');
+    const panel = page.locator('#ai-scoring');
+    await expect(panel.getByText('risk-policy-1.4a').first()).toBeVisible({ timeout: 60_000 });
+    await expect(panel.getByText('not yet validated on held-out data')).toBeVisible();
+    await panel.getByRole('switch', { name: 'Rule pack candidate-critical-rules-2026-10' }).click();
+    await expect(page.getByText('Rule pack candidate-critical-rules-2026-10 enabled')).toBeVisible();
+    await expect(panel.getByText('risk-policy-1.4a+candidate-critical-rules-2026-10')).toBeVisible();
+  });
 });

@@ -17,6 +17,7 @@ import { usd } from '@/lib/format';
 import { actorLabel } from '@/lib/people';
 import { aiAccess, denyReason } from '@/lib/permissions';
 import { RemoveKeyDialog, SetKeyDialog } from './key-dialogs';
+import { ScoringPanel } from './scoring-panel';
 
 /* ------------------------------------------------------------------ provider cards */
 export function ProviderCard({ p, canTest, canEdit, me, region, onRegion, regionBusy }: { p: AIProviderInfo; canTest: boolean; canEdit: boolean; me?: string; region?: string; onRegion?: (r: string) => void; regionBusy?: boolean }) {
@@ -193,7 +194,7 @@ export function settingsErrors(d: AISettingsUpdate): string[] {
   return e;
 }
 
-function Switch({ checked, onChange, disabled, label, children }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string; children?: ReactNode }) {
+export function Switch({ checked, onChange, disabled, label, children }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string; children?: ReactNode }) {
   return (
     <div className="flex items-start gap-3">
       <button
@@ -311,6 +312,7 @@ export function SettingsForm({ settings, providers, canEdit, onReload, recommend
           </div>
         </div>
       </Panel>
+      <ScoringPanel />
       <Panel title="Model per purpose" icon={SlidersHorizontal} id="ai-purposes">
         <div className="space-y-3">
           {PURPOSES.map((p) => <ModelPicker key={p} purpose={p} value={draft.purposes[p]} providers={providers} disabled={ro} onChange={(v) => setPurpose(p, v)} recommended={recommended} />)}

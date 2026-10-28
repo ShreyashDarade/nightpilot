@@ -2,7 +2,8 @@
 # Build context = repo root:  docker build -f deploy/prod/web/Dockerfile .
 # Base images come from the ECR Public mirror of the Docker official images (pinned; no Docker Hub rate limit).
 ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22.17.0-alpine
-ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.10.2-alpine
+ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.11.7-alpine
+ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-alpine
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src/apps/web
@@ -16,11 +17,25 @@ RUN rm -f .env .env.local .env.*.local && npm run build && find dist -name '*.ma
 COPY deploy/prod/web/postbuild.mjs /tmp/postbuild.mjs
 RUN node /tmp/postbuild.mjs dist /tmp/csp.caddy
 
+# Caddy built from source (what xcaddy does) with a current Go toolchain: the official 2.11.7 binary is built with Go 1.26.8
+# and older x/net / go-jose modules that trivy flags HIGH. Same Caddy version and standard modules; only the toolchain and
+# the patched dependencies differ. Bump CADDY_VERSION / the go get lines when trivy reports new findings.
+FROM ${GO_IMAGE} AS caddybin
+ARG CADDY_VERSION=v2.11.7
+WORKDIR /src/caddy
+RUN printf 'package main\n\nimport (\n\tcaddycmd "github.com/caddyserver/caddy/v2/cmd"\n\t_ "github.com/caddyserver/caddy/v2/modules/standard"\n)\n\nfunc main() { caddycmd.Main() }\n' > main.go \
+ && go mod init triagepilot/caddy \
+ && go get github.com/caddyserver/caddy/v2@${CADDY_VERSION} \
+ && go get golang.org/x/net@v0.60.0 github.com/go-jose/go-jose/v4@v4.1.6 \
+ && go mod tidy \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/caddy . \
+ && /tmp/caddy version
+
 FROM ${CADDY_IMAGE}
-# non-root: Caddy listens on 8080/8443 inside the container (host ports are mapped by compose)
-# the upstream binary carries cap_net_bind_service as a FILE capability; we bind only >1024 and run with cap_drop ALL +
-# no-new-privileges, under which exec of a file-capability binary is refused, so strip it.
-RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy && apk del libcap  && addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
+# non-root: Caddy listens on 8080/8443 inside the container (host ports are mapped by compose). Our binary has no file
+# capability (the image's own binary does, which exec refuses under cap_drop ALL + no-new-privileges).
+COPY --from=caddybin /tmp/caddy /usr/bin/caddy
+RUN apk upgrade --no-cache && addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
  && mkdir -p /data /config /srv && chown -R caddy:caddy /data /config
 COPY --from=build /src/apps/web/dist /srv
 COPY --from=build /tmp/csp.caddy /etc/caddy/csp.caddy

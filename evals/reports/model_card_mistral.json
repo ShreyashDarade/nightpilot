@@ -125,6 +125,7 @@
    "aws_root_console_login_no_mfa"
   ],
   "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). No human has reviewed the evaluation labels.",
+  "root_rule_note": "aws_root_console_login_no_mfa needs event_source signin.amazonaws.com and mfa_enabled false; root is fields.principal_type == 'Root', with a username fallback ('root') for sensors without principal_type: the field decides whenever it is present. The principal_type branch is covered by unit tests only (no evaluation scenario carries it).",
   "known_limit": "The authorized-change dampener checks a change-ticket id for FORMAT only; it does not look the ticket up in a change system. A malicious alert that carries a well-formed ticket id is capped at Medium (never lower), is routed to the human-review queue and is never silent; a known-exploited vulnerability or a known-malicious intel match disables the dampener, and Critical is never dampened. Accepted by the supervisor on 2026-10-29.",
   "opt_in_rule_pack": {
    "id": "candidate-critical-rules-2026-10",

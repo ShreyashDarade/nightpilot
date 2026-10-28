@@ -241,6 +241,7 @@
         "event_source": "s3.amazonaws.com",
         "src_ip": "198.51.100.77",
         "resource": "s3://partner-model-weights/private/shard-0001.bin",
+        "principal_type": "AssumedRole",
         "actor_org": "111111111111",
         "target_org": "222222222222"
       },
@@ -293,6 +294,7 @@
         "event_source": "s3.amazonaws.com",
         "src_ip": "198.51.100.77",
         "resource": "s3://partner-model-weights",
+        "principal_type": "AssumedRole",
         "actor_org": "111111111111",
         "target_org": "222222222222"
       },
@@ -344,6 +346,7 @@
         "event_name": "StopLogging",
         "event_source": "cloudtrail.amazonaws.com",
         "src_ip": "198.51.100.77",
+        "principal_type": "AssumedRole",
         "log_source": "cloudtrail",
         "audit_log_tampered": true
       },
@@ -551,7 +554,8 @@
         "event_name": "GetObject",
         "event_source": "s3.amazonaws.com",
         "src_ip": "10.0.5.5",
-        "resource": "s3://own-artifacts/build/1.tar"
+        "resource": "s3://own-artifacts/build/1.tar",
+        "principal_type": "AssumedRole"
       },
       "extensions": {},
       "attack_techniques": [],

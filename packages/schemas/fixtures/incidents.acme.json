@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "inc_01M61ZG7ZFFKPQPQAFDYZK01FS",
+      "id": "inc_01M621SJARFT51NGW4CZ5RGBGP",
       "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
       "priority": "critical",
       "score": 100.0,
@@ -29,7 +29,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZG6N33H3Z7RGGETQM84CS",
+      "id": "inc_01M621SGZYXA3R62PKWV2HVMR9",
       "title": "Lateral Movement: Remote SMB Admin Share Access (+3 linked alerts)",
       "priority": "critical",
       "score": 91.88,
@@ -53,7 +53,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZG6MKXPFXTJPN2QQGY1FY",
+      "id": "inc_01M621SGZP359EK882JHB5HEKR",
       "title": "Credential dumping: LSASS memory access by non-system process (+2 linked alerts)",
       "priority": "critical",
       "score": 85.87,
@@ -75,7 +75,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZG7WFJNGM14GX6V0HVXVR",
+      "id": "inc_01M621SJ6D4707HNPZJ3T2PTCA",
       "title": "Potential Data Exfiltration: Large Outbound Transfer (+2 linked alerts)",
       "priority": "high",
       "score": 66.74,
@@ -96,7 +96,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZG6GHS85T5CCCTT0NV1VW",
+      "id": "inc_01M621SGX1S3S0G4KYPXVKXTN6",
       "title": "sshd: brute force trying to get access to the system (+6 linked alerts)",
       "priority": "high",
       "score": 62.83,
@@ -121,7 +121,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZF0PH8FN3WK1QNECR0SFZ",
+      "id": "inc_01M621R9YX8S6J53EWWFK7JJJD",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
       "score": 54.07,
@@ -130,7 +130,7 @@
         "impact"
       ],
       "alert_ids": [
-        "al_01M61ZF0P0KXGYVSN2DW2J5RPP"
+        "al_01M621R9XXJV6AJDD7RRJ83YM7"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-22T13:00:00Z",
@@ -139,7 +139,7 @@
       "forced_by_rule": "ransomware_technique"
     },
     {
-      "id": "inc_01M61ZG7XDYJVMMWPKKH7VHAT3",
+      "id": "inc_01M621SJ7WCPXV4EAK04XTD674",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
       "score": 53.22,
@@ -157,7 +157,7 @@
       "forced_by_rule": "ransomware_technique"
     },
     {
-      "id": "inc_01M61ZG6KMXYVKSQ0V163Z8E6Z",
+      "id": "inc_01M621SGZ1W3WX8Z0SA5SKKH6P",
       "title": "Windows logon failure (+2 linked alerts)",
       "priority": "medium",
       "score": 50.86,
@@ -178,7 +178,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZF8VE4ZYVRSG9QSVGT3N0",
+      "id": "inc_01M621RJ6NKK38X0WV8HJXTR8B",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "high",
       "score": 47.38,
@@ -187,16 +187,16 @@
         "exfiltration"
       ],
       "alert_ids": [
-        "al_01M61ZF8TR72F76SKBPNZHFTPG"
+        "al_01M621RJ65DFBBYEVXPMRWVY2F"
       ],
       "entity_count": 3,
       "first_seen": "2026-10-27T07:55:29Z",
       "last_seen": "2026-10-27T07:55:29Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF8TR72F76SKBPNZHFTPG"
+      "forced_by_rule": "alert_priority:al_01M621RJ65DFBBYEVXPMRWVY2F"
     },
     {
-      "id": "inc_01M61ZG6JCEEYHN7EFY92N2Z0H",
+      "id": "inc_01M621SGY8ZY9THKZKY6YG72KJ",
       "title": "System user successfully logged in via ssh",
       "priority": "high",
       "score": 43.17,
@@ -214,7 +214,7 @@
       "forced_by_rule": "alert_priority:al_acme_0005"
     },
     {
-      "id": "inc_01M61ZG7WPMPC8DKAJFTA4FFAS",
+      "id": "inc_01M621SJ6V80EGW7D2TYWZSJZW",
       "title": "Endpoint Security: Malware Prevention Alert",
       "priority": "high",
       "score": 43.09,
@@ -232,7 +232,7 @@
       "forced_by_rule": "alert_priority:al_acme_0033"
     },
     {
-      "id": "inc_01M61ZEX23PY4X8AY42JX8HCW8",
+      "id": "inc_01M621R44BR2YPVXV88HSNXXFE",
       "title": "Multiple failed logons followed by a successful logon (+1 linked alerts)",
       "priority": "high",
       "score": 42.34,
@@ -241,17 +241,17 @@
         "credential_access"
       ],
       "alert_ids": [
-        "al_01M61ZEX1SQYS0WDGNSTH1MTHQ",
-        "al_01M61ZEXY00GK2CPMVM36XGKCB"
+        "al_01M621R43CD9CXF8PPYVPHK37J",
+        "al_01M621R5VMXGEG1RWNZCC8ABSK"
       ],
       "entity_count": 6,
       "first_seen": "2026-10-20T20:25:31Z",
       "last_seen": "2026-10-21T00:44:01Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEX1SQYS0WDGNSTH1MTHQ"
+      "forced_by_rule": "alert_priority:al_01M621R43CD9CXF8PPYVPHK37J"
     },
     {
-      "id": "inc_01M61ZG7XN470R3XXR757FN4AN",
+      "id": "inc_01M621SJ88X60GFMJ6JGC1JW35",
       "title": "New Local Administrator Account Created",
       "priority": "high",
       "score": 42.29,
@@ -269,7 +269,7 @@
       "forced_by_rule": "alert_priority:al_acme_0047"
     },
     {
-      "id": "inc_01M61ZF9J4WC9TQR6E7XES4FPH",
+      "id": "inc_01M621RK304ABWQY4XHYXV906C",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "high",
       "score": 42.29,
@@ -278,16 +278,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZF9HQX2T9METGCKCE89WB"
+        "al_01M621RK28EWEA6BSZZYE1H4J4"
       ],
       "entity_count": 3,
       "first_seen": "2026-10-27T18:46:06Z",
       "last_seen": "2026-10-27T18:46:06Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF9HQX2T9METGCKCE89WB"
+      "forced_by_rule": "alert_priority:al_01M621RK28EWEA6BSZZYE1H4J4"
     },
     {
-      "id": "inc_01M61ZF1EV2054G2BP31Y6NJW4",
+      "id": "inc_01M621RATPDVPHJJ3C4HVD2E4T",
       "title": "New local administrator account created",
       "priority": "high",
       "score": 42.29,
@@ -296,16 +296,16 @@
         "persistence"
       ],
       "alert_ids": [
-        "al_01M61ZF1EC8P5BW6H9PE995RC8"
+        "al_01M621RASXMYMKFZ8QHQCCTRZ6"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-22T23:40:12Z",
       "last_seen": "2026-10-22T23:40:12Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF1EC8P5BW6H9PE995RC8"
+      "forced_by_rule": "alert_priority:al_01M621RASXMYMKFZ8QHQCCTRZ6"
     },
     {
-      "id": "inc_01M61ZEZ5EKC6SYSGT1WXG52VM",
+      "id": "inc_01M621R7MTW1JAGMEWVJMY2G0Z",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "high",
       "score": 42.29,
@@ -314,16 +314,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZEZ4ZWKVN7RBJQMAMGYXC"
+        "al_01M621R7KHMB88BH6ASMV5GWQ1"
       ],
       "entity_count": 5,
       "first_seen": "2026-10-21T22:44:59Z",
       "last_seen": "2026-10-21T22:44:59Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEZ4ZWKVN7RBJQMAMGYXC"
+      "forced_by_rule": "alert_priority:al_01M621R7KHMB88BH6ASMV5GWQ1"
     },
     {
-      "id": "inc_01M61ZET03EQTP24NE5387M1K2",
+      "id": "inc_01M621QYVCS0T1DWPYN2QGKQ9N",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "high",
       "score": 42.29,
@@ -332,16 +332,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZESZ980B5PSPE6R4VVRA4"
+        "al_01M621QYTAKHF54WSM69YSKFP8"
       ],
       "entity_count": 5,
       "first_seen": "2026-10-19T06:17:24Z",
       "last_seen": "2026-10-19T06:17:24Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZESZ980B5PSPE6R4VVRA4"
+      "forced_by_rule": "alert_priority:al_01M621QYTAKHF54WSM69YSKFP8"
     },
     {
-      "id": "inc_01M61ZEHF9AS83AWJTSCRT6JRX",
+      "id": "inc_01M621QMVNPZ6PF1G53M6MDHWH",
       "title": "New local administrator account created",
       "priority": "high",
       "score": 42.29,
@@ -350,16 +350,16 @@
         "persistence"
       ],
       "alert_ids": [
-        "al_01M61ZEHD9QXKXGZ2XNWY9HN1J"
+        "al_01M621QMS55EZEQ98C7RRPRGPN"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-14T22:47:50Z",
       "last_seen": "2026-10-14T22:47:50Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEHD9QXKXGZ2XNWY9HN1J"
+      "forced_by_rule": "alert_priority:al_01M621QMS55EZEQ98C7RRPRGPN"
     },
     {
-      "id": "inc_01M61ZF5FX4K53BDA0EEK2TP2B",
+      "id": "inc_01M621RF8WPZPTV4ZNE3GQ49A4",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "high",
       "score": 41.49,
@@ -368,16 +368,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZF5F9PJC633P97NTS3K4P"
+        "al_01M621RF7XG9MAYNAF96Z9XGBS"
       ],
       "entity_count": 5,
       "first_seen": "2026-10-25T18:55:42Z",
       "last_seen": "2026-10-25T18:55:42Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF5F9PJC633P97NTS3K4P"
+      "forced_by_rule": "alert_priority:al_01M621RF7XG9MAYNAF96Z9XGBS"
     },
     {
-      "id": "inc_01M61ZF4DMWQJCF6KJQF5Q1BNQ",
+      "id": "inc_01M621RE928BZ6HGHAGWFWPQNC",
       "title": "New local administrator account created",
       "priority": "high",
       "score": 41.49,
@@ -386,16 +386,16 @@
         "persistence"
       ],
       "alert_ids": [
-        "al_01M61ZF4D6WXX18F1751QRY821"
+        "al_01M621RE8C34BC1HRRZX7HQNHP"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-24T23:51:29Z",
       "last_seen": "2026-10-24T23:51:29Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF4D6WXX18F1751QRY821"
+      "forced_by_rule": "alert_priority:al_01M621RE8C34BC1HRRZX7HQNHP"
     },
     {
-      "id": "inc_01M61ZER8S5CEQ8E6FQZ60QYG8",
+      "id": "inc_01M621QWS9N6V4BNNSFWNM58BZ",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "high",
       "score": 41.49,
@@ -404,16 +404,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZER88JA4ZE64BXG7K4G5G"
+        "al_01M621QWRBAMG4WBMAJQKSAYXT"
       ],
       "entity_count": 5,
       "first_seen": "2026-10-18T21:33:05Z",
       "last_seen": "2026-10-18T21:33:05Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZER88JA4ZE64BXG7K4G5G"
+      "forced_by_rule": "alert_priority:al_01M621QWRBAMG4WBMAJQKSAYXT"
     },
     {
-      "id": "inc_01M61ZEKPZ22N1SV4ZFD2PEYCA",
+      "id": "inc_01M621QQMGSKS9VHVTS8EPNPSK",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "high",
       "score": 41.49,
@@ -422,16 +422,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZEKPPADR9SDQMP8PD6363"
+        "al_01M621QQKT52AJQR10X29MAFYJ"
       ],
       "entity_count": 3,
       "first_seen": "2026-10-16T02:15:20Z",
       "last_seen": "2026-10-16T02:15:20Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEKPPADR9SDQMP8PD6363"
+      "forced_by_rule": "alert_priority:al_01M621QQKT52AJQR10X29MAFYJ"
     },
     {
-      "id": "inc_01M61ZEK60KM6Y1XK97G38TND1",
+      "id": "inc_01M621QQ1JBTE40NFA32GP8E73",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "high",
       "score": 41.49,
@@ -440,16 +440,16 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZEK5KF7CXTD4EAK9AKS0F"
+        "al_01M621QQ0TY5PGZWSQGTQPXBQJ"
       ],
       "entity_count": 5,
       "first_seen": "2026-10-15T23:07:19Z",
       "last_seen": "2026-10-15T23:07:19Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEK5KF7CXTD4EAK9AKS0F"
+      "forced_by_rule": "alert_priority:al_01M621QQ0TY5PGZWSQGTQPXBQJ"
     },
     {
-      "id": "inc_01M61ZEVTA7NQZ0R1BTFNSQ97B",
+      "id": "inc_01M621R1ZFZFS230Q3G1BMDGPN",
       "title": "Suspicious DNS query to rare domain (+2 linked alerts)",
       "priority": "medium",
       "score": 37.26,
@@ -458,18 +458,18 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZES7S43ZK1MMKW4BNB0CD",
-        "al_01M61ZEVSPZZ0MTXER3B325A3E",
-        "al_01M61ZEX41NJ6XXHE7SF8V6J1N"
+        "al_01M621QY619QBRHQP7M0JAP6BY",
+        "al_01M621R1Y0NA1HBEHQJV91DN2A",
+        "al_01M621R48AWXCB4341ZWH86A31"
       ],
       "entity_count": 4,
       "first_seen": "2026-10-19T03:51:49Z",
       "last_seen": "2026-10-20T21:26:03Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZEVSPZZ0MTXER3B325A3E"
+      "forced_by_rule": "alert_priority:al_01M621R1Y0NA1HBEHQJV91DN2A"
     },
     {
-      "id": "inc_01M61ZG7W51KAK4EF90P3P6000",
+      "id": "inc_01M621SJ5XFWK7XRQSBZ77EYGF",
       "title": "Unusual Process Execution Path (+1 linked alerts)",
       "priority": "medium",
       "score": 36.5,
@@ -488,23 +488,23 @@
       "forced_by_rule": "alert_priority:al_acme_0031"
     },
     {
-      "id": "inc_01M61ZF2JBJSWXTN1XTQ1R229J",
+      "id": "inc_01M621RC6EVY2TBXCRAQD2EM29",
       "title": "Integrity checksum changed during patch window",
       "priority": "high",
       "score": 35.13,
       "stage_reached": null,
       "stages_seen": [],
       "alert_ids": [
-        "al_01M61ZF2HWETZ61PKQYVH73F45"
+        "al_01M621RC5R7219GP3QE0DQWBGS"
       ],
       "entity_count": 2,
       "first_seen": "2026-10-23T18:33:05Z",
       "last_seen": "2026-10-23T18:33:05Z",
       "paged": false,
-      "forced_by_rule": "alert_priority:al_01M61ZF2HWETZ61PKQYVH73F45"
+      "forced_by_rule": "alert_priority:al_01M621RC5R7219GP3QE0DQWBGS"
     },
     {
-      "id": "inc_01M61ZG6HN4RXPF5TMVBCQC3F3",
+      "id": "inc_01M621SGXTQ12BNZMAPB6Z8W7P",
       "title": "Multiple web server 400 error codes from same source IP (+1 linked alerts)",
       "priority": "low",
       "score": 33.09,
@@ -523,7 +523,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M61ZFASEF86HBC09RY8ZZX7X",
+      "id": "inc_01M621RM4Z3DSM2E3Z21NWFDCB",
       "title": "Suspicious DNS query to rare domain (+1 linked alerts)",
       "priority": "low",
       "score": 32.64,
@@ -532,8 +532,8 @@
         "execution"
       ],
       "alert_ids": [
-        "al_01M61ZFACM15B477VGE5835A5T",
-        "al_01M61ZFARNFQN06KN02Q3ZWEW4"
+        "al_01M621RKT47B4Z7K08JC7ZW8XW",
+        "al_01M621RM4A7B0S0NT77QXM2KR9"
       ],
       "entity_count": 3,
       "first_seen": "2026-10-28T04:57:31Z",
@@ -543,7 +543,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61ZGJBSSQ7JHTW038KYXQ3S",
+    "request_id": "req_01M621SWKC0HR8VQN6BGK3WB8E",
     "next_cursor": null
   }
 }

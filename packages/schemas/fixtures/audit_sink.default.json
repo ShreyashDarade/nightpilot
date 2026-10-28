@@ -1,0 +1,17 @@
+{
+  "data": {
+    "kind": "none",
+    "config": {},
+    "enabled": false,
+    "last_shipped_at": null,
+    "lag_events": 0,
+    "status": "disabled",
+    "last_error_category": null,
+    "consecutive_failures": 0,
+    "shipped_through": null
+  },
+  "meta": {
+    "request_id": "req_01M621T8AAY3B3F0B69TFEE19M",
+    "next_cursor": null
+  }
+}

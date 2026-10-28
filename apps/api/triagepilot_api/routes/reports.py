@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import datetime, timedelta
 from typing import Literal
@@ -14,7 +15,7 @@ from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import Report, ReportParams, ReportSchedule, ReportSummary, SocMetrics
 
-from .. import perf, reporting_calc
+from .. import pdf_render, perf, reporting_calc
 from .. import report_service as svc
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import CaseRow, ReportRow, ReportScheduleRow
@@ -114,17 +115,29 @@ def get_report(report_id: str, ctx: RequestContext = Depends(current)):
 
 
 @router.get("/reports/{report_id}/export", dependencies=[Depends(limit("export"))])
-def export_report(report_id: str, format: Literal["json", "csv", "html"] = "json",  # noqa: A002
+def export_report(report_id: str, format: Literal["json", "csv", "html", "pdf"] = "json",  # noqa: A002
                   ctx: RequestContext = Depends(current)) -> Response:
     ctx.require(Permission.REPORTS_READ, f"report:{report_id}")
     r = _row(ctx, report_id)
     if r.status != "ready":
         raise ApiError("CONFLICT", f"report is {r.status}; export is available once it is ready")
-    body, media, ext = svc.EXPORTERS[format](svc.report_out(r))
+    headers: dict[str, str] = {}
+    if format == "pdf":  # the same print HTML, rendered by a locked-down headless Chromium; the report content hash still identifies what it was rendered from
+        html_text, _m, _e = svc.export_html(svc.report_out(r), for_pdf=True)
+        try:
+            body, media, ext = pdf_render.render_pdf(html_text), "application/pdf", "pdf"
+        except pdf_render.RendererUnavailable as exc:
+            ctx.deferred_audits.append(dict(action="report.export", resource=f"report:{r.id}", result="failure", details={"format": "pdf", "reason": exc.reason}))
+            err = ApiError("RENDERER_UNAVAILABLE", f"PDF export is not available right now ({exc.reason}); the html, csv and json exports still work")
+            err.headers["Retry-After"] = "30"
+            raise err from None
+        headers["X-Export-SHA256"] = hashlib.sha256(body).hexdigest()
+    else:
+        body, media, ext = svc.EXPORTERS[format](svc.report_out(r))
     ctx.audit("report.export", f"report:{r.id}", {"format": format, "content_hash": r.content_hash, "bytes": len(body)})
     disposition = "inline" if format == "html" else "attachment"
     return Response(content=body, media_type=media, headers={
-        "Content-Disposition": f'{disposition}; filename="{r.id}.{ext}"', "X-Content-SHA256": r.content_hash or "", "Cache-Control": "no-store"})
+        "Content-Disposition": f'{disposition}; filename="{r.id}.{ext}"', "X-Content-SHA256": r.content_hash or "", "Cache-Control": "no-store", **headers})
 
 
 # ---------------------------------------------------------------- schedules

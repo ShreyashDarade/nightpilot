@@ -420,6 +420,26 @@ def main() -> None:
         dump("errors.notification_blocked_destination.json", c.post("/v1/notification-channels", headers=ai_h, json={"kind": "webhook", "name": "x", "config": {"url": "http://169.254.169.254/"}}).json())
         _nt.set_client_factory(None)
 
+        # ---- Phase 4 item 8: external audit sink (an in-process S3 stand-in; the same code ran against real MinIO), item 5b: scoring rule packs
+        from test_audit_sink import FakeS3
+        from triagepilot_api import audit_sink as _as
+
+        _s3 = FakeS3()
+        _as.set_client_factory(_s3.client)
+        _rh = {**hp, "X-Reauth-Token": c.post("/v1/auth/reauth", headers=hp, json={"password": "demo1234"}).json()["data"]["reauth_token"]}
+        dump("audit_sink.default.json", get("/v1/admin/audit-sink", hp))
+        dump("errors.audit_sink_reauth_required.json", c.put("/v1/admin/audit-sink", headers=hp, json={"kind": "syslog", "config": {"host": "10.1.1.1"}, "enabled": True}).json())
+        dump("audit_sink.configured.json", c.put("/v1/admin/audit-sink", headers=_rh, json={"kind": "s3", "enabled": True, "config": {
+            "endpoint": "https://10.80.90.10:9000", "bucket": "tp-audit", "prefix": "audit", "access_key_id": "AKIDEXAMPLEACCESS",
+            "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "region": "us-east-1"}}).json())
+        dump("audit_sink.pending.json", get("/v1/admin/audit-sink", hp))
+        _as.ship_tenant("tnt_fixture_poll")
+        dump("audit_sink.shipped.json", get("/v1/admin/audit-sink", hp))
+        dump("audit_sink.verify.json", c.post("/v1/admin/audit-sink/verify", headers=hp).json())
+        _as.set_client_factory(None)
+        dump("scoring.acme.json", get("/v1/admin/scoring", ha))
+        dump("scoring.pack_enabled.json", c.put("/v1/admin/scoring", headers=hp, json={"rule_packs": ["candidate-critical-rules-2026-10"]}).json())
+
         dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
         # raw samples (first of each kind + chain + injection)
         ev = build_events(PROFILES["tnt_acme"], ANCHOR)
@@ -506,6 +526,9 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
 * Phase 4 item 7 (notifications): `notification_channel.{webhook,slack,email}.created.json` (the webhook's `signing_secret` is shown once, a sentinel here; secrets are
   never returned again, `has_secret` only), `notification_channel.test.json`, `notification_channels.list.json`, `notification_deliveries.list.json` (status
   queued|retrying|delivered|dead), `notification.webhook.request.sample.json` (headers X-TP-Event/Delivery/Timestamp/Signature + body), `errors.notification_*`.
+* Phase 4 item 8 (audit sink): `audit_sink.{default,configured,pending,shipped}.json` (`config.secret_access_key_set` only, never the secret; `lag_events`, `status`
+  ok|degraded|failing|chain_error|disabled, `shipped_through` = last acknowledged audit event id), `audit_sink.verify.json` (`{ok, verified_through, broken_at, checked_events,
+  sink_checked, reason}`; ids are audit event ids), `errors.audit_sink_reauth_required.json`. Scoring: `scoring.acme.json`, `scoring.pack_enabled.json` (opt-in rule packs).
 * `errors.examples.json` - one example per error code family.
 """
 

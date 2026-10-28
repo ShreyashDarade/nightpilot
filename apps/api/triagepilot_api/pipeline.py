@@ -62,6 +62,7 @@ class ProcessOutcome:
     message: str | None = None
     issues: list[dict[str, str]] = field(default_factory=list)
     touched: set[str] = field(default_factory=set)  # alert ids created/updated (incl. decoy-trip alerts)
+    created_info: dict[str, Any] | None = None  # for a deferred batch: what finalize_alerts needs to audit the alert it created
 
 
 @dataclass
@@ -222,8 +223,11 @@ def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
 
 def process_raw(
     db: Session, blobs: BlobStore, enrich: Enrichment, ids: IdFactory, raw: RawEventRow, *, actor: str = "system:ingest",
-    correlation_id: str = "-",
+    correlation_id: str = "-", defer_scoring: bool = False,
 ) -> ProcessOutcome:
+    """``defer_scoring=True`` (batch ingest): the event is stored and attached to its alert, but scoring/correlation/``alert.create`` audit are left to
+    :func:`finalize_alerts`, which runs ONCE per touched alert after the whole batch. 25 events of one alert are then scored once, over all of them, instead of 25
+    times (each time re-reading up to 200 events): the result is the same, the work is O(alerts) instead of O(events x events)."""
     tenant_id = raw.tenant_id
     now = utcnow()
     try:
@@ -292,14 +296,15 @@ def process_raw(
         provenance="observed", created_at=now,
     ))
     db.flush()
-    score_alert(db, enrich, alert, now)
-    correlate_alert(db, alert, now)
-    if created:
-        audit.record(
-            db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{alert.id}",
-            correlation_id=correlation_id,
-            details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
-        )
+    if not defer_scoring:
+        score_alert(db, enrich, alert, now)
+        correlate_alert(db, alert, now)
+        if created:
+            audit.record(
+                db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{alert.id}",
+                correlation_id=correlation_id,
+                details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
+            )
     _observe_assets(db, tenant_id, ev, now)
     touched = {alert.id}
     agentic.check_agent_scope(db, tenant_id, ev, alert.id, correlation_id)
@@ -318,7 +323,23 @@ def process_raw(
             audit.record(db, tenant_id=tenant_id, actor="system:decoy", action="decoy.tripped", resource=f"decoy:{decoy.id}",
                          correlation_id=correlation_id, result="denied",
                          details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
-    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched)
+    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched,
+                          created_info={"fingerprint": fp.value, "source": ev.source} if created else None)
+
+
+def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: dict[str, dict[str, Any]], touched: set[str], *, actor: str, correlation_id: str) -> None:
+    """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
+    now = utcnow()
+    for aid in sorted(touched):
+        alert = db.get(AlertRow, aid)
+        if alert is None or alert.tenant_id != tenant_id:
+            continue
+        score_alert(db, enrich, alert, now)
+        correlate_alert(db, alert, now)
+        if aid in created:
+            audit.record(db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{aid}", correlation_id=correlation_id,
+                         details={**created[aid], "priority": alert.priority, "score": alert.risk_score})
+    db.flush()
 
 
 def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime) -> None:

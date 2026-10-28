@@ -35,8 +35,8 @@ note() { echo "$1" | tee -a "$SUMMARY"; }
 if ! skip pip; then
   note "## pip-audit (uv.lock, production dependencies)"
   (cd "$ROOT" && uv export --frozen --no-dev --no-emit-workspace --no-hashes --format requirements-txt -o "$OUT/requirements.txt" >/dev/null 2>&1)
-  uvx --quiet pip-audit==2.9.0 -r "$OUT/requirements.txt" --no-deps --disable-pip --format json -o "$OUT/pip-audit.json" >/dev/null 2>"$OUT/pip-audit.err"
-  "$PY" - "$OUT/pip-audit.json" <<'PY' | tee -a "$SUMMARY"
+  uvx --quiet --python 3.11 pip-audit==2.9.0 -r "$OUT/requirements.txt" --no-deps --disable-pip --format json -o "$OUT/pip-audit.json" >/dev/null 2>"$OUT/pip-audit.err"
+  "$PY" - "$OUT/pip-audit.json" <<'PY' > "$OUT/.part"
 import json, sys
 try:
     d = json.load(open(sys.argv[1]))
@@ -49,6 +49,7 @@ for name, ver, v in vulns:
     fix = ", ".join(v.get("fix_versions") or []) or "no fix released"
     print(f"  - {name} {ver}: {v['id']} {' '.join(v.get('aliases', []))} -> fix: {fix}")
 PY
+  tee -a "$SUMMARY" < "$OUT/.part"
   grep -q '"vulns": \[{' "$OUT/pip-audit.json" 2>/dev/null && bad=1
 fi
 
@@ -56,7 +57,7 @@ fi
 if ! skip npm; then
   note "## npm audit (apps/web)"
   (cd "$ROOT/apps/web" && npm audit --omit=dev --json > "$OUT/npm-audit-prod.json" 2>/dev/null; npm audit --json > "$OUT/npm-audit-all.json" 2>/dev/null)
-  "$PY" - "$OUT/npm-audit-prod.json" "$OUT/npm-audit-all.json" <<'PY' | tee -a "$SUMMARY"
+  "$PY" - "$OUT/npm-audit-prod.json" "$OUT/npm-audit-all.json" <<'PY' > "$OUT/.part"
 import json, sys
 worst = 0
 for label, path in (("production", sys.argv[1]), ("all (incl. dev)", sys.argv[2])):
@@ -75,28 +76,33 @@ for label, path in (("production", sys.argv[1]), ("all (incl. dev)", sys.argv[2]
             worst = 1
 sys.exit(worst)
 PY
-  [ $? = 0 ] || bad=1
+  rc=$?; tee -a "$SUMMARY" < "$OUT/.part"
+  [ $rc = 0 ] || bad=1
 fi
 
 # ---------------------------------------------------------------- bandit
 if ! skip bandit; then
   note "## bandit (apps, services, packages)"
-  (cd "$ROOT" && uvx --quiet bandit==1.8.6 -r apps/api services packages -x '*/tests/*,*/node_modules/*' -f json -o "$OUT/bandit.json" -q >/dev/null 2>&1)
-  "$PY" - "$OUT/bandit.json" <<'PY' | tee -a "$SUMMARY"
+  (cd "$ROOT" && uvx --quiet --python 3.11 bandit==1.8.6 -r apps/api services packages -x '*/tests/*,*/node_modules/*' -f json -o "$OUT/bandit.json" -q >/dev/null 2>&1)
+  "$PY" - "$OUT/bandit.json" <<'PY' > "$OUT/.part"
 import json, sys
 from collections import Counter
 d = json.load(open(sys.argv[1]))
 res = d.get("results", [])
 c = Counter((r["issue_severity"], r["issue_confidence"]) for r in res)
-print(f"- {len(res)} findings; by severity: " + ", ".join(f"{s}: {sum(v for (sv, _), v in c.items() if sv == s)}" for s in ("HIGH", "MEDIUM", "LOW")))
+errs = d.get("errors", [])
+print(f"- {len(res)} findings in {d['metrics']['_totals']['loc']} lines, {len(errs)} files that failed to scan; by severity: " + ", ".join(f"{s}: {sum(v for (sv, _), v in c.items() if sv == s)}" for s in ("HIGH", "MEDIUM", "LOW")))
 worst = 0
 for r in res:
     if r["issue_severity"] == "HIGH" or (r["issue_severity"] == "MEDIUM" and r["issue_confidence"] == "HIGH"):
         print(f"  - [{r['issue_severity']}/{r['issue_confidence']}] {r['test_id']} {r['filename']}:{r['line_number']} {r['issue_text'][:120]}")
         worst = worst or r["issue_severity"] == "HIGH"
-sys.exit(1 if worst else 0)
+if errs:
+    print(f"  - SCAN INCOMPLETE: {len(errs)} file(s) could not be parsed (e.g. {errs[0]['filename']}: {errs[0]['reason']})")
+sys.exit(1 if worst or errs else 0)
 PY
-  [ $? = 0 ] || bad=1
+  rc=$?; tee -a "$SUMMARY" < "$OUT/.part"
+  [ $rc = 0 ] || bad=1
 fi
 
 # ---------------------------------------------------------------- trivy
@@ -107,7 +113,7 @@ if ! skip trivy; then
     f="$OUT/trivy-$(echo "$img" | tr '/:' '__').json"
     $D run --rm -v /var/run/docker.sock:/var/run/docker.sock -v tp-trivy-cache:/root/.cache/ ghcr.io/aquasecurity/trivy:0.64.1 \
       image --quiet --scanners vuln --severity HIGH,CRITICAL ${TRIVY_FLAGS:-} --format json "$img" > "$f" 2>"$f.err"
-    "$PY" - "$f" "$img" <<'PY' | tee -a "$SUMMARY"
+    "$PY" - "$f" "$img" <<'PY' > "$OUT/.part"
 import json, sys
 from collections import Counter
 try:
@@ -127,7 +133,8 @@ for tgt, typ, v in sorted(rows, key=lambda x: (x[2]["Severity"] != "CRITICAL", x
     print(f"  - [{v['Severity']}] {v['PkgName']} {v.get('InstalledVersion')} ({typ}) {v['VulnerabilityID']} -> {v.get('FixedVersion') or 'no fix yet'}")
 sys.exit(1 if rows else 0)
 PY
-    [ $? = 0 ] || bad=1
+    rc=$?; tee -a "$SUMMARY" < "$OUT/.part"
+    [ $rc = 0 ] || bad=1
   done
 fi
 
@@ -148,7 +155,7 @@ if ! skip tls; then
   note "## TLS and security headers (running Caddy: ${TP_PUBLIC_URL:-https://triagepilot.localhost:8443})"
   CA="$ROOT/deploy/prod/certs/caddy-root.crt"
   $D compose -p "${TP_COMPOSE_PROJECT:-tp-prod}" -f "$ROOT/deploy/prod/docker-compose.yml" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$CA" 2>/dev/null || true
-  "$PY" - "${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}" "$CA" "${TP_HTTP_PORT:-8081}" <<'PY' | tee -a "$SUMMARY"
+  "$PY" - "${TP_PUBLIC_URL:-https://triagepilot.localhost:8443}" "$CA" "${TP_HTTP_PORT:-8081}" <<'PY' > "$OUT/.part"
 import gzip, http.client, re, socket, ssl, sys
 from urllib.parse import urlparse
 url, ca, http_port = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -224,7 +231,8 @@ except OSError as e:
 print(f"- edge checks failed: {fails}")
 sys.exit(1 if fails else 0)
 PY
-  [ $? = 0 ] || bad=1
+  rc=$?; tee -a "$SUMMARY" < "$OUT/.part"
+  [ $rc = 0 ] || bad=1
 fi
 
 note ""

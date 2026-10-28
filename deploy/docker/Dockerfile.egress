@@ -3,7 +3,7 @@
 # the config is rendered into a tmpfs at start, nginx's temp/pid paths point at tmpfs too.
 ARG NGINX_IMAGE=nginx:1.28.0-alpine
 FROM ${NGINX_IMAGE}
-RUN apk add --no-cache python3 \
+RUN apk upgrade --no-cache && apk add --no-cache python3 \
  && rm -f /etc/nginx/conf.d/default.conf
 COPY deploy/docker/egress/nginx.conf.template deploy/docker/egress/render.py /templates/
 # nginx master needs root only to drop to the `nginx` worker user; compose drops every other capability.

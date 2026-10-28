@@ -14,7 +14,7 @@ from . import audit
 from .db.models import RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
-from .pipeline import IdFactory, ProcessOutcome, process_raw
+from .pipeline import IdFactory, ProcessOutcome, finalize_alerts, process_raw
 from .services import blobs, enrichment
 
 INTERNAL_SOURCES = {"decoy"}  # minted by the backend only (never accepted from outside)
@@ -38,6 +38,7 @@ def ingest_batch(
     new_alerts = 0
     touched: set[str] = set()
     store, enrich = blobs(), enrichment()
+    created: dict[str, dict[str, Any]] = {}
     for index, event in enumerate(events):
         data, rej = serialize_event(index, event)
         if rej is not None or data is None:
@@ -61,15 +62,18 @@ def ingest_batch(
         )
         db.add(raw)
         db.flush()
-        out: ProcessOutcome = process_raw(db, store, enrich, ids, raw, actor=actor, correlation_id=correlation_id)
+        out: ProcessOutcome = process_raw(db, store, enrich, ids, raw, actor=actor, correlation_id=correlation_id, defer_scoring=True)
         if out.status == "accepted":
             accepted += 1
             new_alerts += int(out.created_alert)
             touched |= out.touched
+            if out.created_alert and out.alert_id and out.created_info:
+                created[out.alert_id] = out.created_info
         elif out.status == "duplicate":
             duplicates += 1
         else:
             rejected.append({"index": index, "code": out.code or "PARSE_ERROR", "message": out.message or "rejected"})
+    finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation_id)  # score + correlate each alert ONCE per batch
     refresh_incidents(db, tenant_id, touched, correlation_id=correlation_id)
     audit.record(
         db, tenant_id=tenant_id, actor=actor, action="ingest.batch", resource=f"source:{source}",

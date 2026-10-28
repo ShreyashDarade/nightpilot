@@ -15,6 +15,28 @@ const isProvider = (p: string | undefined): p is AIProviderId => !!p && (PROVIDE
 const keyWorks = (k: string) => !/bad|invalid/i.test(k);
 const lat = (lo: number, hi: number) => Math.round(lo + Math.random() * (hi - lo));
 
+const RULE_PACKS: Record<string, { status: string; why: string; rules: string[] }> = {
+  'candidate-critical-rules-2026-10': {
+    status: 'candidate',
+    why: 'Forces Critical for credential dumping on domain controllers and ransomware notes on file servers. Not yet validated on held-out data.',
+    rules: ['cred_dump_on_dc', 'ransom_note_on_fileserver', 'kube_audit_gap_with_exec'],
+  },
+};
+const scoring: Record<string, { packs: string[]; by: string | null; at: string | null }> = {};
+function scoringView(tid: string) {
+  const st = scoring[tid] ?? { packs: [], by: null, at: null };
+  const base = 'risk-policy-1.4a';
+  return {
+    policy_version: base,
+    effective_policy_version: st.packs.length ? [base, ...st.packs].join('+') : base,
+    rule_packs: st.packs,
+    available: Object.entries(RULE_PACKS).map(([id, p]) => ({ id, ...p, enabled: st.packs.includes(id) })),
+    updated_by: st.by,
+    updated_at: st.at,
+    note: 'Applies to alerts scored from now on; existing scores keep the policy version they were computed with.',
+  };
+}
+
 export const aiHandlers = [
   http.get('*/v1/ai/providers', guarded('viewAi', ({ c }) => {
     const t = aiState(c.tid);
@@ -132,6 +154,16 @@ export const aiHandlers = [
     return HttpResponse.json({ data: t.settings, meta: { request_id: id, next_cursor: null, warnings } }, { headers: { 'X-Request-ID': id } });
   })),
 
+  // scoring policy + opt-in rule packs (admin); packs are candidates until validated on held-out data
+  http.get('*/v1/admin/scoring', guarded('killSwitch', ({ c }) => ok(scoringView(c.tid)))),
+  http.put('*/v1/admin/scoring', guarded('killSwitch', async ({ c, d }, req) => {
+    const b = await body<{ rule_packs?: string[] }>(req);
+    const unknown = (b.rule_packs ?? []).filter((p) => !RULE_PACKS[p]);
+    if (unknown.length) return invalid(`unknown rule pack(s): ${unknown.join(', ')}`, 'rule_packs');
+    scoring[c.tid] = { packs: [...new Set(b.rule_packs ?? [])], by: c.sub, at: new Date().toISOString() };
+    audit(d, c.tid, c.sub, 'admin.scoring.update', 'scoring', 'success', { rule_packs: scoring[c.tid]!.packs });
+    return ok(scoringView(c.tid));
+  })),
   http.get('*/v1/ai/usage', guarded('viewAi', ({ c }, req) => {
     const q = new URL(req.url).searchParams;
     const t = aiState(c.tid);

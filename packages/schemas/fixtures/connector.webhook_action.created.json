@@ -1,10 +1,10 @@
 {
   "data": {
-    "id": "con_01M61ZGZP4QNPGCNJQ1DVSN77H",
+    "id": "con_01M621T6E0VSERNNREYSFBMTD3",
     "tenant_id": "tnt_acme",
     "type": "webhook_action",
     "name": "SOAR bridge",
-    "secret_ref": "secret://tnt_acme/con_01M61ZGZP4QNPGCNJQ1DVSN77H",
+    "secret_ref": "secret://tnt_acme/con_01M621T6E0VSERNNREYSFBMTD3",
     "config": {
       "url": "https://10.50.60.70/hooks/triagepilot"
     },
@@ -20,7 +20,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M61ZGZNWXWKB4MA4H6Q74YTS",
+    "request_id": "req_01M621T6DNQQQDVJW2PJFS908Q",
     "next_cursor": null
   }
 }

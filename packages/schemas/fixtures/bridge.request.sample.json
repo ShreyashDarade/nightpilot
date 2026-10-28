@@ -2,24 +2,24 @@
   "headers": {
     "X-TP-Timestamp": "<unix seconds>",
     "X-TP-Signature": "sha256=HMAC_SHA256(secret, timestamp + '.' + body)",
-    "X-TP-Idempotency-Key": "exk_01M61ZGZV56J0A274WT4C416AQ"
+    "X-TP-Idempotency-Key": "exk_01M621T6HRDE92QK1WGN7KFYW4"
   },
   "body": {
-    "action_id": "act_01M61ZGZV520FGGFCDVGB4VJ1D",
+    "action_id": "act_01M621T6HRKT2XGV851XJEM9ZM",
     "action_type": "isolate_host",
     "approvals": [
       {
         "approver": "usr_mgr_acme",
-        "at": "2026-10-28T19:24:23.315587Z",
+        "at": "2026-10-28T20:04:22.243181Z",
         "role": "soc_manager"
       }
     ],
-    "callback_expires_at": "2026-10-28T19:39:23.367001Z",
-    "callback_url": "http://testserver/v1/action-callbacks/tpcb.tnt_acme.act_01M61ZGZV520FGGFCDVGB4VJ1D.wwlmLYLTaQebKxXMpSWNsT4ztpTledzPQ5MKnl5iFsE",
-    "case_id": "case_01M61ZGDA79F07TF29PPCGT33P",
-    "idempotency_key": "exk_01M61ZGZV56J0A274WT4C416AQ",
+    "callback_expires_at": "2026-10-28T20:19:22.277680Z",
+    "callback_url": "http://testserver/v1/action-callbacks/tpcb.tnt_acme.act_01M621T6HRKT2XGV851XJEM9ZM.OpcOiij1eF7Lj1u8Kxinxymztq02bFZPCfd5hDz2R5Q",
+    "case_id": "case_01M621SQ28DEWABH49XFBJSWER",
+    "idempotency_key": "exk_01M621T6HRDE92QK1WGN7KFYW4",
     "protocol": "triagepilot.action.v1",
-    "requested_at": "2026-10-28T19:24:23.367001Z",
+    "requested_at": "2026-10-28T20:04:22.277680Z",
     "target": "acme-ws-031",
     "tenant_id": "tnt_acme"
   }

@@ -178,9 +178,9 @@ V1_4_EXTRA_RULES: list[dict] = [
     {   # motivated by DEV scenario cl_root_login_no_mfa: the AWS root account bypasses every IAM control, and without MFA a stolen password is a full takeover
         "id": "aws_root_console_login_no_mfa", "event_type": "auth_success",
         "field_in": {"event_source": ["signin.amazonaws.com"], "mfa_enabled": [False]},
-        # root is the structured CloudTrail principal type (fields.principal_type == "Root", emitted by the CloudTrail normalizer) OR, for sensors that do not
-        # emit it, the user value "root". Only the user-value branch is exercised by the evaluation data (no scenario carries principal_type).
-        "any_of": [{"field_in_ci": {"principal_type": ["Root"]}}, {"entity_in": {"user": ["root"]}}],
+        # root is the structured CloudTrail principal type (fields.principal_type == "Root", emitted by the CloudTrail normalizer). A username fallback ("root") applies
+        # ONLY to sensors that do not emit principal_type: when the field is present it decides. Only the fallback branch is exercised by the evaluation data.
+        "any_of": [{"field_in_ci": {"principal_type": ["Root"]}}, {"entity_in": {"user": ["root"]}, "unless_any_field": ["principal_type"]}],
         "unless_any_field": ["authorized_change"], "min": "critical",
     },
 ]

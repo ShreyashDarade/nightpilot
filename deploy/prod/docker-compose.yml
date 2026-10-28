@@ -135,7 +135,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.api
       args:
-        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.14-slim-bookworm}
+        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.18-slim-trixie}
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
     environment:
@@ -239,7 +239,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.worker
       args:
-        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.14-slim-bookworm}
+        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.18-slim-trixie}
     environment:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000

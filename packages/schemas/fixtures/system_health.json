@@ -27,14 +27,16 @@
           "requested": "deterministic",
           "reason": "provider_deterministic"
         }
-      }
+      },
+      "ai_verdicts_advisory": true,
+      "pseudonymize_entities": true
     },
     "kill_switch": {
       "engaged": false
     }
   },
   "meta": {
-    "request_id": "req_01M61ZGJAFP9MVBDYPSX8XJ9DE",
+    "request_id": "req_01M621SWJ0B9C185N2C9CPY7JK",
     "next_cursor": null
   }
 }

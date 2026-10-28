@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     expose_openapi: bool | None = None  # default: on in dev/test, off in prod
     # ---- observability
     metrics_token: str | None = None  # TP_METRICS_TOKEN: if set, /metrics requires "Authorization: Bearer <token>" (else private peer only)
+    chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
+    chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces
+    pdf_timeout_s: float = 30.0
+    pdf_max_concurrency: int = 2
     otel_endpoint: str | None = None  # TP_OTEL_ENDPOINT: OTLP/HTTP collector base URL (e.g. http://otel-collector:4318); unset = tracing off
     otel_service_name: str = "triagepilot-api"
     otel_sample_ratio: float | None = None  # default 0.1 in prod, 1.0 elsewhere

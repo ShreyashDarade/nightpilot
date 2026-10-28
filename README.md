@@ -26,7 +26,10 @@ response actions that a human must approve. It is an investigation and workflow 
 - **Tenant isolation.** The tenant comes from the signed token only, is enforced server-side on every query,
   and is backed by Postgres row-level security. Cross-tenant negative tests run in CI.
 - **Contained agents.** Investigation workers run on an internal-only network. Their only route out is an
-  egress gateway allowlisting the model provider, and each run gets a short-lived, read-only, single-tenant token.
+  egress gateway that allowlists the model providers by TLS SNI, and each run gets a short-lived, read-only,
+  single-tenant token. Verified in Docker: the worker can't reach the internet, raw IPs, Postgres or Redis, has no
+  pip/npm, no secrets in its environment, runs as non-root on a read-only filesystem, and can reach only allowlisted
+  provider hosts through the gateway.
 - **Attack-chain scoring.** Linked low alerts that progress through kill-chain stages escalate to an incident
   that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
   sandbox egress.
@@ -147,6 +150,13 @@ make dev               # generates local secrets into .env, starts Postgres (Doc
 
 On Windows without `make`: `uv run python scripts/dev.py`.
 
+**Docker on Windows:** if `DOCKER_HOST` is set (for example a stale `tcp://localhost:2375`) it overrides Docker Desktop and every
+`docker` command fails with a connection error. Do not change your environment: bypass it per command with the Desktop context, e.g.
+`env -u DOCKER_HOST docker --context desktop-linux compose -f deploy/docker/docker-compose.yml --env-file .env --profile full up -d --build`
+(PowerShell: `$env:DOCKER_HOST=$null; docker --context desktop-linux ...`). If a host port is taken, set `TP_PG_PORT`, `TP_REDIS_PORT`
+or `TP_API_PORT`. The worker containment checks run with
+`env -u DOCKER_HOST DOCKER_CONTEXT=desktop-linux sh deploy/docker/verify_worker_isolation.sh`.
+
 **SQLite is for development only.** Without Docker the API falls back to SQLite, which has a single writer: reads are fast, but a
 write (for example starting an investigation) can queue behind another run's writes. Measured on the seeded data, the
 investigation kickoff is p95 about 125-175 ms on SQLite and about 220 ms on Postgres (SLO < 300 ms), and every read is p95
@@ -247,7 +257,7 @@ in [evals/reports](evals/reports).
 |---|---|---|
 | M0 | Contracts, shared schemas, plan | Done |
 | M1 | Each workstream runs standalone | Done |
-| M2 | Backend ↔ AI wired end to end | Done in-process; Docker worker network isolation written, not yet verified (no Docker daemon in dev) |
+| M2 | Backend ↔ AI wired end to end | Done, in-process and through the containerised worker; Docker isolation verified 13/13 (`deploy/docker/verify_worker_isolation.sh`) |
 | M3 | Web console on the real API | Done: every screen and the Phase 2 pages pass browser tests against the live API |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |

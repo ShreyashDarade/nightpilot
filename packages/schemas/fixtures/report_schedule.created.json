@@ -1,0 +1,23 @@
+{
+  "data": {
+    "id": "sch_01M611NAWZTWEXMXBFC2XSNSNM",
+    "tenant_id": "tnt_acme",
+    "type": "soc_metrics",
+    "title": "Daily SOC metrics",
+    "frequency": "daily",
+    "window": "24h",
+    "timezone": "Asia/Kolkata",
+    "recipients": [
+      "soc@acme.test"
+    ],
+    "enabled": true,
+    "next_run_at": "2026-10-29T00:30:00Z",
+    "last_run_at": null,
+    "last_report_id": null,
+    "created_by": "usr_mgr_acme"
+  },
+  "meta": {
+    "request_id": "req_01M611NAWWG45NYV2XA3YJ2A7J",
+    "next_cursor": null
+  }
+}

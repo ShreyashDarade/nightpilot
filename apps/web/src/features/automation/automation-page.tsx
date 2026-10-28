@@ -92,8 +92,8 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
     <article aria-labelledby={`ar-${a.id}`} className={cn('glass p-4', pending && a.risk_level === 'high' && 'border-sev-high/40')}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 id={`ar-${a.id}`} className="font-display text-base font-semibold">
-            {actionTypeLabel[a.action_type]} <span className="font-mono text-cyan-text">{a.target}</span>
+          <h3 id={`ar-${a.id}`} className="flex flex-wrap items-center gap-x-2 font-display text-lg font-semibold">
+            <span className="text-fg">{actionTypeLabel[a.action_type]}</span> <span className="font-mono text-cyan-text">{a.target}</span>
           </h3>
           <p className="mt-0.5 text-xs text-subtle">
             {a.id} · case <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="font-mono text-cyan-text hover:underline">{a.case_id}</Link> · proposed by {actorLabel(a.proposed_by, s.userId)} · policy {a.policy_version}

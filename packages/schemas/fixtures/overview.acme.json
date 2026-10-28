@@ -110,7 +110,7 @@
         "value": 3.0
       }
     ],
-    "mean_time_to_triage_s": 0.0047415,
+    "mean_time_to_triage_s": 0.005228,
     "investigations_running": 0,
     "investigations_completed_24h": 2,
     "pending_approvals": 1,
@@ -181,7 +181,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M610MN8A1QB8SK5VXN950XHK",
+    "request_id": "req_01M611N9X2H008PDM79382ZJMH",
     "next_cursor": null
   }
 }

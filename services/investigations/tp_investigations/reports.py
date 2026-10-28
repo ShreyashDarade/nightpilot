@@ -34,6 +34,7 @@ _CITE = re.compile(r"\[([A-Za-z0-9_.\-:]+)\]")
 _NUMBER = re.compile(r"(?<![\w.\-:])\d+(?:\.\d+)?(?:%)?(?![\w\-])")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 _BULLET = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)")
+_SAFE_KEY = re.compile(r"^[A-Za-z0-9_.\-:]+$")  # the citation grammar: anything else cannot be cited, so it is never used
 _LEADING_TAGS = re.compile(r"^(?:\s*\[[A-Za-z0-9_.\-:]+\])+")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[`])")
 _EXEMPT = ("unverified:", "note:")
@@ -97,10 +98,10 @@ def _split_sentences(body: str) -> list[str]:
     return merged
 
 
-def _allowed_numbers(cited_facts: list[Any], cited_evidence: list[Evidence]) -> tuple[set[float], set[float], str]:
+def _allowed_numbers(cited_facts: list[Any], cited_evidence: list[Evidence], cited_keys: list[str] = ()) -> tuple[set[float], set[float], str]:  # type: ignore[assignment]
     plain: set[float] = set()
     pct: set[float] = set()
-    quoted = ""
+    quoted = " ".join(part for k in cited_keys for part in k.split("."))  # digits in a cited key's own name are data, not a claim
     for v in cited_facts:
         n = _num(v)
         if n is None:
@@ -176,7 +177,7 @@ def verify_narrative(markdown: str, facts: dict[str, Any], evidence: list[Eviden
                 stats.dropped += 1
                 continue
             plain, pct, ev_text = _allowed_numbers(
-                [facts[t] for t in tags if "." in t], [ev_by_id[t] for t in tags if "." not in t]
+                [facts[t] for t in tags if "." in t], [ev_by_id[t] for t in tags if "." not in t], [t for t in tags if "." in t]
             )
             mismatched = _numbers_ok(sentence, plain, pct, ev_text)
             if mismatched:
@@ -212,9 +213,18 @@ def _line(label: str, parts: list[tuple[str, str]], keys: list[str]) -> str | No
     return f"{label}: " + ", ".join(f"{n} {v}" if n else v for n, v in parts) + f" {_tags(*keys)}."
 
 
+def _is_num(v: Any) -> bool:
+    return _num(v) is not None
+
+
+def _text(v: Any) -> str | None:
+    return v if isinstance(v, str) else None
+
+
 def _group(facts: dict[str, Any], prefix: str, order: tuple[str, ...] | None = None) -> list[tuple[str, str, str]]:
-    """(name, formatted value, key) for facts like `metrics.alerts_by_priority.critical`."""
-    keys = [k for k in facts if k.startswith(prefix + ".") and facts[k] is not None and not isinstance(facts[k], dict | list)]
+    """(name, formatted value, key) for numeric facts like `metrics.alerts_by_priority.critical`. Keys that cannot be written
+    as a citation tag, and non-numeric values, are skipped: a fact that cannot be cited or checked is not narrated."""
+    keys = [k for k in facts if isinstance(k, str) and k.startswith(prefix + ".") and _SAFE_KEY.match(k) and _is_num(facts[k])]
     if order:
         keys.sort(key=lambda k: (order.index(k[len(prefix) + 1:]) if k[len(prefix) + 1:] in order else len(order), k))
     else:
@@ -224,7 +234,7 @@ def _group(facts: dict[str, Any], prefix: str, order: tuple[str, ...] | None = N
 
 def _scalar(facts: dict[str, Any], label: str, key: str, unit: str = "") -> str | None:
     v = facts.get(key)
-    if v is None or isinstance(v, dict | list):
+    if not _is_num(v):
         return None
     return f"{label}: {_fmt(v)}{unit} {_tags(key)}."
 
@@ -239,9 +249,9 @@ def _metrics_sentences(facts: dict[str, Any], *, executive: bool) -> list[str]:
         g = _group(facts, "metrics.dispositions")
         s.append(_line("Dispositions", [(n, v) for n, v, _ in g], [k for *_, k in g]))
     p50, p90 = facts.get("metrics.time_to_triage_p50_s"), facts.get("metrics.time_to_triage_p90_s")
-    if p50 is not None:
-        extra = f" (90th percentile {_fmt(p90)} seconds)" if p90 is not None else ""
-        keys = ["metrics.time_to_triage_p50_s"] + (["metrics.time_to_triage_p90_s"] if p90 is not None else [])
+    if _is_num(p50):
+        extra = f" (90th percentile {_fmt(p90)} seconds)" if _is_num(p90) else ""
+        keys = ["metrics.time_to_triage_p50_s"] + (["metrics.time_to_triage_p90_s"] if _is_num(p90) else [])
         s.append(f"Median time to triage: {_fmt(p50)} seconds{extra} {_tags(*keys)}.")
     s.append(_scalar(facts, "Median time to close", "metrics.time_to_close_p50_s", " seconds"))
     s.append(_scalar(facts, "Investigations run", "metrics.investigations_total"))
@@ -252,27 +262,27 @@ def _metrics_sentences(facts: dict[str, Any], *, executive: bool) -> list[str]:
         g = _group(facts, "metrics.actions_by_status")
         s.append(_line("Response actions by status", [(n, v) for n, v, _ in g], [k for *_, k in g]))
     cost = facts.get("metrics.ai_cost_usd")
-    if cost is not None:
+    if _is_num(cost):
         s.append(f"AI usage cost: ${_fmt(cost)} {_tags('metrics.ai_cost_usd')}.")
     opened, closed = facts.get("metrics.cases_opened"), facts.get("metrics.cases_closed")
-    if opened is not None and closed is not None:
+    if _is_num(opened) and _is_num(closed):
         s.append(f"Cases opened: {_fmt(opened)}, closed: {_fmt(closed)} {_tags('metrics.cases_opened', 'metrics.cases_closed')}.")
     sla = facts.get("metrics.sla_breaches")
-    if sla is not None:
+    if _is_num(sla):
         s.append("No SLA breaches were recorded " + _tags("metrics.sla_breaches") + "." if _num(sla) == 0
                  else f"SLA breaches: {_fmt(sla)} {_tags('metrics.sla_breaches')}.")
     s.append(_scalar(facts, "Pages sent", "metrics.pages_sent"))
     for i in range(3 if executive else 5):
-        t = facts.get(f"metrics.top_techniques.{i}.technique")
+        t = _text(facts.get(f"metrics.top_techniques.{i}.technique"))
         if t is None:
             break
-        name, count = facts.get(f"metrics.top_techniques.{i}.name"), facts.get(f"metrics.top_techniques.{i}.alert_count")
+        name, count = _text(facts.get(f"metrics.top_techniques.{i}.name")), facts.get(f"metrics.top_techniques.{i}.alert_count")
         keys = [f"metrics.top_techniques.{i}.technique"]
         text = f"{_safe(t, 40)}"
         if name is not None:
             text += f" ({_safe(name, 80)})"
             keys.append(f"metrics.top_techniques.{i}.name")
-        if count is not None:
+        if _is_num(count):
             text += f" with {_fmt(count)} alerts"
             keys.append(f"metrics.top_techniques.{i}.alert_count")
         s.append(("Most frequent technique: " if i == 0 else "Next most frequent: ") + f"{text} {_tags(*keys)}.")
@@ -281,10 +291,10 @@ def _metrics_sentences(facts: dict[str, Any], *, executive: bool) -> list[str]:
 
 def _incident_sentences(facts: dict[str, Any], evidence: list[Evidence]) -> list[str]:
     s: list[str | None] = []
-    if facts.get("case.title") is not None:
+    if _text(facts.get("case.title")) is not None:
         s.append(f"Case: {_safe(facts['case.title'])} {_tags('case.title')}.")
     for label, key in (("Case status", "case.status"), ("Case severity", "case.severity"), ("Case owner", "case.owner")):
-        if facts.get(key) is not None:
+        if _text(facts.get(key)) is not None:
             s.append(f"{label}: {_safe(facts[key], 60)} {_tags(key)}.")
     for label, key in (("Linked alerts", "case.alert_count"), ("Timeline events recorded", "timeline.count")):
         s.append(_scalar(facts, label, key))
@@ -293,9 +303,7 @@ def _incident_sentences(facts: dict[str, Any], evidence: list[Evidence]) -> list
     for e in evidence[:8]:
         if find_injection_in_any([e.title, e.snippet, e.fields]):
             s.append(f"Note: evidence {e.id} contained instruction-like text and was treated as data only.")
-            s.append(f"Evidence recorded: {_safe(e.title, 90)} {_tags(e.id)}.")
-        else:
-            s.append(f"Evidence recorded: {_safe(e.title, 90)} {_tags(e.id)}.")
+        s.append(f"Evidence recorded: {_safe(e.title, 90)} {_tags(e.id)}.")
     return [x for x in s if x]
 
 

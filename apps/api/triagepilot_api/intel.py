@@ -122,7 +122,8 @@ def attack_catalog() -> dict[str, dict[str, Any]]:
     try:
         from tp_enrichment import TECHNIQUES
 
-        return {k: {"name": t.name, "tactic": t.tactic, "summary": t.summary} for k, t in TECHNIQUES.items()}
+        return {k: {"name": t.name, "tactic": t.tactic, "tactics": list(getattr(t, "tactics", ()) or (t.tactic,)), "summary": t.summary}
+                for k, t in TECHNIQUES.items()}
     except ImportError:
         return {}
 
@@ -147,7 +148,7 @@ def technique_stats(db: Session, tenant_id: str) -> list[TechniqueStat]:
         info = catalog.get(tid)
         out.append(TechniqueStat(
             technique=tid, name=info["name"] if info else f"{tid} (not in bundled ATT&CK subset)",
-            tactics=[info["tactic"]] if info else [], description=info["summary"] if info else "",
+            tactics=info["tactics"] if info else [], description=info["summary"] if info else "",
             alert_count=c["n"], open_alert_count=c["open"], last_seen=c["last"], url=technique_url(tid),
         ))
     return out

@@ -1,0 +1,48 @@
+{
+  "data": {
+    "id": "hunt_acme_02",
+    "tenant_id": "tnt_acme",
+    "name": "Everything one account touched",
+    "description": "All events involving a user. Parameter: user.",
+    "query": {
+      "filters": {
+        "event_type": null,
+        "source": null,
+        "technique": null,
+        "host": null,
+        "user": "{{user}}",
+        "ip": null,
+        "entity": null
+      },
+      "text": null,
+      "window_from": "2026-10-21T12:00:00Z",
+      "window_to": "2026-10-28T12:00:00Z",
+      "group_by": "event_type",
+      "limit": 200
+    },
+    "window_relative": "7d",
+    "params": [
+      {
+        "name": "user",
+        "description": "Account name, e.g. a username from an alert",
+        "default": "bob.smith"
+      }
+    ],
+    "techniques": [],
+    "version": 1,
+    "created_by": "usr_l2_acme",
+    "updated_at": "2026-10-28T10:42:22.180495Z",
+    "shared": true,
+    "versions": [
+      {
+        "version": 1,
+        "updated_at": "2026-10-28T10:42:22.180495Z",
+        "updated_by": "usr_l2_acme"
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M611NAAX4D7QJV20681TTR3T",
+    "next_cursor": null
+  }
+}

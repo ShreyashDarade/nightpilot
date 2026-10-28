@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "params.case_id is required for incident reports",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M611NAWH1DNQC9HK8FG423R0"
+  }
+}

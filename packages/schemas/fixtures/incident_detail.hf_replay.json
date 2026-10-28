@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "inc_01M610MHWFNWKRKC3RNJ5CMGP4",
+    "id": "inc_01M611N6AGAB54S84VV9YSCEE5",
     "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
     "priority": "critical",
     "score": 100.0,
@@ -251,7 +251,7 @@
         "from": "al_acme_0054",
         "to": "al_acme_0053",
         "kind": "observed",
-        "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; same technique T1530 on different assets"
+        "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; shared public IP 198.51.100.77; same technique T1530 on different assets"
       },
       {
         "from": "al_acme_0055",
@@ -268,28 +268,28 @@
     ],
     "score_history": [
       {
-        "at": "2026-10-28T10:24:34.190776Z",
+        "at": "2026-10-28T10:42:23.694762Z",
         "score": 55.9,
         "reason": "incident created"
       },
       {
-        "at": "2026-10-28T10:24:34.209808Z",
+        "at": "2026-10-28T10:42:23.718638Z",
         "score": 65.57,
         "reason": "rescored: 2 alerts, stage escape_attempt"
       },
       {
-        "at": "2026-10-28T10:24:34.234646Z",
+        "at": "2026-10-28T10:42:23.746958Z",
         "score": 87.69,
         "reason": "rescored: 3 alerts, stage privilege_escalation"
       },
       {
-        "at": "2026-10-28T10:24:34.341652Z",
+        "at": "2026-10-28T10:42:23.870336Z",
         "score": 100.0,
         "reason": "rescored: 6 alerts, stage collection"
       }
     ],
     "score_detail": {
-      "incident_id": "inc_01M610MHWFNWKRKC3RNJ5CMGP4",
+      "incident_id": "inc_01M611N6AGAB54S84VV9YSCEE5",
       "score": 100.0,
       "priority": "critical",
       "completeness": 0.4686,
@@ -446,11 +446,11 @@
       ],
       "policy_version": "chain-policy-1.0",
       "score_policy_version": "risk-policy-1.2",
-      "computed_at": "2026-10-28T10:24:34.369500Z"
+      "computed_at": "2026-10-28T10:42:23.904846Z"
     }
   },
   "meta": {
-    "request_id": "req_01M610MNAP90XDCHZGNRFP1HKQ",
+    "request_id": "req_01M611N9ZF9KPH0T2VG1E0G3K0",
     "next_cursor": null
   }
 }

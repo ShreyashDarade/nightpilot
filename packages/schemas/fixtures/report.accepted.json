@@ -1,0 +1,11 @@
+{
+  "data": {
+    "report_id": "rpt_01M611NARFVAHKNRK1QNMKN0GB",
+    "status_url": "/v1/reports/rpt_01M611NARFVAHKNRK1QNMKN0GB",
+    "status": "generating"
+  },
+  "meta": {
+    "request_id": "req_01M611NARCEN2YGS3S3KSKDHMR",
+    "next_cursor": null
+  }
+}

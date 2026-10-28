@@ -227,7 +227,7 @@ export function WorkbenchPage() {
                   <span className="num text-sm text-muted">
                     Confidence <strong className="text-fg">{Math.round(result.confidence * 100)}%</strong>
                   </span>
-                  {result.attack_techniques.map((t) => <span key={t} className="rounded bg-fg/[0.07] px-1.5 font-mono text-xs">{t}</span>)}
+                  {result.attack_techniques.map((t, i) => <span key={`${i}-${t}`} className="rounded bg-fg/[0.07] px-1.5 font-mono text-xs">{t}</span>)}
                 </div>
                 {flagged.length > 0 && (
                   <div role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-sev-high/50 bg-sev-high/10 p-3 text-sm">
@@ -246,9 +246,9 @@ export function WorkbenchPage() {
                   <section className="mt-4">
                     <h3 className="label-caps mb-1.5 text-violet-text">Proposed actions (recommendations only)</h3>
                     <ul className="space-y-1.5">
-                      {result.proposed_actions.map((p) => (
-                        <li key={p.action_type + p.target} className="flex flex-wrap items-center gap-2 rounded-lg border border-violet/25 bg-void/30 px-3 py-2 text-sm">
-                          <span className="font-medium">{actionTypeLabel[p.action_type]}</span>
+                      {result.proposed_actions.map((p, i) => (
+                        <li key={`${i}-${p.action_type}-${p.target}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-violet/25 bg-void/30 px-3 py-2 text-sm">
+                          <span className="font-semibold text-fg">{actionTypeLabel[p.action_type]}</span>
                           <span className="font-mono text-xs text-cyan-text">{p.target}</span>
                           <Pill tone={p.risk_level === 'high' ? 'danger' : p.risk_level === 'medium' ? 'warn' : 'neutral'}>{p.risk_level} risk</Pill>
                           <span className="basis-full text-xs text-muted">{p.rationale}</span>
@@ -268,7 +268,7 @@ export function WorkbenchPage() {
                 </p>
                 {claims.length > 0 ? (
                   <ol className="divide-y divide-violet/10">
-                    {claims.map((c, i) => <ClaimRow key={c.text} claim={c} evidence={evidence} index={i} />)}
+                    {claims.map((c, i) => <ClaimRow key={`${i}-${c.text}`} claim={c} evidence={evidence} index={i} />)}
                   </ol>
                 ) : (
                   <div className="space-y-2" aria-hidden>
@@ -300,8 +300,8 @@ export function WorkbenchPage() {
           {run.usage.length > 0 && (
             <Panel title="Model usage" icon={Cpu} id="usage">
               <ul className="space-y-2 text-sm">
-                {run.usage.map((u) => (
-                  <li key={u.model} className="flex items-center justify-between gap-2">
+                {run.usage.map((u, i) => (
+                  <li key={`${i}-${u.provider}/${u.model}`} className="flex items-center justify-between gap-2">
                     <span><span className="font-mono text-xs text-muted">{u.provider}/{u.model}</span>{u.degraded && <Pill tone="warn" className="ml-2">fallback</Pill>}</span>
                     <span className="num text-xs text-subtle">{u.input_tokens.toLocaleString()}↑ {u.output_tokens.toLocaleString()}↓ · {usd(u.cost_usd)} · {u.latency_ms}ms</span>
                   </li>

@@ -1,0 +1,105 @@
+{
+  "data": [
+    {
+      "id": "hunt_acme_01",
+      "tenant_id": "tnt_acme",
+      "name": "PowerShell execution",
+      "description": "Encoded or hidden PowerShell across all hosts.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": "T1059.001",
+          "host": null,
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-21T12:00:00Z",
+        "window_to": "2026-10-28T12:00:00Z",
+        "group_by": "host",
+        "limit": 200
+      },
+      "window_relative": "7d",
+      "params": [],
+      "techniques": [
+        "T1059.001"
+      ],
+      "version": 1,
+      "created_by": "usr_l2_acme",
+      "updated_at": "2026-10-28T10:42:22.180495Z",
+      "shared": true
+    },
+    {
+      "id": "hunt_acme_02",
+      "tenant_id": "tnt_acme",
+      "name": "Everything one account touched",
+      "description": "All events involving a user. Parameter: user.",
+      "query": {
+        "filters": {
+          "event_type": null,
+          "source": null,
+          "technique": null,
+          "host": null,
+          "user": "{{user}}",
+          "ip": null,
+          "entity": null
+        },
+        "text": null,
+        "window_from": "2026-10-21T12:00:00Z",
+        "window_to": "2026-10-28T12:00:00Z",
+        "group_by": "event_type",
+        "limit": 200
+      },
+      "window_relative": "7d",
+      "params": [
+        {
+          "name": "user",
+          "description": "Account name, e.g. a username from an alert",
+          "default": "bob.smith"
+        }
+      ],
+      "techniques": [],
+      "version": 1,
+      "created_by": "usr_l2_acme",
+      "updated_at": "2026-10-28T10:42:22.180495Z",
+      "shared": true
+    },
+    {
+      "id": "hunt_acme_03",
+      "tenant_id": "tnt_acme",
+      "name": "Egress through the package proxy",
+      "description": "Requests via the package-registry cache, including non-allowlisted paths.",
+      "query": {
+        "filters": {
+          "event_type": "proxy_request",
+          "source": null,
+          "technique": null,
+          "host": null,
+          "user": null,
+          "ip": null,
+          "entity": null
+        },
+        "text": "pkg-registry",
+        "window_from": "2026-10-21T12:00:00Z",
+        "window_to": "2026-10-28T12:00:00Z",
+        "group_by": "host",
+        "limit": 200
+      },
+      "window_relative": "7d",
+      "params": [],
+      "techniques": [
+        "T1190"
+      ],
+      "version": 1,
+      "created_by": "usr_l2_acme",
+      "updated_at": "2026-10-28T10:42:22.180495Z",
+      "shared": true
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M611NAA49YJHE54DWYJH0A33",
+    "next_cursor": null
+  }
+}

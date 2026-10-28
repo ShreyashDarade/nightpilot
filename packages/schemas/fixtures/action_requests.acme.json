@@ -1,9 +1,9 @@
 {
   "data": [
     {
-      "id": "act_01M610MKNM2Z7G5XQRR0NQP7J4",
+      "id": "act_01M611N87H9M10T5WAHBK7T6SM",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M610MKMMFCVAS85T7ECT7P3W",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
       "action_type": "isolate_host",
       "target": "acme-ws-014",
       "rationale": "Encoded PowerShell with download cradle followed by SMB admin-share access.",
@@ -20,13 +20,13 @@
       "policy_version": "action-policy-1.0.0",
       "required_approvals": 1,
       "approvals": [],
-      "expires_at": "2026-10-29T10:24:36.020869Z",
+      "expires_at": "2026-10-29T10:42:25.649946Z",
       "executed_at": null,
       "result": null
     }
   ],
   "meta": {
-    "request_id": "req_01M610MN5MN2T0KN6VMAPXGWKF",
+    "request_id": "req_01M611N9TC5HPW8C6BWQKMWGF1",
     "next_cursor": null
   }
 }

@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "hunt window must not exceed 30 days",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M611NAFTEP2MKF4QJW8PX8V4"
+  }
+}

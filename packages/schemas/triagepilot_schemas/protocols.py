@@ -12,7 +12,6 @@ from .models import (
     AlertSummary,
     Evidence,
     HuntSuggestion,
-    VerifierReport,
     IntelObservation,
     InvestigationResult,
     RunContext,
@@ -20,6 +19,7 @@ from .models import (
     ScoreInputs,
     ScorePolicy,
     ScoreResult,
+    VerifierReport,
 )
 
 

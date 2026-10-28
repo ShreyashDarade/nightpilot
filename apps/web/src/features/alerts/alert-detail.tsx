@@ -345,7 +345,7 @@ function ActionPanel({ alert, onEscalate }: { alert: AlertDetail; onEscalate: ()
             return (
               <div key={p.action_type + p.target} className="glass-ai p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{actionTypeLabel[p.action_type]}</span>
+                  <span className="text-sm font-semibold text-fg">{actionTypeLabel[p.action_type]}</span>
                   <span className="font-mono text-xs text-cyan-text">{p.target}</span>
                   <Pill tone={p.risk_level === 'high' ? 'danger' : p.risk_level === 'medium' ? 'warn' : 'neutral'}>{p.risk_level} risk</Pill>
                 </div>
@@ -376,7 +376,7 @@ function ActionPanel({ alert, onEscalate }: { alert: AlertDetail; onEscalate: ()
             {caseActions.map((a) => (
               <li key={a.id} className="rounded-lg border border-line/20 bg-raised/40 p-2.5 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{actionTypeLabel[a.action_type]}</span>
+                  <span className="font-semibold text-fg">{actionTypeLabel[a.action_type]}</span>
                   <span className="font-mono text-xs text-cyan-text">{a.target}</span>
                   <Pill tone={a.status === 'executed' || a.status === 'approved' ? 'ok' : a.status === 'rejected' || a.status === 'failed' ? 'danger' : 'warn'}>{actionStatusLabel[a.status]}</Pill>
                 </div>

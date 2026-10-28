@@ -32,19 +32,26 @@
       "decoys:manage",
       "evidence:read",
       "evidence:read_raw",
+      "hunts:read",
+      "hunts:run",
+      "hunts:write",
       "incidents:read",
       "ingest:write",
+      "intel:read",
       "investigations:cancel",
       "investigations:feedback",
       "investigations:read",
       "investigations:start",
       "overview:read",
       "pages:ack",
+      "report_schedules:manage",
+      "reports:generate",
+      "reports:read",
       "system:read"
     ]
   },
   "meta": {
-    "request_id": "req_01M610MMN1TKQX93NMC1TAKHWK",
+    "request_id": "req_01M611N98ABB1P1TM2DPKCV562",
     "next_cursor": null
   }
 }

@@ -261,7 +261,7 @@
       "last_seen": "2026-10-28T10:42:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M610MKMMFCVAS85T7ECT7P3W",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
       "attack_techniques": [
         "T1021.002"
       ],
@@ -383,7 +383,7 @@
       "last_seen": "2026-10-28T09:50:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M610MKMMFCVAS85T7ECT7P3W",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
       "attack_techniques": [
         "T1566.002"
       ],
@@ -407,7 +407,7 @@
       "last_seen": "2026-10-28T10:28:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M610MKMMFCVAS85T7ECT7P3W",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
       "attack_techniques": [
         "T1059.001"
       ],
@@ -697,7 +697,7 @@
       "last_seen": "2026-10-28T10:12:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M610MKMMFCVAS85T7ECT7P3W",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
       "attack_techniques": [
         "T1078"
       ],
@@ -1349,7 +1349,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M610MMNJBAYXMHWCZC42ZE0D",
+    "request_id": "req_01M611N98X2BPE4D5Y5NRKDRBT",
     "next_cursor": null
   }
 }

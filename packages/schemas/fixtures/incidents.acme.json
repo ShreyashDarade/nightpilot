@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "inc_01M610MHWFNWKRKC3RNJ5CMGP4",
+      "id": "inc_01M611N6AGAB54S84VV9YSCEE5",
       "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
       "priority": "critical",
       "score": 100.0,
@@ -29,7 +29,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHEASDGR4MKF01TQVYB5",
+      "id": "inc_01M611N5TW4PPZMR9KBEVTCCQW",
       "title": "Lateral Movement: Remote SMB Admin Share Access (+3 linked alerts)",
       "priority": "critical",
       "score": 91.88,
@@ -53,7 +53,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHE0FWDVFDC1VY4Z1AF9",
+      "id": "inc_01M611N5TSEAWP7QEQX2PZY1PR",
       "title": "Credential dumping: LSASS memory access by non-system process (+2 linked alerts)",
       "priority": "critical",
       "score": 85.87,
@@ -75,7 +75,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHVGMXDTB855GR46026T",
+      "id": "inc_01M611N6986R7RR886QCV6HM19",
       "title": "Potential Data Exfiltration: Large Outbound Transfer (+2 linked alerts)",
       "priority": "medium",
       "score": 66.74,
@@ -96,29 +96,32 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHE655N26WWSKD68PSDQ",
-      "title": "sshd: brute force trying to get access to the system (+3 linked alerts)",
+      "id": "inc_01M611N5TAQWNSDNSMJYE14R6M",
+      "title": "sshd: brute force trying to get access to the system (+6 linked alerts)",
       "priority": "medium",
-      "score": 57.83,
+      "score": 62.83,
       "stage_reached": "credential_access",
       "stages_seen": [
         "initial_access",
         "credential_access"
       ],
       "alert_ids": [
+        "al_acme_0001",
+        "al_acme_0003",
         "al_acme_0023",
         "al_acme_0024",
         "al_acme_0025",
+        "al_acme_0026",
         "al_acme_0027"
       ],
-      "entity_count": 9,
-      "first_seen": "2026-10-28T06:45:00Z",
+      "entity_count": 12,
+      "first_seen": "2026-10-27T15:24:19.408000Z",
       "last_seen": "2026-10-28T08:29:05.047000Z",
       "paged": false,
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHVS6ZK3PSWKHBWEWC5F",
+      "id": "inc_01M611N69KF6T1NTB7AFMWKWG4",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
       "score": 53.22,
@@ -136,7 +139,7 @@
       "forced_by_rule": "ransomware_technique"
     },
     {
-      "id": "inc_01M610MHDW1JKY26Z9JGXHMDPN",
+      "id": "inc_01M611N5TNRZ11D4ZN2TM08R9W",
       "title": "Windows logon failure (+2 linked alerts)",
       "priority": "medium",
       "score": 50.86,
@@ -157,7 +160,7 @@
       "forced_by_rule": null
     },
     {
-      "id": "inc_01M610MHVDRFW4JZGTMPNYPQ03",
+      "id": "inc_01M611N694CJGXRDSQPNM77YN6",
       "title": "Unusual Process Execution Path (+1 linked alerts)",
       "priority": "medium",
       "score": 36.5,
@@ -176,7 +179,7 @@
       "forced_by_rule": "alert_priority:al_acme_0031"
     },
     {
-      "id": "inc_01M610MHDM5XGEZ4SE2S92T2EQ",
+      "id": "inc_01M611N5TF18TPNF0BF1P0YZ4K",
       "title": "Multiple web server 400 error codes from same source IP (+1 linked alerts)",
       "priority": "low",
       "score": 33.09,
@@ -196,7 +199,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M610MN9YV30SS8A9SV24K527",
+    "request_id": "req_01M611N9YQ2SVTW4Z89RR3F31X",
     "next_cursor": null
   }
 }

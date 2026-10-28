@@ -107,7 +107,7 @@
         "override:min_priority:critical:ransomware_technique"
       ],
       "policy_version": "risk-policy-1.2",
-      "computed_at": "2026-10-28T10:24:34.025235Z"
+      "computed_at": "2026-10-28T10:42:23.512580Z"
     },
     "entities": [
       {
@@ -191,7 +191,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M610MMT4X7AP4CVS9RWAAY7J",
+    "request_id": "req_01M611N9DYPPC91V854NX9F9TB",
     "next_cursor": null
   }
 }

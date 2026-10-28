@@ -1,0 +1,208 @@
+{
+  "data": {
+    "window_from": "2026-10-21T12:00:00Z",
+    "window_to": "2026-10-28T12:00:00Z",
+    "timezone": "Asia/Kolkata",
+    "alerts_ingested": 56,
+    "alerts_by_priority": {
+      "critical": 5,
+      "high": 1,
+      "medium": 34,
+      "low": 16,
+      "informational": 0
+    },
+    "alerts_by_status": {
+      "new": 51,
+      "triaging": 0,
+      "investigating": 1,
+      "escalated": 4,
+      "suppressed": 0,
+      "closed": 0
+    },
+    "dispositions": {
+      "verdict:true_positive": 2
+    },
+    "time_to_triage_p50_s": 3.74,
+    "time_to_triage_p90_s": 4.03,
+    "time_to_close_p50_s": null,
+    "investigations_total": 2,
+    "investigations_by_status": {
+      "queued": 0,
+      "running": 0,
+      "completed": 1,
+      "degraded": 0,
+      "needs_review": 1,
+      "failed": 0,
+      "cancelled": 0,
+      "timed_out": 0
+    },
+    "citation_validity_avg": 1.0,
+    "ai_cost_usd": 0.0,
+    "actions_by_status": {
+      "pending_approval": 1,
+      "approved": 0,
+      "rejected": 0,
+      "executing": 0,
+      "executed": 0,
+      "failed": 0,
+      "expired": 0,
+      "rolled_back": 0
+    },
+    "cases_opened": 1,
+    "cases_closed": 0,
+    "sla_breaches": 0,
+    "pages_sent": 4,
+    "top_techniques": [
+      {
+        "technique": "T1110",
+        "name": "Brute Force",
+        "tactics": [
+          "credential-access"
+        ],
+        "description": "Guessing passwords or keys against an account.",
+        "alert_count": 8,
+        "open_alert_count": 8,
+        "last_seen": "2026-10-28T08:29:05.047000Z",
+        "url": "https://attack.mitre.org/techniques/T1110/"
+      },
+      {
+        "technique": "T1014",
+        "name": "Rootkit",
+        "tactics": [
+          "defense-evasion"
+        ],
+        "description": "Hiding the presence of malware or activity from the operating system.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-27T19:03:01.812000Z",
+        "url": "https://attack.mitre.org/techniques/T1014/"
+      },
+      {
+        "technique": "T1036",
+        "name": "Masquerading",
+        "tactics": [
+          "defense-evasion"
+        ],
+        "description": "Making malicious content look legitimate by name, location or metadata.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-28T10:42:46.413000Z",
+        "url": "https://attack.mitre.org/techniques/T1036/"
+      },
+      {
+        "technique": "T1041",
+        "name": "Exfiltration Over C2 Channel",
+        "tactics": [
+          "exfiltration"
+        ],
+        "description": "Data sent out over the existing command-and-control channel.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-28T03:48:35.404000Z",
+        "url": "https://attack.mitre.org/techniques/T1041/"
+      },
+      {
+        "technique": "T1046",
+        "name": "Network Service Discovery",
+        "tactics": [
+          "discovery"
+        ],
+        "description": "Scanning for services listening on remote hosts.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-28T10:45:24.310000Z",
+        "url": "https://attack.mitre.org/techniques/T1046/"
+      },
+      {
+        "technique": "T1053.005",
+        "name": "Scheduled Task",
+        "tactics": [
+          "execution"
+        ],
+        "description": "Windows scheduled tasks used to run code at a time or on a trigger.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-27T23:16:44.048000Z",
+        "url": "https://attack.mitre.org/techniques/T1053/005/"
+      },
+      {
+        "technique": "T1070",
+        "name": "Indicator Removal",
+        "tactics": [
+          "defense-evasion"
+        ],
+        "description": "Deleting or altering logs and other evidence of activity.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-28T07:58:00Z",
+        "url": "https://attack.mitre.org/techniques/T1070/"
+      },
+      {
+        "technique": "T1071.004",
+        "name": "DNS",
+        "tactics": [
+          "command-and-control"
+        ],
+        "description": "C2 traffic carried in DNS queries and responses.",
+        "alert_count": 2,
+        "open_alert_count": 2,
+        "last_seen": "2026-10-28T05:49:33.468000Z",
+        "url": "https://attack.mitre.org/techniques/T1071/004/"
+      }
+    ],
+    "series": [
+      {
+        "day": "2026-10-21",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-22",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-23",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-24",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-25",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-26",
+        "alerts": 0,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-27",
+        "alerts": 13,
+        "closed": 0,
+        "investigations": 0
+      },
+      {
+        "day": "2026-10-28",
+        "alerts": 43,
+        "closed": 0,
+        "investigations": 2
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M611NAN724S64M2V1R3S5X3H",
+    "next_cursor": null
+  }
+}

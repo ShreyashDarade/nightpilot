@@ -59,6 +59,13 @@ def validate_window(wf: datetime, wt: datetime) -> None:
         raise ApiError("VALIDATION_ERROR", f"report window must not exceed {MAX_WINDOW_DAYS} days")
 
 
+def _slug(text: str, limit: int = 40) -> str:
+    """Metric-key-safe label (no spaces/punctuation) so every disposition can be cited as [metrics.dispositions.<key>]."""
+    import re
+
+    return re.sub(r"[^a-z0-9_.-]+", "_", text.strip().lower())[:limit].strip("_") or "unspecified"
+
+
 def percentile(values: list[float], p: float) -> float | None:
     if not values:
         return None
@@ -92,7 +99,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
     top = []
     for t, c in sorted(tech_counts.items(), key=lambda kv: (-kv[1]["n"], kv[0]))[:8]:
         info = catalog.get(t)
-        top.append(TechniqueStat(technique=t, name=info["name"] if info else t, tactics=[info["tactic"]] if info else [],
+        top.append(TechniqueStat(technique=t, name=info["name"] if info else t, tactics=info["tactics"] if info else [],
                                  description=info["summary"] if info else "", alert_count=c["n"], open_alert_count=c["open"],
                                  last_seen=c["last"], url=intel.technique_url(t)))
 
@@ -123,7 +130,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
     closed = [c for c in cases if c.status == "closed" and wf <= _aware(c.updated_at) <= wt]
     for c in closed:
         if c.closure_reason:
-            verdicts[f"closed:{c.closure_reason.strip()[:60]}"] += 1
+            verdicts[f"closed:{_slug(c.closure_reason)}"] += 1
     close_secs = [(_aware(c.updated_at) - _aware(c.created_at)).total_seconds() for c in closed]
     horizon = min(now, wt)
     sla = [c for c in cases if c.status not in {"resolved", "closed"} and c.sla_due_at and _aware(c.sla_due_at) < horizon

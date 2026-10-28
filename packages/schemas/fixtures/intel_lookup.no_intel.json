@@ -1,0 +1,21 @@
+{
+  "data": {
+    "indicator": "203.0.113.250",
+    "type": "ip",
+    "observations": [],
+    "verdict": "no_intel",
+    "sightings_alert_ids": [],
+    "sightings_event_count": 0,
+    "first_sighted": null,
+    "last_sighted": null,
+    "sources_checked": [
+      "offline-intel-bundle",
+      "tenant-sightings"
+    ],
+    "cached": false
+  },
+  "meta": {
+    "request_id": "req_01M611NAGR6S9D2X6YEM0ZF4WN",
+    "next_cursor": null
+  }
+}

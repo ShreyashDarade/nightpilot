@@ -1,0 +1,42 @@
+{
+  "data": [
+    {
+      "id": "sch_01M611NAWZTWEXMXBFC2XSNSNM",
+      "tenant_id": "tnt_acme",
+      "type": "soc_metrics",
+      "title": "Daily SOC metrics",
+      "frequency": "daily",
+      "window": "24h",
+      "timezone": "Asia/Kolkata",
+      "recipients": [
+        "soc@acme.test"
+      ],
+      "enabled": false,
+      "next_run_at": "2026-10-29T00:30:00Z",
+      "last_run_at": "2026-10-28T10:42:28.397053Z",
+      "last_report_id": "rpt_01M611NAXDC9B3GFDRNC32FD9Q",
+      "created_by": "usr_mgr_acme"
+    },
+    {
+      "id": "sch_acme_weekly",
+      "tenant_id": "tnt_acme",
+      "type": "executive",
+      "title": "Weekly executive summary",
+      "frequency": "weekly",
+      "window": "7d",
+      "timezone": "Asia/Kolkata",
+      "recipients": [
+        "soc-leads@acme.test"
+      ],
+      "enabled": true,
+      "next_run_at": "2026-10-31T12:00:00Z",
+      "last_run_at": null,
+      "last_report_id": null,
+      "created_by": "usr_mgr_acme"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M611NBXVYTDQX76E3W2088S9",
+    "next_cursor": null
+  }
+}

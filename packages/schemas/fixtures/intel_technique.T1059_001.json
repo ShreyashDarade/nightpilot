@@ -1,0 +1,44 @@
+{
+  "data": {
+    "technique": "T1059.001",
+    "name": "PowerShell",
+    "tactics": [
+      "execution"
+    ],
+    "description": "PowerShell used to run commands, download payloads or load code in memory.",
+    "alert_count": 1,
+    "open_alert_count": 1,
+    "last_seen": "2026-10-28T10:28:00Z",
+    "url": "https://attack.mitre.org/techniques/T1059/001/",
+    "alerts": [
+      {
+        "id": "al_acme_0029",
+        "tenant_id": "tnt_acme",
+        "title": "Suspicious PowerShell: encoded command with download cradle",
+        "priority": "medium",
+        "risk_score": 58.93,
+        "status": "escalated",
+        "source": "wazuh",
+        "primary_entity": {
+          "kind": "host",
+          "value": "acme-ws-014",
+          "criticality": null,
+          "labels": []
+        },
+        "first_seen": "2026-10-28T10:28:00Z",
+        "last_seen": "2026-10-28T10:28:00Z",
+        "occurrence_count": 1,
+        "owner_id": null,
+        "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+        "attack_techniques": [
+          "T1059.001"
+        ],
+        "latest_run_status": null
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M611NAJBJKSZA07VV4GFRWNM",
+    "next_cursor": null
+  }
+}

@@ -49,8 +49,8 @@ const StepNode = memo(function StepNode({ data }: NodeProps<Node<StepNodeData>>)
       <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide">{m.label}</p>
       {data.tools.length > 0 && (
         <ul className="mt-1.5 space-y-0.5">
-          {data.tools.map((t) => (
-            <li key={t.tool} className="flex items-center gap-1 truncate font-mono text-[10px] text-muted">
+          {data.tools.map((t, i) => (
+            <li key={`${i}-${t.tool}`} className="flex items-center gap-1 truncate font-mono text-[10px] text-muted">
               <span aria-hidden>{t.state === 'running' ? '…' : t.state === 'ok' ? '✓' : '·'}</span>
               {t.tool}
             </li>

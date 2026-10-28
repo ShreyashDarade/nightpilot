@@ -48,9 +48,9 @@ export function ClaimRow({ claim, evidence, index }: { claim: Claim; evidence: E
       <div className="min-w-0 flex-1">
         <p className={cn('text-sm leading-relaxed', unverified && 'text-muted')}>
           {claim.text}
-          {claim.evidence_ids.map((id) => {
+          {claim.evidence_ids.map((id, j) => {
             const idx = evidence.findIndex((e) => e.id === id);
-            return <CitationChip key={id} evidenceId={id} index={idx >= 0 ? idx : 0} resolved={idx >= 0} support={claim.support} title={evidence[idx]?.title} />;
+            return <CitationChip key={`${j}-${id}`} evidenceId={id} index={idx >= 0 ? idx : 0} resolved={idx >= 0} support={claim.support} title={evidence[idx]?.title} />;
           })}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -74,8 +74,8 @@ export function FindingsBody({ result, evidence, compact }: { result: Investigat
           <Icon className="h-3.5 w-3.5" aria-hidden /> {title}
         </h3>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted marker:text-violet/60">
-          {items.map((t) => (
-            <li key={t}>{t}</li>
+          {items.map((t, i) => (
+            <li key={`${i}-${t}`}>{t}</li>
           ))}
         </ul>
       </section>
@@ -95,8 +95,8 @@ export function FindingsBody({ result, evidence, compact }: { result: Investigat
             <Split className="h-3.5 w-3.5" aria-hidden /> Alternative hypotheses
           </h3>
           <ul className="space-y-2">
-            {result.hypotheses.map((h) => (
-              <li key={h.title} className="rounded-lg border border-violet/20 bg-void/30 p-2.5 text-sm">
+            {result.hypotheses.map((h, i) => (
+              <li key={`${i}-${h.title}`} className="rounded-lg border border-violet/20 bg-void/30 p-2.5 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <Pill tone={likeTone[h.likelihood]}>{h.likelihood}</Pill>
                   <span className="font-medium">{h.title}</span>
@@ -106,18 +106,18 @@ export function FindingsBody({ result, evidence, compact }: { result: Investigat
                     {h.supporting_evidence_ids.length > 0 && (
                       <span>
                         Supports:{' '}
-                        {h.supporting_evidence_ids.map((id) => {
+                        {h.supporting_evidence_ids.map((id, j) => {
                           const idx = evidence.findIndex((e) => e.id === id);
-                          return <CitationChip key={id} evidenceId={id} index={Math.max(0, idx)} resolved={idx >= 0} support="direct" title={evidence[idx]?.title} />;
+                          return <CitationChip key={`${j}-${id}`} evidenceId={id} index={Math.max(0, idx)} resolved={idx >= 0} support="direct" title={evidence[idx]?.title} />;
                         })}
                       </span>
                     )}
                     {h.contradicting_evidence_ids.length > 0 && (
                       <span className="ml-3">
                         Contradicts:{' '}
-                        {h.contradicting_evidence_ids.map((id) => {
+                        {h.contradicting_evidence_ids.map((id, j) => {
                           const idx = evidence.findIndex((e) => e.id === id);
-                          return <CitationChip key={id} evidenceId={id} index={Math.max(0, idx)} resolved={idx >= 0} support="contextual" title={evidence[idx]?.title} />;
+                          return <CitationChip key={`${j}-${id}`} evidenceId={id} index={Math.max(0, idx)} resolved={idx >= 0} support="contextual" title={evidence[idx]?.title} />;
                         })}
                       </span>
                     )}

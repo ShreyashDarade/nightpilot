@@ -1,0 +1,347 @@
+{
+  "data": {
+    "id": "rpt_01M611NASME8JKR0EMD6JZCPYH",
+    "tenant_id": "tnt_acme",
+    "type": "incident",
+    "title": "Incident report: 2026-10-21 to 2026-10-28 (UTC)",
+    "params": {
+      "window_from": "2026-10-21T12:00:00Z",
+      "window_to": "2026-10-28T12:00:00Z",
+      "timezone": "UTC",
+      "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+      "include_ai_summary": true
+    },
+    "status": "ready",
+    "created_by": "usr_l2_acme",
+    "created_at": "2026-10-28T10:42:28.276548Z",
+    "schedule_id": null,
+    "content_hash": "97dd4a1f12b08f5a8207cacd514206431b44795b822e4a38f8f5d446b492d5a7",
+    "metrics": null,
+    "sections": [
+      {
+        "title": "Case overview",
+        "kind": "metrics",
+        "body": "",
+        "data": {
+          "case_id": "case_01M611N86BPVTPAB37YSWH4WMT",
+          "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
+          "severity": "critical",
+          "status": "open",
+          "owner_id": null,
+          "created_at": "2026-10-28T10:42:25.611214Z",
+          "sla_due_at": "2026-10-28T14:42:25.611214Z",
+          "closure_reason": null,
+          "tags": [
+            "phishing",
+            "lateral-movement",
+            "seed"
+          ]
+        },
+        "provenance": "observed",
+        "evidence_ids": []
+      },
+      {
+        "title": "Timeline",
+        "kind": "timeline",
+        "body": "",
+        "data": {
+          "events": [
+            {
+              "at": "2026-10-28T10:42:25.612618Z",
+              "type": "created",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": null,
+              "after": {
+                "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
+                "severity": "critical",
+                "status": "open",
+                "owner_id": null
+              }
+            },
+            {
+              "at": "2026-10-28T10:42:25.613471Z",
+              "type": "alert_linked",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": {
+                "alert_status": "new"
+              },
+              "after": {
+                "alert_id": "al_acme_0049",
+                "alert_status": "escalated"
+              }
+            },
+            {
+              "at": "2026-10-28T10:42:25.614602Z",
+              "type": "alert_linked",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": {
+                "alert_status": "new"
+              },
+              "after": {
+                "alert_id": "al_acme_0048",
+                "alert_status": "escalated"
+              }
+            },
+            {
+              "at": "2026-10-28T10:42:25.615025Z",
+              "type": "alert_linked",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": {
+                "alert_status": "new"
+              },
+              "after": {
+                "alert_id": "al_acme_0029",
+                "alert_status": "escalated"
+              }
+            },
+            {
+              "at": "2026-10-28T10:42:25.615376Z",
+              "type": "alert_linked",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": {
+                "alert_status": "new"
+              },
+              "after": {
+                "alert_id": "al_acme_0028",
+                "alert_status": "escalated"
+              }
+            },
+            {
+              "at": "2026-10-28T10:42:25.633632Z",
+              "type": "comment",
+              "actor": "usr_l2_acme",
+              "body": "Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.",
+              "reason": null,
+              "before": null,
+              "after": null
+            },
+            {
+              "at": "2026-10-28T10:42:25.650992Z",
+              "type": "action_requested",
+              "actor": "usr_l2_acme",
+              "body": null,
+              "reason": null,
+              "before": null,
+              "after": {
+                "action_request_id": "act_01M611N87H9M10T5WAHBK7T6SM",
+                "action_type": "isolate_host",
+                "target": "acme-ws-014",
+                "status": "pending_approval"
+              }
+            }
+          ]
+        },
+        "provenance": "observed",
+        "evidence_ids": []
+      },
+      {
+        "title": "Linked alerts",
+        "kind": "table",
+        "body": "",
+        "data": {
+          "columns": [
+            "alert_id",
+            "title",
+            "priority",
+            "score",
+            "status",
+            "occurrences"
+          ],
+          "rows": [
+            [
+              "al_acme_0028",
+              "Successful login from unusual geolocation",
+              "medium",
+              51.38,
+              "escalated",
+              1
+            ],
+            [
+              "al_acme_0029",
+              "Suspicious PowerShell: encoded command with download cradle",
+              "medium",
+              58.93,
+              "escalated",
+              1
+            ],
+            [
+              "al_acme_0048",
+              "Phishing: Email Link Clicked to Credential Harvesting Page",
+              "medium",
+              59.43,
+              "escalated",
+              1
+            ],
+            [
+              "al_acme_0049",
+              "Lateral Movement: Remote SMB Admin Share Access",
+              "medium",
+              61.57,
+              "escalated",
+              1
+            ]
+          ]
+        },
+        "provenance": "observed",
+        "evidence_ids": []
+      },
+      {
+        "title": "Response actions",
+        "kind": "table",
+        "body": "",
+        "data": {
+          "columns": [
+            "action_id",
+            "type",
+            "target",
+            "status",
+            "proposed_by",
+            "approvals",
+            "policy_version"
+          ],
+          "rows": [
+            [
+              "act_01M611N87H9M10T5WAHBK7T6SM",
+              "isolate_host",
+              "acme-ws-014",
+              "pending_approval",
+              "usr_l2_acme",
+              "-",
+              "action-policy-1.0.0"
+            ]
+          ]
+        },
+        "provenance": "observed",
+        "evidence_ids": []
+      },
+      {
+        "title": "Evidence",
+        "kind": "evidence",
+        "body": "",
+        "data": {
+          "items": [
+            {
+              "id": "ev_acme_0069",
+              "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+              "source_type": "event",
+              "observed_at": "2026-10-28T09:50:00Z",
+              "content_sha256": "064d180dd3702afa7ca67f53822788d3b0790d4956e35655c13130a157df5336",
+              "raw_payload_sha256": "3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236",
+              "provenance": "observed"
+            },
+            {
+              "id": "ev_acme_0049",
+              "title": "Successful login from unusual geolocation",
+              "source_type": "event",
+              "observed_at": "2026-10-28T10:12:00Z",
+              "content_sha256": "16dae02612b68da6e7a691c7d658c962742a47d0cd5b14a119f8555d0b716e41",
+              "raw_payload_sha256": "44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9",
+              "provenance": "observed"
+            },
+            {
+              "id": "ev_acme_0050",
+              "title": "Suspicious PowerShell: encoded command with download cradle",
+              "source_type": "event",
+              "observed_at": "2026-10-28T10:28:00Z",
+              "content_sha256": "564919b8cf12f628fd45e8df8865fe7838be36036144040f0362f6cf12f1760d",
+              "raw_payload_sha256": "f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf",
+              "provenance": "observed"
+            },
+            {
+              "id": "ev_acme_0071",
+              "title": "Lateral Movement: Remote SMB Admin Share Access",
+              "source_type": "event",
+              "observed_at": "2026-10-28T10:42:00Z",
+              "content_sha256": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d",
+              "raw_payload_sha256": "532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
+              "provenance": "observed"
+            }
+          ]
+        },
+        "provenance": "observed",
+        "evidence_ids": [
+          "ev_acme_0069",
+          "ev_acme_0049",
+          "ev_acme_0050",
+          "ev_acme_0071"
+        ]
+      },
+      {
+        "title": "AI investigation findings",
+        "kind": "narrative",
+        "body": "Reviewed 6 event(s), 1 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002.",
+        "data": {
+          "run_id": "run_01M611N9G5M81HJF4AWF95T31V",
+          "verdict": "true_positive",
+          "confidence": 0.9,
+          "status": "completed",
+          "next_steps": [
+            "Check whether any of the guessed accounts later authenticated successfully.",
+            "Identify other recipients of the phishing message and purge it from mailboxes.",
+            "Verify the account's recent sign-ins with its owner and review MFA status.",
+            "Review PowerShell script-block logs (event 4104) on the affected host for the decoded command.",
+            "Review authentication logs on destination hosts for the same account and source.",
+            "Follow runbook: Lateral movement over SMB, RDP and WinRM.",
+            "Follow runbook: Ransomware precursors and impact."
+          ],
+          "unknowns": []
+        },
+        "provenance": "generated",
+        "evidence_ids": [
+          "ev_01M611N9JFJAVQPT66TMZNNS1Z",
+          "ev_01M611N9JNXB8WPJK3FWXTSD1N",
+          "ev_01M611N9K7WCJR3R7CJJS61TQT",
+          "ev_01M611N9KCHM5FFFKQ7KH89X12",
+          "ev_01M611N9KDCMYMDHMYRMWK1Q2G",
+          "ev_01M611N9KE0EF4GGRRAT2CJ8GC",
+          "ev_acme_0047",
+          "ev_acme_0048",
+          "ev_acme_0049",
+          "ev_acme_0050",
+          "ev_acme_0069",
+          "ev_acme_0071"
+        ]
+      },
+      {
+        "title": "Executive summary (AI-generated)",
+        "kind": "narrative",
+        "body": "## Incident summary\n\n- Case: Phishing-led intrusion: bob.smith / acme-ws-014 [case.title].\n- Case status: open [case.status].\n- Case severity: critical [case.severity].\n- Timeline events recorded: 7 [timeline.count].\n- Response actions: executed 0, pending 1, total 1 [actions.executed][actions.pending][actions.total].\n- Evidence recorded: Phishing: Email Link Clicked to Credential Harvesting Page [ev_acme_0069].\n- Evidence recorded: Successful login from unusual geolocation [ev_acme_0049].\n- Evidence recorded: Suspicious PowerShell: encoded command with download cradle [ev_acme_0050].\n- Evidence recorded: Lateral Movement: Remote SMB Admin Share Access [ev_acme_0071].\n",
+        "data": {
+          "verified": true
+        },
+        "provenance": "generated",
+        "evidence_ids": [
+          "ev_acme_0049",
+          "ev_acme_0050",
+          "ev_acme_0069",
+          "ev_acme_0071"
+        ]
+      }
+    ],
+    "ai_summary": "## Incident summary\n\n- Case: Phishing-led intrusion: bob.smith / acme-ws-014 [case.title].\n- Case status: open [case.status].\n- Case severity: critical [case.severity].\n- Timeline events recorded: 7 [timeline.count].\n- Response actions: executed 0, pending 1, total 1 [actions.executed][actions.pending][actions.total].\n- Evidence recorded: Phishing: Email Link Clicked to Credential Harvesting Page [ev_acme_0069].\n- Evidence recorded: Successful login from unusual geolocation [ev_acme_0049].\n- Evidence recorded: Suspicious PowerShell: encoded command with download cradle [ev_acme_0050].\n- Evidence recorded: Lateral Movement: Remote SMB Admin Share Access [ev_acme_0071].\n",
+    "ai_summary_verifier": {
+      "passed": true,
+      "citation_validity": 1.0,
+      "claim_support_coverage": 1.0,
+      "invalid_evidence_ids": [],
+      "unsupported_claims": [],
+      "policy_violations": [],
+      "injection_flags": []
+    },
+    "error": null
+  },
+  "meta": {
+    "request_id": "req_01M611NAT4VA1CKZE1C1A9H8EC",
+    "next_cursor": null
+  }
+}

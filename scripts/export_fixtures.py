@@ -139,6 +139,74 @@ def main() -> None:
         rel = c.post("/v1/platform/kill-switch/release", headers={**ks_h, "Idempotency-Key": "fx-ks-2"}, json={"reason": "drill complete"})
         dump("kill_switch.released.json", rel.json())
 
+        # ---- Phase 2: threat hunting, intelligence, reports
+        win = {"window_from": "2026-10-21T12:00:00Z", "window_to": "2026-10-28T12:00:00Z"}
+        hunts = get("/v1/hunts", hm)
+        dump("hunts.acme.json", hunts)
+        hid = next(h["id"] for h in hunts["data"] if h["name"].startswith("Everything"))
+        dump("hunt.detail.json", get(f"/v1/hunts/{hid}", hm))
+        run = c.post("/v1/hunts/run", headers=h1, json={"filters": {"user": "bob.smith"}, **win, "group_by": "event_type", "limit": 50})
+        dump("hunt_result.adhoc.json", run.json())
+        ex = c.post(f"/v1/hunts/{hid}/execute", headers=h1, json={"params": {"user": "bob.smith"}})
+        dump("hunt_execution.saved.json", ex.json())
+        exid = ex.json()["data"]["id"]
+        dump("hunt_executions.list.json", get("/v1/hunts/executions?limit=10", hm))
+        dump("hunt_execution.stored.json", get(f"/v1/hunts/executions/{exid}", hm))
+        dump("hunt_execution.export.json", get(f"/v1/hunts/executions/{exid}/export", hm))
+        dump("hunt_suggestions.json", get("/v1/hunts/suggestions", hm))
+        v2 = c.post(f"/v1/hunts/{hid}/versions", headers=h2, json={
+            "name": "Everything one account touched", "description": "now authentication only",
+            "query": {"filters": {"user": "{{user}}", "event_type": "auth_success"}, **win, "group_by": "host", "limit": 100},
+            "window_relative": "7d", "params": [{"name": "user", "default": "bob.smith"}], "techniques": [], "shared": True})
+        dump("hunt.new_version.json", v2.json())
+        dump("errors.hunt_window_too_long.json", c.post("/v1/hunts/run", headers=h1, json={
+            "filters": {}, "window_from": "2026-08-01T00:00:00Z", "window_to": "2026-10-28T00:00:00Z"}).json())
+
+        dump("intel_lookup.known_malicious.json", get("/v1/intel/lookup?indicator=198.51.100.23", hm))
+        dump("intel_lookup.no_intel.json", get("/v1/intel/lookup?indicator=203.0.113.250", hm))
+        dump("intel_iocs.acme.json", get("/v1/intel/iocs", hm))
+        dump("intel_techniques.acme.json", get("/v1/intel/techniques", hm))
+        dump("intel_technique.T1059_001.json", get("/v1/intel/techniques/T1059.001", hm))
+        assets = get("/v1/assets", hm)
+        dump("assets.acme.json", assets)
+        dc = next(a for a in assets["data"] if a["value"] == "acme-dc-01")
+        dump("asset.detail.acme_dc_01.json", get(f"/v1/assets/{dc['id']}", hm))
+        dump("vulnerabilities.acme.json", get("/v1/vulnerabilities", hm))
+        dump("vulnerabilities.known_exploited.json", get("/v1/vulnerabilities?exploited_status=known_exploited", hm))
+
+        dump("soc_metrics.acme.json", get(f"/v1/reports/soc-metrics?from={win['window_from']}&to={win['window_to']}&tz=Asia/Kolkata", hm))
+
+        def make_report(rtype: str, params: dict, name: str) -> str:
+            r = c.post("/v1/reports", headers=h2, json={"type": rtype, "params": params})
+            if name == "executive":
+                dump("report.accepted.json", r.json())
+            rid = r.json()["data"]["report_id"]
+            for _ in range(200):
+                rep = get(f"/v1/reports/{rid}", hm)
+                if rep["data"]["status"] != "generating":
+                    break
+                time.sleep(0.1)
+            dump(f"report.{name}.json", rep)
+            return rid
+
+        case_id = cases["data"][0]["id"]
+        rid_soc = make_report("soc_metrics", {**win, "timezone": "Asia/Kolkata"}, "soc_metrics")
+        make_report("executive", {**win, "timezone": "Asia/Kolkata"}, "executive")
+        rid_inc = make_report("incident", {**win, "case_id": case_id}, "incident")
+        dump("reports.list.json", get("/v1/reports", hm))
+        for fmt, ext in (("csv", "csv"), ("html", "html")):
+            (OUT / f"report_export.incident.{ext}").write_text(c.get(f"/v1/reports/{rid_inc}/export?format={fmt}", headers=hm).text, encoding="utf-8")
+        (OUT / "report_export.soc_metrics.json").write_text(c.get(f"/v1/reports/{rid_soc}/export?format=json", headers=hm).text, encoding="utf-8")
+        dump("errors.report_incident_needs_case.json", c.post("/v1/reports", headers=h2, json={"type": "incident", "params": win}).json())
+        sch = c.post("/v1/report-schedules", headers=hm, json={"type": "soc_metrics", "title": "Daily SOC metrics", "frequency": "daily",
+                                                              "window": "24h", "timezone": "Asia/Kolkata", "recipients": ["soc@acme.test"]})
+        dump("report_schedule.created.json", sch.json())
+        sid = sch.json()["data"]["id"]
+        dump("report_schedule.run_now.json", c.post(f"/v1/report-schedules/{sid}/run-now", headers=hm).json())
+        dump("report_schedule.disabled.json", c.post(f"/v1/report-schedules/{sid}/disable", headers=hm).json())
+        time.sleep(1.0)
+        dump("report_schedules.list.json", get("/v1/report-schedules", hm))
+
         errs = {}
         errs["401_no_token"] = c.get("/v1/alerts").json()
         errs["403_permission_denied"] = c.post("/v1/connectors", headers=h1, json={"type": "mock_edr", "name": "x"}).json()
@@ -216,6 +284,11 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
 * `hf_replay.ingest.json` / `hf_replay.normalized.json` / `raw/hf_replay/*` - synthetic sandbox-escape replay (proxy -> container
   escape -> cluster-admin binding -> cross-org access -> log tampering + gap) plus benign look-alike controls (ticketed GitOps change,
   normal CI package fetch). `normalized` holds the exact `NormalizedEvent`s (tenant `tnt_replay`) from our normalizers. Fictional.
+* Phase 2: `hunts.acme.json`, `hunt.detail.json` (with `versions`), `hunt_result.adhoc.json`, `hunt_execution.saved.json` (params substituted,
+  `hunt_version` recorded), `hunt_execution.stored.json` (re-read, not re-run), `hunt_execution.export.json` (resolved query + fingerprint +
+  event ids + hashes), `hunt_suggestions.json`; `intel_*.json`, `assets.acme.json`, `asset.detail.*.json`, `vulnerabilities.*.json`;
+  `soc_metrics.acme.json`, `report.{soc_metrics,executive,incident}.json` (ready reports with the AI summary + verifier), `report_export.*`
+  (json/csv/html as served), `report_schedule*.json`.
 * `errors.examples.json` - one example per error code family.
 """
 

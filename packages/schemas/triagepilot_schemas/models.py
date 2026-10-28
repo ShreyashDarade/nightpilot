@@ -267,6 +267,77 @@ class AlertDetail(AlertSummary):
     correlation_reasons: list[str] = []
 
 
+# ---------------------------------------------------------------- incidents / attack chains (Phase 1.5)
+
+ChainStageName = Literal[
+    "discovery",
+    "initial_access",
+    "execution",
+    "persistence",
+    "credential_access",
+    "escape_attempt",
+    "privilege_escalation",
+    "lateral_movement",
+    "defense_evasion",
+    "collection",
+    "exfiltration",
+    "impact",
+    "decoy_access",
+]
+
+
+class ChainEdge(Model):
+    from_alert_id: str
+    to_alert_id: str
+    kind: Literal["observed", "inferred", "analyst_confirmed"]
+    reason: str | None = None
+
+
+class IncidentAlertInput(Model):
+    alert_id: str
+    score: ScoreResult
+    events: list[NormalizedEvent]
+    first_seen: datetime
+    last_seen: datetime
+
+
+class IncidentInputs(Model):
+    tenant_id: str
+    incident_id: str
+    alerts: list[IncidentAlertInput]
+    edges: list[ChainEdge] = []
+
+
+class ChainEntry(Model):
+    stage: ChainStageName
+    alert_id: str
+    technique: str | None = None
+    entity: Entity | None = None
+    at: datetime
+    score_contribution: float
+
+
+class IncidentScore(Model):
+    """Deterministic, versioned incident-level score (docs/design/AGENTIC_THREATS.md)."""
+
+    incident_id: str
+    score: float = Field(ge=0, le=100)
+    priority: Priority
+    completeness: float = Field(ge=0, le=1)
+    stage_reached: ChainStageName | None = None
+    stages_seen: list[ChainStageName]  # kill-chain order
+    chain: list[ChainEntry]
+    breakdown: dict[str, float]  # anchor / stage_total / progression / links; sums to score before the 100 cap
+    forced_by_rule: str | None = None
+    page_required: bool
+    page_reason: str | None = None
+    review_required: bool
+    reason_codes: list[str]
+    policy_version: str  # chain policy, e.g. "chain-policy-1.0"
+    score_policy_version: str  # alert ScorePolicy, e.g. "risk-policy-1.1"
+    computed_at: datetime
+
+
 # ---------------------------------------------------------------- investigations (spec §6)
 
 

@@ -43,6 +43,13 @@ class InvestigationOutcome:
         return round(sum(u.cost_usd or 0.0 for u in self.usage), 6)
 
     @property
+    def cost_label(self) -> str:
+        """Human text for the run's cost: "unmetered" when no price was known, never "$0" for a paid call."""
+        from tp_model_gateway import cost_summary
+
+        return cost_summary(self.usage).label
+
+    @property
     def cost_complete(self) -> bool:
         """False when any call's price was unknown, so the total is a lower bound and the UI should say "unmetered"."""
         return all(u.cost_usd is not None for u in self.usage)

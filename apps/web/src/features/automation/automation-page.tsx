@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Ban, CheckCheck, FlaskConical, Hourglass, Play, ShieldCheck, Undo2, UserX, Workflow } from 'lucide-react';
 import { useState } from 'react';
-import { ApiError } from '@/api/client';
+import { isReauthRequired } from '@/api/client';
 import { useActionRequests, useApiMutations } from '@/api/hooks';
 import type { ActionRequest, DryRunResult } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -28,7 +28,7 @@ const blast: Record<string, string> = {
   create_ticket: 'No production impact (ticket only).',
 };
 
-const needsReauth = (e: unknown) => e instanceof ApiError && e.status === 403 && (e.code === 'REAUTH_REQUIRED' || JSON.stringify(e.details).includes('reauth_required'));
+const needsReauth = isReauthRequired;
 
 function ApprovalCard({ a }: { a: ActionRequest }) {
   const s = useSession();

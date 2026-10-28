@@ -302,9 +302,9 @@ function createReport(tid: string, sub: string, type: ReportType, params: Report
     metrics: t.metrics ? { ...t.metrics, window_from: params.window_from, window_to: params.window_to, timezone: params.timezone } : t.metrics,
   };
   const ai = resolvePurpose(tid, 'report_narration');
-  r.ai_provider = params.include_ai_summary ? ai.provider : null;
-  r.ai_model = params.include_ai_summary ? ai.model : null;
-  r.degraded_reason = params.include_ai_summary && ai.fellBack ? ai.reason : null;
+  r.ai_selection = params.include_ai_summary
+    ? { provider: ai.provider, model: ai.model, hosted: ai.provider !== 'deterministic' && ai.provider !== 'ollama', requested_provider: ai.requested, reason: ai.reason, settings_version: ai.version, cost_complete: true }
+    : null;
   if (!params.include_ai_summary) {
     r.ai_summary = null;
     r.ai_summary_verifier = null;

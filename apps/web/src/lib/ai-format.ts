@@ -50,6 +50,18 @@ export function contextLabel(n?: number | null): string {
 /** Run/usage cost: null means the price is unknown, never $0. */
 export const costLabel = (v: number | null | undefined) => (v == null ? 'unmetered' : `$${v.toFixed(v < 0.01 && v > 0 ? 4 : 2)}`);
 
+/**
+ * A run/period cost for display. When the cost is incomplete (unknown-price calls) and nothing priced was spent,
+ * never show "$0.00": show "unmetered · N tokens" (or calls). A partial priced amount is a lower bound: "≥ $X".
+ */
+export function costDisplay(priced: number | null | undefined, opts: { complete?: boolean | null; tokens?: number; unmeteredCalls?: number } = {}): string {
+  const incomplete = opts.complete === false || (opts.unmeteredCalls ?? 0) > 0 || priced == null;
+  const what = opts.tokens != null ? `${opts.tokens.toLocaleString()} tokens` : opts.unmeteredCalls ? `${opts.unmeteredCalls} call${opts.unmeteredCalls === 1 ? '' : 's'}` : null;
+  if (!incomplete) return `$${(priced ?? 0).toFixed(2)}`;
+  if (!priced) return what ? `unmetered · ${what}` : 'unmetered';
+  return `≥ $${priced.toFixed(2)} · some unmetered`;
+}
+
 /** Moonshot region (AISettings.provider_regions.moonshot) and the egress host it selects. */
 export const MOONSHOT_REGIONS = [
   { id: 'global', label: 'Global', host: 'api.moonshot.ai' },

@@ -6,7 +6,7 @@ import { ApiError, isReauthRequired } from '@/api/client';
 import type { AIProviderInfo, AISettings } from '@/api/types';
 import { NAV } from '@/app/nav';
 import { TooltipProvider } from '@/components/ui/overlay';
-import { UNMETERED, contextLabel, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/ai-format';
+import { UNMETERED, contextLabel, costDisplay, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/ai-format';
 import { aiAccess } from '@/lib/permissions';
 import { paramErrorsOf } from '@/features/hunting/hunt-panels';
 
@@ -145,6 +145,19 @@ describe('re-auth errors never sign the user out', () => {
   it('treats a 401 "Re-authentication required" from the key routes as re-auth, not a lost session', () => {
     expect(isReauthRequired(new ApiError({ code: 'AUTHENTICATION_REQUIRED', message: 'Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token', status: 401 }))).toBe(true);
     expect(isReauthRequired(new ApiError({ code: 'PERMISSION_DENIED', message: 'x', status: 403, details: [{ rule: 'reauth_required' }] }))).toBe(true);
+    expect(isReauthRequired(new ApiError({ code: 'REAUTH_REQUIRED', message: 'Re-authentication required', status: 403 }))).toBe(true); // contract form
     expect(isReauthRequired(new ApiError({ code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.', status: 401 }))).toBe(false);
+    expect(isReauthRequired(new ApiError({ code: 'PERMISSION_DENIED', message: 'Role not permitted', status: 403 }))).toBe(false);
+  });
+});
+
+describe('incomplete costs are never "$0.00"', () => {
+  it('shows unmetered with tokens or calls when nothing priced was spent', () => {
+    expect(costDisplay(0, { complete: false, tokens: 18_420 })).toBe('unmetered · 18,420 tokens');
+    expect(costDisplay(0, { unmeteredCalls: 3 })).toBe('unmetered · 3 calls');
+    expect(costDisplay(null, {})).toBe('unmetered');
+    expect(costDisplay(0.42, { complete: false })).toBe('≥ $0.42 · some unmetered');
+    expect(costDisplay(0, { complete: true })).toBe('$0.00');
+    expect(costDisplay(1.5)).toBe('$1.50');
   });
 });

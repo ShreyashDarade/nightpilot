@@ -42,17 +42,21 @@ function UnverifiedBanner({ v }: { v: VerifierReport }) {
   );
 }
 
-/** Narration provider: the report's own record when present, else the tenant's current setting (labelled as such). */
-function NarrationChip({ r }: { r: Report }) {
+/** Narration model: the report's own `ai_selection`; only when that's absent, the tenant's current setting (labelled as such). */
+export function NarrationChip({ r }: { r: Report }) {
+  const sel = r.ai_selection ?? null;
   const health = useSystemHealth();
   if (!r.params.include_ai_summary && !r.ai_summary) return <span className="text-subtle">No AI summary</span>;
-  const own = r.ai_provider;
-  const cur = health.data?.model_gateway.purposes?.report_narration;
-  const provider = own ?? cur?.provider ?? health.data?.model_gateway.provider ?? 'deterministic';
-  const model = own ? r.ai_model : cur?.model;
+  const cur = sel ? null : health.data?.model_gateway.purposes?.report_narration;
+  const provider = String(sel?.provider ?? cur?.provider ?? health.data?.model_gateway.provider ?? 'deterministic');
+  const model = sel ? sel.model : cur?.model;
   const name = providerLabel[provider as AIProviderId] ?? provider;
   const label = provider === 'deterministic' ? 'Deterministic' : model ? `${name} · ${model}` : name;
-  return <ModelChip label={label} provider={provider} degraded={!!r.degraded_reason} reason={reasonText(r.degraded_reason ?? (own ? null : cur?.reason))} note={own ? 'Recorded on this report' : "This report doesn't record its provider; showing the tenant's current narration setting"} />;
+  const fellBack = !!sel?.requested_provider && sel.requested_provider !== 'deterministic' && sel.requested_provider !== sel.provider && /:/.test(sel.reason ?? '');
+  const note = sel
+    ? [sel.requested_provider && sel.requested_provider !== sel.provider ? `Requested ${providerLabel[sel.requested_provider as AIProviderId] ?? sel.requested_provider}` : null, sel.settings_version != null ? `AI settings version ${sel.settings_version}` : null, 'Recorded on this report'].filter(Boolean).join(' · ')
+    : "This report doesn't record its narration model; showing the tenant's current setting";
+  return <ModelChip label={label} provider={provider} degraded={fellBack} reason={reasonText(sel ? sel.reason : cur?.reason)} note={note} />;
 }
 
 function Generating({ r }: { r: Report }) {

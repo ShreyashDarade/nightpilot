@@ -360,6 +360,12 @@ class NarrationResult:
     usage: list[ModelUsage] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
+    @property
+    def cost_label(self) -> str:
+        from tp_model_gateway import cost_summary
+
+        return cost_summary(self.usage).label  # "unmetered" for an unpriced model, never "$0"
+
 
 _SYSTEM = """You write the executive summary of a security-operations report.
 Rules:

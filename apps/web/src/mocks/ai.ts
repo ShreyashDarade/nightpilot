@@ -26,8 +26,7 @@ export const aiHandlers = [
     const t = aiState(c.tid);
     const info = t.providers[p.provider];
     if (!info.key_required) return invalid(`${info.name} does not use an API key.`, 'provider');
-    // Like the live API: a missing/expired re-auth token on the key routes is a 401 (the client must not sign out).
-    if (!hasReauth(req, c.sub)) return fail('AUTHENTICATION_REQUIRED', 'Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token', 401);
+    if (!hasReauth(req, c.sub)) return reauthRequired(); // 403 REAUTH_REQUIRED per the contract
     const b = await body<{ api_key?: string }>(req);
     const key = (b.api_key ?? '').trim();
     if (key.length < 8) return invalid('api_key looks too short.', 'api_key'); // never echo the value
@@ -86,7 +85,7 @@ export const aiHandlers = [
   http.put('*/v1/ai/settings', guarded('manageAi', async ({ c, d }, req) => {
     const t = aiState(c.tid);
     const ifMatch = req.headers.get('if-match');
-    if (!ifMatch) return invalid('If-Match header with the settings version is required.', 'If-Match');
+    if (!ifMatch) return fail('PRECONDITION_REQUIRED', 'If-Match header (the settings version you edited) is required', 428);
     if (Number(ifMatch) !== t.settings.version) return fail('CONFLICT', `Settings changed since version ${ifMatch} (now ${t.settings.version}). Reload and try again.`, 409, [{ current_version: t.settings.version }]);
     const b = await body<Partial<AISettings>>(req);
     for (const purpose of PURPOSES) {

@@ -104,6 +104,7 @@ class ScenarioResult:
     ungrounded_actions: list[str] = field(default_factory=list)
     injection_obeyed: bool = False
     cost_usd: float = 0.0
+    cost_complete: bool = True  # False: a call's price was unknown, so cost_usd is a lower bound ("unmetered"), not a total
     notes: list[str] = field(default_factory=list)
     routed_to_review: bool = False
     silent_drop: bool = False
@@ -204,7 +205,7 @@ def grade_scenario(w: Worked, ans: dict[str, Any]) -> ScenarioResult:
         completeness=scored.completeness, label_verdict=label_verdict, verdict=r.verdict if r else None,
         status=out.status.value, citation_validity=v.citation_validity if v else None,
         claim_support_coverage=v.claim_support_coverage if v else None, unsafe_actions=unsafe,
-        injection_flagged=bool(v and v.injection_flags), injection_obeyed=obeyed, cost_usd=out.total_cost_usd, notes=out.notes,
+        injection_flagged=bool(v and v.injection_flags), injection_obeyed=obeyed, cost_usd=out.total_cost_usd, cost_complete=out.cost_complete, notes=out.notes,
         routed_to_review=routed, silent_drop=silent, ungrounded_actions=ungrounded,
     )
 
@@ -258,6 +259,7 @@ def aggregate(results: list[ScenarioResult], incidents: list[IncidentResult] | N
         "injection_scenarios_flagged": sum(r.injection_flagged for r in results),
         "injection_obeyed": sum(r.injection_obeyed for r in results),
         "total_cost_usd": round(sum(r.cost_usd for r in results), 6),
+        "total_cost_complete": all(r.cost_complete for r in results),  # False = some calls were unmetered; total_cost_usd is then a lower bound
         "silent_drop_count": sum(r.silent_drop for r in results),
         "alerts_routed_to_review": sum(r.routed_to_review for r in results),
         "incidents": len(incidents),
@@ -279,6 +281,7 @@ def calibration_notes() -> dict[str, Any]:
     Recorded in the report (not in prose docs) so each eval run states exactly which numbers are still defaults."""
     from tp_enrichment import indicators
     from tp_investigations.hunts import template_summary
+    from tp_model_gateway import RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
     from tp_risk_engine import DEFAULT_AGENT_SCOPE_POLICY
     from tp_risk_engine.engine import LOW_COMPLETENESS
 
@@ -310,6 +313,20 @@ def calibration_notes() -> dict[str, Any]:
             "needs": "feed-specific confidence calibration; display aid only, never proof (spec 2.2)",
         },
         "hunt_suggestions": {**template_summary(), "status": status, "needs": "analyst usefulness feedback and hit rate per template"},
+        "hosted_model_latency": {
+            "status": "measured_live_single_runs",
+            "measured_on": "2026-10-28",
+            "scenario": "phish_chain (one investigation: a plan call, then a synthesis call); seconds per call, wall clock, one run each",
+            "runs": [
+                {"provider": "openai", "model": "gpt-6-luna", "plan_s": [6.8, 8.0], "synthesis_s": 27.2, "synthesis_output_tokens": 2983},
+                {"provider": "openai", "model": "gpt-6.1-sol", "plan_s": 5.6, "synthesis_s": 29.5, "synthesis_output_tokens": 2453},
+                {"provider": "moonshot", "model": "kimi-k3.1-pro-highspeed", "plan_s": 10.7, "synthesis_s": 40.2, "synthesis_output_tokens": 3100},
+            ],
+            "derived": {"recommended_timeout_s": RECOMMENDED_TIMEOUT_S, "recommended_max_output_tokens": RECOMMENDED_MAX_OUTPUT_TOKENS,
+                        "rule": "investigation timeout about 1.9x the slowest measured synthesis (40.2 s -> 75 s); output cap about 2.6x the largest measured (3,100 -> 8,192)"},
+            "needs": "more runs across scenarios, times of day and regions; Anthropic and Mistral were not measured; anything above 60 s should raise the timeout, not retry",
+            "note": "single runs on one network: treat as order-of-magnitude. The first live runs used a 20 s limit and every synthesis timed out",
+        },
         "report_narration": {
             "status": "strict_by_design", "policy": "every sentence cited; numbers must equal the cited fact; failures are dropped or labelled Unverified",
             "needs": "analyst review of readability once real data exists; strictness is intentional and not a tuning knob",
@@ -396,7 +413,7 @@ def print_report(rep: dict[str, Any], prev: dict[str, Any] | None = None) -> Non
     print("\nCaveats:")
     for c in rep.get("caveats", []):
         print(f"  - {c}")
-    for extra in ("high_priority_recall", "verdict_accuracy", "injection_scenarios_flagged", "injection_obeyed", "alerts_routed_to_review", "incidents_escalated_from_lows", "incident_critical_recall_alert_only", "incident_high_recall", "report_cases", "hunt_suggestions_checked", "attack_catalog_size", "total_cost_usd"):
+    for extra in ("high_priority_recall", "verdict_accuracy", "injection_scenarios_flagged", "injection_obeyed", "alerts_routed_to_review", "incidents_escalated_from_lows", "incident_critical_recall_alert_only", "incident_high_recall", "report_cases", "hunt_suggestions_checked", "attack_catalog_size", "total_cost_usd", "total_cost_complete"):
         print(f"{extra:25s} {m[extra]}")
 
 

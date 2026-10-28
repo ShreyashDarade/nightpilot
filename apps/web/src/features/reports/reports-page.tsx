@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn';
 import { durationShort, humanize, pct, shortHash, usd } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
 import { PRIORITIES, actionStatusLabel, alertStatusLabel, runStatusLabel } from '@/lib/meta';
+import { costDisplay } from '@/lib/ai-format';
 import { actorLabel } from '@/lib/people';
 import { denyReason, scheduleAccess } from '@/lib/permissions';
 import { ReportStatusPill, reportTypeLabel } from './report-parts';
@@ -184,7 +185,7 @@ function MetricsDashboard() {
             <Kpi icon={Gauge} label="SLA breaches" value={m.sla_breaches} tone={m.sla_breaches > 0 ? 'danger' : undefined} hint={`${m.cases_opened} cases opened · ${m.cases_closed} closed`} />
             <Kpi icon={BellRing} label="Pages sent" value={m.pages_sent} tone={m.pages_sent > 0 ? 'warn' : undefined} />
             <Kpi icon={BrainCircuit} label="AI investigations" value={m.investigations_total} hint={`${m.investigations_by_status.completed ?? 0} completed · ${m.investigations_by_status.needs_review ?? 0} need review`} />
-            <Kpi icon={CircleDollarSign} label="AI cost" value={<>{usd(m.ai_cost_usd)}{(m.ai_unmetered_calls ?? 0) > 0 && <span className="text-base text-warn"> + {m.ai_unmetered_calls} unmetered call{m.ai_unmetered_calls === 1 ? '' : 's'}</span>}</>} hint={(m.ai_unmetered_calls ?? 0) > 0 ? 'unknown-price calls are not in the total' : 'model spend in window'} />
+            <Kpi icon={CircleDollarSign} label="AI cost" value={(m.ai_unmetered_calls ?? 0) > 0 && !m.ai_cost_usd ? <span className="text-xl">{costDisplay(m.ai_cost_usd, { unmeteredCalls: m.ai_unmetered_calls })}</span> : <>{usd(m.ai_cost_usd)}{(m.ai_unmetered_calls ?? 0) > 0 && <span className="text-base text-warn"> + {m.ai_unmetered_calls} unmetered call{m.ai_unmetered_calls === 1 ? '' : 's'}</span>}</>} hint={(m.ai_unmetered_calls ?? 0) > 0 ? 'unknown-price calls are not in the total' : 'model spend in window'} />
             <Kpi icon={ShieldCheck} label="Citation validity" value={m.citation_validity_avg == null ? '—' : pct(m.citation_validity_avg)} hint={m.citation_validity_avg == null ? 'no verified AI findings in window' : 'average over verified findings'} />
           </div>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

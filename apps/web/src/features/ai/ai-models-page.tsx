@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
-import { MOONSHOT_REGIONS, PROVIDER_ORDER, PURPOSES, contextLabel, maskedKey, priceLabel, providerLabel, purposeLabel, statusMeta } from '@/lib/ai-format';
+import { MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, maskedKey, priceLabel, providerLabel, purposeLabel, statusMeta } from '@/lib/ai-format';
 import { cn } from '@/lib/cn';
 import { usd } from '@/lib/format';
 import { actorLabel } from '@/lib/people';
@@ -340,7 +340,7 @@ function UsagePanel() {
                     <td className="px-4 py-2 font-medium">{providerLabel[p as AIProviderId] ?? p}</td>
                     <td className="num px-4 py-2">{(x.calls ?? 0).toLocaleString()}</td>
                     <td className="num px-4 py-2 text-muted">{(x.input_tokens ?? 0).toLocaleString()} / {(x.output_tokens ?? 0).toLocaleString()}</td>
-                    <td className="num px-4 py-2">{usd(x.cost_usd ?? 0)}{(x.unmetered_calls ?? 0) > 0 && <span className="block text-[11px] text-warn" title="Calls to models with an unknown price are not included in the cost">+{x.unmetered_calls} unmetered</span>}</td>
+                    <td className="num px-4 py-2">{(x.unmetered_calls ?? 0) > 0 && !x.cost_usd ? <span className="text-warn">{costDisplay(x.cost_usd, { unmeteredCalls: x.unmetered_calls, tokens: (x.input_tokens ?? 0) + (x.output_tokens ?? 0) })}</span> : <>{usd(x.cost_usd ?? 0)}{(x.unmetered_calls ?? 0) > 0 && <span className="block text-[11px] text-warn" title="Calls to models with an unknown price are not included in the cost">+{x.unmetered_calls} unmetered</span>}</>}</td>
                     <td className="num px-4 py-2 text-muted">{x.p50_latency_ms ?? '—'} / {x.p95_latency_ms ?? '—'} ms</td>
                     <td className={cn('num px-4 py-2', (x.errors ?? 0) > 0 && 'text-warn')}>{x.errors ?? 0}</td>
                     <td className={cn('num px-4 py-2', (x.fallbacks ?? 0) > 0 && 'text-warn')}>{x.fallbacks ?? 0}</td>

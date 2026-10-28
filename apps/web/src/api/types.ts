@@ -890,10 +890,8 @@ export interface Report extends ReportSummary {
    */
   narrator_facts?: Record<string, unknown>;
   error?: string | null;
-  /** Provider/model that narrated the AI summary (Phase 3; optional until the backend records it). */
-  ai_provider?: AIProviderId | null;
-  ai_model?: string | null;
-  degraded_reason?: string | null;
+  /** The narration model actually used (Phase 3). Absent on older reports. */
+  ai_selection?: AISelection | null;
 }
 
 export interface ReportCreate {

@@ -8,14 +8,14 @@ import { Pill } from '@/components/badges';
 import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel } from '@/components/panel';
 import { ModelChip } from '@/components/model-chip';
-import { costLabel, runModel } from '@/lib/ai-format';
+import { costDisplay, costLabel, runModel } from '@/lib/ai-format';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
 import { Textarea } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
-import { durationShort, usd } from '@/lib/format';
+import { durationShort } from '@/lib/format';
 import { actionTypeLabel, GRAPH_NODES, isRunActive, runStatusLabel } from '@/lib/meta';
 import { denyReason } from '@/lib/permissions';
 import { ExecutionGraph } from './execution-graph';
@@ -310,11 +310,11 @@ export function WorkbenchPage() {
                 {run.usage.map((u, i) => (
                   <li key={`${i}-${u.provider}/${u.model}`} className="flex items-center justify-between gap-2">
                     <span><span className="font-mono text-xs text-muted">{u.provider}/{u.model}</span>{u.degraded && <Pill tone="warn" className="ml-2">fallback</Pill>}</span>
-                    <span className="num text-xs text-subtle">{u.input_tokens.toLocaleString()}↑ {u.output_tokens.toLocaleString()}↓ · {costLabel(u.cost_usd)} · {u.latency_ms}ms</span>
+                    <span className="num text-xs text-subtle">{u.input_tokens.toLocaleString()}↑ {u.output_tokens.toLocaleString()}↓ · {u.cost_usd == null || (u.cost_usd === 0 && run.ai_selection?.cost_complete === false && u.provider !== 'deterministic') ? 'unmetered' : costLabel(u.cost_usd)} · {u.latency_ms}ms</span>
                   </li>
                 ))}
                 <li className="flex justify-between border-t border-line/15 pt-2 text-xs text-muted">
-                  <span>Total cost</span><span className="num font-medium text-fg" title={run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? 'Some calls used a model with an unknown price; the total is a lower bound, capped by max output tokens' : undefined}>{run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? '≥ ' : ''}{usd(run.usage.reduce((a, u) => a + (u.cost_usd ?? 0), 0))}{run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? ' · some unmetered' : ''}</span>
+                  <span>Total cost</span><span className="num font-medium text-fg" title={run.ai_selection?.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? 'Some calls used a model with an unknown price; capped by max output tokens' : undefined}>{costDisplay(run.usage.reduce((a, u) => a + (u.cost_usd ?? 0), 0), { complete: run.ai_selection?.cost_complete !== false && run.usage.every((u) => u.cost_usd != null), tokens: run.usage.reduce((a, u) => a + u.input_tokens + u.output_tokens, 0) })}</span>
                 </li>
               </ul>
             </Panel>

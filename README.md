@@ -7,8 +7,8 @@ It normalises their alerts, scores them with an explainable deterministic risk m
 AI investigations whose every claim cites stored evidence, and turns verified findings into cases and
 response actions that a human must approve. It is an investigation and workflow layer, not a SIEM.
 
-> Status: **Phases 1, 1.5 and 2 built and running end to end**; Phase 3 (bring-your-own-key model selection,
-> latency work) in progress. Working name, pending trademark clearance. See [Roadmap](#roadmap).
+> Status: **Phases 1, 1.5, 2 and 3 built and running end to end.** Hosted investigations are live-verified on
+> OpenAI and Moonshot with real keys. Working name, pending trademark clearance. See [Roadmap](#roadmap).
 
 ![Command Deck overview](assets/screenshots/overview.png)
 
@@ -18,8 +18,9 @@ response actions that a human must approve. It is an investigation and workflow 
   rejects citations outside the run's evidence set and downgrades unsupported claims.
 - **Deterministic core.** Risk scores, tenant boundaries, permissions and action gates are ordinary code,
   never prompts. The LLM never picks the score. Every score is reproducible from its recorded policy version.
-- **Works without an LLM.** A deterministic provider produces valid, cited investigations with zero network
-  egress. Claude or a local Ollama model plug in through the same model gateway.
+- **Works without an LLM, or with yours.** A deterministic provider produces valid, cited investigations with zero
+  network egress and is the default. Tenants can switch on Claude, OpenAI, Mistral, Moonshot or a local Ollama model
+  with their own keys; the same citation verifier, grounding and injection defences apply to every provider.
 - **Human-approved response.** A recommendation is a proposal, not an action. Execution needs a different
   human's approval (separation of duties), and the server re-verifies the approval before running anything.
 - **Tenant isolation.** The tenant comes from the signed token only, is enforced server-side on every query,
@@ -44,6 +45,7 @@ response actions that a human must approve. It is an investigation and workflow 
 | Intelligence | Offline IOC lookup with sources, confidence, freshness, TLP and sightings in your tenant; ATT&CK matrix with alert-count heat; assets; vulnerabilities with known-exploited flags |
 | Reports | Live SOC metrics (time to triage/close, SLA breaches, pages, actions, AI usage) in your timezone; SOC, incident and executive reports with a cited, verified AI summary; JSON, CSV and print-ready HTML export; schedules |
 | Agent safety | Decoys (honeytokens), registered agent identities with out-of-scope detection, platform agent health, kill switch |
+| AI models | Pick Claude, OpenAI, Mistral or Moonshot (Kimi) per purpose with your own API key (write-only, encrypted, re-auth to change), test the connection, choose a model from the provider's live list, set hosted-use, fallback, redaction and budgets, and see usage, cost and latency per provider |
 | Administration | Connectors and their health, hash-chained audit log |
 
 ## UI
@@ -63,6 +65,10 @@ WCAG AA contrast, full keyboard navigation, and severity never conveyed by colou
 | Threat hunting with AI-suggested hunts | Executive report with a cited, verified AI summary |
 |---|---|
 | ![Threat hunting](apps/web/docs/screenshots/10-threat-hunting.png) | ![Report viewer](apps/web/docs/screenshots/16-report-viewer.png) |
+
+| AI models: bring your own key | AI models: per-purpose model and policy |
+|---|---|
+| ![AI models](apps/web/docs/screenshots/18-ai-models.png) | ![AI models policy](apps/web/docs/screenshots/19-ai-models-policy.png) |
 
 | Intelligence: ATT&CK matrix | Attack-chain incident |
 |---|---|
@@ -170,7 +176,9 @@ ranking), one of Anthropic Claude, OpenAI, Mistral or Moonshot (Kimi) and a mode
 (encrypted per tenant, never shown again, never logged). A hosted call happens only when hosted use is switched on,
 the purpose names that provider, and a key is set; anything else runs deterministically and the run records why. A
 provider error, timeout or exhausted budget falls back to the deterministic result and marks the run degraded (or
-fails the run if the tenant turned the fallback off). The worker may only reach the selected provider's host:
+fails the run if the tenant turned the fallback off). Reasoning models are slow: a full hosted investigation takes
+about 30-55 s (plan about 8 s, synthesis about 27 s on `gpt-6-luna`), which is why the model call never runs on the
+request path and the recommended per-purpose timeouts are 60 / 30 / 15 s. The worker may only reach the selected provider's host:
 `api.anthropic.com`, `api.openai.com`, `api.mistral.ai`, `api.moonshot.ai` (Moonshot's China endpoint,
 `api.moonshot.cn`, is an explicit region option). The model list comes from the provider live with your key; the
 bundled catalog (`tp_model_gateway.registry`) carries recommended fast defaults and prices. Every price there comes
@@ -211,6 +219,10 @@ skipped. The default test suite never calls a provider: each adapter is exercise
 smoke logic is exercised offline in `tests/ai/test_live_smoke_harness.py`. Those fakes follow the providers' documented
 response shapes, not recordings, so only the call to the real API is untested until you run the live test.
 
+**Live-verified (2026-10-28):** the smoke test passes fully hosted on OpenAI (`gpt-6-luna`, and the default
+`gpt-6.1-sol`/`gpt-6.1-terra`; about $0.002 and $0.03 per run) and Moonshot (`kimi-k3.1-pro-highspeed`, about 7k tokens,
+unpriced). Anthropic and Mistral have not been run live yet.
+
 ## Testing & evaluation
 
 ```bash
@@ -239,7 +251,7 @@ in [evals/reports](evals/reports).
 | M3 | Web console on the real API | Done: every screen and the Phase 2 pages pass browser tests against the live API |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
-| 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | In progress |
+| 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified on OpenAI and Moonshot; every read p95 under 71 ms; kickoff p95 about 220 ms on Postgres |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
 
 Known limits today: reports export as print-ready HTML (no server-side PDF); the report scheduler runs in a single API

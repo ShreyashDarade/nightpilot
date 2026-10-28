@@ -10,8 +10,9 @@ const channel = process.env.E2E_CHANNEL === undefined ? 'chrome' : process.env.E
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // Generous budgets: under machine load the dev server compiles lazy routes on first visit, which can take >10 s.
+  timeout: 120_000,
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
@@ -20,6 +21,8 @@ export default defineConfig({
     channel,
     trace: 'retain-on-failure',
     viewport: { width: 1440, height: 900 },
+    actionTimeout: 20_000,
+    navigationTimeout: 45_000,
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined

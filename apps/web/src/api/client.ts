@@ -140,12 +140,15 @@ export function saveBlob(blob: Blob, filename: string) {
 }
 
 /**
- * A 401 that only asks for re-authentication (X-Reauth-Token missing/expired, e.g. PUT /v1/ai/providers/{p}/key)
- * must not sign the user out. The API says so in the message; 403 + details.rule is the other form.
+ * Re-authentication needed (X-Reauth-Token missing or expired). The contract form is 403 `REAUTH_REQUIRED`; a 401
+ * is a bad session only. Until the backend switches, its old 401 "Re-authentication required…" shape (and the
+ * mocks' former 403 + details.rule) are still recognised, so none of them ever signs the user out.
  */
 export const isReauthRequired = (e: unknown): boolean =>
   e instanceof ApiError &&
-  ((e.status === 401 && /re-?authenticat/i.test(e.message)) || (e.status === 403 && (e.code === 'REAUTH_REQUIRED' || JSON.stringify(e.details).includes('reauth_required'))));
+  (e.code === 'REAUTH_REQUIRED' ||
+    (e.status === 401 && /re-?authenticat/i.test(e.message)) ||
+    (e.status === 403 && JSON.stringify(e.details).includes('reauth_required')));
 
 /** Route not deployed on this backend yet (vs. a missing record). Pages show "not available yet", never a crash. */
 export const isUnavailable = (e: unknown): boolean =>

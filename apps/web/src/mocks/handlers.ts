@@ -135,7 +135,8 @@ export const hasReauth = (req: Request, sub: string) => {
   const t = reauthTokens.get(req.headers.get('x-reauth-token') ?? '');
   return !!t && t.sub === sub && t.exp > Date.now();
 };
-export const reauthRequired = () => fail('PERMISSION_DENIED', 'Re-authentication required: confirm your password and retry.', 403, [{ rule: 'reauth_required' }]);
+/** Contract: missing/expired re-auth is 403 REAUTH_REQUIRED (401 is a bad session only). */
+export const reauthRequired = () => fail('REAUTH_REQUIRED', 'Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token.', 403, [{ rule: 'reauth_required' }]);
 
 export function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, params: Record<string, string>) => Response | Promise<Response>) {
   return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {

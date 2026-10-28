@@ -5,7 +5,14 @@ async function login(page: Page, label: RegExp) {
   await page.goto('/login');
   await page.getByRole('button', { name: label }).first().click();
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 45_000 });
+}
+/** First visit to a lazy route compiles it in dev: wait for the page's own request and heading, generously. */
+async function openLazy(page: Page, path: string, api: string | RegExp, heading: string | RegExp) {
+  const res = page.waitForResponse((r) => (typeof api === 'string' ? r.url().includes(api) : api.test(r.url())) && r.ok(), { timeout: 60_000 });
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: heading, exact: typeof heading === 'string' })).toBeVisible({ timeout: 60_000 });
+  await res;
 }
 
 test('nav has real entries for hunting, intel and reports and nothing marked coming soon', async ({ page }) => {
@@ -88,11 +95,13 @@ test('hunting: build, run, save, execute, then reopen a stored run from history'
 
 test('hunting: AI suggestion loads into the builder and never runs by itself', async ({ page }) => {
   await login(page, /Analyst L1/);
-  await page.goto('/hunting');
+  await openLazy(page, '/hunting', '/v1/hunts/suggestions', 'Hunt');
   const sug = page.locator('#suggestions');
   await expect(sug.getByText('AI · generated')).toBeVisible();
-  await sug.getByRole('button', { name: /Load suggestion into builder/ }).first().click();
-  await expect(page.getByText('Suggestion loaded into the builder')).toBeVisible();
+  const load = sug.getByRole('button', { name: /Load suggestion into builder/ }).first();
+  await expect(load).toBeEnabled({ timeout: 30_000 });
+  await load.click();
+  await expect(page.getByText('Suggestion loaded into the builder')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#builder').getByText('From AI suggestion')).toBeVisible();
   await expect(page.locator('#results').getByText('Run a hunt to see events')).toBeVisible();
   // L1 can run but not save
@@ -102,20 +111,26 @@ test('hunting: AI suggestion loads into the builder and never runs by itself', a
 test('intel: IOC lookup with detected type, verdict caveat, observations and sightings', async ({ page }) => {
   await login(page, /Analyst L1/);
   await page.goto('/intel');
-  await page.getByRole('textbox', { name: 'Indicator' }).fill('203[.]0[.]113[.]77');
+  const box = page.getByRole('textbox', { name: 'Indicator' });
+  await expect(box).toBeEditable({ timeout: 60_000 }); // lazy route compile on first visit
+  await box.fill('203[.]0[.]113[.]77');
   await expect(page.getByText('Detected: IP address')).toBeVisible();
+  const looked = page.waitForResponse((r) => r.url().includes('/v1/intel/lookup') && r.ok(), { timeout: 30_000 });
   await page.getByRole('button', { name: 'Look up' }).click();
+  await looked;
   const res = page.locator('#lookup-result');
-  await expect(res.getByText('Known malicious')).toBeVisible();
+  await expect(res.getByText('Known malicious')).toBeVisible({ timeout: 20_000 });
   await expect(res.getByText('display aid, not proof')).toBeVisible();
   await expect(res.getByRole('table', { name: 'Intel observations' }).locator('tbody tr')).not.toHaveCount(0);
   await expect(res.getByText(/TLP:/).first()).toBeVisible();
   await expect(res.getByText('Sources checked:')).toBeVisible();
 
   // unknown indicator: no intel is not proof of safety
-  await page.getByRole('textbox', { name: 'Indicator' }).fill('203.0.113.250');
+  await box.fill('203.0.113.250');
+  const looked2 = page.waitForResponse((r) => r.url().includes('indicator=203.0.113.250') && r.ok(), { timeout: 30_000 });
   await page.getByRole('button', { name: 'Look up' }).click();
-  await expect(res.getByText('No intel', { exact: true })).toBeVisible();
+  await looked2;
+  await expect(res.getByText('No intel', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(res.getByText(/not evidence that it is safe/)).toBeVisible();
 
   // ATT&CK matrix + detail drawer

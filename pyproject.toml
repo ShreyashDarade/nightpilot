@@ -42,7 +42,7 @@ triagepilot-model-gateway = { workspace = true }
 triagepilot-retrieval = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["tests/backend", "tests/ai"]
+testpaths = ["tests/backend", "tests/ai", "tests/contract"]
 addopts = "-q"
 
 [tool.ruff]

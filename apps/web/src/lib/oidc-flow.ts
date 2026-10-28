@@ -14,15 +14,17 @@ export async function startOidc(cfg: OidcConfig, mode: PendingMode = 'login', re
   const popup = mode === 'reauth' ? window.open('about:blank', 'tp-reauth', 'width=520,height=680') : null;
   const verifier = randomVerifier();
   const state = randomState();
+  const nonce = randomState();
   const redirectUri = cfg.redirect_uri || callbackUri();
-  savePending({ state, verifier, redirectUri, returnTo: safeReturnTo(returnTo), mode, createdAt: Date.now() }, mode === 'reauth' ? localStorage : sessionStorage);
+  savePending({ state, verifier, nonce, redirectUri, returnTo: safeReturnTo(returnTo), mode, createdAt: Date.now() }, mode === 'reauth' ? localStorage : sessionStorage);
   const url = buildAuthorizeUrl({
-    authorizationEndpoint: await authorizationEndpoint(cfg.issuer),
+    authorizationEndpoint: cfg.authorization_endpoint || (await authorizationEndpoint(cfg.issuer)),
     clientId: cfg.client_id,
     redirectUri,
     scopes: cfg.scopes,
     state,
     challenge: await challengeS256(verifier),
+    nonce,
     reauth: mode === 'reauth',
   });
   if (popup) popup.location.href = url;

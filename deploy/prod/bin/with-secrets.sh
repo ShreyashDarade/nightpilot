@@ -10,7 +10,11 @@
 # (Requested from the backend: native *_FILE support in Settings, which would make this wrapper unnecessary.)
 set -eu
 
-for var in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)_FILE=.*/\1/p'); do
+# only *_FILE variables that point into /run/secrets/ (SSL_CERT_FILE and friends are real file paths and stay as they are)
+# WITH_SECRETS_KEEP lists *_FILE variables the application reads as paths itself (e.g. TP_SECRETS_KEY_FILE with
+# TP_SECRETS_PROVIDER=file, which re-reads the file on rotation).
+for var in $(env | sed -n 's#^\([A-Za-z_][A-Za-z0-9_]*\)_FILE=/run/secrets/.*#\1#p'); do
+  case " ${WITH_SECRETS_KEEP:-} " in *" ${var}_FILE "*) continue ;; esac
   file=$(printenv "${var}_FILE")
   [ -r "$file" ] || { echo "with-secrets: ${var}_FILE points at an unreadable file" >&2; exit 1; }
   val=$(cat "$file")

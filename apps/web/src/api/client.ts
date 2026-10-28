@@ -1,19 +1,22 @@
 import { auth } from '@/lib/auth';
 import { API_URL } from '@/lib/env';
-import type { Envelope } from './types';
+import type { Envelope, Tenant } from './types';
 
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly requestId?: string;
   readonly details: unknown[];
-  constructor(opts: { code: string; message: string; status: number; requestId?: string; details?: unknown[] }) {
+  /** seconds, from Retry-After on 429 RATE_LIMITED */
+  readonly retryAfter?: number;
+  constructor(opts: { code: string; message: string; status: number; requestId?: string; details?: unknown[]; retryAfter?: number }) {
     super(opts.message);
     this.name = 'ApiError';
     this.code = opts.code;
     this.status = opts.status;
     this.requestId = opts.requestId;
     this.details = opts.details ?? [];
+    this.retryAfter = opts.retryAfter;
   }
 }
 
@@ -60,6 +63,8 @@ export function authHeaders(extra?: Record<string, string>): Record<string, stri
 
 export async function toApiError(res: Response): Promise<ApiError> {
   const headerId = res.headers.get('X-Request-ID') ?? undefined;
+  const ra = Number(res.headers.get('Retry-After'));
+  const retryAfter = Number.isFinite(ra) && ra > 0 ? Math.ceil(ra) : undefined;
   try {
     const body = await res.json();
     return new ApiError({
@@ -68,6 +73,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
       status: res.status,
       requestId: body?.meta?.request_id ?? headerId,
       details: body?.error?.details,
+      retryAfter,
     });
   } catch {
     return new ApiError({
@@ -75,6 +81,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
       message: res.statusText || 'Request failed',
       status: res.status,
       requestId: headerId,
+      retryAfter,
     });
   }
 }
@@ -136,8 +143,9 @@ export function refreshSession(): Promise<boolean> {
     try {
       const r = await fetch(buildUrl('/v1/auth/refresh'), { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
       if (!r.ok) return false;
-      const body = (await r.json()) as { data?: { token?: string } };
+      const body = (await r.json()) as { data?: { token?: string; tenants?: Tenant[] } };
       if (!body.data?.token) return false;
+      if (Array.isArray(body.data.tenants) && body.data.tenants.length) auth.setTenants(body.data.tenants);
       auth.setToken(body.data.token);
       return true;
     } catch {
@@ -149,12 +157,19 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** POST /v1/auth/logout revokes the session (and its refresh cookie); local state is cleared regardless. */
-export async function logoutSession(): Promise<void> {
+/**
+ * POST /v1/auth/logout revokes the session (and its refresh cookie); local state is cleared regardless.
+ * Resolves the IdP's RP-initiated logout URL when the session came from OIDC (to end the IdP session too).
+ */
+export async function logoutSession(): Promise<string | null> {
   try {
-    await fetch(buildUrl('/v1/auth/logout'), { method: 'POST', credentials: 'include', headers: authHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }), body: '{}' });
+    const r = await fetch(buildUrl('/v1/auth/logout'), { method: 'POST', credentials: 'include', headers: authHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }), body: '{}' });
+    if (!r.ok) return null;
+    const body = (await r.json().catch(() => null)) as { data?: { end_session_url?: string | null } } | null;
+    const url = body?.data?.end_session_url;
+    return url && /^https?:[/][/]/.test(url) ? url : null;
   } catch {
-    /* offline: still sign out locally */
+    return null; // offline: still sign out locally
   }
 }
 

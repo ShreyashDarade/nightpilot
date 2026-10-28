@@ -66,7 +66,7 @@ def require_member(db: Session, ctx: RequestContext, user_id: str | None) -> Non
     if user_id is None:
         return
     exists = db.execute(
-        select(MembershipRow.id).where(MembershipRow.user_id == user_id, MembershipRow.tenant_id == ctx.tenant_id)
+        select(MembershipRow.id).where(MembershipRow.user_id == user_id, MembershipRow.tenant_id == ctx.tenant_id, MembershipRow.status == "active")
     ).first()
     if not exists:
         raise not_found("user")

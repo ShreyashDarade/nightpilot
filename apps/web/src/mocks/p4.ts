@@ -179,7 +179,16 @@ export const CONNECTOR_TYPES: ConnectorTypeManifest[] = [
 export const p4Handlers = [
   // auth
   http.get('*/v1/auth/oidc/config', () =>
-    ok({ enabled: true, issuer: `${location.origin}/mock-idp`, client_id: 'triagepilot-web', scopes: ['openid', 'profile', 'email', 'groups'], redirect_uri: null, local_login_enabled: localLogin() })),
+    ok({
+      enabled: true,
+      issuer: `${location.origin}/mock-idp`,
+      client_id: 'triagepilot-web',
+      scopes: 'openid profile email groups',
+      redirect_uri: null,
+      local_login_enabled: localLogin(),
+      authorization_endpoint: `${location.origin}/mock-idp/authorize`,
+      end_session_endpoint: null,
+    })),
   http.get('*/mock-idp/.well-known/openid-configuration', () => HttpResponse.json({ issuer: `${location.origin}/mock-idp`, authorization_endpoint: `${location.origin}/mock-idp/authorize`, token_endpoint: `${location.origin}/mock-idp/token` })),
   http.post('*/mock-idp/code', async ({ request }) => {
     const b = await body<{ email: string; password: string; challenge: string; method: string; redirect_uri: string }>(request);
@@ -199,17 +208,16 @@ export const p4Handlers = [
     if ((await sha256b64url(b.code_verifier ?? '')) !== c.challenge) return fail('AUTHENTICATION_REQUIRED', 'PKCE verification failed (code_verifier does not match the challenge).', 401);
     const u = USERS.find((x) => x.id === c.sub)!;
     const tid = u.tenant_ids[0]!;
-    setRefresh({ sub: u.id, tid, role: u.role });
+    setRefresh({ sub: u.id, tid, role: u.role, oidc: true });
     audit(db(tid), tid, u.id, 'auth.login.oidc', `user:${u.id}`);
     return ok({ token: mintToken({ sub: u.id, tid, role: u.role }), user: publicUser(u), tenants: u.tenant_ids.map((t) => TENANTS[t]!) });
   }),
-  // OIDC reauth (prompt=login code); a password body falls through to the core handler
-  http.post('*/v1/auth/reauth', async ({ request }) => {
-    const b = (await request.clone().json().catch(() => ({}))) as { oidc?: { code: string; code_verifier: string; redirect_uri: string } };
-    if (!b.oidc) return undefined;
-    const c = codes.get(b.oidc.code);
-    if (!c || c.used || c.exp < Date.now() || (await sha256b64url(b.oidc.code_verifier)) !== c.challenge) return fail('PERMISSION_DENIED', 'Re-authentication failed at the identity provider.', 403);
-    codes.use(b.oidc.code);
+  // OIDC reauth: a prompt=login code (fresh auth_time) for a reauth token
+  http.post('*/v1/auth/oidc/reauth', async ({ request }) => {
+    const b = await body<{ code: string; code_verifier: string; redirect_uri: string }>(request);
+    const c = codes.get(b.code);
+    if (!c || c.used || c.exp < Date.now() || (await sha256b64url(b.code_verifier ?? '')) !== c.challenge) return fail('AUTHENTICATION_REQUIRED', 'Sign-in with your identity provider failed', 401);
+    codes.use(b.code);
     return ok(issueReauthToken(c.sub));
   }),
   http.post('*/v1/auth/refresh', () => {
@@ -219,13 +227,22 @@ export const p4Handlers = [
     } catch {
       r = null;
     }
-    if (!r) return fail('AUTHENTICATION_REQUIRED', 'Session expired. Sign in again.', 401);
+    if (!r) return fail('AUTHENTICATION_REQUIRED', 'Invalid or expired session', 401);
     setRefresh(r); // rotate
-    return ok({ token: mintToken(r) });
+    const u = USERS.find((x) => x.id === r!.sub);
+    if (!u) return fail('AUTHENTICATION_REQUIRED', 'Invalid or expired session', 401);
+    return ok({ token: mintToken({ sub: r.sub, tid: r.tid, role: r.role }), user: publicUser(u), tenants: u.tenant_ids.map((t) => TENANTS[t]!) });
   }),
   http.post('*/v1/auth/logout', () => {
+    let fromOidc = false;
+    try {
+      fromOidc = !!(JSON.parse(localStorage.getItem(REFRESH_KEY) ?? 'null') as { oidc?: boolean } | null)?.oidc;
+    } catch {
+      fromOidc = false;
+    }
     setRefresh(null);
-    return ok({ ok: true });
+    // RP-initiated logout: the mock IdP "ends its session" and returns straight to the login page.
+    return ok({ ok: true, end_session_url: fromOidc ? `${location.origin}/login?signed_out=1` : null });
   }),
 
   // users & roles

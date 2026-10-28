@@ -36,7 +36,8 @@ const PORTAL: [string, RegExp][] = [
 
 async function signIn(page: Page, label: RegExp) {
   await page.goto('/login');
-  await page.getByRole('button', { name: label }).first().click();
+  // first load after a restart compiles on demand: give the login page time
+  await page.getByRole('button', { name: label }).first().click({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
 }

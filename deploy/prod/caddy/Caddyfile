@@ -49,8 +49,11 @@
 	}
 
 	# operational endpoints that must never be public: metrics stay on the internal network, interactive docs are dev-only
+	# (a `handle` block, not a bare `respond`: Caddy orders handle before respond, so the SPA fallback would win)
 	@internal path /metrics /metrics/* /docs /docs/* /redoc /openapi.json
-	respond @internal 404
+	handle @internal {
+		respond "Not Found" 404
+	}
 
 	handle /v1/* {
 		encode zstd gzip
@@ -81,8 +84,8 @@
 		root * /srv
 		@immutable path /assets/*
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
-		@html path / /index.html
-		header @html Cache-Control "no-cache"
+		@notasset not path /assets/*
+		header @notasset Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server {
 			precompressed br gzip

@@ -42,7 +42,7 @@ export const qk4 = {
 
 /* ------------------------------------------------------------------ auth */
 /** A backend without OIDC (404) behaves like local login only. */
-export const LOCAL_ONLY: OidcConfig = { enabled: false, issuer: null, client_id: null, scopes: [], redirect_uri: null, local_login_enabled: true };
+export const LOCAL_ONLY: OidcConfig = { enabled: false, issuer: null, client_id: null, scopes: null, redirect_uri: null, local_login_enabled: true };
 export const useOidcConfig = () =>
   useQuery({
     queryKey: qk4.oidc,
@@ -58,10 +58,10 @@ export const useOidcConfig = () =>
     retry: false,
   });
 
-export const oidcCallback = (body: { code: string; code_verifier: string; redirect_uri: string }) => unwrap(http.post<LoginResult>('/v1/auth/oidc/callback', body));
-/** OIDC re-authentication: exchanges a prompt=login code for a reauth token (same shape as password reauth). */
-export const oidcReauth = (body: { code: string; code_verifier: string; redirect_uri: string }) =>
-  unwrap(http.post<{ reauth_token: string; expires_at: string }>('/v1/auth/reauth', { oidc: body }));
+export interface OidcCodeBody { code: string; code_verifier: string; redirect_uri: string; nonce?: string }
+export const oidcCallback = (body: OidcCodeBody) => unwrap(http.post<LoginResult>('/v1/auth/oidc/callback', body));
+/** OIDC re-authentication (POST /v1/auth/oidc/reauth): exchanges a prompt=login code for a reauth token. */
+export const oidcReauth = (body: OidcCodeBody) => unwrap(http.post<{ reauth_token: string; expires_at: string }>('/v1/auth/oidc/reauth', body));
 
 /** Authorization endpoint from the issuer's discovery document (Keycloak-style path as the fallback). */
 export async function authorizationEndpoint(issuer: string): Promise<string> {

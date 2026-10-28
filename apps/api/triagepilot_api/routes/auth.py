@@ -96,7 +96,7 @@ def _clear_refresh_cookie(response: Response) -> None:
 
 def _login_data(db, user: UserRow, *, session_id: str, preferred_tenant: str | None = None) -> tuple[LoginData, str, str]:  # noqa: ANN001
     """Memberships -> active tenant -> access token tied to the session. Returns (payload, tenant, role)."""
-    memberships = db.execute(select(MembershipRow).where(MembershipRow.user_id == user.id)).scalars().all()
+    memberships = db.execute(select(MembershipRow).where(MembershipRow.user_id == user.id, MembershipRow.status == "active")).scalars().all()
     roles = {m.tenant_id: m.role for m in memberships}
     tenants = sorted(db.execute(select(TenantRow).where(TenantRow.id.in_(list(roles)), TenantRow.status == "active")).scalars(), key=lambda t: t.id)
     pick = preferred_tenant if preferred_tenant in roles else user.default_tenant_id
@@ -219,7 +219,7 @@ def oidc_callback(body: OidcCallback, request: Request, response: Response) -> d
             user = identity.provision_oidc_user(db, claims, access, (cfg.oidc_issuer or "").rstrip("/"), cfg)
         except oidc.OidcError as e:
             deny = e.reason
-        if user is not None and not identity.memberships_of(db, user.id):
+        if user is not None and not identity.memberships_of(db, user.id, active_only=True):
             deny = "no_mapped_groups"
             sessions.revoke_user(db, user.id, "access_removed")  # groups were removed at the IdP: end their sessions now
         if deny is None and user is not None:
@@ -349,7 +349,7 @@ def switch_tenant(body: SwitchRequest, ctx: RequestContext = Depends(current)) -
     m = ctx.db.execute(
         select(MembershipRow, TenantRow)
         .join(TenantRow, TenantRow.id == MembershipRow.tenant_id)
-        .where(MembershipRow.user_id == ctx.user_id, MembershipRow.tenant_id == body.tenant_id, TenantRow.status == "active")
+        .where(MembershipRow.user_id == ctx.user_id, MembershipRow.tenant_id == body.tenant_id, MembershipRow.status == "active", TenantRow.status == "active")
     ).first()
     if m is None:  # unknown and not-a-member are indistinguishable
         ctx.deferred_audits.append(dict(action="auth.switch_tenant", resource="tenant:-", result="denied", details={}))

@@ -1,0 +1,130 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $fn := include "tp.fullname" . -}}
+{{- $dnsNs := .Values.networkPolicy.dnsNamespace -}}
+# Equivalent of the compose isolation (deploy/docker + deploy/prod):
+#   worker   <- api only (9000);  worker -> api (8000) and egress gateway (443/8080) only. No DNS: provider names are
+#               hostAliases, and the API Service name needs DNS, so kube-dns is the one extra destination.
+#   gateway  <- worker only;      gateway -> public internet :443 (private ranges excluded) + its public DNS resolvers.
+#   api      <- web pods, the worker, and the metrics namespaces;  api -> anything (DB, Redis, IdP, SIEM, SMTP, S3).
+#   web      <- the ingress controller namespace only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-worker
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 9000}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 8000}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "egress-gateway") | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 8080}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $dnsNs }}}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-egress-gateway
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "egress-gateway") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "worker") | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}
+    {{- range (splitList " " .Values.egressGateway.resolver) }}
+    {{- if . }}
+    - to:
+        - ipBlock: {cidr: {{ printf "%s/32" . }}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    {{- end }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-api
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "web") | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "worker") | nindent 14 }}
+        {{- range .Values.api.metricsNamespaces }}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ . }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: 8000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-web
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "web") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressControllerNamespace }}}
+      ports:
+        - {protocol: TCP, port: 8080}
+{{- end }}

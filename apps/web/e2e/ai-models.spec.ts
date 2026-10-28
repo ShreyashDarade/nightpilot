@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function login(page: Page, label: RegExp) {
   await page.goto('/login');
   await page.getByRole('button', { name: label }).first().click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 

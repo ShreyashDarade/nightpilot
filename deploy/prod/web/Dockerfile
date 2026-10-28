@@ -18,7 +18,9 @@ RUN node /tmp/postbuild.mjs dist /tmp/csp.caddy
 
 FROM ${CADDY_IMAGE}
 # non-root: Caddy listens on 8080/8443 inside the container (host ports are mapped by compose)
-RUN addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
+# the upstream binary carries cap_net_bind_service as a FILE capability; we bind only >1024 and run with cap_drop ALL +
+# no-new-privileges, under which exec of a file-capability binary is refused, so strip it.
+RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy && apk del libcap  && addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
  && mkdir -p /data /config /srv && chown -R caddy:caddy /data /config
 COPY --from=build /src/apps/web/dist /srv
 COPY --from=build /tmp/csp.caddy /etc/caddy/csp.caddy

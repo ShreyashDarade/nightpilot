@@ -71,7 +71,7 @@ echo "DRILL rls_policies_restored=$rls"
 
 echo "== 6. source now vs restored (informational: the source keeps changing after the snapshot)"
 src_rows=$($D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" exec -T backup sh -c 'PGPASSWORD=$(cat /run/secrets/backup_db_password) psql -X -q -h postgres -U triagepilot_backup -d triagepilot -f /usr/local/bin/manifest.sql' | awk '{s+=$2} END {print s+0}')
-dst_rows=$($D exec "$DRILL_PG" psql -X -q -U triagepilot -d triagepilot -f /dev/stdin < "$ROOT/deploy/prod/backup/manifest.sql" | awk '{s+=$2} END {print s+0}')
+dst_rows=$($D exec -i "$DRILL_PG" psql -X -q -U triagepilot -d triagepilot -f /dev/stdin < "$ROOT/deploy/prod/backup/manifest.sql" | awk '{s+=$2} END {print s+0}')
 echo "DRILL live_source_rows_now=$src_rows restored_rows=$dst_rows"
 
 rto=$(python -c "print(f'{$t_end-$t0:.1f}')")

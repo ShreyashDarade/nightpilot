@@ -73,7 +73,7 @@ function DecoyCard({ d }: { d: Decoy }) {
     }
   }
   return (
-    <li className={cn('glass p-4', tripped && 'border-2 border-sev-critical shadow-[0_0_30px_-10px_rgb(var(--sev-critical))]', d.status === 'retired' && 'opacity-70')}>
+    <li className={cn('glass p-4', tripped && 'border-2 border-sev-critical shadow-[0_0_30px_-10px_rgb(var(--sev-critical))]', d.status === 'retired' && 'border-dashed bg-transparent')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">

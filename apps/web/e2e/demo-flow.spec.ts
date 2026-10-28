@@ -4,7 +4,7 @@ async function login(page: Page, label: string) {
   await page.addInitScript(() => localStorage.setItem('tp_mock_speed', '0.2'));
   await page.goto('/login');
   await page.getByRole('button', { name: new RegExp(label) }).click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 45_000 });
 }
 
@@ -58,7 +58,7 @@ test('separation of duties: proposer cannot approve, manager can with hold-to-ap
 
   await page.goto('/login');
   await page.getByRole('button', { name: /SOC Manager/ }).click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 45_000 });
   await page.goto('/automation');
   await expect(page.getByRole('button', { name: /Hold to approve/ }).first()).toBeEnabled({ timeout: 30_000 });

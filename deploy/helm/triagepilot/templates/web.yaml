@@ -1,0 +1,101 @@
+{{- $fn := include "tp.fullname" . -}}
+# Web console: the same Caddy image as the compose stack, serving the static build and proxying /v1 to the API Service.
+# TLS terminates at the Ingress here, so Caddy listens on plain HTTP :8080 (TP_DOMAIN=":8080"); the security headers
+# (HSTS, CSP, ...) are still set by Caddy.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-web
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "web") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: web
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.web) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: TP_DOMAIN, value: ":8080"}
+            - {name: TP_API_UPSTREAM, value: {{ printf "%s-api:8000" $fn | quote }}}
+            - {name: TP_IDP_UPSTREAM, value: "127.0.0.1:9"}   # no bundled IdP in Kubernetes: /idp/* answers 502
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: health, containerPort: 2020}
+          readinessProbe:
+            httpGet: {path: /health, port: health}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: health}
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+        - name: data
+          emptyDir: {sizeLimit: 16Mi}
+        - name: config
+          emptyDir: {sizeLimit: 4Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-web
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "tp.selector" (dict "root" . "component" "web") | nindent 4 }}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fn }}
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+  annotations:
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fn }}-web
+                port: {name: http}
+{{- end }}

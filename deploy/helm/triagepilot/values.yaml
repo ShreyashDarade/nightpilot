@@ -1,0 +1,122 @@
+# TriagePilot Helm values. Secrets are NEVER put here: create one Secret yourself (or with External Secrets / your KMS)
+# and name it in `existingSecret`. Required keys are listed under existingSecretKeys.
+global:
+  imageRegistry: ""          # e.g. registry.example.com/triagepilot
+  imagePullSecrets: []
+
+image:
+  tag: "local"
+  pullPolicy: IfNotPresent
+  api: tp-prod-api
+  worker: tp-prod-worker
+  web: tp-prod-web
+  egress: tp-prod-egress
+
+existingSecret: triagepilot-secrets
+existingSecretKeys:
+  jwtSecret: jwt_secret
+  runTokenSecret: run_token_secret
+  secretsKey: secrets_key            # mounted as a file (TP_SECRETS_PROVIDER=file; rotation: extra lines = previous keys)
+  appDbPassword: app_db_password     # non-owner runtime role (RLS applies)
+  ownerDbPassword: postgres_owner_password   # migrations Job only
+  redisPassword: redis_password
+  metricsToken: metrics_token
+  oidcClientSecret: oidc_client_secret
+  s3SecretKey: s3_secret_key
+
+publicUrl: https://triagepilot.example.com
+
+# External managed services (bring your own: managed Postgres 16 + pgvector, Redis 7)
+postgres:
+  host: postgres.example.internal
+  port: 5432
+  database: triagepilot
+  appUser: triagepilot_app
+  ownerUser: triagepilot
+  sslmode: require
+redis:
+  host: redis.example.internal
+  port: 6379
+  tls: false
+
+oidc:
+  issuer: https://idp.example.com/realms/triagepilot
+  clientId: triagepilot-spa
+  scopes: openid profile email groups
+  # group -> {role, tenant}; the API refuses to boot on an unknown role
+  roleMap: '{"soc-analysts":{"role":"analyst_l1","tenant":"tnt_example"}}'
+localLogin: false            # true = audited break-glass password login
+
+config:
+  jwtTtlSeconds: "900"
+  maxConcurrentRuns: "8"
+  outboundAllow: ""          # comma list of private hosts/CIDRs outbound calls may reach (SSRF guard)
+  trustedProxies: "10.0.0.0/8"   # CIDRs of the ingress controller / web pods whose X-Forwarded-* are believed
+  otelEndpoint: ""           # e.g. http://otel-collector.observability:4318
+  smtp: {host: "", port: "587", from: "triagepilot@example.com", starttls: "1"}
+  s3: {endpoint: "", region: "us-east-1", accessKey: "", auditBucket: tp-audit, exportBucket: tp-exports}
+  elasticUrl: ""
+  wazuhApiUrl: ""
+  kafkaBootstrap: ""
+  extraEnv: {}
+
+api:
+  replicas: 2
+  workers: 1
+  resources:
+    requests: {cpu: 500m, memory: 768Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70}
+  podDisruptionBudget: {enabled: true, minAvailable: 1}
+  # namespaces whose pods may scrape /metrics (bearer token required as well)
+  metricsNamespaces: [monitoring]
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "2", memory: 768Mi}
+
+web:
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: "1", memory: 256Mi}
+
+egressGateway:
+  replicas: 1
+  # The worker resolves provider hostnames to this fixed ClusterIP (hostAliases), exactly as the compose network alias
+  # does. Pick a free address inside your cluster's service CIDR.
+  clusterIP: 10.96.200.10
+  resolver: "1.1.1.1 8.8.8.8"
+  extraHosts: ""             # e.g. an Ollama endpoint "ollama.internal:11434"
+  moonshotCn: false
+  providerHosts: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai]
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 64Mi}
+
+migrations:
+  enabled: true              # Helm pre-install/pre-upgrade hook: alembic upgrade head (schema owner)
+  backoffLimit: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  host: triagepilot.example.com
+  tlsSecretName: triagepilot-tls
+  annotations: {}
+
+networkPolicy:
+  enabled: true
+  # pods (by namespace label) allowed to reach the web Service, normally your ingress controller
+  ingressControllerNamespace: ingress-nginx
+  dnsNamespace: kube-system
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}

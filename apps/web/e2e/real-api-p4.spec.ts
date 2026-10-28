@@ -41,7 +41,7 @@ async function getOrSkip(path: string, email = 'admin@northstar.test') {
 async function uiLogin(page: Page, email: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('demo1234');
+  await page.getByRole('textbox', { name: 'Password' }).fill('demo1234');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
 }
@@ -53,8 +53,8 @@ test('OIDC config drives the login page', async ({ page }) => {
   expect(typeof cfg.enabled).toBe('boolean');
   expect(typeof cfg.local_login_enabled).toBe('boolean');
   await page.goto('/login');
-  if (cfg.enabled) await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
-  else await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toHaveCount(0);
+  if (cfg.enabled) await expect(page.getByRole('button', { name: 'Sign in with SSO' })).toBeVisible();
+  else await expect(page.getByRole('button', { name: 'Sign in with SSO' })).toHaveCount(0);
   if (cfg.local_login_enabled) await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   else await expect(page.getByText(/Local password sign-in is disabled/)).toBeVisible();
 });

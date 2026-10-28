@@ -30,6 +30,12 @@ services:
       redis: {condition: service_healthy}
     restart: "no"
 
+  config-check:   # its demo-account check must run after the fixture renamed the seeded accounts
+    environment:
+      TP_LOCAL_LOGIN: "1"
+    depends_on:
+      loadtest-seed: {condition: service_completed_successfully}
+
   api:
     environment:
       TP_LOCAL_LOGIN: "1"   # audited break-glass login, for the load generator only

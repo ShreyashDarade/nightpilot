@@ -10,10 +10,6 @@
     },
     "alerts_trend": [
       {
-        "t": "2026-10-27T17:00:00Z",
-        "value": 1.0
-      },
-      {
         "t": "2026-10-27T18:00:00Z",
         "value": 3.0
       },
@@ -108,9 +104,13 @@
       {
         "t": "2026-10-28T17:00:00Z",
         "value": 0.0
+      },
+      {
+        "t": "2026-10-28T18:00:00Z",
+        "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.0058205,
+    "mean_time_to_triage_s": 0.01171675,
     "investigations_running": 0,
     "investigations_completed_24h": 4,
     "pending_approvals": 1,
@@ -162,7 +162,7 @@
           "reason": "provider_deterministic"
         }
       },
-      "p95_latency_ms": 8,
+      "p95_latency_ms": 9,
       "spend_24h_usd": 0.0,
       "unmetered_calls_24h": 0
     },
@@ -180,10 +180,6 @@
         "count": 3
       },
       {
-        "technique": "T1204.002",
-        "count": 2
-      },
-      {
         "technique": "T1041",
         "count": 2
       },
@@ -198,11 +194,15 @@
       {
         "technique": "T1548.003",
         "count": 2
+      },
+      {
+        "technique": "T1098",
+        "count": 2
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M61QGE9W8NJSZEVQP03A55CY",
+    "request_id": "req_01M61V3H5AKG89NAMYFZWE1JE7",
     "next_cursor": null
   }
 }

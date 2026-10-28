@@ -87,9 +87,29 @@ class MembershipRow(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     role: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="active", server_default="active")  # per tenant: an admin of one tenant never disables a shared user elsewhere
+    scim_external_id: Mapped[str | None] = mapped_column(String(300), nullable=True)  # the IdP's externalId for this user in THIS tenant
 
 
 # ------------------------------------------------------------------ tenant owned
+
+
+class ScimTokenRow(Base):
+    """A SCIM bearer token for one tenant. Only the SHA-256 of the secret is stored; the full token (``scim_<id>.<secret>``) is shown once.
+    Tenant scoped (RLS): the token id in the bearer string tells the API which tenant to open before the secret is checked."""
+
+    __tablename__ = "scim_tokens"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    name: Mapped[str] = mapped_column(String(100), default="")
+    token_hash: Mapped[str] = mapped_column(String(64))
+    last4: Mapped[str] = mapped_column(String(8))
+    default_role: Mapped[str] = mapped_column(String(32), default="analyst_l1")  # role of a SCIM-created user that arrives without a group/role
+    allow_admin: Mapped[bool] = mapped_column(Boolean, default=False)  # may this token grant the admin role? (off unless the admin opts in)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class ConnectorRow(Base):
@@ -742,7 +762,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow,
     )
 ]
 

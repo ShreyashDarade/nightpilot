@@ -31,10 +31,12 @@ export function useSession(): Session {
 
   const logout = useCallback(() => {
     // Revoke the server session (and refresh cookie) first, then clear local state either way.
-    void logoutSession().finally(() => {
+    // An OIDC session also ends at the IdP (RP-initiated logout), which then returns to the login page.
+    void logoutSession().then((endSessionUrl) => {
       auth.clear();
       qc.clear();
-      void navigate({ to: '/login' });
+      if (endSessionUrl) window.location.assign(endSessionUrl);
+      else void navigate({ to: '/login' });
     });
   }, [qc, navigate]);
 

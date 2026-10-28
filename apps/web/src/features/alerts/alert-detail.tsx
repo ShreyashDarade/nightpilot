@@ -482,7 +482,7 @@ export function AlertDetailPage() {
           </>
         }
       />
-      <section aria-label="Alert summary" className="glass mb-4 grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+      <dl aria-label="Alert summary" className="glass mb-4 grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
         <Stat label="Priority">
           <SeverityBadge priority={a.priority} />
         </Stat>
@@ -522,7 +522,7 @@ export function AlertDetailPage() {
         <Stat label="Fingerprint">
           <span className="font-mono text-xs text-subtle">{a.fingerprint}</span>
         </Stat>
-      </section>
+      </dl>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-4">

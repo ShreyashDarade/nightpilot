@@ -1,0 +1,72 @@
+{{- $fn := include "tp.fullname" . -}}
+# SNI allowlist gateway (image built from deploy/docker/Dockerfile.egress): TLS passthrough to the supported model
+# providers only; it never decrypts, and an unlisted SNI name gets no upstream.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-egress
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: egress-gateway
+spec:
+  replicas: {{ .Values.egressGateway.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "egress-gateway") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "egress-gateway") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.egress) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: TP_EGRESS_RESOLVER, value: {{ .Values.egressGateway.resolver | quote }}}
+            - {name: TP_EGRESS_HOSTS, value: {{ .Values.egressGateway.extraHosts | quote }}}
+            - {name: TP_EGRESS_MOONSHOT_CN, value: {{ ternary "1" "0" .Values.egressGateway.moonshotCn | quote }}}
+          ports:
+            - {name: tls, containerPort: 443}
+            - {name: deny, containerPort: 8080}
+          readinessProbe:
+            tcpSocket: {port: tls}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.egressGateway.resources | nindent 12 }}
+          securityContext:
+            # the nginx master starts as root only to drop to the nginx worker user; every other capability is dropped
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: cache, mountPath: /var/cache/nginx}
+            - {name: run, mountPath: /run}
+      volumes:
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 8Mi}
+        - name: cache
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: run
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-egress
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  clusterIP: {{ .Values.egressGateway.clusterIP }}
+  selector:
+    {{- include "tp.selector" (dict "root" . "component" "egress-gateway") | nindent 4 }}
+  ports:
+    - {name: tls, port: 443, targetPort: tls}
+    - {name: deny, port: 8080, targetPort: deny}

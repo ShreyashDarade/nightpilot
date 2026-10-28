@@ -138,7 +138,7 @@ def policy_v1_2() -> ScorePolicy:
     )
 
 
-# risk-policy-1.3 (PROPOSED, not the default): calibrated on the DEV split of the expanded-v2 set only; evaluated once on the held-out test split.
+# risk-policy-1.3 (the DEFAULT since 2026-10-28, adopted by the supervisor; 1.0-1.2 stay frozen and retrievable): calibrated on the DEV split of the expanded-v2 set only; evaluated once on the held-out test split.
 # See evals/reports/calibration_expanded-v2.json for the sweep, the selection rule and before/after with confidence intervals.
 #   * thresholds: High 70 -> 57.5. Chosen by the rule "maximise the High class F1 on dev, ties to the higher threshold".
 #     Analyst-High single-stage alerts cluster at 53-69 under 1.2, so most were Medium (High recall 0.49 on the whole set).
@@ -161,7 +161,7 @@ def policy_v1_3() -> ScorePolicy:
 
 
 def default_policy() -> ScorePolicy:
-    return policy_v1_2()
+    return policy_v1_3()
 
 
 POLICIES: dict[str, ScorePolicy] = {

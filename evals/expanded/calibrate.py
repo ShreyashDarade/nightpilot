@@ -21,7 +21,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tp_risk_engine import DEFAULT_POLICY, POLICY_V1_3_VERSION, get_policy
+from tp_risk_engine import POLICY_V1_2_VERSION, POLICY_V1_3_VERSION, get_policy
 from triagepilot_schemas import Priority
 
 from evals.answers import load_answers
@@ -62,9 +62,9 @@ def quick_rows(answers: dict[str, Any], policy: Any) -> list[dict[str, Any]]:
 
 
 def _threshold_policy(thr: float) -> Any:
-    th = dict(DEFAULT_POLICY.thresholds)
+    th = dict(get_policy(POLICY_V1_2_VERSION).thresholds)
     th[Priority.HIGH] = float(thr)
-    return DEFAULT_POLICY.model_copy(update={"thresholds": th, "version": f"sweep-high-{thr}"})
+    return get_policy(POLICY_V1_2_VERSION).model_copy(update={"thresholds": th, "version": f"sweep-high-{thr}"})
 
 
 def _f1(p: float | None, r: float | None) -> float:
@@ -97,7 +97,7 @@ def calibrate() -> dict[str, Any]:
     sweep, chosen = select_threshold(ans)
 
     # ---- step 4: evaluate once on the held-out split, before (1.2) and after (1.3)
-    before_p, after_p = DEFAULT_POLICY, get_policy(POLICY_V1_3_VERSION)
+    before_p, after_p = get_policy(POLICY_V1_2_VERSION), get_policy(POLICY_V1_3_VERSION)  # 1.2 is the frozen baseline; 1.3 is the default since 2026-10-28
     reports = {}
     for name, pol in (("before", before_p), ("after", after_p)):
         rows = E.grade(E.work(score_policy=pol), ans)

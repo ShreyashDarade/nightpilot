@@ -13,7 +13,6 @@ import type { ReportsSearch } from '@/features/reports/reports-page';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
 import { LoginPage } from '@/features/login/login-page';
-import { OidcCallbackPage } from '@/features/login/oidc-callback';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { phase15Routes } from '@/features/agentic/routes';
 import { EmptyState } from '@/components/ui/feedback';
@@ -46,7 +45,7 @@ const loginRoute = createRoute({
 });
 
 // OIDC redirect target: public, exchanges ?code&state for a session.
-const oidcCallbackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/callback', component: OidcCallbackPage });
+const oidcCallbackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/callback', component: lazyRouteComponent(() => import('@/features/login/oidc-callback'), 'OidcCallbackPage') });
 // The mock identity provider page only exists in mock builds.
 const MockIdpPage = lazyRouteComponent(() => import('@/features/login/mock-idp'), 'MockIdpPage');
 const mockIdpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mock-idp/authorize', component: MockIdpPage });

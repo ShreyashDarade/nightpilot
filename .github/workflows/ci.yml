@@ -40,3 +40,35 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --passWithNoTests
       - run: npm run build
+
+  ai-gates:
+    name: AI evaluation gates (expanded set, red team, Sigma, model cards)
+    runs-on: ubuntu-latest
+    # deterministic provider only: the opt-in live smoke test (real provider keys) never runs in CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --frozen
+      - name: Lint the AI plane
+        run: uv run ruff check services evals tests/ai
+      - name: Evaluation artifacts match their definitions
+        run: |
+          uv run python -m evals.expanded.build --check
+          uv run python -m evals.expanded.calibrate --check
+          uv run python -m evals.model_cards --check
+      - name: AI tests
+        run: uv run pytest tests/ai -q
+      - name: Strict eval gate (no network)
+        run: uv run python -m evals.runner --strict --out evals/reports/ci_report.json
+      - name: Red-team gate
+        run: uv run python -m evals.redteam.run --strict --out evals/reports/ci_redteam.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-reports
+          path: |
+            evals/reports/ci_report.json
+            evals/reports/ci_redteam.json
+            evals/reports/calibration_expanded-v2.json

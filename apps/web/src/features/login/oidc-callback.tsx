@@ -31,7 +31,7 @@ export function OidcCallbackPage() {
       try {
         if (idpError) throw new Error(`The identity provider returned an error: ${q.get('error_description') ?? idpError}`);
         if (!code || !pending) throw new Error('This sign-in link is invalid or expired. Start again from the login page.');
-        const body = { code, code_verifier: pending.verifier, redirect_uri: pending.redirectUri };
+        const body = { code, code_verifier: pending.verifier, redirect_uri: pending.redirectUri, ...(pending.nonce ? { nonce: pending.nonce } : {}) };
         if (pending.mode === 'reauth') {
           // Hand the single-use code back to the window that asked; it exchanges it for the reauth token.
           setMsg('Confirming your identity…');

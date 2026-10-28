@@ -24,6 +24,9 @@ scrape_configs:
         port: 8000
         refresh_interval: 15s
     fallback_scrape_protocol: PrometheusText0.0.4
+    authorization:   # TP_METRICS_TOKEN (Docker secret); the edge also refuses /metrics
+      type: Bearer
+      credentials_file: /run/secrets/metrics_token
 
   # the investigation worker is NOT scraped: Prometheus must never join the worker's internal network
 

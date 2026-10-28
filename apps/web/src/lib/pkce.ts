@@ -28,16 +28,18 @@ export interface AuthorizeParams {
   authorizationEndpoint: string;
   clientId: string;
   redirectUri: string;
-  scopes: string[] | string;
+  scopes: string[] | string | null | undefined;
   state: string;
   challenge: string;
+  /** binds the ID token to this request (sent back on the callback) */
+  nonce?: string;
   /** reauth: force a fresh login at the IdP and a new auth_time */
   reauth?: boolean;
 }
 
 export function buildAuthorizeUrl(p: AuthorizeParams): string {
   const u = new URL(p.authorizationEndpoint);
-  const scope = Array.isArray(p.scopes) ? p.scopes.join(' ') : p.scopes;
+  const scope = (Array.isArray(p.scopes) ? p.scopes.join(' ') : p.scopes ?? '').trim();
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('client_id', p.clientId);
   u.searchParams.set('redirect_uri', p.redirectUri);
@@ -45,6 +47,7 @@ export function buildAuthorizeUrl(p: AuthorizeParams): string {
   u.searchParams.set('state', p.state);
   u.searchParams.set('code_challenge', p.challenge);
   u.searchParams.set('code_challenge_method', 'S256');
+  if (p.nonce) u.searchParams.set('nonce', p.nonce);
   if (p.reauth) {
     u.searchParams.set('prompt', 'login');
     u.searchParams.set('max_age', '0');
@@ -56,6 +59,7 @@ export type PendingMode = 'login' | 'reauth';
 export interface PendingLogin {
   state: string;
   verifier: string;
+  nonce?: string;
   redirectUri: string;
   returnTo: string;
   mode: PendingMode;

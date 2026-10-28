@@ -30,8 +30,11 @@ def expand(access: Access, db: Session) -> dict[str, str]:
     return out
 
 
-def memberships_of(db: Session, user_id: str) -> dict[str, str]:
-    return {m.tenant_id: m.role for m in db.execute(select(MembershipRow).where(MembershipRow.user_id == user_id)).scalars()}
+def memberships_of(db: Session, user_id: str, *, active_only: bool = False) -> dict[str, str]:
+    stmt = select(MembershipRow).where(MembershipRow.user_id == user_id)
+    if active_only:
+        stmt = stmt.where(MembershipRow.status == "active")
+    return {m.tenant_id: m.role for m in db.execute(stmt).scalars()}
 
 
 def provision_oidc_user(db: Session, claims: dict[str, Any], access: Access, issuer: str, settings: Settings | None = None) -> UserRow:
@@ -80,7 +83,7 @@ def provision_oidc_user(db: Session, claims: dict[str, Any], access: Access, iss
             db.delete(db.execute(select(MembershipRow).where(MembershipRow.user_id == user.id, MembershipRow.tenant_id == tid)).scalar_one())
         if tenants and user.default_tenant_id not in tenants:  # no tenants left = memberships cleared: the caller denies (and old tokens die)
             user.default_tenant_id = sorted(tenants)[0]
-    elif not memberships_of(db, user.id):
+    elif not memberships_of(db, user.id, active_only=True):
         raise OidcError("no_memberships")
     user.last_login_at = now
     db.flush()

@@ -31,9 +31,18 @@ export function EmptyState({ icon: Icon = Info, title, children, action }: { ico
   );
 }
 
+/** 429 RATE_LIMITED: say when to retry (Retry-After seconds) instead of the raw message. */
+export const rateLimitMessage = (retryAfter?: number) => (retryAfter ? `Too many attempts, retry in ${retryAfter}s.` : 'Too many attempts, retry in a moment.');
+
 export function errorInfo(error: unknown): { title: string; message: string; code?: string; requestId?: string; forbidden: boolean } {
   if (error instanceof ApiError) {
     const forbidden = error.status === 403;
+    if (error.status === 429 || error.code === 'RATE_LIMITED') {
+      return { title: 'Too many attempts', message: rateLimitMessage(error.retryAfter), code: error.code, requestId: error.requestId, forbidden: false };
+    }
+    if (error.status === 413) {
+      return { title: 'Too large', message: 'That upload is larger than the server accepts. Split it or trim it and try again.', code: error.code, requestId: error.requestId, forbidden: false };
+    }
     return {
       title: forbidden ? 'Not permitted' : error.status === 404 ? 'Not found' : error.status === 0 ? 'Connection problem' : 'Something went wrong',
       message: error.message,

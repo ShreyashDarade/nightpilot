@@ -21,6 +21,7 @@ from .errors import install_error_handlers
 from .metrics import MetricsMiddleware
 from .routes import (
     actions,
+    admin_users,
     agentic,
     ai,
     alerts,
@@ -34,6 +35,7 @@ from .routes import (
     investigations,
     platform,
     reports,
+    scim,
 )
 from .security import BodyLimitMiddleware, SecurityHeadersMiddleware
 
@@ -118,8 +120,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users):
         app.include_router(module.router, prefix="/v1")
+    app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)
 
     @app.get("/metrics", include_in_schema=False)

@@ -30,6 +30,8 @@ export default defineConfig({
     fs: { allow: [__dirname, fixtures] },
     // Same-origin API for any dev port: run with VITE_API_URL= (empty) and requests to /v1 are proxied here,
     // so the backend's CORS allow-list (:5173) doesn't matter. Streams (SSE) pass through unbuffered.
+    // changeOrigin rewrites only Host; the browser's Origin header passes through untouched, which the API's CSRF
+    // check on cookie routes (/v1/auth/refresh, /logout) needs. A dev port other than :5173 must be in TP_CORS_ORIGINS.
     proxy: { '/v1': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000', changeOrigin: true } },
   },
   preview: { port: 5173, strictPort: true },

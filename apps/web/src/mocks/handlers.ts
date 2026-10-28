@@ -147,9 +147,10 @@ export function issueReauthToken(sub: string) {
   reauthTokens.set(token, { sub, exp });
   return { reauth_token: token, expires_at: new Date(exp).toISOString() };
 }
+const loginFailures = new Map<string, number[]>();
 /** Mock stand-in for the httpOnly refresh cookie (a real browser can't read it; the mock keeps it here). */
 export const REFRESH_KEY = 'tp_mock_refresh';
-export function setRefresh(c: { sub: string; tid: string; role: Role } | null) {
+export function setRefresh(c: { sub: string; tid: string; role: Role; oidc?: boolean } | null) {
   try {
     if (c) localStorage.setItem(REFRESH_KEY, JSON.stringify({ ...c, rot: fakeSha256(String(Math.random())).slice(0, 12) }));
     else localStorage.removeItem(REFRESH_KEY);
@@ -241,13 +242,26 @@ export const handlers = [
   http.post('*/v1/auth/login', async ({ request }) => {
     await delay(lat());
     const { email, password } = await body<{ email: string; password: string }>(request);
-    const u = USERS.find((x) => x.email === email?.trim().toLowerCase() && x.password === password);
-    if (!u) return fail('AUTHENTICATION_REQUIRED', 'Invalid email or password.', 401);
+    if (localStorage.getItem('tp_mock_local_login') === '0') return fail('LOCAL_LOGIN_DISABLED', 'Password login is disabled; sign in through your identity provider', 403);
+    // Like the API: repeated failures for one email are rate limited (429 + Retry-After).
+    const key = String(email ?? '').trim().toLowerCase();
+    const recent = (loginFailures.get(key) ?? []).filter((t) => Date.now() - t < 60_000);
+    if (recent.length >= 5) {
+      const retry = Math.max(1, Math.ceil((60_000 - (Date.now() - recent[0]!)) / 1000));
+      const r = fail('RATE_LIMITED', `Too many sign-in attempts; try again in ${retry} seconds`, 429);
+      r.headers.set('Retry-After', String(retry));
+      return r;
+    }
+    const u = USERS.find((x) => x.email === key && x.password === password);
+    if (!u) {
+      loginFailures.set(key, [...recent, Date.now()]);
+      return fail('AUTHENTICATION_REQUIRED', 'Invalid email or password.', 401);
+    }
+    loginFailures.delete(key);
     const tenants = u.tenant_ids.map((t) => TENANTS[t]!);
     const { password: _p, tenant_ids: _t, ...user } = u;
     void _p; void _t;
     audit(db(u.tenant_ids[0]!), u.tenant_ids[0]!, u.id, 'auth.login', `user:${u.id}`);
-    if (localStorage.getItem('tp_mock_local_login') === '0') return fail('PERMISSION_DENIED', 'Local password login is disabled for this deployment. Use single sign-on.', 403);
     setRefresh({ sub: u.id, tid: u.tenant_ids[0]!, role: u.role });
     return ok({ token: mintToken({ sub: u.id, tid: u.tenant_ids[0]!, role: u.role }), user, tenants });
   }),

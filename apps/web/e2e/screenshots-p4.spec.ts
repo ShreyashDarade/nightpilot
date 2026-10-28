@@ -31,7 +31,7 @@ test('phase 4 pages (dark)', async ({ page }) => {
   await page.goto('/login');
   await page.evaluate(() => localStorage.setItem('tp_theme', 'dark'));
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with SSO' })).toBeVisible();
   await page.waitForTimeout(600);
   await shot(page, '20-login-sso');
 

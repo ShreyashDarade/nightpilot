@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tp.fullname" . }}-config
+  labels: {{- include "tp.labels" . | nindent 4 }}
+data:
+  TP_ENV: prod
+  TP_PUBLIC_URL: {{ .Values.publicUrl | quote }}
+  TP_CORS_ORIGINS: {{ printf "[%q]" .Values.publicUrl | quote }}
+  TP_JWT_TTL_S: {{ .Values.config.jwtTtlSeconds | quote }}
+  TP_MAX_CONCURRENT_RUNS: {{ .Values.config.maxConcurrentRuns | quote }}
+  TP_WORKER_URL: {{ printf "http://%s-worker:9000" (include "tp.fullname" .) | quote }}
+  TP_BLOB_DIR: /app/data/blobs
+  TP_OIDC_ISSUER: {{ .Values.oidc.issuer | quote }}
+  TP_OIDC_CLIENT_ID: {{ .Values.oidc.clientId | quote }}
+  TP_OIDC_REDIRECT_URI: {{ printf "%s/auth/callback" .Values.publicUrl | quote }}
+  TP_OIDC_SCOPES: {{ .Values.oidc.scopes | quote }}
+  TP_OIDC_ROLE_MAP: {{ .Values.oidc.roleMap | quote }}
+  TP_LOCAL_LOGIN: {{ ternary "1" "0" .Values.localLogin | quote }}
+  TP_TRUSTED_PROXIES: {{ .Values.config.trustedProxies | quote }}
+  TP_OUTBOUND_ALLOW: {{ .Values.config.outboundAllow | quote }}
+  TP_OTEL_ENDPOINT: {{ .Values.config.otelEndpoint | quote }}
+  TP_SMTP_HOST: {{ .Values.config.smtp.host | quote }}
+  TP_SMTP_PORT: {{ .Values.config.smtp.port | quote }}
+  TP_SMTP_FROM: {{ .Values.config.smtp.from | quote }}
+  TP_SMTP_STARTTLS: {{ .Values.config.smtp.starttls | quote }}
+  TP_S3_ENDPOINT: {{ .Values.config.s3.endpoint | quote }}
+  TP_S3_REGION: {{ .Values.config.s3.region | quote }}
+  TP_S3_ACCESS_KEY: {{ .Values.config.s3.accessKey | quote }}
+  TP_S3_AUDIT_BUCKET: {{ .Values.config.s3.auditBucket | quote }}
+  TP_S3_EXPORT_BUCKET: {{ .Values.config.s3.exportBucket | quote }}
+  TP_ELASTIC_URL: {{ .Values.config.elasticUrl | quote }}
+  TP_WAZUH_API_URL: {{ .Values.config.wazuhApiUrl | quote }}
+  TP_KAFKA_BOOTSTRAP: {{ .Values.config.kafkaBootstrap | quote }}
+  PYTHONDONTWRITEBYTECODE: "1"
+  {{- range $k, $v := .Values.config.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tp.fullname" . }}-ops
+  labels: {{- include "tp.labels" . | nindent 4 }}
+data:
+  post_migrate.py: |
+{{ .Files.Get "files/post_migrate.py" | indent 4 }}

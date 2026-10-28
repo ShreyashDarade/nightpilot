@@ -1,0 +1,8 @@
+apiVersion: v2
+name: triagepilot
+description: TriagePilot AI SOC console - API, contained investigation worker, egress gateway, web console and migrations
+type: application
+version: 0.4.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.27.0-0"
+keywords: [soc, security, triage]

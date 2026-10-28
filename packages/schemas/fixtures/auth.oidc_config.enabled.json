@@ -10,7 +10,7 @@
     "end_session_endpoint": "https://idp.test/realms/soc/protocol/openid-connect/logout"
   },
   "meta": {
-    "request_id": "req_01M61QGHP05BWCTY2M3RPM9HMJ",
+    "request_id": "req_01M61V3P6S1Y7BG2NDYF4T2QQB",
     "next_cursor": null
   }
 }

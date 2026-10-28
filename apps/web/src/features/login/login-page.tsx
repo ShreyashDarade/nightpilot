@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ApiError } from '@/api/client';
 import { login } from '@/api/hooks';
 import { useOidcConfig } from '@/api/hooks-p4';
 import { Button } from '@/components/ui/button';
@@ -55,7 +56,9 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null);
   const oidc = useOidcConfig();
   const cfg = oidc.data;
-  const localLogin = cfg ? cfg.local_login_enabled : !IS_PROD;
+  // The API refusing a password login (403 LOCAL_LOGIN_DISABLED) also hides the form.
+  const [localRefused, setLocalRefused] = useState(false);
+  const localLogin = !localRefused && (cfg ? cfg.local_login_enabled : !IS_PROD);
   // Demo users are never offered in a production build, or when the API disables local login.
   const showDemo = !IS_PROD && localLogin;
   const returnTo = new URLSearchParams(window.location.search).get('return_to') ?? '/';
@@ -80,6 +83,10 @@ export function LoginPage() {
       auth.setToken(r.token);
       await navigate({ to: homeFor(r.user.role, returnTo) });
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'LOCAL_LOGIN_DISABLED') {
+        setLocalRefused(true);
+        setPassword('');
+      }
       setError(err);
     } finally {
       setBusy(false);
@@ -107,7 +114,7 @@ export function LoginPage() {
         {cfg?.enabled && (
           <div className="mb-5">
             <Button variant="primary" size="lg" className="w-full" onClick={() => void sso()}>
-              <KeyRound className="h-4 w-4" aria-hidden /> Continue with single sign-on
+              <KeyRound className="h-4 w-4" aria-hidden /> Sign in with SSO
             </Button>
             <p className="mt-1.5 text-center text-[11px] text-subtle">Your organisation’s identity provider, with PKCE. No password is entered here.</p>
           </div>

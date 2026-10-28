@@ -1058,10 +1058,14 @@ export interface OidcConfig {
   enabled: boolean;
   issuer: string | null;
   client_id: string | null;
-  scopes: string[] | string;
+  /** space-separated (API) or a list */
+  scopes: string[] | string | null;
   redirect_uri: string | null;
   /** false in prod (unless break-glass): hide the password form and demo users */
   local_login_enabled: boolean;
+  /** from the IdP's discovery document, when the API could fetch it */
+  authorization_endpoint?: string | null;
+  end_session_endpoint?: string | null;
 }
 
 export type UserStatus = 'active' | 'disabled';

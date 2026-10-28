@@ -26,6 +26,7 @@ from .errors import ApiError
 # category -> scope -> (count, window_s). "ip" applies before authentication; "tenant"/"user" after.
 DEFAULTS: dict[str, dict[str, tuple[int, int]]] = {
     "auth": {"ip": (30, 60)},
+    "scim": {"ip": (600, 60)},  # an IdP syncing a large directory is chatty; bad tokens are still bounded per IP
     "ingest": {"ip": (600, 60), "tenant": (1200, 60)},
     "search": {"ip": (1200, 60), "tenant": (600, 60)},
     "export": {"ip": (60, 60), "tenant": (20, 60), "user": (10, 60)},

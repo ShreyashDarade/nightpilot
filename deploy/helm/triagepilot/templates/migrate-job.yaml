@@ -1,0 +1,52 @@
+{{- if .Values.migrations.enabled }}
+{{- $fn := include "tp.fullname" . -}}
+# Schema migrations as the OWNER role, before every install/upgrade; the API pods roll only after it succeeded.
+# Then the API's production-profile validation (check_config) runs with the API's exact configuration.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $fn }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
+          env:
+            - {name: TP_ENV, value: prod}
+            {{- include "tp.secretEnv" (dict "root" . "env" "TP_DB_OWNER_PASSWORD" "key" .Values.existingSecretKeys.ownerDbPassword) | nindent 12 }}
+            - name: TP_MIGRATION_DATABASE_URL
+              value: "postgresql://{{ .Values.postgres.ownerUser }}:$(TP_DB_OWNER_PASSWORD)@{{ .Values.postgres.host }}:{{ .Values.postgres.port }}/{{ .Values.postgres.database }}?sslmode={{ .Values.postgres.sslmode }}"
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: ops, mountPath: /opt/tp, readOnly: true}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+        - name: ops
+          configMap: {name: {{ $fn }}-ops}
+{{- end }}

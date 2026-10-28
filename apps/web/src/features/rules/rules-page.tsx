@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CheckCircle2, Download, FileCode2, FlaskConical, Rocket, ScrollText, Upload, Users2, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { ApiError } from '@/api/client';
 import { exportRule, useRule, useRuleMutations, useRules } from '@/api/hooks-p4';
 import type { DetectionRule, RuleStatus } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -32,7 +33,7 @@ export const TechniqueChips = ({ ids }: { ids: string[] }) => (
 
 function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (r: DetectionRule) => void }) {
   const m = useRuleMutations();
-  const { fromError } = useToast();
+  const { toast, fromError } = useToast();
   const intent = useIntentKey();
   const [yaml, setYaml] = useState('');
   async function save() {
@@ -42,7 +43,8 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       onImported(r);
       onClose();
     } catch (e) {
-      fromError(e, 'Import rejected');
+      if (e instanceof ApiError && e.status === 413) toast({ tone: 'error', title: 'Import rejected', description: 'This YAML is larger than the server accepts. Import one rule per file.', requestId: e.requestId });
+      else fromError(e, 'Import rejected');
     }
   }
   return (

@@ -109,7 +109,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
             .join(TenantRow, TenantRow.id == MembershipRow.tenant_id)
             .where(MembershipRow.user_id == claims.sub, MembershipRow.tenant_id == claims.tid)
         ).first()
-        if row is None or row.UserRow.status != "active" or row.TenantRow.status != "active":
+        if row is None or row.UserRow.status != "active" or row.TenantRow.status != "active" or row.MembershipRow.status != "active":
             db.rollback()
             raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token")
         if claims.sid:  # logout / admin revoke / refresh-reuse end a session immediately, not at token expiry

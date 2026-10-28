@@ -35,7 +35,15 @@ x-api-env: &api-env
   TP_REDIS_PASSWORD_FILE: /run/secrets/redis_password
   TP_JWT_SECRET_FILE: /run/secrets/jwt_secret
   TP_RUN_TOKEN_SECRET_FILE: /run/secrets/run_token_secret
+  # master key via the API's native file provider (first line current, further lines previous keys during a rotation:
+  # scripts/rotate_secrets_key.py); with-secrets.sh leaves this one path alone
+  TP_SECRETS_PROVIDER: file
   TP_SECRETS_KEY_FILE: /run/secrets/secrets_key
+  WITH_SECRETS_KEEP: TP_SECRETS_KEY_FILE
+  TP_METRICS_TOKEN_FILE: /run/secrets/metrics_token   # Prometheus scrapes /metrics with this bearer (internal network only)
+  TP_TRUSTED_PROXIES: ${TP_EDGE_SUBNET:-10.231.10.0/24}   # Caddy's network: X-Forwarded-For/-Proto believed only from it
+  # SSRF guard: private-range hosts outbound calls may reach (the local stand-ins + the IdP behind Caddy). Go-live: your hosts.
+  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,elasticsearch,redpanda,triagepilot.localhost}
   TP_WORKER_URL: http://investigation-worker:9000
   TP_BLOB_DIR: /app/data/blobs
   TP_MAX_CONCURRENT_RUNS: ${TP_MAX_CONCURRENT_RUNS:-8}
@@ -64,8 +72,8 @@ x-api-env: &api-env
   TP_ELASTIC_URL: ${TP_ELASTIC_URL:-http://elasticsearch:9200}
   TP_WAZUH_API_URL: ${TP_WAZUH_API_URL:-https://wazuh-manager:55000}
   # --- telemetry
-  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
-  OTEL_SERVICE_NAME: triagepilot-api
+  TP_OTEL_ENDPOINT: http://otel-collector:4318
+  TP_OTEL_SERVICE_NAME: triagepilot-api
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
   PYTHONDONTWRITEBYTECODE: "1"
 
@@ -78,6 +86,7 @@ secrets:
   jwt_secret: {file: ./secrets/jwt_secret}
   run_token_secret: {file: ./secrets/run_token_secret}
   secrets_key: {file: ./secrets/secrets_key}
+  metrics_token: {file: ./secrets/metrics_token}
   minio_root_password: {file: ./secrets/minio_root_password}
   minio_backup_secret_key: {file: ./secrets/minio_backup_secret_key}
   minio_app_secret_key: {file: ./secrets/minio_app_secret_key}
@@ -128,12 +137,12 @@ services:
       args:
         PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.14-slim-bookworm}
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
-    command: ["alembic", "upgrade", "head"]
+    command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
     environment:
       TP_ENV: prod
       TP_DB_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
     secrets: [postgres_owner_password]
-    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro"]
+    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro", "./bin/post_migrate.py:/opt/tp/post_migrate.py:ro"]
     read_only: true
     tmpfs: ["/tmp:size=16m"]
     security_opt: ["no-new-privileges:true"]
@@ -165,6 +174,24 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE]
     restart: "no"
 
+  config-check:  # one-shot: the API's production profile validation (scripts/check_config.py) with the API's exact env
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command: ["python", "/opt/tp/check_config.py", "--database"]
+    environment: *api-env
+    secrets: &api-secrets [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, metrics_token, keycloak_api_client_secret, minio_app_secret_key]
+    volumes:
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ../../scripts/check_config.py:/opt/tp/check_config.py:ro
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+
   api:
     <<: *hardening
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
@@ -181,7 +208,7 @@ services:
       - --no-server-header
       - --timeout-graceful-shutdown=25
     environment: *api-env
-    secrets: [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, keycloak_api_client_secret, minio_app_secret_key]
+    secrets: *api-secrets
     volumes:
       - apidata:/app/data
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
@@ -193,6 +220,7 @@ services:
       redis: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
       ca-bundle: {condition: service_completed_successfully}
+      config-check: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
       interval: 10s
@@ -319,6 +347,8 @@ services:
     tmpfs: ["/tmp:size=16m"]
     ports: ["127.0.0.1:${TP_MINIO_CONSOLE_PORT:-9002}:9001"]
     networks: [backend, ops]
+    depends_on:
+      volume-init: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://127.0.0.1:9000/minio/health/live"]
       interval: 10s
@@ -327,6 +357,17 @@ services:
     deploy:
       resources:
         limits: {cpus: "1.0", memory: 512M}
+
+  volume-init:  # one-shot: hands fresh named volumes to the non-root users of images that start as root by default
+    image: tp-prod-backup:${TP_IMAGE_TAG:-local}   # built by minio-setup/backup
+    user: "0:0"
+    command: ["/bin/sh", "-c", "chown 10005:10005 /v/minio && echo volumes ready"]
+    volumes: ["minio_data:/v/minio"]
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    restart: "no"
 
   minio-setup:
     image: tp-prod-backup:${TP_IMAGE_TAG:-local}
@@ -408,6 +449,7 @@ services:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./observability/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
+    secrets: [metrics_token]
     read_only: true
     ports: ["127.0.0.1:${TP_PROMETHEUS_PORT:-9095}:9090"]
     networks: [backend, ops]
@@ -442,14 +484,12 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_SECURITY_COOKIE_SECURE: "false"   # served on plain http on loopback only; put it behind TLS for remote access
       GF_SECURITY_DISABLE_GRAVATAR: "true"
-      GF_PATHS_DATA: /var/lib/grafana/data
-      GF_PATHS_PLUGINS: /var/lib/grafana/data/plugins
       GF_PATHS_LOGS: /tmp
     secrets: [grafana_admin_password]
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana/data
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
     read_only: true
     tmpfs: ["/tmp:size=32m"]
     ports: ["127.0.0.1:${TP_GRAFANA_PORT:-3300}:3000"]
@@ -617,7 +657,10 @@ services:
 
 networks:
   public: {}
-  edge: {internal: true}
+  edge:
+    internal: true
+    ipam:
+      config: [{subnet: "${TP_EDGE_SUBNET:-10.231.10.0/24}"}]
   backend: {internal: true}
   workers_internal: {internal: true}
   egress: {}

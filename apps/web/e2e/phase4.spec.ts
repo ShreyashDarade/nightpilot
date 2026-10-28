@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function login(page: Page, label: RegExp, home: string | RegExp = 'Overview') {
   await page.goto('/login');
   await page.getByRole('button', { name: label }).first().click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: home, exact: typeof home === 'string' })).toBeVisible({ timeout: 60_000 });
 }
 
@@ -12,9 +12,9 @@ async function login(page: Page, label: RegExp, home: string | RegExp = 'Overvie
 async function switchUser(page: Page, label: RegExp) {
   await page.getByRole('button', { name: /^Account menu for/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await page.getByRole('button', { name: label }).first().click();
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
@@ -26,7 +26,7 @@ async function nav(page: Page, name: string, heading: string) {
 test.describe('sign-in', () => {
   test('OIDC authorization code + PKCE through the mock IdP, then sign out revokes the session', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Continue with single sign-on' }).click();
+    await page.getByRole('button', { name: 'Sign in with SSO' }).click();
     await expect(page).toHaveURL(/\/mock-idp\/authorize\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
@@ -48,7 +48,7 @@ test.describe('sign-in', () => {
     await page.getByRole('button', { name: /^Account menu for/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await out;
-    await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in with SSO' })).toBeVisible();
   });
 
   test('a replayed callback (state already used) is refused', async ({ page }) => {
@@ -60,11 +60,23 @@ test.describe('sign-in', () => {
     await page.goto('/login');
     await page.evaluate(() => localStorage.setItem('tp_mock_local_login', '0'));
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Continue with single sign-on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in with SSO' })).toBeVisible();
     await expect(page.getByText('Local password sign-in is disabled for this deployment. Use single sign-on.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Platform admin/ })).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('tp_mock_local_login'));
+  });
+
+  test('429 RATE_LIMITED on sign-in says when to retry', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByRole('textbox', { name: 'Email' }).fill('l1@acme.test');
+    await page.getByRole('textbox', { name: 'Password' }).fill('wrong-password');
+    for (let i = 0; i < 5; i++) {
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByText('Invalid email or password.')).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByText(/Too many attempts, retry in \d+s\./)).toBeVisible();
   });
 
   test('an expired access token is refreshed once through the httpOnly cookie and the request retried', async ({ page }) => {

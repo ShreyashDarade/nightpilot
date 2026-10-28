@@ -58,13 +58,13 @@ function ReauthDialog({ open, reason, onDone }: { open: boolean; reason: string;
     if (!open || !sso) return;
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || (e.data as { type?: string })?.type !== 'tp-reauth') return;
-      const d = e.data as { code?: string; code_verifier?: string; redirect_uri?: string; error?: string };
+      const d = e.data as { code?: string; code_verifier?: string; redirect_uri?: string; nonce?: string; error?: string };
       if (!d.code || !d.code_verifier || !d.redirect_uri) {
         setBusy(false);
         setError(new Error(d.error ?? 'Single sign-on re-authentication failed.'));
         return;
       }
-      oidcReauth({ code: d.code, code_verifier: d.code_verifier, redirect_uri: d.redirect_uri })
+      oidcReauth({ code: d.code, code_verifier: d.code_verifier, redirect_uri: d.redirect_uri, ...(d.nonce ? { nonce: d.nonce } : {}) })
         .then((r) => {
           cached = { token: r.reauth_token, exp: +new Date(r.expires_at) };
           onDone(r.reauth_token);

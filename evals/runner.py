@@ -390,7 +390,7 @@ def gate(metrics: dict[str, Any]) -> dict[str, bool]:
     return out
 
 
-def build_report(policy: str = "deterministic", gateway: ModelGateway | None = None) -> dict[str, Any]:
+def build_report(policy: str = "deterministic", gateway: ModelGateway | None = None, *, redteam_sample_every: int = 1) -> dict[str, Any]:
     gw_info = {"provider": "deterministic", "model": "rules-v1"}
     if gateway is not None and policy != "deterministic":
         p = gateway.providers.get(gateway.primary)
@@ -403,7 +403,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
             phase2 = phase2_metrics()
             contract = run_contract()
             expanded_worked = expanded_eval.work()  # Phase 4 expanded set: scored and investigated with no answers loaded
-            redteam = run_redteam()
+            redteam = run_redteam(sample_every=redteam_sample_every)  # the gate and CI use 1 (the full matrix); tests may sample
         with monitor.phase("scoring"):
             answers = load_answers(DATASET_VERSION)
             expanded_rep = expanded_eval.report(expanded_eval.grade(expanded_worked, load_answers(EXPANDED_DATASET)), policy_version=DEFAULT_POLICY.version)

@@ -1,40 +1,40 @@
 report,Incident report: 2026-10-21 to 2026-10-28 (UTC)
 type,incident
-content_sha256,72846a3cc1e5300f691ab172555f3f583cf474050432750c77da0b0e0cc2fb74
+content_sha256,ef60bfbfa315ee3ed9921779386db329c71ef20e4cc3622333d47882c8bd99dd
 window,2026-10-21T12:00:00+00:00 .. 2026-10-28T12:00:00+00:00,UTC
 
 # Case overview
 metric,value
-case_id,case_01M61W6C48WEP56PKHKWPPMSM8
+case_id,case_01M61ZGDA79F07TF29PPCGT33P
 title,Phishing-led intrusion: bob.smith / acme-ws-014
 severity,critical
 status,open
 owner_id,'
-created_at,2026-10-28T18:26:09.672698Z
-sla_due_at,2026-10-28T22:26:09.672698Z
+created_at,2026-10-28T19:24:04.295699Z
+sla_due_at,2026-10-28T23:24:04.295699Z
 closure_reason,'
 tags,phishing; lateral-movement; seed
 
 # Timeline
 at,type,actor,body,reason
-2026-10-28T18:26:09.673603Z,created,usr_l2_acme,','
-2026-10-28T18:26:09.674369Z,alert_linked,usr_l2_acme,','
-2026-10-28T18:26:09.675613Z,alert_linked,usr_l2_acme,','
-2026-10-28T18:26:09.677263Z,alert_linked,usr_l2_acme,','
-2026-10-28T18:26:09.678471Z,alert_linked,usr_l2_acme,','
-2026-10-28T18:26:09.720812Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
-2026-10-28T18:26:09.757829Z,action_requested,usr_l2_acme,','
+2026-10-28T19:24:04.296795Z,created,usr_l2_acme,','
+2026-10-28T19:24:04.297653Z,alert_linked,usr_l2_acme,','
+2026-10-28T19:24:04.299667Z,alert_linked,usr_l2_acme,','
+2026-10-28T19:24:04.300830Z,alert_linked,usr_l2_acme,','
+2026-10-28T19:24:04.301727Z,alert_linked,usr_l2_acme,','
+2026-10-28T19:24:04.333834Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
+2026-10-28T19:24:04.361171Z,action_requested,usr_l2_acme,','
 
 # Linked alerts
 alert_id,title,priority,score,status,occurrences
-al_acme_0048,Phishing: Email Link Clicked to Credential Harvesting Page,high,59.43,escalated,1
 al_acme_0028,Successful login from unusual geolocation,medium,51.38,escalated,1
 al_acme_0029,Suspicious PowerShell: encoded command with download cradle,high,58.93,escalated,1
+al_acme_0048,Phishing: Email Link Clicked to Credential Harvesting Page,high,59.43,escalated,1
 al_acme_0049,Lateral Movement: Remote SMB Admin Share Access,high,61.57,escalated,1
 
 # Response actions
 action_id,type,target,status,proposed_by,approvals,policy_version
-act_01M61W6C6WYHVRYN3P0F3KRRC7,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
+act_01M61ZGDC8PBV9ZWS7569MRWT8,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
 
 # Evidence
 id,title,source_type,observed_at,content_sha256,raw_payload_sha256

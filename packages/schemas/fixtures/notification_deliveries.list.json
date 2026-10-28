@@ -1,0 +1,36 @@
+{
+  "data": [
+    {
+      "id": "ntf_01M61ZH0E5120NEKRJK5339JAG",
+      "channel_id": "chn_01M61ZH04V2A6VXX8M2W1VVB3R",
+      "kind": "webhook",
+      "event": "action.pending_approval",
+      "summary": "Action awaiting approval: block_ip on 198.51.100.200",
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 200,
+      "last_error_category": null,
+      "created_at": "2026-10-28T19:24:23.875268Z",
+      "delivered_at": "2026-10-28T19:24:23.896791Z"
+    },
+    {
+      "id": "ntf_01M61ZH096KWJB5TAWAKSF4ZZB",
+      "channel_id": "chn_01M61ZH04V2A6VXX8M2W1VVB3R",
+      "kind": "webhook",
+      "event": "test",
+      "summary": "Test notification from TriagePilot",
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 200,
+      "last_error_category": null,
+      "created_at": "2026-10-28T19:24:23.718038Z",
+      "delivered_at": "2026-10-28T19:24:23.718038Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61ZH0HMWHQXF4E68AYXGXTS",
+    "next_cursor": null
+  }
+}

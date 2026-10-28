@@ -44,6 +44,7 @@
       "investigations:feedback",
       "investigations:read",
       "investigations:start",
+      "notifications:read",
       "overview:read",
       "pages:ack",
       "report_schedules:manage",
@@ -53,7 +54,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61W6G2T402V72CWJ30PR6F5",
+    "request_id": "req_01M61ZGG3C7WP0BPCKP6Q0E499",
     "next_cursor": null
   }
 }

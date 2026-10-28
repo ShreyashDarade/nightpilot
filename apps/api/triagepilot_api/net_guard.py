@@ -168,3 +168,31 @@ def guarded_client(*, timeout: float = 10.0, settings: Settings | None = None, t
     """An httpx client that cannot be pointed at an internal address. Redirects are NOT followed (a 3xx is returned to the caller, which
     must re-check its Location with :func:`check_url` before using it)."""
     return httpx.Client(transport=GuardedTransport(transport, settings), timeout=timeout, follow_redirects=False, headers=headers)
+
+
+def check_host(host: str, port: int, *, plain: bool = False, settings: Settings | None = None) -> Target:
+    """The same policy for a raw TCP destination (SMTP, syslog, S3 endpoints that are not URLs). ``plain`` = no transport encryption: refused for public
+    hosts in prod (``tls_required``). Returns the validated address to connect to (callers pin it)."""
+    s = settings or get_settings()
+    try:
+        try:
+            literal = [str(ipaddress.ip_address(host))]
+        except ValueError:
+            literal = None
+        if not host or len(host) > 253:
+            raise OutboundBlocked("no_host")
+        addrs = literal or resolve(host, port)
+        if not addrs:
+            raise OutboundBlocked("unresolvable")
+        for a in addrs:
+            reason = classify(a, host, s)
+            if reason:
+                raise OutboundBlocked(reason)
+        if plain and s.env == "prod" and classify_public_only(addrs[0]):
+            raise OutboundBlocked("tls_required")
+        return Target("tcp", host, port, addrs[0])
+    except OutboundBlocked as e:
+        from . import metrics
+
+        metrics.OUTBOUND_BLOCKED.labels(e.reason).inc()
+        raise

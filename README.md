@@ -191,7 +191,9 @@ about 35-85 s (measured synthesis: 27 s `gpt-6-luna`, 30 s `gpt-6.1-sol`, 40 s `
 request path and the recommended per-purpose timeouts are 75 / 30 / 15 s (investigation / narration / ranking). The worker may only reach the selected provider's host:
 `api.anthropic.com`, `api.openai.com`, `api.mistral.ai`, `api.moonshot.ai` (Moonshot's China endpoint,
 `api.moonshot.cn`, is an explicit region option). The model list comes from the provider live with your key; the
-bundled catalog (`tp_model_gateway.registry`) carries recommended fast defaults and prices. Every price there comes
+bundled catalog (`tp_model_gateway.registry`) carries recommended defaults and prices; the recommended model for every purpose is the
+cheapest capable one per provider (Claude Haiku 5.5, `gpt-6-luna`, `ministral-8b-latest`, `kimi-k3.1-pro-highspeed`), and larger models are
+selectable but marked "higher cost". Every price there comes
 from the provider's official pricing page (retrieved 2026-10-28); where the page could not be confirmed (all of
 Moonshot's, and most Mistral aliases) the price is empty and cost shows as "unmetered" instead of a guess.
 `provider_catalog()` lists what could not be confirmed for each provider.
@@ -235,6 +237,15 @@ unpriced). Anthropic and Mistral have not been run live yet. Each provider has a
 latencies, what could not be confirmed, what data is sent after redaction, and the provider's public retention and training
 terms with their source URLs and retrieval date) in `evals/reports/model_card_<provider>.json`.
 
+**What leaves the deployment, and what the AI may decide.** Before any hosted call, host, user, IP, domain, URL, hash, process and
+resource values are replaced with typed tokens (`HOST_1`, `USER_3`, `IP_2`, ...); the mapping lives in memory for that one call and the
+tokens in the answer are swapped back before verification and storage (`AISettings.pseudonymize_entities`, default on; gate:
+`evals/pseudonymisation.py`, no raw value in any outbound body across all 163 scenarios, no result change). It is a data-minimisation
+measure, not an anonymisation guarantee: free text that names an entity in an unregistered spelling can still carry it. Separately,
+AI verdicts are advisory (`AISettings.ai_verdicts_advisory`, default on): priority comes from the deterministic score and its forced
+rules, a verdict or proposed action never closes, suppresses or de-escalates anything, and every verdict needs an analyst disposition
+(`tp_investigations.advisory_policy()`).
+
 **How the AI is evaluated (Phase 4).** `python -m evals.runner --strict` gates, on the deterministic path with no network:
 the 163-scenario `expanded-v2` set (Wazuh, Elastic, Kubernetes audit, cloud, proxy and identity, including benign look-alikes,
 multi-stage chains and noisy or partial data; every label has a rationale and a blind second-pass review, and metrics are
@@ -242,9 +253,12 @@ reported per source and per priority with 95% intervals on a held-out test split
 payload families, nine categories, placed in every normalized field the connectors produce, run against a model that obeys
 whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links.
 Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers
-are regression signals and evidence for a calibration proposal, not production accuracy. The held-out result and the
-proposed `risk-policy-1.3` calibration are in `evals/reports/calibration_expanded-v2.json`; the release-threshold status is
-`release_gate_4` in the eval report.
+are regression signals and evidence for a calibration proposal, not production accuracy. `risk-policy-1.3` (High from 57.5, DCSync forced
+Critical) is the default score policy; on the held-out split High recall is 0.78 and Critical recall 0.70, so release gate 4 is
+still not met (`calibration_expanded-v2.json`, `gate4_views.json`, `release_gate_4` in the eval report). `risk-policy-1.4` is a
+registered candidate (completeness guard, structured dampening, three forced rules), with its pre-registered procedure and an
+honest note of which of its rules were motivated by test misses, in `calibration_policy-1.4.json`. No human has reviewed the
+evaluation labels.
 
 ## Testing & evaluation
 

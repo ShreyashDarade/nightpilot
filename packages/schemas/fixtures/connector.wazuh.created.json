@@ -1,0 +1,28 @@
+{
+  "data": {
+    "id": "con_01M61ZGW7DD42CDKKB4RXVDYBE",
+    "tenant_id": "tnt_fixture_poll",
+    "type": "wazuh",
+    "name": "Wazuh (indexer)",
+    "secret_ref": "secret://tnt_fixture_poll/con_01M61ZGW7DD42CDKKB4RXVDYBE",
+    "config": {
+      "base_url": "https://10.20.30.40:9200",
+      "lookback_s": 2592000,
+      "page_size": 20
+    },
+    "config_version": 1,
+    "paused": false,
+    "health": {
+      "status": "healthy",
+      "last_success_at": null,
+      "last_error_category": null,
+      "lag_seconds": null,
+      "cursor_at": null,
+      "events_24h": 0
+    }
+  },
+  "meta": {
+    "request_id": "req_01M61ZGW7637QV8Z6CRPH0KV02",
+    "next_cursor": null
+  }
+}

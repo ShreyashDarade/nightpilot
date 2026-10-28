@@ -1,0 +1,13 @@
+{
+  "data": {
+    "ok": true,
+    "diagnostics": [
+      "Authenticated and read the alert index.",
+      "Sample query returned 1 usable document(s)."
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M61ZGW8QW8KGT903W7B3T538",
+    "next_cursor": null
+  }
+}

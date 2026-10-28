@@ -7,13 +7,14 @@
       "name": "Wazuh (acme)",
       "secret_ref": "secret://tnt_acme/wazuh",
       "config": {
-        "base_url": "https://wazuh.acme.test"
+        "base_url": "https://wazuh.acme.test",
+        "poll_enabled": false
       },
       "config_version": 1,
       "paused": false,
       "health": {
         "status": "healthy",
-        "last_success_at": "2026-10-28T18:26:01.995156Z",
+        "last_success_at": "2026-10-28T19:23:57.248573Z",
         "last_error_category": null,
         "lag_seconds": null,
         "cursor_at": null,
@@ -27,17 +28,18 @@
       "name": "Elastic Security (acme)",
       "secret_ref": "secret://tnt_acme/elastic",
       "config": {
-        "base_url": "https://elastic.acme.test"
+        "base_url": "https://elastic.acme.test",
+        "poll_enabled": false
       },
       "config_version": 1,
       "paused": false,
       "health": {
         "status": "healthy",
-        "last_success_at": "2026-10-28T18:26:03.684543Z",
+        "last_success_at": "2026-10-28T19:23:58.670830Z",
         "last_error_category": null,
         "lag_seconds": null,
         "cursor_at": null,
-        "events_24h": 27
+        "events_24h": 26
       }
     },
     {
@@ -78,7 +80,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61W6JMF05N02AKWQ7HCT2C4",
+    "request_id": "req_01M61ZGJ92JDT80E8KH1C48FFT",
     "next_cursor": null
   }
 }

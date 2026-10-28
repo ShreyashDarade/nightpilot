@@ -57,7 +57,8 @@
       "last_error_category": null,
       "unconfirmed": [
         "which API id each priced row belongs to (docs disagree on -latest alias targets): only mistral-medium-3-5 is priced, aliases are unmetered",
-        "which models support json_object / json_schema (the prompt must contain the word JSON: it is added if missing)",
+        "which models support json_object / json_schema (the prompt must contain the word JSON: it is added if missing). ministral-8b-latest is the recommended default because the official structured-output example uses it; that is evidence it supports structured output, not a per-model support list",
+        "ministral-8b-latest has no confirmed price (the pricing page does not map rows to ids), so its cost is unmetered; the 'cheapest' claim rests on the pricing page listing Ministral 3 8B at $0.15 in / $0.15 out",
         "rate-limit headers other than X-RateLimit-Remaining, retry-after, and example bodies for 401/429/5xx (both {error:{}} and {object:error} and 422 {detail:[]} shapes are handled)",
         "a workspace spend-cap 429 is indistinguishable from a rate limit, so it is retried at most twice",
         "the nested shape of thinking chunks when content is a chunk list (only type=text chunks are read)"
@@ -78,6 +79,7 @@
       "last_test_latency_ms": null,
       "last_error_category": null,
       "unconfirmed": [
+        "which Moonshot model is cheapest: no price could be read, so the recommended model is the smallest and fastest K3 variant (kimi-k3.1-pro-highspeed, about 2-3x the speed of the others per the docs), not a confirmed cheapest",
         "every price (the pricing tables did not render): cost is unmetered",
         "api.moonshot.cn: not in any fetched page (platform.moonshot.cn redirects to platform.kimi.com); kept as an explicit region option",
         "per-model json_object support and whether it combines with thinking",
@@ -119,7 +121,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61W6TM8MW46HCYS43JJPV8T",
+    "request_id": "req_01M61ZGSPNED00TKBZKGB72BZA",
     "next_cursor": null,
     "recommended": {
       "purposes": {
@@ -138,18 +140,18 @@
       },
       "models": {
         "anthropic": {
-          "investigation": "claude-sonnet-5-5",
-          "report_narration": "claude-sonnet-5-5",
+          "investigation": "claude-haiku-5-5",
+          "report_narration": "claude-haiku-5-5",
           "hunt_ranking": "claude-haiku-5-5"
         },
         "openai": {
-          "investigation": "gpt-6.1-sol",
-          "report_narration": "gpt-6.1-terra",
+          "investigation": "gpt-6-luna",
+          "report_narration": "gpt-6-luna",
           "hunt_ranking": "gpt-6-luna"
         },
         "mistral": {
-          "investigation": "mistral-medium-3-5",
-          "report_narration": "mistral-small-latest",
+          "investigation": "ministral-8b-latest",
+          "report_narration": "ministral-8b-latest",
           "hunt_ranking": "ministral-8b-latest"
         },
         "moonshot": {

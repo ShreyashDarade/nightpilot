@@ -2,48 +2,43 @@
   "data": [
     {
       "id": "gpt-6-astra",
-      "display_name": "GPT-6 Astra",
+      "display_name": "GPT-6 Astra (higher cost)",
       "context_window": 1050000,
       "input_usd_per_mtok": 10.0,
       "output_usd_per_mtok": 50.0,
       "supports_json": true,
-      "recommended_for": [
-        "investigation"
-      ],
+      "recommended_for": [],
       "source": "catalog"
     },
     {
       "id": "gpt-6.1-sol",
-      "display_name": "GPT-6.1 Sol",
+      "display_name": "GPT-6.1 Sol (higher cost)",
       "context_window": null,
       "input_usd_per_mtok": 2.0,
       "output_usd_per_mtok": 10.0,
       "supports_json": true,
-      "recommended_for": [
-        "investigation"
-      ],
+      "recommended_for": [],
       "source": "catalog"
     },
     {
       "id": "gpt-6.1-terra",
-      "display_name": "GPT-6.1 Terra",
+      "display_name": "GPT-6.1 Terra (higher cost)",
       "context_window": 1050000,
       "input_usd_per_mtok": 1.0,
       "output_usd_per_mtok": 5.0,
       "supports_json": true,
-      "recommended_for": [
-        "report_narration"
-      ],
+      "recommended_for": [],
       "source": "catalog"
     },
     {
       "id": "gpt-6-luna",
-      "display_name": "GPT-6 Luna",
+      "display_name": "GPT-6 Luna (recommended, lowest cost)",
       "context_window": 1050000,
       "input_usd_per_mtok": 0.1,
       "output_usd_per_mtok": 0.5,
       "supports_json": true,
       "recommended_for": [
+        "investigation",
         "report_narration",
         "hunt_ranking"
       ],
@@ -51,19 +46,17 @@
     },
     {
       "id": "gpt-5.4-mini",
-      "display_name": "GPT-5.4 mini",
+      "display_name": "GPT-5.4 mini (higher cost)",
       "context_window": 400000,
       "input_usd_per_mtok": 0.75,
       "output_usd_per_mtok": 4.5,
       "supports_json": true,
-      "recommended_for": [
-        "hunt_ranking"
-      ],
+      "recommended_for": [],
       "source": "catalog"
     }
   ],
   "meta": {
-    "request_id": "req_01M61W6TVSJTAMGX53CQP1VPDB",
+    "request_id": "req_01M61ZGSTN7W7J530AN4XAH6QJ",
     "next_cursor": null
   }
 }

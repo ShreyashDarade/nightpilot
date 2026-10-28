@@ -24,7 +24,7 @@ from tp_connectors import polling
 from tp_connectors.polling import Cursor, PollOutcome, SourceError
 from tp_telemetry import new_id, utcnow
 
-from . import audit, net_guard, secret_store
+from . import audit, net_guard, notifications, secret_store
 from .config import get_settings
 from .db.base import system_session, tenant_session
 from .db.models import ConnectorJobRow, ConnectorRow, ConnectorStateRow, DeadLetterRow, TenantRow
@@ -214,6 +214,11 @@ def _record(tenant_id: str, connector_id: str, version: int, outcome: PollOutcom
                 st.last_success_at = now
         _write_health(row, st, now, outcome.caught_up if err is None else None)
         new_status = _status(st)
+        if new_status == "failing" and prev_status != "failing":
+            notifications.emit(db, tenant_id, "connector.failing", {
+                "connector_id": connector_id, "type": row.type, "name": row.name[:120], "status": "failing", "last_error_category": st.last_error_category,
+                "consecutive_failures": st.consecutive_failures, "path": f"/v1/connectors/{connector_id}/health"},
+                dedup_key=f"connector.failing:{connector_id}:{now.isoformat()}")
         if st.last_error_category != prev_cat or new_status != prev_status:
             if err is not None:
                 audit.record(db, tenant_id=tenant_id, actor=f"connector:{connector_id}", action="connector.poll_failed", resource=f"connector:{connector_id}",

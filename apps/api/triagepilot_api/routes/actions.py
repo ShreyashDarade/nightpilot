@@ -22,7 +22,7 @@ from tp_connectors import ConnectorUnavailable, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
 
-from .. import action_bridge
+from .. import action_bridge, notifications
 from ..config import get_settings
 from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ActionRequestRow, CaseRow, ConnectorRow, EvidenceRow, InvestigationRunRow
@@ -117,6 +117,10 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
                                                             "target": row.target, "status": row.status})
     ctx.audit("action_request.create", f"action_request:{row.id}",
               {"action_type": row.action_type, "target": row.target, "case_id": case.id, "policy_version": row.policy_version})
+    notifications.emit(ctx.db, ctx.tenant_id, "action.pending_approval", {
+        "action_request_id": row.id, "case_id": case.id, "action_type": row.action_type, "target": row.target, "risk_level": row.risk_level,
+        "proposed_by": row.proposed_by, "expires_at": row.expires_at.isoformat().replace("+00:00", "Z"), "path": f"/v1/cases/{case.id}"},
+        dedup_key=f"action.pending_approval:{row.id}")
     out = action_out(row)
     idem_store(ctx, f"action.create:{case_id}", key, h, 201, out.model_dump(mode="json"))
     return ok(ctx, out)

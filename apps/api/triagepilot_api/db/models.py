@@ -164,6 +164,46 @@ class ConnectorJobRow(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
+class NotificationChannelRow(Base):
+    """Where alerts/pages/approvals are pushed: a signed webhook, an e-mail (SMTP) recipient list or a Slack-compatible incoming webhook."""
+
+    __tablename__ = "notification_channels"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    kind: Mapped[str] = mapped_column(String(16))  # webhook | email | slack
+    name: Mapped[str] = mapped_column(String(200))
+    config: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # non-secret settings only
+    secret_ref: Mapped[str | None] = mapped_column(String(300), nullable=True)  # webhook signing secret | slack webhook URL | SMTP password
+    events: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {at, status, http_status?, error_category?}
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class NotificationDeliveryRow(Base):
+    """One attempt series to one channel for one event (transactional outbox: written in the same transaction as the thing that happened)."""
+
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (UniqueConstraint("channel_id", "dedup_key"), Index("ix_notif_due", "status", "next_attempt_at"),
+                      Index("ix_notif_tenant_created", "tenant_id", "created_at"))
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    channel_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    event: Mapped[str] = mapped_column(String(32))
+    dedup_key: Mapped[str] = mapped_column(String(200))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType)  # what is sent: ids, titles, priorities; never raw evidence
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued | retrying | delivered | dead
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    delivered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class IdempotencyRow(Base):
     __tablename__ = "idempotency_keys"
     __table_args__ = (UniqueConstraint("tenant_id", "scope", "key"),)
@@ -801,7 +841,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow,
     )
 ]
 

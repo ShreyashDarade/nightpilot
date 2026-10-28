@@ -1,0 +1,24 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "unknown setting(s): typo",
+    "details": [
+      {
+        "allowed": [
+          "auth",
+          "base_url",
+          "index",
+          "lookback_s",
+          "max_pages",
+          "page_size",
+          "poll_enabled",
+          "poll_interval_s",
+          "verify_tls"
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M61ZGZKB5W1N2J9HC2RM3QVP"
+  }
+}

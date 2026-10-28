@@ -115,6 +115,8 @@ def _check_dest(ctx: RequestContext, kind: str, url: str) -> None:
     try:
         net_guard.check_url(url)
     except net_guard.OutboundBlocked as e:
+        if e.reason == "unresolvable":
+            return  # DNS may simply not be ready yet (or only resolve from inside the network): the test/poll reports it with a clear diagnostic
         ctx.deferred_audits.append(dict(action="security.outbound_blocked", resource=kind, result="denied",
                                         details={"reason": e.reason, "host": (urlparse(url).hostname or "")[:120]}))
         raise ApiError("VALIDATION_ERROR", f"the destination is not allowed ({e.reason}); ask an administrator to allow-list it (TP_OUTBOUND_ALLOW)") from None
@@ -122,7 +124,8 @@ def _check_dest(ctx: RequestContext, kind: str, url: str) -> None:
 
 def validate_config(ctx: RequestContext, ctype: str, config: dict[str, Any]) -> dict[str, Any]:
     """Field-by-field validation for the connectors that have a manifest-described config. Unknown keys are refused so a typo cannot silently
-    leave a setting at its default; the destination goes through the SSRF guard."""
+    leave a setting at its default; values that ARE given must be valid; destinations go through the SSRF guard. Required-but-missing settings
+    are not an error here: the connector can exist as a draft, and ``/test`` says exactly what is missing."""
     if ctype not in CONFIGURED_TYPES:
         return config
     fields = {f["name"]: f for f in CONNECTOR_MANIFESTS[ctype].config_fields}
@@ -130,9 +133,7 @@ def validate_config(ctx: RequestContext, ctype: str, config: dict[str, Any]) -> 
     if unknown:
         raise ApiError("VALIDATION_ERROR", f"unknown setting(s): {', '.join(unknown)}", [{"allowed": sorted(fields)}])
     for name, f in fields.items():
-        if f.get("required") and not config.get(name):
-            raise ApiError("VALIDATION_ERROR", f"'{name}' is required")
-        if name not in config:
+        if name not in config:  # missing required settings are reported by /test (a connector may be created as a draft)
             continue
         v = config[name]
         kind = f["type"]

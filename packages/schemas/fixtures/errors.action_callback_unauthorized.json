@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "invalid callback",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61ZH03AE7SEN9A6SX23T8V0"
+  }
+}

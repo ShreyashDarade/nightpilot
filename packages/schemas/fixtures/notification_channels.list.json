@@ -1,0 +1,67 @@
+{
+  "data": [
+    {
+      "id": "chn_01M61ZH04V2A6VXX8M2W1VVB3R",
+      "kind": "webhook",
+      "name": "SOC webhook",
+      "config": {
+        "url": "https://10.70.80.90/hooks/tp"
+      },
+      "enabled": true,
+      "events": [
+        "page.created",
+        "incident.critical",
+        "action.pending_approval"
+      ],
+      "has_secret": true,
+      "last_delivery": {
+        "at": "2026-10-28T19:24:23.896791Z",
+        "status": "delivered",
+        "http_status": 200
+      },
+      "created_at": "2026-10-28T19:24:23.581812Z",
+      "updated_at": "2026-10-28T19:24:23.581812Z"
+    },
+    {
+      "id": "chn_01M61ZH06GREZM8MHNTHJ3EFYE",
+      "kind": "slack",
+      "name": "#soc-alerts",
+      "config": {},
+      "enabled": true,
+      "events": [
+        "incident.critical"
+      ],
+      "has_secret": true,
+      "last_delivery": null,
+      "created_at": "2026-10-28T19:24:23.634706Z",
+      "updated_at": "2026-10-28T19:24:23.634706Z"
+    },
+    {
+      "id": "chn_01M61ZH07TEQ46Z9P3K1PC63H0",
+      "kind": "email",
+      "name": "SOC mailbox",
+      "config": {
+        "smtp_host": "10.70.80.92",
+        "smtp_port": 1025,
+        "tls": "none",
+        "from": "triagepilot@acme.test",
+        "to": [
+          "soc@acme.test"
+        ]
+      },
+      "enabled": true,
+      "events": [
+        "report.ready",
+        "connector.failing"
+      ],
+      "has_secret": false,
+      "last_delivery": null,
+      "created_at": "2026-10-28T19:24:23.675031Z",
+      "updated_at": "2026-10-28T19:24:23.675031Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61ZH0G2521EEBN8NF9YWDNR",
+    "next_cursor": null
+  }
+}

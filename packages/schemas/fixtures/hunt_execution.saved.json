@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "hex_01M61W6MFY0JRT07KRZJK8KWDK",
+    "id": "hex_01M61ZGKPDZ8K8EBZ5BWFGFHQ2",
     "tenant_id": "tnt_acme",
     "hunt_id": "hunt_acme_02",
     "hunt_version": 1,
@@ -15,17 +15,17 @@
         "entity": null
       },
       "text": null,
-      "window_from": "2026-10-21T18:26:18.234877Z",
-      "window_to": "2026-10-28T18:26:18.234877Z",
+      "window_from": "2026-10-21T19:24:10.827458Z",
+      "window_to": "2026-10-28T19:24:10.827458Z",
       "group_by": "event_type",
       "limit": 200
     },
-    "query_fingerprint": "4212cd74f36fc4c0c318e241491ede79fa7d231b0b846c02be036c091d2cd084",
+    "query_fingerprint": "601ac7b064b42ccab0e4e13a6a539c03ee6c840a31a31a51e6d520658de59e1b",
     "executed_by": "usr_l1_acme",
-    "executed_at": "2026-10-28T18:26:18.238404Z",
+    "executed_at": "2026-10-28T19:24:10.829925Z",
     "total": 7,
     "truncated": false,
-    "duration_ms": 3,
+    "duration_ms": 2,
     "rows_scanned": 7,
     "groups": [
       {
@@ -530,7 +530,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61W6MFDS0WR9E6R4P8H2ESC",
+    "request_id": "req_01M61ZGKP1EJAWAZ79HNVXCBQR",
     "next_cursor": null
   }
 }

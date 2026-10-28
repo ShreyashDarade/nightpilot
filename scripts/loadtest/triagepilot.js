@@ -67,8 +67,10 @@ const mixed = MODE === 'step' ? {} : {
   reports: { executor: 'constant-arrival-rate', exec: 'report', rate: REPORT_PER_MIN, timeUnit: '1m', duration: mixedDuration, preAllocatedVUs: 2, maxVUs: 20 },
 };
 
+// MODE=reads: hot reads only (READ_RPS for READS_S seconds), to separate read capacity from write contention
+const readsOnly = { reads: { executor: 'constant-arrival-rate', exec: 'reads', rate: READ_RPS, timeUnit: '1s', duration: `${Number(__ENV.READS_S || 120)}s`, preAllocatedVUs: 20, maxVUs: 200 } };
 export const options = {
-  scenarios: { ...ingestScenarios(), ...mixed },
+  scenarios: MODE === 'reads' ? readsOnly : { ...ingestScenarios(), ...mixed },
   discardResponseBodies: false,
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max', 'count'],
   // Thresholds are the SLOs (spec 14.1 / api.md Phase 3); analyze.py reports them per endpoint and per phase.

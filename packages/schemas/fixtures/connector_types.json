@@ -1,0 +1,428 @@
+{
+  "data": [
+    {
+      "type": "wazuh",
+      "version": "1.1",
+      "title": "Wazuh",
+      "category": "siem",
+      "description": "Reads alerts from the Wazuh indexer (OpenSearch). The Wazuh manager API does not serve alerts, so the connector queries the wazuh-alerts index.",
+      "capabilities": [
+        "poll",
+        "backfill",
+        "push"
+      ],
+      "required_scopes": [
+        "read on the wazuh-alerts-* index"
+      ],
+      "fields_collected": [
+        "rule id/level/description/groups/mitre",
+        "agent id/name/ip",
+        "data.* (source IPs, users, process, file)",
+        "full_log (clipped)",
+        "timestamps"
+      ],
+      "egress_destinations": [
+        "customer Wazuh indexer"
+      ],
+      "supported_versions": [
+        "Wazuh 4.3 - 4.14 (indexer / OpenSearch 2.x)"
+      ],
+      "supported_actions": [],
+      "rate_limit": "One query per page; at most page_size x max_pages documents per poll (defaults 200 x 10 per 60 s). 429 is honoured.",
+      "retry_policy": "Exponential backoff 30 s, 60 s, 120 s ... capped at 15 min; 429 honours Retry-After; a rejected credential stops polling until it is changed.",
+      "licensing_note": "Wazuh is GPLv2/Apache-2.0 open source; reading your own indexer needs no licence. No Wazuh code is redistributed.",
+      "data_classification": "internal",
+      "known_limitations": [
+        "Alerts are read-only; no response actions",
+        "Self-signed lab certificates need verify_tls=false (refused in prod)"
+      ],
+      "secret": {
+        "label": "Indexer credentials",
+        "format": "user:password (a read-only role on wazuh-alerts-*)"
+      },
+      "config_fields": [
+        {
+          "name": "base_url",
+          "label": "Wazuh indexer URL",
+          "type": "url",
+          "required": true,
+          "help": "e.g. https://wazuh-indexer.corp.internal:9200"
+        },
+        {
+          "name": "index",
+          "label": "Alert index pattern",
+          "type": "string",
+          "required": false,
+          "default": "wazuh-alerts-*"
+        },
+        {
+          "name": "auth",
+          "label": "Authentication",
+          "type": "enum",
+          "required": false,
+          "default": "basic",
+          "options": [
+            "basic",
+            "bearer",
+            "api_key"
+          ]
+        },
+        {
+          "name": "verify_tls",
+          "label": "Verify TLS certificate",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "poll_enabled",
+          "label": "Poll this source",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "help": "Turn off to keep the connector for pushed events only."
+        },
+        {
+          "name": "poll_interval_s",
+          "label": "Poll interval (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 60,
+          "min": 15,
+          "max": 3600
+        },
+        {
+          "name": "lookback_s",
+          "label": "First-run look-back (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 3600,
+          "min": 60,
+          "max": 2592000,
+          "help": "How far back the very first poll reads. Use backfill for older data."
+        },
+        {
+          "name": "page_size",
+          "label": "Page size",
+          "type": "integer",
+          "required": false,
+          "default": 200,
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "name": "max_pages",
+          "label": "Pages per poll",
+          "type": "integer",
+          "required": false,
+          "default": 10,
+          "min": 1,
+          "max": 200
+        }
+      ]
+    },
+    {
+      "type": "elastic",
+      "version": "1.1",
+      "title": "Elastic Security",
+      "category": "siem",
+      "description": "Polls Elastic Security detection alerts through Kibana's detection-engine search (or the alerts index directly).",
+      "capabilities": [
+        "poll",
+        "backfill",
+        "push"
+      ],
+      "required_scopes": [
+        "Kibana: Security > Read (detection alerts); or read + view_index_metadata on .alerts-security.alerts-*"
+      ],
+      "fields_collected": [
+        "kibana.alert.* (rule, severity, risk score, status, reason)",
+        "host.*, user.*, source.*, destination.*, process.*, file.*",
+        "event.*",
+        "timestamps"
+      ],
+      "egress_destinations": [
+        "customer Kibana / Elasticsearch"
+      ],
+      "supported_versions": [
+        "Elastic Stack 8.x (Kibana detection engine API, .alerts-security.alerts-*)"
+      ],
+      "supported_actions": [],
+      "rate_limit": "One query per page; at most page_size x max_pages documents per poll. 429 is honoured.",
+      "retry_policy": "Exponential backoff 30 s, 60 s, 120 s ... capped at 15 min; 429 honours Retry-After; a rejected credential stops polling until it is changed.",
+      "licensing_note": "Reading your own deployment's alerts needs no extra licence; detection alerts require an Elastic Security-capable licence on the customer's side.",
+      "data_classification": "internal",
+      "known_limitations": [
+        "Alerts are read-only; no response actions"
+      ],
+      "secret": {
+        "label": "API key (or user:password)",
+        "format": "the base64 'encoded' API key from Kibana (auth=api_key), or user:password (auth=basic)"
+      },
+      "config_fields": [
+        {
+          "name": "base_url",
+          "label": "Kibana (or Elasticsearch) URL",
+          "type": "url",
+          "required": true,
+          "help": "e.g. https://kibana.corp.internal:5601"
+        },
+        {
+          "name": "api",
+          "label": "Read through",
+          "type": "enum",
+          "required": false,
+          "default": "kibana",
+          "options": [
+            "kibana",
+            "elasticsearch"
+          ]
+        },
+        {
+          "name": "space",
+          "label": "Kibana space",
+          "type": "string",
+          "required": false,
+          "default": "default"
+        },
+        {
+          "name": "index",
+          "label": "Alerts index (elasticsearch mode)",
+          "type": "string",
+          "required": false,
+          "default": ".alerts-security.alerts-*"
+        },
+        {
+          "name": "auth",
+          "label": "Authentication",
+          "type": "enum",
+          "required": false,
+          "default": "api_key",
+          "options": [
+            "api_key",
+            "basic",
+            "bearer"
+          ]
+        },
+        {
+          "name": "verify_tls",
+          "label": "Verify TLS certificate",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "poll_enabled",
+          "label": "Poll this source",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "help": "Turn off to keep the connector for pushed events only."
+        },
+        {
+          "name": "poll_interval_s",
+          "label": "Poll interval (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 60,
+          "min": 15,
+          "max": 3600
+        },
+        {
+          "name": "lookback_s",
+          "label": "First-run look-back (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 3600,
+          "min": 60,
+          "max": 2592000,
+          "help": "How far back the very first poll reads. Use backfill for older data."
+        },
+        {
+          "name": "page_size",
+          "label": "Page size",
+          "type": "integer",
+          "required": false,
+          "default": 200,
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "name": "max_pages",
+          "label": "Pages per poll",
+          "type": "integer",
+          "required": false,
+          "default": 10,
+          "min": 1,
+          "max": 200
+        }
+      ]
+    },
+    {
+      "type": "webhook",
+      "version": "1.0",
+      "title": "Webhook (push)",
+      "category": "custom",
+      "description": "Your tools POST events to /v1/ingest/events with a token; nothing is polled.",
+      "capabilities": [
+        "push"
+      ],
+      "required_scopes": [],
+      "fields_collected": [
+        "whatever you send"
+      ],
+      "egress_destinations": [],
+      "supported_versions": [],
+      "supported_actions": [],
+      "rate_limit": "",
+      "retry_policy": "",
+      "licensing_note": "",
+      "data_classification": "internal",
+      "known_limitations": [
+        "signature validation deferred"
+      ],
+      "secret": null,
+      "config_fields": []
+    },
+    {
+      "type": "mock_edr",
+      "version": "1.0",
+      "title": "Simulated EDR",
+      "category": "response",
+      "description": "A simulated response connector for demos and tests; no real system is touched.",
+      "capabilities": [
+        "actions"
+      ],
+      "required_scopes": [
+        "response:execute"
+      ],
+      "fields_collected": [],
+      "egress_destinations": [],
+      "supported_versions": [],
+      "supported_actions": [
+        "isolate_host",
+        "disable_account",
+        "block_ip"
+      ],
+      "rate_limit": "",
+      "retry_policy": "",
+      "licensing_note": "",
+      "data_classification": "internal",
+      "known_limitations": [
+        "simulated: no real infrastructure is touched"
+      ],
+      "secret": null,
+      "config_fields": []
+    },
+    {
+      "type": "webhook_action",
+      "version": "1.0",
+      "title": "Response bridge (signed webhook)",
+      "category": "response",
+      "description": "Sends approved actions, signed, to your SOAR/EDR bridge and waits for the bridge's signed callback. An action is only ever reported as executed after that callback.",
+      "capabilities": [
+        "actions",
+        "callback"
+      ],
+      "required_scopes": [
+        "the bridge decides: scope it to the three actions it should accept"
+      ],
+      "fields_collected": [
+        "action type, target, case id, approval record, idempotency key (no evidence content)"
+      ],
+      "egress_destinations": [
+        "customer response bridge"
+      ],
+      "supported_versions": [
+        "TriagePilot bridge protocol v1 (docs/contracts/api.md)"
+      ],
+      "supported_actions": [
+        "isolate_host",
+        "disable_account",
+        "block_ip"
+      ],
+      "rate_limit": "One request per approved action; replays use the same idempotency key.",
+      "retry_policy": "Delivery is attempted once per execute call; a bridge that did not accept the request leaves the action approved so it can be retried. An accepted request that is never confirmed fails after callback_ttl_s.",
+      "licensing_note": "Your bridge, your licences.",
+      "data_classification": "internal",
+      "known_limitations": [
+        "The bridge must POST the signed callback; there is no polling fallback"
+      ],
+      "secret": {
+        "label": "Signing secret",
+        "format": "a long random string shared with the bridge (HMAC-SHA256)"
+      },
+      "config_fields": [
+        {
+          "name": "url",
+          "label": "Bridge URL",
+          "type": "url",
+          "required": true,
+          "help": "https endpoint that accepts the signed action request"
+        },
+        {
+          "name": "supported_actions",
+          "label": "Actions this bridge accepts",
+          "type": "multi",
+          "required": false,
+          "default": [
+            "isolate_host",
+            "disable_account",
+            "block_ip"
+          ],
+          "options": [
+            "isolate_host",
+            "disable_account",
+            "block_ip"
+          ]
+        },
+        {
+          "name": "callback_ttl_s",
+          "label": "Callback deadline (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 900,
+          "min": 30,
+          "max": 86400
+        },
+        {
+          "name": "timeout_s",
+          "label": "Request timeout (seconds)",
+          "type": "integer",
+          "required": false,
+          "default": 10,
+          "min": 1,
+          "max": 60
+        }
+      ]
+    },
+    {
+      "type": "threat_intel",
+      "version": "1.0",
+      "title": "Threat intelligence",
+      "category": "intel",
+      "description": "",
+      "capabilities": [],
+      "required_scopes": [],
+      "fields_collected": [],
+      "egress_destinations": [
+        "offline-bundle"
+      ],
+      "supported_versions": [],
+      "supported_actions": [],
+      "rate_limit": "",
+      "retry_policy": "",
+      "licensing_note": "",
+      "data_classification": "internal",
+      "known_limitations": [
+        "offline sample IOC bundle only in Phase 1"
+      ],
+      "secret": null,
+      "config_fields": []
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61ZGW4N993WCNAXQ57BBQ6R",
+    "next_cursor": null
+  }
+}

@@ -90,7 +90,7 @@ def table(rows, phase_label: str) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
-    ap.add_argument("--mode", choices=["steady", "step"], default="steady")
+    ap.add_argument("--mode", choices=["steady", "step", "reads"], default="steady")
     ap.add_argument("--steady", type=int, default=300)
     ap.add_argument("--burst", type=int, default=60)
     ap.add_argument("--recover", type=int, default=180)
@@ -105,6 +105,9 @@ def main() -> int:
     if not reqs:
         print("no http_req_duration samples")
         return 1
+    if a.mode == "reads":
+        print("\n".join(table([r for r in reqs if r[5] == "reads"], "hot reads only")))
+        return 0
     # k6 setup() requests come before the scenarios: anchor t0 at the first ingest request
     t0 = min(ts for ts, name, *_ in reqs if name == "POST /ingest/events") - 1
     lines: list[str] = []

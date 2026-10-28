@@ -120,15 +120,14 @@ def calibrate() -> dict[str, Any]:
         "rule_added": {"dcsync_domain_compromise": {"motivated_by": "dev scenario ch_lateral_dc", "exercised_by_test_split": False,
                                                        "note": "justified by security reasoning (DCSync = domain compromise); the test split has no DCSync scenario, so it is untested here"}},
         "not_fixed": {
-            "critical_recall": "Critical recall stays below the 0.90 target on the test split (webshell + C2, k8s-to-cloud and web-to-db chains). Rules for those "
-                               "would be fitted to single examples, so they are proposed for review rather than added: they need more labelled critical cases first.",
-            "partial_data_false_highs": "Alerts with one observed component (a lone severity or risk score and no entities) can score High/Critical because the score divides "
-                                        "by observed weight. A completeness guard (cap at Medium and route to review below ~0.35 completeness) needs a ScorePolicy field "
-                                        "(shared schema), so it is a proposal for the supervisor, not part of 1.3.",
-            "authorized_change_dampener": "Authorized, ticketed changes still score High on privilege and identity components (forced rules already exempt authorized_change). "
-                                          "A dampener also needs a ScorePolicy field.",
-            "signed_vendor_lsass": "T1003 forces High even for a signed endpoint-protection process reading LSASS (wz_lsass_defender). An allow-list of vendor process names is a "
-                                   "product decision; not added.",
+            "critical_recall": "Critical recall stays below the 0.90 target on the test split under 1.3 (webshell + C2, k8s-to-cloud and web-to-db chains). The risk-policy-1.4 CANDIDATE "
+                               "adds forced rules for these (one motivated by dev, two by the test misses themselves, so not held-out); see calibration_policy-1.4.json.",
+            "partial_data_false_highs": "Alerts with one observed component (a lone severity or risk score and no entities) can score High/Critical because the score divides by observed weight. "
+                                        "The 1.4 candidate adds the completeness guard (ScorePolicy.high_requires_completeness) with its value chosen on dev only.",
+            "authorized_change_dampener": "Authorized, ticketed changes still score High on privilege and identity components under 1.3. The 1.4 candidate adds a structured dampener "
+                                          "(ScorePolicy.dampening_rules): a cap at Medium with human review, on a well-formed ticket id on every event.",
+            "signed_vendor_lsass": "T1003 forces High even for a signed endpoint-protection process reading LSASS (wz_lsass_defender). The 1.4 candidate adds a dampener for a short, "
+                                   "explicit vendor process allow-list with binary_signed=true; the allow-list is a product decision and should be per-tenant in production.",
         },
         "limits": ("Labels are one analyst's judgement on fabricated data and were adjudicated against a model second pass, not human analysts. Scenarios and policy were "
                    "written by the same author. 60 test scenarios give wide intervals. Treat as evidence for a proposal, not production accuracy."),

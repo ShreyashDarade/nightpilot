@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "the destination is not allowed (metadata_address); ask an administrator to allow-list it (TP_OUTBOUND_ALLOW)",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61ZGZMMAZY8GAW5M5XGSA6Q"
+  }
+}

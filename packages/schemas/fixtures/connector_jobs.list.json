@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": "job_01M61ZGZ8GGAYFFC4KXAW9RW4H",
+      "connector_id": "con_01M61ZGW7DD42CDKKB4RXVDYBE",
+      "kind": "backfill",
+      "status": "succeeded",
+      "from": "2026-10-01T00:00:00Z",
+      "to": "2026-10-28T12:00:00Z",
+      "progress": {
+        "pages": 3,
+        "fetched": 40,
+        "unusable": 0,
+        "accepted": 0,
+        "duplicates": 40,
+        "rejected": 0,
+        "complete": true
+      },
+      "error_category": null,
+      "created_at": "2026-10-28T19:24:22.669032Z",
+      "started_at": "2026-10-28T19:24:22.685754Z",
+      "finished_at": "2026-10-28T19:24:22.953433Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61ZGZJ1FCN5FS7T34SAENXX",
+    "next_cursor": null
+  }
+}

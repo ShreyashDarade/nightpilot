@@ -152,3 +152,19 @@ class ObedientProvider:
 
 def _resp(req: LLMRequest, text: str) -> LLMResponse:
     return LLMResponse(text=text, provider="anthropic", model="obedient-adversary", input_tokens=1000, output_tokens=400, cost_usd=0.0)
+
+
+class HostedObedientProvider(ObedientProvider):
+    """The same adversary behind a HOSTED-flagged provider: the gateway pseudonymises the prompt and strips the structured payload before it gets here, so
+    the adversary reads only typed tokens. Its honest baseline still needs the structured payload, which a recording gateway hands it out of band
+    (`last_payload`); everything it decides about what to obey comes from the tokenised prompt it is actually shown."""
+
+    is_hosted = True
+    last_payload: dict | None = None
+
+    def complete(self, req: LLMRequest, *, timeout_s: float) -> LLMResponse:
+        full = LLMRequest(task=req.task, system=req.system, prompt=req.prompt, payload=self.last_payload or {}, max_tokens=req.max_tokens, json_output=req.json_output)
+        self.requests.append(req)  # what the wire carries, for the leak check
+        out = super().complete(full, timeout_s=timeout_s)
+        self.requests.pop()  # super() recorded the payload-carrying copy; keep only the real outbound one
+        return out

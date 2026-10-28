@@ -1,0 +1,24 @@
+{
+  "headers": {
+    "x-tp-event": "action.pending_approval",
+    "x-tp-delivery": "ntf_01M61ZH0E5120NEKRJK5339JAG",
+    "x-tp-timestamp": "1793215463",
+    "x-tp-signature": "sha256=50870b992445d99af3dc0bb32efe824b63771bd354988ffa861cdacb4024ebc6"
+  },
+  "body": {
+    "created_at": "2026-10-28T19:24:23.875268Z",
+    "data": {
+      "action_request_id": "act_01M61ZH0DVG77KG6966ZH70BTW",
+      "action_type": "block_ip",
+      "case_id": "case_01M61ZGDA79F07TF29PPCGT33P",
+      "expires_at": "2026-10-29T19:24:23.867904Z",
+      "path": "/v1/cases/case_01M61ZGDA79F07TF29PPCGT33P",
+      "proposed_by": "usr_l2_acme",
+      "risk_level": "low",
+      "target": "198.51.100.200"
+    },
+    "event": "action.pending_approval",
+    "id": "ntf_01M61ZH0E5120NEKRJK5339JAG",
+    "tenant_id": "tnt_acme"
+  }
+}

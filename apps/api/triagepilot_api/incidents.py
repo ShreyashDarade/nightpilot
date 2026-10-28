@@ -24,7 +24,7 @@ from triagepilot_schemas import (
     ScoreResult,
 )
 
-from . import audit
+from . import audit, notifications
 from .db.models import AlertLinkRow, AlertRow, IncidentRow, NormalizedEventRow, PageRow
 from .serializers import event_out
 
@@ -111,6 +111,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
                            kind="observed" if ln.provenance == "observed" else "inferred", reason="; ".join(ln.reasons)[:300])
                  for ln in links]
         inc = existing[0] if existing else None
+        was_critical = bool(inc and inc.priority == "critical")
         inc_id = inc.id if inc else new_id("inc")
         alert_inputs = []
         for a in alerts:
@@ -162,9 +163,17 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             for other in existing[1:]:  # components merged: older duplicates are folded into the first
                 other.status, other.merged_into = "merged", inc.id
         db.flush()
+        if inc.priority == "critical" and not was_critical:  # newly critical (created critical, or escalated to it)
+            notify_critical(db, tenant_id, inc)
         _maybe_page(db, inc, score, now, correlation_id)
         changed.append(inc.id)
     return changed
+
+
+def notify_critical(db: Session, tenant_id: str, inc: IncidentRow) -> int:
+    return notifications.emit(db, tenant_id, "incident.critical", {
+        "incident_id": inc.id, "title": inc.title[:300], "priority": inc.priority, "score": round(inc.score, 3), "stage_reached": inc.stage_reached,
+        "alert_count": len(inc.alert_ids), "path": f"/v1/incidents/{inc.id}"}, dedup_key=f"incident.critical:{inc.id}")
 
 
 def _maybe_page(db: Session, inc: IncidentRow, score: IncidentScore, now: datetime, correlation_id: str) -> None:
@@ -178,6 +187,7 @@ def _maybe_page(db: Session, inc: IncidentRow, score: IncidentScore, now: dateti
     )
     db.add(page)
     inc.paged = True  # set only now that a page record exists
+    notifications.emit(db, inc.tenant_id, "page.created", notifications.page_data(page), dedup_key=f"page.created:{page.id}")
     audit.record(db, tenant_id=inc.tenant_id, actor="system:paging", action="page.create", resource=f"page:{page.id}",
                  correlation_id=correlation_id, details={"incident_id": inc.id, "priority": prio, "reason": page.reason[:200]})
 

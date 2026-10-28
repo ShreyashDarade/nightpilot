@@ -27,12 +27,14 @@
     "monthly_budget_usd": null,
     "redact_before_hosted": true,
     "provider_regions": {},
+    "pseudonymize_entities": true,
+    "ai_verdicts_advisory": true,
     "version": 1,
     "updated_by": "system:seed",
-    "updated_at": "2026-10-28T18:25:02.076710Z"
+    "updated_at": "2026-10-28T19:23:00.623428Z"
   },
   "meta": {
-    "request_id": "req_01M61W6TS5A7ZZ7AK86RCE2ZJH",
+    "request_id": "req_01M61ZGSS0RC1BCZM11T2NF9TD",
     "next_cursor": null,
     "recommended": {
       "purposes": {
@@ -51,18 +53,18 @@
       },
       "models": {
         "anthropic": {
-          "investigation": "claude-sonnet-5-5",
-          "report_narration": "claude-sonnet-5-5",
+          "investigation": "claude-haiku-5-5",
+          "report_narration": "claude-haiku-5-5",
           "hunt_ranking": "claude-haiku-5-5"
         },
         "openai": {
-          "investigation": "gpt-6.1-sol",
-          "report_narration": "gpt-6.1-terra",
+          "investigation": "gpt-6-luna",
+          "report_narration": "gpt-6-luna",
           "hunt_ranking": "gpt-6-luna"
         },
         "mistral": {
-          "investigation": "mistral-medium-3-5",
-          "report_narration": "mistral-small-latest",
+          "investigation": "ministral-8b-latest",
+          "report_narration": "ministral-8b-latest",
           "hunt_ranking": "ministral-8b-latest"
         },
         "moonshot": {

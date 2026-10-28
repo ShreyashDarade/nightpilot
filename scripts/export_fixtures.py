@@ -328,6 +328,99 @@ def main() -> None:
         errs["409_approval_required"] = r.json()
         dump("errors.examples.json", errs)
 
+        # ---- Phase 4 item 6: connector catalogue, polling connectors (against an in-process fake source), backfill, signed-callback actions
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend"))
+        import hashlib as _hl
+        import hmac as _hm
+
+        import httpx as _httpx
+        from fake_search import FakeSearch, wazuh_docs
+        from sqlalchemy import select as _select
+        from triagepilot_api import action_bridge as _ab
+        from triagepilot_api import connector_runtime as _cr
+        from triagepilot_api.db.base import system_session as _sys
+        from triagepilot_api.db.models import MembershipRow as _M
+        from triagepilot_api.db.models import TenantRow as _T
+
+        dump("connector_types.json", get("/v1/connector-types", hm))
+        with _sys() as _db:
+            _db.add(_T(id="tnt_fixture_poll", name="Fixture Poll Co"))
+            _db.flush()
+            _db.add(_M(user_id=admin["user"]["id"], tenant_id="tnt_fixture_poll", role="admin"))
+        _pt = c.post("/v1/auth/switch-tenant", headers=ha, json={"tenant_id": "tnt_fixture_poll"}).json()["data"]["token"]
+        hp = {"Authorization": f"Bearer {_pt}"}
+        _fake = FakeSearch(wazuh_docs(40))
+        _cr.set_client_factory(lambda cfg: _fake.client())
+        _wc = c.post("/v1/connectors", headers=hp, json={"type": "wazuh", "name": "Wazuh (indexer)", "secret": "reader:s3cret",
+                                                         "config": {"base_url": "https://10.20.30.40:9200", "lookback_s": 2_592_000, "page_size": 20}})
+        dump("connector.wazuh.created.json", _wc.json())
+        _wid = _wc.json()["data"]["id"]
+        dump("connector.wazuh.test.ok.json", c.post(f"/v1/connectors/{_wid}/test", headers=hp).json())
+        _fake.script = [401]
+        dump("connector.wazuh.test.auth_failed.json", c.post(f"/v1/connectors/{_wid}/test", headers=hp).json())
+        _cr.poll_connector("tnt_fixture_poll", _wid, now=datetime(2026, 10, 28, 12, 0, tzinfo=UTC))
+        dump("connector.wazuh.health.polled.json", get(f"/v1/connectors/{_wid}/health", hp))
+        _bf = c.post(f"/v1/connectors/{_wid}/backfill", headers=hp, json={"from": "2026-10-01T00:00:00Z", "to": "2026-10-28T12:00:00Z"})
+        dump("connector_job.backfill.json", _bf.json())
+        dump("connector_jobs.list.json", get(f"/v1/connectors/{_wid}/jobs", hp))
+        dump("errors.connector_unknown_setting.json", c.post("/v1/connectors", headers=hp, json={"type": "wazuh", "name": "x", "config": {"base_url": "https://10.20.30.40:9200", "typo": 1}}).json())
+        dump("errors.connector_blocked_destination.json", c.post("/v1/connectors", headers=hp, json={"type": "wazuh", "name": "x", "config": {"base_url": "http://169.254.169.254/"}}).json())
+        _cr.set_client_factory(None)
+        # webhook_action: execute -> executing -> signed callback -> executed
+        _bridge: list = []
+        _SECRET = "fixture-bridge-signing-secret-not-real"
+        _ab.set_client_factory(lambda cfg: _httpx.Client(transport=_httpx.MockTransport(lambda r: (_bridge.append(r), _httpx.Response(202, json={"accepted": True}))[1])))
+        _bc = c.post("/v1/connectors", headers=ha, json={"type": "webhook_action", "name": "SOAR bridge", "secret": _SECRET, "config": {"url": "https://10.50.60.70/hooks/triagepilot"}})
+        dump("connector.webhook_action.created.json", _bc.json())
+        _case = get("/v1/cases", hm)["data"][0]
+        _prop = c.post(f"/v1/cases/{_case['id']}/action-requests", headers={**h2, "Idempotency-Key": "fx-wh-prop"}, json={
+            "action_type": "isolate_host", "target": "acme-ws-031", "rationale": "fixture", "evidence_ids": get(f"/v1/cases/{_case['id']}", hm)["data"]["evidence_ids"][:1],
+            "risk_level": "medium", "expected_effect": "isolated"}).json()["data"]
+        c.post(f"/v1/action-requests/{_prop['id']}/approvals", headers={**hm, "Idempotency-Key": "fx-wh-appr"}, json={"decision": "approve", "reason": "reviewed the evidence"})
+        _ex = c.post(f"/v1/action-requests/{_prop['id']}/execute", headers={**h2, "Idempotency-Key": "fx-wh-exec"})
+        dump("action_request.executing.json", _ex.json())
+        _body = json.loads(_bridge[-1].content)
+        dump("bridge.request.sample.json", {"headers": {"X-TP-Timestamp": "<unix seconds>", "X-TP-Signature": "sha256=HMAC_SHA256(secret, timestamp + '.' + body)",
+                                                       "X-TP-Idempotency-Key": _bridge[-1].headers["x-tp-idempotency-key"]}, "body": _body})
+        _raw = json.dumps({"status": "succeeded", "detail": "host isolated", "external_id": "edr-4711"}).encode()
+        _ts = str(int(time.time()))
+        _cb = c.post(_body["callback_url"].replace("http://testserver", ""), content=_raw,
+                     headers={"X-TP-Timestamp": _ts, "X-TP-Signature": "sha256=" + _hm.new(_SECRET.encode(), _ts.encode() + b"." + _raw, _hl.sha256).hexdigest()})
+        dump("action_callback.response.json", _cb.json())
+        dump("action_request.executed_by_callback.json", {"data": next(a for a in get("/v1/action-requests?limit=200", hm)["data"] if a["id"] == _prop["id"]), "meta": {}})
+        dump("errors.action_callback_unauthorized.json", c.post(_body["callback_url"].replace("http://testserver", ""), content=_raw, headers={"X-TP-Timestamp": _ts, "X-TP-Signature": "sha256=bad"}).json())
+        _ab.set_client_factory(None)
+
+        # ---- Phase 4 item 7: notification channels, deliveries, signed webhook payload
+        from triagepilot_api import notifications as _nt
+
+        _sink: list = []
+        _nt.set_client_factory(lambda: _httpx.Client(transport=_httpx.MockTransport(lambda r: (_sink.append(r), _httpx.Response(200, text="ok"))[1])))
+        _ch = c.post("/v1/notification-channels", headers=ai_h, json={"kind": "webhook", "name": "SOC webhook", "config": {"url": "https://10.70.80.90/hooks/tp"},
+                                                                       "events": ["page.created", "incident.critical", "action.pending_approval"]})
+        _chj = _ch.json()
+        _chj["data"]["signing_secret"] = "tpwh_FIXTURE-SIGNING-SECRET-SHOWN-ONCE-NOT-REAL"
+        dump("notification_channel.webhook.created.json", _chj)
+        _cid = _ch.json()["data"]["id"]
+        dump("notification_channel.slack.created.json", c.post("/v1/notification-channels", headers=ai_h, json={
+            "kind": "slack", "name": "#soc-alerts", "config": {}, "secret": "https://10.70.80.91/services/T000/B000/FIXTURE", "events": ["incident.critical"]}).json())
+        dump("notification_channel.email.created.json", c.post("/v1/notification-channels", headers=ai_h, json={
+            "kind": "email", "name": "SOC mailbox", "config": {"smtp_host": "10.70.80.92", "smtp_port": 1025, "tls": "none", "from": "triagepilot@acme.test", "to": ["soc@acme.test"]},
+            "events": ["report.ready", "connector.failing"]}).json())
+        dump("notification_channel.test.json", c.post(f"/v1/notification-channels/{_cid}/test", headers=ha).json())
+        _case0 = get("/v1/cases", hm)["data"][0]
+        c.post(f"/v1/cases/{_case0['id']}/action-requests", headers={**h2, "Idempotency-Key": "fx-notif-prop"}, json={
+            "action_type": "block_ip", "target": "198.51.100.200", "rationale": "fixture", "evidence_ids": get(f"/v1/cases/{_case0['id']}", hm)["data"]["evidence_ids"][:1],
+            "risk_level": "low", "expected_effect": "blocked"})
+        _nt.run_due(tenant_ids=["tnt_acme"])
+        dump("notification_channels.list.json", get("/v1/notification-channels", hm))
+        dump("notification_deliveries.list.json", get("/v1/notification-deliveries?limit=20", hm))
+        _evs = [r for r in _sink if r.headers.get("x-tp-event") == "action.pending_approval"]
+        dump("notification.webhook.request.sample.json", {"headers": {k: v for k, v in _evs[-1].headers.items() if k.startswith("x-tp-")}, "body": json.loads(_evs[-1].content)})
+        dump("errors.notification_reauth_required.json", c.post("/v1/notification-channels", headers=ha, json={"kind": "webhook", "name": "x", "config": {"url": "https://10.70.80.90/h"}}).json())
+        dump("errors.notification_blocked_destination.json", c.post("/v1/notification-channels", headers=ai_h, json={"kind": "webhook", "name": "x", "config": {"url": "http://169.254.169.254/"}}).json())
+        _nt.set_client_factory(None)
+
         dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
         # raw samples (first of each kind + chain + injection)
         ev = build_events(PROFILES["tnt_acme"], ANCHOR)
@@ -406,6 +499,14 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   `errors.admin_user_self_change.json` and `errors.admin_user_email_exists.json` (409 CONFLICT, `details[0].reason` = SELF_CHANGE | LAST_ADMIN |
   IDP_MANAGED | EMAIL_EXISTS), `admin_scim_token.created.json` (token is a sentinel: the real one is shown once), `admin_scim_tokens.list.json`,
   `scim.user.created.json`, `scim.users.list.json`, `scim.groups.list.json` (groups = roles), `scim.error.{unauthorized,mutability}.json`.
+* Phase 4 item 6 (connectors): `connector_types.json` (manifests + config_fields that drive the setup wizard), `connector.wazuh.created.json`,
+  `connector.wazuh.test.{ok,auth_failed}.json` (live test diagnostics), `connector.wazuh.health.polled.json` (cursor_at, lag_seconds), `connector_job.backfill.json`,
+  `connector_jobs.list.json`, `connector.webhook_action.created.json`, `action_request.executing.json` (status `executing`: NOT done until the callback),
+  `bridge.request.sample.json` (what the customer's bridge receives), `action_callback.response.json`, `action_request.executed_by_callback.json`,
+  `errors.action_callback_unauthorized.json`, `errors.connector_unknown_setting.json`, `errors.connector_blocked_destination.json`.
+* Phase 4 item 7 (notifications): `notification_channel.{webhook,slack,email}.created.json` (the webhook's `signing_secret` is shown once, a sentinel here; secrets are
+  never returned again, `has_secret` only), `notification_channel.test.json`, `notification_channels.list.json`, `notification_deliveries.list.json` (status
+  queued|retrying|delivered|dead), `notification.webhook.request.sample.json` (headers X-TP-Event/Delivery/Timestamp/Signature + body), `errors.notification_*`.
 * `errors.examples.json` - one example per error code family.
 """
 

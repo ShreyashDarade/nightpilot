@@ -1,0 +1,44 @@
+{
+  "data": {
+    "id": "act_01M61ZGZV520FGGFCDVGB4VJ1D",
+    "tenant_id": "tnt_acme",
+    "case_id": "case_01M61ZGDA79F07TF29PPCGT33P",
+    "action_type": "isolate_host",
+    "target": "acme-ws-031",
+    "rationale": "fixture",
+    "evidence_ids": [
+      "ev_acme_0069"
+    ],
+    "risk_level": "medium",
+    "expected_effect": "isolated",
+    "rollback": null,
+    "proposed_by": "usr_l2_acme",
+    "status": "executed",
+    "policy_version": "action-policy-1.0.0",
+    "required_approvals": 1,
+    "approvals": [
+      {
+        "approver": "usr_mgr_acme",
+        "approver_role": "soc_manager",
+        "decision": "approve",
+        "reason": "reviewed the evidence",
+        "at": "2026-10-28T19:24:23.315587Z"
+      }
+    ],
+    "expires_at": "2026-10-29T19:24:23.269517Z",
+    "executed_at": "2026-10-28T19:24:23.458957Z",
+    "result": {
+      "connector": "webhook_action",
+      "awaiting_callback": false,
+      "bridge_status": 202,
+      "simulated": false,
+      "callback": {
+        "status": "succeeded",
+        "detail": "host isolated",
+        "external_id": "edr-4711",
+        "received_at": "2026-10-28T19:24:23.458957Z"
+      }
+    }
+  },
+  "meta": {}
+}

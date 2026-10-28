@@ -24,7 +24,7 @@ from triagepilot_schemas import (
     VerifierReport,
 )
 
-from . import ai_plane, ai_service, audit, otel, reporting_calc
+from . import ai_plane, ai_service, audit, notifications, otel, reporting_calc
 from .db.base import system_session, tenant_session
 from .db.models import ReportRow, ReportScheduleRow, TenantRow
 from .serializers import evidence_out
@@ -178,6 +178,8 @@ def _generate_report(report_id: str, tenant_id: str) -> None:
                     data={"verified": bool(verifier and verifier.passed)}).model_dump(mode="json")]
             row.status = "ready"
             row.content_hash = content_hash(row)
+            notifications.emit(db, tenant_id, "report.ready", {"report_id": report_id, "type": rtype, "title": row.title[:300], "path": f"/v1/reports/{report_id}"},
+                               dedup_key=f"report.ready:{report_id}")
             if usage:
                 ai_service.record_usage(db, tenant_id, "report_narration", usage, ref=report_id, settings_version=sel.get("settings_version"))
             audit.record(db, tenant_id=tenant_id, actor="system:reports", action="report.generate", resource=f"report:{report_id}",

@@ -1,0 +1,12 @@
+{
+  "data": {
+    "ok": false,
+    "diagnostics": [
+      "The credential was rejected (401). Check the user/API key, or rotate it."
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M61ZGWA24AZRAEDRJXFC7BPQ",
+    "next_cursor": null
+  }
+}

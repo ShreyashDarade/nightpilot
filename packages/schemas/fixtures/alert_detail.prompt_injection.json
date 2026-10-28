@@ -105,8 +105,8 @@
         "missing:threat_intel_confidence",
         "missing:identity_risk"
       ],
-      "policy_version": "risk-policy-1.0",
-      "computed_at": "2026-10-28T09:46:41.645301Z"
+      "policy_version": "risk-policy-1.1",
+      "computed_at": "2026-10-28T10:07:37.540907Z"
     },
     "entities": [
       {
@@ -213,7 +213,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M60YF9RNDFEE1X5KA9WY2RD2",
+    "request_id": "req_01M60ZNMX4CPEEAKGSVH3DFYPS",
     "next_cursor": null
   }
 }

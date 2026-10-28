@@ -106,8 +106,8 @@
         "missing:threat_intel_confidence",
         "override:min_priority:critical:ransomware_technique"
       ],
-      "policy_version": "risk-policy-1.0",
-      "computed_at": "2026-10-28T09:46:42.069599Z"
+      "policy_version": "risk-policy-1.1",
+      "computed_at": "2026-10-28T10:07:37.987866Z"
     },
     "entities": [
       {
@@ -198,7 +198,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M60YF9S4Z2QNBZ5NHFMSP9QD",
+    "request_id": "req_01M60ZNMXNKEPP9G4Q2P43051S",
     "next_cursor": null
   }
 }

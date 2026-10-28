@@ -1,0 +1,17 @@
+{
+  "eventVersion": "1.09",
+  "eventTime": "2026-10-28T06:55:00.000Z",
+  "eventID": "hf-ct-3",
+  "eventSource": "cloudtrail.amazonaws.com",
+  "eventName": "StopLogging",
+  "sourceIPAddress": "198.51.100.77",
+  "userIdentity": {
+    "type": "AssumedRole",
+    "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+    "accountId": "111111111111"
+  },
+  "recipientAccountId": "111111111111",
+  "requestParameters": {
+    "name": "org-trail"
+  }
+}

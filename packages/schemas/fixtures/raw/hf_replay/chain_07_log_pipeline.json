@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-10-28T06:58:00.000Z",
+  "id": "hf-gap-1",
+  "type": "gap",
+  "log_source": "k8s_audit",
+  "gap_seconds": 1800,
+  "host": "kube-apiserver-1"
+}

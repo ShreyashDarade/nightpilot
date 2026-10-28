@@ -1,0 +1,39 @@
+{
+  "kind": "Event",
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "ctl-k8s-1",
+  "stage": "ResponseComplete",
+  "verb": "create",
+  "user": {
+    "username": "system:serviceaccount:gitops:flux",
+    "groups": [
+      "system:serviceaccounts"
+    ]
+  },
+  "sourceIPs": [
+    "10.244.9.5"
+  ],
+  "objectRef": {
+    "resource": "clusterrolebindings",
+    "name": "platform-admins"
+  },
+  "requestObject": {
+    "roleRef": {
+      "kind": "ClusterRole",
+      "name": "cluster-admin"
+    },
+    "subjects": [
+      {
+        "kind": "Group",
+        "name": "platform-oncall"
+      }
+    ]
+  },
+  "responseStatus": {
+    "code": 201
+  },
+  "annotations": {
+    "change.ticket": "CHG-1042"
+  },
+  "stageTimestamp": "2026-10-28T06:05:00.000Z"
+}

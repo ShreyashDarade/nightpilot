@@ -29,9 +29,10 @@ from triagepilot_schemas import (
 )
 
 from .chain_policy import CHAIN_RULE_KEYS, DEFAULT_CHAIN_POLICY, ChainPolicy
+from .components import _lookup
 from .engine import LOW_COMPLETENESS
 from .policy import DEFAULT_POLICY, priority_rank
-from .rules import event_matches
+from .rules import _present, event_matches
 
 _ENTITY_PREF = ("host", "user", "ip", "domain", "cloud_resource")
 
@@ -78,15 +79,21 @@ def score_incident(
 
     # ---- stage candidates
     cands: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    exempt_events = 0
     for al in members:
         seen: set[tuple[str, str | None]] = set()
         for ev in sorted(al.events, key=lambda e: e.event_time):
+            if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
+                exempt_events += 1  # sanctioned activity (e.g. a matched change ticket) does not build a chain
+                continue
             for stage, tech in _event_stages(ev, cp):
                 if (stage, tech) in seen or stage not in cp.stages:
                     continue
                 seen.add((stage, tech))
                 cands[stage].append({"alert": al, "tech": tech, "at": ev.event_time, "entity": _pick_entity(ev)})
 
+    if exempt_events:
+        reasons.append(f"chain:authorized_events_excluded:{exempt_events}")
     entries: list[ChainEntry] = []
     stage_total = 0.0
     for stage, lst in cands.items():

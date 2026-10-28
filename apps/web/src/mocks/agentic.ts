@@ -140,7 +140,31 @@ function build(tid: string): AgenticDB {
   return { incidents: [inc1, inc2, inc3], pages, decoys, identities, violations };
 }
 
-const A = (tid: string): AgenticDB => (store[tid] ??= build(tid));
+/* Pages/decoys/identities changed in this browser session survive a reload (sessionStorage overlay). */
+const KEY = 'tp_mock_agentic';
+type Overlay = Record<string, Pick<AgenticDB, 'pages' | 'decoys' | 'identities'>>;
+const loadOverlay = (): Overlay => {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as Overlay;
+  } catch {
+    return {};
+  }
+};
+const persist = () => {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(store).map(([t, v]) => [t, { pages: v.pages, decoys: v.decoys, identities: v.identities }]))));
+  } catch {
+    /* ignore */
+  }
+};
+const A = (tid: string): AgenticDB => {
+  if (!store[tid]) {
+    store[tid] = build(tid);
+    const o = loadOverlay()[tid];
+    if (o) Object.assign(store[tid]!, o);
+  }
+  return store[tid]!;
+};
 const summary = (i: IncidentDetail): IncidentSummary => {
   const { chain: _c, entities: _e, edges: _ed, score_history: _s, ...rest } = i;
   void _c; void _e; void _ed; void _s;
@@ -187,6 +211,7 @@ export const agenticHandlers = [
     pg.acked_by = c.sub;
     pg.acked_at = new Date().toISOString();
     audit(d, c.tid, c.sub, 'page.ack', `page:${pg.id}`, 'success', { note: b.note });
+    persist();
     return ok(pg);
   })),
 
@@ -197,6 +222,7 @@ export const agenticHandlers = [
     if (dc.status === 'tripped') return fail('CONFLICT', 'A tripped decoy is evidence: it is kept until the linked incident is closed.', 409);
     dc.status = 'retired';
     audit(d, c.tid, c.sub, 'decoy.retire', `decoy:${dc.id}`);
+    persist();
     return ok(dc);
   })),
   http.post('*/v1/decoys', guarded('manageDecoys', async ({ c, d }, req) => {
@@ -207,6 +233,7 @@ export const agenticHandlers = [
     const dc: Decoy = { id: `dc_${fakeSha256(b.name + Date.now()).slice(0, 5)}`, kind: b.kind, name: b.name.trim(), placement: b.placement.trim(), status: 'armed' };
     A(c.tid).decoys.push(dc);
     audit(d, c.tid, c.sub, 'decoy.create', `decoy:${dc.id}`);
+    persist();
     return ok(dc, 201);
   })),
 
@@ -220,6 +247,7 @@ export const agenticHandlers = [
     const idn: AgentIdentity = { id: `ai_${fakeSha256(b.name + seq++).slice(0, 5)}`, name: b.name.trim(), kind: b.kind ?? 'service_account', owner: b.owner ?? '', declared_purpose: b.declared_purpose.trim(), allowed_scopes: b.allowed_scopes, last_seen: null, out_of_scope_events_24h: 0, status: 'ok' };
     A(c.tid).identities.push(idn);
     audit(d, c.tid, c.sub, 'agent_identity.create', `agent_identity:${idn.id}`);
+    persist();
     return ok(idn, 201);
   })),
 
@@ -248,7 +276,7 @@ export const agenticHandlers = [
     if (b.scope !== 'all' && b.scope !== 'tenant') return invalid('scope must be "all" or "tenant".', 'scope');
     if (b.scope === 'all' && !isPlatform(c.sub)) return fail('PERMISSION_DENIED', 'Only a platform operator can stop runs for all tenants.', 403);
     // Non-platform callers: tenant comes from the token; any tenant_id in the body is ignored.
-    const tenant = isPlatform(c.sub) ? (b.tenant_id ?? c.tid) : c.tid;
+    const tenant = isPlatform(c.sub) ? (b.tenant_id || c.tid) : c.tid;
     const stopped = [...runs.values()].filter((r) => (b.scope === 'all' || r.base.tenant_id === tenant) && ['queued', 'running'].includes(snapshotRun(r.base, r.meta, Date.now()).status));
     stopped.forEach((r) => (r.meta.cancelledAt = Date.now()));
     const state = { engaged: true as const, scope: b.scope, tenant_id: b.scope === 'tenant' ? tenant : null, runs_stopped: stopped.length, engaged_by: c.sub, at: new Date().toISOString(), reason: b.reason.trim() };

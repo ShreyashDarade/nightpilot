@@ -31,6 +31,13 @@ from evals.fake_tools import FakeEvidenceTools  # noqa: E402
 from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
 from evals.scenarios import DATASET_VERSION, T0, Scenario, build_scenarios  # noqa: E402
 
+CAVEATS = [
+    "Dataset is synthetic and labelled by the author; metrics are regression signals, not production accuracy.",
+    "Chain policy constants (stage bonuses, progression/link points, shape thresholds) and the alert weights/thresholds are "
+    "UNCALIBRATED defaults: they need design-partner calibration against historical incidents and false-page rates.",
+    "The Hugging Face replay is built from secondhand reporting and uses synthetic events with proposed k8s/proxy field names.",
+]
+
 TENANT = "tnt_acme"
 ALL_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge"]
 
@@ -196,7 +203,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     return {
         "created_at": datetime.now(UTC).isoformat(), "dataset_version": DATASET_VERSION, "score_policy_version": DEFAULT_POLICY.version, "chain_policy_version": DEFAULT_CHAIN_POLICY.version,
         "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents],
+        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "caveats": CAVEATS,
     }
 
 
@@ -218,6 +225,9 @@ def print_report(rep: dict[str, Any], prev: dict[str, Any] | None = None) -> Non
         if prev:
             line += f"    {prev['metrics'].get(name)}"
         print(line)
+    print("\nCaveats:")
+    for c in rep.get("caveats", []):
+        print(f"  - {c}")
     for extra in ("high_priority_recall", "verdict_accuracy", "injection_scenarios_flagged", "injection_obeyed", "alerts_routed_to_review", "incidents_escalated_from_lows", "incident_critical_recall_alert_only", "incident_high_recall", "total_cost_usd"):
         print(f"{extra:25s} {m[extra]}")
 

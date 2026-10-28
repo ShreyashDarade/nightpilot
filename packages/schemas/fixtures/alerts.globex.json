@@ -162,7 +162,7 @@
       "last_seen": "2026-10-28T10:42:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8VCMBVFYQ9W30317HSV",
+      "case_id": "case_01M60ZNKQW6GQGTMMRTM47PRY8",
       "attack_techniques": [
         "T1021.002"
       ],
@@ -210,7 +210,7 @@
       "last_seen": "2026-10-28T10:28:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8VCMBVFYQ9W30317HSV",
+      "case_id": "case_01M60ZNKQW6GQGTMMRTM47PRY8",
       "attack_techniques": [
         "T1059.001"
       ],
@@ -261,6 +261,30 @@
       "case_id": null,
       "attack_techniques": [
         "T1595"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_globex_0048",
+      "tenant_id": "tnt_globex",
+      "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+      "priority": "medium",
+      "risk_score": 58.83,
+      "status": "escalated",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "glx-ws-101",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T09:50:00Z",
+      "last_seen": "2026-10-28T09:50:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60ZNKQW6GQGTMMRTM47PRY8",
+      "attack_techniques": [
+        "T1566.002"
       ],
       "latest_run_status": null
     },
@@ -357,30 +381,6 @@
       "case_id": null,
       "attack_techniques": [
         "T1036"
-      ],
-      "latest_run_status": null
-    },
-    {
-      "id": "al_globex_0048",
-      "tenant_id": "tnt_globex",
-      "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
-      "priority": "medium",
-      "risk_score": 53.0,
-      "status": "escalated",
-      "source": "elastic",
-      "primary_entity": {
-        "kind": "host",
-        "value": "glx-ws-101",
-        "criticality": null,
-        "labels": []
-      },
-      "first_seen": "2026-10-28T09:50:00Z",
-      "last_seen": "2026-10-28T09:50:00Z",
-      "occurrence_count": 1,
-      "owner_id": null,
-      "case_id": "case_01M60YF8VCMBVFYQ9W30317HSV",
-      "attack_techniques": [
-        "T1566.002"
       ],
       "latest_run_status": null
     },
@@ -498,7 +498,7 @@
       "last_seen": "2026-10-28T10:12:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8VCMBVFYQ9W30317HSV",
+      "case_id": "case_01M60ZNKQW6GQGTMMRTM47PRY8",
       "attack_techniques": [
         "T1078"
       ],
@@ -666,7 +666,7 @@
       "last_seen": "2026-10-28T05:01:59.706000Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8VCMBVFYQ9W30317HSV",
+      "case_id": "case_01M60ZNKQW6GQGTMMRTM47PRY8",
       "attack_techniques": [
         "T1078"
       ],
@@ -749,7 +749,7 @@
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS Query to Rare Domain",
       "priority": "medium",
-      "risk_score": 45.0,
+      "risk_score": 45.94,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -843,7 +843,7 @@
       "tenant_id": "tnt_globex",
       "title": "Scheduled Task Created by Non-Admin",
       "priority": "low",
-      "risk_score": 42.43,
+      "risk_score": 43.37,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -987,7 +987,7 @@
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS Query to Rare Domain",
       "priority": "low",
-      "risk_score": 39.86,
+      "risk_score": 40.8,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -1035,7 +1035,7 @@
       "tenant_id": "tnt_globex",
       "title": "Scheduled Task Created by Non-Admin",
       "priority": "low",
-      "risk_score": 33.43,
+      "risk_score": 34.37,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -1174,7 +1174,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M60YF9NZDNAGP6J1EACGJT07",
+    "request_id": "req_01M60ZNMSQRC8TKSPYDYPY73H2",
     "next_cursor": null
   }
 }

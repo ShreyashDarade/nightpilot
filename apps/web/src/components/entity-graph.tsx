@@ -54,9 +54,9 @@ interface SimNode extends SimulationNodeDatum {
 export function layout(keys: string[], links: { source: string; target: string }[]): Record<string, { x: number; y: number }> {
   const nodes: SimNode[] = keys.map((id) => ({ id }));
   const sim = forceSimulation(nodes)
-    .force('link', forceLink<SimNode, SimulationLinkDatum<SimNode>>(links.map((l) => ({ ...l }))).id((d) => d.id).distance(190).strength(0.7))
-    .force('charge', forceManyBody().strength(-520))
-    .force('collide', forceCollide(78))
+    .force('link', forceLink<SimNode, SimulationLinkDatum<SimNode>>(links.map((l) => ({ ...l }))).id((d) => d.id).distance(260).strength(0.5))
+    .force('charge', forceManyBody().strength(-900))
+    .force('collide', forceCollide(115))
     .force('center', forceCenter(0, 0))
     .stop();
   for (let i = 0; i < 320; i++) sim.tick();

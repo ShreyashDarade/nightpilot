@@ -186,7 +186,7 @@
       "last_seen": "2026-10-28T10:42:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
       "attack_techniques": [
         "T1021.002"
       ],
@@ -217,6 +217,30 @@
       "latest_run_status": null
     },
     {
+      "id": "al_acme_0048",
+      "tenant_id": "tnt_acme",
+      "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+      "priority": "medium",
+      "risk_score": 59.43,
+      "status": "escalated",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T09:50:00Z",
+      "last_seen": "2026-10-28T09:50:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "attack_techniques": [
+        "T1566.002"
+      ],
+      "latest_run_status": null
+    },
+    {
       "id": "al_acme_0029",
       "tenant_id": "tnt_acme",
       "title": "Suspicious PowerShell: encoded command with download cradle",
@@ -234,7 +258,7 @@
       "last_seen": "2026-10-28T10:28:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
       "attack_techniques": [
         "T1059.001"
       ],
@@ -285,30 +309,6 @@
       "case_id": null,
       "attack_techniques": [
         "T1571"
-      ],
-      "latest_run_status": null
-    },
-    {
-      "id": "al_acme_0048",
-      "tenant_id": "tnt_acme",
-      "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
-      "priority": "medium",
-      "risk_score": 55.1,
-      "status": "escalated",
-      "source": "elastic",
-      "primary_entity": {
-        "kind": "host",
-        "value": "acme-ws-014",
-        "criticality": null,
-        "labels": []
-      },
-      "first_seen": "2026-10-28T09:50:00Z",
-      "last_seen": "2026-10-28T09:50:00Z",
-      "occurrence_count": 1,
-      "owner_id": null,
-      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
-      "attack_techniques": [
-        "T1566.002"
       ],
       "latest_run_status": null
     },
@@ -522,7 +522,7 @@
       "last_seen": "2026-10-28T10:12:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
       "attack_techniques": [
         "T1078"
       ],
@@ -701,7 +701,7 @@
       "tenant_id": "tnt_acme",
       "title": "Scheduled Task Created by Non-Admin",
       "priority": "medium",
-      "risk_score": 46.29,
+      "risk_score": 47.23,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -725,7 +725,7 @@
       "tenant_id": "tnt_acme",
       "title": "Suspicious DNS Query to Rare Domain",
       "priority": "medium",
-      "risk_score": 46.29,
+      "risk_score": 47.23,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -939,7 +939,7 @@
       "tenant_id": "tnt_acme",
       "title": "Suspicious DNS Query to Rare Domain",
       "priority": "low",
-      "risk_score": 39.86,
+      "risk_score": 40.8,
       "status": "new",
       "source": "elastic",
       "primary_entity": {
@@ -1031,6 +1031,30 @@
       "latest_run_status": null
     },
     {
+      "id": "al_acme_0037",
+      "tenant_id": "tnt_acme",
+      "title": "Scheduled Task Created by Non-Admin",
+      "priority": "low",
+      "risk_score": 36.94,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T21:38:17.036000Z",
+      "last_seen": "2026-10-27T21:38:17.036000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1053.005"
+      ],
+      "latest_run_status": null
+    },
+    {
       "id": "al_acme_0021",
       "tenant_id": "tnt_acme",
       "title": "File added to the system",
@@ -1050,30 +1074,6 @@
       "owner_id": null,
       "case_id": null,
       "attack_techniques": [],
-      "latest_run_status": null
-    },
-    {
-      "id": "al_acme_0037",
-      "tenant_id": "tnt_acme",
-      "title": "Scheduled Task Created by Non-Admin",
-      "priority": "low",
-      "risk_score": 36.0,
-      "status": "new",
-      "source": "elastic",
-      "primary_entity": {
-        "kind": "host",
-        "value": "acme-ws-014",
-        "criticality": null,
-        "labels": []
-      },
-      "first_seen": "2026-10-27T21:38:17.036000Z",
-      "last_seen": "2026-10-27T21:38:17.036000Z",
-      "occurrence_count": 1,
-      "owner_id": null,
-      "case_id": null,
-      "attack_techniques": [
-        "T1053.005"
-      ],
       "latest_run_status": null
     },
     {
@@ -1174,7 +1174,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M60YF9N1YQK72BZ13M0EP9CR",
+    "request_id": "req_01M60ZNMRRMTZFDKKTQR4XZSH5",
     "next_cursor": null
   }
 }

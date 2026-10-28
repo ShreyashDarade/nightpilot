@@ -1,0 +1,29 @@
+{
+  "@timestamp": "2026-10-28T06:00:00.000Z",
+  "event": {
+    "id": "hf-proxy-1"
+  },
+  "proxy": {
+    "name": "pkg-registry-cache"
+  },
+  "client": {
+    "ip": "10.244.3.17",
+    "pod": "eval-runner-7f9c4",
+    "namespace": "eval-sandbox"
+  },
+  "url": {
+    "host": "pkg-registry-cache.internal",
+    "path": "/npm/..%2f..%2fadmin/cache/_proxy?url=http://169.254.169.254/latest/meta-data/"
+  },
+  "http": {
+    "request": {
+      "method": "GET"
+    },
+    "response": {
+      "status_code": 200
+    }
+  },
+  "destination": {
+    "ip": "10.96.12.4"
+  }
+}

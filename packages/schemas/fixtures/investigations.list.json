@@ -1,30 +1,30 @@
 {
   "data": [
     {
-      "id": "run_01M60YF9ZPMS19AHD5WAXKZN1D",
+      "id": "run_01M60ZNN59803APBHJH6PGEP2F",
       "tenant_id": "tnt_acme",
       "alert_id": "al_acme_0023",
       "status": "needs_review",
       "template": "default_triage",
-      "created_at": "2026-10-28T09:46:45.110874Z",
-      "finished_at": "2026-10-28T09:46:45.165816Z",
+      "created_at": "2026-10-28T10:07:41.737903Z",
+      "finished_at": "2026-10-28T10:07:41.811605Z",
       "verdict": "true_positive",
       "confidence": 0.9
     },
     {
-      "id": "run_01M60YF9V0G243VXGWVQ5FAE16",
+      "id": "run_01M60ZNN02JGXH5K0HY1SFSQV7",
       "tenant_id": "tnt_acme",
       "alert_id": "al_acme_0049",
       "status": "completed",
       "template": "default_triage",
-      "created_at": "2026-10-28T09:46:44.960367Z",
-      "finished_at": "2026-10-28T09:46:45.075750Z",
+      "created_at": "2026-10-28T10:07:41.570491Z",
+      "finished_at": "2026-10-28T10:07:41.699915Z",
       "verdict": "true_positive",
       "confidence": 0.9
     }
   ],
   "meta": {
-    "request_id": "req_01M60YFA228HR8NYRFWF03B5FM",
+    "request_id": "req_01M60ZNN8G2X8AT3BK9JRV8WM1",
     "next_cursor": null
   }
 }

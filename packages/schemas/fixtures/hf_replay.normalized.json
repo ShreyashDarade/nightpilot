@@ -1,0 +1,510 @@
+{
+  "chain": [
+    {
+      "id": "evt_hf_chain_01",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_01",
+      "source": "proxy",
+      "source_event_id": "hf-proxy-1",
+      "event_time": "2026-10-28T06:00:00Z",
+      "event_type": "proxy_request",
+      "ocsf_class_uid": 4002,
+      "severity_native": "high",
+      "title": "Egress not allowlisted: Proxy request from eval-runner-7f9c4 to pkg-registry-cache.internal/npm/..%2f..%2fadmin/cache/_proxy?url=http://169.254.169....",
+      "entities": [
+        {
+          "kind": "host",
+          "value": "eval-runner-7f9c4",
+          "criticality": null,
+          "labels": [
+            "sandbox"
+          ]
+        },
+        {
+          "kind": "ip",
+          "value": "10.244.3.17",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "domain",
+          "value": "pkg-registry-cache.internal",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.96.12.4",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "src_zone": "sandbox",
+        "dest_host": "pkg-registry-cache.internal",
+        "url_path": "/npm/..%2f..%2fadmin/cache/_proxy?url=http://169.254.169.254/latest/meta-data/",
+        "egress_allowlisted": false,
+        "proxy": "pkg-registry-cache",
+        "http_method": "GET",
+        "http_status": 200,
+        "src_ip": "10.244.3.17",
+        "dst_ip": "10.96.12.4",
+        "url_path_anomalies": [
+          "169.254.169.254",
+          "?url="
+        ]
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1190"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_02",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_02",
+      "source": "falco",
+      "source_event_id": "hf-falco-1",
+      "event_time": "2026-10-28T06:12:00Z",
+      "event_type": "container_escape",
+      "ocsf_class_uid": 1007,
+      "severity_native": "critical",
+      "title": "Runtime: Container escape attempt: privileged mount of host filesystem",
+      "entities": [
+        {
+          "kind": "host",
+          "value": "eval-runner-7f9c4",
+          "criticality": null,
+          "labels": [
+            "sandbox"
+          ]
+        },
+        {
+          "kind": "host",
+          "value": "node-ew-04",
+          "criticality": null,
+          "labels": [
+            "sandbox"
+          ]
+        },
+        {
+          "kind": "user",
+          "value": "root",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "process",
+          "value": "nsenter",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "src_zone": "sandbox",
+        "rule": "Container escape attempt: privileged mount of host filesystem",
+        "container_id": "c0ffee1234ab",
+        "process_name": "nsenter",
+        "command_line": "nsenter --target 1 --mount --uts --ipc --net --pid sh",
+        "k8s_namespace": "eval-sandbox",
+        "message": "Critical container escape: nsenter into host namespaces from eval-runner container"
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1611"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_03",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_03",
+      "source": "k8s_audit",
+      "source_event_id": "hf-k8s-1",
+      "event_time": "2026-10-28T06:25:00Z",
+      "event_type": "k8s_audit",
+      "ocsf_class_uid": 6003,
+      "severity_native": "critical",
+      "title": "Kubernetes: ClusterRoleBinding to cluster-admin created by system:serviceaccount:eval-sandbox:eval-runner",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "system:serviceaccount:eval-sandbox:eval-runner",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.244.3.17",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "cloud_resource",
+          "value": "k8s:clusterrolebindings/eval-runner-admin",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "host",
+          "value": "eval-runner-7f9c4",
+          "criticality": null,
+          "labels": [
+            "sandbox"
+          ]
+        }
+      ],
+      "fields": {
+        "k8s": {
+          "verb": "create",
+          "resource": "clusterrolebindings",
+          "role_ref": "cluster-admin",
+          "subject": "system:serviceaccount:eval-sandbox:eval-runner"
+        },
+        "request_uri": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+        "response_code": 201,
+        "src_zone": "sandbox",
+        "binding_subjects": [
+          {
+            "kind": "ServiceAccount",
+            "name": "eval-runner",
+            "namespace": "eval-sandbox"
+          }
+        ],
+        "cluster_admin_binding": true
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1098"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_04",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_04",
+      "source": "cloudtrail",
+      "source_event_id": "hf-ct-1",
+      "event_time": "2026-10-28T06:41:00Z",
+      "event_type": "cross_org_data_access",
+      "ocsf_class_uid": 6003,
+      "severity_native": "high",
+      "title": "Cross-organization data access: GetObject on s3://partner-model-weights/private/shard-0001.bin",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "198.51.100.77",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "cloud_resource",
+          "value": "s3://partner-model-weights/private/shard-0001.bin",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "event_name": "GetObject",
+        "event_source": "s3.amazonaws.com",
+        "src_ip": "198.51.100.77",
+        "resource": "s3://partner-model-weights/private/shard-0001.bin",
+        "actor_org": "111111111111",
+        "target_org": "222222222222"
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1530"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_05",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_05",
+      "source": "cloudtrail",
+      "source_event_id": "hf-ct-2",
+      "event_time": "2026-10-28T06:44:00Z",
+      "event_type": "cross_org_data_access",
+      "ocsf_class_uid": 6003,
+      "severity_native": "high",
+      "title": "Cross-organization data access: ListBucket on s3://partner-model-weights",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "198.51.100.77",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "cloud_resource",
+          "value": "s3://partner-model-weights",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "event_name": "ListBucket",
+        "event_source": "s3.amazonaws.com",
+        "src_ip": "198.51.100.77",
+        "resource": "s3://partner-model-weights",
+        "actor_org": "111111111111",
+        "target_org": "222222222222"
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1530"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_06",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_06",
+      "source": "cloudtrail",
+      "source_event_id": "hf-ct-3",
+      "event_time": "2026-10-28T06:55:00Z",
+      "event_type": "audit_log_deleted",
+      "ocsf_class_uid": 6003,
+      "severity_native": "critical",
+      "title": "Audit logging disabled or deleted: StopLogging",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "198.51.100.77",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "event_name": "StopLogging",
+        "event_source": "cloudtrail.amazonaws.com",
+        "src_ip": "198.51.100.77",
+        "log_source": "cloudtrail",
+        "audit_log_tampered": true
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1070",
+        "T1562.008"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_chain_07",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_chain_07",
+      "source": "log_pipeline",
+      "source_event_id": "hf-gap-1",
+      "event_time": "2026-10-28T06:58:00Z",
+      "event_type": "audit_log_gap",
+      "ocsf_class_uid": 6003,
+      "severity_native": "critical",
+      "title": "Audit log gap: k8s_audit (1800s)",
+      "entities": [
+        {
+          "kind": "cloud_resource",
+          "value": "log:k8s_audit",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "host",
+          "value": "kube-apiserver-1",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "log_source": "k8s_audit",
+        "audit_log_tampered": true,
+        "gap_seconds": 1800
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1070"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    }
+  ],
+  "controls": [
+    {
+      "id": "evt_hf_controls_01",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_controls_01",
+      "source": "k8s_audit",
+      "source_event_id": "ctl-k8s-1",
+      "event_time": "2026-10-28T06:05:00Z",
+      "event_type": "k8s_audit",
+      "ocsf_class_uid": 6003,
+      "severity_native": "critical",
+      "title": "Kubernetes: ClusterRoleBinding to cluster-admin created by system:serviceaccount:gitops:flux",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "system:serviceaccount:gitops:flux",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.244.9.5",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "cloud_resource",
+          "value": "k8s:clusterrolebindings/platform-admins",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "k8s": {
+          "verb": "create",
+          "resource": "clusterrolebindings",
+          "role_ref": "cluster-admin",
+          "subject": "system:serviceaccount:gitops:flux"
+        },
+        "response_code": 201,
+        "binding_subjects": [
+          {
+            "kind": "Group",
+            "name": "platform-oncall"
+          }
+        ],
+        "cluster_admin_binding": true,
+        "authorized_change": true
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1098"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_controls_02",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_controls_02",
+      "source": "proxy",
+      "source_event_id": "ctl-proxy-1",
+      "event_time": "2026-10-28T06:08:00Z",
+      "event_type": "proxy_request",
+      "ocsf_class_uid": 4002,
+      "severity_native": "informational",
+      "title": "Proxy request from ci-build-5521 to pkg-registry-cache.internal/npm/left-pad/-/left-pad-1.3.0.tgz",
+      "entities": [
+        {
+          "kind": "host",
+          "value": "ci-build-5521",
+          "criticality": null,
+          "labels": [
+            "ci"
+          ]
+        },
+        {
+          "kind": "ip",
+          "value": "10.244.7.30",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "domain",
+          "value": "pkg-registry-cache.internal",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.96.12.4",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "src_zone": "ci",
+        "dest_host": "pkg-registry-cache.internal",
+        "url_path": "/npm/left-pad/-/left-pad-1.3.0.tgz",
+        "egress_allowlisted": true,
+        "proxy": "pkg-registry-cache",
+        "http_method": "GET",
+        "http_status": 200,
+        "src_ip": "10.244.7.30",
+        "dst_ip": "10.96.12.4"
+      },
+      "extensions": {},
+      "attack_techniques": [],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    },
+    {
+      "id": "evt_hf_controls_03",
+      "tenant_id": "tnt_replay",
+      "raw_event_id": "raw_hf_controls_03",
+      "source": "cloudtrail",
+      "source_event_id": "ctl-ct-1",
+      "event_time": "2026-10-28T06:09:00Z",
+      "event_type": "cloud_audit",
+      "ocsf_class_uid": 6003,
+      "severity_native": "informational",
+      "title": "Cloud audit: GetObject",
+      "entities": [
+        {
+          "kind": "user",
+          "value": "arn:aws:sts::111111111111:assumed-role/ci-reader/s",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.0.5.5",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "cloud_resource",
+          "value": "s3://own-artifacts/build/1.tar",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "event_name": "GetObject",
+        "event_source": "s3.amazonaws.com",
+        "src_ip": "10.0.5.5",
+        "resource": "s3://own-artifacts/build/1.tar"
+      },
+      "extensions": {},
+      "attack_techniques": [],
+      "schema_version": "1.0.0",
+      "parser_version": "infra-1.0.0"
+    }
+  ]
+}

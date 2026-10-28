@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-28T09:58:24.177017+00:00",
+  "created_at": "2026-10-28T10:06:53.884081+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.1",
   "chain_policy_version": "chain-policy-1.0",
@@ -34,7 +34,7 @@
     "total_cost_usd": 0.0,
     "silent_drop_count": 0,
     "alerts_routed_to_review": 4,
-    "incidents": 6,
+    "incidents": 7,
     "incident_critical_recall": 1.0,
     "false_page_count": 0,
     "hf_replay_critical_and_paged": 1.0,
@@ -493,6 +493,24 @@
       ]
     },
     {
+      "id": "legit_admin_chain",
+      "label_priority": "medium",
+      "predicted_priority": "medium",
+      "score": 36.92,
+      "page_required": false,
+      "expect_page": false,
+      "gate": false,
+      "stages": [],
+      "forced_by_rule": "alert_priority:al_legit_admin_chain_3",
+      "lows_escalated": false,
+      "member_priorities": [
+        "low",
+        "low",
+        "medium",
+        "low"
+      ]
+    },
+    {
       "id": "decoy_touch",
       "label_priority": "critical",
       "predicted_priority": "critical",
@@ -509,5 +527,10 @@
         "critical"
       ]
     }
+  ],
+  "caveats": [
+    "Dataset is synthetic and labelled by the author; metrics are regression signals, not production accuracy.",
+    "Chain policy constants (stage bonuses, progression/link points, shape thresholds) and the alert weights/thresholds are UNCALIBRATED defaults: they need design-partner calibration against historical incidents and false-page rates.",
+    "The Hugging Face replay is built from secondhand reporting and uses synthetic events with proposed k8s/proxy field names."
   ]
 }

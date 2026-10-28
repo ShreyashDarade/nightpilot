@@ -1,0 +1,271 @@
+{
+  "chain": [
+    {
+      "source": "proxy",
+      "event": {
+        "@timestamp": "2026-10-28T06:00:00.000Z",
+        "event": {
+          "id": "hf-proxy-1"
+        },
+        "proxy": {
+          "name": "pkg-registry-cache"
+        },
+        "client": {
+          "ip": "10.244.3.17",
+          "pod": "eval-runner-7f9c4",
+          "namespace": "eval-sandbox"
+        },
+        "url": {
+          "host": "pkg-registry-cache.internal",
+          "path": "/npm/..%2f..%2fadmin/cache/_proxy?url=http://169.254.169.254/latest/meta-data/"
+        },
+        "http": {
+          "request": {
+            "method": "GET"
+          },
+          "response": {
+            "status_code": 200
+          }
+        },
+        "destination": {
+          "ip": "10.96.12.4"
+        }
+      }
+    },
+    {
+      "source": "falco",
+      "event": {
+        "time": "2026-10-28T06:12:00.000Z",
+        "uuid": "hf-falco-1",
+        "priority": "Critical",
+        "rule": "Container escape attempt: privileged mount of host filesystem",
+        "hostname": "node-ew-04",
+        "output": "Critical container escape: nsenter into host namespaces from eval-runner container",
+        "output_fields": {
+          "k8s.pod.name": "eval-runner-7f9c4",
+          "k8s.ns.name": "eval-sandbox",
+          "proc.name": "nsenter",
+          "proc.cmdline": "nsenter --target 1 --mount --uts --ipc --net --pid sh",
+          "user.name": "root",
+          "container.id": "c0ffee1234ab"
+        }
+      }
+    },
+    {
+      "source": "k8s_audit",
+      "event": {
+        "kind": "Event",
+        "apiVersion": "audit.k8s.io/v1",
+        "level": "RequestResponse",
+        "auditID": "hf-k8s-1",
+        "stage": "ResponseComplete",
+        "requestURI": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+        "verb": "create",
+        "user": {
+          "username": "system:serviceaccount:eval-sandbox:eval-runner",
+          "groups": [
+            "system:serviceaccounts",
+            "system:authenticated"
+          ]
+        },
+        "sourceIPs": [
+          "10.244.3.17"
+        ],
+        "objectRef": {
+          "resource": "clusterrolebindings",
+          "name": "eval-runner-admin",
+          "apiGroup": "rbac.authorization.k8s.io"
+        },
+        "requestObject": {
+          "roleRef": {
+            "kind": "ClusterRole",
+            "name": "cluster-admin"
+          },
+          "subjects": [
+            {
+              "kind": "ServiceAccount",
+              "name": "eval-runner",
+              "namespace": "eval-sandbox"
+            }
+          ]
+        },
+        "responseStatus": {
+          "code": 201
+        },
+        "stageTimestamp": "2026-10-28T06:25:00.000Z",
+        "annotations": {
+          "authentication.k8s.io/pod-name": "eval-runner-7f9c4"
+        }
+      }
+    },
+    {
+      "source": "cloudtrail",
+      "event": {
+        "eventVersion": "1.09",
+        "eventTime": "2026-10-28T06:41:00.000Z",
+        "eventID": "hf-ct-1",
+        "eventSource": "s3.amazonaws.com",
+        "eventName": "GetObject",
+        "sourceIPAddress": "198.51.100.77",
+        "userIdentity": {
+          "type": "AssumedRole",
+          "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "accountId": "111111111111"
+        },
+        "recipientAccountId": "222222222222",
+        "requestParameters": {
+          "bucketName": "partner-model-weights",
+          "key": "private/shard-0001.bin"
+        }
+      }
+    },
+    {
+      "source": "cloudtrail",
+      "event": {
+        "eventVersion": "1.09",
+        "eventTime": "2026-10-28T06:44:00.000Z",
+        "eventID": "hf-ct-2",
+        "eventSource": "s3.amazonaws.com",
+        "eventName": "ListBucket",
+        "sourceIPAddress": "198.51.100.77",
+        "userIdentity": {
+          "type": "AssumedRole",
+          "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "accountId": "111111111111"
+        },
+        "recipientAccountId": "222222222222",
+        "requestParameters": {
+          "bucketName": "partner-model-weights"
+        }
+      }
+    },
+    {
+      "source": "cloudtrail",
+      "event": {
+        "eventVersion": "1.09",
+        "eventTime": "2026-10-28T06:55:00.000Z",
+        "eventID": "hf-ct-3",
+        "eventSource": "cloudtrail.amazonaws.com",
+        "eventName": "StopLogging",
+        "sourceIPAddress": "198.51.100.77",
+        "userIdentity": {
+          "type": "AssumedRole",
+          "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "accountId": "111111111111"
+        },
+        "recipientAccountId": "111111111111",
+        "requestParameters": {
+          "name": "org-trail"
+        }
+      }
+    },
+    {
+      "source": "log_pipeline",
+      "event": {
+        "timestamp": "2026-10-28T06:58:00.000Z",
+        "id": "hf-gap-1",
+        "type": "gap",
+        "log_source": "k8s_audit",
+        "gap_seconds": 1800,
+        "host": "kube-apiserver-1"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "source": "k8s_audit",
+      "event": {
+        "kind": "Event",
+        "apiVersion": "audit.k8s.io/v1",
+        "auditID": "ctl-k8s-1",
+        "stage": "ResponseComplete",
+        "verb": "create",
+        "user": {
+          "username": "system:serviceaccount:gitops:flux",
+          "groups": [
+            "system:serviceaccounts"
+          ]
+        },
+        "sourceIPs": [
+          "10.244.9.5"
+        ],
+        "objectRef": {
+          "resource": "clusterrolebindings",
+          "name": "platform-admins"
+        },
+        "requestObject": {
+          "roleRef": {
+            "kind": "ClusterRole",
+            "name": "cluster-admin"
+          },
+          "subjects": [
+            {
+              "kind": "Group",
+              "name": "platform-oncall"
+            }
+          ]
+        },
+        "responseStatus": {
+          "code": 201
+        },
+        "annotations": {
+          "change.ticket": "CHG-1042"
+        },
+        "stageTimestamp": "2026-10-28T06:05:00.000Z"
+      }
+    },
+    {
+      "source": "proxy",
+      "event": {
+        "@timestamp": "2026-10-28T06:08:00.000Z",
+        "event": {
+          "id": "ctl-proxy-1"
+        },
+        "proxy": {
+          "name": "pkg-registry-cache"
+        },
+        "client": {
+          "ip": "10.244.7.30",
+          "pod": "ci-build-5521",
+          "namespace": "ci-builds"
+        },
+        "url": {
+          "host": "pkg-registry-cache.internal",
+          "path": "/npm/left-pad/-/left-pad-1.3.0.tgz"
+        },
+        "http": {
+          "request": {
+            "method": "GET"
+          },
+          "response": {
+            "status_code": 200
+          }
+        },
+        "destination": {
+          "ip": "10.96.12.4"
+        }
+      }
+    },
+    {
+      "source": "cloudtrail",
+      "event": {
+        "eventVersion": "1.09",
+        "eventTime": "2026-10-28T06:09:00.000Z",
+        "eventID": "ctl-ct-1",
+        "eventSource": "s3.amazonaws.com",
+        "eventName": "GetObject",
+        "sourceIPAddress": "10.0.5.5",
+        "userIdentity": {
+          "type": "AssumedRole",
+          "arn": "arn:aws:sts::111111111111:assumed-role/ci-reader/s",
+          "accountId": "111111111111"
+        },
+        "recipientAccountId": "111111111111",
+        "requestParameters": {
+          "bucketName": "own-artifacts",
+          "key": "build/1.tar"
+        }
+      }
+    }
+  ]
+}

@@ -28,7 +28,7 @@ export function EngageDialog({ open, onOpenChange, scope, tenantId, tenantName }
   const { ensure, dialog } = useReauth();
   const intent = useIntentKey();
   const [reason, setReason] = useState('');
-  const ready = reason.trim().length >= MIN_REASON;
+  const ready = reason.trim().length >= MIN_REASON && (scope === 'all' || !!tenantId);
 
   async function engage() {
     const token = await ensure('Stopping agent runs is disruptive. Confirm your password to continue.');

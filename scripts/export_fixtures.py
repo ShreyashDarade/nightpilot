@@ -146,6 +146,25 @@ def main() -> None:
         dump("raw/wazuh_routine.json", first_w)
         dump("raw/elastic_routine.json", first_e)
 
+    # ---- Hugging Face-style replay (Phase 1.5): raw source payloads + their NormalizedEvents, chain and benign controls
+    from tp_normalization import normalize as _normalize
+    from triagepilot_api.seed.hf_replay import attack_chain, benign_controls
+
+    hf_t0 = datetime(2026, 10, 28, 6, 0, tzinfo=UTC)
+    (OUT / "raw" / "hf_replay").mkdir(exist_ok=True)
+    bundle: dict[str, list] = {"chain": [], "controls": []}
+    normalized: dict[str, list] = {"chain": [], "controls": []}
+    for group, events in (("chain", attack_chain(hf_t0)), ("controls", benign_controls(hf_t0))):
+        for n, (src, raw_ev) in enumerate(events, 1):
+            bundle[group].append({"source": src, "event": raw_ev})
+            dump(f"raw/hf_replay/{group}_{n:02d}_{src}.json", raw_ev)
+            res = _normalize(src, raw_ev, tenant_id="tnt_replay", raw_event_id=f"raw_hf_{group}_{n:02d}",
+                             event_id=f"evt_hf_{group}_{n:02d}")
+            assert res.event is not None, (src, [i.as_dict() for i in res.issues])
+            normalized[group].append(res.event.model_dump(mode="json"))
+    dump("hf_replay.ingest.json", bundle)
+    dump("hf_replay.normalized.json", normalized)
+
     index = {
         "generated_at": datetime.now(UTC).isoformat(),
         "anchor_time": ANCHOR.isoformat(),
@@ -170,6 +189,9 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
 * `alert_detail.ransomware.json` - T1486, forced to Critical by policy.
 * `investigation_run.*.json` - completed runs; `investigation_stream.sample.txt` - SSE transcript (`event:` + `data:` frames).
 * `raw/` - source-shaped Wazuh / Elastic payloads, usable as `POST /v1/ingest/events` bodies (see `ingest.request.sample.json`).
+* `hf_replay.ingest.json` / `hf_replay.normalized.json` / `raw/hf_replay/*` - synthetic sandbox-escape replay (proxy -> container
+  escape -> cluster-admin binding -> cross-org access -> log tampering + gap) plus benign look-alike controls (ticketed GitOps change,
+  normal CI package fetch). `normalized` holds the exact `NormalizedEvent`s (tenant `tnt_replay`) from our normalizers. Fictional.
 * `errors.examples.json` - one example per error code family.
 """
 

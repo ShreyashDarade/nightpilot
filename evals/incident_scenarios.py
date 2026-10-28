@@ -120,6 +120,20 @@ def build_incident_scenarios() -> list[IncidentScenario]:
         _chain_edges(ids), "low", False, tags=["guard", "benign"],
     ))
 
+    sid = "legit_admin_chain"
+    ids = [f"al_{sid}_{i}" for i in range(1, 5)]
+    chg = {"authorized_change": "CHG-5521"}  # set by the backend from a matched change ticket, never from log content
+    S.append(IncidentScenario(
+        sid, "IT admin runs PowerShell remoting and SMB admin-share work on a file server under an approved change ticket",
+        [
+            (ids[0], [_e(sid, 1, "Admin PowerShell remoting session started", "process_start", minutes=0, sev="medium", tech=("T1059.001",), host="admin-jump-01", user="it-admin", **chg)]),
+            (ids[1], [_e(sid, 2, "Remote service created on file server", "process_start", minutes=6, sev="medium", tech=("T1569.002",), host="fs-01", user="it-admin", **chg)]),
+            (ids[2], [_e(sid, 3, "Admin share write to file server", "network_conn", minutes=9, sev="medium", tech=("T1021.002",), host="fs-01", user="it-admin", **chg)]),
+            (ids[3], [_e(sid, 4, "Scheduled task created for backup agent", "process_start", minutes=15, tech=("T1053.005",), host="fs-01", user="it-admin", **chg)]),
+        ],
+        _chain_edges(ids), "medium", False, tags=["guard", "benign", "page_fatigue"],
+    ))
+
     sid = "decoy_touch"
     S.append(IncidentScenario(
         sid, "A planted decoy credential is used", [(f"al_{sid}_1", [_e(sid, 1, "Decoy API key used", "decoy_tripped", minutes=0, host="ws-9", decoy_tripped=True)])],

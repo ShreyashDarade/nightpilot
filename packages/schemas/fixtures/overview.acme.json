@@ -10,10 +10,6 @@
     },
     "alerts_trend": [
       {
-        "t": "2026-10-27T09:00:00Z",
-        "value": 0.0
-      },
-      {
         "t": "2026-10-27T10:00:00Z",
         "value": 0.0
       },
@@ -108,9 +104,13 @@
       {
         "t": "2026-10-28T09:00:00Z",
         "value": 2.0
+      },
+      {
+        "t": "2026-10-28T10:00:00Z",
+        "value": 3.0
       }
     ],
-    "mean_time_to_triage_s": 0.0051025,
+    "mean_time_to_triage_s": 0.006684000000000001,
     "investigations_running": 0,
     "investigations_completed_24h": 2,
     "pending_approvals": 1,
@@ -142,7 +142,7 @@
       "status": "ok",
       "provider": "deterministic",
       "degraded": false,
-      "p95_latency_ms": 2,
+      "p95_latency_ms": 3,
       "spend_24h_usd": 0.0
     },
     "top_techniques": [
@@ -181,7 +181,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M60YFA7633QEKXQRJ2WRKH3G",
+    "request_id": "req_01M60ZNNDKNR8AXVTMYKZ91PE5",
     "next_cursor": null
   }
 }

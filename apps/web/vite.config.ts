@@ -17,7 +17,14 @@ const fixtures = path.resolve(__dirname, '../../packages/schemas/fixtures');
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src'), '@fixtures': fixtures } },
-  server: { port: 5173, strictPort: true, fs: { allow: [__dirname, fixtures] } },
+  server: {
+    port: 5173,
+    strictPort: true,
+    fs: { allow: [__dirname, fixtures] },
+    // Same-origin API for any dev port: run with VITE_API_URL= (empty) and requests to /v1 are proxied here,
+    // so the backend's CORS allow-list (:5173) doesn't matter. Streams (SSE) pass through unbuffered.
+    proxy: { '/v1': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000', changeOrigin: true } },
+  },
   preview: { port: 5173, strictPort: true },
   build: { sourcemap: true, chunkSizeWarningLimit: 900 },
   test,

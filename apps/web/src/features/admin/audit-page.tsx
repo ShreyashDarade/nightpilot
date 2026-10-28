@@ -37,8 +37,8 @@ export function AuditPage() {
       ) : (
         <>
           <div className="glass mb-3 flex flex-wrap items-center gap-2 p-2.5" role="search" aria-label="Filter audit events">
-            <Input aria-label="Actor" placeholder="Actor (e.g. usr_l2)" value={actor} onChange={(e) => setActor(e.target.value)} className="w-52" />
-            <Input aria-label="Resource" placeholder="Resource (e.g. case:cs_001)" value={resource} onChange={(e) => setResource(e.target.value)} className="w-64" />
+            <Input aria-label="Actor" placeholder="Actor id, exact (e.g. usr_l2)" value={actor} onChange={(e) => setActor(e.target.value)} className="w-52" />
+            <Input aria-label="Resource" placeholder="Resource, exact (e.g. case:cs_001)" value={resource} onChange={(e) => setResource(e.target.value)} className="w-64" />
             {intact !== null && (
               <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted" title="prev_hash of each event matches the hash of the event before it (checked in your browser)">
                 <Link2 className="h-3.5 w-3.5" aria-hidden /> Hash-chain links {intact ? <span className="font-medium text-ok">consistent</span> : <span className="font-medium text-sev-critical">broken</span>}

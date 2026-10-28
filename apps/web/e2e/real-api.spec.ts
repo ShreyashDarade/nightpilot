@@ -56,13 +56,18 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
   await signIn(page, 'l2@acme.test');
   await page.goto(`/alerts/${alert.id}`);
   await page.getByRole('button', { name: /Start AI investigation/ }).click();
+  // starting a run opens the live workbench
+  await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible();
   await expect(page.getByText(/Verified/).first()).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText('AI · generated').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Evidence \d+/ }).first()).toBeVisible();
+  await page.goto(`/alerts/${alert.id}`);
 
   // escalate to a case
   await page.getByRole('button', { name: 'Escalate to case' }).click();
   await page.getByRole('dialog', { name: 'Escalate to case' }).getByRole('button', { name: 'Create case' }).click();
+  await expect(page.getByRole('region', { name: 'Case summary' })).toBeVisible(); // lands on the new case
+  await page.goto(`/alerts/${alert.id}`);
   await expect(page.getByRole('button', { name: 'Escalated' })).toBeVisible();
 
   // propose isolation from the AI proposal (a request only; nothing executes)
@@ -95,7 +100,7 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
 
   // audit entry for the execution
   await page.goto('/admin/audit');
-  await page.getByRole('textbox', { name: 'Resource' }).fill(actionId);
+  await page.getByRole('textbox', { name: 'Resource' }).fill(`action_request:${actionId}`); // exact match, like the API
   await expect(page.getByRole('table', { name: 'Audit events' }).getByRole('row').filter({ hasText: /execute/i }).first()).toBeVisible({ timeout: 20_000 });
 
   // the real API used to trigger React duplicate-key errors in the workbench/findings; none may appear
@@ -116,8 +121,12 @@ test('Phase 2 pages load against the real API without errors', async ({ page }) 
   await expect(page.getByRole('list', { name: 'ATT&CK matrix by tactic' })).toBeVisible();
   await page.goto('/reports');
   await expect(page.getByText('Time to triage p50 / p90')).toBeVisible({ timeout: 20_000 });
-  await page.goto('/reports?tab=reports');
-  await page.getByRole('table', { name: 'Reports' }).getByRole('link').first().click();
+  // generate (202 + polling), then view: every [metrics.*] chip must resolve (narrator_facts)
+  await page.getByRole('button', { name: 'Generate report' }).click();
+  await page.getByRole('dialog', { name: 'Generate a report' }).getByRole('button', { name: 'Generate' }).click();
+  await expect(page.locator('#ai-summary')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Content hash (sha256)')).toBeVisible();
+  await expect(page.locator('#ai-summary').getByRole('button', { name: /^Citation: metrics\./ }).first()).toBeVisible();
+  await expect(page.getByText('unresolved citation')).toHaveCount(0);
   expect(consoleErrors.filter((e) => /same key|unique "key"|Uncaught/i.test(e))).toEqual([]);
 });

@@ -542,8 +542,9 @@ export const handlers = [
     const q = new URL(req.url).searchParams;
     let list = d.audit;
     const actor = q.get('actor'), resource = q.get('resource'), from = q.get('from'), to = q.get('to');
-    if (actor) list = list.filter((e) => e.actor === actor || userName(e.actor).toLowerCase().includes(actor.toLowerCase()));
-    if (resource) list = list.filter((e) => e.resource.includes(resource));
+    // Exact match, like the real API (verified 2026-10-28: ?resource=act_… returns nothing, ?resource=action_request:act_… matches).
+    if (actor) list = list.filter((e) => e.actor === actor);
+    if (resource) list = list.filter((e) => e.resource === resource);
     if (from) list = list.filter((e) => +new Date(e.timestamp) >= +new Date(from));
     if (to) list = list.filter((e) => +new Date(e.timestamp) <= +new Date(to));
     return ok(list.slice(0, Math.min(Number(q.get('limit') ?? 50) || 50, 200)));

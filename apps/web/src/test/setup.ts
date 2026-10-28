@@ -1,0 +1,11 @@
+import '@testing-library/jest-dom/vitest';
+
+// jsdom lacks these; React Flow / Radix expect them.
+class RO {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver ??= RO as unknown as typeof ResizeObserver;
+window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+Element.prototype.scrollIntoView ??= () => {};

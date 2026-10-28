@@ -1,18 +1,53 @@
+# --- Python ---
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# --- Node / web ---
 node_modules/
 dist/
 build/
 coverage/
-.env
-*.local
-data/blobs/
-*.db
+*.tsbuildinfo
+.vite/
 playwright-report/
 test-results/
-~$*.docx
-docs/
+blob-report/
+
+# --- Secrets & local config (only *.example files are committed) ---
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# --- Runtime data (local blob store, SQLite dev DB, logs) ---
+/data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# --- Tool / agent working files ---
+.claude/
+.playwright-mcp/
+/*.png
+/scratch*.py
+
+# --- Editors & OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

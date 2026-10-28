@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import utcnow
-from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, NormalizedEvent, Priority, Evidence
+from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, Evidence, NormalizedEvent, Priority
 
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow

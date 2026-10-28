@@ -10,7 +10,7 @@ from tp_authz import Permission
 from tp_cases import InvalidTransition, check_transition, diff, event_type_for_changes, sla_due
 from tp_reporting import build_export_bundle
 from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import Case, CaseCreate, CaseEvent, CaseSummary, CaseStatus, Priority
+from triagepilot_schemas import Case, CaseCreate, CaseEvent, CaseStatus, CaseSummary, Priority
 
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import (
@@ -27,7 +27,15 @@ from ..db.models import (
 )
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
-from ..serializers import action_out, alert_detail, case_event_out, case_out, case_summary, evidence_out, run_out
+from ..serializers import (
+    action_out,
+    alert_detail,
+    case_event_out,
+    case_out,
+    case_summary,
+    evidence_out,
+    run_out,
+)
 from .common import (
     MAX_LIMIT,
     decode_cursor,

@@ -1,0 +1,25 @@
+# Investigation worker image. Built WITH network (build stage), run WITHOUT it (internal network only).
+# Runtime image has: no pip, no npm, no curl/wget, no shell tooling beyond busybox-less python, non-root, read-only rootfs.
+FROM python:3.11-slim AS build
+ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
+RUN pip install --no-cache-dir uv==0.10.6
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+COPY apps apps
+COPY packages packages
+COPY services services
+RUN uv sync --frozen --all-packages --no-dev
+# optional, build-time only: pre-fetch the local embedding model so nothing is downloaded at run time
+# RUN /app/.venv/bin/python -m tp_retrieval.prefetch --out /opt/models/minilm
+
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
+COPY --from=build /app /app
+# remove package managers so runtime installs are impossible even if egress existed
+RUN pip uninstall -y pip setuptools wheel >/dev/null 2>&1 || true; \
+    rm -rf /usr/local/bin/pip* /usr/local/lib/python3.11/site-packages/pip* /usr/local/lib/python3.11/ensurepip; \
+    useradd --uid 10002 --no-create-home --shell /usr/sbin/nologin worker
+USER worker
+WORKDIR /app
+EXPOSE 9000
+CMD ["python", "-m", "triagepilot_api.worker_main"]

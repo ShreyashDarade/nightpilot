@@ -1,0 +1,93 @@
+# TriagePilot dev stack. `make db-up` starts only postgres + redis; `--profile full` adds the API and the
+# contained investigation worker. Secrets come from ../../.env (git-ignored; see .env.example) - none live here.
+#
+# Network topology (AGENTIC_THREATS Phase 1 - infrastructure-enforced containment, not Python):
+#
+#   [ internet ]--(egress net)--[ egress-gateway ]--(workers_internal, internal:true)--[ investigation-worker ]
+#                                                                   \--[ api ]
+#   - workers_internal has NO route outside Docker. The worker is attached to it and nothing else.
+#   - The only container bridging out is egress-gateway, which forwards solely to the allowlisted provider host(s).
+#   - The worker has no DB/Redis credentials and no network path to postgres/redis (different networks).
+#   - Worker auth = a short-lived, tenant-bound, read-only per-run token passed in each job; it holds no standing secret.
+
+name: triagepilot
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: triagepilot
+      POSTGRES_DB: triagepilot
+      POSTGRES_PASSWORD: ${TP_DB_PASSWORD:?run scripts/dev.py once or set TP_DB_PASSWORD in .env}
+      TP_APP_DB_PASSWORD: ${TP_APP_DB_PASSWORD:?set TP_APP_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triagepilot -d triagepilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:6379:6379"]
+    networks: [backend]
+
+  api:
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/docker/Dockerfile.api}
+    environment:
+      TP_ENV: dev
+      TP_DATABASE_URL: postgresql://triagepilot_app:${TP_APP_DB_PASSWORD}@postgres:5432/triagepilot
+      TP_REDIS_URL: redis://redis:6379/0
+      TP_JWT_SECRET: ${TP_JWT_SECRET:?}
+      TP_RUN_TOKEN_SECRET: ${TP_RUN_TOKEN_SECRET:?}
+      TP_WORKER_URL: http://investigation-worker:9000
+    depends_on: {postgres: {condition: service_healthy}}
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [backend, workers_internal, default]
+    volumes: [apidata:/app/data]
+
+  egress-gateway:
+    profiles: ["full"]
+    image: nginx:1.27-alpine
+    # nginx.conf is rendered from the AI plane's allowed host list; with none configured it denies everything.
+    environment:
+      TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}
+    volumes:
+      - ./egress:/templates:ro
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache python3 >/dev/null && python3 /templates/render.py /templates/nginx.conf.template /etc/nginx/nginx.conf && exec nginx -g 'daemon off;'"]
+    networks: [workers_internal, egress]
+    read_only: false  # writes the rendered config; holds no secrets
+
+  investigation-worker:
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/docker/Dockerfile.worker}
+    environment:
+      # Model provider is reached ONLY through the egress gateway (rendered upstreams start at port 9000).
+      ANTHROPIC_BASE_URL: ${TP_WORKER_PROVIDER_URL:-http://egress-gateway:9000}
+      TRIAGEPILOT_MODEL_PROVIDER: ${TRIAGEPILOT_MODEL_PROVIDER:-deterministic}
+      TP_API_BASE: http://api:8000
+    networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 768m
+    depends_on: [api]
+
+networks:
+  backend: {}
+  workers_internal:
+    internal: true        # <- the enforcement: containers on this network have no route to the internet
+  egress: {}
+  default: {}
+
+volumes:
+  pgdata: {}
+  apidata: {}

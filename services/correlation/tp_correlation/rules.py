@@ -98,7 +98,7 @@ def correlate(subject: AlertFacts, candidates: list[AlertFacts]) -> list[Link]:
                 hits.append(("R-HOST-1H", f"shared host {shared[0]} within 60 minutes", 2))
         # R-USER-4h: shared non-generic identity within 4 hours (strong, observed)
         if _within(subject, other, timedelta(hours=4)):
-            shared_u = sorted((subject.users & other.users) - GENERIC_USERS)
+            shared_u = sorted(u for u in (subject.users & other.users) if u.lower() not in GENERIC_USERS)
             if shared_u:
                 hits.append(("R-USER-4H", f"shared identity {shared_u[0]} within 4 hours", 2))
         # R-HASH-24h: same file hash on any assets within 24h (strong)
@@ -120,7 +120,7 @@ def correlate(subject: AlertFacts, candidates: list[AlertFacts]) -> list[Link]:
         # R-SEQ-24h: ordered attack stages sharing a host or identity (heuristic)
         if _within(subject, other, timedelta(hours=24)):
             s1, s2 = _stage(subject.techniques), _stage(other.techniques)
-            if s1 and s2 and s1 != s2 and ((subject.hosts & other.hosts) or ((subject.users & other.users) - GENERIC_USERS)):
+            if s1 and s2 and s1 != s2 and ((subject.hosts & other.hosts) or any(u.lower() not in GENERIC_USERS for u in (subject.users & other.users))):
                 hits.append(("R-SEQ-24H", f"ordered attack stages ({min(s1, s2)}->{max(s1, s2)}) on shared entity", 1))
         # R-TECH-REPEAT: same technique across different assets within 24h (weak)
         if _within(subject, other, timedelta(hours=24)) and (subject.techniques & other.techniques):

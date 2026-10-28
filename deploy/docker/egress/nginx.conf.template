@@ -1,0 +1,17 @@
+# Egress allowlist gateway for investigation workers (AGENTIC_THREATS Phase 1).
+# The worker network is `internal: true` (no route to the internet). This is the ONLY container that is on both
+# that network and the outside, and it forwards to exactly the provider host(s) rendered into PROVIDER_UPSTREAMS
+# by deploy/docker/egress/render.py (from tp_model_gateway.allowed_hosts_from_env()). Everything else is refused.
+worker_processes 1;
+events { worker_connections 256; }
+http {
+  access_log /dev/stdout;
+  error_log /dev/stderr warn;
+  server_tokens off;
+  # one listener per allowlisted provider host, rendered below
+  ${PROVIDER_SERVERS}
+  server {  # default: deny everything that is not an explicit allowlisted listener
+    listen 8080 default_server;
+    return 403 "egress denied\n";
+  }
+}

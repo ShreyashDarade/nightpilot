@@ -125,7 +125,6 @@ export function WorkbenchPage() {
   const q = useRun(runId);
   const alerts = useAlerts({});
   const run = q.data;
-  const active = !run || isRunActive(run.status);
   const live = useRunStream(runId, !!run && isRunActive(run.status));
 
   // Merge the REST snapshot with streamed events (append-only, order-stable so E-numbers don't jump).

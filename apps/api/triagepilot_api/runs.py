@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -108,6 +109,10 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
         token = issue_run_token(
             secret=run_token_secret(), run_id=run_id, tenant_id=tenant_id, alert_id=ctx.alert_id, deadline_s=ctx.deadline_s
         )
+        if settings.worker_url:  # contained worker container: it gets ctx + token only, never DB access
+            outcome, err, timed_out = _run_remote(settings.worker_url, ctx, token, tenant_id, run_id)
+            _finalize(tenant_id, run_id, outcome, err, timed_out)
+            return
         tools = ScopedEvidenceTools(EvidenceService(tenant_id, run_id, ctx.alert_id, enrich), token)
         investigate, _name = ai_plane.get_investigator()
 
@@ -137,6 +142,60 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
             pass
 
 
+def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, run_id: str) -> tuple[ai_plane.Outcome | None, str | None, bool]:
+    """Call the isolated worker; persist steps as they stream; treat everything it returns as untrusted input."""
+    import json
+
+    import httpx
+    from triagepilot_schemas import InvestigationResult, ModelUsage
+
+    api_base = os.environ.get("TP_API_BASE", "http://api:8000")
+    deadline = time.monotonic() + ctx.deadline_s + 5
+    outcome: ai_plane.Outcome | None = None
+    try:
+        with httpx.Client(timeout=httpx.Timeout(10.0, read=ctx.deadline_s + 5.0)) as client:
+            with client.stream("POST", worker_url.rstrip("/") + "/run",
+                               json={"context": ctx.model_dump(mode="json"), "token": token, "api_base": api_base}) as resp:
+                resp.raise_for_status()
+                for line in resp.iter_lines():
+                    if time.monotonic() > deadline:
+                        return None, None, True
+                    if not line.strip():
+                        continue
+                    msg = json.loads(line)
+                    if msg.get("type") == "step":
+                        _persist_step(tenant_id, run_id, RunStep(**msg["step"]))
+                    elif msg.get("type") == "outcome":
+                        o = msg["outcome"]
+                        outcome = ai_plane.Outcome(
+                            result=InvestigationResult(**o["result"]) if o.get("result") else None,
+                            status=RunStatus(o["status"]),
+                            steps=[RunStep(**s) for s in o.get("steps", [])],
+                            usage=[ModelUsage(**u) for u in o.get("usage", [])],
+                            prompt_version=str(o.get("prompt_version", ""))[:64], retrieval_version=str(o.get("retrieval_version", ""))[:64],
+                            error=o.get("error"), security_events=list(o.get("security_events", []))[:50],
+                        )
+    except httpx.TimeoutException:
+        return None, None, True
+    except Exception as exc:  # noqa: BLE001 - malformed/hostile worker output is a controlled failure
+        log.error("remote worker failure run=%s type=%s", run_id, type(exc).__name__)
+        return None, f"worker failure ({type(exc).__name__})", False
+    return outcome, None if outcome else "worker returned no outcome", False
+
+
+def _verify_citations(db: Session, tenant_id: str, run_id: str, outcome: ai_plane.Outcome) -> list[str]:
+    """API-side trust boundary: every cited evidence id must be in THIS run's evidence set."""
+    from .db.models import RunEvidenceRow
+
+    if outcome.result is None:
+        return []
+    allowed = set(db.execute(select(RunEvidenceRow.evidence_id).where(
+        RunEvidenceRow.tenant_id == tenant_id, RunEvidenceRow.run_id == run_id)).scalars())
+    cited = {i for c in outcome.result.claims for i in c.evidence_ids} | {
+        i for a in outcome.result.proposed_actions for i in a.evidence_ids}
+    return sorted(cited - allowed)
+
+
 def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, error: str | None, timed_out: bool) -> None:
     with tenant_session(tenant_id) as db:
         run = db.execute(
@@ -156,6 +215,10 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
         else:
             run.status = RunStatus(outcome.status).value
             run.error = outcome.error
+            foreign = _verify_citations(db, tenant_id, run_id, outcome)
+            if foreign:  # never publish citations the run did not retrieve (FR-009); downgrade to human review
+                run.status = "needs_review"
+                outcome.security_events.append({"type": "foreign_citation_dropped", "count": len(foreign)})
             run.prompt_version, run.retrieval_version = outcome.prompt_version, outcome.retrieval_version
             for sec in outcome.security_events[:50]:  # redaction counts, dropped foreign evidence, injection flags...
                 audit.record(

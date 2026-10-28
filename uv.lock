@@ -2206,6 +2206,11 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "triagepilot-api" },
+    { name = "triagepilot-enrichment" },
+    { name = "triagepilot-investigations" },
+    { name = "triagepilot-model-gateway" },
+    { name = "triagepilot-retrieval" },
+    { name = "triagepilot-risk-engine" },
     { name = "triagepilot-schemas" },
 ]
 
@@ -2219,6 +2224,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "triagepilot-api", editable = "apps/api" },
+    { name = "triagepilot-enrichment", editable = "services/enrichment" },
+    { name = "triagepilot-investigations", editable = "services/investigations" },
+    { name = "triagepilot-model-gateway", editable = "services/model_gateway" },
+    { name = "triagepilot-retrieval", editable = "services/retrieval" },
+    { name = "triagepilot-risk-engine", editable = "services/risk_engine" },
     { name = "triagepilot-schemas", editable = "packages/schemas" },
 ]
 
@@ -2251,9 +2261,11 @@ source = { editable = "apps/api" }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "pyjwt" },
     { name = "sqlalchemy" },
     { name = "triagepilot-actions" },
     { name = "triagepilot-authz" },
@@ -2272,9 +2284,11 @@ dependencies = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "fastapi", specifier = ">=0.111" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pydantic-settings", specifier = ">=2.3" },
+    { name = "pyjwt", specifier = ">=2.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "triagepilot-actions", editable = "services/actions" },
     { name = "triagepilot-authz", editable = "packages/authz" },

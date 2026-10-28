@@ -102,7 +102,7 @@ export function EntityGraph({ entities, edges, height = 460, highlight }: { enti
 
   return (
     <div style={{ height }} className="overflow-hidden rounded-lg border border-line/20 bg-void/30" role="region" aria-label="Entity relationship graph. A text list of relationships follows.">
-      <ReactFlow nodes={nodes} edges={rfEdges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} nodesConnectable={false} proOptions={{ hideAttribution: true }} minZoom={0.3} maxZoom={1.8}>
+      <ReactFlow nodes={nodes} edges={rfEdges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} nodesConnectable={false} minZoom={0.3} maxZoom={1.8}>
         <Background gap={26} color="rgb(140 175 235 / 0.1)" />
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>

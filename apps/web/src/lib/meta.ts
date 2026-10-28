@@ -13,6 +13,7 @@ import type {
   CaseStatus,
   ClaimSupport,
   EntityKind,
+  KillChainStage,
   Priority,
   RunStatus,
   ScoreComponentName,
@@ -116,3 +117,12 @@ export const GRAPH_NODES = [
   { id: 'synthesize', label: 'Synthesize' },
   { id: 'verify', label: 'Verify' },
 ] as const;
+
+/** Kill-chain stages for agentic-threat incidents, in progression order. */
+export const KILL_CHAIN: { id: KillChainStage; label: string; blurb: string }[] = [
+  { id: 'discovery', label: 'Discovery', blurb: 'Probing the environment' },
+  { id: 'escape_attempt', label: 'Escape attempt', blurb: 'Leaving the sandbox boundary' },
+  { id: 'privilege_escalation', label: 'Privilege escalation', blurb: 'Gaining broader access' },
+  { id: 'defense_evasion', label: 'Defense evasion', blurb: 'Hiding or disabling telemetry' },
+];
+export const stageLabel = (s: KillChainStage) => KILL_CHAIN.find((k) => k.id === s)?.label ?? s;

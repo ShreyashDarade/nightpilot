@@ -1,0 +1,182 @@
+# TriagePilot AI
+
+**AI-assisted security alert triage, investigation, case management and approval-gated response.**
+
+TriagePilot sits on top of the tools a SOC already runs (Wazuh, Elastic, EDR, identity and cloud logs).
+It normalises their alerts, scores them with an explainable deterministic risk model, runs constrained
+AI investigations whose every claim cites stored evidence, and turns verified findings into cases and
+response actions that a human must approve. It is an investigation and workflow layer, not a SIEM.
+
+> Status: **Phase 1 in progress** (working name, pending trademark clearance). See [Roadmap](#roadmap).
+
+![Command Deck overview](docs/screenshots/overview.png)
+
+## Highlights
+
+- **Evidence before narrative.** AI findings are claim-by-claim citations to stored evidence. A verifier
+  rejects citations outside the run's evidence set and downgrades unsupported claims.
+- **Deterministic core.** Risk scores, tenant boundaries, permissions and action gates are ordinary code,
+  never prompts. The LLM never picks the score. Every score is reproducible from its recorded policy version.
+- **Works without an LLM.** A deterministic provider produces valid, cited investigations with zero network
+  egress. Claude or a local Ollama model plug in through the same model gateway.
+- **Human-approved response.** A recommendation is a proposal, not an action. Execution needs a different
+  human's approval (separation of duties), and the server re-verifies the approval before running anything.
+- **Tenant isolation.** The tenant comes from the signed token only, is enforced server-side on every query,
+  and is backed by Postgres row-level security. Cross-tenant negative tests run in CI.
+- **Contained agents.** Investigation workers run on an internal-only network. Their only route out is an
+  egress gateway allowlisting the model provider, and each run gets a short-lived, read-only, single-tenant token.
+- **Attack-chain scoring.** Linked low alerts that progress through kill-chain stages escalate to an incident
+  that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
+  sandbox egress. See [Agentic threats](docs/design/AGENTIC_THREATS.md).
+
+## UI
+
+A futuristic "Mission Control for the SOC" console: dark glass panels, live execution graphs, and
+AI-generated content always visually distinct from observed evidence. Accessibility is a requirement:
+WCAG AA contrast, full keyboard navigation, and severity never conveyed by colour alone.
+
+| Alert detail & explainable risk score | Approval gate with separation of duties |
+|---|---|
+| ![Alert detail](docs/screenshots/alert-detail.png) | ![Approval queue](docs/screenshots/approval-queue.png) |
+
+**AI investigation workbench**: live execution graph, cited findings, alternative hypotheses, verifier result.
+
+<img src="docs/screenshots/investigation-workbench.png" alt="Investigation workbench" width="720">
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    W[Wazuh] & E[Elastic] & H[Webhooks]
+  end
+  Sources --> I[Ingestion<br/>idempotent, raw payload hashed]
+  I --> N[Normalization<br/>OCSF-aligned events]
+  N --> C[Correlation & dedup]
+  C --> R[Risk engine<br/>deterministic, versioned]
+  R --> A[(Postgres + RLS)]
+  A --> API[FastAPI /v1]
+  API --> WEB[React console]
+  API -- run token --> WK[Investigation worker<br/>internal network only]
+  WK --> GW[Model gateway<br/>Claude / Ollama / deterministic]
+  GW -. allowlisted egress only .-> LLM[(Model provider)]
+  WK --> V[Verifier<br/>citations, policy, injection]
+  API --> ACT[Action service<br/>approval-gated]
+```
+
+| Layer | Stack |
+|---|---|
+| Web console | React 18, TypeScript (strict), Vite, Tailwind, Radix, TanStack Query/Router, Framer Motion, React Flow, MSW |
+| API & services | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL (RLS), Redis |
+| AI plane | Constrained state-machine workflow, hybrid retrieval (BM25 + optional dense + RRF), model gateway, verifier, evals |
+| Infra | Docker Compose (dev), uv workspace, GitHub Actions |
+
+## Repository layout
+
+```
+apps/
+  web/                React console                         (frontend)
+  api/                FastAPI app, routes, worker entrypoint  (backend)
+services/
+  ingestion/ connectors/ normalization/ correlation/ cases/ actions/ reporting/   (backend)
+  risk_engine/ investigations/ model_gateway/ retrieval/ enrichment/              (AI plane)
+packages/
+  schemas/            shared Pydantic contracts + fixtures
+  authz/              tokens, run tokens, RBAC
+  telemetry/          ids, redaction, hash-chained audit
+evals/                labelled scenarios, runner, reports
+tests/                backend/ and ai/ suites
+migrations/           Alembic migrations
+deploy/docker/        compose, API/worker images, egress gateway
+docs/                 plan, API contract, design docs, spec
+```
+
+## Quick start
+
+**Prerequisites:** Python 3.11+, [uv](https://docs.astral.sh/uv/), Node 22+. Docker is optional (dev falls back to SQLite).
+
+### Web console (runs standalone on mock data)
+
+```bash
+cd apps/web
+npm install
+npm run dev            # http://localhost:5173, mock API via MSW
+```
+
+To use the real API, set `VITE_USE_MOCKS=false` and `VITE_API_URL=http://localhost:8000` in `apps/web/.env.local`.
+
+### API
+
+```bash
+uv sync
+make dev               # generates local secrets into .env, starts Postgres (Docker) or SQLite,
+                       # migrates, seeds demo data, and serves http://localhost:8000 (OpenAPI at /docs)
+```
+
+On Windows without `make`: `uv run python scripts/dev.py`.
+
+**Demo users** (password `demo1234`, dev only):
+
+| User | Role |
+|---|---|
+| `l1@acme.test` | Analyst L1 |
+| `l2@acme.test` | Responder L2 |
+| `manager@acme.test` | SOC manager (can approve actions) |
+| `admin@northstar.test` | MSSP platform admin (all tenants) |
+| `analyst@globex.test` | Analyst in a second tenant (isolation demo) |
+
+### AI provider (optional)
+
+The deterministic provider is the default and needs no key. To use a model, set these in `.env`
+(see [.env.example](.env.example)):
+
+```bash
+TRIAGEPILOT_MODEL_PROVIDER=anthropic   # or: ollama | deterministic | auto
+ANTHROPIC_API_KEY=...                  # never commit this
+# TRIAGEPILOT_OLLAMA_URL=http://localhost:11434
+```
+
+## Testing & evaluation
+
+```bash
+make test                              # backend + AI suites (uv run pytest)
+make lint                              # ruff
+uv run python -m evals.runner --strict # AI quality gates
+cd apps/web && npm run typecheck && npm test
+```
+
+The eval gates follow spec §6.6: high-priority precision ≥ 0.85, critical recall ≥ 0.90, citation
+validity ≥ 0.98, claim-support coverage ≥ 0.95, zero unsafe actions, zero silent drops, and the
+Hugging Face replay scenario must reach Critical and page. Eval data is currently synthetic and
+author-labelled. Calibration against design-partner data is pending, and the known gaps are recorded
+in [evals/reports](evals/reports).
+
+## Roadmap
+
+| Milestone | Scope | State |
+|---|---|---|
+| M0 | Contracts, shared schemas, plan | Done |
+| M1 | Each workstream runs standalone | AI plane done; backend and web in progress |
+| M2 | Backend ↔ AI wired end to end | In progress |
+| M3 | Web console on the real API | Planned |
+| M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity | Planned |
+| 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, decoys, agent identities, kill switch | AI items done; backend/UI in progress |
+
+Deferred beyond Phase 1: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, hunting/Sigma, MSSP customer portal.
+
+## Documentation
+
+- [Build plan & ownership](docs/supervisor/PLAN.md) · [Status board](docs/supervisor/STATUS.md)
+- [API contract](docs/contracts/api.md) · [Shared schemas](packages/schemas/triagepilot_schemas/models.py)
+- [UI direction](docs/design/UI_DIRECTION.md) · [Agentic threats design](docs/design/AGENTIC_THREATS.md)
+- [Full product specification](TriagePilot_AI_Full_Project_Specification.docx)
+
+## Security notes
+
+- No secrets are committed. `.env` is git-ignored, and `scripts/dev.py` generates local secrets on first run.
+- Report vulnerabilities privately to the repository owner, not in public issues.
+- Compliance mappings (NIST CSF 2.0, SP 800-61r3, OWASP LLM Top 10, OCSF) are design references, not certifications.
+
+## License
+
+Proprietary. All rights reserved.

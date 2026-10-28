@@ -1,6 +1,32 @@
-"""Deterministic risk scoring (spec section 7). Entry point: `score(inputs, policy)`."""
+"""Deterministic risk scoring (spec section 7). Entry points: `score(inputs, policy)` and `score_incident(...)`."""
 
-from .engine import is_reproducible, score
-from .policy import DEFAULT_POLICY, POLICY_V1_VERSION, default_policy
+from .chain import is_incident_reproducible, score_incident
+from .chain_policy import CHAIN_POLICY_VERSION, DEFAULT_CHAIN_POLICY, ChainPolicy
+from .engine import is_reproducible, needs_human_review, score
+from .policy import (
+    DEFAULT_POLICY,
+    POLICIES,
+    POLICY_V1_1_VERSION,
+    POLICY_V1_VERSION,
+    default_policy,
+    get_policy,
+)
+from .rules import validate_rule
 
-__all__ = ["DEFAULT_POLICY", "POLICY_V1_VERSION", "default_policy", "is_reproducible", "score"]
+__all__ = [
+    "CHAIN_POLICY_VERSION",
+    "DEFAULT_CHAIN_POLICY",
+    "DEFAULT_POLICY",
+    "POLICIES",
+    "POLICY_V1_1_VERSION",
+    "POLICY_V1_VERSION",
+    "ChainPolicy",
+    "default_policy",
+    "get_policy",
+    "is_incident_reproducible",
+    "is_reproducible",
+    "needs_human_review",
+    "score",
+    "score_incident",
+    "validate_rule",
+]

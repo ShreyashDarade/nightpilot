@@ -6,11 +6,18 @@ requires-python = ">=3.11"
 dependencies = [
   "triagepilot-api",
   "triagepilot-schemas",
+  "triagepilot-risk-engine",
+  "triagepilot-investigations",
+  "triagepilot-enrichment",
+  "triagepilot-model-gateway",
+  "triagepilot-retrieval",
 ]
 
 [tool.uv]
 package = false
-dev-dependencies = [
+
+[dependency-groups]
+dev = [
   "pytest>=8",
   "httpx>=0.27",
   "ruff>=0.5",
@@ -28,6 +35,11 @@ members = [
 [tool.uv.sources]
 triagepilot-api = { workspace = true }
 triagepilot-schemas = { workspace = true }
+triagepilot-risk-engine = { workspace = true }
+triagepilot-investigations = { workspace = true }
+triagepilot-enrichment = { workspace = true }
+triagepilot-model-gateway = { workspace = true }
+triagepilot-retrieval = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests/backend", "tests/ai"]
@@ -40,3 +52,6 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E702", "E741", "E401", "B017", "B018"]

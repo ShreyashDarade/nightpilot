@@ -140,7 +140,7 @@ function EvidencePanel({ alert }: { alert: AlertDetail }) {
             <ol className="relative space-y-3 border-l border-line/25 pl-5">
               {events.data?.map((e) => (
                 <li key={e.id} className="relative">
-                  <span aria-hidden className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-cyan bg-base" />
+                  <span aria-hidden className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-cyan bg-canvas" />
                   <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
                     <Time iso={e.event_time} />
                     <span className="font-mono uppercase">{e.source}</span>

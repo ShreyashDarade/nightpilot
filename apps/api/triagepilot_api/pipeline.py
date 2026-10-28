@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
 from tp_ingestion import BlobIntegrityError, BlobStore
 from tp_normalization import normalize
-from tp_telemetry import new_id, utcnow
+from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
 from . import ai_plane, audit
@@ -31,7 +31,6 @@ from .db.models import (
     RawEventRow,
 )
 from .serializers import event_out
-from tp_telemetry import canonical_json
 
 _ORDER = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 

@@ -1,5 +1,6 @@
 import {
   Activity,
+  BellRing,
   BrainCircuit,
   Briefcase,
   Compass,
@@ -25,8 +26,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** shown as a "coming soon" stub */
   soon?: boolean;
-  /** only for the platform operator (MSSP-parent admin) */
-  platformOnly?: boolean;
+  /** only for administrators (platform operators see the full page) */
+  adminOnly?: boolean;
   badge?: 'approvals' | 'pages' | 'review';
   shortcut?: string;
   keywords?: string;
@@ -43,7 +44,8 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/', label: 'Overview', icon: Gauge, shortcut: 'g o', keywords: 'command deck dashboard' },
       { to: '/alerts', label: 'Alerts', icon: ShieldAlert, shortcut: 'g a', keywords: 'queue triage' },
-      { to: '/incidents', label: 'Incidents', icon: Siren, badge: 'pages', shortcut: 'g n', keywords: 'attack chain kill chain paging agentic' },
+      { to: '/incidents', label: 'Incidents', icon: Siren, shortcut: 'g n', keywords: 'attack chain kill chain agentic' },
+      { to: '/pages', label: 'Pages', icon: BellRing, badge: 'pages', shortcut: 'g g', keywords: 'paging acknowledge sla on-call' },
       { to: '/review', label: 'Review queue', icon: UserSearch, badge: 'review', shortcut: 'g r', keywords: 'human review low score missing context' },
       { to: '/investigations', label: 'Investigations', icon: BrainCircuit, shortcut: 'g i', keywords: 'ai workbench runs' },
       { to: '/graph', label: 'Entity graph', icon: Network, shortcut: 'g e', keywords: 'pivot relationships' },
@@ -63,7 +65,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
-      { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, platformOnly: true, keywords: 'kill switch circuit breaker platform' },
+      { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },
     ],
   },
   {

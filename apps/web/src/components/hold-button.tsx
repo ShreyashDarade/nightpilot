@@ -69,7 +69,12 @@ export function HoldButton({
     raf.current = requestAnimationFrame(tick);
   }, [disabled, busy, tick]);
 
-  useEffect(() => () => raf.current && cancelAnimationFrame(raf.current), []);
+  useEffect(
+    () => () => {
+      if (raf.current) cancelAnimationFrame(raf.current);
+    },
+    [],
+  );
 
   return (
     <>

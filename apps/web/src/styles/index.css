@@ -200,7 +200,7 @@
   --xy-minimap-background-color-default: rgb(var(--panel));
   --xy-attribution-background-color-default: transparent;
 }
-.react-flow__attribution { display: none; }
+.react-flow__attribution { opacity: 0.6; font-size: 10px; }
 .react-flow__node:focus-visible { outline: 2px solid rgb(var(--cyan)); border-radius: 12px; }
 
 @media (prefers-reduced-motion: reduce) {

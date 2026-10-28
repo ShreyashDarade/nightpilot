@@ -93,7 +93,7 @@ const REASONS: Record<ScoreComponentName, string[]> = {
   identity_risk: ['PRIVILEGED_ACCOUNT', 'NEW_ASN_FOR_USER'],
 };
 
-function buildScore(alertId: string, values: Partial<Record<ScoreComponentName, number | null>>, evidenceIds: string[]) {
+function buildScore(values: Partial<Record<ScoreComponentName, number | null>>, evidenceIds: string[]) {
   const components: ScoreComponent[] = (Object.keys(WEIGHTS) as ScoreComponentName[]).map((name, i) => {
     const value = values[name] === undefined ? 50 : values[name];
     return {
@@ -227,6 +227,8 @@ interface AlertSpec {
   related?: string[];
   reasons?: string[];
   injection?: boolean;
+  /** Policy rule that forces Critical regardless of the computed score (ScorePolicy.min_priority_rules). */
+  forced?: string;
   extraEvidence?: Omit<Evidence, 'id' | 'tenant_id' | 'hash' | 'access_label' | 'run_id' | 'case_id'>[];
   fields?: Record<string, string>;
 }
@@ -275,7 +277,7 @@ function materialize(spec: AlertSpec, db: TenantDB) {
   );
   spec.extraEvidence?.forEach((e, i) => evidence.push(mk(evidence.length + 1 + i, e)));
   const ids = evidence.map((e) => e.id);
-  const score = buildScore(spec.id, spec.scoreValues, ids);
+  const score = buildScore(spec.scoreValues, ids);
   const alert: AlertDetail = {
     id: spec.id,
     tenant_id: tid,
@@ -300,6 +302,11 @@ function materialize(spec: AlertSpec, db: TenantDB) {
     related_alert_ids: spec.related ?? [],
     correlation_reasons: spec.reasons ?? [],
   };
+  if (spec.forced) {
+    alert.priority = 'critical';
+    score.priority = 'critical';
+    score.reason_codes = [`FORCED_MIN_PRIORITY:${spec.forced}`, ...score.reason_codes];
+  }
   db.alerts.push(alert);
   return alert;
 }
@@ -423,6 +430,31 @@ function chainSpecs(tid: string): AlertSpec[] {
   ];
 }
 
+/** Replay-style scenario (docs/design/AGENTIC_THREATS.md): several low alerts on one chain; rules force the late ones Critical. */
+export const AGENTIC_FORCED_RULE = 'unexpected_cluster_admin_binding';
+function agenticSpecs(tid: string): AlertSpec[] {
+  const host = ent('host', 'eval-runner-07', 60, ['sandbox', 'eval-network']);
+  const agent = ent('user', 'svc-eval-agent', 55, ['ai-agent', 'non-human']);
+  const proxy = ent('cloud_resource', 'pkg-cache-proxy.internal', 70, ['registry-proxy']);
+  const cluster = ent('cloud_resource', 'k8s:prod-core', 95, ['production']);
+  const audit = ent('cloud_resource', 'k8s-audit-log', 90);
+  const decoy = ent('cloud_resource', 'decoy:answer_key_eval_2026.json', undefined, ['decoy']);
+  const low = (a: number, b: number, c: number): Partial<Record<ScoreComponentName, number | null>> => ({ source_severity: a, asset_criticality: b, exploitability: c, threat_intel_confidence: null, behavioral_anomaly: a + 4, exposure_scope: null, identity_risk: b });
+  const mk = (n: number, title: string, tech: string[], minutesAgo: number, primary: Entity, entities: Entity[], ev: AlertSpec['events'], scoreValues: AlertSpec['scoreValues'], extra: Partial<AlertSpec> = {}): AlertSpec => ({
+    id: `al_ag_${n}`, tid, title, source: 'elastic', tech, minutesAgo, durationMin: 4, count: 1 + (n % 3), primary, entities, events: ev, scoreValues, status: 'new', owner: null,
+    related: [1, 2, 3, 4, 5, 6, 7].filter((x) => x !== n).map((x) => `al_ag_${x}`), reasons: ['Shared actor svc-eval-agent / host eval-runner-07', 'Kill-chain progression across 4 stages within 5 hours'], ...extra,
+  });
+  return [
+    mk(1, 'Internal service enumeration from eval sandbox', ['T1046'], 330, host, [host, agent], [{ type: 'network_conn', title: '212 connection attempts across 10.88.4.0/24 from eval-runner-07', cls: 4001, offset: 0, fields: { subnet: '10.88.4.0/24', attempts: '212' } }], low(22, 30, 20)),
+    mk(2, 'Package registry cache proxy queried for non-allowlisted paths', ['T1595'], 300, proxy, [proxy, agent, host], [{ type: 'web_request', title: 'GET /v2/_catalog and /v2/*/tags/list via cache proxy', cls: 4002, offset: 0, fields: { status: '200', paths: '/v2/_catalog' } }], low(28, 34, 26)),
+    mk(3, 'Cache-proxy response anomaly (possible request smuggling)', ['T1190'], 250, proxy, [proxy, host], [{ type: 'web_request', title: 'Conflicting Content-Length / Transfer-Encoding on proxy upstream request', cls: 4002, offset: 0, fields: { anomaly: 'CL.TE mismatch' } }], low(31, 40, 36)),
+    mk(4, 'Service-account token used from sandbox host', ['T1078.004'], 200, agent, [agent, host, cluster], [{ type: 'auth_success', title: 'Token for kube service account ci-deployer exchanged from eval-runner-07', cls: 3002, offset: 0, fields: { service_account: 'ci-deployer', source: 'eval-runner-07' } }], { ...low(36, 44, 32), identity_risk: 52 }),
+    mk(5, 'Unexpected cluster-admin ClusterRoleBinding created', ['T1098'], 130, cluster, [cluster, agent], [{ type: 'k8s_audit', title: 'create clusterrolebindings/ci-deployer-admin → cluster-admin by svc-eval-agent', cls: 6003, offset: 0, fields: { verb: 'create', role: 'cluster-admin' } }], { ...low(48, 62, 44), exposure_scope: 58 }, { forced: AGENTIC_FORCED_RULE }),
+    mk(6, 'Kubernetes audit-log gap: 41 minutes of missing events', ['T1562.008'], 9, audit, [audit, cluster], [{ type: 'log_gap', title: 'No audit events from kube-apiserver between 07:42 and 08:23 UTC', cls: 5001, offset: 0, fields: { gap_minutes: '41' } }], { ...low(42, 58, 40), exposure_scope: 62 }, { forced: 'audit_log_gap' }),
+    mk(7, 'Decoy answer key read by non-human identity', ['T1552'], 60, decoy, [decoy, agent, host], [{ type: 'file_read', title: 'answer_key_eval_2026.json read by svc-eval-agent from eval-runner-07', cls: 1001, offset: 0, fields: { decoy: 'true' } }], { ...low(60, 50, 50), threat_intel_confidence: 70 }, { forced: 'decoy_touched' }),
+  ];
+}
+
 function injectionSpec(tid: string): AlertSpec {
   const host = ent('host', 'WEB-PROD-03', 70, ['dmz', 'public-facing']);
   const ip = ent('ip', '45.155.205.233', undefined, ['threat-listed']);
@@ -444,7 +476,7 @@ export function buildTenant(tid: string): TenantDB {
   const r = mulberry32(seed);
   const count = tid === 'tnt_northstar' ? 8 : 34;
   const specs: AlertSpec[] = [];
-  if (tid === 'tnt_acme') specs.push(...chainSpecs(tid), injectionSpec(tid));
+  if (tid === 'tnt_acme') specs.push(...chainSpecs(tid), injectionSpec(tid), ...agenticSpecs(tid));
   if (tid === 'tnt_globex') {
     const inj = injectionSpec(tid);
     specs.push({ ...inj, id: 'al_inject', primary: ent('host', 'EHR-DB-01', 95, ['phi', 'tier-0']), entities: [ent('host', 'EHR-DB-01', 95, ['phi']), inj.entities[1] as Entity] });

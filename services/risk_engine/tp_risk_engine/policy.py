@@ -9,6 +9,7 @@ from __future__ import annotations
 from triagepilot_schemas import Priority, ScorePolicy
 
 POLICY_V1_VERSION = "risk-policy-1.0"
+POLICY_V1_1_VERSION = "risk-policy-1.1"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -30,8 +31,11 @@ V1_THRESHOLDS: dict[Priority, float] = {
 }
 
 # Rule = conjunction of conditions; when all match, priority is raised to at least "min".
-# Supported conditions: technique (prefix match, so T1059 covers T1059.001), event_type,
-# field + equals, known_exploited, asset_criticality_gte, intel_confidence_gte, privileged_identity.
+# Event-level conditions must all hold on the SAME event: technique (prefix match, so T1059 covers T1059.001),
+# event_type, event_type_in, field + equals, field_in {field: [values]}, entity_label, entity_label_in,
+# unless_any_field [fields] (exemption: the rule does not fire on an event where any of these is set), and
+# any_of [sub-rules of event-level conditions] (OR). Alert-level conditions: known_exploited,
+# asset_criticality_gte, intel_confidence_gte, privileged_identity. Unknown keys make a rule invalid (never fires).
 V1_MIN_PRIORITY_RULES: list[dict] = [
     {"id": "ransomware_technique", "technique": "T1486", "min": "critical"},
     {"id": "inhibit_recovery", "technique": "T1490", "min": "critical"},
@@ -52,14 +56,80 @@ V1_MIN_PRIORITY_RULES: list[dict] = [
     {"id": "log_clearing", "technique": "T1070.001", "min": "high"},
 ]
 
+# Phase 1.5 forced-Critical rules (docs/design/AGENTIC_THREATS.md). Field names are the shared convention with the
+# backend's normalizers: src_zone, egress_allowlisted, cluster_admin_binding, k8s.{verb,role_ref}, audit_log_tampered,
+# authorized_change, decoy_tripped, entity labels sandbox/ci/eval/decoy.
+V1_1_EXTRA_RULES: list[dict] = [
+    {
+        "id": "k8s_cluster_admin_binding",
+        "any_of": [
+            {"field": "cluster_admin_binding", "equals": True},
+            {"field": "k8s.role_ref", "equals": "cluster-admin", "field_in": {"k8s.verb": ["create", "update", "patch"]}},
+        ],
+        "unless_any_field": ["authorized_change"],
+        "min": "critical",
+    },
+    {
+        "id": "audit_log_tamper",
+        "any_of": [
+            {"event_type_in": ["audit_log_deleted", "audit_log_gap"]},
+            {"field": "audit_log_tampered", "equals": True},
+        ],
+        "unless_any_field": ["authorized_change"],
+        "min": "critical",
+    },
+    {
+        "id": "decoy_touched",
+        "any_of": [
+            {"event_type": "decoy_tripped"},
+            {"field": "decoy_tripped", "equals": True},
+            {"entity_label": "decoy"},
+        ],
+        "min": "critical",
+    },
+    {
+        "id": "sandbox_egress",
+        "event_type_in": ["network_conn", "dns_query", "proxy_request"],
+        "any_of": [
+            {"field_in": {"src_zone": ["sandbox", "ci", "eval"]}},
+            {"entity_label_in": ["sandbox", "ci", "eval"]},
+        ],
+        "unless_any_field": ["egress_allowlisted"],
+        "min": "critical",
+    },
+]
 
-def default_policy() -> ScorePolicy:
+
+def policy_v1_0() -> ScorePolicy:
+    """Frozen: the policy scores were computed with at M1. Never edit; add a new version instead."""
     return ScorePolicy(
         version=POLICY_V1_VERSION,
         weights=dict(V1_WEIGHTS),
         thresholds=dict(V1_THRESHOLDS),
         min_priority_rules=[dict(r) for r in V1_MIN_PRIORITY_RULES],
     )
+
+
+def policy_v1_1() -> ScorePolicy:
+    """Same weights and thresholds as 1.0; adds the forced-Critical rules."""
+    return ScorePolicy(
+        version=POLICY_V1_1_VERSION,
+        weights=dict(V1_WEIGHTS),
+        thresholds=dict(V1_THRESHOLDS),
+        min_priority_rules=[*[dict(r) for r in V1_MIN_PRIORITY_RULES], *[dict(r) for r in V1_1_EXTRA_RULES]],
+    )
+
+
+def default_policy() -> ScorePolicy:
+    return policy_v1_1()
+
+
+POLICIES: dict[str, ScorePolicy] = {POLICY_V1_VERSION: policy_v1_0(), POLICY_V1_1_VERSION: policy_v1_1()}
+
+
+def get_policy(version: str) -> ScorePolicy:
+    """Look up a recorded policy version so an old score can be reproduced (FR-007)."""
+    return POLICIES[version].model_copy(deep=True)
 
 
 DEFAULT_POLICY: ScorePolicy = default_policy()

@@ -7,12 +7,12 @@ via `missing_inputs` and `completeness`. The LLM never touches this module.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
 
 from triagepilot_schemas import Priority, ScoreComponent, ScoreInputs, ScorePolicy, ScoreResult
 
 from . import components as C
 from .policy import DEFAULT_POLICY, PRIORITY_ORDER, priority_rank
+from .rules import rule_matches, validate_rule
 
 LOW_COMPLETENESS = 0.6
 
@@ -64,12 +64,23 @@ def score(
     base_priority = _label(raw, policy)
     priority = base_priority
     for idx, rule in enumerate(policy.min_priority_rules):
-        if _rule_matches(rule, inputs):
+        rid = rule.get("id", f"rule_{idx}")
+        if validate_rule(rule):
+            reasons.append(f"invalid_rule:{rid}")  # never fires; surfaced so a bad policy is noticed
+            continue
+        if rule_matches(rule, inputs):
             target = Priority(rule["min"])
-            rid = rule.get("id", f"rule_{idx}")
             if priority_rank(target) > priority_rank(priority):
                 priority = target
                 reasons.append(f"override:min_priority:{target.value}:{rid}")
+
+    # No silent drop: a low-ranked alert we are also unsure about goes to a human, never to auto-suppression.
+    medium_floor = policy.thresholds.get(Priority.MEDIUM, 0.0)
+    if completeness < LOW_COMPLETENESS and (
+        priority_rank(priority) < priority_rank(Priority.MEDIUM) and (raw < medium_floor or den == 0)
+    ):
+        reasons.append("review:low_score_low_completeness")
+        reasons.append("route:human_review")
 
     reasons.insert(0, f"priority:{priority.value}")
     return ScoreResult(
@@ -98,36 +109,6 @@ def _label(raw: float, policy: ScorePolicy) -> Priority:
     return Priority.INFO
 
 
-def _rule_matches(rule: dict[str, Any], inputs: ScoreInputs) -> bool:
-    conds = 0
-    if "technique" in rule:
-        conds += 1
-        if not any(t == rule["technique"] or t.startswith(rule["technique"] + ".") for t in C.all_techniques(inputs)):
-            return False
-    if "event_type" in rule:
-        conds += 1
-        if not any(e.event_type == rule["event_type"] for e in inputs.events):
-            return False
-    if "field" in rule:
-        conds += 1
-        want = rule.get("equals", True)
-        if not any(C._lookup(e, rule["field"]) == want for e in inputs.events):
-            return False
-    if rule.get("known_exploited"):
-        conds += 1
-        if not C.known_exploited(inputs):
-            return False
-    if "asset_criticality_gte" in rule:
-        conds += 1
-        crit = C.max_asset_criticality(inputs)
-        if crit is None or crit < rule["asset_criticality_gte"]:
-            return False
-    if "intel_confidence_gte" in rule:
-        conds += 1
-        if not any(o.confidence >= rule["intel_confidence_gte"] for o in inputs.intel_matches):
-            return False
-    if rule.get("privileged_identity"):
-        conds += 1
-        if not C.has_privileged_identity(inputs):
-            return False
-    return conds > 0  # an empty rule never matches
+def needs_human_review(result: ScoreResult) -> bool:
+    """True when the alert must go to the human-review queue and must never be auto-suppressed."""
+    return "route:human_review" in result.reason_codes

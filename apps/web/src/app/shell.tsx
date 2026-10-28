@@ -63,11 +63,11 @@ function Sidebar() {
   const s = useSession();
   const badges = useNavBadges();
   return (
-    <aside className="sticky top-0 z-30 flex h-screen w-16 shrink-0 flex-col gap-3 border-r border-line/[0.14] bg-base/70 px-2 py-4 backdrop-blur-xl lg:w-64 lg:px-3" aria-label="Primary">
+    <aside className="sticky top-0 z-30 flex h-screen w-16 shrink-0 flex-col gap-3 border-r border-line/[0.14] bg-canvas/70 px-2 py-4 backdrop-blur-xl lg:w-64 lg:px-3" aria-label="Primary">
       <Logo />
       <nav className="mt-2 flex-1 space-y-4 overflow-y-auto pr-0.5">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.platformOnly || s.isPlatformOperator);
+          const items = g.items.filter((i) => !i.adminOnly || s.can('killSwitch'));
           if (!items.length) return null;
           return (
             <div key={g.label}>
@@ -231,7 +231,7 @@ export function Shell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <PlatformBanners />
         <DegradedBanner />
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line/[0.14] bg-base/60 px-4 py-2.5 backdrop-blur-xl">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line/[0.14] bg-canvas/60 px-4 py-2.5 backdrop-blur-xl">
           <button
             type="button"
             onClick={() => setPalette(true)}

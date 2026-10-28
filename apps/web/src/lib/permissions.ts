@@ -8,13 +8,17 @@ export type Capability =
   | 'proposeAction'
   | 'approve'
   | 'readAudit'
-  | 'manageConnectors';
+  | 'manageConnectors'
+  | 'ackPage'
+  | 'manageDecoys'
+  | 'manageIdentities'
+  | 'killSwitch';
 
 const matrix: Record<Role, Capability[]> = {
-  analyst_l1: ['triage', 'investigate', 'createCase'],
-  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction'],
-  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'],
-  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'],
+  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage'],
+  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage'],
+  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys'],
+  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch'],
   auditor: ['readAudit'],
 };
 
@@ -36,4 +40,8 @@ export const denyReason: Record<Capability, string> = {
   approve: 'Approving actions needs the SOC manager or admin role.',
   readAudit: 'Audit log access is limited to managers, admins and auditors.',
   manageConnectors: 'Connector changes need the SOC manager or admin role.',
+  ackPage: 'Acknowledging pages needs the L1 analyst role or higher.',
+  manageDecoys: 'Creating or retiring decoys needs the SOC manager or admin role.',
+  manageIdentities: 'Registering agent identities needs the admin role.',
+  killSwitch: 'The kill switch is limited to administrators.',
 };

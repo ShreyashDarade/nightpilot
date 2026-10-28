@@ -112,7 +112,7 @@ export function ExecutionGraph({ steps }: { steps: RunStep[] }) {
         panOnDrag={false}
         panOnScroll={false}
         preventScrolling={false}
-        proOptions={{ hideAttribution: true }}
+       
         minZoom={0.3}
       >
         <Background gap={24} size={1} color="rgb(140 175 235 / 0.12)" />

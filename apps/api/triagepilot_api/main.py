@@ -14,7 +14,7 @@ from tp_telemetry import RedactingFilter, new_request_id
 from .config import Settings, get_settings
 from .db.base import init_engine
 from .errors import ApiError, error_response, install_error_handlers
-from .routes import actions, alerts, auth, cases, connectors, ingest, investigations, platform
+from .routes import actions, alerts, auth, cases, connectors, ingest, internal, investigations, platform
 
 MAX_BODY = 8 * 1024 * 1024
 
@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions):
         app.include_router(module.router, prefix="/v1")
+    app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

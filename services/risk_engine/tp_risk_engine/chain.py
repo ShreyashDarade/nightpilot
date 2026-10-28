@@ -1,0 +1,249 @@
+"""Incident-level (attack-chain) scoring, deterministic and versioned (docs/design/AGENTIC_THREATS.md).
+
+Why: the signal for a multi-stage intrusion can exist as several individually unremarkable alerts. This scorer lets
+linked alerts add up as the chain progresses through kill-chain stages, records every stage's contribution so the UI
+can show how lows accumulated, and never lets an incident rank below its own highest member alert.
+
+    score = anchor_weight * strongest_member_score + sum(stage bonuses) + progression bonus + link bonus   (cap 100)
+
+Stage bonuses are scaled by the representing alert's own score (floor + (1-floor)*score/100) so low alerts still
+count. Priority = max(score thresholds, chain-shape rules, strongest member priority). Only alerts connected to the
+anchor alert through the supplied edges count; unlinked alerts never inflate a chain, and Critical shapes need at
+least one observed/analyst-confirmed link (heuristic-only links cannot page).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import UTC, datetime
+from typing import Any
+
+from triagepilot_schemas import (
+    ChainEntry,
+    Entity,
+    IncidentInputs,
+    IncidentScore,
+    NormalizedEvent,
+    Priority,
+    ScorePolicy,
+)
+
+from .chain_policy import CHAIN_RULE_KEYS, DEFAULT_CHAIN_POLICY, ChainPolicy
+from .engine import LOW_COMPLETENESS
+from .policy import DEFAULT_POLICY, priority_rank
+from .rules import event_matches
+
+_ENTITY_PREF = ("host", "user", "ip", "domain", "cloud_resource")
+
+
+def score_incident(
+    inputs: IncidentInputs,
+    chain_policy: ChainPolicy | None = None,
+    score_policy: ScorePolicy | None = None,
+    *,
+    computed_at: datetime | None = None,
+) -> IncidentScore:
+    cp = chain_policy or DEFAULT_CHAIN_POLICY
+    sp = score_policy or DEFAULT_POLICY
+    now = computed_at or datetime.now(UTC)
+    alerts = {a.alert_id: a for a in inputs.alerts}
+    if not alerts:
+        return IncidentScore(
+            incident_id=inputs.incident_id, score=0.0, priority=Priority.INFO, completeness=0.0, stage_reached=None,
+            stages_seen=[], chain=[], breakdown={"anchor": 0.0, "stage_total": 0.0, "progression": 0.0, "links": 0.0},
+            forced_by_rule=None, page_required=False, page_reason=None, review_required=True,
+            reason_codes=["priority:informational", "no_alerts", "review:low_score_low_completeness", "route:human_review"],
+            policy_version=cp.version, score_policy_version=sp.version, computed_at=now,
+        )
+
+    # ---- which alerts count: the connected component of the strongest alert
+    anchor = min(alerts.values(), key=lambda a: (-a.score.score, a.first_seen, a.alert_id))
+    adj: dict[str, set[str]] = defaultdict(set)
+    for e in inputs.edges:
+        if e.from_alert_id in alerts and e.to_alert_id in alerts:
+            adj[e.from_alert_id].add(e.to_alert_id)
+            adj[e.to_alert_id].add(e.from_alert_id)
+    comp = {anchor.alert_id}
+    stack = [anchor.alert_id]
+    while stack:
+        for nxt in adj[stack.pop()]:
+            if nxt not in comp:
+                comp.add(nxt)
+                stack.append(nxt)
+    reasons: list[str] = []
+    for aid in sorted(set(alerts) - comp):
+        reasons.append(f"chain:unlinked_alert:{aid}")
+    members = [alerts[a] for a in sorted(comp)]
+    edges = [e for e in inputs.edges if e.from_alert_id in comp and e.to_alert_id in comp]
+
+    # ---- stage candidates
+    cands: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for al in members:
+        seen: set[tuple[str, str | None]] = set()
+        for ev in sorted(al.events, key=lambda e: e.event_time):
+            for stage, tech in _event_stages(ev, cp):
+                if (stage, tech) in seen or stage not in cp.stages:
+                    continue
+                seen.add((stage, tech))
+                cands[stage].append({"alert": al, "tech": tech, "at": ev.event_time, "entity": _pick_entity(ev)})
+
+    entries: list[ChainEntry] = []
+    stage_total = 0.0
+    for stage, lst in cands.items():
+        rep = min(lst, key=lambda c: (-c["alert"].score.score, c["at"], c["alert"].alert_id))
+        bonus = cp.stages[stage][1] * (cp.contribution_floor + (1 - cp.contribution_floor) * rep["alert"].score.score / 100.0)
+        bonus = round(bonus, 2)
+        stage_total += bonus
+        for c in lst:
+            entries.append(
+                ChainEntry(
+                    stage=stage,  # type: ignore[arg-type]
+                    alert_id=c["alert"].alert_id, technique=c["tech"], entity=c["entity"], at=c["at"],
+                    score_contribution=bonus if c is rep else 0.0,
+                )
+            )
+    entries.sort(key=lambda e: (e.at, cp.stages[e.stage][0], e.alert_id))
+    stage_order = list(cp.stages)
+    stages_seen = sorted(cands, key=lambda s: (cp.stages[s][0], stage_order.index(s)))
+    ranks = {cp.stages[s][0] for s in stages_seen}
+    progression = min(cp.progression_cap, cp.progression_per_stage * max(len(ranks) - 1, 0))
+
+    links = 0.0
+    kinds: dict[str, int] = defaultdict(int)
+    for e in edges:
+        kinds[e.kind] += 1
+    for kind, n in kinds.items():
+        per, cap = cp.link_points.get(kind, (0.0, 0.0))
+        links += min(cap, per * n)
+    confirmed_links = kinds["observed"] + kinds["analyst_confirmed"]
+
+    anchor_pts = cp.anchor_weight * anchor.score.score
+    raw = anchor_pts + stage_total + progression + links
+    final_score = round(min(100.0, raw), 2)
+    if raw > 100.0:
+        reasons.append("score_capped_at_100")
+    breakdown = {
+        "anchor": round(anchor_pts, 2), "stage_total": round(stage_total, 2),
+        "progression": round(progression, 2), "links": round(links, 2),
+    }
+
+    # ---- priority
+    final = _label(final_score, sp)
+    forced: str | None = None
+    for rule in cp.chain_rules:
+        rid = rule.get("id", "chain_rule")
+        if set(rule) - CHAIN_RULE_KEYS:
+            reasons.append(f"invalid_chain_rule:{rid}")
+            continue
+        if not _shape_matches(rule, set(stages_seen)):
+            continue
+        if rule.get("confirmed_links") and len(members) > 1 and confirmed_links == 0:
+            reasons.append(f"chain:rule_withheld_inferred_links_only:{rid}")
+            continue
+        target = Priority(rule["min"])
+        if priority_rank(target) > priority_rank(final):
+            final, forced = target, rid
+            reasons.append(f"override:min_priority:{target.value}:{rid}")
+
+    member_top = max(members, key=lambda a: (priority_rank(a.score.priority), a.score.score))
+    if priority_rank(member_top.score.priority) > priority_rank(final):
+        final = member_top.score.priority
+        forced = _override_rule(member_top.score.reason_codes, final.value) or f"alert_priority:{member_top.alert_id}"
+        reasons.append(f"forced:member_alert:{member_top.alert_id}")
+
+    completeness = round(sum(a.score.completeness for a in members) / len(members), 4)
+    if len(members) > 1 and not confirmed_links:
+        reasons.append("chain:inferred_links_only")
+    if len(members) > 1 and not edges:
+        reasons.append("chain:alerts_not_linked")
+    if _time_ordered(entries, cp):
+        reasons.append("chain:time_ordered")
+    top_member_rank = max(priority_rank(a.score.priority) for a in members)
+    if len(members) > 1 and top_member_rank <= priority_rank(Priority.MEDIUM) and priority_rank(final) >= priority_rank(Priority.HIGH):
+        reasons.append("chain:lows_escalated")
+    reasons.insert(0, f"priority:{final.value}")
+    reasons.insert(1, f"stages:{len(stages_seen)}")
+
+    medium_floor = sp.thresholds.get(Priority.MEDIUM, 0.0)
+    review = completeness < LOW_COMPLETENESS and priority_rank(final) < priority_rank(Priority.MEDIUM) and final_score < medium_floor
+    if review:
+        reasons += ["review:low_score_low_completeness", "route:human_review"]
+
+    page = final == Priority.CRITICAL
+    page_reason = None
+    if page:
+        page_reason = f"forced by rule {forced}" if forced else f"incident score {final_score} >= critical threshold {sp.thresholds[Priority.CRITICAL]}"
+    return IncidentScore(
+        incident_id=inputs.incident_id, score=final_score, priority=final, completeness=completeness,
+        stage_reached=stages_seen[-1] if stages_seen else None,  # type: ignore[arg-type]
+        stages_seen=stages_seen,  # type: ignore[arg-type]
+        chain=entries, breakdown=breakdown, forced_by_rule=forced, page_required=page, page_reason=page_reason,
+        review_required=review, reason_codes=reasons, policy_version=cp.version, score_policy_version=sp.version, computed_at=now,
+    )
+
+
+def is_incident_reproducible(
+    inputs: IncidentInputs, recorded: IncidentScore, chain_policy: ChainPolicy | None = None, score_policy: ScorePolicy | None = None
+) -> bool:
+    fresh = score_incident(inputs, chain_policy, score_policy, computed_at=recorded.computed_at)
+    return fresh.model_dump(mode="json") == recorded.model_dump(mode="json")
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _event_stages(ev: NormalizedEvent, cp: ChainPolicy) -> list[tuple[str, str | None]]:
+    out: dict[tuple[str, str | None], None] = {}
+    for rule in cp.stage_rules:
+        body = {k: v for k, v in rule.items() if k != "stage"}
+        if not event_matches(body, ev):
+            continue
+        tech = None
+        if "technique" in rule:
+            want = rule["technique"]
+            tech = next((t for t in ev.attack_techniques if t == want or t.startswith(want + ".")), None)
+        out[(rule["stage"], tech)] = None
+    # a technique-labelled hit supersedes an unlabelled hit for the same stage
+    labelled = {s for (s, t) in out if t is not None}
+    return [(s, t) for (s, t) in out if t is not None or s not in labelled]
+
+
+def _pick_entity(ev: NormalizedEvent) -> Entity | None:
+    for kind in _ENTITY_PREF:
+        for e in ev.entities:
+            if e.kind == kind:
+                return e
+    return ev.entities[0] if ev.entities else None
+
+
+def _label(raw: float, policy: ScorePolicy) -> Priority:
+    for p in sorted(policy.thresholds, key=priority_rank, reverse=True):
+        if raw >= policy.thresholds[p]:
+            return p
+    return Priority.INFO
+
+
+def _shape_matches(rule: dict[str, Any], stages: set[str]) -> bool:
+    if len(stages) < rule.get("min_stages", 0):
+        return False
+    if "requires_any" in rule and not stages & set(rule["requires_any"]):
+        return False
+    if "and_any" in rule and not stages & set(rule["and_any"]):
+        return False
+    if "stages_all" in rule and not set(rule["stages_all"]) <= stages:
+        return False
+    return any(k in rule for k in ("min_stages", "requires_any", "and_any", "stages_all"))
+
+
+def _override_rule(reason_codes: list[str], priority: str) -> str | None:
+    prefix = f"override:min_priority:{priority}:"
+    for r in reason_codes:
+        if r.startswith(prefix):
+            return r[len(prefix):]
+    return None
+
+
+def _time_ordered(entries: list[ChainEntry], cp: ChainPolicy) -> bool:
+    """True if stage ranks never go backwards over time (a clean progression; informational only)."""
+    ranks = [cp.stages[e.stage][0] for e in entries if e.score_contribution > 0]
+    return len(ranks) > 1 and all(b >= a for a, b in zip(ranks, ranks[1:], strict=False))

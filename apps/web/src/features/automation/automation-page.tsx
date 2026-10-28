@@ -43,7 +43,7 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
   const mine = a.proposed_by === s.userId;
   const canApprove = s.can('approve');
   const pending = a.status === 'pending_approval';
-  const blocked = !canApprove ? denyReason.approve : mine ? 'Separation of duties: you proposed this action, so a different approver must decide.' : null;
+  const blocked = mine ? 'Separation of duties: you proposed this action, so a different approver must decide.' : !canApprove ? denyReason.approve : null;
 
   async function decide(decision: 'approve' | 'reject') {
     const why = decision === 'reject' ? reason.trim() : reason.trim() || 'Approved after review of evidence and blast radius.';
@@ -146,7 +146,7 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
           {blocked && (
             <p role="note" className="mb-3 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">
               {mine ? <UserX className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden /> : <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />}
-              <span><strong className="text-warn">{mine ? 'You can’t approve your own request.' : 'Approval not available.'}</strong> {blocked}</span>
+              <span><strong className="text-warn">{mine ? 'You can’t approve your own request.' : 'Approval not available.'}</strong> {blocked}{mine && !canApprove ? ` ${denyReason.approve}` : ''}</span>
             </p>
           )}
           <label htmlFor={`why-${a.id}`} className="mb-1.5 block text-xs font-medium text-muted">Decision rationale <span className="text-subtle">(required to reject)</span></label>

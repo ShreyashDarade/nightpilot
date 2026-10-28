@@ -10,7 +10,7 @@ export default {
     extend: {
       colors: {
         void: token('void'),
-        base: token('base'),
+        canvas: token('base'),
         panel: token('panel'),
         raised: token('raised'),
         line: token('line'),

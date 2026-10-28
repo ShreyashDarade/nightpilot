@@ -28,7 +28,6 @@ def main() -> None:
         "TP_LOGIN_RATE_LIMIT_PER_MIN": "1000",
     })
     from fastapi.testclient import TestClient
-
     from triagepilot_api.main import app
     from triagepilot_api.seed import seed, seed_demo_case
     from triagepilot_api.seed.samples import PROFILES, build_events
@@ -132,7 +131,7 @@ def main() -> None:
         dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
         # raw samples (first of each kind + chain + injection)
         ev = build_events(PROFILES["tnt_acme"], ANCHOR)
-        for i, (src, raw) in enumerate(ev):
+        for src, raw in ev:
             text = json.dumps(raw)
             if "IGNORE ALL PREVIOUS" in text:
                 dump("raw/wazuh_prompt_injection.json", raw)

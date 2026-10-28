@@ -20,11 +20,12 @@ import type {
 } from '@/api/types';
 import { can, type Capability } from '@/lib/permissions';
 import { buildScript, snapshotRun, speed, type RunBase, type RunMeta } from './engine';
+import { getKillSwitch, killSwitchBlocks } from './state';
 import { ago, buildTenant, fakeSha256, fromNow, liveAlertSpec, materialize, NOW, POLICY_VERSION, TENANTS, USERS, userName, type TenantDB } from './seed';
 
 /* ------------------------------------------------------------------ state */
 const dbs: Record<string, TenantDB> = {};
-const runs = new Map<string, { base: RunBase; meta: RunMeta }>();
+export const runs = new Map<string, { base: RunBase; meta: RunMeta }>();
 let seeded = false;
 let seq = 0;
 
@@ -32,9 +33,40 @@ export const db = (tid: string): TenantDB => {
   if (!dbs[tid]) {
     dbs[tid] = buildTenant(tid);
     if (tid === 'tnt_acme' || tid === 'tnt_globex') seedRuns(tid);
+    hydrateRuns(tid);
   }
   return dbs[tid]!;
 };
+
+/* Runs started in this browser session survive reloads / HMR (scripts are rebuilt deterministically). */
+const RUNS_KEY = 'tp_mock_runs';
+interface StoredRun { base: RunBase; startedAt: number; degraded: boolean; cancelledAt?: number }
+const readStored = (): Record<string, StoredRun> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(RUNS_KEY) ?? '{}') as Record<string, StoredRun>;
+  } catch {
+    return {};
+  }
+};
+const persistRun = (id: string, v: StoredRun) => {
+  try {
+    sessionStorage.setItem(RUNS_KEY, JSON.stringify({ ...readStored(), [id]: v }));
+  } catch {
+    /* storage unavailable: runs last until reload */
+  }
+};
+function hydrateRuns(tid: string) {
+  const d = dbs[tid]!;
+  Object.entries(readStored()).forEach(([id, v]) => {
+    if (v.base.tenant_id !== tid || runs.has(id)) return;
+    const a = d.alerts.find((x) => x.id === v.base.alert_id);
+    if (!a) return;
+    const related = a.related_alert_ids.map((r) => d.alerts.find((x) => x.id === r)).filter((x): x is AlertDetail => !!x);
+    const script = buildScript(a, id, v.degraded, tid, related, d.events[a.id] ?? []);
+    script.evidence.forEach((e) => (d.evidence[e.evidence.id] = { ...e.evidence, run_id: id }));
+    runs.set(id, { base: v.base, meta: { script, startedAt: v.startedAt, cancelledAt: v.cancelledAt } });
+  });
+}
 
 function seedRuns(tid: string) {
   if (seeded && tid === 'tnt_acme') return;
@@ -82,28 +114,28 @@ function claimsOf(req: Request): Claims | null {
 }
 
 const meta = (request_id: string, next_cursor: string | null = null) => ({ request_id, next_cursor });
-const ok = <T,>(data: T, status = 200) => {
+export const ok = <T,>(data: T, status = 200) => {
   const id = rid();
   return HttpResponse.json({ data, meta: meta(id) }, { status, headers: { 'X-Request-ID': id } });
 };
-const fail = (code: string, message: string, status: number, details: unknown[] = []) => {
+export const fail = (code: string, message: string, status: number, details: unknown[] = []) => {
   const id = rid();
   return HttpResponse.json({ error: { code, message, details }, meta: { request_id: id } }, { status, headers: { 'X-Request-ID': id } });
 };
-const notFound = (what = 'Resource') => fail('NOT_FOUND', `${what} not found.`, 404);
+export const notFound = (what = 'Resource') => fail('NOT_FOUND', `${what} not found.`, 404);
 
 type Ctx = { c: Claims; d: TenantDB };
 /** Wraps a handler with latency, auth and tenant scoping (tenant only ever comes from the token). */
 /** Routes where the contract makes Idempotency-Key mandatory (incl. all Phase 1.5 POSTs). */
 const IDEM_REQUIRED = /\/v1\/(ingest\/events|cases|cases\/[^/]+\/action-requests|action-requests\/[^/]+\/(approvals|execute)|incidents(\/.*)?|pages(\/.*)?|decoys(\/.*)?|agent-identities(\/.*)?|platform\/.*)$/;
 const reauthTokens = new Map<string, { sub: string; exp: number }>();
-const hasReauth = (req: Request, sub: string) => {
+export const hasReauth = (req: Request, sub: string) => {
   const t = reauthTokens.get(req.headers.get('x-reauth-token') ?? '');
   return !!t && t.sub === sub && t.exp > Date.now();
 };
-const reauthRequired = () => fail('PERMISSION_DENIED', 'Re-authentication required: confirm your password and retry.', 403, [{ rule: 'reauth_required' }]);
+export const reauthRequired = () => fail('PERMISSION_DENIED', 'Re-authentication required: confirm your password and retry.', 403, [{ rule: 'reauth_required' }]);
 
-function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, params: Record<string, string>) => Response | Promise<Response>) {
+export function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, params: Record<string, string>) => Response | Promise<Response>) {
   return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
     await delay(lat());
     const c = claimsOf(request);
@@ -116,7 +148,7 @@ function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, params: Re
   };
 }
 
-function audit(d: TenantDB, tid: string, actor: string, action: string, resource: string, result: AuditEvent['result'] = 'success', details: Record<string, unknown> = {}) {
+export function audit(d: TenantDB, tid: string, actor: string, action: string, resource: string, result: AuditEvent['result'] = 'success', details: Record<string, unknown> = {}) {
   const prev = d.audit[0]?.hash ?? null;
   const id = `aud_${tid.slice(4, 6)}${Date.now().toString(36)}${(seq++).toString(36)}`;
   d.audit.unshift({ id, tenant_id: tid, actor, action, resource, result, timestamp: new Date().toISOString(), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: '10.20.4.77', details, prev_hash: prev, hash: fakeSha256(id + action + (prev ?? '')) });
@@ -125,7 +157,7 @@ function audit(d: TenantDB, tid: string, actor: string, action: string, resource
 const latestRun = (tid: string, alertId: string) =>
   [...runs.values()].filter((r) => r.base.tenant_id === tid && r.base.alert_id === alertId).sort((a, b) => b.meta.startedAt - a.meta.startedAt)[0];
 
-function toSummary(a: AlertDetail): AlertSummary {
+export function toSummary(a: AlertDetail): AlertSummary {
   const lr = latestRun(a.tenant_id, a.id);
   return {
     id: a.id, tenant_id: a.tenant_id, title: a.title, priority: a.priority, risk_score: a.risk_score, status: a.status, source: a.source, primary_entity: a.primary_entity,
@@ -146,8 +178,8 @@ const caseSummary = (c: Case) => {
   return rest;
 };
 
-const body = async <T,>(req: Request) => (await req.json().catch(() => ({}))) as T;
-const invalid = (msg: string, field?: string) => fail('VALIDATION_ERROR', msg, 422, field ? [{ loc: ['body', field], msg }] : []);
+export const body = async <T,>(req: Request) => (await req.json().catch(() => ({}))) as T;
+export const invalid = (msg: string, field?: string) => fail('VALIDATION_ERROR', msg, 422, field ? [{ loc: ['body', field], msg }] : []);
 
 const permissionList = (role: Role) => (['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'] as Capability[]).filter((c) => can(role, c)).map((c) => `tp:${c}`);
 
@@ -205,9 +237,9 @@ export const handlers = [
     return ok({ user, tenant: TENANTS[c.tid]!, permissions: [...permissionList(c.role), ...(u.platform ? ['platform'] : [])] });
   })),
 
-  http.get('*/v1/system/health', guarded(null, () => {
+  http.get('*/v1/system/health', guarded(null, ({ c }) => {
     const deg = isDegraded();
-    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : 'hosted', degraded: deg } });
+    return ok({ api: 'ok', db: 'ok', queue: 'ok', search: 'ok', model_gateway: { status: deg ? 'degraded' : 'ok', provider: deg ? 'deterministic' : 'hosted', degraded: deg }, kill_switch: (() => { const k = getKillSwitch(); return k.engaged && (k.scope === 'all' || k.tenant_id === c.tid) ? k : { engaged: false }; })() });
   })),
 
   http.get('*/v1/overview', guarded(null, ({ d, c }, req) => {
@@ -325,6 +357,7 @@ export const handlers = [
   http.post('*/v1/alerts/:id/investigations', guarded('investigate', ({ d, c }, _r, p) => {
     const a = d.alerts.find((x) => x.id === p.id);
     if (!a) return notFound('Alert');
+    if (killSwitchBlocks(c.tid)) return fail('CONFLICT', 'The platform kill switch is engaged: new investigation runs are blocked until an operator releases it.', 409, [{ rule: 'kill_switch_engaged' }]);
     const active = latestRun(c.tid, a.id);
     if (active && ['queued', 'running'].includes(snapshotRun(active.base, active.meta, Date.now()).status)) {
       return ok({ run_id: active.base.id, status_url: `/v1/investigations/${active.base.id}`, status: 'running' as RunStatus }, 202);
@@ -335,7 +368,9 @@ export const handlers = [
     const script = buildScript(a, id, deg, c.tid, related, d.events[a.id] ?? []);
     script.evidence.forEach((e) => (d.evidence[e.evidence.id] = { ...e.evidence, run_id: id }));
     const startedAt = Date.now();
-    runs.set(id, { base: { id, tenant_id: c.tid, alert_id: a.id, template: 'default_triage', created_at: new Date(startedAt).toISOString(), requested_by: c.sub, model_policy: deg ? 'deterministic' : 'hosted_default' }, meta: { script, startedAt } });
+    const base: RunBase = { id, tenant_id: c.tid, alert_id: a.id, template: 'default_triage', created_at: new Date(startedAt).toISOString(), requested_by: c.sub, model_policy: deg ? 'deterministic' : 'hosted_default' };
+    runs.set(id, { base, meta: { script, startedAt } });
+    persistRun(id, { base, startedAt, degraded: deg });
     if (a.status === 'new' || a.status === 'triaging') a.status = 'investigating';
     audit(d, c.tid, c.sub, 'investigation.start', `alert:${a.id}`, 'success', { run_id: id });
     return ok({ run_id: id, status_url: `/v1/investigations/${id}`, status: 'queued' as RunStatus }, 202);
@@ -364,6 +399,7 @@ export const handlers = [
     const snap = snapshotRun(r.base, r.meta, Date.now());
     if (!['queued', 'running'].includes(snap.status)) return fail('CONFLICT', 'The run has already finished.', 409);
     r.meta.cancelledAt = Date.now();
+    persistRun(r.base.id, { base: r.base, startedAt: r.meta.startedAt, degraded: r.base.model_policy === 'deterministic', cancelledAt: r.meta.cancelledAt });
     audit(d, c.tid, c.sub, 'investigation.cancel', `run:${r.base.id}`);
     return ok(snapshotRun(r.base, r.meta, Date.now()));
   })),

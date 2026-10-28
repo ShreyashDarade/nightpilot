@@ -89,12 +89,16 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
         for tid, name, parent in TENANTS:
             db.add(TenantRow(id=tid, name=name, parent_id=parent))
         pw = hash_password(DEV_PASSWORD)
-        for uid, email, name, roles, default in USERS:
+        for uid, email, name, _roles, default in USERS:
             db.add(UserRow(id=uid, email=email, display_name=name, password_hash=pw, default_tenant_id=default))
         db.flush()
         for uid, _e, _n, roles, _d in USERS:
             for tid, role in roles.items():
                 db.add(MembershipRow(user_id=uid, tenant_id=tid, role=role))
+    with tenant_session("global") as db:  # shared corpus: RLS only lets the 'global' scope write these rows
+        for d in _runbooks():
+            db.merge(KnowledgeDocRow(id=d["id"], tenant_id="global", title=d["title"], text=d["text"], kind=d["kind"],
+                                     doc_metadata=d["metadata"]))
     counts: dict[str, int] = {}
     ids = SeqIds()
     for tid, profile in PROFILES.items():
@@ -115,9 +119,6 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
                     config={"base_url": f"https://{ctype}.{profile.domain}"} if ctype in {"wazuh", "elastic"} else {},
                     health={"status": "healthy"}, created_at=now,
                 ))
-            for d in _runbooks():
-                db.merge(KnowledgeDocRow(id=d["id"], tenant_id="global", title=d["title"], text=d["text"], kind=d["kind"],
-                                         doc_metadata=d["metadata"]))
             events = build_events(profile, anchor)
             n_alerts = 0
             for source in ("wazuh", "elastic"):

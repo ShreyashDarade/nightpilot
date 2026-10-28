@@ -406,6 +406,8 @@ export interface SystemHealth {
   queue: string;
   search: string;
   model_gateway: { status: string; provider: string; degraded: boolean };
+  /** Not in the draft contract yet: needed so every screen can show the engaged state. Proposed to supervisor. */
+  kill_switch?: KillSwitchState;
 }
 
 export interface Me {
@@ -438,3 +440,119 @@ export interface Envelope<T> {
 }
 
 export type FeedbackRating = 'useful' | 'incorrect' | 'incomplete' | 'unsafe';
+
+/* ------------------------------------------------------------------------------------------------
+ * Phase 1.5 draft — agentic threats (docs/contracts/api.md "Phase 1.5 draft"). Shapes may change;
+ * keep every consumer going through these types so a contract change is a one-file edit.
+ * ---------------------------------------------------------------------------------------------- */
+
+export type KillChainStage = 'discovery' | 'escape_attempt' | 'privilege_escalation' | 'defense_evasion';
+
+export interface IncidentSummary {
+  id: string;
+  title: string;
+  priority: Priority;
+  score: number;
+  stage_reached: KillChainStage;
+  stages_seen: KillChainStage[];
+  alert_ids: string[];
+  entity_count: number;
+  first_seen: string;
+  last_seen: string;
+  paged: boolean;
+  forced_by_rule?: string | null;
+}
+
+export interface ChainLink {
+  stage: KillChainStage;
+  alert_id: string;
+  technique: string;
+  entity: string;
+  at: string;
+  score_contribution: number;
+}
+
+export interface IncidentEdge {
+  from: string;
+  to: string;
+  kind: 'observed' | 'inferred' | 'analyst_confirmed';
+}
+
+export interface ScorePoint {
+  at: string;
+  score: number;
+  reason: string;
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  chain: ChainLink[];
+  entities: Entity[];
+  edges: IncidentEdge[];
+  score_history: ScorePoint[];
+}
+
+export interface PageRecord {
+  id: string;
+  incident_id: string;
+  priority: Priority;
+  reason: string;
+  created_at: string;
+  acked_by?: string | null;
+  acked_at?: string | null;
+  sla_due_at: string;
+}
+
+export type DecoyKind = 'credential' | 'api_key' | 'file' | 'answer_key';
+export type DecoyStatus = 'armed' | 'tripped' | 'retired';
+
+export interface Decoy {
+  id: string;
+  kind: DecoyKind;
+  name: string;
+  placement: string;
+  status: DecoyStatus;
+  tripped_at?: string | null;
+  tripped_by?: string | null;
+  alert_id?: string | null;
+}
+
+export type AgentIdentityKind = 'ci_token' | 'service_account' | 'ai_agent';
+
+export interface AgentIdentity {
+  id: string;
+  name: string;
+  kind: AgentIdentityKind;
+  owner: string;
+  declared_purpose: string;
+  allowed_scopes: string[];
+  last_seen: string | null;
+  out_of_scope_events_24h: number;
+  status: 'ok' | 'violating' | 'suspended';
+}
+
+export interface ScopeViolation {
+  at: string;
+  action: string;
+  resource: string;
+  expected_scope: string;
+  alert_id: string | null;
+}
+
+export interface PlatformAgents {
+  active_runs: number;
+  denied_tool_calls_24h: number;
+  budget_hits_24h: number;
+  circuit_breaker: 'closed' | 'open';
+  egress_denials_24h: number;
+  external_sink: { status: 'healthy' | 'degraded' | 'failing'; last_shipped_at: string | null };
+}
+
+export interface KillSwitchState {
+  engaged: boolean;
+  scope?: 'all' | 'tenant';
+  tenant_id?: string | null;
+  runs_stopped?: number;
+  engaged_by?: string;
+  at?: string;
+  reason?: string;
+}

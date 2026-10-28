@@ -1,8 +1,9 @@
-import { CheckCircle2, CircleAlert, DatabaseBackup, Pause, Play, Plug, Plus, RefreshCw, XCircle, TestTube2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, DatabaseBackup, Pause, Play, Plug, Plus, RefreshCw, Settings2, TestTube2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isUnavailable } from '@/api/client';
 import { useConnectorTypes } from '@/api/hooks-p4';
 import { Sparkline } from '@/components/viz';
+import { ConnectorDetailDialog } from './connector-detail';
 import { BackfillForm, ConnectorWizard } from './connector-wizard';
 import { useApiMutations, useConnectors } from '@/api/hooks';
 import type { Connector, ConnectorType } from '@/api/types';
@@ -78,6 +79,7 @@ function ConnectorCard({ c }: { c: Connector }) {
   const { fromError } = useToast();
   const [diag, setDiag] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const [backfill, setBackfill] = useState(false);
+  const [detail, setDetail] = useState(false);
   const history = useLagHistory(c);
   const fromApi = !!(c.health as { history?: unknown[] }).history?.length;
   const meta = statusMeta[c.health.status];
@@ -133,12 +135,14 @@ function ConnectorCard({ c }: { c: Connector }) {
         <Tooltip content={can ? undefined : denyReason.manageConnectors}>
           <span><Button size="sm" variant="ghost" onClick={() => void toggle()} disabled={!can}>{c.paused ? <><Play className="h-3.5 w-3.5" aria-hidden /> Resume</> : <><Pause className="h-3.5 w-3.5" aria-hidden /> Pause</>}</Button></span>
         </Tooltip>
+        <Button size="sm" variant="ghost" onClick={() => setDetail(true)} aria-label={`Details for ${c.name}`}><Settings2 className="h-3.5 w-3.5" aria-hidden /> Details</Button>
         {(c.type === 'wazuh' || c.type === 'elastic' || c.type === 'webhook') && (
           <Tooltip content={can ? 'Ingest historic events (at most 30 days)' : denyReason.manageConnectors}>
             <span><Button size="sm" variant="ghost" onClick={() => setBackfill(true)} disabled={!can} aria-label={`Backfill ${c.name}`}><DatabaseBackup className="h-3.5 w-3.5" aria-hidden /> Backfill</Button></span>
           </Tooltip>
         )}
       </div>
+      {detail && <ConnectorDetailDialog c={c} onClose={() => setDetail(false)} />}
       {backfill && <Dialog open onOpenChange={(o) => !o && setBackfill(false)} title={`Backfill ${c.name}`} description="Historic events are deduplicated, so re-running a window is safe."><BackfillForm connectorId={c.id} /></Dialog>}
     </article>
   );

@@ -1,0 +1,102 @@
+name: Deploy checks
+
+on:
+  push:
+    branches: [main, phase-1]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DC: docker compose -p tp-prod -f deploy/prod/docker-compose.yml
+
+jobs:
+  images:
+    name: Build prod images + trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build every image of the prod stack
+        run: |
+          mkdir -p deploy/prod/secrets && touch deploy/prod/secrets/placeholder   # build needs no secret; compose wants the dir
+          $DC build
+      - name: trivy (HIGH/CRITICAL with a released fix fail the job; the full list is in the artifact)
+        run: TRIVY_FLAGS=--ignore-unfixed SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh
+      - name: Summary
+        if: always()
+        run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-reports
+          path: deploy/prod/out/security/
+
+  compose-smoke:
+    name: Prod compose smoke (TLS /readyz, isolation, migrations round-trip)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Secrets (generated per run, never printed)
+        run: sh deploy/prod/init-secrets.sh
+      - name: Boot the core stack
+        run: $DC up -d --build --wait --wait-timeout 600
+      - name: /readyz over TLS through Caddy (certificate verified against the stack's CA)
+        run: |
+          mkdir -p deploy/prod/certs
+          $DC exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > deploy/prod/certs/caddy-root.crt
+          for i in $(seq 1 30); do
+            curl -fsS --cacert deploy/prod/certs/caddy-root.crt --resolve triagepilot.localhost:8443:127.0.0.1 \
+              https://triagepilot.localhost:8443/readyz && break
+            sleep 5
+          done
+          curl -fsS --cacert deploy/prod/certs/caddy-root.crt --resolve triagepilot.localhost:8443:127.0.0.1 \
+            https://triagepilot.localhost:8443/readyz | grep -q '"status":"ready"'
+      - name: Production behaviour at the edge
+        run: |
+          C="curl -s -o /dev/null -w %{http_code} --cacert deploy/prod/certs/caddy-root.crt --resolve triagepilot.localhost:8443:127.0.0.1"
+          B=https://triagepilot.localhost:8443
+          test "$($C $B/metrics)" = 404
+          test "$($C $B/openapi.json)" = 404
+          test "$($C $B/v1/me)" = 401
+          test "$($C -X POST -H 'content-type: application/json' -d '{"email":"a@b.c","password":"x"}' $B/v1/auth/login)" = 403   # LOCAL_LOGIN_DISABLED
+          curl -sI --cacert deploy/prod/certs/caddy-root.crt --resolve triagepilot.localhost:8443:127.0.0.1 $B/ | grep -qi '^strict-transport-security: max-age=31536000'
+      - name: Worker containment (13 checks)
+        run: TP_COMPOSE="$DC" sh deploy/docker/verify_worker_isolation.sh
+      - name: Backup + restore drill
+        run: sh scripts/restore_drill.sh
+      - name: Migrations upgrade -> downgrade base -> upgrade
+        run: sh deploy/prod/bin/migrations_roundtrip.sh
+      - name: Alert rules (promtool unit tests)
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \
+            quay.io/prometheus/prometheus:v3.4.1 test rules triagepilot_test.yml
+      - name: Logs on failure
+        if: failure()
+        run: $DC ps -a && $DC logs --tail 80
+      - name: Tear down
+        if: always()
+        run: $DC down -v
+
+  helm:
+    name: Helm lint + kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - run: helm lint deploy/helm/triagepilot --strict
+      - run: |
+          helm template tp deploy/helm/triagepilot > rendered.yaml
+          helm template tp deploy/helm/triagepilot --set api.autoscaling.enabled=true --set egressGateway.moonshotCn=true > rendered-alt.yaml
+      - name: kubeconform (strict, Kubernetes 1.31 schemas)
+        run: |
+          docker run --rm -v "$PWD:/m:ro" ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.31.0 \
+            /m/rendered.yaml /m/rendered-alt.yaml

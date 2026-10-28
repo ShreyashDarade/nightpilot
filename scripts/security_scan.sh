@@ -5,6 +5,7 @@
 #   sh scripts/security_scan.sh                # all checks; the edge check needs the prod stack running
 #   SKIP="trivy tls" sh scripts/security_scan.sh
 #   TRIVY_IMAGES="tp-prod-api:local ..." sh scripts/security_scan.sh
+#   TRIVY_FLAGS=--ignore-unfixed sh scripts/security_scan.sh      # CI gate: only findings that have a fix
 #
 #   pip-audit   Python dependencies exactly as locked (uv export --frozen, production groups)
 #   npm audit   apps/web (production and full dependency trees)
@@ -16,6 +17,8 @@
 # Reports: deploy/prod/out/security/  (JSON per tool + summary.md)
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# Git Bash: use C:/... paths, which both bash and the Windows-native tools (python, uv, npm) resolve the same way
+command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
 OUT="$ROOT/deploy/prod/out/security"; mkdir -p "$OUT"
 D=${DOCKER:-docker}
 SKIP=${SKIP:-}
@@ -103,7 +106,7 @@ if ! skip trivy; then
   for img in $IMAGES; do
     f="$OUT/trivy-$(echo "$img" | tr '/:' '__').json"
     $D run --rm -v /var/run/docker.sock:/var/run/docker.sock -v tp-trivy-cache:/root/.cache/ ghcr.io/aquasecurity/trivy:0.64.1 \
-      image --quiet --scanners vuln --severity HIGH,CRITICAL --format json "$img" > "$f" 2>"$f.err"
+      image --quiet --scanners vuln --severity HIGH,CRITICAL ${TRIVY_FLAGS:-} --format json "$img" > "$f" 2>"$f.err"
     "$PY" - "$f" "$img" <<'PY' | tee -a "$SUMMARY"
 import json, sys
 from collections import Counter

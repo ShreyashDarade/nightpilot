@@ -1,7 +1,8 @@
 # TriagePilot alert rules. Metric names are the platform<->backend metrics contract (see README "Observability"):
-#   http_requests_total{handler,method,status}, http_request_duration_seconds_bucket{handler,method}
-#   tp_run_queue_depth{state}, tp_intake_queue_depth, tp_connector_up{connector_id,type}, tp_connector_lag_seconds{...}
-#   tp_model_request_duration_seconds_bucket{provider,model,purpose}, tp_model_cost_usd_total{...}
+#   tp_http_requests_total{method,route,status}, tp_http_request_duration_seconds_bucket{method,route}
+#   tp_run_queue_depth, tp_runs_running, tp_db_pool_connections_in_use, tp_connector_lag_seconds{type},
+#   tp_connector_up{connector_id,type} (REQUESTED from the backend; the TPConnectorFailing rule is inert until it exists)
+#   tp_model_latency_seconds_bucket{provider,purpose}, tp_model_cost_usd_total{provider,purpose}
 #   tp_audit_sink_lag_events, tp_audit_sink_last_shipped_timestamp_seconds
 #   tp_backup_* (deploy/prod/backup), pg_* (postgres-exporter)
 # Unit tests: deploy/prod/observability/prometheus/tests/triagepilot_test.yml (promtool test rules).
@@ -18,8 +19,8 @@ groups:
 
       - alert: TPHigh5xxRate
         expr: |
-          sum(rate(http_requests_total{job="triagepilot-api",status=~"5.."}[5m]))
-            / clamp_min(sum(rate(http_requests_total{job="triagepilot-api"}[5m])), 1e-9) > 0.02
+          sum(rate(tp_http_requests_total{job="triagepilot-api",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(tp_http_requests_total{job="triagepilot-api"}[5m])), 1e-9) > 0.02
         for: 5m
         labels: {severity: critical}
         annotations:
@@ -28,16 +29,16 @@ groups:
       - alert: TPLatencySLOBreach
         # spec 14.1: non-AI reads/writes p95 < 500 ms (alert detail, hunts and the stream have their own SLOs below)
         expr: |
-          histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",
-            handler!~"/v1/alerts/\\{alert_id\\}|/v1/hunts.*|/v1/investigations/\\{run_id\\}/stream|/v1/reports/\\{report_id\\}/export"}[5m]))) > 0.5
+          histogram_quantile(0.95, sum by (le, route) (rate(tp_http_request_duration_seconds_bucket{job="triagepilot-api",
+            route!~"/v1/alerts/\\{alert_id\\}|/v1/hunts.*|/v1/investigations/\\{run_id\\}/stream|/v1/reports/\\{report_id\\}/export"}[5m]))) > 0.5
         for: 10m
         labels: {severity: warning, slo: "p95<500ms"}
         annotations:
-          summary: "p95 latency of {{ $labels.handler }} is {{ $value | humanizeDuration }} (SLO 500 ms)"
+          summary: "p95 latency of {{ $labels.route }} is {{ $value | humanizeDuration }} (SLO 500 ms)"
 
       - alert: TPAlertDetailSLOBreach
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/alerts/{alert_id}",method="GET"}[5m]))) > 2
+          histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job="triagepilot-api",route="/v1/alerts/{alert_id}",method="GET"}[5m]))) > 2
         for: 10m
         labels: {severity: warning, slo: "p95<2s"}
         annotations:
@@ -45,7 +46,7 @@ groups:
 
       - alert: TPKickoffSLOBreach
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler="/v1/alerts/{alert_id}/investigations",method="POST"}[5m]))) > 0.3
+          histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job="triagepilot-api",route="/v1/alerts/{alert_id}/investigations",method="POST"}[5m]))) > 0.3
         for: 10m
         labels: {severity: warning, slo: "p95<300ms"}
         annotations:
@@ -53,14 +54,14 @@ groups:
 
       - alert: TPHuntSLOBreach
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="triagepilot-api",handler=~"/v1/hunts/run|/v1/hunts/\\{hunt_id\\}/execute"}[5m]))) > 1
+          histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job="triagepilot-api",route=~"/v1/hunts/run|/v1/hunts/\\{hunt_id\\}/execute"}[5m]))) > 1
         for: 10m
         labels: {severity: warning, slo: "p95<1s"}
         annotations:
           summary: "Hunt p95 is {{ $value | humanizeDuration }} (SLO 1 s)"
 
       - alert: TPApiMetricsMissing
-        expr: absent(http_requests_total{job="triagepilot-api"})
+        expr: absent(tp_http_requests_total{job="triagepilot-api"})
         for: 15m
         labels: {severity: warning}
         annotations:
@@ -69,18 +70,19 @@ groups:
   - name: triagepilot-pipeline
     rules:
       - alert: TPRunQueueBacklog
-        expr: max(tp_run_queue_depth{state="queued"}) > 50
+        expr: max(tp_run_queue_depth) > 50
         for: 10m
         labels: {severity: warning}
         annotations:
           summary: "{{ $value }} investigation runs are waiting in the run queue"
 
-      - alert: TPIntakeBacklog
-        expr: max(tp_intake_queue_depth) > 5000
-        for: 5m
-        labels: {severity: warning}
+      - alert: TPDbPoolSaturated
+        # 10 + 10 overflow per API process today: requests wait for a connection, then fail with 500 (seen in the load test)
+        expr: max by (instance) (tp_db_pool_connections_in_use) >= 18
+        for: 2m
+        labels: {severity: critical}
         annotations:
-          summary: "{{ $value }} ingested events are waiting to be normalized"
+          summary: "API {{ $labels.instance }} has {{ $value }} of 20 database connections checked out"
 
       - alert: TPConnectorFailing
         expr: tp_connector_up == 0
@@ -90,11 +92,11 @@ groups:
           summary: "Connector {{ $labels.connector_id }} ({{ $labels.type }}) is failing"
 
       - alert: TPConnectorLagHigh
-        expr: tp_connector_lag_seconds > 900
+        expr: tp_connector_lag_seconds > 3600
         for: 10m
         labels: {severity: warning}
         annotations:
-          summary: "Connector {{ $labels.connector_id }} is {{ $value | humanizeDuration }} behind its source"
+          summary: "No event from {{ $labels.type }} connectors for {{ $value | humanizeDuration }}"
 
       - alert: TPAuditSinkLag
         expr: max(tp_audit_sink_lag_events) > 1000 or (time() - max(tp_audit_sink_last_shipped_timestamp_seconds) > 900 and max(tp_audit_sink_lag_events) > 0)
@@ -105,7 +107,7 @@ groups:
 
       - alert: TPModelLatencyHigh
         expr: |
-          histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_request_duration_seconds_bucket[15m]))) > 75
+          histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_latency_seconds_bucket[15m]))) > 75
         for: 15m
         labels: {severity: warning}
         annotations:

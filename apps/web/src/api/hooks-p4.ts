@@ -5,7 +5,9 @@ import type {
   AdminUserCreate,
   AuditSink,
   AuditSinkVerify,
-  BackfillJob,
+  Connector,
+  ConnectorJob,
+  RawPayload,
   ConnectorTypeManifest,
   DataExport,
   DetectionRule,
@@ -111,6 +113,7 @@ export function useChannelMutations() {
     create: useMutation({ mutationFn: ({ key, ...b }: Omit<NotificationChannel, 'id' | 'last_delivery'> & { key?: string }) => unwrap(http.post<NotificationChannel>('/v1/notification-channels', b, { idempotencyKey: key })), onSuccess: inv }),
     patch: useMutation({ mutationFn: ({ id, ...b }: Partial<NotificationChannel> & { id: string }) => unwrap(http.patch<NotificationChannel>(`/v1/notification-channels/${id}`, b)), onSuccess: inv }),
     test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-channels/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: inv }),
+    retryDelivery: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-deliveries/${id}/retry`, undefined, { idempotencyKey: key })), onSuccess: inv }),
   };
 }
 
@@ -158,7 +161,8 @@ export function useOpsMutations() {
   const qc = useQueryClient();
   return {
     saveSink: useMutation({
-      mutationFn: (b: Pick<AuditSink, 'kind' | 'config' | 'enabled'>) => unwrap(http.put<AuditSink>('/v1/admin/audit-sink', b)),
+      // where the audit log goes is a re-authentication moment
+      mutationFn: ({ reauthToken, ...b }: Pick<AuditSink, 'kind' | 'config' | 'enabled'> & { reauthToken?: string }) => unwrap(http.put<AuditSink>('/v1/admin/audit-sink', b, { reauthToken })),
       onSuccess: (s) => qc.setQueryData(qk4.sink, s),
     }),
     verifySink: useMutation({ mutationFn: (key?: string) => unwrap(http.post<AuditSinkVerify>('/v1/admin/audit-sink/verify', undefined, { idempotencyKey: key })) }),
@@ -182,14 +186,63 @@ export async function downloadMeteringCsv(f: { from: string; to: string }) {
 
 /* ------------------------------------------------------------------ connectors */
 export const useConnectorTypes = (enabled = true) => useQuery({ queryKey: qk4.connectorTypes, queryFn: () => unwrap(http.get<ConnectorTypeManifest[]>('/v1/connector-types')), enabled, retry, staleTime: 10 * 60_000 });
-export const useBackfill = (id: string | null) =>
+export const jobFinished = (j?: ConnectorJob) => !!j && (j.status === 'succeeded' || j.status === 'failed' || j.status === 'done');
+/** Percent when the API reports one; 100 when finished; null while running without a known total. */
+export function jobPercent(j: ConnectorJob): number | null {
+  const p = j.progress as Record<string, unknown> | number | undefined;
+  if (typeof p === 'number') return p;
+  if (p && typeof p.percent === 'number') return p.percent;
+  if (j.status === 'succeeded' || j.status === 'done') return 100;
+  return null;
+}
+export const jobEvents = (j: ConnectorJob) => {
+  const p = j.progress as Record<string, unknown>;
+  return Number(p?.accepted ?? p?.fetched ?? p?.events ?? 0) || 0;
+};
+export const useConnectorJob = (id: string | null) =>
   useQuery({
     queryKey: qk4.backfill(id ?? ''),
-    queryFn: () => unwrap(http.get<BackfillJob>(`/v1/connectors/backfills/${id}`)),
+    queryFn: () => unwrap(http.get<ConnectorJob>(`/v1/connector-jobs/${id}`)),
     enabled: !!id,
-    refetchInterval: (q) => ((q.state.data as BackfillJob | undefined)?.status === 'done' || (q.state.data as BackfillJob | undefined)?.status === 'failed' ? false : 1_000),
+    refetchInterval: (q) => (jobFinished(q.state.data as ConnectorJob | undefined) ? false : 1_000),
   });
-export const startBackfill = (id: string, body: { from: string; to: string }, key?: string) => unwrap(http.post<BackfillJob>(`/v1/connectors/${id}/backfill`, body, { idempotencyKey: key }));
+export const useBackfill = useConnectorJob;
+export const useConnectorJobs = (connectorId: string | null) =>
+  useQuery({
+    queryKey: ['connector-jobs', connectorId ?? ''] as const,
+    queryFn: () => unwrap(http.get<ConnectorJob[]>(`/v1/connectors/${connectorId}/jobs`)),
+    enabled: !!connectorId,
+    retry,
+    refetchInterval: (q) => ((q.state.data as ConnectorJob[] | undefined)?.some((j) => !jobFinished(j)) ? 2_000 : false),
+  });
+export const startBackfill = (id: string, body: { from: string; to: string }, key?: string) => unwrap(http.post<ConnectorJob>(`/v1/connectors/${id}/backfill`, body, { idempotencyKey: key }));
+
+/** Edit, rotate the credential (write-only, reauth) and poll now. */
+export function useConnectorAdmin() {
+  const qc = useQueryClient();
+  const inv = (id: string) => {
+    void qc.invalidateQueries({ queryKey: ['connectors'] });
+    void qc.invalidateQueries({ queryKey: ['connector-jobs', id] });
+  };
+  return {
+    patch: useMutation({
+      mutationFn: ({ id, ...b }: { id: string; name?: string; config?: Record<string, unknown> }) => unwrap(http.patch<Connector>(`/v1/connectors/${id}`, b)),
+      onSuccess: (c) => inv(c.id),
+    }),
+    rotateSecret: useMutation({
+      mutationFn: ({ id, secret, reauthToken }: { id: string; secret: string; reauthToken?: string }) => unwrap(http.post<Connector>(`/v1/connectors/${id}/rotate-secret`, { secret }, { reauthToken })),
+      onSuccess: (c) => inv(c.id),
+    }),
+    poll: useMutation({
+      mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<{ queued: boolean }>(`/v1/connectors/${id}/poll`, undefined, { idempotencyKey: key })),
+      onSuccess: (_r, v) => inv(v.id),
+    }),
+  };
+}
+
+/** GET /v1/evidence/{id}/raw: fetched only on request (the read is audited). */
+export const useEvidenceRaw = (id: string | null) =>
+  useQuery({ queryKey: ['evidence-raw', id ?? ''] as const, queryFn: () => unwrap(http.get<RawPayload>(`/v1/evidence/${id}/raw`)), enabled: !!id, retry: false, staleTime: 60_000 });
 
 /* ------------------------------------------------------------------ detection rules */
 export const useRules = () => useQuery({ queryKey: qk4.rules, queryFn: () => unwrap(http.get<DetectionRule[]>('/v1/rules')), retry });

@@ -14,6 +14,7 @@ import { Sparkline } from '@/components/viz';
 import { cn } from '@/lib/cn';
 import { humanize, shortHash } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
+import { useReauth } from '@/components/reauth';
 import { denyReason } from '@/lib/permissions';
 import { SecretField } from './notifications-page';
 
@@ -23,6 +24,7 @@ function AuditSinkTab() {
   const m = useOpsMutations();
   const { toast, fromError } = useToast();
   const verifyKey = useIntentKey();
+  const { ensure, dialog } = useReauth();
   const [kind, setKind] = useState<AuditSinkKind>('none');
   const [cfg, setCfg] = useState<Record<string, string>>({});
   const [verify, setVerify] = useState<AuditSinkVerify | null>(null);
@@ -34,13 +36,15 @@ function AuditSinkTab() {
     setCfg(Object.fromEntries(Object.entries(sink.config).filter(([k, v]) => !k.endsWith('_set') && v != null).map(([k, v]) => [k, String(v)])));
   }, [sink?.kind, sink?.last_shipped_at]); // eslint-disable-line react-hooks/exhaustive-deps
   async function save() {
+    const reauthToken = await ensure('Confirm your identity to change where the audit log is shipped.');
+    if (!reauthToken) return;
     const config: Record<string, unknown> = { ...cfg };
     const secret = secretRef.current?.value ?? '';
     if (secretRef.current) secretRef.current.value = '';
     if (kind === 's3' && secret) config.secret_access_key = secret;
     if (config.port) config.port = Number(config.port);
     try {
-      await m.saveSink.mutateAsync({ kind, config, enabled: kind !== 'none' });
+      await m.saveSink.mutateAsync({ kind, config, enabled: kind !== 'none', reauthToken });
       toast({ tone: 'success', title: 'Audit sink saved', description: kind === 'none' ? 'External shipping is off.' : 'Shipping is append-only, batched and keeps the hash chain.' });
     } catch (e) {
       fromError(e, 'Could not save the audit sink');
@@ -79,6 +83,7 @@ function AuditSinkTab() {
             </div>
           )}
           <Button variant="primary" onClick={() => void save()} loading={m.saveSink.isPending}>Save destination</Button>
+          {dialog}
         </div>
       </Panel>
       <Panel title="Status" icon={ShieldCheck}>
@@ -93,6 +98,7 @@ function AuditSinkTab() {
           {verify && (
             <p role="status" className={cn('mt-2 text-sm', verify.ok ? 'text-ok' : 'text-sev-critical')}>
               {verify.ok ? <>Chain intact through <span className="font-mono">{verify.verified_through ?? '—'}</span>.</> : <>Chain broken at <span className="font-mono">{verify.broken_at}</span>. Treat records after it as untrusted.</>}
+              {verify.checked_events != null && <span className="block text-xs text-subtle">{verify.checked_events.toLocaleString()} events checked{verify.sink_checked === false ? ' · in-app chain only (the sink copy could not be read back)' : verify.sink_checked ? ' · sink copy compared' : ''}{verify.reason ? ` · ${verify.reason}` : ''}</span>}
             </p>
           )}
         </div>

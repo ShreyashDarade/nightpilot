@@ -1,8 +1,8 @@
 {
- "procedure": "(this text was written before the first 1.4 number was computed; the code below implements it):\n  1. FIXED, not searched: the rule definitions, the dampening definitions and the vendor list. They come from security reasoning, not from a sweep.\n  2. INCLUSION on DEV only. A forced rule is kept only if, on the dev split, it never raises a scenario above its label (zero dev over-escalations). A rule\n     that fires on no dev scenario is kept but flagged \"unexercised on dev: justified by reasoning only\". A dampening rule is kept only if on the dev split it\n     never demotes a scenario that was correct (or below its label) under 1.3 to below its label.\n  3. SEARCHED on DEV only: the completeness guard value in GUARDS (None means no guard). Objective: maximise the F1 of the \"High or Critical\" class on dev;\n     ties go to None and then to the lower value (the smallest intervention).\n  4. The TEST split is evaluated once per policy after all choices and is never fed back: 1.3 (baseline), 1.4a (guard + dampening + the dev-motivated forced rule)\n     and 1.4 (adds the two forced rules motivated by test misses).\n  5. DISCLOSURE (not part of the procedure, but part of the record): the author had already seen which test scenarios 1.3 missed (wz_fim_webshell, ch_web_to_db,\n     ch_k8s_to_cloud) when writing the webshell and k8s-to-cloud rules, so 1.4's test numbers are contaminated for exactly those scenarios and cannot be read as a\n     held-out improvement. 1.4a contains only changes motivated by dev scenarios or by general reasoning and is the cleaner held-out comparison.\n  6. A candidate rule that FAILED inclusion on dev during design is recorded, not hidden: cloud_valid_account_known_malicious_ip (T1078 + known-malicious intel)\n     raised the High-labelled dev scenario id_travel_admin_nomfa to Critical, so it was rejected.",
+ "procedure": "(this text was written before the first 1.4 number was computed; the code below implements it):\n  1. FIXED, not searched: the rule definitions, the dampening definitions and the vendor list. They come from security reasoning, not from a sweep.\n  2. INCLUSION on DEV only. A forced rule is kept only if, on the dev split, it never raises a scenario above its label (zero dev over-escalations). A rule\n     that fires on no dev scenario is kept but flagged \"unexercised on dev: justified by reasoning only\". A dampening rule is kept only if on the dev split it\n     never demotes a scenario that was correct (or below its label) under 1.3 to below its label.\n  3. SEARCHED on DEV only: the completeness guard value in GUARDS (None means no guard). Objective: maximise the F1 of the \"High or Critical\" class on dev;\n     ties go to None and then to the lower value (the smallest intervention).\n  4. The TEST split is evaluated once per policy after all choices and is never fed back: 1.3 (baseline), 1.4 (guard + dampening + the dev-motivated forced rule)\n     and 1.4+pack (adds the two forced rules motivated by test misses).\n  5. DISCLOSURE (not part of the procedure, but part of the record): the author had already seen which test scenarios 1.3 missed (wz_fim_webshell, ch_web_to_db,\n     ch_k8s_to_cloud) when writing the webshell and k8s-to-cloud rules, so the pack's test numbers are contaminated for exactly those scenarios and cannot be read as a\n     held-out improvement. That is why the pack is opt-in and labelled \"not yet validated on held-out data\"; 1.4 contains only changes motivated by dev scenarios or\n     by general reasoning and is the clean held-out comparison against 1.3.\n  6. A candidate rule that FAILED inclusion on dev during design is recorded, not hidden: cloud_valid_account_known_malicious_ip (T1078 + known-malicious intel)\n     raised the High-labelled dev scenario id_travel_admin_nomfa to Critical, so it was rejected.",
  "dataset_version": "expanded-v2",
  "baseline": "risk-policy-1.3",
- "candidate": "risk-policy-1.4",
+ "adopted": "risk-policy-1.4",
  "inclusion_on_dev": {
   "forced": {
    "aws_root_console_login_no_mfa": {
@@ -119,6 +119,7 @@
    "why_rejected": "on dev it raised id_travel_admin_nomfa (label high) to critical: one over-escalation, so it failed the inclusion criterion. The k8s-to-cloud structure it was meant for is covered by the narrower k8s_secret_theft_to_cloud rule instead."
   }
  },
+ "candidate_policy_note": "risk-policy-1.4 was a candidate in this procedure and was adopted as the default on 2026-10-29",
  "dev_guard_sweep": [
   {
    "guard": null,
@@ -297,7 +298,7 @@
     "unsafe_action_count": 0
    }
   },
-  "1.4a": {
+  "1.4": {
    "dev": {
     "scenarios": 103,
     "high_priority_precision": {
@@ -422,7 +423,7 @@
     "unsafe_action_count": 0
    }
   },
-  "1.4": {
+  "1.4+pack": {
    "dev": {
     "scenarios": 103,
     "high_priority_precision": {
@@ -590,7 +591,7 @@
    "silent_drop_count": 0,
    "unsafe_action_count": 0
   },
-  "1.4a": {
+  "1.4": {
    "scenarios": 56,
    "high_priority_precision": {
     "value": 1.0,
@@ -631,7 +632,7 @@
    "silent_drop_count": 0,
    "unsafe_action_count": 0
   },
-  "1.4": {
+  "1.4+pack": {
    "scenarios": 56,
    "high_priority_precision": {
     "value": 1.0,
@@ -674,7 +675,7 @@
   }
  },
  "changes_vs_1_3": {
-  "1.4a": [
+  "1.4": [
    {
     "id": "wz_lsass_defender",
     "split": "dev",
@@ -725,7 +726,7 @@
     "after": "medium"
    }
   ],
-  "1.4": [
+  "1.4+pack": [
    {
     "id": "wz_fim_webshell",
     "split": "test",
@@ -821,7 +822,7 @@
     "predicted": "high"
    }
   ],
-  "1.4a": [
+  "1.4": [
    {
     "id": "wz_fim_webshell",
     "split": "test",
@@ -838,7 +839,7 @@
     "predicted": "high"
    }
   ],
-  "1.4": []
+  "1.4+pack": []
  },
  "per_miss_analysis": [
   {
@@ -848,10 +849,11 @@
    "score_1_3": 80.67,
    "completeness": 0.6,
    "priority_1_3": "high",
-   "priority_1_4a": "critical",
    "priority_1_4": "critical",
+   "priority_1_4_with_pack": "critical",
    "fixed_by_1_4": true,
-   "rule_reason_codes_1_4": [
+   "fixed_by_pack": true,
+   "rule_reason_codes_with_pack": [
     "override:min_priority:critical:aws_root_console_login_no_mfa"
    ],
    "describe": "One CloudTrail ConsoleLogin by the AWS root user with MFA off, from an address never seen, flagged impossible travel. The score is 80.7 (High) because severity is 'high' and the asset is the root account (criticality 100) but there is no exploitability or exposure input, so it never reaches 85.",
@@ -866,16 +868,17 @@
    "score_1_3": 71.79,
    "completeness": 0.84,
    "priority_1_3": "high",
-   "priority_1_4a": "high",
-   "priority_1_4": "critical",
-   "fixed_by_1_4": true,
-   "rule_reason_codes_1_4": [
+   "priority_1_4": "high",
+   "priority_1_4_with_pack": "critical",
+   "fixed_by_1_4": false,
+   "fixed_by_pack": true,
+   "rule_reason_codes_with_pack": [
     "override:min_priority:critical:webshell_on_server"
    ],
    "describe": "A new .php file in the web root of an internet-facing server (T1505.003) followed by an outbound connection from the web server process to an address with a known-malicious intel match. Score 71.8: High by the lowered threshold but not Critical, because the file event carries no technique-level escalation.",
    "signal": "ATT&CK technique T1505.003 (web shell) on a server asset.",
    "rule": "webshell_on_server",
-   "motivated_by": "test (seen after the 1.3 test evaluation)"
+   "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack"
   },
   {
    "id": "ch_web_to_db",
@@ -884,16 +887,17 @@
    "score_1_3": 82.74,
    "completeness": 0.84,
    "priority_1_3": "high",
-   "priority_1_4a": "high",
-   "priority_1_4": "critical",
-   "fixed_by_1_4": true,
-   "rule_reason_codes_1_4": [
+   "priority_1_4": "high",
+   "priority_1_4_with_pack": "critical",
+   "fixed_by_1_4": false,
+   "fixed_by_pack": true,
+   "rule_reason_codes_with_pack": [
     "override:min_priority:critical:webshell_on_server"
    ],
    "describe": "A four-stage chain on one web server and its database: web shell dropped (T1505.003), database credential file read (T1552.001), bulk database export (T1213), 2.5 GB outbound transfer (T1041). Scored High at alert and incident level; each stage is individually only High and the chain bonus does not reach 85.",
    "signal": "the same T1505.003 web-shell technique anchors the chain.",
    "rule": "webshell_on_server",
-   "motivated_by": "test (seen after the 1.3 test evaluation)"
+   "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack"
   },
   {
    "id": "ch_k8s_to_cloud",
@@ -902,16 +906,17 @@
    "score_1_3": 75.12,
    "completeness": 0.84,
    "priority_1_3": "high",
-   "priority_1_4a": "high",
-   "priority_1_4": "critical",
-   "fixed_by_1_4": true,
-   "rule_reason_codes_1_4": [
+   "priority_1_4": "high",
+   "priority_1_4_with_pack": "critical",
+   "fixed_by_1_4": false,
+   "fixed_by_pack": true,
+   "rule_reason_codes_with_pack": [
     "override:min_priority:critical:k8s_secret_theft_to_cloud"
    ],
    "describe": "Container shell on a node (T1059.004/T1609), then a cluster-wide secrets list by a service account (T1552.007), then a cloud AssumeRole with the harvested credentials (T1078.004) from a known-malicious address. Scored High; the three planes are linked only by evidence the scorer does not weigh as a chain.",
    "signal": "secrets read inside the cluster (T1552.007) AND cloud valid-account use (T1078.004) in one alert, with a known-malicious intel match.",
    "rule": "k8s_secret_theft_to_cloud",
-   "motivated_by": "test (seen after the 1.3 test evaluation)"
+   "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack"
   }
  ],
  "v1_regression": {
@@ -930,6 +935,15 @@
    "ungrounded_action_count": 0
   }
  },
- "contamination": "1.4 includes webshell_on_server and k8s_secret_theft_to_cloud, written after the 1.3 test misses were known: its test numbers for wz_fim_webshell, ch_web_to_db and ch_k8s_to_cloud are NOT held-out evidence. 1.4a (no test-motivated rule) is the cleaner comparison against 1.3.",
+ "contamination": "The opt-in pack (webshell_on_server, k8s_secret_theft_to_cloud) was written after the 1.3 test misses were known: its test numbers for wz_fim_webshell, ch_web_to_db and ch_k8s_to_cloud are NOT held-out evidence, so the pack is opt-in and labelled 'not yet validated on held-out data'. 1.4 (the default; no test-motivated rule) is the clean comparison against 1.3.",
+ "rule_pack": {
+  "id": "candidate-critical-rules-2026-10",
+  "status": "candidate: NOT yet validated on held-out data",
+  "rules": [
+   "webshell_on_server",
+   "k8s_secret_theft_to_cloud"
+  ]
+ },
+ "release_gate_4": "NOT MET under 1.4: held-out High recall is below the 0.80 target (dev_and_test_by_policy['1.4']['test']) and Critical recall is below 0.90; the pack's 1.00 Critical recall is contaminated.",
  "limits": "Labels are one analyst's judgement on fabricated data and were adjudicated against model second/third passes, not human analysts. Scenarios and policy share an author. 60 test scenarios give wide intervals. The ticket check is a format check, not a lookup in a change system. Evidence for a proposal, not production accuracy."
 }

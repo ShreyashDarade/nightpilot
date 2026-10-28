@@ -96,8 +96,8 @@ def build_run_gateway(
     The egress policy allows exactly the selected provider's host, so even a provider bug cannot send the key elsewhere.
     """
     sel = resolve_selection(settings, purpose, api_key, region=region, ollama_url=ollama_url)
-    # AISettings.pseudonymize_entities (default on; True until the field lands in the shared schema). A caller may override per run.
-    pseudonymize = bool(gateway_kwargs.pop("pseudonymize", getattr(settings, "pseudonymize_entities", True)))
+    # AISettings.pseudonymize_entities (default on). A caller may override per run.
+    pseudonymize = bool(gateway_kwargs.pop("pseudonymize", settings.pseudonymize_entities))
     providers: dict[str, Provider] = {"deterministic": DeterministicProvider()}
     egress = EgressPolicy()
     if sel.provider != "deterministic":

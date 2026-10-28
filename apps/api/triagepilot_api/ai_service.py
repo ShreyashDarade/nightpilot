@@ -303,7 +303,9 @@ def health_for_tenant(db: Session, tenant_id: str) -> dict[str, Any]:
         if sel["requested_provider"] not in ("deterministic",) and sel["provider"] == "deterministic":
             degraded = True
     first = per["investigation"]
+    cfg = load_settings(db, tenant_id)
     return {"status": "degraded" if degraded else "ok", "provider": first["provider"], "degraded": degraded, "purposes": per,
+            "ai_verdicts_advisory": cfg.ai_verdicts_advisory, "pseudonymize_entities": cfg.pseudonymize_entities,  # the UI labels AI verdicts "advisory"
             **({"reason": next(v["reason"] for v in per.values() if v["reason"])} if degraded else {})}
 
 

@@ -97,6 +97,8 @@ export const aiHandlers = [
     }
     if (!(Number(b.max_cost_per_run_usd) >= 0 && Number(b.max_cost_per_run_usd) <= 20)) return invalid('max_cost_per_run_usd must be between 0 and 20.', 'max_cost_per_run_usd');
     if (b.monthly_budget_usd != null && !(b.monthly_budget_usd >= 0)) return invalid('monthly_budget_usd must be 0 or more.', 'monthly_budget_usd');
+    // Turning pseudonymization off is a re-authentication moment (raw entity values would reach the provider).
+    if (b.pseudonymize_entities === false && t.settings.pseudonymize_entities !== false && !hasReauth(req, c.sub)) return reauthRequired();
     const region = b.provider_regions?.moonshot;
     if (region && !MOONSHOT_HOSTS[region]) return invalid('provider_regions.moonshot must be "global" or "cn".', 'provider_regions.moonshot');
     t.settings = {
@@ -108,6 +110,8 @@ export const aiHandlers = [
       monthly_budget_usd: b.monthly_budget_usd ?? null,
       redact_before_hosted: b.redact_before_hosted ?? true,
       provider_regions: { ...(t.settings.provider_regions ?? {}), ...(b.provider_regions ?? {}) },
+      pseudonymize_entities: b.pseudonymize_entities ?? t.settings.pseudonymize_entities ?? true,
+      ai_verdicts_advisory: true,
       version: t.settings.version + 1,
       updated_by: c.sub,
       updated_at: new Date().toISOString(),
@@ -116,9 +120,12 @@ export const aiHandlers = [
     persistAi();
     // meta.warnings: a per-run cost cap can't be enforced for a model whose price is unknown.
     const priceOf = (prov: AIProviderId, model: string) => [...CATALOG[prov], ...(LIVE_EXTRA[prov] ? [LIVE_EXTRA[prov]!] : [])].find((mm) => mm.id === model)?.input_usd_per_mtok;
-    const warnings = t.settings.allow_hosted
-      ? [...new Set(PURPOSES.map((x) => t.settings.purposes[x]).filter((ps) => ps.provider !== 'deterministic' && priceOf(ps.provider, ps.model) == null).map((ps) => `cost cap not enforceable for ${ps.model}`))]
-      : [];
+    const warnings = [
+      ...(t.settings.allow_hosted
+        ? [...new Set(PURPOSES.map((x) => t.settings.purposes[x]).filter((ps) => ps.provider !== 'deterministic' && priceOf(ps.provider, ps.model) == null).map((ps) => `cost cap not enforceable for ${ps.model}`))]
+        : []),
+      ...(t.settings.pseudonymize_entities === false ? ['pseudonymization is off: raw entity values (hosts, users, IPs, domains, hashes) are sent to hosted providers'] : []),
+    ];
     const res = ok(t.settings);
     if (!warnings.length) return res;
     const id = res.headers.get('X-Request-ID') ?? '';

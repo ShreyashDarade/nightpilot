@@ -20,7 +20,7 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit
+from . import agentic, ai_plane, audit, tenant_policy
 from .db.models import (
     AlertLinkRow,
     AlertRow,
@@ -166,7 +166,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime)
             intel.extend(enrich.intel.lookup(ent.value))
     result = enrich.scorer(
         ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel),
-        enrich.policy,
+        tenant_policy.resolve(db, alert.tenant_id, enrich.policy),  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
     )
     alert.score = result.model_dump(mode="json")
     alert.risk_score = result.score

@@ -299,7 +299,7 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
     source = pop_path(rest, "eventSource")
     actor_arn = pop_path(rest, "userIdentity.arn")
     actor_org = pop_path(rest, "userIdentity.accountId")
-    pop_path(rest, "userIdentity.type")
+    principal_type = pop_path(rest, "userIdentity.type")  # Root | IAMUser | AssumedRole | AWSService | FederatedUser ...: structure, not a username
     target_org = pop_path(rest, "recipientAccountId")
     bucket = pop_path(rest, "requestParameters.bucketName")
     key = pop_path(rest, "requestParameters.key")
@@ -307,6 +307,8 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
     ip = pop_path(rest, "sourceIPAddress")
     uid = pop_path(rest, "eventID")
     pop_path(rest, "eventVersion")
+    mfa_used = pop_path(rest, "additionalEventData.MFAUsed")  # console sign-in: "Yes" | "No"
+    login_result = pop_path(rest, "responseElements.ConsoleLogin")  # "Success" | "Failure"
     resource = f"s3://{bucket}/{key}" if bucket and key else (f"s3://{bucket}" if bucket else None)
     entities: list[Entity] = []
     issuer = pop_path(rest, "userIdentity.sessionContext.sessionIssuer.arn")
@@ -324,6 +326,8 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
     if resource:
         add_entity(entities, "cloud_resource", resource)
     fields: dict[str, Any] = {"event_name": name, "event_source": source, "src_ip": ip, "resource": resource}
+    if isinstance(principal_type, str) and re.fullmatch(r"[A-Za-z]{2,40}", principal_type):
+        fields["principal_type"] = principal_type  # rules key on this (an AWS root session is type "Root"), never on the string "root" in a name
     techniques: list[str] = []
     event_type, title, severity = "cloud_audit", f"Cloud audit: {name}", "informational"
     if name in _LOG_TAMPER_EVENTS:
@@ -334,9 +338,18 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
         event_type, title, severity = "cross_org_data_access", f"Cross-organization data access: {name} on {resource}", "high"
         fields.update(actor_org=str(actor_org), target_org=str(target_org))
         techniques = ["T1530"]
+    ocsf = 6003
+    if name == "ConsoleLogin":  # a sign-in is an authentication event; rules need the MFA fact as a boolean, not buried in free text
+        ocsf = 3002
+        if login_result == "Failure":
+            event_type, title, severity = "auth_failed", "AWS console sign-in failed", "low"
+        else:
+            event_type, title = "auth_success", f"AWS console sign-in ({fields.get('principal_type', 'unknown principal')})"
+        if mfa_used in ("Yes", "No"):
+            fields["mfa_enabled"] = mfa_used == "Yes"  # omitted when CloudTrail did not say: unknown is not "no MFA"
     return _finish(source="cloudtrail", tenant_id=tenant_id, raw_event_id=raw_event_id, event_id=event_id, event_time=t,
                    event_type=event_type, title=title, entities=entities, fields=fields, rest=rest, techniques=techniques,
-                   native_event_id=None if uid is None else str(uid), severity=severity, ocsf=6003)
+                   native_event_id=None if uid is None else str(uid), severity=severity, ocsf=ocsf)
 
 
 # ------------------------------------------------------------------ decoy tripwire (produced by the backend decoy service)

@@ -37,7 +37,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_request_duration_seconds_bucket[15m])))",
+     "expr": "histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_latency_seconds_bucket[15m])))",
      "legendFormat": "{{provider}} {{purpose}}"
     }
    ],
@@ -101,8 +101,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (provider, model) (rate(tp_model_request_duration_seconds_count[5m])) * 60",
-     "legendFormat": "{{provider}} {{model}}"
+     "expr": "sum by (provider, outcome) (rate(tp_model_calls_total[5m])) * 60",
+     "legendFormat": "{{provider}} {{outcome}}"
     }
    ],
    "fieldConfig": {
@@ -147,8 +147,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (provider, model) (rate(tp_model_cost_usd_total[1h])) * 3600",
-     "legendFormat": "{{provider}} {{model}}"
+     "expr": "sum by (provider, purpose) (rate(tp_model_cost_usd_total[1h])) * 3600",
+     "legendFormat": "{{provider}} {{purpose}}"
     }
    ],
    "fieldConfig": {
@@ -193,8 +193,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (provider, kind) (rate(tp_model_tokens_total[5m])) * 60",
-     "legendFormat": "{{provider}} {{kind}}"
+     "expr": "sum by (provider, direction) (rate(tp_model_tokens_total[5m])) * 60",
+     "legendFormat": "{{provider}} {{direction}}"
     }
    ],
    "fieldConfig": {
@@ -219,7 +219,7 @@
   },
   {
    "type": "timeseries",
-   "title": "Deterministic fallbacks / h by reason",
+   "title": "Unmetered hosted calls / h (price unknown)",
    "id": 6,
    "datasource": {
     "type": "prometheus",
@@ -239,8 +239,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (reason) (increase(tp_model_fallbacks_total[1h]))",
-     "legendFormat": "{{reason}}"
+     "expr": "sum by (provider) (increase(tp_model_unmetered_calls_total[1h]))",
+     "legendFormat": "{{provider}}"
     }
    ],
    "fieldConfig": {

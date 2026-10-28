@@ -34,7 +34,8 @@ import { humanize, utc } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
 import { actionStatusLabel, actionTypeLabel, alertStatusLabel, componentLabel, isRunActive, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/meta';
 import { denyReason } from '@/lib/permissions';
-import { FindingsBody, VerdictPill, VerifierBadge } from '../investigations/findings';
+import { AdvisoryNote, SuggestedVerdict, VerdictDisposition } from '../investigations/disposition';
+import { FindingsBody, VerifierBadge } from '../investigations/findings';
 
 /* ---------------------------------------------------------------- risk panel */
 function RiskPanel({ alert }: { alert: AlertDetail }) {
@@ -224,7 +225,7 @@ function InvestigationPanel({ alert }: { alert: AlertDetail }) {
               {active && <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-violet" />}
               {runStatusLabel[latest.status]}
             </Pill>
-            {fullRun?.result && <VerdictPill verdict={fullRun.result.verdict} />}
+            {fullRun?.result && <SuggestedVerdict verdict={fullRun.result.verdict} />}
             {fullRun?.result && <span className="num text-xs text-muted">confidence {Math.round(fullRun.result.confidence * 100)}%</span>}
             {fullRun?.result && <VerifierBadge report={fullRun.result.verifier} />}
           </div>
@@ -233,7 +234,11 @@ function InvestigationPanel({ alert }: { alert: AlertDetail }) {
               The run is in progress. <Link to="/investigations/$runId" params={{ runId: latest.id }} className="font-medium text-violet-text underline">Watch the live execution graph</Link>.
             </p>
           ) : fullRun?.result ? (
-            <FindingsBody result={fullRun.result} evidence={fullRun.evidence} compact />
+            <>
+              <AdvisoryNote className="mb-3" />
+              <VerdictDisposition runId={latest.id} verdict={fullRun.result.verdict} />
+              <div className="mt-3"><FindingsBody result={fullRun.result} evidence={fullRun.evidence} compact /></div>
+            </>
           ) : (
             <p className="text-sm text-muted">{fullRun?.error ?? 'No findings were produced.'}</p>
           )}

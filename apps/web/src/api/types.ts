@@ -1013,6 +1013,10 @@ export interface AISettings {
   redact_before_hosted: boolean;
   /** only moonshot: "global" (api.moonshot.ai) | "cn" (api.moonshot.cn) is meaningful today */
   provider_regions?: Partial<Record<AIProviderId, string>>;
+  /** default true: replace hosts, users, IPs, domains and hashes with typed tokens before any hosted call */
+  pseudonymize_entities?: boolean;
+  /** read-only (true for now): AI verdicts are suggestions; an analyst disposition is required */
+  ai_verdicts_advisory?: boolean;
   version: number;
   updated_by: string;
   updated_at: string;
@@ -1025,7 +1029,7 @@ export interface AIRecommended {
 }
 
 /** PUT /v1/ai/settings body: AISettings without server-owned fields (version goes in If-Match). */
-export type AISettingsUpdate = Omit<AISettings, 'tenant_id' | 'version' | 'updated_by' | 'updated_at'>;
+export type AISettingsUpdate = Omit<AISettings, 'tenant_id' | 'version' | 'updated_by' | 'updated_at' | 'ai_verdicts_advisory'>;
 
 export interface AIUsageProvider {
   calls: number;
@@ -1140,11 +1144,18 @@ export interface AuditSink {
   last_shipped_at?: string | null;
   lag_events: number;
   status: string;
+  last_error_category?: string | null;
+  consecutive_failures?: number;
+  shipped_through?: string | null;
 }
 export interface AuditSinkVerify {
   ok: boolean;
   verified_through?: string | null;
   broken_at?: string | null;
+  checked_events?: number;
+  /** false: only the in-app chain could be checked (no sink, or syslog cannot be read back) */
+  sink_checked?: boolean;
+  reason?: string | null;
 }
 
 export const RETENTION_CLASSES = ['raw_events', 'normalized_events', 'embeddings', 'model_traces', 'cases', 'audit', 'exports'] as const;
@@ -1198,14 +1209,33 @@ export interface ConnectorTypeManifest {
   licensing_note: string;
   config_fields: ConnectorTypeField[];
 }
-export interface BackfillJob {
+/** GET /v1/connector-jobs/{id} and GET /v1/connectors/{id}/jobs (backfills and other connector jobs). */
+export interface ConnectorJob {
   id: string;
   connector_id: string;
+  kind: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | string;
   from: string;
   to: string;
-  status: 'queued' | 'running' | 'done' | 'failed';
-  progress: number;
-  events: number;
+  /** runtime counters, e.g. {pages, fetched, unusable, accepted, duplicates, complete}; a percent when the API knows one */
+  progress: Record<string, unknown>;
+  error_category?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+/** @deprecated name kept for callers; same shape as ConnectorJob */
+export type BackfillJob = ConnectorJob;
+
+/** GET /v1/evidence/{id}/raw: the original payload as received (untrusted). */
+export interface RawPayload {
+  evidence_id: string;
+  source: string;
+  received_at: string;
+  payload_sha256: string;
+  retention_class: string;
+  parser_version?: string | null;
+  payload: unknown;
 }
 
 export type RuleStatus = 'draft' | 'testing' | 'production' | 'disabled';

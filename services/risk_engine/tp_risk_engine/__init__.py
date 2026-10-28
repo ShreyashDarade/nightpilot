@@ -24,6 +24,7 @@ from .chain_policy import (
 )
 from .engine import is_reproducible, needs_human_review, score
 from .policy import (
+    CANDIDATE_CRITICAL_PACK,
     DEFAULT_POLICY,
     POLICIES,
     POLICY_V1_1_VERSION,
@@ -31,9 +32,11 @@ from .policy import (
     POLICY_V1_3_VERSION,
     POLICY_V1_4_VERSION,
     POLICY_V1_VERSION,
+    RULE_PACKS,
     default_policy,
     get_policy,
     policy_v1_4,
+    with_rule_pack,
 )
 from .rules import validate_dampening, validate_rule
 
@@ -57,7 +60,9 @@ __all__ = [
     "register_chain_policy",
     "CHAIN_POLICY_VERSION",
     "DEFAULT_CHAIN_POLICY",
+    "CANDIDATE_CRITICAL_PACK",
     "DEFAULT_POLICY",
+    "RULE_PACKS",
     "POLICIES",
     "POLICY_V1_1_VERSION",
     "POLICY_V1_VERSION",
@@ -70,6 +75,7 @@ __all__ = [
     "needs_human_review",
     "score",
     "score_incident",
+    "with_rule_pack",
     "validate_dampening",
     "validate_rule",
 ]

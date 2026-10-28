@@ -19,7 +19,8 @@ import { durationShort } from '@/lib/format';
 import { actionTypeLabel, GRAPH_NODES, isRunActive, runStatusLabel } from '@/lib/meta';
 import { denyReason } from '@/lib/permissions';
 import { ExecutionGraph } from './execution-graph';
-import { ClaimRow, FindingsBody, VerdictPill, VerifierBadge } from './findings';
+import { AdvisoryNote, SuggestedVerdict, VerdictDisposition } from './disposition';
+import { ClaimRow, FindingsBody, VerifierBadge } from './findings';
 import { isTerminal, useRunStream } from './use-run-stream';
 
 const FEEDBACK: { rating: FeedbackRating; label: string; icon: typeof ThumbsUp }[] = [
@@ -229,8 +230,9 @@ export function WorkbenchPage() {
           >
             {result ? (
               <>
+                <AdvisoryNote className="mb-3" />
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <VerdictPill verdict={result.verdict} />
+                  <SuggestedVerdict verdict={result.verdict} />
                   <span className="num text-sm text-muted">
                     Confidence <strong className="text-fg">{Math.round(result.confidence * 100)}%</strong>
                   </span>
@@ -245,7 +247,8 @@ export function WorkbenchPage() {
                     </p>
                   </div>
                 )}
-                <FindingsBody result={result} evidence={evidence} />
+                <VerdictDisposition runId={run.id} verdict={result.verdict} />
+                <div className="mt-4"><FindingsBody result={result} evidence={evidence} /></div>
                 {result.likely_impact && (
                   <p className="mt-4 rounded-lg bg-void/30 p-2.5 text-sm"><span className="label-caps mr-2 text-violet-text">Likely impact</span>{result.likely_impact}</p>
                 )}

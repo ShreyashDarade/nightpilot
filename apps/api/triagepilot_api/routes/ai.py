@@ -49,6 +49,8 @@ class SettingsBody(BaseModel):
     monthly_budget_usd: float | None = Field(default=None, ge=0)
     redact_before_hosted: bool = True
     provider_regions: dict[str, str] = {}
+    pseudonymize_entities: bool = True
+    ai_verdicts_advisory: bool = True
 
 
 def _provider(ctx: RequestContext, provider: str) -> dict[str, Any]:
@@ -180,6 +182,8 @@ def put_ai_settings(body: SettingsBody, request: Request, ctx: RequestContext = 
         expected = int(header.strip().strip('"').removeprefix("W/").strip('"'))
     except ValueError as exc:
         raise ApiError("VALIDATION_ERROR", "If-Match must be the integer settings version") from exc
+    if body.ai_verdicts_advisory is False:  # not negotiable until the release gate is met: every AI verdict needs an analyst disposition
+        raise ApiError("VALIDATION_ERROR", "ai_verdicts_advisory cannot be turned off: release gate 4 not met", [{"field": "ai_verdicts_advisory", "reason": "release gate 4 not met"}])
     current_s = ai_service.load_settings(ctx.db, ctx.tenant_id)
     if expected != current_s.version:
         raise ApiError("CONFLICT", f"settings were changed by someone else (current version {current_s.version}); reload and retry")
@@ -196,8 +200,13 @@ def put_ai_settings(body: SettingsBody, request: Request, ctx: RequestContext = 
                          "after": f"{c.provider}/{c.model}"} for p, c in new.purposes.items()},
         "fallback_to_deterministic": new.fallback_to_deterministic, "max_cost_per_run_usd": new.max_cost_per_run_usd,
         "monthly_budget_usd": new.monthly_budget_usd, "redact_before_hosted": new.redact_before_hosted,
-        "provider_regions": dict(new.provider_regions)})
-    return ok(ctx, new, warnings=ai_service.cost_warnings(ctx.tenant_id, new), recommended=ai_service.recommended())
+        "provider_regions": dict(new.provider_regions),
+        "pseudonymize_entities": {"before": current_s.pseudonymize_entities, "after": new.pseudonymize_entities},
+        "ai_verdicts_advisory": new.ai_verdicts_advisory})
+    warnings = ai_service.cost_warnings(ctx.tenant_id, new)
+    if not new.pseudonymize_entities:
+        warnings = [*warnings, "entity values will be sent to the provider unmasked"]
+    return ok(ctx, new, warnings=warnings, recommended=ai_service.recommended())
 
 
 @router.get("/ai/usage", response_model=Envelope[AIUsageSummary])

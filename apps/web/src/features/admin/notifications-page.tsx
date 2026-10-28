@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, Mail, Plus, Send, Slack, Webhook, XCircle } from 'lucide-react';
+import { BellRing, CheckCircle2, Mail, Plus, RotateCcw, Send, Slack, Webhook, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useChannelMutations, useChannels, useDeliveries } from '@/api/hooks-p4';
 import { CHANNEL_EVENTS, type ChannelEvent, type ChannelKind, type NotificationChannel } from '@/api/types';
@@ -145,6 +145,25 @@ function ChannelCard({ c, canEdit }: { c: NotificationChannel; canEdit: boolean 
   );
 }
 
+function RetryButton({ id }: { id: string }) {
+  const s = useSession();
+  const m = useChannelMutations();
+  const { toast, fromError } = useToast();
+  async function retry() {
+    try {
+      const d = await m.retryDelivery.mutateAsync({ id });
+      toast(d.status === 'delivered' ? { tone: 'success', title: 'Delivered on retry' } : { tone: 'info', title: 'Retry queued', description: `Status ${d.status}.` });
+    } catch (e) {
+      fromError(e, 'Retry failed');
+    }
+  }
+  return (
+    <Tooltip content={s.can('manageNotifications') ? 'Send this delivery again' : denyReason.manageNotifications}>
+      <span><Button size="xs" variant="ghost" onClick={() => void retry()} disabled={!s.can('manageNotifications')} loading={m.retryDelivery.isPending && m.retryDelivery.variables?.id === id} aria-label={`Retry delivery ${id}`}><RotateCcw className="h-3 w-3" aria-hidden /> Retry</Button></span>
+    </Tooltip>
+  );
+}
+
 function DeliveryLog() {
   const q = useDeliveries();
   return (
@@ -152,7 +171,7 @@ function DeliveryLog() {
       {q.isLoading ? <LoadingRows className="p-4" rows={3} /> : q.isError ? <ErrorState error={q.error} compact /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm" aria-label="Notification deliveries">
-            <thead><tr className="border-b border-line/20 text-left">{['When', 'Channel', 'Event', 'Status', 'Attempts', 'Detail'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-line/20 text-left">{['When', 'Channel', 'Event', 'Status', 'Attempts', 'Detail', ''].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {(q.data ?? []).map((d) => (
                 <tr key={d.id} className="border-b border-line/10">
@@ -162,9 +181,10 @@ function DeliveryLog() {
                   <td className="px-4 py-1.5"><Pill tone={d.status === 'delivered' ? 'ok' : d.status === 'retrying' ? 'warn' : 'danger'}>{d.status}</Pill></td>
                   <td className="num px-4 py-1.5">{d.attempts}</td>
                   <td className="px-4 py-1.5 text-xs text-muted">{d.http_status ? `HTTP ${d.http_status}` : ''}{d.error ? ` · ${d.error}` : ''}</td>
+                  <td className="px-2 py-1.5 text-right">{d.status === 'failed' && <RetryButton id={d.id} />}</td>
                 </tr>
               ))}
-              {!q.data?.length && <tr><td colSpan={6} className="px-4 py-3 text-subtle">No deliveries yet.</td></tr>}
+              {!q.data?.length && <tr><td colSpan={7} className="px-4 py-3 text-subtle">No deliveries yet.</td></tr>}
             </tbody>
           </table>
         </div>

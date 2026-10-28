@@ -51,8 +51,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (handler) (rate(http_requests_total{job=\"triagepilot-api\"}[5m]))",
-     "legendFormat": "{{handler}}"
+     "expr": "sum by (route) (rate(tp_http_requests_total{job=\"triagepilot-api\"}[5m]))",
+     "legendFormat": "{{route}}"
     }
    ],
    "fieldConfig": {
@@ -97,8 +97,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (handler) (rate(http_requests_total{job=\"triagepilot-api\",status=~\"5..\"}[5m])) / clamp_min(sum by (handler) (rate(http_requests_total{job=\"triagepilot-api\"}[5m])), 1e-9)",
-     "legendFormat": "{{handler}}"
+     "expr": "sum by (route) (rate(tp_http_requests_total{job=\"triagepilot-api\",status=~\"5..\"}[5m])) / clamp_min(sum by (route) (rate(tp_http_requests_total{job=\"triagepilot-api\"}[5m])), 1e-9)",
+     "legendFormat": "{{route}}"
     }
    ],
    "fieldConfig": {
@@ -161,8 +161,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.5, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
-     "legendFormat": "{{handler}}"
+     "expr": "histogram_quantile(0.5, sum by (le, route) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
+     "legendFormat": "{{route}}"
     }
    ],
    "fieldConfig": {
@@ -229,8 +229,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
-     "legendFormat": "{{handler}}"
+     "expr": "histogram_quantile(0.95, sum by (le, route) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
+     "legendFormat": "{{route}}"
     }
    ],
    "fieldConfig": {
@@ -297,8 +297,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.99, sum by (le, handler) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
-     "legendFormat": "{{handler}}"
+     "expr": "histogram_quantile(0.99, sum by (le, route) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\"}[5m])))",
+     "legendFormat": "{{route}}"
     }
    ],
    "fieldConfig": {
@@ -378,7 +378,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\",handler=~\"/v1/alerts|/v1/overview|/v1/incidents|/v1/cases|/v1/me|/v1/system/health\"}[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\",route=~\"/v1/alerts|/v1/overview|/v1/incidents|/v1/cases|/v1/me|/v1/system/health\"}[5m])))",
      "legendFormat": "p95"
     }
    ],
@@ -433,7 +433,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\",handler=\"/v1/alerts/{alert_id}\",method=\"GET\"}[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\",route=\"/v1/alerts/{alert_id}\",method=\"GET\"}[5m])))",
      "legendFormat": "p95"
     }
    ],
@@ -488,7 +488,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\",handler=\"/v1/alerts/{alert_id}/investigations\",method=\"POST\"}[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\",route=\"/v1/alerts/{alert_id}/investigations\",method=\"POST\"}[5m])))",
      "legendFormat": "p95"
     }
    ],
@@ -543,7 +543,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"triagepilot-api\",handler=~\"/v1/hunts/run|/v1/hunts/{hunt_id}/execute\"}[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{job=\"triagepilot-api\",route=~\"/v1/hunts/run|/v1/hunts/{hunt_id}/execute\"}[5m])))",
      "legendFormat": "p95"
     }
    ],
@@ -657,7 +657,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_tp_http_request_duration_seconds_bucket[5m])))",
      "legendFormat": "p95"
     }
    ],

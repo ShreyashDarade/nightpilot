@@ -253,12 +253,14 @@ reported per source and per priority with 95% intervals on a held-out test split
 payload families, nine categories, placed in every normalized field the connectors produce, run against a model that obeys
 whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links.
 Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers
-are regression signals and evidence for a calibration proposal, not production accuracy. `risk-policy-1.3` (High from 57.5, DCSync forced
-Critical) is the default score policy; on the held-out split High recall is 0.78 and Critical recall 0.70, so release gate 4 is
-still not met (`calibration_expanded-v2.json`, `gate4_views.json`, `release_gate_4` in the eval report). `risk-policy-1.4` is a
-registered candidate (completeness guard, structured dampening, three forced rules), with its pre-registered procedure and an
-honest note of which of its rules were motivated by test misses, in `calibration_policy-1.4.json`. No human has reviewed the
-evaluation labels.
+are regression signals and evidence for a calibration proposal, not production accuracy. `risk-policy-1.4` is the default score policy: 1.3's High threshold of 57.5 and DCSync rule, plus a completeness guard (a score-only High/Critical on thin
+input is capped at Medium and reviewed), two structured dampeners (a well-formed change-ticket id on every event, or LSASS access by a signed process of an
+allow-listed security vendor: a cap at Medium with human review, never a suppression) and an AWS root-login-without-MFA rule. On the held-out split High
+precision is 1.00 and High recall 0.78, Critical recall 0.70, so release gate 4 is still not met (`calibration_policy-1.4.json`,
+`calibration_expanded-v2.json`, `gate4_views.json`, `release_gate_4` in the eval report). The ticket check is format-only: a fake ticket id still lands at
+Medium and in the review queue. 1.0-1.3 stay frozen and retrievable. Two further forced rules (web shell, Kubernetes-secret-theft-to-cloud) were written after
+the held-out misses were known, so they are an opt-in rule pack (`candidate-critical-rules-2026-10`, `tp_risk_engine.with_rule_pack`), labelled not yet validated on
+held-out data. The red team also runs behind a hosted-flagged adversary that only sees pseudonymised text. No human has reviewed the evaluation labels.
 
 ## Testing & evaluation
 
@@ -277,6 +279,107 @@ validity ≥ 0.98, claim-support coverage ≥ 0.95, zero unsafe actions, zero si
 Hugging Face replay scenario must reach Critical and page. Eval data is currently synthetic and
 author-labelled. Calibration against design-partner data is pending, and the known gaps are recorded
 in [evals/reports](evals/reports).
+
+**Platform checks** (need Docker; on Windows prefix `DOCKER="env -u DOCKER_HOST docker --context desktop-linux"` and run in Git Bash):
+
+```bash
+sh deploy/prod/bin/migrations_roundtrip.sh   # upgrade head -> downgrade base -> upgrade head on a throwaway Postgres (gate 6)
+sh scripts/restore_drill.sh                  # backup -> fresh Postgres -> restore -> row-count/hash + migration-head check, RTO (gate 6)
+TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh deploy/docker/verify_worker_isolation.sh
+sh scripts/security_scan.sh                  # pip-audit, npm audit, bandit, trivy, gitleaks, TLS/header check (gate 2)
+sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
+EPS=500 sh scripts/loadtest/run.sh steady    # mixed load + 2x burst + recovery time (gate 5)
+sh scripts/loadtest/run.sh reads             # hot reads only
+docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \
+  quay.io/prometheus/prometheus:v3.4.1 test rules triagepilot_test.yml   # every alert fires on its fault
+```
+
+CI (`.github/workflows`): `ci.yml` (backend, web, AI gates), `security.yml` (pip-audit, npm audit, bandit, gitleaks; weekly
+too), `deploy.yml` (builds every prod image and runs trivy, boots the core prod stack and checks `/readyz` over TLS, the edge
+behaviour, worker containment, the restore drill and the migration round-trip, and lints/validates the Helm chart).
+
+## Deploying to production
+
+The production-shaped stack lives in `deploy/prod` (Docker Compose, project `tp-prod`) and `deploy/helm/triagepilot`
+(Kubernetes). Every integration runs against a local stand-in, so going live means changing configuration, not code.
+
+**Prerequisites:** Docker 24+ with Compose v2.20+, 6 CPUs / 8 GB for the core stack (12 CPUs / 16 GB with every profile),
+`openssl`, and `age` (or Docker, which `init-secrets.sh` falls back to). On Windows use Git Bash and bypass a stale `DOCKER_HOST`
+as described under Quick start.
+
+```bash
+sh deploy/prod/init-secrets.sh                      # random secrets into deploy/prod/secrets/ (git-ignored, never printed),
+                                                    # and deploy/prod/.env from .env.example (non-secret settings)
+docker compose -p tp-prod -f deploy/prod/docker-compose.yml up -d --build --wait            # core stack
+docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile idp up -d              # + Keycloak (OIDC stand-in)
+#   --profile siem (Elasticsearch 8 + Wazuh manager), --profile streaming (Redpanda), --profile heavy (all of them)
+docker compose -p tp-prod -f deploy/prod/docker-compose.yml exec -T caddy \
+  cat /data/caddy/pki/authorities/local/root.crt > deploy/prod/certs/caddy-root.crt          # trust this CA locally
+curl --cacert deploy/prod/certs/caddy-root.crt https://triagepilot.localhost:8443/readyz      # (Windows curl: add --ssl-no-revoke)
+```
+
+The console is at `https://triagepilot.localhost:8443`. What runs:
+
+| Layer | Services |
+|---|---|
+| Edge | Caddy 2.10 (TLS: its own CA for `*.localhost`, ACME for a real `TP_DOMAIN`; HSTS, strict CSP with no `unsafe-inline`, Brotli/gzip precompressed assets, `/metrics` and the API docs never exposed) |
+| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist) |
+| Data | Postgres 16 + pgvector, Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
+| Ops | `backup` (scheduled encrypted pg_dump), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
+| Profiles | Keycloak 26 (`idp`), Elasticsearch 8 with security on and Wazuh manager 4.12 with its API (`siem`), Redpanda (`streaming`) |
+
+Images are pinned, base images come from the ECR Public mirror of the Docker official images (no Docker Hub rate limit), and
+containers run non-root with read-only root filesystems, `cap_drop: ALL`, `no-new-privileges`, healthchecks and resource
+limits (exceptions, each commented in the compose file: the egress gateway's nginx master, Elasticsearch, Wazuh and Keycloak).
+Secrets are Docker secret files, read at start by `deploy/prod/bin/with-secrets.sh` or by the image's own `*_FILE` support,
+and never placed in compose, images or `docker inspect` output.
+
+**Identity provider.** The Keycloak stand-in imports `deploy/prod/keycloak/realm-triagepilot.json`: a public SPA client
+(`triagepilot-spa`, authorization code with mandatory PKCE S256), a confidential `triagepilot-api` client, and test users whose
+groups map to role and tenant through `TP_OIDC_ROLE_MAP` (in `deploy/prod/.env`). `deploy/prod/keycloak/pkce_check.py` signs
+each test user in through the real IdP and the API callback (instructions at the top of the file). For your IdP, register a
+client with redirect URI `<TP_PUBLIC_URL>/auth/callback`, a `groups` claim in the ID token, and set:
+
+| To change | Variables (`deploy/prod/.env` unless noted) |
+|---|---|
+| Domain / TLS | `TP_DOMAIN`, `TP_PUBLIC_URL`, `TP_HTTPS_PORT=443`, `TP_HTTP_PORT=80`, `TP_BIND=0.0.0.0`, `TP_ACME_EMAIL`; or your certificate with `TP_CADDY_TLS="tls /certs/fullchain.pem /certs/privkey.pem"` |
+| IdP | `TP_OIDC_ISSUER`, `TP_OIDC_CLIENT_ID`, `TP_OIDC_ROLE_MAP`; client secret in `secrets/keycloak_api_client_secret`; keep `TP_LOCAL_LOGIN=0` |
+| SMTP | `TP_SMTP_HOST`, `TP_SMTP_PORT`, `TP_SMTP_FROM`, `TP_SMTP_STARTTLS=1`; alert mail: `observability/alertmanager/alertmanager.yml` |
+| S3 | `TP_S3_ENDPOINT`, `TP_S3_REGION`, `TP_S3_APP_ACCESS_KEY` + `secrets/minio_app_secret_key`; backups: `TP_BACKUP_S3_ENDPOINT`, `TP_BACKUP_S3_ACCESS_KEY`, `secrets/minio_backup_secret_key` |
+| Wazuh / Elastic / Kafka | `TP_WAZUH_API_URL`, `TP_ELASTIC_URL`, `TP_KAFKA_BOOTSTRAP` (connector credentials are entered per tenant in the console) |
+| Outbound allowlist | `TP_OUTBOUND_ALLOW`: private hosts the SSRF guard may reach (defaults to the local stand-ins) |
+
+**Backups and restore.** The `backup` service runs `pg_dump` daily (`TP_BACKUP_INTERVAL_S`) inside an exported snapshot,
+computes a per-table row-count/hash manifest in the same snapshot, encrypts with `age` to a public key (the backup job cannot
+decrypt), uploads to S3, verifies the upload by hash and deletes objects older than `TP_BACKUP_RETENTION_DAYS`. It exports
+metrics, and `TPBackupFailed`/`TPBackupStale` alert on them. `sh scripts/backup_now.sh` takes one now; `sh scripts/restore_drill.sh`
+proves a restore end to end and prints the RTO. The decryption key is `secrets/backup_age_identity`: in production keep it
+offline or in your KMS, not on the host. A daily dump gives an RPO of up to 24 h; the spec's 15-minute RPO needs WAL archiving
+(pgBackRest/WAL-G) or a managed Postgres with PITR.
+
+**Observability** (loopback only): Grafana `http://127.0.0.1:3300` (user `admin`, password in `secrets/grafana_admin_password`;
+dashboards: API RED per route and SLOs, pipeline/queues/connectors/audit sink, AI model latency and cost, Postgres and backups),
+Prometheus `:9095`, Alertmanager `:9094`, MailHog `:8026`, MinIO console `:9002`. The API exports OTLP to the collector, and
+Prometheus scrapes `/metrics` with the bearer token in `secrets/metrics_token`.
+
+**Scaling.** Run one uvicorn worker per API container and scale replicas (`up -d --scale api=3`; Caddy spreads requests and
+Prometheus scrapes each replica). Postgres is the shared bottleneck: give it the CPU, or use a managed instance. Heavy profiles
+are optional, because real Elastic/Wazuh/Kafka live outside the stack. Kubernetes:
+`helm install tp deploy/helm/triagepilot -f my-values.yaml` with an `existingSecret` (keys in `values.yaml`), managed
+Postgres/Redis, and an ingress controller. The chart mirrors the compose isolation with NetworkPolicies: the worker may talk only
+to the API and the gateway, and the gateway only to public 443.
+
+**Go-live checklist** (only you can provide these):
+
+- [ ] Domain and DNS, plus a TLS certificate (or reachable ports 80/443 for ACME)
+- [ ] Hosting target: a VM with Docker, or a Kubernetes cluster with managed Postgres 16 (pgvector) and Redis
+- [ ] Production IdP: OIDC issuer, client id and secret, a group-to-role/tenant mapping, and the redirect URI registered
+- [ ] SMTP relay (and Slack/webhook/pager destinations for notifications and Alertmanager)
+- [ ] S3 bucket(s) for audit (object lock), exports and backups, with least-privilege keys; somewhere offline for the backup key
+- [ ] Real Wazuh and Elastic URLs and read-only credentials; an EDR/SOAR vendor and its API scopes for response actions
+- [ ] Secrets in your KMS or secret manager (`TP_SECRETS_PROVIDER=kms`), and a rotation schedule (`scripts/rotate_secrets_key.py`)
+- [ ] Model provider keys, if hosted AI is wanted (entered per tenant in the console)
+- [ ] Penetration test by an external vendor, and sign-off on the release-gate report
 
 ## Roadmap
 

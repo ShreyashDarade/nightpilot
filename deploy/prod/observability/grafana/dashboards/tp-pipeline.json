@@ -50,8 +50,26 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (state) (tp_run_queue_depth)",
-     "legendFormat": "{{state}}"
+     "expr": "max(tp_run_queue_depth)",
+     "legendFormat": "queued"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "max(tp_runs_running)",
+     "legendFormat": "running"
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "max(tp_run_capacity)",
+     "legendFormat": "capacity"
     }
    ],
    "fieldConfig": {
@@ -94,7 +112,7 @@
   },
   {
    "type": "timeseries",
-   "title": "Intake queue depth (events waiting)",
+   "title": "DB connections in use per API process (max 20)",
    "id": 4,
    "datasource": {
     "type": "prometheus",
@@ -114,8 +132,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(tp_intake_queue_depth)",
-     "legendFormat": "intake"
+     "expr": "tp_db_pool_connections_in_use",
+     "legendFormat": "{{instance}}"
     }
    ],
    "fieldConfig": {
@@ -130,7 +148,7 @@
        },
        {
         "color": "red",
-        "value": 5000
+        "value": 18
        }
       ]
      },
@@ -216,8 +234,8 @@
    "panels": []
   },
   {
-   "type": "stat",
-   "title": "Connector up (1 healthy, 0 failing)",
+   "type": "timeseries",
+   "title": "Requests refused by rate limits / min",
    "id": 7,
    "datasource": {
     "type": "prometheus",
@@ -237,8 +255,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "tp_connector_up",
-     "legendFormat": "{{type}} {{connector_id}}"
+     "expr": "sum by (category, scope) (rate(tp_rate_limited_total[5m])) * 60",
+     "legendFormat": "{{category}} {{scope}}"
     }
    ],
    "fieldConfig": {
@@ -248,13 +266,17 @@
     "overrides": []
    },
    "options": {
-    "colorMode": "background",
-    "reduceOptions": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
      "calcs": [
-      "lastNotNull"
+      "lastNotNull",
+      "max"
      ]
     },
-    "textMode": "auto"
+    "tooltip": {
+     "mode": "multi"
+    }
    }
   },
   {
@@ -279,8 +301,8 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max by (connector_id, type) (tp_connector_lag_seconds)",
-     "legendFormat": "{{type}} {{connector_id}}"
+     "expr": "max by (type) (tp_connector_lag_seconds)",
+     "legendFormat": "{{type}}"
     }
    ],
    "fieldConfig": {

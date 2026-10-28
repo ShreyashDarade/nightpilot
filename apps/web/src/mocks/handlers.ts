@@ -406,7 +406,17 @@ export const handlers = [
     const e = d.evidence[p.id!];
     if (!e) return notFound('Evidence');
     if (c.role === 'auditor' || c.role === 'customer_viewer') return fail('PERMISSION_DENIED', 'Raw payload access is not permitted for your role.', 403);
-    return ok({ evidence_id: e.id, raw: { ...e.fields, _source_ref: e.source_ref, _note: 'Raw payload (mock)' } });
+    audit(d, c.tid, c.sub, 'evidence.read_raw', `evidence:${e.id}`);
+    // Shaped like the API's RawPayload. The payload is untrusted: the markup in `message` must render as text.
+    return ok({
+      evidence_id: e.id,
+      source: e.source_type,
+      received_at: e.observed_at,
+      payload_sha256: e.hash,
+      retention_class: 'raw_events',
+      parser_version: 'mock-1',
+      payload: { ...e.fields, source_ref: e.source_ref, message: '<img src=x onerror="alert(1)"> untrusted text from the source' },
+    });
   })),
   http.get('*/v1/evidence/:id', guarded(null, ({ d }, _r, p) => {
     const e = d.evidence[p.id!];

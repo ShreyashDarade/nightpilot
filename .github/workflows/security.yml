@@ -1,0 +1,40 @@
+name: Security
+
+on:
+  push:
+    branches: [main, phase-1]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly: new CVEs appear without code changes
+
+permissions:
+  contents: read
+
+jobs:
+  security-scan:
+    name: pip-audit, npm audit, bandit, gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # gitleaks scans the whole history
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - name: Dependency, code and secret scans (release gate 2)
+        run: SKIP="trivy tls" sh scripts/security_scan.sh
+      - name: Summary
+        if: always()
+        run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-reports
+          path: deploy/prod/out/security/

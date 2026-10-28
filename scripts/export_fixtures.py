@@ -335,7 +335,6 @@ def main() -> None:
 
         import httpx as _httpx
         from fake_search import FakeSearch, wazuh_docs
-        from sqlalchemy import select as _select
         from triagepilot_api import action_bridge as _ab
         from triagepilot_api import connector_runtime as _cr
         from triagepilot_api.db.base import system_session as _sys

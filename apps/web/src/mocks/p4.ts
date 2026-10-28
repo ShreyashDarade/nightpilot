@@ -8,7 +8,7 @@ import { http, HttpResponse } from 'msw';
 import type {
   AdminUser,
   AuditSink,
-  BackfillJob,
+  ConnectorJob,
   ChannelEvent,
   ConnectorTypeManifest,
   DataExport,
@@ -73,7 +73,7 @@ interface P4 {
   sink: AuditSink;
   retention: RetentionSettings;
   exports: (DataExport & { startedAt: number })[];
-  backfills: (BackfillJob & { startedAt: number })[];
+  backfills: (ConnectorJob & { startedAt: number })[];
   rules: DetectionRule[];
 }
 const store: Record<string, P4> = {};
@@ -122,6 +122,7 @@ function build(tid: string): P4 {
     deliveries: [
       { id: 'dl_1', channel_id: 'ch_oncall', event: 'page.created', at: ago(42), status: 'delivered', attempts: 1, http_status: 200 },
       { id: 'dl_2', channel_id: 'ch_oncall', event: 'incident.critical', at: ago(130), status: 'delivered', attempts: 2, http_status: 200 },
+      { id: 'dl_3', channel_id: 'ch_oncall', event: 'page.unacked_sla', at: ago(300), status: 'failed', attempts: 5, http_status: 503, error: 'upstream returned 503 after 5 attempts' },
     ],
     sink: { kind: 'syslog', config: { host: 'siem.acme.internal', port: 6514, protocol: 'tls' }, enabled: true, last_shipped_at: ago(1), lag_events: 3, status: 'ok' },
     retention: { days: { raw_events: 30, normalized_events: 90, embeddings: 90, model_traces: 30, cases: 730, audit: 2555, exports: 14 }, updated_at: ago(60 * 24 * 3), updated_by: 'usr_admin' },
@@ -341,6 +342,16 @@ export const p4Handlers = [
     audit(d, c.tid, c.sub, 'notification_channel.test', `notification_channel:${ch.id}`, failing ? 'failure' : 'success');
     return ok(dl);
   })),
+  http.post('*/v1/notification-deliveries/:id/retry', guarded('manageNotifications', ({ c, d }, _r, p) => {
+    const dl = S(c.tid).deliveries.find((x) => x.id === p.id);
+    if (!dl) return notFound('Delivery');
+    if (dl.status !== 'failed') return fail('CONFLICT', 'only failed deliveries can be retried', 409);
+    const ch = S(c.tid).channels.find((x) => x.id === dl.channel_id);
+    const failing = !!ch && JSON.stringify(ch.config).includes('fail');
+    Object.assign(dl, { status: failing ? 'failed' : 'delivered', attempts: dl.attempts + 1, http_status: failing ? 502 : 200, error: failing ? dl.error : null, at: now() });
+    audit(d, c.tid, c.sub, 'notification_delivery.retry', `notification_delivery:${dl.id}`, failing ? 'failure' : 'success');
+    return ok(dl);
+  })),
   http.get('*/v1/notification-deliveries', guarded('viewNotifications', ({ c }, req) => {
     const ch = new URL(req.url).searchParams.get('channel_id');
     return ok(S(c.tid).deliveries.filter((x) => !ch || x.channel_id === ch).slice(0, 50));
@@ -349,6 +360,7 @@ export const p4Handlers = [
   // audit sink
   http.get('*/v1/admin/audit-sink', guarded('manageUsers', ({ c }) => ok(S(c.tid).sink))),
   http.put('*/v1/admin/audit-sink', guarded('manageUsers', async ({ c, d }, req) => {
+    if (!hasReauth(req, c.sub)) return reauthRequired();
     const b = await body<Partial<AuditSink>>(req);
     if (!['none', 'syslog', 's3'].includes(b.kind ?? '')) return invalid('kind must be none, syslog or s3.', 'kind');
     const cfg = { ...(b.config ?? {}) } as Record<string, unknown>;
@@ -364,7 +376,7 @@ export const p4Handlers = [
   })),
   http.post('*/v1/admin/audit-sink/verify', guarded('manageUsers', ({ c, d }) => {
     audit(d, c.tid, c.sub, 'admin.audit_sink.verify', 'audit_sink');
-    return ok({ ok: true, verified_through: d.audit[0]?.id ?? null, broken_at: null });
+    return ok({ ok: true, verified_through: d.audit[0]?.id ?? null, broken_at: null, checked_events: d.audit.length, sink_checked: S(c.tid).sink.kind === 's3', reason: S(c.tid).sink.kind === 's3' ? null : 'syslog cannot be read back' });
   })),
 
   // retention
@@ -412,21 +424,56 @@ export const p4Handlers = [
 
   // connectors: manifests + backfill
   http.get('*/v1/connector-types', guarded(null, () => ok(CONNECTOR_TYPES))),
-  http.get('*/v1/connectors/backfills/:id', guarded(null, ({ c }, _r, p) => {
+  // connector jobs, shaped like the API's ConnectorJob (progress is a counters object)
+  http.get('*/v1/connector-jobs/:id', guarded(null, ({ c }, _r, p) => {
     const j = S(c.tid).backfills.find((x) => x.id === p.id);
-    if (!j) return notFound('Backfill');
-    const progress = pct(j.startedAt, 4000);
-    return ok({ ...j, startedAt: undefined, progress, status: progress >= 100 ? 'done' : 'running', events: Math.round((progress / 100) * 12_480) });
+    return j ? ok(jobView(j)) : notFound('Job');
+  })),
+  http.get('*/v1/connectors/:id/jobs', guarded(null, ({ c, d }, _r, p) => {
+    if (!d.connectors.some((x) => x.id === p.id)) return notFound('Connector');
+    return ok(S(c.tid).backfills.filter((x) => x.connector_id === p.id).map(jobView));
+  })),
+  http.patch('*/v1/connectors/:id', guarded('manageConnectors', async ({ c, d }, req, p) => {
+    const con = d.connectors.find((x) => x.id === p.id);
+    if (!con) return notFound('Connector');
+    const b = await body<{ name?: string; config?: Record<string, unknown> }>(req);
+    if (b.name === undefined && b.config === undefined) return invalid('nothing to change: send name and/or config', 'name');
+    if (b.config && Object.keys(b.config).some((k) => /secret|password|token|api_key/i.test(k))) return invalid('config must not contain secrets; use rotate-secret', 'config');
+    if (b.config?.poll_interval_s !== undefined && Number(b.config.poll_interval_s) < 15) return invalid('poll_interval_s must be at least 15', 'config.poll_interval_s');
+    if (b.name) con.name = b.name.trim();
+    if (b.config) con.config = { ...b.config };
+    con.config_version += 1;
+    audit(d, c.tid, c.sub, 'connector.update', `connector:${con.id}`, 'success', { config_version: con.config_version });
+    return ok(con);
+  })),
+  http.post('*/v1/connectors/:id/rotate-secret', guarded('manageConnectors', async ({ c, d }, req, p) => {
+    if (!hasReauth(req, c.sub)) return reauthRequired();
+    const con = d.connectors.find((x) => x.id === p.id);
+    if (!con) return notFound('Connector');
+    const b = await body<{ secret?: string }>(req);
+    if (!b.secret) return invalid('secret is required', 'secret');
+    con.secret_ref = con.secret_ref ?? `vault://tenants/${c.tid}/connectors/${con.id}`;
+    con.config_version += 1;
+    audit(d, c.tid, c.sub, 'connector.rotate_secret', `connector:${con.id}`, 'success', { config_version: con.config_version });
+    return ok(con);
+  })),
+  http.post('*/v1/connectors/:id/poll', guarded('manageConnectors', ({ c, d }, _r, p) => {
+    const con = d.connectors.find((x) => x.id === p.id);
+    if (!con) return notFound('Connector');
+    if (con.type !== 'wazuh' && con.type !== 'elastic') return invalid('this connector type does not poll', 'type');
+    if (con.paused) return fail('CONFLICT', 'connector is paused', 409);
+    audit(d, c.tid, c.sub, 'connector.poll_requested', `connector:${con.id}`);
+    return ok({ queued: true }, 202);
   })),
   http.post('*/v1/connectors/:id/backfill', guarded('manageConnectors', async ({ c, d }, req, p) => {
     if (!d.connectors.some((x) => x.id === p.id)) return notFound('Connector');
     const b = await body<{ from: string; to: string }>(req);
     if (!b.from || !b.to || +new Date(b.to) <= +new Date(b.from)) return invalid('from must be before to.', 'from');
     if (+new Date(b.to) - +new Date(b.from) > 30 * 86_400_000) return invalid('A backfill can cover at most 30 days.', 'to');
-    const j = { id: id('bf'), connector_id: p.id!, from: b.from, to: b.to, status: 'queued' as const, progress: 0, events: 0, startedAt: Date.now() };
+    const j = { id: id('job'), connector_id: p.id!, kind: 'backfill', from: b.from, to: b.to, status: 'queued', progress: {}, created_at: now(), startedAt: Date.now() };
     S(c.tid).backfills.unshift(j);
     audit(d, c.tid, c.sub, 'connector.backfill', `connector:${p.id}`, 'success', { from: b.from, to: b.to });
-    return ok({ ...j, startedAt: undefined }, 202);
+    return ok(jobView(j), 202);
   })),
 
   // detection rules (Sigma)
@@ -481,6 +528,21 @@ export const p4Handlers = [
     return ok(r);
   })),
 ];
+
+/** Progress over ~4 s; counters like the API's runtime (pages, fetched, accepted, duplicates, complete). */
+function jobView(j: ConnectorJob & { startedAt: number }): ConnectorJob {
+  const p = pct(j.startedAt, 4000);
+  const fetched = Math.round((p / 100) * 12_480);
+  const { startedAt: _s, ...rest } = j;
+  void _s;
+  return {
+    ...rest,
+    status: p >= 100 ? 'succeeded' : p > 5 ? 'running' : 'queued',
+    progress: { percent: p, pages: Math.ceil(fetched / 500), fetched, accepted: Math.round(fetched * 0.97), duplicates: Math.round(fetched * 0.03), complete: p >= 100 },
+    started_at: new Date(j.startedAt).toISOString(),
+    finished_at: p >= 100 ? new Date(j.startedAt + 4000).toISOString() : null,
+  };
+}
 
 function applyConfig(tid: string, ch: NotificationChannel, cfg: Record<string, unknown>): Response | null {
   const secrets = (S(tid).secrets[ch.id] ??= {});

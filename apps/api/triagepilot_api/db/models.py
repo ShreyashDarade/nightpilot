@@ -204,6 +204,37 @@ class NotificationDeliveryRow(Base):
     delivered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
+class AuditSinkRow(Base):
+    """The tenant's external audit sink (one row): where the hash-chained audit log is shipped, and how far it got."""
+
+    __tablename__ = "audit_sinks"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), default="none")  # none | syslog | s3
+    config: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # non-secret settings only
+    secret_ref: Mapped[str | None] = mapped_column(String(300), nullable=True)  # S3 secret access key
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    shipped_seq: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), default=0)  # highest audit seq the sink has acknowledged
+    shipped_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # hash of that event (the next batch must chain from it)
+    last_shipped_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    chain_error: Mapped[str | None] = mapped_column(String(64), nullable=True)  # set when the local chain does not continue from what was shipped: shipping stops
+    updated_by: Mapped[str] = mapped_column(String(64), default="system")
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class TenantPolicyRow(Base):
+    """Per-tenant scoring options: which opt-in rule packs are enabled (default none). The base policy is global; packs only ADD forced rules."""
+
+    __tablename__ = "tenant_policy"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    rule_packs: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    updated_by: Mapped[str] = mapped_column(String(64), default="system")
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class IdempotencyRow(Base):
     __tablename__ = "idempotency_keys"
     __table_args__ = (UniqueConstraint("tenant_id", "scope", "key"),)
@@ -841,7 +872,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow,
     )
 ]
 

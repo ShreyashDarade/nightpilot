@@ -120,13 +120,19 @@ export const useTechniques = (f: { tactic?: string; q?: string } = {}) =>
   useQuery({ queryKey: qk2.techniques(f), queryFn: () => unwrap(http.get<TechniqueStat[]>('/v1/intel/techniques', f as Query)), placeholderData: keepPreviousData, retry });
 
 export const useTechnique = (t: string | null) =>
-  useQuery({ queryKey: qk2.technique(t ?? ''), queryFn: () => unwrap(http.get<TechniqueDetail>(`/v1/intel/techniques/${encodeURIComponent(t ?? '')}`)), enabled: !!t, retry });
+  useQuery({ queryKey: qk2.technique(t ?? ''), queryFn: () => {
+      const technique = encodeURIComponent(t ?? '');
+      return unwrap(http.get<TechniqueDetail>(`/v1/intel/techniques/${technique}`));
+    }, enabled: !!t, retry });
 
 export const useAssets = (f: { kind?: string; q?: string; min_criticality?: number } = {}) =>
   useQuery({ queryKey: qk2.assets(f), queryFn: () => unwrap(http.get<AssetRecord[]>('/v1/assets', f as Query)), placeholderData: keepPreviousData, retry });
 
 export const useAsset = (id: string | null) =>
-  useQuery({ queryKey: qk2.asset(id ?? ''), queryFn: () => unwrap(http.get<AssetDetail>(`/v1/assets/${encodeURIComponent(id ?? '')}`)), enabled: !!id, retry });
+  useQuery({ queryKey: qk2.asset(id ?? ''), queryFn: () => {
+      const assetId = encodeURIComponent(id ?? '');
+      return unwrap(http.get<AssetDetail>(`/v1/assets/${assetId}`));
+    }, enabled: !!id, retry });
 
 export const useVulnerabilities = (f: { exploited_status?: string; patch_state?: string; asset_id?: string } = {}) =>
   useQuery({ queryKey: qk2.vulns(f), queryFn: () => unwrap(http.get<VulnerabilityRecord[]>('/v1/vulnerabilities', f as Query)), placeholderData: keepPreviousData, retry });

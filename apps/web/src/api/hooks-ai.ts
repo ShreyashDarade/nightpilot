@@ -72,8 +72,8 @@ export function useAiMutations() {
     /** Optimistic concurrency: If-Match carries the version that was loaded. */
     /** Returns the saved settings plus any `meta.warnings` (e.g. "cost cap not enforceable for <model>"). */
     saveSettings: useMutation({
-      mutationFn: async ({ version, body }: { version: number; body: AISettingsUpdate }) => {
-        const env = await http.put<AISettings>('/v1/ai/settings', body, { headers: { 'If-Match': String(version) } });
+      mutationFn: async ({ version, body, reauthToken }: { version: number; body: AISettingsUpdate; reauthToken?: string }) => {
+        const env = await http.put<AISettings>('/v1/ai/settings', body, { headers: { 'If-Match': String(version) }, reauthToken });
         return { settings: env.data, warnings: env.meta.warnings ?? [] };
       },
       onSuccess: ({ settings }) => {

@@ -1,13 +1,14 @@
-"""risk-policy-1.4 CANDIDATE: a pre-registered, dev-only procedure with the held-out test split evaluated once.
+"""risk-policy-1.4: a pre-registered, dev-only procedure with the held-out test split evaluated once. 1.4 (without the opt-in pack) is the DEFAULT since 2026-10-29.
 
     python -m evals.expanded.calibrate14            # writes evals/reports/calibration_policy-1.4.json
     python -m evals.expanded.calibrate14 --check    # fail if the committed report differs from a fresh run (it is deterministic)
 
-What 1.4 adds to the adopted 1.3 (all structured, none free text; see tp_risk_engine/policy.py for the definitions and the reasoning):
+What 1.4 adds to 1.3 (all structured, none free text; see tp_risk_engine/policy.py for the definitions and the reasoning):
   * a completeness guard (ScorePolicy.high_requires_completeness)
   * two dampening rules (ScorePolicy.dampening_rules): an authorised change identified by a well-formed ticket id, and LSASS access by a signed process of an
     allow-listed security vendor. A cap at Medium with human review, never a suppression, never applied to Critical.
-  * three forced-Critical rules aimed at the critical cases 1.3 misses.
+  * one forced-Critical rule motivated by a DEV scenario (aws_root_console_login_no_mfa).
+The two forced rules motivated by TEST misses are the opt-in rule pack `candidate-critical-rules-2026-10`, not part of the default.
 
 PRE-REGISTRATION (this text was written before the first 1.4 number was computed; the code below implements it):
   1. FIXED, not searched: the rule definitions, the dampening definitions and the vendor list. They come from security reasoning, not from a sweep.
@@ -16,11 +17,12 @@ PRE-REGISTRATION (this text was written before the first 1.4 number was computed
      never demotes a scenario that was correct (or below its label) under 1.3 to below its label.
   3. SEARCHED on DEV only: the completeness guard value in GUARDS (None means no guard). Objective: maximise the F1 of the "High or Critical" class on dev;
      ties go to None and then to the lower value (the smallest intervention).
-  4. The TEST split is evaluated once per policy after all choices and is never fed back: 1.3 (baseline), 1.4a (guard + dampening + the dev-motivated forced rule)
-     and 1.4 (adds the two forced rules motivated by test misses).
+  4. The TEST split is evaluated once per policy after all choices and is never fed back: 1.3 (baseline), 1.4 (guard + dampening + the dev-motivated forced rule)
+     and 1.4+pack (adds the two forced rules motivated by test misses).
   5. DISCLOSURE (not part of the procedure, but part of the record): the author had already seen which test scenarios 1.3 missed (wz_fim_webshell, ch_web_to_db,
-     ch_k8s_to_cloud) when writing the webshell and k8s-to-cloud rules, so 1.4's test numbers are contaminated for exactly those scenarios and cannot be read as a
-     held-out improvement. 1.4a contains only changes motivated by dev scenarios or by general reasoning and is the cleaner held-out comparison.
+     ch_k8s_to_cloud) when writing the webshell and k8s-to-cloud rules, so the pack's test numbers are contaminated for exactly those scenarios and cannot be read as a
+     held-out improvement. That is why the pack is opt-in and labelled "not yet validated on held-out data"; 1.4 contains only changes motivated by dev scenarios or
+     by general reasoning and is the clean held-out comparison against 1.3.
   6. A candidate rule that FAILED inclusion on dev during design is recorded, not hidden: cloud_valid_account_known_malicious_ip (T1078 + known-malicious intel)
      raised the High-labelled dev scenario id_travel_admin_nomfa to Critical, so it was rejected.
 What this cannot establish: one analyst's labels on fabricated data (no human review), policy and scenarios by the same author, 60 test scenarios.
@@ -35,6 +37,7 @@ from typing import Any
 
 from tp_enrichment import OfflineIntelProvider
 from tp_risk_engine import (
+    CANDIDATE_CRITICAL_PACK,
     POLICY_V1_3_VERSION,
     POLICY_V1_4_VERSION,
     get_policy,
@@ -70,18 +73,18 @@ MISS_ANALYSIS: dict[str, dict[str, Any]] = {
     "wz_fim_webshell": {
         "describe": "A new .php file in the web root of an internet-facing server (T1505.003) followed by an outbound connection from the web server process to an address with a known-malicious "
                     "intel match. Score 71.8: High by the lowered threshold but not Critical, because the file event carries no technique-level escalation.",
-        "signal": "ATT&CK technique T1505.003 (web shell) on a server asset.", "rule": "webshell_on_server", "motivated_by": "test (seen after the 1.3 test evaluation)",
+        "signal": "ATT&CK technique T1505.003 (web shell) on a server asset.", "rule": "webshell_on_server", "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack",
     },
     "ch_web_to_db": {
         "describe": "A four-stage chain on one web server and its database: web shell dropped (T1505.003), database credential file read (T1552.001), bulk database export (T1213), 2.5 GB "
                     "outbound transfer (T1041). Scored High at alert and incident level; each stage is individually only High and the chain bonus does not reach 85.",
-        "signal": "the same T1505.003 web-shell technique anchors the chain.", "rule": "webshell_on_server", "motivated_by": "test (seen after the 1.3 test evaluation)",
+        "signal": "the same T1505.003 web-shell technique anchors the chain.", "rule": "webshell_on_server", "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack",
     },
     "ch_k8s_to_cloud": {
         "describe": "Container shell on a node (T1059.004/T1609), then a cluster-wide secrets list by a service account (T1552.007), then a cloud AssumeRole with the harvested credentials "
                     "(T1078.004) from a known-malicious address. Scored High; the three planes are linked only by evidence the scorer does not weigh as a chain.",
         "signal": "secrets read inside the cluster (T1552.007) AND cloud valid-account use (T1078.004) in one alert, with a known-malicious intel match.", "rule": "k8s_secret_theft_to_cloud",
-        "motivated_by": "test (seen after the 1.3 test evaluation)",
+        "motivated_by": "test (seen after the 1.3 test evaluation); opt-in pack",
     },
 }
 
@@ -109,7 +112,7 @@ def audit_rules(ans: dict[str, Any]) -> dict[str, Any]:
     base_dev = _dev(quick_rows(ans, base_pol))
     out: dict[str, Any] = {"forced": {}, "dampening": {}}
     kept_rules, kept_damp = [], []
-    for rule in P.V1_4_EXTRA_RULES:
+    for rule in [*P.V1_4_EXTRA_RULES, *P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]]:
         pol = base_pol.model_copy(update={"min_priority_rules": [*base_pol.min_priority_rules, rule]})
         ch = _changes(base_dev, _dev(quick_rows(ans, pol)))
         over = [c for c in ch if RANK[c["after"]] > RANK[c["label"]]]
@@ -159,14 +162,17 @@ def calibrate() -> dict[str, Any]:
     ans = load_answers(DATASET)
     inc = audit_rules(ans)
     rules, damp = inc["kept_rules"], inc["kept_dampening"]
-    sweep, guard = select_guard(ans, rules, damp)
+    pack_of = {r["id"] for r in P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]}
+    sweep, guard = select_guard(ans, [r for r in rules if r["id"] not in pack_of], damp)  # the guard is tuned for the default policy, without the opt-in pack
 
     registered = get_policy(POLICY_V1_4_VERSION)
-    dev_motivated = [r for r in rules if r["id"] == "aws_root_console_login_no_mfa"]
+    pack_ids = {r["id"] for r in P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]}
+    adopted_rules = [r for r in rules if r["id"] not in pack_ids]
+    pack_rules = [r for r in rules if r["id"] in pack_ids]
     variants = {
         "1.3": get_policy(POLICY_V1_3_VERSION),
-        "1.4a": policy_v1_4(guard=guard, rules=dev_motivated, dampening=damp).model_copy(update={"version": "candidate-1.4a"}),
-        "1.4": policy_v1_4(guard=guard, rules=rules, dampening=damp),
+        "1.4": policy_v1_4(guard=guard, rules=adopted_rules, dampening=damp),
+        "1.4+pack": policy_v1_4(guard=guard, rules=[*adopted_rules, *pack_rules], dampening=damp).model_copy(update={"version": f"{POLICY_V1_4_VERSION}+{CANDIDATE_CRITICAL_PACK}"}),
     }
     rows = {name: E.grade(E.work(score_policy=pol), ans) for name, pol in variants.items()}  # step 4: the test split is looked at here, once per policy
     table = {name: {split: _summ([r for r in rr if split == "all" or r["split"] == split]) for split in ("dev", "test", "all")} for name, rr in rows.items()}
@@ -177,24 +183,31 @@ def calibrate() -> dict[str, Any]:
     for sid, a in ((sid, a) for sid, a in MISS_ANALYSIS.items()):
         row13 = next(r for r in rows["1.3"] if r["id"] == sid)
         row14 = next(r for r in rows["1.4"] if r["id"] == sid)
-        row14a = next(r for r in rows["1.4a"] if r["id"] == sid)
+        row14p = next(r for r in rows["1.4+pack"] if r["id"] == sid)
         analysis.append({"id": sid, "split": row13["split"], "label": row13["label_priority"], "score_1_3": row13["score"], "completeness": row13["completeness"],
-                         "priority_1_3": _eff(row13), "priority_1_4a": _eff(row14a), "priority_1_4": _eff(row14), "fixed_by_1_4": RANK[_eff(row14)] >= RANK[row13["label_priority"]],
-                         "rule_reason_codes_1_4": _reasons(scs[sid], variants["1.4"]), **a})
+                         "priority_1_3": _eff(row13), "priority_1_4": _eff(row14), "priority_1_4_with_pack": _eff(row14p),
+                         "fixed_by_1_4": RANK[_eff(row14)] >= RANK[row13["label_priority"]], "fixed_by_pack": RANK[_eff(row14p)] >= RANK[row13["label_priority"]],
+                         "rule_reason_codes_with_pack": _reasons(scs[sid], variants["1.4+pack"]), **a})
     still_missed = {name: [{"id": r["id"], "split": r["split"], "predicted": _eff(r)} for r in rr if r["label_priority"] == "critical" and _eff(r) != "critical"] for name, rr in rows.items()}
-    diffs = {name: _changes(rows["1.3"], rows[name]) for name in ("1.4a", "1.4")}
+    diffs = {name: _changes(rows["1.3"], rows[name]) for name in ("1.4", "1.4+pack")}
     return {
         "procedure": __doc__.split("PRE-REGISTRATION")[1].split("What this cannot establish")[0].strip(),
-        "dataset_version": DATASET, "baseline": POLICY_V1_3_VERSION, "candidate": POLICY_V1_4_VERSION,
+        "dataset_version": DATASET, "baseline": POLICY_V1_3_VERSION, "adopted": POLICY_V1_4_VERSION,
         "inclusion_on_dev": inc["audit"], "rejected_during_design": REJECTED,
+        "candidate_policy_note": "risk-policy-1.4 was a candidate in this procedure and was adopted as the default on 2026-10-29",
         "dev_guard_sweep": sweep, "selected_guard": guard, "matches_registered_policy": registered.high_requires_completeness == guard
         and [r["id"] for r in registered.min_priority_rules] == [r["id"] for r in variants["1.4"].min_priority_rules]
+        and [r["id"] for r in P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]] == [r["id"] for r in pack_rules]
         and [r["id"] for r in registered.dampening_rules] == [r["id"] for r in damp],
         "dev_and_test_by_policy": table, "test_excluding_contested": contested,
         "changes_vs_1_3": diffs, "critical_misses_after": still_missed, "per_miss_analysis": analysis,
         "v1_regression": {"1.3": v1_regression(variants["1.3"]), "1.4": v1_regression(variants["1.4"])},
-        "contamination": ("1.4 includes webshell_on_server and k8s_secret_theft_to_cloud, written after the 1.3 test misses were known: its test numbers for wz_fim_webshell, ch_web_to_db and "
-                          "ch_k8s_to_cloud are NOT held-out evidence. 1.4a (no test-motivated rule) is the cleaner comparison against 1.3."),
+        "contamination": ("The opt-in pack (webshell_on_server, k8s_secret_theft_to_cloud) was written after the 1.3 test misses were known: its test numbers for wz_fim_webshell, "
+                          "ch_web_to_db and ch_k8s_to_cloud are NOT held-out evidence, so the pack is opt-in and labelled 'not yet validated on held-out data'. 1.4 (the default; "
+                          "no test-motivated rule) is the clean comparison against 1.3."),
+        "rule_pack": {"id": CANDIDATE_CRITICAL_PACK, "status": P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["status"], "rules": [r["id"] for r in pack_rules]},
+        "release_gate_4": ("NOT MET under 1.4: held-out High recall is below the 0.80 target (dev_and_test_by_policy['1.4']['test']) and Critical recall is below 0.90; "
+                           "the pack's 1.00 Critical recall is contaminated."),
         "limits": ("Labels are one analyst's judgement on fabricated data and were adjudicated against model second/third passes, not human analysts. Scenarios and policy share an author. 60 test "
                    "scenarios give wide intervals. The ticket check is a format check, not a lookup in a change system. Evidence for a proposal, not production accuracy."),
     }

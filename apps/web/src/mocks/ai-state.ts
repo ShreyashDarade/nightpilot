@@ -77,7 +77,7 @@ function fresh(tid: string): TenantAI {
   return {
     providers,
     keyValid: {},
-    settings: { tenant_id: tid, allow_hosted: false, purposes: { investigation: det(4096, 45), report_narration: det(2048, 30), hunt_ranking: det(1024, 10) }, fallback_to_deterministic: true, max_cost_per_run_usd: 0.5, monthly_budget_usd: null, redact_before_hosted: true, provider_regions: { moonshot: 'global' }, version: 1, updated_by: 'system', updated_at: NOW() },
+    settings: { tenant_id: tid, allow_hosted: false, purposes: { investigation: det(4096, 45), report_narration: det(2048, 30), hunt_ranking: det(1024, 10) }, fallback_to_deterministic: true, max_cost_per_run_usd: 0.5, monthly_budget_usd: null, redact_before_hosted: true, provider_regions: { moonshot: 'global' }, pseudonymize_entities: true, ai_verdicts_advisory: true, version: 1, updated_by: 'system', updated_at: NOW() },
   };
 }
 

@@ -25,6 +25,7 @@ from tp_investigations import advisory_policy
 from tp_model_gateway import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
 from tp_model_gateway.registry import PRICE_SOURCES, PRICES_RETRIEVED, UNCONFIRMED
 from tp_model_gateway.safety import _REDACTIONS
+from tp_risk_engine import CANDIDATE_CRITICAL_PACK, DEFAULT_POLICY, RULE_PACKS
 
 REPORTS = Path(__file__).resolve().parent / "reports"
 RETRIEVED = "2026-10-28"
@@ -186,6 +187,17 @@ POLICY = {
 }
 
 PURPOSES = ("investigation", "report_narration", "hunt_ranking")
+SCORE_POLICY = {
+    "default": DEFAULT_POLICY.version, "thresholds": {k.value: v for k, v in DEFAULT_POLICY.thresholds.items()},
+    "completeness_guard": DEFAULT_POLICY.high_requires_completeness, "dampening_rules": [r["id"] for r in DEFAULT_POLICY.dampening_rules],
+    "forced_rules": [r["id"] for r in DEFAULT_POLICY.min_priority_rules],
+    "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). No human has reviewed the evaluation labels.",
+    "known_limit": ("The authorized-change dampener checks a change-ticket id for FORMAT only; it does not look the ticket up in a change system. A malicious alert that carries a "
+                    "well-formed ticket id is capped at Medium (never lower), is routed to the human-review queue and is never silent; a known-exploited vulnerability or a known-malicious "
+                    "intel match disables the dampener, and Critical is never dampened. Accepted by the supervisor on 2026-10-29."),
+    "opt_in_rule_pack": {"id": CANDIDATE_CRITICAL_PACK, "status": RULE_PACKS[CANDIDATE_CRITICAL_PACK]["status"], "rules": [r["id"] for r in RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]],
+                         "why_not_default": RULE_PACKS[CANDIDATE_CRITICAL_PACK]["why"]},
+}
 ADVISORY = {**advisory_policy(), "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no human has reviewed the evaluation labels, so a model verdict informs an analyst and decides nothing.",
             "setting": "AISettings.ai_verdicts_advisory (default true)"}
 
@@ -206,6 +218,7 @@ def card(provider: str) -> dict[str, Any]:
                     "price_policy": "Every price comes from the provider's official pricing page on the retrieval date; where it could not be confirmed it is null and cost shows as unmetered. Prices are never guessed."},
         "live_verification": LIVE[provider],
         "advisory_policy": ADVISORY,
+        "score_policy": SCORE_POLICY,
         "unconfirmed_api_facts": list(UNCONFIRMED.get(provider, [])),
         "data_sent": DATA_SENT,
         "provider_policy": POLICY[provider],

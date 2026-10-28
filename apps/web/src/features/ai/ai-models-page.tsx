@@ -9,7 +9,8 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Tooltip } from '@/components/ui/overlay';
+import { Dialog, Tooltip } from '@/components/ui/overlay';
+import { useReauth } from '@/components/reauth';
 import { HIGHER_COST_FACTOR, MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, isHigherCost, maskedKey, priceLabel, providerLabel, purposeLabel, sortCheapestFirst, statusMeta } from '@/lib/ai-format';
 import { cn } from '@/lib/cn';
 import { usd } from '@/lib/format';
@@ -175,6 +176,7 @@ const toUpdate = (s: AISettings): AISettingsUpdate => ({
   monthly_budget_usd: s.monthly_budget_usd ?? null,
   redact_before_hosted: s.redact_before_hosted,
   provider_regions: s.provider_regions ?? {},
+  pseudonymize_entities: s.pseudonymize_entities ?? true,
 });
 
 /** Client-side bounds so obviously invalid settings are caught before the PUT. */
@@ -216,6 +218,8 @@ function Switch({ checked, onChange, disabled, label, children }: { checked: boo
 export function SettingsForm({ settings, providers, canEdit, onReload, recommended }: { settings: AISettings; providers: AIProviderInfo[]; canEdit: boolean; onReload: () => void; recommended?: AIRecommended }) {
   const m = useAiMutations();
   const { toast, fromError } = useToast();
+  const { ensure, dialog: reauthDialog } = useReauth();
+  const [confirmUnmask, setConfirmUnmask] = useState(false);
   /** The server version the draft is based on (sent as If-Match). */
   const [loaded, setLoaded] = useState<AISettings>(settings);
   const [draft, setDraft] = useState<AISettingsUpdate>(() => toUpdate(settings));
@@ -238,8 +242,15 @@ export function SettingsForm({ settings, providers, canEdit, onReload, recommend
 
   async function save() {
     setStale(null);
+    // Turning pseudonymization off sends raw entity values to the provider: a re-authentication moment.
+    let reauthToken: string | undefined;
+    if ((loaded.pseudonymize_entities ?? true) && draft.pseudonymize_entities === false) {
+      const t = await ensure('Confirm your identity to send raw entity values to hosted models.');
+      if (!t) return;
+      reauthToken = t;
+    }
     try {
-      const { settings: s, warnings: w } = await m.saveSettings.mutateAsync({ version: loaded.version, body: draft });
+      const { settings: s, warnings: w } = await m.saveSettings.mutateAsync({ version: loaded.version, body: draft, reauthToken });
       setLoaded(s);
       setDraft(toUpdate(s));
       setWarnings(w);
@@ -286,6 +297,14 @@ export function SettingsForm({ settings, providers, canEdit, onReload, recommend
           <Switch checked={draft.redact_before_hosted} disabled={ro} onChange={(v) => setDraft((d) => ({ ...d, redact_before_hosted: v }))} label="Redact before sending to hosted models">
             Masks user names, internal hosts and IPs in the context sent to a hosted provider.
           </Switch>
+          <Switch checked={draft.pseudonymize_entities !== false} disabled={ro} onChange={(v) => (v ? setDraft((d) => ({ ...d, pseudonymize_entities: true })) : setConfirmUnmask(true))} label="Pseudonymize entities">
+            Mask hostnames, users, IPs, domains and hashes before sending to hosted models (typed tokens such as HOST_1, restored before verification and storage).
+            {draft.pseudonymize_entities === false && <strong className="mt-1 block text-warn">Off: raw entity values reach the provider.</strong>}
+          </Switch>
+          <p role="note" className="flex items-start gap-2 rounded-lg border border-line/20 bg-raised/30 p-2.5 text-xs text-muted">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
+            <span><strong className="text-fg">AI verdicts are advisory{loaded.ai_verdicts_advisory === false ? ' (off)' : ''}.</strong> An analyst disposition is required for every AI verdict, and nothing AI-derived can close, suppress or de-escalate an alert. This is fixed for now.</span>
+          </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:max-w-lg">
             <Field label="Max cost per run (USD, 0–20)">{(fp) => <Input {...fp} type="number" step="0.05" min={0} max={20} disabled={ro} value={draft.max_cost_per_run_usd} onChange={(e) => setDraft((d) => ({ ...d, max_cost_per_run_usd: Number(e.target.value) }))} />}</Field>
             <Field label="Monthly budget (USD)" hint="Blank = no budget.">{(fp) => <Input {...fp} type="number" step="1" min={0} disabled={ro} value={draft.monthly_budget_usd ?? ''} onChange={(e) => setDraft((d) => ({ ...d, monthly_budget_usd: e.target.value === '' ? null : Number(e.target.value) }))} />}</Field>
@@ -297,6 +316,14 @@ export function SettingsForm({ settings, providers, canEdit, onReload, recommend
           {PURPOSES.map((p) => <ModelPicker key={p} purpose={p} value={draft.purposes[p]} providers={providers} disabled={ro} onChange={(v) => setPurpose(p, v)} recommended={recommended} />)}
         </div>
       </Panel>
+      {confirmUnmask && (
+        <Dialog open onOpenChange={(o) => !o && setConfirmUnmask(false)} title="Send raw entity values to hosted models?"
+          description="With pseudonymization off, real hostnames, user names, IP addresses, domains and file hashes from your alerts are sent to the hosted provider's API and may be logged there under the provider's terms."
+          footer={<><Button variant="ghost" onClick={() => setConfirmUnmask(false)}>Keep masking</Button><Button variant="danger" onClick={() => { setDraft((d) => ({ ...d, pseudonymize_entities: false })); setConfirmUnmask(false); }}>Turn off pseudonymization</Button></>}>
+          <p className="text-sm text-muted">Saving this change asks you to re-authenticate, and it is recorded in the audit log. Redaction (above) still applies if it is on.</p>
+        </Dialog>
+      )}
+      {reauthDialog}
       {canEdit ? (
         <div className="glass sticky bottom-3 z-10 flex flex-wrap items-center gap-3 p-3">
           {errors.length > 0 ? <p role="alert" className="flex-1 text-sm text-sev-critical">{errors[0]}{errors.length > 1 ? ` (+${errors.length - 1} more)` : ''}</p> : <p className="flex-1 text-sm text-muted">{dirty ? 'Unsaved changes.' : 'All changes saved.'}</p>}

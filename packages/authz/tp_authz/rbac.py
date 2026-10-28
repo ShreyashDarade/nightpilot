@@ -55,6 +55,7 @@ class Permission(StrEnum):
     # Phase 4: administration
     NOTIFICATIONS_READ = "notifications:read"  # channels (never secrets) and the delivery log
     NOTIFICATIONS_MANAGE = "notifications:manage"  # create/change/delete channels, retry deliveries (admin; destination changes need re-authentication)
+    ADMIN_SETTINGS = "admin:settings"  # audit sink, retention, exports (admin only; destination changes need re-authentication)
     USERS_MANAGE = "users:manage"  # users, roles, sessions, SCIM tokens (admin only; never granted by a group-less role)
     # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
     PLATFORM_OPERATE = "platform"
@@ -98,7 +99,7 @@ _L2 = _L1 | {
     P.REPORTS_GENERATE,
 }
 _MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE, P.REPORT_SCHEDULES_MANAGE, P.AI_READ, P.AI_TEST, P.NOTIFICATIONS_READ}
-_ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT, P.AI_MANAGE, P.USERS_MANAGE, P.NOTIFICATIONS_MANAGE}
+_ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT, P.AI_MANAGE, P.USERS_MANAGE, P.NOTIFICATIONS_MANAGE, P.ADMIN_SETTINGS}
 _AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.EVIDENCE_READ_RAW, P.NOTIFICATIONS_READ}
 
 PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {

@@ -79,28 +79,28 @@ class Board:
 def api_red() -> Board:
     b = Board("tp-api-red", "TriagePilot / API RED per route", ["api", "slo"])
     b.row("Rate, errors, duration (per route)")
-    b.panel("Requests / s by route", [(f'sum by (handler) (rate(http_requests_total{{{API}}}[5m]))', "{{handler}}")], unit="reqps")
+    b.panel("Requests / s by route", [(f'sum by (route) (rate(tp_http_requests_total{{{API}}}[5m]))', "{{route}}")], unit="reqps")
     b.panel("Error ratio (5xx) by route",
-            [(f'sum by (handler) (rate(http_requests_total{{{API},status=~"5.."}}[5m])) / '
-              f'clamp_min(sum by (handler) (rate(http_requests_total{{{API}}}[5m])), 1e-9)', "{{handler}}")],
+            [(f'sum by (route) (rate(tp_http_requests_total{{{API},status=~"5.."}}[5m])) / '
+              f'clamp_min(sum by (route) (rate(tp_http_requests_total{{{API}}}[5m])), 1e-9)', "{{route}}")],
             unit="percentunit", thresholds=[("green", None), ("red", 0.02)])
     for q in ("0.5", "0.95", "0.99"):
         b.panel(f"p{int(float(q) * 100)} latency by route",
-                [(f'histogram_quantile({q}, sum by (le, handler) (rate(http_request_duration_seconds_bucket{{{API}}}[5m])))', "{{handler}}")],
+                [(f'histogram_quantile({q}, sum by (le, route) (rate(tp_http_request_duration_seconds_bucket{{{API}}}[5m])))', "{{route}}")],
                 unit="s", w=8, thresholds=[("green", None), ("orange", 0.15), ("red", 0.5)])
     b.row("SLOs (spec 14.1)")
     slo = [
-        ("Hot paths p95 (target 150 ms)", 'handler=~"/v1/alerts|/v1/overview|/v1/incidents|/v1/cases|/v1/me|/v1/system/health"', 0.15),
-        ("Alert detail p95 (SLO 2 s)", 'handler="/v1/alerts/{alert_id}",method="GET"', 2),
-        ("Kickoff p95 (SLO 300 ms)", 'handler="/v1/alerts/{alert_id}/investigations",method="POST"', 0.3),
-        ("Hunt p95 (SLO 1 s)", 'handler=~"/v1/hunts/run|/v1/hunts/{hunt_id}/execute"', 1),
+        ("Hot paths p95 (target 150 ms)", 'route=~"/v1/alerts|/v1/overview|/v1/incidents|/v1/cases|/v1/me|/v1/system/health"', 0.15),
+        ("Alert detail p95 (SLO 2 s)", 'route="/v1/alerts/{alert_id}",method="GET"', 2),
+        ("Kickoff p95 (SLO 300 ms)", 'route="/v1/alerts/{alert_id}/investigations",method="POST"', 0.3),
+        ("Hunt p95 (SLO 1 s)", 'route=~"/v1/hunts/run|/v1/hunts/{hunt_id}/execute"', 1),
     ]
     for title, sel, limit in slo:
-        b.panel(title, [(f'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{{{API},{sel}}}[5m])))', "p95")],
+        b.panel(title, [(f'histogram_quantile(0.95, sum by (le) (rate(tp_http_request_duration_seconds_bucket{{{API},{sel}}}[5m])))', "p95")],
                 kind="stat", unit="s", w=6, h=5, thresholds=[("green", None), ("red", limit)])
     b.row("Edge (Caddy) and traces")
     b.panel("Edge requests / s by status", [('sum by (code) (rate(caddy_http_request_duration_seconds_count[5m]))', "{{code}}")], unit="reqps")
-    b.panel("Edge p95", [('histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket[5m])))', "p95")], unit="s")
+    b.panel("Edge p95", [('histogram_quantile(0.95, sum by (le) (rate(caddy_tp_http_request_duration_seconds_bucket[5m])))', "p95")], unit="s")
     b.panel("Span RED by route (OTel spanmetrics)",
             [('sum by (http_route) (rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m]))', "{{http_route}}")], unit="reqps", w=24)
     return b
@@ -109,12 +109,12 @@ def api_red() -> Board:
 def pipeline() -> Board:
     b = Board("tp-pipeline", "TriagePilot / Pipeline: queues, connectors, audit sink", ["pipeline"])
     b.row("Queues")
-    b.panel("Investigation run queue depth", [("sum by (state) (tp_run_queue_depth)", "{{state}}")], thresholds=[("green", None), ("red", 50)])
-    b.panel("Intake queue depth (events waiting)", [("sum(tp_intake_queue_depth)", "intake")], thresholds=[("green", None), ("red", 5000)])
+    b.panel("Investigation run queue depth", [("max(tp_run_queue_depth)", "queued"), ("max(tp_runs_running)", "running"), ("max(tp_run_capacity)", "capacity")], thresholds=[("green", None), ("red", 50)])
+    b.panel("DB connections in use per API process (max 20)", [("tp_db_pool_connections_in_use", "{{instance}}")], thresholds=[("green", None), ("red", 18)])
     b.panel("Ingested events / s by result", [("sum by (result) (rate(tp_ingest_events_total[1m]))", "{{result}}")], unit="ops", w=24)
     b.row("Connectors")
-    b.panel("Connector up (1 healthy, 0 failing)", [("tp_connector_up", "{{type}} {{connector_id}}")], kind="stat", w=12)
-    b.panel("Connector lag", [("max by (connector_id, type) (tp_connector_lag_seconds)", "{{type}} {{connector_id}}")], unit="s",
+    b.panel("Requests refused by rate limits / min", [("sum by (category, scope) (rate(tp_rate_limited_total[5m])) * 60", "{{category}} {{scope}}")], w=12)
+    b.panel("Connector lag", [("max by (type) (tp_connector_lag_seconds)", "{{type}}")], unit="s",
             thresholds=[("green", None), ("red", 900)])
     b.row("External audit sink")
     b.panel("Audit sink lag (events not yet shipped)", [("max(tp_audit_sink_lag_events)", "lag")], thresholds=[("green", None), ("red", 1000)])
@@ -125,13 +125,13 @@ def pipeline() -> Board:
 def models() -> Board:
     b = Board("tp-models", "TriagePilot / AI models: latency and cost", ["ai"])
     b.panel("Model call p95 by provider and purpose",
-            [("histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_request_duration_seconds_bucket[15m])))",
+            [("histogram_quantile(0.95, sum by (le, provider, purpose) (rate(tp_model_latency_seconds_bucket[15m])))",
               "{{provider}} {{purpose}}")], unit="s", thresholds=[("green", None), ("red", 75)])
-    b.panel("Model calls / min", [("sum by (provider, model) (rate(tp_model_request_duration_seconds_count[5m])) * 60", "{{provider}} {{model}}")])
-    b.panel("Cost per hour (USD, priced models only)", [("sum by (provider, model) (rate(tp_model_cost_usd_total[1h])) * 3600", "{{provider}} {{model}}")],
+    b.panel("Model calls / min", [("sum by (provider, outcome) (rate(tp_model_calls_total[5m])) * 60", "{{provider}} {{outcome}}")])
+    b.panel("Cost per hour (USD, priced models only)", [("sum by (provider, purpose) (rate(tp_model_cost_usd_total[1h])) * 3600", "{{provider}} {{purpose}}")],
             unit="currencyUSD")
-    b.panel("Tokens / min", [("sum by (provider, kind) (rate(tp_model_tokens_total[5m])) * 60", "{{provider}} {{kind}}")])
-    b.panel("Deterministic fallbacks / h by reason", [("sum by (reason) (increase(tp_model_fallbacks_total[1h]))", "{{reason}}")], w=24)
+    b.panel("Tokens / min", [("sum by (provider, direction) (rate(tp_model_tokens_total[5m])) * 60", "{{provider}} {{direction}}")])
+    b.panel("Unmetered hosted calls / h (price unknown)", [("sum by (provider) (increase(tp_model_unmetered_calls_total[1h]))", "{{provider}}")], w=24)
     return b
 
 

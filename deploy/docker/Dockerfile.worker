@@ -3,10 +3,11 @@
 ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE} AS build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
-RUN pip install --no-cache-dir uv==0.10.6
+RUN pip install --no-cache-dir uv==0.13.6
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-COPY apps apps
+# only the Python workspace: apps/web (and its node_modules) never enters this image
+COPY apps/api apps/api
 COPY packages packages
 COPY services services
 RUN uv sync --frozen --all-packages --no-dev
@@ -15,11 +16,13 @@ RUN uv sync --frozen --all-packages --no-dev
 
 FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
+# OS security updates at build time, then remove package managers so runtime installs are impossible even if egress existed
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+ && (pip uninstall -y pip setuptools wheel >/dev/null 2>&1 || true) \
+ && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.11/site-packages/pip* /usr/local/lib/python3.11/site-packages/setuptools* \
+           /usr/local/lib/python3.11/site-packages/wheel* /usr/local/lib/python3.11/ensurepip \
+ && useradd --uid 10002 --no-create-home --shell /usr/sbin/nologin worker
 COPY --from=build /app /app
-# remove package managers so runtime installs are impossible even if egress existed
-RUN pip uninstall -y pip setuptools wheel >/dev/null 2>&1 || true; \
-    rm -rf /usr/local/bin/pip* /usr/local/lib/python3.11/site-packages/pip* /usr/local/lib/python3.11/ensurepip; \
-    useradd --uid 10002 --no-create-home --shell /usr/sbin/nologin worker
 USER worker
 WORKDIR /app
 EXPOSE 9000

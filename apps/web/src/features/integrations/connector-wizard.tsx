@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronLeft, ChevronRight, Globe2, History, Lock, ScrollText, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApiMutations } from '@/api/hooks';
-import { startBackfill, useBackfill, useConnectorTypes } from '@/api/hooks-p4';
+import { jobEvents, jobPercent, startBackfill, useBackfill, useConnectorTypes } from '@/api/hooks-p4';
 import type { Connector, ConnectorType, ConnectorTypeManifest } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Button } from '@/components/ui/button';
@@ -38,11 +38,16 @@ export function BackfillProgress({ jobId }: { jobId: string }) {
   const q = useBackfill(jobId);
   const j = q.data;
   if (!j) return <LoadingRows rows={1} />;
+  const pct = jobPercent(j);
+  const done = j.status === 'succeeded' || j.status === 'done';
   return (
     <div role="status" aria-live="polite" className="space-y-1.5">
-      <div className="flex items-center justify-between text-sm"><span>{j.status === 'done' ? 'Backfill complete' : 'Backfilling…'}</span><span className="num text-subtle">{j.progress}% · {j.events.toLocaleString()} events</span></div>
-      <div className="h-2 overflow-hidden rounded-full bg-fg/10" role="progressbar" aria-label="Backfill progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={j.progress}>
-        <div className={cn('h-full rounded-full transition-[width]', j.status === 'failed' ? 'bg-sev-critical' : 'bg-cyan')} style={{ width: `${j.progress}%` }} />
+      <div className="flex items-center justify-between text-sm">
+        <span>{done ? 'Backfill complete' : j.status === 'failed' ? `Backfill failed${j.error_category ? `: ${j.error_category.replace(/_/g, ' ')}` : ''}` : j.status === 'queued' ? 'Queued…' : 'Backfilling…'}</span>
+        <span className="num text-subtle">{pct != null ? `${pct}% · ` : ''}{jobEvents(j).toLocaleString()} events</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-fg/10" role="progressbar" aria-label="Backfill progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+        <div className={cn('h-full rounded-full transition-[width]', j.status === 'failed' ? 'bg-sev-critical' : 'bg-cyan', pct == null && 'animate-pulse')} style={{ width: `${pct ?? 35}%` }} />
       </div>
     </div>
   );

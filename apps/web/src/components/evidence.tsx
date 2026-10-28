@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import { shortHash } from '@/lib/format';
 import { supportLabel } from '@/lib/meta';
 import { Pill, ProvenanceTag } from './badges';
+import { RawPayloadButton } from './raw-payload';
 import { Time } from './time';
 
 /* Hovering/focusing a citation chip highlights its evidence card (and vice-versa). */
@@ -99,6 +100,7 @@ export function EvidenceCard({ evidence, index, injection, className }: { eviden
           <p className="font-mono text-[11px] text-subtle" title={evidence.hash}>
             sha256 {shortHash(evidence.hash, 20)} · ref {evidence.source_ref} · access {evidence.access_label}
           </p>
+          <RawPayloadButton evidenceId={evidence.id} />
         </div>
       )}
     </article>

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from triagepilot_schemas import AISettings
+
 from .outcome import InvestigationOutcome
 
 ADVISORY_VERSION = "advisory-1.0"
@@ -30,13 +32,12 @@ ADVISORY_RULES: tuple[str, ...] = (
 )
 
 
-def ai_verdicts_advisory(settings: Any | None = None) -> bool:
-    """The tenant's setting if it has one, else the default (True). Anything but an explicit False keeps the safe default."""
-    value = getattr(settings, "ai_verdicts_advisory", None)
-    return False if value is False else AI_VERDICTS_ADVISORY
+def ai_verdicts_advisory(settings: AISettings | None = None) -> bool:
+    """The tenant's `AISettings.ai_verdicts_advisory`, or the default (True) when there are no settings (deterministic-only runs)."""
+    return AI_VERDICTS_ADVISORY if settings is None else settings.ai_verdicts_advisory
 
 
-def advisory_policy(settings: Any | None = None) -> dict[str, Any]:
+def advisory_policy(settings: AISettings | None = None) -> dict[str, Any]:
     """The machine-readable contract for the UI and the backend."""
     return {
         "version": ADVISORY_VERSION, "ai_verdicts_advisory": ai_verdicts_advisory(settings), "priority_source": "deterministic_score_and_forced_rules",
@@ -45,7 +46,7 @@ def advisory_policy(settings: Any | None = None) -> dict[str, Any]:
     }
 
 
-def advisory_envelope(outcome: InvestigationOutcome, settings: Any | None = None) -> dict[str, Any]:
+def advisory_envelope(outcome: InvestigationOutcome, settings: AISettings | None = None) -> dict[str, Any]:
     """What to store beside a run's result: the flag, whether a disposition is owed, and the (unchanged) source of priority."""
     has_verdict = outcome.result is not None
     return {

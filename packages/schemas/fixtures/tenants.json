@@ -1,0 +1,23 @@
+[
+  {
+    "id": "tnt_acme",
+    "name": "Acme Retail",
+    "parent_id": "tnt_northstar",
+    "region": "ap-south-1",
+    "status": "active"
+  },
+  {
+    "id": "tnt_globex",
+    "name": "Globex Health",
+    "parent_id": "tnt_northstar",
+    "region": "ap-south-1",
+    "status": "active"
+  },
+  {
+    "id": "tnt_northstar",
+    "name": "Northstar MSSP",
+    "parent_id": null,
+    "region": "ap-south-1",
+    "status": "active"
+  }
+]

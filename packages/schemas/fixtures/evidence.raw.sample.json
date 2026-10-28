@@ -1,0 +1,48 @@
+{
+  "data": {
+    "evidence_id": "ev_acme_0071",
+    "source": "elastic",
+    "received_at": "2026-10-28T09:46:42.138739Z",
+    "payload_sha256": "532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
+    "retention_class": "raw_30d",
+    "parser_version": "elastic-1.0.0",
+    "payload": {
+      "@timestamp": "2026-10-28T10:42:00.000Z",
+      "destination": {
+        "domain": "acme-fs-02",
+        "ip": "10.20.0.50"
+      },
+      "event": {
+        "category": [
+          "network",
+          "authentication"
+        ],
+        "kind": "signal"
+      },
+      "host": {
+        "name": "acme-ws-014"
+      },
+      "kibana.alert.risk_score": 90,
+      "kibana.alert.rule.name": "Lateral Movement: Remote SMB Admin Share Access",
+      "kibana.alert.rule.uuid": "rule-lateral-movement:-remote-smb-admin-share",
+      "kibana.alert.severity": "critical",
+      "kibana.alert.uuid": "acme-es-chain-4",
+      "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014",
+      "threat": {
+        "framework": "MITRE ATT&CK",
+        "technique": {
+          "id": [
+            "T1021.002"
+          ]
+        }
+      },
+      "user": {
+        "name": "bob.smith"
+      }
+    }
+  },
+  "meta": {
+    "request_id": "req_01M60YF9TH9ZH78XZC6638MCQA",
+    "next_cursor": null
+  }
+}

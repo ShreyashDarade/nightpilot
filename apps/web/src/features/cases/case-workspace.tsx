@@ -1,0 +1,200 @@
+import { Link, useParams } from '@tanstack/react-router';
+import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, MessageSquare, Send, ShieldAlert, Tag, Workflow, XCircle } from 'lucide-react';
+import { useState } from 'react';
+import { useActionRequests, useAlerts, useApiMutations, useCase } from '@/api/hooks';
+import { http } from '@/api/client';
+import type { Case, CaseEvent, CaseStatus } from '@/api/types';
+import { useSession } from '@/app/session';
+import { Pill, SeverityBadge } from '@/components/badges';
+import { PageHeader, Panel, Stat } from '@/components/panel';
+import { SlaTimer } from '@/components/sla';
+import { Time } from '@/components/time';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/overlay';
+import { ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
+import { Field, Select, Textarea } from '@/components/ui/form';
+import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/meta';
+import { actorLabel } from '@/lib/people';
+import { humanize } from '@/lib/format';
+import { denyReason } from '@/lib/permissions';
+
+const eventMeta: Record<string, { icon: typeof Flag; label: string }> = {
+  created: { icon: Flag, label: 'Case created' },
+  status_changed: { icon: GitCommitVertical, label: 'Updated' },
+  comment: { icon: MessageSquare, label: 'Comment' },
+  alert_linked: { icon: ShieldAlert, label: 'Alert linked' },
+  action_requested: { icon: Workflow, label: 'Action requested' },
+  action_approved: { icon: CheckCircle2, label: 'Action approved' },
+  action_rejected: { icon: XCircle, label: 'Action rejected' },
+  action_executed: { icon: CheckCircle2, label: 'Action executed' },
+};
+
+function TimelineItem({ e, me }: { e: CaseEvent; me?: string }) {
+  const m = eventMeta[e.event_type] ?? { icon: History, label: humanize(e.event_type) };
+  const Icon = m.icon;
+  const change = e.before && e.after ? Object.keys(e.after).map((k) => `${humanize(k)}: ${String(e.before?.[k] ?? '—')} → ${String(e.after?.[k])}`).join(' · ') : null;
+  const isComment = e.event_type === 'comment';
+  return (
+    <li className="relative flex gap-3 pb-5 last:pb-0">
+      <span aria-hidden className="absolute bottom-0 left-[15px] top-8 w-px bg-line/25 last:hidden" />
+      <span className="z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line/30 bg-panel text-cyan-text">
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">
+          <strong className="font-medium">{actorLabel(e.actor, me)}</strong> <span className="text-muted">· {m.label}</span>
+          <Time iso={e.timestamp} className="ml-2 text-xs text-subtle" />
+        </p>
+        {change && <p className="mt-0.5 text-sm text-muted">{change}</p>}
+        {e.after && e.event_type === 'alert_linked' && <p className="mt-0.5 text-sm"><Link to="/alerts/$alertId" params={{ alertId: String(e.after.alert_id) }} className="font-mono text-cyan-text hover:underline">{String(e.after.alert_id)}</Link></p>}
+        {e.body && (isComment ? <p className="mt-1 whitespace-pre-wrap rounded-lg border border-line/20 bg-raised/50 p-3 text-sm">{e.body}</p> : <p className="mt-0.5 text-sm text-muted">{e.body}</p>)}
+        {e.reason && <p className="mt-0.5 text-xs text-subtle">Reason: {e.reason}</p>}
+      </div>
+    </li>
+  );
+}
+
+function StatusDialog({ c, open, onOpenChange }: { c: Case; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const m = useApiMutations();
+  const { fromError, toast } = useToast();
+  const [status, setStatus] = useState<CaseStatus>(c.status);
+  const [reason, setReason] = useState('');
+  const closing = status === 'closed' || status === 'resolved';
+  async function save() {
+    try {
+      await m.patchCase.mutateAsync({ id: c.id, status, closure_reason: closing ? reason : undefined });
+      toast({ tone: 'success', title: `Case ${caseStatusLabel[status].toLowerCase()}` });
+      onOpenChange(false);
+    } catch (e) {
+      fromError(e, 'Could not update the case');
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Update case status" footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.patchCase.isPending} disabled={closing && !reason.trim()}>Save</Button></>}>
+      <div className="space-y-4">
+        <Field label="Status">{(p) => <Select {...p} value={status} onChange={(e) => setStatus(e.target.value as CaseStatus)}>{(Object.keys(caseStatusLabel) as CaseStatus[]).map((k) => <option key={k} value={k}>{caseStatusLabel[k]}</option>)}</Select>}</Field>
+        {closing && <Field label="Closure reason" hint="Required to resolve or close. Recorded on the timeline.">{(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What was found, and why is it safe to close?" />}</Field>}
+      </div>
+    </Dialog>
+  );
+}
+
+export function CaseWorkspacePage() {
+  const { caseId } = useParams({ strict: false }) as { caseId: string };
+  const s = useSession();
+  const { toast, fromError } = useToast();
+  const m = useApiMutations();
+  const q = useCase(caseId);
+  const alerts = useAlerts({});
+  const actions = useActionRequests();
+  const [comment, setComment] = useState('');
+  const [status, setStatus] = useState(false);
+  const c = q.data;
+
+  if (q.isLoading) return <div className="space-y-4"><Skeleton className="h-20 rounded-xl" /><Skeleton className="h-80 rounded-xl" /></div>;
+  if (q.isError || !c) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+
+  const linked = (alerts.data ?? []).filter((a) => c.alert_ids.includes(a.id));
+  const myActions = (actions.data ?? []).filter((a) => a.case_id === c.id);
+  const timeline = [...c.timeline].sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp));
+
+  async function post() {
+    try {
+      await m.addComment.mutateAsync({ caseId: c!.id, body: comment });
+      setComment('');
+    } catch (e) {
+      fromError(e, 'Could not add comment');
+    }
+  }
+  async function exportBundle() {
+    try {
+      const res = await http.get<unknown>(`/v1/cases/${c!.id}/export`);
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${c!.id}-evidence-bundle.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast({ tone: 'success', title: 'Evidence bundle exported', description: 'Includes hashes and provenance for every item.' });
+    } catch (e) {
+      fromError(e, 'Export failed');
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Case · ${c.id}`}
+        title={c.title}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => void exportBundle()}><Download className="h-4 w-4" aria-hidden /> Export evidence</Button>
+            <Button variant="primary" onClick={() => setStatus(true)} disabled={!s.can('triage')}>Update status</Button>
+          </>
+        }
+      />
+      <section aria-label="Case summary" className="glass mb-4 grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Stat label="Severity"><SeverityBadge priority={c.severity} /></Stat>
+        <Stat label="Status"><Pill tone={c.status === 'closed' || c.status === 'resolved' ? 'neutral' : c.status === 'contained' ? 'ok' : 'cyan'}>{caseStatusLabel[c.status]}</Pill></Stat>
+        <Stat label="SLA">{c.status === 'closed' || c.status === 'resolved' ? 'Closed' : <SlaTimer due={c.sla_due_at} />}</Stat>
+        <Stat label="Owner">{actorLabel(c.owner_id, s.userId)}</Stat>
+        <Stat label="Tags"><span className="flex flex-wrap gap-1">{c.tags.length ? c.tags.map((t) => <span key={t} className="inline-flex items-center gap-1 rounded bg-fg/[0.07] px-1.5 text-xs"><Tag className="h-3 w-3" aria-hidden />{t}</span>) : '—'}</span></Stat>
+        {c.closure_reason && <div className="sm:col-span-2 lg:col-span-5"><Stat label="Closure reason">{c.closure_reason}</Stat></div>}
+      </section>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Panel title="Timeline" icon={History} id="timeline">
+          <form onSubmit={(e) => { e.preventDefault(); void post(); }} className="mb-5">
+            <label htmlFor="comment" className="sr-only">Add a comment</label>
+            <Textarea id="comment" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add a note for the team…" disabled={!s.can('triage')} />
+            <div className="mt-2 flex justify-end">
+              <Button type="submit" variant="primary" size="sm" disabled={!comment.trim() || !s.can('triage')} loading={m.addComment.isPending}><Send className="h-3.5 w-3.5" aria-hidden /> Comment</Button>
+            </div>
+          </form>
+          <ol>{timeline.map((e) => <TimelineItem key={e.id} e={e} me={s.userId} />)}</ol>
+        </Panel>
+
+        <div className="space-y-4">
+          <Panel title={`Linked alerts (${c.alert_ids.length})`} icon={ShieldAlert} id="alerts">
+            {c.alert_ids.length === 0 ? <p className="text-sm text-subtle">No alerts linked.</p> : (
+              <ul className="space-y-1.5">
+                {c.alert_ids.map((id) => {
+                  const a = linked.find((x) => x.id === id);
+                  return (
+                    <li key={id}>
+                      <Link to="/alerts/$alertId" params={{ alertId: id }} className="flex items-center gap-2 rounded-lg border border-line/20 bg-raised/40 px-2.5 py-1.5 text-sm hover:border-cyan/50">
+                        {a && <SeverityBadge priority={a.priority} compact />}
+                        <span className="min-w-0 flex-1 truncate">{a?.title ?? id}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+          <Panel title={`Response actions (${myActions.length})`} icon={Workflow} id="actions" actions={<Link to="/automation" className="inline-flex items-center gap-1 text-xs font-medium text-cyan-text hover:underline">Approval queue <ArrowUpRight className="h-3 w-3" aria-hidden /></Link>}>
+            {myActions.length === 0 ? <p className="text-sm text-subtle">No actions requested. Open a linked alert to request one from an AI proposal. {s.can('proposeAction') ? '' : denyReason.proposeAction}</p> : (
+              <ul className="space-y-2">
+                {myActions.map((a) => (
+                  <li key={a.id} className="rounded-lg border border-line/20 bg-raised/40 p-2.5 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{actionTypeLabel[a.action_type]}</span>
+                      <span className="font-mono text-xs text-cyan-text">{a.target}</span>
+                      <Pill tone={a.status === 'executed' || a.status === 'approved' ? 'ok' : a.status === 'rejected' || a.status === 'failed' ? 'danger' : 'warn'}>{actionStatusLabel[a.status]}</Pill>
+                    </div>
+                    <p className="mt-1 text-xs text-subtle">Proposed by {actorLabel(a.proposed_by, s.userId)}{a.approvals[0] && <> · {a.approvals[0].decision === 'approve' ? 'approved' : 'rejected'} by {actorLabel(a.approvals[0].approver, s.userId)}</>}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title={`Evidence (${c.evidence_ids.length})`} icon={FileSearch} id="evidence">
+            {c.evidence_ids.length === 0 ? <p className="text-sm text-subtle">No evidence collected yet.</p> : <ul className="flex flex-wrap gap-1.5">{c.evidence_ids.map((id) => <li key={id} className="rounded bg-cyan/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-text">{id}</li>)}</ul>}
+            <p className="mt-3 text-xs text-subtle">Export produces a bundle with hashes and provenance (FR-004).</p>
+          </Panel>
+        </div>
+      </div>
+      {status && <StatusDialog c={c} open={status} onOpenChange={setStatus} />}
+    </>
+  );
+}

@@ -1,0 +1,34 @@
+{
+  "@timestamp": "2026-10-28T10:42:00.000Z",
+  "kibana.alert.rule.name": "Lateral Movement: Remote SMB Admin Share Access",
+  "kibana.alert.severity": "critical",
+  "kibana.alert.risk_score": 90,
+  "kibana.alert.uuid": "acme-es-chain-4",
+  "kibana.alert.rule.uuid": "rule-lateral-movement:-remote-smb-admin-share",
+  "event": {
+    "category": [
+      "network",
+      "authentication"
+    ],
+    "kind": "signal"
+  },
+  "host": {
+    "name": "acme-ws-014"
+  },
+  "threat": {
+    "framework": "MITRE ATT&CK",
+    "technique": {
+      "id": [
+        "T1021.002"
+      ]
+    }
+  },
+  "user": {
+    "name": "bob.smith"
+  },
+  "destination": {
+    "ip": "10.20.0.50",
+    "domain": "acme-fs-02"
+  },
+  "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+}

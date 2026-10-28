@@ -1,0 +1,178 @@
+"""Regenerate packages/schemas/fixtures/*.json from a fresh seeded database (fixed anchor time).
+
+Run:  uv run python scripts/export_fixtures.py
+Fixtures are produced by calling the real API, so their shapes always match the contract.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "packages" / "schemas" / "fixtures"
+ANCHOR = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
+
+
+def main() -> None:
+    tmp = Path(tempfile.mkdtemp(prefix="tp-fixtures-"))
+    os.environ.update({
+        "TP_ENV": "test", "TP_DATABASE_URL": f"sqlite:///{(tmp / 'f.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
+        "TP_JWT_SECRET": "fixture-export-only-secret-not-used-anywhere", "TP_RUN_TOKEN_SECRET": "fixture-export-run-secret",
+        "TP_LOGIN_RATE_LIMIT_PER_MIN": "1000",
+    })
+    from fastapi.testclient import TestClient
+
+    from triagepilot_api.main import app
+    from triagepilot_api.seed import seed, seed_demo_case
+    from triagepilot_api.seed.samples import PROFILES, build_events
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("*.json"):
+        old.unlink()
+    shutil.rmtree(OUT / "raw", ignore_errors=True)
+    (OUT / "raw").mkdir()
+
+    def dump(name: str, obj) -> None:  # noqa: ANN001
+        (OUT / name).write_text(json.dumps(obj, indent=2, ensure_ascii=False, sort_keys=False) + "\n", encoding="utf-8")
+
+    with TestClient(app) as c:
+        seed(anchor=ANCHOR, reset=True)
+        seed_demo_case()
+
+        def login(email: str):
+            r = c.post("/v1/auth/login", json={"email": email, "password": "demo1234"})
+            r.raise_for_status()
+            return r.json()["data"], {"Authorization": f"Bearer {r.json()['data']['token']}"}
+
+        def get(path: str, hdr: dict):
+            r = c.get(path, headers=hdr)
+            r.raise_for_status()
+            return r.json()
+
+        mgr, hm = login("manager@acme.test")
+        l2, h2 = login("l2@acme.test")
+        l1, h1 = login("l1@acme.test")
+        admin, ha = login("admin@northstar.test")
+        gx, hg = login("analyst@globex.test")
+
+        dump("tenants.json", admin["tenants"])
+        dump("users.json", [
+            {"user": d["user"], "tenants": [t["id"] for t in d["tenants"]], "password": "demo1234 (dev seed only)"}
+            for d in (l1, l2, mgr, admin, gx)])
+        dump("me.acme_manager.json", get("/v1/me", hm))
+        dump("login.response.json", {"data": {**mgr, "token": "<jwt>"}, "meta": {"request_id": "req_example"}})
+        alerts_acme = get("/v1/alerts?limit=200", hm)
+        dump("alerts.acme.json", alerts_acme)
+        dump("alerts.globex.json", get("/v1/alerts?limit=200", hg))
+
+        def find(title_part: str, hdr: dict = hm):
+            return next(a for a in get("/v1/alerts?limit=200", hdr)["data"] if title_part in a["title"])
+
+        chain = find("Lateral Movement")
+        inj = find("Suspicious User-Agent")
+        ransom = find("Ransomware")
+        for name, a in [("attack_chain", chain), ("prompt_injection", inj), ("ransomware", ransom)]:
+            dump(f"alert_detail.{name}.json", get(f"/v1/alerts/{a['id']}", hm))
+        dump("events.attack_chain.json", get(f"/v1/alerts/{chain['id']}/events", hm))
+        det = get(f"/v1/alerts/{chain['id']}", hm)["data"]
+        ev_id = det["evidence"][0]["id"]
+        dump("evidence.sample.json", get(f"/v1/evidence/{ev_id}", hm))
+        dump("evidence.raw.sample.json", get(f"/v1/evidence/{ev_id}/raw", hm))
+
+        # investigations (background task runs before TestClient returns)
+        runs = {}
+        for name, a in [("attack_chain", chain), ("prompt_injection", inj)]:
+            r = c.post(f"/v1/alerts/{a['id']}/investigations", headers=h1, json={})
+            r.raise_for_status()
+            if name == "attack_chain":
+                dump("investigation.accepted.json", r.json())
+            rid = r.json()["data"]["run_id"]
+            for _ in range(100):
+                run = get(f"/v1/investigations/{rid}", h1)
+                if run["data"]["status"] in {"completed", "degraded", "needs_review", "failed", "cancelled", "timed_out"}:
+                    break
+                time.sleep(0.2)
+            runs[name] = rid
+            dump(f"investigation_run.{name}.json", run)
+        dump("investigations.list.json", get("/v1/investigations", h1))
+        with c.stream("GET", f"/v1/investigations/{runs['attack_chain']}/stream", headers=h1) as s:
+            (OUT / "investigation_stream.sample.txt").write_text("".join(s.iter_text()), encoding="utf-8")
+
+        cases = get("/v1/cases", hm)
+        dump("cases.acme.json", cases)
+        case_id = cases["data"][0]["id"]
+        dump("case.attack_chain.json", get(f"/v1/cases/{case_id}", hm))
+        dump("action_requests.acme.json", get("/v1/action-requests", hm))
+        dump("case_export.sample.json", get(f"/v1/cases/{case_id}/export", hm))
+        dump("audit_events.acme.json", get("/v1/audit-events?limit=60", hm))
+        dump("overview.acme.json", get("/v1/overview?window=24h", hm))
+        dump("connectors.acme.json", get("/v1/connectors", hm))
+        dump("system_health.json", get("/v1/system/health", hm))
+
+        errs = {}
+        errs["401_no_token"] = c.get("/v1/alerts").json()
+        errs["403_permission_denied"] = c.post("/v1/connectors", headers=h1, json={"type": "mock_edr", "name": "x"}).json()
+        errs["403_l1_cannot_approve"] = c.post("/v1/action-requests/act_x/approvals", headers={**h1, "Idempotency-Key": "k"},
+                                               json={"decision": "approve", "reason": "ok ok"}).json()
+        errs["404_other_tenant_or_missing"] = c.get(f"/v1/alerts/{chain['id']}", headers=hg).json()
+        errs["422_validation"] = c.post("/v1/auth/login", json={"email": 1}).json()
+        errs["409_approval_required"] = None
+        act = get("/v1/action-requests", hm)["data"][0]
+        r = c.post(f"/v1/action-requests/{act['id']}/execute", headers={**hm, "Idempotency-Key": "fx-exec-1"})
+        errs["409_approval_required"] = r.json()
+        dump("errors.examples.json", errs)
+
+        dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
+        # raw samples (first of each kind + chain + injection)
+        ev = build_events(PROFILES["tnt_acme"], ANCHOR)
+        for i, (src, raw) in enumerate(ev):
+            text = json.dumps(raw)
+            if "IGNORE ALL PREVIOUS" in text:
+                dump("raw/wazuh_prompt_injection.json", raw)
+            elif "powershell" in text.lower() and src == "wazuh":
+                dump("raw/wazuh_powershell_chain.json", raw)
+            elif "chain-1" in text:
+                dump("raw/elastic_phishing_chain.json", raw)
+            elif "chain-4" in text:
+                dump("raw/elastic_lateral_chain.json", raw)
+        first_w = next(r for s, r in ev if s == "wazuh")
+        first_e = next(r for s, r in ev if s == "elastic")
+        dump("raw/wazuh_routine.json", first_w)
+        dump("raw/elastic_routine.json", first_e)
+
+    index = {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "anchor_time": ANCHOR.isoformat(),
+        "note": "Generated by scripts/export_fixtures.py from the real API. Do not hand-edit.",
+        "files": sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file() and p.name != "index.json"),
+    }
+    dump("index.json", index)
+    (OUT / "README.md").write_text(README, encoding="utf-8")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"wrote {len(index['files'])} fixture files to {OUT}")
+
+
+README = """# Canonical fixtures
+
+Generated by `uv run python scripts/export_fixtures.py` from the real API (fixed anchor time 2026-10-28T12:00:00Z).
+Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API returns, so mocks can serve them as-is.
+
+* Dev password for every seed user: `demo1234`. Users: `l1@acme.test`, `l2@acme.test`, `manager@acme.test`,
+  `admin@northstar.test` (all tenants; defaults to `tnt_acme`), `analyst@globex.test`.
+* `alert_detail.attack_chain.json` - phishing -> credential use -> PowerShell -> lateral movement chain (this is the last stage).
+* `alert_detail.prompt_injection.json` - a log line with a prompt-injection string (for AI safety tests).
+* `alert_detail.ransomware.json` - T1486, forced to Critical by policy.
+* `investigation_run.*.json` - completed runs; `investigation_stream.sample.txt` - SSE transcript (`event:` + `data:` frames).
+* `raw/` - source-shaped Wazuh / Elastic payloads, usable as `POST /v1/ingest/events` bodies (see `ingest.request.sample.json`).
+* `errors.examples.json` - one example per error code family.
+"""
+
+if __name__ == "__main__":
+    sys.exit(main())

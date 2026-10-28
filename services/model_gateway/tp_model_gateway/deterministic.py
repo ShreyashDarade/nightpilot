@@ -171,6 +171,7 @@ def _points(f: _Facts) -> int:
     p += 2 if any(t.startswith(_CRED_TECH + _RANSOM_TECH) for t in f.techniques) else 0
     p += 1 if any(t.startswith(_LATERAL_TECH) for t in f.techniques) else 0
     p += 1 if len(f.events) >= 3 else 0
+    p += 1 if any((_num(_flat(e).get("anomaly_score")) or 0) >= 0.7 for e in f.events) else 0
     return p
 
 

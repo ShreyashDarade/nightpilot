@@ -1,0 +1,235 @@
+{
+  "data": {
+    "id": "al_acme_0049",
+    "tenant_id": "tnt_acme",
+    "title": "Lateral Movement: Remote SMB Admin Share Access",
+    "priority": "medium",
+    "risk_score": 61.57,
+    "status": "escalated",
+    "source": "elastic",
+    "primary_entity": {
+      "kind": "host",
+      "value": "acme-ws-014",
+      "criticality": null,
+      "labels": []
+    },
+    "first_seen": "2026-10-28T10:42:00Z",
+    "last_seen": "2026-10-28T10:42:00Z",
+    "occurrence_count": 1,
+    "owner_id": null,
+    "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+    "attack_techniques": [
+      "T1021.002"
+    ],
+    "latest_run_status": null,
+    "fingerprint": "fp1:a85be5858030318ee5827ea03a247efb1a0e916d",
+    "score": {
+      "score": 61.57,
+      "priority": "medium",
+      "completeness": 0.7,
+      "components": [
+        {
+          "name": "source_severity",
+          "weight": 0.22,
+          "value": 100.0,
+          "reason_codes": [
+            "source_severity:native_critical"
+          ],
+          "evidence_ids": [
+            "evt_acme_0071"
+          ]
+        },
+        {
+          "name": "asset_criticality",
+          "weight": 0.18,
+          "value": 50.0,
+          "reason_codes": [
+            "asset_criticality:50"
+          ],
+          "evidence_ids": [
+            "evt_acme_0071"
+          ]
+        },
+        {
+          "name": "exploitability",
+          "weight": 0.16,
+          "value": null,
+          "reason_codes": [],
+          "evidence_ids": []
+        },
+        {
+          "name": "threat_intel_confidence",
+          "weight": 0.14,
+          "value": null,
+          "reason_codes": [],
+          "evidence_ids": []
+        },
+        {
+          "name": "behavioral_anomaly",
+          "weight": 0.12,
+          "value": 50.0,
+          "reason_codes": [
+            "attack_techniques_mapped:1"
+          ],
+          "evidence_ids": [
+            "evt_acme_0071"
+          ]
+        },
+        {
+          "name": "exposure_scope",
+          "weight": 0.1,
+          "value": 45.0,
+          "reason_codes": [
+            "affected_hosts:1",
+            "lateral_movement"
+          ],
+          "evidence_ids": [
+            "evt_acme_0071"
+          ]
+        },
+        {
+          "name": "identity_risk",
+          "weight": 0.08,
+          "value": 20.0,
+          "reason_codes": [
+            "identity_present"
+          ],
+          "evidence_ids": []
+        }
+      ],
+      "missing_inputs": [
+        "exploitability",
+        "threat_intel_confidence"
+      ],
+      "reason_codes": [
+        "priority:medium",
+        "missing:exploitability",
+        "missing:threat_intel_confidence"
+      ],
+      "policy_version": "risk-policy-1.0",
+      "computed_at": "2026-10-28T09:46:42.143317Z"
+    },
+    "entities": [
+      {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      {
+        "kind": "user",
+        "value": "bob.smith",
+        "criticality": null,
+        "labels": []
+      },
+      {
+        "kind": "ip",
+        "value": "10.20.0.50",
+        "criticality": null,
+        "labels": []
+      },
+      {
+        "kind": "domain",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      }
+    ],
+    "event_ids": [
+      "evt_acme_0071"
+    ],
+    "evidence": [
+      {
+        "id": "ev_acme_0071",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0071",
+        "title": "Lateral Movement: Remote SMB Admin Share Access",
+        "snippet": "Lateral Movement: Remote SMB Admin Share Access; host=acme-ws-014; user=bob.smith; dst_ip=10.20.0.50",
+        "fields": {
+          "id": "evt_acme_0071",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0071",
+          "source": "elastic",
+          "source_event_id": null,
+          "event_time": "2026-10-28T10:42:00Z",
+          "event_type": "network_conn",
+          "ocsf_class_uid": 4001,
+          "severity_native": "critical",
+          "title": "Lateral Movement: Remote SMB Admin Share Access",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "bob.smith",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.20.0.50",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "domain",
+              "value": "acme-fs-02",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "source_risk_score": 90,
+            "rule_id": "rule-lateral-movement:-remote-smb-admin-share",
+            "categories": [
+              "network",
+              "authentication"
+            ],
+            "host": "acme-ws-014",
+            "user": "bob.smith",
+            "dst_ip": "10.20.0.50",
+            "domain": "acme-fs-02",
+            "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1021.002"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "elastic-1.0.0"
+        },
+        "observed_at": "2026-10-28T10:42:00Z",
+        "hash": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d",
+        "access_label": "default",
+        "provenance": "observed"
+      }
+    ],
+    "related_alert_ids": [
+      "al_acme_0048",
+      "al_acme_0028",
+      "al_acme_0029"
+    ],
+    "correlation_reasons": [
+      "fingerprint fp1:a85be5858030318ee5827ea03a247efb1a0e916d (fp1, basis: source_alert_id)",
+      "al_acme_0048: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0048: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0048: ordered attack stages (1->5) on shared entity [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0028: shared identity bob.smith within 4 hours [R-USER-4H corr-1.0.0, observed]",
+      "al_acme_0028: ordered attack stages (2->5) on shared entity [R-USER-4H corr-1.0.0, observed]",
+      "al_acme_0029: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0029: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0029: ordered attack stages (3->5) on shared entity [R-HOST-1H corr-1.0.0, observed]"
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M60YF9R8FT7H7CBBXMMSN3WA",
+    "next_cursor": null
+  }
+}

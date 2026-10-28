@@ -27,7 +27,8 @@ from tp_model_gateway import deterministic as det
 from triagepilot_schemas import Evidence, InvestigationResult, ModelUsage, RunContext, RunStatus, RunStep
 from triagepilot_schemas.protocols import CancelCheck, EvidenceTools, StepCallback
 
-from . import prompts, tools as T
+from . import prompts
+from . import tools as T
 from .outcome import InvestigationCancelled, InvestigationFailed, InvestigationOutcome
 from .parsing import OutputInvalid, extract_json, parse_result
 from .verifier import injection_flags, verify
@@ -84,6 +85,7 @@ class _Run:
         self.unavailable: list[str] = []
         self.degraded = False
         self.timed_out = False
+        self.tools_denied = False  # backend revoked tool access (run token expired / run cancelled)
         self.template = ctx.template
         self.policy = ctx.model_policy
         self.known_values: set[str] = set()
@@ -109,8 +111,28 @@ class _Run:
             self.timed_out = True
         return self.timed_out
 
-    def tool_budget_left(self) -> bool:
-        return self.steps_used < max(self.ctx.max_steps - RESERVE_FOR_SYNTHESIS, 1)
+    def tool_budget_left(self, *, retrieval: bool = False) -> bool:
+        """Room for another tool call. Non-retrieval tools leave one step free for the runbook lookup."""
+        reserve = RESERVE_FOR_SYNTHESIS
+        if not retrieval and self.retrieval_pending():
+            reserve += 1
+        return self.steps_used < max(self.ctx.max_steps - reserve, 1)
+
+    def retrieval_pending(self) -> bool:
+        return (
+            "search_knowledge" in self.ctx.allowed_tools
+            and "search_knowledge" not in TEMPLATES[self.template]["exclude"]
+            and not any(c["tool"] == "search_knowledge" for c in self.called)
+        )
+
+    def deny(self, st: RunStep, tool: str, e: BaseException) -> None:
+        """Tool access was revoked server-side (PermissionError, e.g. ToolDenied): stop issuing tools, keep what we have."""
+        self.tools_denied = True
+        self.degraded = True
+        self.sec("tool_access_denied", tool=tool, error=type(e).__name__)
+        self.unavailable.append(f"{tool} denied")
+        self.note("tool access was denied by the backend; no further tools called")
+        self.end(st, "failed", "tool access denied")
 
     def note(self, msg: str) -> None:
         if msg not in self.notes:
@@ -300,6 +322,8 @@ def _triage(run: _Run) -> None:
         ids = run.ingest(got)
         run.called.append({"tool": tool, "args": args})
         run.end(st, "ok", f"{len(ids)} event record(s); {len(run.entities)} entities; techniques={run.techniques[:6]}", ids)
+    except PermissionError as e:
+        run.deny(st, tool, e)
     except Exception as e:  # tool failure: continue with what we have
         run.unavailable.append(f"{tool} failed ({type(e).__name__})")
         run.degraded = True
@@ -308,11 +332,17 @@ def _triage(run: _Run) -> None:
 
 def _plan(run: _Run) -> list[dict[str, Any]]:
     st = run.begin("plan")
+    if run.tools_denied:
+        run.end(st, "skipped", "tool access denied")
+        return []
     excluded = TEMPLATES[run.template]["exclude"]
     allowed = [t for t in T.PLANNABLE if t in run.ctx.allowed_tools and t not in excluded]
-    steps_left = max(run.ctx.max_steps - run.steps_used - RESERVE_FOR_SYNTHESIS, 0)
+    steps_left = max(run.ctx.max_steps - run.steps_used - 1 - RESERVE_FOR_SYNTHESIS, 0)  # -1: the plan call itself
     if not allowed or steps_left == 0:
-        run.end(st, "skipped", "no plannable tools or no step budget")
+        if allowed:  # tools exist but the budget leaves no room: evidence will be thin, say so
+            run.degraded = True
+            run.note("step budget too small for evidence gathering; findings rest on the alert's own events only")
+        run.end(st, "skipped", "no plannable tools" if not allowed else "no step budget")
         return []
     payload = {
         "alert_id": run.ctx.alert_id, "allowed_tools": allowed, "steps_left": steps_left, "title": run.title,
@@ -367,10 +397,13 @@ def _plan(run: _Run) -> list[dict[str, Any]]:
 def _run_tool(run: _Run, node: str, step: dict[str, Any]) -> None:
     tool, args = step["tool"], step["args"]
     st = run.begin(node, tool=tool, args=args.model_dump())
+    if run.tools_denied:
+        run.end(st, "skipped", "tool access denied")
+        return
     if run.out_of_time():
         run.end(st, "skipped", "deadline exceeded")
         return
-    if not run.tool_budget_left():
+    if not run.tool_budget_left(retrieval=(node == "retrieve")):
         run.degraded = True
         run.note("step budget exhausted; remaining tool calls skipped")
         run.end(st, "skipped", "step budget exhausted")
@@ -382,6 +415,8 @@ def _run_tool(run: _Run, node: str, step: dict[str, Any]) -> None:
         ids = run.ingest(got)
         run.called.append({"tool": tool, "args": args.model_dump()})
         run.end(st, "ok", f"{len(ids)} new evidence record(s)", ids)
+    except PermissionError as e:
+        run.deny(st, tool, e)
     except Exception as e:
         run.unavailable.append(f"{tool} failed ({type(e).__name__})")
         run.degraded = True
@@ -392,10 +427,11 @@ def _execute_tools(run: _Run, plan: list[dict[str, Any]]) -> None:
     for step in plan:
         if step["tool"] == "search_knowledge":
             continue
+        if run.tools_denied:
+            break
         if run.out_of_time() or not run.tool_budget_left():
-            if not run.timed_out:
-                run.degraded = True
-                run.note("step budget exhausted; remaining tool calls skipped")
+            # one visible skipped step so the trace shows why evidence gathering stopped
+            _run_tool(run, "execute_tools", step)  # records "skipped" with the reason; makes no call
             break
         _run_tool(run, "execute_tools", step)
 
@@ -406,7 +442,7 @@ def _retrieve(run: _Run, plan: list[dict[str, Any]]) -> None:
         q = " ".join([run.title, *run.techniques[:4]]).strip() or "triage runbook"
         steps = [{"tool": "search_knowledge", "args": T.validate_args("search_knowledge", {"query": q[:500], "limit": 4}), "rationale": "default runbook lookup"}]
     for s in steps:
-        if run.out_of_time() or not run.tool_budget_left():
+        if run.tools_denied or run.out_of_time() or not run.tool_budget_left(retrieval=True):
             break
         _run_tool(run, "retrieve", s)
 

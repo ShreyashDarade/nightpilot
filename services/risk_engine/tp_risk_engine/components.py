@@ -153,7 +153,7 @@ def source_severity(inputs: ScoreInputs) -> Derived:
         lvl = _num(_first(ev, "rule.level", "rule_level", "level"))
         if lvl is not None:
             candidates.append((_clamp(lvl / 15.0 * 100.0), "rule_level"))
-        rs = _num(_first(ev, "risk_score", "event.risk_score", "kibana.alert.risk_score"))
+        rs = _num(_first(ev, "risk_score", "source_risk_score", "event.risk_score", "kibana.alert.risk_score"))
         if rs is not None:
             candidates.append((_clamp(rs), "source_risk_score"))
         conf = _num(_first(ev, "rule_confidence", "rule.confidence"))

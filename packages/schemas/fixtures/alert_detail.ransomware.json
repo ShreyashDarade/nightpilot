@@ -1,0 +1,204 @@
+{
+  "data": {
+    "id": "al_acme_0046",
+    "tenant_id": "tnt_acme",
+    "title": "Ransomware Behavior Detected: Mass File Encryption",
+    "priority": "critical",
+    "risk_score": 67.0,
+    "status": "new",
+    "source": "elastic",
+    "primary_entity": {
+      "kind": "host",
+      "value": "acme-fs-02",
+      "criticality": null,
+      "labels": []
+    },
+    "first_seen": "2026-10-28T08:31:00Z",
+    "last_seen": "2026-10-28T08:31:00Z",
+    "occurrence_count": 1,
+    "owner_id": null,
+    "case_id": null,
+    "attack_techniques": [
+      "T1486"
+    ],
+    "latest_run_status": null,
+    "fingerprint": "fp1:06dcc9f4589709c48114e833c633019b803bc0cf",
+    "score": {
+      "score": 67.0,
+      "priority": "critical",
+      "completeness": 0.7,
+      "components": [
+        {
+          "name": "source_severity",
+          "weight": 0.22,
+          "value": 100.0,
+          "reason_codes": [
+            "source_severity:native_critical"
+          ],
+          "evidence_ids": [
+            "evt_acme_0067"
+          ]
+        },
+        {
+          "name": "asset_criticality",
+          "weight": 0.18,
+          "value": 85.0,
+          "reason_codes": [
+            "asset_criticality:85"
+          ],
+          "evidence_ids": [
+            "evt_acme_0067"
+          ]
+        },
+        {
+          "name": "exploitability",
+          "weight": 0.16,
+          "value": null,
+          "reason_codes": [],
+          "evidence_ids": []
+        },
+        {
+          "name": "threat_intel_confidence",
+          "weight": 0.14,
+          "value": null,
+          "reason_codes": [],
+          "evidence_ids": []
+        },
+        {
+          "name": "behavioral_anomaly",
+          "weight": 0.12,
+          "value": 50.0,
+          "reason_codes": [
+            "attack_techniques_mapped:1"
+          ],
+          "evidence_ids": [
+            "evt_acme_0067"
+          ]
+        },
+        {
+          "name": "exposure_scope",
+          "weight": 0.1,
+          "value": 20.0,
+          "reason_codes": [
+            "affected_hosts:1"
+          ],
+          "evidence_ids": [
+            "evt_acme_0067"
+          ]
+        },
+        {
+          "name": "identity_risk",
+          "weight": 0.08,
+          "value": 20.0,
+          "reason_codes": [
+            "identity_present"
+          ],
+          "evidence_ids": []
+        }
+      ],
+      "missing_inputs": [
+        "exploitability",
+        "threat_intel_confidence"
+      ],
+      "reason_codes": [
+        "priority:critical",
+        "missing:exploitability",
+        "missing:threat_intel_confidence",
+        "override:min_priority:critical:ransomware_technique"
+      ],
+      "policy_version": "risk-policy-1.0",
+      "computed_at": "2026-10-28T09:46:42.069599Z"
+    },
+    "entities": [
+      {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      {
+        "kind": "user",
+        "value": "svc-backup",
+        "criticality": null,
+        "labels": []
+      }
+    ],
+    "event_ids": [
+      "evt_acme_0067"
+    ],
+    "evidence": [
+      {
+        "id": "ev_acme_0067",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0067",
+        "title": "Ransomware Behavior Detected: Mass File Encryption",
+        "snippet": "Ransomware Behavior Detected: Mass File Encryption; host=acme-fs-02; user=svc-backup",
+        "fields": {
+          "id": "evt_acme_0067",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0067",
+          "source": "elastic",
+          "source_event_id": null,
+          "event_time": "2026-10-28T08:31:00Z",
+          "event_type": "malware_detected",
+          "ocsf_class_uid": 2004,
+          "severity_native": "critical",
+          "title": "Ransomware Behavior Detected: Mass File Encryption",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-fs-02",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "svc-backup",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "source_risk_score": 99,
+            "rule_id": "rule-ransomware-behavior-detected:-mass-file-",
+            "categories": [
+              "malware",
+              "file"
+            ],
+            "host": "acme-fs-02",
+            "user": "svc-backup",
+            "message": "1,240 files renamed with .locked extension in 90s"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1486"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "elastic-1.0.0"
+        },
+        "observed_at": "2026-10-28T08:31:00Z",
+        "hash": "952ca0c2b941dfdcc99642ed1a1562a45ab76e7eeee648547d96d66b40b2df8b",
+        "access_label": "default",
+        "provenance": "observed"
+      }
+    ],
+    "related_alert_ids": [
+      "al_acme_0047",
+      "al_acme_0031",
+      "al_acme_0038"
+    ],
+    "correlation_reasons": [
+      "fingerprint fp1:06dcc9f4589709c48114e833c633019b803bc0cf (fp1, basis: source_alert_id)",
+      "al_acme_0047: shared host acme-fs-02 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
+      "al_acme_0031: shared identity svc-backup within 4 hours [R-USER-4H corr-1.0.0, observed]",
+      "al_acme_0038: shared host acme-fs-02 within 60 minutes [R-HOST-1H corr-1.0.0, observed]"
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M60YF9S4Z2QNBZ5NHFMSP9QD",
+    "next_cursor": null
+  }
+}

@@ -111,12 +111,11 @@ class AnthropicProvider:
             if e.kind == "bad_request" and self.fallbacks:
                 # The fallback parameter may be unsupported on this account/platform: disable it and retry once.
                 self.fallbacks = False
-                kwargs.pop("extra_headers", None)
-                eb = kwargs.get("extra_body", {})
-                eb.pop("fallbacks", None)
-                if not eb:
-                    kwargs.pop("extra_body", None)
-                msg = self._call(client, kwargs, timeout_s)
+                retry_kwargs = {k: v for k, v in kwargs.items() if k not in ("extra_headers", "extra_body")}
+                eb = {k: v for k, v in kwargs.get("extra_body", {}).items() if k != "fallbacks"}
+                if eb:
+                    retry_kwargs["extra_body"] = eb
+                msg = self._call(client, retry_kwargs, timeout_s)
             else:
                 raise
         latency = int((time.monotonic() - t0) * 1000)

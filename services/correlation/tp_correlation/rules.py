@@ -112,7 +112,8 @@ def correlate(subject: AlertFacts, candidates: list[AlertFacts]) -> list[Link]:
                 if is_public_ip(ip):
                     hits.append(("R-IOC-24H", f"shared public IP {ip} (weak signal)", 1))
                 else:
-                    hits.append(("R-INTIP-24H", f"shared internal IP {ip} within 24 hours", 2))
+                    # internal IPs are often just a host's own address (already covered by R-HOST-1H): weak alone
+                    hits.append(("R-INTIP-24H", f"shared internal IP {ip} within 24 hours (weak signal)", 1))
             for dom in sorted(subject.domains & other.domains):
                 if not is_popular_domain(dom):
                     hits.append(("R-IOC-24H", f"shared domain {dom} (weak signal)", 1))
@@ -135,7 +136,7 @@ def correlate(subject: AlertFacts, candidates: list[AlertFacts]) -> list[Link]:
         chosen = strong + weak
         rule_id = chosen[0][0]
         strength = sum(1 for _ in chosen)
-        link_type = "direct" if strong and any(r[0] in {"R-HOST-1H", "R-USER-4H", "R-HASH-24H", "R-INTIP-24H"} for r in strong) else "heuristic"
+        link_type = "direct" if strong and any(r[0] in {"R-HOST-1H", "R-USER-4H", "R-HASH-24H"} for r in strong) else "heuristic"
         links.append(
             Link(
                 other_alert_id=other.id,

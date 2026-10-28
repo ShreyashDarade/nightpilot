@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": "act_01M60YF8MN68SCTTA54P2H968R",
+      "tenant_id": "tnt_acme",
+      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "action_type": "isolate_host",
+      "target": "acme-ws-014",
+      "rationale": "Encoded PowerShell with download cradle followed by SMB admin-share access.",
+      "evidence_ids": [
+        "ev_acme_0069",
+        "ev_acme_0049",
+        "ev_acme_0050"
+      ],
+      "risk_level": "medium",
+      "expected_effect": "acme-ws-014 is cut off from the network except the EDR channel.",
+      "rollback": "Release isolation from the EDR console.",
+      "proposed_by": "usr_l2_acme",
+      "status": "pending_approval",
+      "policy_version": "action-policy-1.0.0",
+      "required_approvals": 1,
+      "approvals": [],
+      "expires_at": "2026-10-29T09:46:43.733104Z",
+      "executed_at": null,
+      "result": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M60YFA48NARHXVK292TSEWNA",
+    "next_cursor": null
+  }
+}

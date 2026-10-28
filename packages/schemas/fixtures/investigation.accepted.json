@@ -1,0 +1,17 @@
+{
+  "data": {
+    "run_id": "run_01M60YF9V0G243VXGWVQ5FAE16",
+    "status_url": "/v1/investigations/run_01M60YF9V0G243VXGWVQ5FAE16",
+    "status": "queued",
+    "budget": {
+      "max_steps": 12,
+      "max_cost_usd": 0.5,
+      "deadline_s": 90
+    },
+    "template": "default_triage"
+  },
+  "meta": {
+    "request_id": "req_01M60YF9TXQ7S627AJPP0VJC3B",
+    "next_cursor": null
+  }
+}

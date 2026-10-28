@@ -102,7 +102,8 @@ class ModelGateway:
         errors: list[str] = []
         attempts = 0
         redactions = RedactionReport()
-        first_real = chain[0].name != "deterministic"
+        # A real model was expected (configured primary) but is unusable -> deterministic fallback counts as degraded.
+        first_real = chain[0].name != "deterministic" or bool(skipped)
 
         for provider in chain:
             if self._breaker_open(provider.name):

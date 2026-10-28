@@ -1,0 +1,1096 @@
+{
+  "data": {
+    "id": "run_01M60YF9V0G243VXGWVQ5FAE16",
+    "tenant_id": "tnt_acme",
+    "alert_id": "al_acme_0049",
+    "status": "completed",
+    "template": "default_triage",
+    "created_at": "2026-10-28T09:46:44.960367Z",
+    "finished_at": "2026-10-28T09:46:45.075750Z",
+    "verdict": "true_positive",
+    "confidence": 0.9,
+    "requested_by": "usr_l1_acme",
+    "model_policy": "deterministic",
+    "prompt_version": "investigation-prompts-1",
+    "retrieval_version": "hybrid-rrf-1",
+    "steps": [
+      {
+        "index": 0,
+        "node": "route",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:44.993032Z",
+        "finished_at": "2026-10-28T09:46:44.995325Z",
+        "tool": null,
+        "tool_args": {},
+        "evidence_ids": [],
+        "note": "template=default_triage policy=deterministic"
+      },
+      {
+        "index": 1,
+        "node": "triage",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:44.996839Z",
+        "finished_at": "2026-10-28T09:46:45.003629Z",
+        "tool": "get_alert_events",
+        "tool_args": {
+          "alert_id": "al_acme_0049"
+        },
+        "evidence_ids": [
+          "ev_acme_0071"
+        ],
+        "note": "1 event record(s); 4 entities; techniques=['T1021.002']"
+      },
+      {
+        "index": 2,
+        "node": "plan",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.004922Z",
+        "finished_at": "2026-10-28T09:46:45.009360Z",
+        "tool": null,
+        "tool_args": {},
+        "evidence_ids": [],
+        "note": "8 step(s) accepted of 8 proposed"
+      },
+      {
+        "index": 3,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.010724Z",
+        "finished_at": "2026-10-28T09:46:45.014648Z",
+        "tool": "lookup_intel",
+        "tool_args": {
+          "indicator": "10.20.0.50"
+        },
+        "evidence_ids": [],
+        "note": "0 new evidence record(s)"
+      },
+      {
+        "index": 4,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.015912Z",
+        "finished_at": "2026-10-28T09:46:45.018001Z",
+        "tool": "lookup_intel",
+        "tool_args": {
+          "indicator": "acme-fs-02"
+        },
+        "evidence_ids": [],
+        "note": "0 new evidence record(s)"
+      },
+      {
+        "index": 5,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.019213Z",
+        "finished_at": "2026-10-28T09:46:45.024754Z",
+        "tool": "get_asset_context",
+        "tool_args": {
+          "entity_value": "acme-ws-014"
+        },
+        "evidence_ids": [
+          "ev_01M60YF9WZ2ERS1X2J1ATFR3BW"
+        ],
+        "note": "1 new evidence record(s)"
+      },
+      {
+        "index": 6,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.025914Z",
+        "finished_at": "2026-10-28T09:46:45.029849Z",
+        "tool": "get_asset_context",
+        "tool_args": {
+          "entity_value": "bob.smith"
+        },
+        "evidence_ids": [
+          "ev_01M60YF9X4EFR82FW66KMKBV0D"
+        ],
+        "note": "1 new evidence record(s)"
+      },
+      {
+        "index": 7,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.030951Z",
+        "finished_at": "2026-10-28T09:46:45.036610Z",
+        "tool": "search_events",
+        "tool_args": {
+          "entity": "acme-ws-014",
+          "text": null,
+          "window_minutes": 240,
+          "limit": 25
+        },
+        "evidence_ids": [
+          "ev_acme_0047",
+          "ev_acme_0048",
+          "ev_acme_0069",
+          "ev_acme_0050"
+        ],
+        "note": "4 new evidence record(s)"
+      },
+      {
+        "index": 8,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.037722Z",
+        "finished_at": "2026-10-28T09:46:45.042402Z",
+        "tool": "search_events",
+        "tool_args": {
+          "entity": "bob.smith",
+          "text": null,
+          "window_minutes": 240,
+          "limit": 25
+        },
+        "evidence_ids": [
+          "ev_acme_0049"
+        ],
+        "note": "1 new evidence record(s)"
+      },
+      {
+        "index": 9,
+        "node": "execute_tools",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.043784Z",
+        "finished_at": "2026-10-28T09:46:45.050056Z",
+        "tool": "lookup_intel",
+        "tool_args": {
+          "indicator": "T1021.002"
+        },
+        "evidence_ids": [
+          "ev_01M60YF9XQQMTEF6CCEV43STVQ"
+        ],
+        "note": "1 new evidence record(s)"
+      },
+      {
+        "index": 10,
+        "node": "retrieve",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.051209Z",
+        "finished_at": "2026-10-28T09:46:45.058147Z",
+        "tool": "search_knowledge",
+        "tool_args": {
+          "query": "Lateral Movement: Remote SMB Admin Share Access T1021.002",
+          "limit": 4
+        },
+        "evidence_ids": [
+          "ev_01M60YF9XY0PQ2GWCRJGEVWNYS",
+          "ev_01M60YF9XY3MENHKMGRRAC0VQY",
+          "ev_01M60YF9XZ5B69J29N9CZ0W6YG",
+          "ev_01M60YF9Y0Q28ZKJXGWD6FACGC"
+        ],
+        "note": "4 new evidence record(s)"
+      },
+      {
+        "index": 11,
+        "node": "synthesize",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.059718Z",
+        "finished_at": "2026-10-28T09:46:45.065941Z",
+        "tool": null,
+        "tool_args": {},
+        "evidence_ids": [],
+        "note": "13 claim(s)"
+      },
+      {
+        "index": 12,
+        "node": "verify",
+        "status": "ok",
+        "started_at": "2026-10-28T09:46:45.067707Z",
+        "finished_at": "2026-10-28T09:46:45.071996Z",
+        "tool": null,
+        "tool_args": {},
+        "evidence_ids": [],
+        "note": "citation_validity=1.0 coverage=1.0 passed=True"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "ev_acme_0071",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0071",
+        "title": "Lateral Movement: Remote SMB Admin Share Access",
+        "snippet": "Lateral Movement: Remote SMB Admin Share Access; host=acme-ws-014; user=bob.smith; dst_ip=10.20.0.50",
+        "fields": {
+          "id": "evt_acme_0071",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0071",
+          "source": "elastic",
+          "source_event_id": null,
+          "event_time": "2026-10-28T10:42:00Z",
+          "event_type": "network_conn",
+          "ocsf_class_uid": 4001,
+          "severity_native": "critical",
+          "title": "Lateral Movement: Remote SMB Admin Share Access",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "bob.smith",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.20.0.50",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "domain",
+              "value": "acme-fs-02",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "source_risk_score": 90,
+            "rule_id": "rule-lateral-movement:-remote-smb-admin-share",
+            "categories": [
+              "network",
+              "authentication"
+            ],
+            "host": "acme-ws-014",
+            "user": "bob.smith",
+            "dst_ip": "10.20.0.50",
+            "domain": "acme-fs-02",
+            "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1021.002"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "elastic-1.0.0"
+        },
+        "observed_at": "2026-10-28T10:42:00Z",
+        "hash": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9WZ2ERS1X2J1ATFR3BW",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "asset",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:asset:as_acme_acme-ws-014",
+        "title": "Asset context: acme-ws-014",
+        "snippet": "host acme-ws-014 criticality=40 labels=workstation",
+        "fields": {
+          "kind": "host",
+          "value": "acme-ws-014",
+          "criticality": 40,
+          "labels": [
+            "workstation"
+          ],
+          "owner": "it-acme@acme.test",
+          "source": "cmdb",
+          "updated_at": "2026-10-28T09:46:40.891536+00:00"
+        },
+        "observed_at": "2026-10-28T09:46:45.023125Z",
+        "hash": "cb7aedf3b9de16ab03bb9554cae4e1b8c25bc9790d7aa69f2d599fde5e9885bb",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9X4EFR82FW66KMKBV0D",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "identity",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:asset:as_acme_bob.smith",
+        "title": "Asset context: bob.smith",
+        "snippet": "user bob.smith criticality=50 labels=employee",
+        "fields": {
+          "kind": "user",
+          "value": "bob.smith",
+          "criticality": 50,
+          "labels": [
+            "employee"
+          ],
+          "owner": null,
+          "source": "idp",
+          "updated_at": "2026-10-28T09:46:40.891536+00:00"
+        },
+        "observed_at": "2026-10-28T09:46:45.028474Z",
+        "hash": "68add8b4be40db7ae50f454e00e1cb2f7f963ee9154a3df94629cc1a3d58b661",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_acme_0047",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0047",
+        "title": "sshd: attempt to login using a non-existent user",
+        "snippet": "sshd: attempt to login using a non-existent user; src_ip=203.0.113.77",
+        "fields": {
+          "id": "evt_acme_0047",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0047",
+          "source": "wazuh",
+          "source_event_id": "1793175065.acme-00030",
+          "event_time": "2026-10-28T08:11:05.047000Z",
+          "event_type": "auth_failed",
+          "ocsf_class_uid": 3002,
+          "severity_native": "low",
+          "title": "sshd: attempt to login using a non-existent user",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.22.0.12",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "203.0.113.77",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "oracle",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "rule_id": "5710",
+            "rule_level": 5,
+            "rule_groups": [
+              "authentication_failed",
+              "sshd"
+            ],
+            "rule_fired_times": 1,
+            "agent_id": "003",
+            "manager": "wazuh-acme",
+            "decoder": "authentication_failed",
+            "location": "journald",
+            "message": "Oct 28 sshd[5629]: Failed password for invalid user from 203.0.113.77 port 40315",
+            "src_ip": "203.0.113.77",
+            "src_user": "oracle"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1110"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "wazuh-1.0.0"
+        },
+        "observed_at": "2026-10-28T08:11:05.047000Z",
+        "hash": "5ab0c6c3bbf1722729ab6a1027e3d3bc74aa603a76f92c2ed87ebceb3ed1e217",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_acme_0048",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0048",
+        "title": "sshd: attempt to login using a non-existent user",
+        "snippet": "sshd: attempt to login using a non-existent user; src_ip=203.0.113.77",
+        "fields": {
+          "id": "evt_acme_0048",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0048",
+          "source": "wazuh",
+          "source_event_id": "1793176145.acme-00031",
+          "event_time": "2026-10-28T08:29:05.047000Z",
+          "event_type": "auth_failed",
+          "ocsf_class_uid": 3002,
+          "severity_native": "low",
+          "title": "sshd: attempt to login using a non-existent user",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.22.0.12",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "203.0.113.77",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "oracle",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "rule_id": "5710",
+            "rule_level": 5,
+            "rule_groups": [
+              "authentication_failed",
+              "sshd"
+            ],
+            "rule_fired_times": 1,
+            "agent_id": "003",
+            "manager": "wazuh-acme",
+            "decoder": "authentication_failed",
+            "location": "journald",
+            "message": "Oct 28 sshd[6190]: Failed password for invalid user from 203.0.113.77 port 38022",
+            "src_ip": "203.0.113.77",
+            "src_user": "oracle"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1110"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "wazuh-1.0.0"
+        },
+        "observed_at": "2026-10-28T08:29:05.047000Z",
+        "hash": "91169e18f4ea2fb9675fb80390ba13b41cf092a8bc932886f2bc0abf14ea77a8",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_acme_0069",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0069",
+        "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+        "snippet": "Phishing: Email Link Clicked to Credential Harvesting Page; host=acme-ws-014; user=bob.smith",
+        "fields": {
+          "id": "evt_acme_0069",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0069",
+          "source": "elastic",
+          "source_event_id": null,
+          "event_time": "2026-10-28T09:50:00Z",
+          "event_type": "email_threat",
+          "ocsf_class_uid": 4009,
+          "severity_native": "high",
+          "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "bob.smith",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "domain",
+              "value": "login-acme-secure.example",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "url",
+              "value": "https://login-acme-secure.example/signin",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "source_risk_score": 73,
+            "rule_id": "rule-phishing:-email-link-clicked-to-credenti",
+            "categories": [
+              "email",
+              "network"
+            ],
+            "host": "acme-ws-014",
+            "user": "bob.smith",
+            "domain": "login-acme-secure.example",
+            "url": "https://login-acme-secure.example/signin",
+            "message": "bob.smith clicked a link to login-acme-secure.example"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1566.002"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "elastic-1.0.0"
+        },
+        "observed_at": "2026-10-28T09:50:00Z",
+        "hash": "064d180dd3702afa7ca67f53822788d3b0790d4956e35655c13130a157df5336",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_acme_0050",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0050",
+        "title": "Suspicious PowerShell: encoded command with download cradle",
+        "snippet": "Suspicious PowerShell: encoded command with download cradle; user=bob.smith; dst_ip=198.51.100.23; process_name=C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe; command_line=powershell.exe -nop -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA",
+        "fields": {
+          "id": "evt_acme_0050",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0050",
+          "source": "wazuh",
+          "source_event_id": "1793183280.acme-00050",
+          "event_time": "2026-10-28T10:28:00Z",
+          "event_type": "process_start",
+          "ocsf_class_uid": 1007,
+          "severity_native": "high",
+          "title": "Suspicious PowerShell: encoded command with download cradle",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-ws-014",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.22.0.12",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "bob.smith",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "198.51.100.23",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "process",
+              "value": "C:\\\\Windows\\\\System32\\\\cmd.exe",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "process",
+              "value": "C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "file_hash",
+              "value": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "rule_id": "92027",
+            "rule_level": 12,
+            "rule_groups": [
+              "sysmon_event1",
+              "process"
+            ],
+            "rule_fired_times": 1,
+            "agent_id": "003",
+            "manager": "wazuh-acme",
+            "decoder": "sysmon_event1",
+            "location": "journald",
+            "user": "bob.smith",
+            "dst_ip": "198.51.100.23",
+            "parent_process": "C:\\\\Windows\\\\System32\\\\cmd.exe",
+            "process_name": "C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe",
+            "command_line": "powershell.exe -nop -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA",
+            "hashes": "SHA256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "win_event_id": "1"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1059.001"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "wazuh-1.0.0"
+        },
+        "observed_at": "2026-10-28T10:28:00Z",
+        "hash": "564919b8cf12f628fd45e8df8865fe7838be36036144040f0362f6cf12f1760d",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_acme_0049",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "event",
+        "source_ref": "evt_acme_0049",
+        "title": "Successful login from unusual geolocation",
+        "snippet": "Successful login from unusual geolocation; user=bob.smith; src_ip=198.51.100.23",
+        "fields": {
+          "id": "evt_acme_0049",
+          "tenant_id": "tnt_acme",
+          "raw_event_id": "raw_acme_0049",
+          "source": "wazuh",
+          "source_event_id": "1793182320.acme-00049",
+          "event_time": "2026-10-28T10:12:00Z",
+          "event_type": "auth_success",
+          "ocsf_class_uid": 3002,
+          "severity_native": "medium",
+          "title": "Successful login from unusual geolocation",
+          "entities": [
+            {
+              "kind": "host",
+              "value": "acme-vpn-01",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "10.28.0.18",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "ip",
+              "value": "198.51.100.23",
+              "criticality": null,
+              "labels": []
+            },
+            {
+              "kind": "user",
+              "value": "bob.smith",
+              "criticality": null,
+              "labels": []
+            }
+          ],
+          "fields": {
+            "rule_id": "40111",
+            "rule_level": 10,
+            "rule_groups": [
+              "authentication_success",
+              "windows"
+            ],
+            "rule_fired_times": 1,
+            "agent_id": "009",
+            "manager": "wazuh-acme",
+            "decoder": "authentication_success",
+            "location": "journald",
+            "src_ip": "198.51.100.23",
+            "user": "bob.smith"
+          },
+          "extensions": {},
+          "attack_techniques": [
+            "T1078"
+          ],
+          "schema_version": "1.0.0",
+          "parser_version": "wazuh-1.0.0"
+        },
+        "observed_at": "2026-10-28T10:12:00Z",
+        "hash": "16dae02612b68da6e7a691c7d658c962742a47d0cd5b14a119f8555d0b716e41",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9XQQMTEF6CCEV43STVQ",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "intel",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:intel:mitre-attack-bundled:T1021.002",
+        "title": "Threat intel: T1021.002 (mitre-attack-bundled)",
+        "snippet": "T1021.002 confidence=0.5 SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
+        "fields": {
+          "indicator": "T1021.002",
+          "type": "technique",
+          "source": "mitre-attack-bundled",
+          "confidence": 0.5,
+          "first_seen": null,
+          "last_seen": null,
+          "expiry": null,
+          "tlp": "clear",
+          "summary": "SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
+          "license_ref": "MITRE ATT&CK terms of use (CC BY 4.0); subset snapshot"
+        },
+        "observed_at": "2026-10-28T09:46:45.047084Z",
+        "hash": "e137c40484bd737f1f89d29ffe90bf551b7db25b33f565a0c502eb2d1a577012",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9XY0PQ2GWCRJGEVWNYS",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "runbook",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:kb:rb_lateral_movement",
+        "title": "Lateral movement over SMB, RDP and WinRM",
+        "snippet": "# Lateral movement\nUse when one account or source host authenticates to many hosts, or admin shares and remote services are used.\n\n## Establish the path\nBuild the sequence: source host, account, destination hosts and times. Note service creation (event 7045),\nadmin share writes and new remote logons",
+        "fields": {
+          "doc_id": "rb_lateral_movement",
+          "kind": "runbook",
+          "title": "Lateral movement over SMB, RDP and WinRM",
+          "text": "# Lateral movement\nUse when one account or source host authenticates to many hosts, or admin shares and remote services are used.\n\n## Establish the path\nBuild the sequence: source host, account, destination hosts and times. Note service creation (event 7045),\nadmin share writes and new remote logons.\n\n## Assess\nMovement by a service account at unusual hours, or from a workstation to servers, is high risk. Expected\nadministration from a jump host is lower risk; confirm with the owning team.\n\n## Contain\nDisable or reset the account after approval and isolate the source host. Block the lateral tools or ports at the segment.\n\n## Follow up\nCheck each destination host for dropped tools, new services and scheduled tasks.",
+          "score": 6,
+          "metadata": {
+            "techniques": [
+              "T1021",
+              "T1021.001",
+              "T1021.002",
+              "T1021.006",
+              "T1550.002",
+              "T1570"
+            ],
+            "source": "bundled-sample"
+          }
+        },
+        "observed_at": "2026-10-28T09:46:45.054003Z",
+        "hash": "74d946c55485cdc723d9f0e7ebd76ffb4d3165c17a7b6c9671d6ce163b4e3f13",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9XY3MENHKMGRRAC0VQY",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "runbook",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:kb:rb_ransomware_precursors",
+        "title": "Ransomware precursors and impact",
+        "snippet": "# Ransomware precursors\nUse for shadow-copy deletion, backup tampering, security tools disabled, mass file renames, or encrypted file extensions.\n\n## Act quickly\nTreat confirmed encryption or recovery inhibition as critical. Isolate affected hosts after approval and\nprotect backups by disconnecting ",
+        "fields": {
+          "doc_id": "rb_ransomware_precursors",
+          "kind": "runbook",
+          "title": "Ransomware precursors and impact",
+          "text": "# Ransomware precursors\nUse for shadow-copy deletion, backup tampering, security tools disabled, mass file renames, or encrypted file extensions.\n\n## Act quickly\nTreat confirmed encryption or recovery inhibition as critical. Isolate affected hosts after approval and\nprotect backups by disconnecting them from the network.\n\n## Scope\nIdentify patient zero and the accounts used. Check for credential dumping and lateral movement before encryption.\nFind the extent of encrypted files and shares.\n\n## Communicate\nNotify the incident commander and follow the customer's notification policy. Preserve evidence and logs.\n\n## Recover\nRestore from clean, isolated backups only after the intrusion path is closed.",
+          "score": 2,
+          "metadata": {
+            "techniques": [
+              "T1486",
+              "T1490",
+              "T1562.001",
+              "T1070.001"
+            ],
+            "source": "bundled-sample"
+          }
+        },
+        "observed_at": "2026-10-28T09:46:45.054646Z",
+        "hash": "9d03a7501463b77216e2f55f3f7fee3b7f65e1ccf898f8e4f0283ecc6740f041",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9XZ5B69J29N9CZ0W6YG",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "runbook",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:kb:rb_credential_dumping",
+        "title": "Credential dumping (LSASS and credential stores)",
+        "snippet": "# Credential dumping\nUse when a process reads LSASS memory, exports registry hives, or requests many service tickets.\n\n## Verify\nConfirm the accessing process, its signer and parent. Security and backup tools may legitimately read LSASS;\nunknown or renamed binaries, and tools launched from temp fold",
+        "fields": {
+          "doc_id": "rb_credential_dumping",
+          "kind": "runbook",
+          "title": "Credential dumping (LSASS and credential stores)",
+          "text": "# Credential dumping\nUse when a process reads LSASS memory, exports registry hives, or requests many service tickets.\n\n## Verify\nConfirm the accessing process, its signer and parent. Security and backup tools may legitimately read LSASS;\nunknown or renamed binaries, and tools launched from temp folders, are suspicious.\n\n## Scope\nList every account that logged on to the host recently; those credentials should be treated as exposed.\nLook for the same account authenticating to other hosts shortly afterward.\n\n## Contain\nIsolate the host after approval. Reset exposed credentials, starting with privileged accounts, and revoke sessions.\n\n## Follow up\nHunt for pass-the-hash and remote service creation using the exposed accounts.",
+          "score": 1,
+          "metadata": {
+            "techniques": [
+              "T1003",
+              "T1003.001",
+              "T1558.003"
+            ],
+            "source": "bundled-sample"
+          }
+        },
+        "observed_at": "2026-10-28T09:46:45.055315Z",
+        "hash": "46af3f2f994e6ee41c08b3197ceb3e582688e4cb01554319aa8f6e5e970e23f1",
+        "access_label": "default",
+        "provenance": "observed"
+      },
+      {
+        "id": "ev_01M60YF9Y0Q28ZKJXGWD6FACGC",
+        "tenant_id": "tnt_acme",
+        "run_id": null,
+        "case_id": null,
+        "source_type": "runbook",
+        "source_ref": "run_01M60YF9V0G243VXGWVQ5FAE16:kb:rb_suspicious_powershell",
+        "title": "Suspicious PowerShell execution",
+        "snippet": "# Suspicious PowerShell execution\nUse for encoded commands, download cradles, hidden windows or PowerShell spawned by Office applications.\n\n## Collect\nGather the full command line, parent process, user and host. Retrieve PowerShell script-block logs (event 4104)\nto decode obfuscated or base64 conten",
+        "fields": {
+          "doc_id": "rb_suspicious_powershell",
+          "kind": "runbook",
+          "title": "Suspicious PowerShell execution",
+          "text": "# Suspicious PowerShell execution\nUse for encoded commands, download cradles, hidden windows or PowerShell spawned by Office applications.\n\n## Collect\nGather the full command line, parent process, user and host. Retrieve PowerShell script-block logs (event 4104)\nto decode obfuscated or base64 content.\n\n## Assess\nCheck downloaded URLs and domains against threat intel. A script that downloads and runs a payload from a\nrarely seen domain is high risk. Administrators running signed maintenance scripts from a known path are lower risk.\n\n## Contain\nIf malicious: isolate the host after approval, block the download domain, and collect the dropped files.\n\n## Follow up\nLook for persistence (scheduled tasks, run keys) and credential access on the same host in the next hour.",
+          "score": 1,
+          "metadata": {
+            "techniques": [
+              "T1059.001",
+              "T1027",
+              "T1105"
+            ],
+            "source": "bundled-sample"
+          }
+        },
+        "observed_at": "2026-10-28T09:46:45.056003Z",
+        "hash": "e01ff5ec5660e5c1b058c5ca98b1e6b96cc0c6594679bd2aa1504432f64a3ef6",
+        "access_label": "default",
+        "provenance": "observed"
+      }
+    ],
+    "usage": [
+      {
+        "provider": "deterministic",
+        "model": "rules-v1",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 0,
+        "degraded": false
+      },
+      {
+        "provider": "deterministic",
+        "model": "rules-v1",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "latency_ms": 3,
+        "degraded": false
+      }
+    ],
+    "result": {
+      "schema_version": "1.0.0",
+      "verdict": "true_positive",
+      "confidence": 0.9,
+      "summary": "Reviewed 6 event(s), 1 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002.",
+      "claims": [
+        {
+          "text": "sshd: attempt to login using a non-existent user (auth_failed) was observed at 2026-10-28 08:11 UTC involving host acme-ws-014, ip 10.22.0.12, ip 203.0.113.77.",
+          "evidence_ids": [
+            "ev_acme_0047"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "sshd: attempt to login using a non-existent user (auth_failed) was observed at 2026-10-28 08:29 UTC involving host acme-ws-014, ip 10.22.0.12, ip 203.0.113.77.",
+          "evidence_ids": [
+            "ev_acme_0048"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "Phishing: Email Link Clicked to Credential Harvesting Page (email_threat) was observed at 2026-10-28 09:50 UTC involving host acme-ws-014, user bob.smith, domain login-acme-secure.example.",
+          "evidence_ids": [
+            "ev_acme_0069"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "Successful login from unusual geolocation (auth_success) was observed at 2026-10-28 10:12 UTC involving host acme-vpn-01, ip 10.28.0.18, ip 198.51.100.23.",
+          "evidence_ids": [
+            "ev_acme_0049"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "Suspicious PowerShell: encoded command with download cradle (process_start) was observed at 2026-10-28 10:28 UTC involving host acme-ws-014, ip 10.22.0.12, user bob.smith.",
+          "evidence_ids": [
+            "ev_acme_0050"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "Lateral Movement: Remote SMB Admin Share Access (network_conn) was observed at 2026-10-28 10:42 UTC involving host acme-ws-014, user bob.smith, ip 10.20.0.50.",
+          "evidence_ids": [
+            "ev_acme_0071"
+          ],
+          "support": "direct",
+          "provenance": "observed"
+        },
+        {
+          "text": "Events map to ATT&CK techniques T1110, T1566.002, T1078, T1059.001, T1021.002 spanning credential-access -> initial-access -> defense-evasion -> execution -> lateral-movement, consistent with a multi-stage sequence.",
+          "evidence_ids": [
+            "ev_acme_0047",
+            "ev_acme_0048",
+            "ev_acme_0069",
+            "ev_acme_0049",
+            "ev_acme_0050",
+            "ev_acme_0071"
+          ],
+          "support": "corroborating",
+          "provenance": "inferred"
+        },
+        {
+          "text": "ATT&CK reference: T1021.002 confidence=0.5 SMB/Windows Admin Shares (lateral-movement): Admin shares over SMB used to copy and run content remotely.",
+          "evidence_ids": [
+            "ev_01M60YF9XQQMTEF6CCEV43STVQ"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        },
+        {
+          "text": "Asset context: acme-ws-014 has recorded criticality 40.",
+          "evidence_ids": [
+            "ev_01M60YF9WZ2ERS1X2J1ATFR3BW"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        },
+        {
+          "text": "Asset context: bob.smith has recorded criticality 50.",
+          "evidence_ids": [
+            "ev_01M60YF9X4EFR82FW66KMKBV0D"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        },
+        {
+          "text": "Runbook 'Lateral movement over SMB, RDP and WinRM' is relevant to this alert.",
+          "evidence_ids": [
+            "ev_01M60YF9XY0PQ2GWCRJGEVWNYS"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        },
+        {
+          "text": "Runbook 'Ransomware precursors and impact' is relevant to this alert.",
+          "evidence_ids": [
+            "ev_01M60YF9XY3MENHKMGRRAC0VQY"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        },
+        {
+          "text": "Runbook 'Credential dumping (LSASS and credential stores)' is relevant to this alert.",
+          "evidence_ids": [
+            "ev_01M60YF9XZ5B69J29N9CZ0W6YG"
+          ],
+          "support": "contextual",
+          "provenance": "observed"
+        }
+      ],
+      "hypotheses": [
+        {
+          "title": "Credential theft followed by account misuse",
+          "likelihood": "likely",
+          "supporting_evidence_ids": [
+            "ev_acme_0047",
+            "ev_acme_0048",
+            "ev_acme_0069",
+            "ev_acme_0049"
+          ],
+          "contradicting_evidence_ids": []
+        },
+        {
+          "title": "Malicious script execution (PowerShell/command shell)",
+          "likelihood": "likely",
+          "supporting_evidence_ids": [
+            "ev_acme_0050"
+          ],
+          "contradicting_evidence_ids": []
+        },
+        {
+          "title": "Lateral movement to additional hosts",
+          "likelihood": "possible",
+          "supporting_evidence_ids": [
+            "ev_acme_0071"
+          ],
+          "contradicting_evidence_ids": []
+        },
+        {
+          "title": "Benign administrative or expected activity",
+          "likelihood": "unlikely",
+          "supporting_evidence_ids": [],
+          "contradicting_evidence_ids": []
+        }
+      ],
+      "contradictions": [],
+      "unknowns": [],
+      "likely_impact": "Possible credential compromise and account takeover.",
+      "next_steps": [
+        "Check whether any of the guessed accounts later authenticated successfully.",
+        "Identify other recipients of the phishing message and purge it from mailboxes.",
+        "Verify the account's recent sign-ins with its owner and review MFA status.",
+        "Review PowerShell script-block logs (event 4104) on the affected host for the decoded command.",
+        "Review authentication logs on destination hosts for the same account and source.",
+        "Follow runbook: Lateral movement over SMB, RDP and WinRM.",
+        "Follow runbook: Ransomware precursors and impact."
+      ],
+      "proposed_actions": [
+        {
+          "action_type": "isolate_host",
+          "target": "acme-ws-014",
+          "rationale": "Technique chain indicates credential access, lateral movement or ransomware staging on this host.",
+          "evidence_ids": [
+            "ev_acme_0047",
+            "ev_acme_0048",
+            "ev_acme_0071"
+          ],
+          "risk_level": "high",
+          "expected_effect": "Host loses network connectivity except to the management channel; running workloads on it are interrupted.",
+          "rollback": "Release the host from isolation via the EDR console or the rollback action."
+        },
+        {
+          "action_type": "reset_credentials",
+          "target": "oracle",
+          "rationale": "Credential-access or valid-account misuse techniques involve this account.",
+          "evidence_ids": [
+            "ev_acme_0047",
+            "ev_acme_0048"
+          ],
+          "risk_level": "medium",
+          "expected_effect": "User must sign in again and set a new password; active sessions are revoked.",
+          "rollback": "Not reversible; the user sets a new password."
+        }
+      ],
+      "attack_techniques": [
+        "T1110",
+        "T1566.002",
+        "T1078",
+        "T1059.001",
+        "T1021.002"
+      ],
+      "verifier": {
+        "passed": true,
+        "citation_validity": 1.0,
+        "claim_support_coverage": 1.0,
+        "invalid_evidence_ids": [],
+        "unsupported_claims": [],
+        "policy_violations": [],
+        "injection_flags": []
+      }
+    },
+    "error": null
+  },
+  "meta": {
+    "request_id": "req_01M60YF9Z02B2ABPNE0W9WEBPR",
+    "next_cursor": null
+  }
+}

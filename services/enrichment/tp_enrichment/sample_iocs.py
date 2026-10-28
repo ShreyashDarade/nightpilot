@@ -61,6 +61,37 @@ def sample_observations() -> list[IntelObservation]:
             expiry=_d(2027, 3, 1), tlp="clear",
             summary="Sample ransomware dropper hash (synthetic, not a real file).", license_ref=lic,
         ),
+        # Aligned with the backend's seed data (documentation ranges / example domains; all synthetic).
+        IntelObservation(
+            indicator="198.51.100.23", type="ip", source="demo-feed-alpha", confidence=0.85,
+            first_seen=_d(2026, 9, 20), last_seen=_d(2026, 10, 27), expiry=_d(2027, 1, 1), tlp="green",
+            summary="Sample command-and-control address seen in the seeded phishing chain (synthetic).", license_ref=lic,
+        ),
+        IntelObservation(
+            indicator="203.0.113.77", type="ip", source="demo-feed-beta", confidence=0.65,
+            first_seen=_d(2026, 9, 5), last_seen=_d(2026, 10, 15), expiry=_d(2027, 1, 1), tlp="clear",
+            summary="Sample suspicious external address (synthetic).", license_ref=lic,
+        ),
+        IntelObservation(
+            indicator="198.51.100.99", type="ip", source="demo-feed-alpha", confidence=0.6,
+            first_seen=_d(2026, 8, 12), last_seen=_d(2026, 10, 10), expiry=_d(2027, 1, 1), tlp="clear",
+            summary="Sample scanning source (synthetic).", license_ref=lic,
+        ),
+        IntelObservation(
+            indicator="192.0.2.44", type="ip", source="demo-feed-beta", confidence=0.5,
+            first_seen=_d(2026, 10, 1), last_seen=_d(2026, 10, 27), expiry=_d(2027, 1, 1), tlp="clear",
+            summary="Sample source of malformed web requests (synthetic).", license_ref=lic,
+        ),
+        IntelObservation(
+            indicator="login-acme-secure.example", type="domain", source="demo-feed-alpha", confidence=0.88,
+            first_seen=_d(2026, 10, 10), last_seen=_d(2026, 10, 27), expiry=_d(2027, 1, 1), tlp="amber",
+            summary="Sample credential-harvesting lookalike of a customer login page (synthetic).", license_ref=lic,
+        ),
+        IntelObservation(
+            indicator="login-globex-secure.example", type="domain", source="demo-feed-alpha", confidence=0.88,
+            first_seen=_d(2026, 10, 10), last_seen=_d(2026, 10, 27), expiry=_d(2027, 1, 1), tlp="amber",
+            summary="Sample credential-harvesting lookalike of a customer login page (synthetic).", license_ref=lic,
+        ),
         IntelObservation(
             indicator="CVE-2026-0001", type="cve", source="demo-feed-gamma", confidence=0.9,
             first_seen=_d(2026, 8, 1), last_seen=_d(2026, 10, 20), expiry=None, tlp="clear",

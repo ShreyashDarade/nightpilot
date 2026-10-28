@@ -1,0 +1,1180 @@
+{
+  "data": [
+    {
+      "id": "al_acme_0022",
+      "tenant_id": "tnt_acme",
+      "title": "Credential dumping: LSASS memory access by non-system process",
+      "priority": "high",
+      "risk_score": 67.48,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-dc-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T05:36:00Z",
+      "last_seen": "2026-10-28T05:36:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1003.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0046",
+      "tenant_id": "tnt_acme",
+      "title": "Ransomware Behavior Detected: Mass File Encryption",
+      "priority": "critical",
+      "risk_score": 67.0,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T08:31:00Z",
+      "last_seen": "2026-10-28T08:31:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1486"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0040",
+      "tenant_id": "tnt_acme",
+      "title": "Suspicious Domain Admin Group Membership Change",
+      "priority": "medium",
+      "risk_score": 63.29,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-dc-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T02:29:00Z",
+      "last_seen": "2026-10-28T02:29:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1098"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0034",
+      "tenant_id": "tnt_acme",
+      "title": "Potential Data Exfiltration: Large Outbound Transfer",
+      "priority": "medium",
+      "risk_score": 63.29,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-dc-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T19:50:55.055000Z",
+      "last_seen": "2026-10-27T19:50:55.055000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1041"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0033",
+      "tenant_id": "tnt_acme",
+      "title": "Endpoint Security: Malware Prevention Alert",
+      "priority": "medium",
+      "risk_score": 63.29,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-dc-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T18:37:45.232000Z",
+      "last_seen": "2026-10-27T18:37:45.232000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1204"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0047",
+      "tenant_id": "tnt_acme",
+      "title": "New Local Administrator Account Created",
+      "priority": "medium",
+      "risk_score": 62.0,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T09:18:41.386000Z",
+      "last_seen": "2026-10-28T09:18:41.386000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1136.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0041",
+      "tenant_id": "tnt_acme",
+      "title": "Potential Data Exfiltration: Large Outbound Transfer",
+      "priority": "medium",
+      "risk_score": 62.0,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-db-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T03:48:35.404000Z",
+      "last_seen": "2026-10-28T03:48:35.404000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1041"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0049",
+      "tenant_id": "tnt_acme",
+      "title": "Lateral Movement: Remote SMB Admin Share Access",
+      "priority": "medium",
+      "risk_score": 61.57,
+      "status": "escalated",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T10:42:00Z",
+      "last_seen": "2026-10-28T10:42:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "attack_techniques": [
+        "T1021.002"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0005",
+      "tenant_id": "tnt_acme",
+      "title": "System user successfully logged in via ssh",
+      "priority": "medium",
+      "risk_score": 60.71,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-pos-07",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T16:35:53.668000Z",
+      "last_seen": "2026-10-27T16:35:53.668000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1078"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0029",
+      "tenant_id": "tnt_acme",
+      "title": "Suspicious PowerShell: encoded command with download cradle",
+      "priority": "medium",
+      "risk_score": 58.93,
+      "status": "escalated",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T10:28:00Z",
+      "last_seen": "2026-10-28T10:28:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "attack_techniques": [
+        "T1059.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0043",
+      "tenant_id": "tnt_acme",
+      "title": "Endpoint Security: Malware Prevention Alert",
+      "priority": "medium",
+      "risk_score": 56.86,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T04:04:17.665000Z",
+      "last_seen": "2026-10-28T04:04:17.665000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1204"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0018",
+      "tenant_id": "tnt_acme",
+      "title": "Listened ports status (netstat) changed (new port opened)",
+      "priority": "medium",
+      "risk_score": 55.65,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T23:41:47.372000Z",
+      "last_seen": "2026-10-27T23:41:47.372000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1571"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0048",
+      "tenant_id": "tnt_acme",
+      "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
+      "priority": "medium",
+      "risk_score": 55.1,
+      "status": "escalated",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T09:50:00Z",
+      "last_seen": "2026-10-28T09:50:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "attack_techniques": [
+        "T1566.002"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0038",
+      "tenant_id": "tnt_acme",
+      "title": "Port Scan Detected from Internal Host",
+      "priority": "medium",
+      "risk_score": 54.14,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T23:11:22.585000Z",
+      "last_seen": "2026-10-28T10:45:24.310000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1046"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0042",
+      "tenant_id": "tnt_acme",
+      "title": "Port Scan Detected from Internal Host",
+      "priority": "medium",
+      "risk_score": 54.14,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-pos-07",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T03:50:33.395000Z",
+      "last_seen": "2026-10-28T10:41:09.599000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1046"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0036",
+      "tenant_id": "tnt_acme",
+      "title": "Cloud Console Login Without MFA",
+      "priority": "medium",
+      "risk_score": 54.14,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-mail-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T21:10:05.258000Z",
+      "last_seen": "2026-10-27T21:10:05.258000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1078.004"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0032",
+      "tenant_id": "tnt_acme",
+      "title": "Cloud Console Login Without MFA",
+      "priority": "medium",
+      "risk_score": 54.14,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-021",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T15:50:59.549000Z",
+      "last_seen": "2026-10-27T15:50:59.549000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1078.004"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0031",
+      "tenant_id": "tnt_acme",
+      "title": "Unusual Process Execution Path",
+      "priority": "medium",
+      "risk_score": 52.86,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-033",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T15:45:16.846000Z",
+      "last_seen": "2026-10-28T10:42:46.413000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1036"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0026",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: brute force trying to get access to the system",
+      "priority": "medium",
+      "risk_score": 52.67,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:58:00.164000Z",
+      "last_seen": "2026-10-28T07:58:00.164000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0025",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: brute force trying to get access to the system",
+      "priority": "medium",
+      "risk_score": 52.67,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:42:00.164000Z",
+      "last_seen": "2026-10-28T07:42:00.164000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0024",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: brute force trying to get access to the system",
+      "priority": "medium",
+      "risk_score": 52.67,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:04:00.164000Z",
+      "last_seen": "2026-10-28T07:24:00.164000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0028",
+      "tenant_id": "tnt_acme",
+      "title": "Successful login from unusual geolocation",
+      "priority": "medium",
+      "risk_score": 51.38,
+      "status": "escalated",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T10:12:00Z",
+      "last_seen": "2026-10-28T10:12:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": "case_01M60YF8KNJWD05W5WJYNHKE83",
+      "attack_techniques": [
+        "T1078"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0007",
+      "tenant_id": "tnt_acme",
+      "title": "Integrity checksum changed",
+      "priority": "medium",
+      "risk_score": 51.29,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T16:47:03.950000Z",
+      "last_seen": "2026-10-27T17:03:03.950000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1565.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0011",
+      "tenant_id": "tnt_acme",
+      "title": "Rootcheck: possible hidden process",
+      "priority": "medium",
+      "risk_score": 49.68,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-db-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T18:44:01.812000Z",
+      "last_seen": "2026-10-27T19:03:01.812000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1014"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0045",
+      "tenant_id": "tnt_acme",
+      "title": "New Local Administrator Account Created",
+      "priority": "medium",
+      "risk_score": 49.14,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-033",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:02:09.221000Z",
+      "last_seen": "2026-10-28T07:02:09.221000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1136.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0014",
+      "tenant_id": "tnt_acme",
+      "title": "Listened ports status (netstat) changed (new port opened)",
+      "priority": "medium",
+      "risk_score": 48.39,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-mail-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T21:59:22.720000Z",
+      "last_seen": "2026-10-27T22:17:22.720000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1571"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0010",
+      "tenant_id": "tnt_acme",
+      "title": "Integrity checksum changed",
+      "priority": "medium",
+      "risk_score": 48.39,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-mail-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T17:23:09.979000Z",
+      "last_seen": "2026-10-27T17:23:09.979000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1565.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0004",
+      "tenant_id": "tnt_acme",
+      "title": "Windows: Audit policy changed",
+      "priority": "medium",
+      "risk_score": 47.58,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-dc-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T16:29:42.177000Z",
+      "last_seen": "2026-10-27T16:42:42.177000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1562"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0023",
+      "tenant_id": "tnt_acme",
+      "title": "Suspicious User-Agent in web request",
+      "priority": "medium",
+      "risk_score": 47.42,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T06:45:00Z",
+      "last_seen": "2026-10-28T06:45:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1190"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0039",
+      "tenant_id": "tnt_acme",
+      "title": "Scheduled Task Created by Non-Admin",
+      "priority": "medium",
+      "risk_score": 46.29,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-db-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T23:16:44.048000Z",
+      "last_seen": "2026-10-27T23:16:44.048000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1053.005"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0035",
+      "tenant_id": "tnt_acme",
+      "title": "Suspicious DNS Query to Rare Domain",
+      "priority": "medium",
+      "risk_score": 46.29,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T19:54:15.453000Z",
+      "last_seen": "2026-10-27T19:54:15.453000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1071.004"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0013",
+      "tenant_id": "tnt_acme",
+      "title": "Windows: Audit policy changed",
+      "priority": "medium",
+      "risk_score": 46.13,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-db-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T20:33:49.410000Z",
+      "last_seen": "2026-10-27T20:33:49.410000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1562"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0020",
+      "tenant_id": "tnt_acme",
+      "title": "Windows logon failure",
+      "priority": "medium",
+      "risk_score": 46.05,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T01:01:53.113000Z",
+      "last_seen": "2026-10-28T01:34:53.113000Z",
+      "occurrence_count": 3,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0009",
+      "tenant_id": "tnt_acme",
+      "title": "Multiple web server 400 error codes from same source IP",
+      "priority": "low",
+      "risk_score": 44.95,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T17:02:01.054000Z",
+      "last_seen": "2026-10-27T17:02:01.054000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1595"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0006",
+      "tenant_id": "tnt_acme",
+      "title": "Rootcheck: possible hidden process",
+      "priority": "low",
+      "risk_score": 43.87,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T16:37:11.641000Z",
+      "last_seen": "2026-10-27T16:37:11.641000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1014"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0002",
+      "tenant_id": "tnt_acme",
+      "title": "Multiple web server 400 error codes from same source IP",
+      "priority": "low",
+      "risk_score": 43.67,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-021",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T15:48:52.776000Z",
+      "last_seen": "2026-10-27T16:24:52.776000Z",
+      "occurrence_count": 3,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1595"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0030",
+      "tenant_id": "tnt_acme",
+      "title": "Unusual Process Execution Path",
+      "priority": "low",
+      "risk_score": 42.57,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-021",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T13:24:36.136000Z",
+      "last_seen": "2026-10-28T10:42:43.682000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1036"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0012",
+      "tenant_id": "tnt_acme",
+      "title": "Scripting interpreter spawned by Office application",
+      "priority": "low",
+      "risk_score": 41.71,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-pos-07",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T19:05:59.437000Z",
+      "last_seen": "2026-10-27T19:05:59.437000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1204.002"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0015",
+      "tenant_id": "tnt_acme",
+      "title": "File added to the system",
+      "priority": "low",
+      "risk_score": 41.6,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T22:31:51.687000Z",
+      "last_seen": "2026-10-27T22:45:51.687000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0044",
+      "tenant_id": "tnt_acme",
+      "title": "Suspicious DNS Query to Rare Domain",
+      "priority": "low",
+      "risk_score": 39.86,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T05:49:33.468000Z",
+      "last_seen": "2026-10-28T05:49:33.468000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1071.004"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0016",
+      "tenant_id": "tnt_acme",
+      "title": "Windows logon failure",
+      "priority": "low",
+      "risk_score": 39.62,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-pos-07",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T23:12:28.879000Z",
+      "last_seen": "2026-10-28T00:18:28.879000Z",
+      "occurrence_count": 5,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0008",
+      "tenant_id": "tnt_acme",
+      "title": "Scripting interpreter spawned by Office application",
+      "priority": "low",
+      "risk_score": 39.14,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-033",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T16:53:31.847000Z",
+      "last_seen": "2026-10-27T17:09:31.847000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1204.002"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0019",
+      "tenant_id": "tnt_acme",
+      "title": "Successful sudo to ROOT executed",
+      "priority": "low",
+      "risk_score": 38.0,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-web-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T00:41:25.705000Z",
+      "last_seen": "2026-10-28T00:58:25.705000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1548.003"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0021",
+      "tenant_id": "tnt_acme",
+      "title": "File added to the system",
+      "priority": "low",
+      "risk_score": 36.2,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T03:28:42.934000Z",
+      "last_seen": "2026-10-28T03:28:42.934000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0037",
+      "tenant_id": "tnt_acme",
+      "title": "Scheduled Task Created by Non-Admin",
+      "priority": "low",
+      "risk_score": 36.0,
+      "status": "new",
+      "source": "elastic",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T21:38:17.036000Z",
+      "last_seen": "2026-10-27T21:38:17.036000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1053.005"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0017",
+      "tenant_id": "tnt_acme",
+      "title": "Successful sudo to ROOT executed",
+      "priority": "low",
+      "risk_score": 35.43,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-pos-07",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T23:41:33.423000Z",
+      "last_seen": "2026-10-27T23:41:33.423000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1548.003"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0027",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: attempt to login using a non-existent user",
+      "priority": "low",
+      "risk_score": 34.48,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-014",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T08:11:05.047000Z",
+      "last_seen": "2026-10-28T08:29:05.047000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0003",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: attempt to login using a non-existent user",
+      "priority": "low",
+      "risk_score": 31.9,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-033",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T15:59:19.408000Z",
+      "last_seen": "2026-10-27T16:51:19.408000Z",
+      "occurrence_count": 3,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0001",
+      "tenant_id": "tnt_acme",
+      "title": "sshd: attempt to login using a non-existent user",
+      "priority": "low",
+      "risk_score": 31.9,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-ws-033",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T15:24:19.408000Z",
+      "last_seen": "2026-10-27T16:36:19.408000Z",
+      "occurrence_count": 3,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1110"
+      ],
+      "latest_run_status": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M60YF9N1YQK72BZ13M0EP9CR",
+    "next_cursor": null
+  }
+}

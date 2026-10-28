@@ -1,0 +1,77 @@
+{
+  "401_no_token": {
+    "error": {
+      "code": "AUTHENTICATION_REQUIRED",
+      "message": "Authentication required",
+      "details": []
+    },
+    "meta": {
+      "request_id": "req_01M60YFA9DW3GZE57KFZJTCT8T"
+    }
+  },
+  "403_permission_denied": {
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "message": "You do not have permission to perform this action",
+      "details": []
+    },
+    "meta": {
+      "request_id": "req_01M60YFA9JEDA86WQYHV1HSC3H"
+    }
+  },
+  "403_l1_cannot_approve": {
+    "error": {
+      "code": "PERMISSION_DENIED",
+      "message": "You do not have permission to perform this action",
+      "details": []
+    },
+    "meta": {
+      "request_id": "req_01M60YFA9XPGDT7KTAXB9CBENC"
+    }
+  },
+  "404_other_tenant_or_missing": {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "alert not found",
+      "details": []
+    },
+    "meta": {
+      "request_id": "req_01M60YFAA7F19XJVW292S69SGB"
+    }
+  },
+  "422_validation": {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed",
+      "details": [
+        {
+          "loc": [
+            "body",
+            "email"
+          ],
+          "msg": "Input should be a valid string"
+        },
+        {
+          "loc": [
+            "body",
+            "password"
+          ],
+          "msg": "Field required"
+        }
+      ]
+    },
+    "meta": {
+      "request_id": "req_01M60YFAAFZTRC7HEK4Q96A4YG"
+    }
+  },
+  "409_approval_required": {
+    "error": {
+      "code": "ACTION_APPROVAL_REQUIRED",
+      "message": "action has not been approved",
+      "details": []
+    },
+    "meta": {
+      "request_id": "req_01M60YFAASKZJTXBD0Z31JT7DN"
+    }
+  }
+}

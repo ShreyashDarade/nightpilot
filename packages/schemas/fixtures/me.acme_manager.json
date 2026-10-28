@@ -1,0 +1,47 @@
+{
+  "data": {
+    "user": {
+      "id": "usr_mgr_acme",
+      "email": "manager@acme.test",
+      "display_name": "Elena Duarte (SOC Manager)",
+      "role": "soc_manager"
+    },
+    "tenant": {
+      "id": "tnt_acme",
+      "name": "Acme Retail",
+      "parent_id": "tnt_northstar",
+      "region": "ap-south-1",
+      "status": "active"
+    },
+    "permissions": [
+      "actions:approve",
+      "actions:dry_run",
+      "actions:execute",
+      "actions:propose",
+      "actions:read",
+      "alerts:override_priority",
+      "alerts:read",
+      "alerts:update",
+      "audit:read",
+      "cases:comment",
+      "cases:create",
+      "cases:export",
+      "cases:read",
+      "cases:update",
+      "connectors:read",
+      "evidence:read",
+      "evidence:read_raw",
+      "ingest:write",
+      "investigations:cancel",
+      "investigations:feedback",
+      "investigations:read",
+      "investigations:start",
+      "overview:read",
+      "system:read"
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M60YF9MHC7KS1XTC6HE2V8X3",
+    "next_cursor": null
+  }
+}

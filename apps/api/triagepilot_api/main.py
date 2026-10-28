@@ -1,0 +1,68 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import Response
+from tp_telemetry import RedactingFilter, new_request_id
+
+from .config import Settings, get_settings
+from .db.base import init_engine
+from .errors import ApiError, error_response, install_error_handlers
+from .routes import actions, alerts, auth, cases, connectors, ingest, investigations, platform
+
+MAX_BODY = 8 * 1024 * 1024
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    for h in logging.getLogger().handlers:
+        h.addFilter(RedactingFilter())  # secrets/tokens never reach logs
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        init_engine(settings)
+        yield
+
+    app = FastAPI(
+        title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,
+        description="Phase 1 REST API. Contract: docs/contracts/api.md",
+    )
+    app.add_middleware(
+        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Reauth-Token"],
+        expose_headers=["X-Request-ID", "Idempotent-Replay"],
+    )
+
+    @app.middleware("http")
+    async def request_id_and_limits(request: Request, call_next):  # noqa: ANN001, ANN202
+        rid = new_request_id()
+        request.state.request_id = rid
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > MAX_BODY:
+            return error_response(request, ApiError("PAYLOAD_TOO_LARGE", "request body too large"))
+        response: Response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    install_error_handlers(app)
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions):
+        app.include_router(module.router, prefix="/v1")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

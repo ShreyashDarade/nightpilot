@@ -1,0 +1,80 @@
+{
+  "data": {
+    "id": "ev_acme_0071",
+    "tenant_id": "tnt_acme",
+    "run_id": null,
+    "case_id": null,
+    "source_type": "event",
+    "source_ref": "evt_acme_0071",
+    "title": "Lateral Movement: Remote SMB Admin Share Access",
+    "snippet": "Lateral Movement: Remote SMB Admin Share Access; host=acme-ws-014; user=bob.smith; dst_ip=10.20.0.50",
+    "fields": {
+      "id": "evt_acme_0071",
+      "tenant_id": "tnt_acme",
+      "raw_event_id": "raw_acme_0071",
+      "source": "elastic",
+      "source_event_id": null,
+      "event_time": "2026-10-28T10:42:00Z",
+      "event_type": "network_conn",
+      "ocsf_class_uid": 4001,
+      "severity_native": "critical",
+      "title": "Lateral Movement: Remote SMB Admin Share Access",
+      "entities": [
+        {
+          "kind": "host",
+          "value": "acme-ws-014",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "user",
+          "value": "bob.smith",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "ip",
+          "value": "10.20.0.50",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "domain",
+          "value": "acme-fs-02",
+          "criticality": null,
+          "labels": []
+        }
+      ],
+      "fields": {
+        "source_risk_score": 90,
+        "rule_id": "rule-lateral-movement:-remote-smb-admin-share",
+        "categories": [
+          "network",
+          "authentication"
+        ],
+        "host": "acme-ws-014",
+        "user": "bob.smith",
+        "dst_ip": "10.20.0.50",
+        "domain": "acme-fs-02",
+        "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+      },
+      "extensions": {},
+      "attack_techniques": [
+        "T1021.002"
+      ],
+      "schema_version": "1.0.0",
+      "parser_version": "elastic-1.0.0"
+    },
+    "observed_at": "2026-10-28T10:42:00Z",
+    "hash": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d",
+    "access_label": "default",
+    "provenance": "observed",
+    "raw_ref": "blob://tnt_acme/532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
+    "raw_hash": "532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085",
+    "raw_received_at": "2026-10-28T09:46:42.138739Z"
+  },
+  "meta": {
+    "request_id": "req_01M60YF9T4B04WZ3808A5BCJFT",
+    "next_cursor": null
+  }
+}

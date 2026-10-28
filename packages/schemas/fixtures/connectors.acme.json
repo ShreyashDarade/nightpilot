@@ -1,0 +1,84 @@
+{
+  "data": [
+    {
+      "id": "con_acme_wazuh",
+      "tenant_id": "tnt_acme",
+      "type": "wazuh",
+      "name": "Wazuh (acme)",
+      "secret_ref": "secret://tnt_acme/wazuh",
+      "config": {
+        "base_url": "https://wazuh.acme.test"
+      },
+      "config_version": 1,
+      "paused": false,
+      "health": {
+        "status": "healthy",
+        "last_success_at": "2026-10-28T09:46:41.781852Z",
+        "last_error_category": null,
+        "lag_seconds": null,
+        "cursor_at": null,
+        "events_24h": 50
+      }
+    },
+    {
+      "id": "con_acme_elastic",
+      "tenant_id": "tnt_acme",
+      "type": "elastic",
+      "name": "Elastic Security (acme)",
+      "secret_ref": "secret://tnt_acme/elastic",
+      "config": {
+        "base_url": "https://elastic.acme.test"
+      },
+      "config_version": 1,
+      "paused": false,
+      "health": {
+        "status": "healthy",
+        "last_success_at": "2026-10-28T09:46:42.199486Z",
+        "last_error_category": null,
+        "lag_seconds": null,
+        "cursor_at": null,
+        "events_24h": 24
+      }
+    },
+    {
+      "id": "con_acme_mock_edr",
+      "tenant_id": "tnt_acme",
+      "type": "mock_edr",
+      "name": "Simulated EDR",
+      "secret_ref": null,
+      "config": {},
+      "config_version": 1,
+      "paused": false,
+      "health": {
+        "status": "healthy",
+        "last_success_at": null,
+        "last_error_category": null,
+        "lag_seconds": null,
+        "cursor_at": null,
+        "events_24h": 0
+      }
+    },
+    {
+      "id": "con_acme_threat_intel",
+      "tenant_id": "tnt_acme",
+      "type": "threat_intel",
+      "name": "Offline IOC sample feed",
+      "secret_ref": null,
+      "config": {},
+      "config_version": 1,
+      "paused": false,
+      "health": {
+        "status": "healthy",
+        "last_success_at": null,
+        "last_error_category": null,
+        "lag_seconds": null,
+        "cursor_at": null,
+        "events_24h": 0
+      }
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M60YFA86QJQ6BY9XNW3WSD69",
+    "next_cursor": null
+  }
+}

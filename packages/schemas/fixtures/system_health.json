@@ -1,0 +1,17 @@
+{
+  "data": {
+    "api": "ok",
+    "db": "ok",
+    "queue": "ok",
+    "search": "basic",
+    "model_gateway": {
+      "status": "ok",
+      "provider": "deterministic",
+      "degraded": false
+    }
+  },
+  "meta": {
+    "request_id": "req_01M60YFA8XH4YCR84EZ1ZPV5NW",
+    "next_cursor": null
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-28T15:15:02.840637+00:00",
+  "created_at": "2026-10-28T15:54:36.113553+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.2",
   "chain_policy_version": "chain-policy-1.0",
@@ -873,18 +873,69 @@
           "synthesis_output_tokens": 3100
         }
       ],
+      "other_purposes": [
+        {
+          "provider": "moonshot",
+          "model": "kimi-k3.1-pro-highspeed",
+          "purpose": "report_narration",
+          "seconds": [
+            13.3,
+            20.3,
+            21.4
+          ],
+          "output_tokens": [
+            1142,
+            1485,
+            1876
+          ],
+          "input_tokens": 751
+        },
+        {
+          "provider": "moonshot",
+          "model": "kimi-k3.1-pro-highspeed",
+          "purpose": "report_narration (backend live API check, ~2,400-token input)",
+          "output_tokens": 2499,
+          "note": "about 28-31 s at the observed ~90 output tokens/s: it ran into the old 30 s limit and fell back"
+        },
+        {
+          "provider": "moonshot",
+          "model": "kimi-k3.1-pro-highspeed",
+          "purpose": "hunt_ranking",
+          "seconds": [
+            5.9,
+            16.0
+          ],
+          "output_tokens": [
+            378,
+            982
+          ]
+        },
+        {
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "purpose": "hunt_ranking",
+          "seconds": [
+            4.2,
+            4.6
+          ],
+          "output_tokens": [
+            82,
+            115
+          ]
+        }
+      ],
       "derived": {
         "recommended_timeout_s": {
           "investigation": 75,
-          "report_narration": 30,
-          "hunt_ranking": 15
+          "report_narration": 60,
+          "hunt_ranking": 30
         },
         "recommended_max_output_tokens": {
           "investigation": 8192,
           "report_narration": 4096,
           "hunt_ranking": 2048
         },
-        "rule": "investigation timeout about 1.9x the slowest measured synthesis (40.2 s -> 75 s); output cap about 2.6x the largest measured (3,100 -> 8,192)"
+        "rule": "timeout about 1.9-2x the slowest measured call of the purpose (synthesis 40.2 s -> 75 s; narration ~31 s -> 60 s; ranking 16 s -> 30 s); output cap about 2.6x the largest measured (3,100 -> 8,192)"
       },
       "needs": "more runs across scenarios, times of day and regions; Anthropic and Mistral were not measured; anything above 60 s should raise the timeout, not retry",
       "note": "single runs on one network: treat as order-of-magnitude. The first live runs used a 20 s limit and every synthesis timed out"

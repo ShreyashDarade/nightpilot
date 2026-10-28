@@ -326,21 +326,35 @@ def record_usage(db: Session, tenant_id: str, purpose: str, usage: list[ModelUsa
     db.flush()
 
 
-def narration_selection(used: dict[str, Any], usage: list[ModelUsage]) -> dict[str, Any]:
-    """The record of how a summary was written, derived ONLY from the ModelUsage rows that actually exist.
+def selection_with_usage(used: dict[str, Any], usage: list[ModelUsage], extra_incomplete: bool = False) -> dict[str, Any]:
+    """What ACTUALLY happened for one run/report, derived only from the ModelUsage rows that exist (never from the selection alone).
 
-    A hosted call that left no hosted usage row (a failed or degraded call, or a path that dropped its usage) has an unknown cost: it is
-    never recorded as a free, complete $0 call. ``cost_complete`` is False, ``cost_usd`` is None, and when the selection still says
-    hosted the reason is ``usage_missing``."""
-    hosted_row = [u for u in usage if u.provider not in ("deterministic", "stub")]
+    * If the selection was hosted but no hosted call produced a usable result (every hosted row is a failed/degraded attempt, or there
+      is none), the work was done by the deterministic fallback: provider/model/hosted say so, ``requested_provider`` keeps what was
+      asked for, ``degraded`` is true and ``reason`` is the failed attempt's reason (e.g. ``moonshot:timeout``).
+    * ``cost_complete`` comes from the gateway's ``cost_summary`` (a failed attempt that may have been billed is an unknown cost).
+    * A hosted attempt that left NO hosted usage row at all has an unknown cost: ``cost_complete`` false, ``cost_usd`` null,
+      ``usage_missing`` true. It is never a free, complete $0 call."""
+    hosted_rows = [u for u in usage if u.provider not in ("deterministic", "stub")]
+    ok_rows = [u for u in hosted_rows if not u.degraded]
     attempted_hosted = bool(used.get("hosted") or used.get("requested_hosted"))
     sel = {**used, **totals(usage)}
-    sel["cost_complete"] = all(u.cost_usd is not None for u in hosted_row)
-    if attempted_hosted and not hosted_row:
-        sel["cost_complete"], sel["cost_usd"] = False, None
-        sel["usage_missing"] = True
+    complete = _gw().cost_summary(usage).complete and not extra_incomplete
+    sel["degraded"] = any(u.degraded for u in usage)
+    if attempted_hosted and hosted_rows and not ok_rows:  # every hosted attempt failed: the fallback did the work
+        failed = next((u.reason for u in usage if u.degraded and u.reason), None)
+        sel.update(requested_provider=used.get("requested_provider") or used.get("provider"), provider="deterministic",
+                   model="deterministic", hosted=False, requested_hosted=True, degraded=True,
+                   reason=failed or used.get("reason") or "no_hosted_result")
+    elif sel["degraded"]:
+        sel["reason"] = next((u.reason for u in usage if u.degraded and u.reason), used.get("reason"))
+    if attempted_hosted and not hosted_rows:
+        complete, sel["cost_usd"], sel["usage_missing"] = False, None, True
         if used.get("hosted"):
             sel["reason"] = "usage_missing"
+    sel["cost_complete"] = complete
+    if not complete and hosted_rows and not any(u.cost_usd is not None for u in hosted_rows):
+        sel["cost_usd"] = None  # nothing priced: "unmetered", not a number
     return sel
 
 

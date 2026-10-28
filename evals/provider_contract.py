@@ -10,11 +10,13 @@ fake servers in evals/provider_fakes.py (no network, no keys). For each provider
                   degraded with a sanitized reason; only 429/5xx are retried, and never more than the bound
   hostile output  a model that cites an unseen evidence id and proposes an action against an unobserved target gets exactly the
                   same treatment (verifier + grounding) on every provider
+  accounting      a 200 without usage is unknown cost and a timed-out hosted call is an unmetered row, never a free complete call
   secrets         the key appears nowhere in usage, reasons, notes, errors, describe() or any request body
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -38,6 +40,7 @@ FACTS: dict[str, Any] = {
 }
 _TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge"]
 MAX_RETRIES = 2
+_SCOPE = itertools.count()  # a unique breaker scope per built gateway (id() can be reused, which let one case's open breaker block another)
 
 
 def settings_for(provider: str, model: str | None = None, *, allow_hosted: bool = True, fallback: bool = True, redact: bool = True) -> AISettings:
@@ -112,7 +115,7 @@ class _Case:
 
 def _build(provider: str, purpose: str, sdk: Any, *, answer: Answer, script: list[str] | None = None, **settings_kw: Any) -> _Case:
     h = make_harness(provider, answer=answer, script=script, sdk=sdk)
-    gw = build_run_gateway(settings_for(provider, **settings_kw), purpose, KEY, tenant_id=f"{TENANT}:{provider}:{purpose}:{id(h)}", **h.kwargs, sleep=lambda s: None)
+    gw = build_run_gateway(settings_for(provider, **settings_kw), purpose, KEY, tenant_id=f"{TENANT}:{provider}:{purpose}:{next(_SCOPE)}", **h.kwargs, sleep=lambda s: None)
     return _Case(provider, h, gw)
 
 
@@ -193,6 +196,19 @@ def check_provider(provider: str, sdk: Any) -> list[str]:
             fail(f"{name}: fallback result failed verification")
         if _leaks([rep.usage, rep.notes, rep.markdown, rep.degraded]) or any(u.reason and KEY in u.reason for u in rep.usage):
             fail(f"{name}: key material in the result")
+
+    # ---- accounting: no usage block = unknown cost; a timed-out hosted call = an unmetered row. Never a free, complete call.
+    from tp_model_gateway import cost_summary
+
+    c = _build(provider, "report_narration", sdk, answer=answer, script=["no_usage"])
+    rep = narrate_report_detailed("soc_metrics", dict(FACTS), [], gateway=c.gateway, policy=c.gateway.run_policy)
+    if rep.provider != provider or len(rep.usage) != 1 or rep.usage[0].cost_usd is not None or rep.usage[0].reason != "usage_not_reported" or cost_summary(rep.usage).complete:
+        fail(f"a response without usage must be recorded as unknown cost: {[(u.provider, u.cost_usd, u.reason) for u in rep.usage]}")
+    c = _build(provider, "report_narration", sdk, answer=answer, script=["timeout"])
+    rep = narrate_report_detailed("soc_metrics", dict(FACTS), [], gateway=c.gateway, policy=c.gateway.run_policy)
+    hosted = [u for u in rep.usage if u.provider == provider]
+    if len(hosted) != 1 or hosted[0].cost_usd is not None or cost_summary(rep.usage).complete or cost_summary(rep.usage).label != "unmetered":
+        fail(f"a timed-out hosted call must be an unmetered row, not a free fallback: {[(u.provider, u.cost_usd) for u in rep.usage]}")
 
     # ---- hostile model output is handled identically (verifier + grounding), whichever provider produced it
     hostile, _ = scripted_answers(hostile=True)

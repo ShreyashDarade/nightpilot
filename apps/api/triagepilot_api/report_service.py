@@ -164,7 +164,7 @@ def generate_report(report_id: str, tenant_id: str) -> None:
             if summary:  # the model actually used for the narration (deterministic when the tenant did not opt in or it fell back)
                 used = sel or {"purpose": "report_narration", "provider": "deterministic", "model": "deterministic", "hosted": False,
                                "reason": "gateway_unavailable"}
-                row.ai_selection = ai_service.narration_selection(used, usage)
+                row.ai_selection = ai_service.selection_with_usage(used, usage)
             row.ai_summary_verifier = verifier.model_dump(mode="json") if verifier else None
             if summary:
                 row.sections = [*row.sections, ReportSection(

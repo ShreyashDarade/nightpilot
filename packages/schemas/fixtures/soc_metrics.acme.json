@@ -23,8 +23,8 @@
       "verdict:insufficient_evidence": 20,
       "verdict:true_positive": 1,
       "closed:true_positive_contained_by_isolation_no": 2,
-      "closed:true_positive_confirmed_compromise_host": 5,
       "closed:false_positive_approved_vulnerability_sc": 1,
+      "closed:true_positive_confirmed_compromise_host": 5,
       "closed:true_positive_malware_removed_user_retra": 4,
       "closed:benign_true_positive_authorized_it_chang": 1,
       "closed:benign_true_positive_approved_red-team_e": 1,
@@ -211,7 +211,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61GMXNXPXXYHZ7KNAWTAQ9C",
+    "request_id": "req_01M61KJ4D06WYM8ZNWNT9SEGNT",
     "next_cursor": null
   }
 }

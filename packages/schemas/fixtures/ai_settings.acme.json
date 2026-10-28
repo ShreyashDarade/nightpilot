@@ -7,19 +7,19 @@
         "provider": "deterministic",
         "model": "deterministic",
         "max_output_tokens": 8192,
-        "timeout_s": 60
+        "timeout_s": 75
       },
       "report_narration": {
         "provider": "deterministic",
         "model": "deterministic",
         "max_output_tokens": 4096,
-        "timeout_s": 30
+        "timeout_s": 60
       },
       "hunt_ranking": {
         "provider": "deterministic",
         "model": "deterministic",
         "max_output_tokens": 2048,
-        "timeout_s": 15
+        "timeout_s": 30
       }
     },
     "fallback_to_deterministic": true,
@@ -29,24 +29,24 @@
     "provider_regions": {},
     "version": 1,
     "updated_by": "system:seed",
-    "updated_at": "2026-10-28T15:03:54.600125Z"
+    "updated_at": "2026-10-28T15:54:52.477592Z"
   },
   "meta": {
-    "request_id": "req_01M61GMZH0V5QFFHVZRHPPAKEC",
+    "request_id": "req_01M61KJ6003R3Q5F8B1ZCFSFN9",
     "next_cursor": null,
     "recommended": {
       "purposes": {
         "investigation": {
           "max_output_tokens": 8192,
-          "timeout_s": 60
+          "timeout_s": 75
         },
         "report_narration": {
           "max_output_tokens": 4096,
-          "timeout_s": 30
+          "timeout_s": 60
         },
         "hunt_ranking": {
           "max_output_tokens": 2048,
-          "timeout_s": 15
+          "timeout_s": 30
         }
       },
       "models": {

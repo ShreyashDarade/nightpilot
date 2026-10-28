@@ -1,7 +1,7 @@
 {
   "data": {
-    "window_from": "2026-09-28T15:04:25.416166Z",
-    "window_to": "2026-10-28T15:04:25.416166Z",
+    "window_from": "2026-09-28T15:55:19.453331Z",
+    "window_to": "2026-10-28T15:55:19.453331Z",
     "by_provider": {
       "deterministic": {
         "calls": 102.0,
@@ -20,7 +20,7 @@
     "unmetered_calls": 0
   },
   "meta": {
-    "request_id": "req_01M61GMZJ3CEB55XN3Z9CKX5KH",
+    "request_id": "req_01M61KJ60VWQ4708B4M81H19WF",
     "next_cursor": null
   }
 }

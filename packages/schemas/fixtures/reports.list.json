@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "rpt_01M61GMXYYNX8AMR71B3SB0H36",
+      "id": "rpt_01M61KJ4NEF0QW4T04B4DMY95J",
       "tenant_id": "tnt_acme",
       "type": "incident",
       "title": "Incident report: 2026-10-21 to 2026-10-28 (UTC)",
@@ -9,14 +9,14 @@
         "window_from": "2026-10-21T12:00:00Z",
         "window_to": "2026-10-28T12:00:00Z",
         "timezone": "UTC",
-        "case_id": "case_01M61GMSAVSZDAMTF71X6924W5",
+        "case_id": "case_01M61KJ1RM9E2Y7X9R15A8PCGN",
         "include_ai_summary": true
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T15:04:23.774227Z",
+      "created_at": "2026-10-28T15:55:18.062360Z",
       "schedule_id": null,
-      "content_hash": "ac56edd1e99293d42008b115f62c3f04e26d87f8ce191f75ca4627cc02da2f91",
+      "content_hash": "52b0d9c5d87800d262359bf61a9d44d509cf1f3f2406143bd4dd8bce590cedd2",
       "ai_selection": {
         "purpose": "report_narration",
         "provider": "deterministic",
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "rpt_01M61GMXVWT1BBYGGA7586F20Q",
+      "id": "rpt_01M61KJ4M0JX98WM4WTQHNAKC4",
       "tenant_id": "tnt_acme",
       "type": "executive",
       "title": "Executive summary: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -50,7 +50,7 @@
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T15:04:23.677057Z",
+      "created_at": "2026-10-28T15:55:18.016421Z",
       "schedule_id": null,
       "content_hash": "debc72701e1ad5f63cf531ccafe34b2d0898603e234750888a0401b106ed0577",
       "ai_selection": {
@@ -73,7 +73,7 @@
       }
     },
     {
-      "id": "rpt_01M61GMXS23WFEVG6W9SA79N34",
+      "id": "rpt_01M61KJ4JP1PKXX8KMT3NAK9ZZ",
       "tenant_id": "tnt_acme",
       "type": "soc_metrics",
       "title": "SOC metrics: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -86,7 +86,7 @@
       },
       "status": "ready",
       "created_by": "usr_l2_acme",
-      "created_at": "2026-10-28T15:04:23.586490Z",
+      "created_at": "2026-10-28T15:55:17.974149Z",
       "schedule_id": null,
       "content_hash": "1d6bda3be6f939cc5dedec10f8112b5dacb12fc8ee4d70935686b3c8af713860",
       "ai_selection": {
@@ -110,7 +110,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61GMY17BGQZA0W05YDH0Q1P",
+    "request_id": "req_01M61KJ4PFVDXQWE7YVA2CV1Q7",
     "next_cursor": null
   }
 }

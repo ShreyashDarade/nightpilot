@@ -371,7 +371,7 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
                 )
             run.usage = [u.model_dump(mode="json") for u in outcome.usage]
             sel = dict(run.ai_selection or {})
-            run.ai_selection = {**sel, **ai_service.totals(outcome.usage), "cost_complete": outcome.cost_complete}  # cost None = unknown
+            run.ai_selection = ai_service.selection_with_usage(sel, list(outcome.usage), extra_incomplete=not outcome.cost_complete)
             ai_service.record_usage(db, tenant_id, "investigation", outcome.usage, ref=run_id, settings_version=sel.get("settings_version"))
             if outcome.steps:
                 run.steps = [s.model_dump(mode="json") for s in outcome.steps]

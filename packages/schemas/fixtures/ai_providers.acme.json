@@ -119,21 +119,21 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61GMZG0KXF7ECR9EDZTWFSB",
+    "request_id": "req_01M61KJ5ZCB7GYRRXXX6F7DY4E",
     "next_cursor": null,
     "recommended": {
       "purposes": {
         "investigation": {
           "max_output_tokens": 8192,
-          "timeout_s": 60
+          "timeout_s": 75
         },
         "report_narration": {
           "max_output_tokens": 4096,
-          "timeout_s": 30
+          "timeout_s": 60
         },
         "hunt_ranking": {
           "max_output_tokens": 2048,
-          "timeout_s": 15
+          "timeout_s": 30
         }
       },
       "models": {

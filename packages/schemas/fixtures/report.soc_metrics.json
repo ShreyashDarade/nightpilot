@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M61GMXS23WFEVG6W9SA79N34",
+    "id": "rpt_01M61KJ4JP1PKXX8KMT3NAK9ZZ",
     "tenant_id": "tnt_acme",
     "type": "soc_metrics",
     "title": "SOC metrics: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,7 +13,7 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T15:04:23.586490Z",
+    "created_at": "2026-10-28T15:55:17.974149Z",
     "schedule_id": null,
     "content_hash": "1d6bda3be6f939cc5dedec10f8112b5dacb12fc8ee4d70935686b3c8af713860",
     "ai_selection": {
@@ -58,8 +58,8 @@
         "verdict:insufficient_evidence": 20,
         "verdict:true_positive": 1,
         "closed:true_positive_contained_by_isolation_no": 2,
-        "closed:true_positive_confirmed_compromise_host": 5,
         "closed:false_positive_approved_vulnerability_sc": 1,
+        "closed:true_positive_confirmed_compromise_host": 5,
         "closed:true_positive_malware_removed_user_retra": 4,
         "closed:benign_true_positive_authorized_it_chang": 1,
         "closed:benign_true_positive_approved_red-team_e": 1,
@@ -318,8 +318,8 @@
             "verdict:insufficient_evidence": 20,
             "verdict:true_positive": 1,
             "closed:true_positive_contained_by_isolation_no": 2,
-            "closed:true_positive_confirmed_compromise_host": 5,
             "closed:false_positive_approved_vulnerability_sc": 1,
+            "closed:true_positive_confirmed_compromise_host": 5,
             "closed:true_positive_malware_removed_user_retra": 4,
             "closed:benign_true_positive_authorized_it_chang": 1,
             "closed:benign_true_positive_approved_red-team_e": 1,
@@ -636,7 +636,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M61GMXTFW3CMTKNFM2F5X9YR",
+    "request_id": "req_01M61KJ4K7E1RV8A7AY2Q84ZHQ",
     "next_cursor": null
   }
 }

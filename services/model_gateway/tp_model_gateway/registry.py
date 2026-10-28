@@ -163,10 +163,10 @@ HOSTED_PROVIDERS = tuple(s.id for s in PROVIDERS.values() if s.hosted)
 SUPPORTED_HOSTS: tuple[str, ...] = tuple(sorted(s.hosts["global"] for s in PROVIDERS.values() if s.hosted))
 OPTIONAL_REGION_HOSTS: tuple[str, ...] = ("api.moonshot.cn",)
 
-# Measured live 2026-10-28 (see evals.runner.calibration_notes()["hosted_model_latency"]): plan 5.6-10.7 s and synthesis 27-40 s for 2,500-3,100
+# Measured live 2026-10-28 (see evals.runner.calibration_notes()["hosted_model_latency"]): plan 5.6-10.7 s, synthesis 27-40 s, executive narration 13-21 s (and ~30 s for the backend's ~2,400-token input), hunt ranking 4-16 s, for 1,100-3,100
 # output tokens (reasoning tokens count against the cap on OpenAI and Moonshot). The limits leave about 2x headroom over the slowest run.
 RECOMMENDED_MAX_OUTPUT_TOKENS = {"investigation": 8192, "report_narration": 4096, "hunt_ranking": 2048}
-RECOMMENDED_TIMEOUT_S = {"investigation": 75, "report_narration": 30, "hunt_ranking": 15}
+RECOMMENDED_TIMEOUT_S = {"investigation": 75, "report_narration": 60, "hunt_ranking": 30}
 
 # What we could not confirm from official pages on PRICES_RETRIEVED. Shown by `provider_catalog()` so nothing is silent.
 UNCONFIRMED: dict[str, list[str]] = {

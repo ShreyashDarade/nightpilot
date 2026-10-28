@@ -790,8 +790,8 @@ class InvestigationResult(Model):
 class ModelUsage(Model):
     provider: str
     model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
+    input_tokens: int | None = 0  # None = the provider did not report usage (reason "usage_not_reported")
+    output_tokens: int | None = 0
     cost_usd: float | None = None  # None = price unknown ("unmetered"); 0.0 only for genuinely free calls
     latency_ms: int = 0
     degraded: bool = False

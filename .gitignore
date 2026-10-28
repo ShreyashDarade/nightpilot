@@ -56,3 +56,8 @@ desktop.ini
 /docs/
 *.md
 !/README.md
+
+# --- Generated production secrets and local CA material (never committed) ---
+deploy/**/secrets/
+*.p12
+*.pfx

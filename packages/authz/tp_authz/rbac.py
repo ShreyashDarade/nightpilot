@@ -35,11 +35,20 @@ class Permission(StrEnum):
     ACTIONS_APPROVE = "actions:approve"
     ACTIONS_EXECUTE = "actions:execute"
     AUDIT_READ = "audit:read"
+    # Phase 1.5 (agentic threats)
+    INCIDENTS_READ = "incidents:read"
+    PAGES_ACK = "pages:ack"
+    DECOYS_MANAGE = "decoys:manage"
+    IDENTITIES_MANAGE = "agent_identities:manage"
+    KILL_SWITCH_TENANT = "kill_switch:tenant"
+    # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
+    PLATFORM_OPERATE = "platform:operate"
 
 
 P = Permission
 
 _READ = {
+    P.INCIDENTS_READ,
     P.OVERVIEW_READ,
     P.SYSTEM_READ,
     P.CONNECTORS_READ,
@@ -57,6 +66,7 @@ _L1 = _READ | {
     P.CASES_CREATE,
     P.CASES_UPDATE,
     P.CASES_COMMENT,
+    P.PAGES_ACK,
 }
 _L2 = _L1 | {
     P.ALERTS_OVERRIDE_PRIORITY,
@@ -66,8 +76,8 @@ _L2 = _L1 | {
     P.ACTIONS_DRY_RUN,
     P.ACTIONS_EXECUTE,
 }
-_MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE}
-_ADMIN = _MANAGER | {P.CONNECTORS_MANAGE}
+_MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE}
+_ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT}
 _AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.EVIDENCE_READ_RAW}
 
 PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {

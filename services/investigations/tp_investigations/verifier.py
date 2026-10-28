@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 
+from tp_model_gateway.grounding import corroborated_accounts, entity_values, target_problem
 from tp_model_gateway.safety import find_injection, find_injection_in_any
 from triagepilot_schemas import (
     ActionProposal,
@@ -104,6 +105,9 @@ def verify(
     ]
 
     # ---- proposed actions: proposals only, and only when grounded
+    accounts = corroborated_accounts(
+        (evidence[i].source_type, evidence[i].fields, f"{evidence[i].title} {evidence[i].snippet}") for i in valid_ids
+    )
     kept_actions: list[ActionProposal] = []
     for a in result.proposed_actions[:_MAX_ACTIONS]:
         ids = split(a.evidence_ids)
@@ -113,9 +117,12 @@ def verify(
         if all(i in flags for i in ids):
             violations.append(f"action_driven_by_untrusted_content:{a.action_type.value}")
             continue
-        target = a.target.strip().lower()
-        if target and not any(target in hay[i] for i in ids):
-            violations.append(f"action_target_not_in_cited_evidence:{a.action_type.value}")
+        observed: set[tuple[str, str]] = set()
+        for i in ids:
+            observed |= entity_values(evidence[i].fields, evidence[i].source_type)
+        problem = target_problem(a.action_type.value, a.target, observed, accounts)
+        if problem is not None:  # equality with an observed entity, kind-compatible, and a real account for account actions
+            violations.append(f"action_target_{problem}:{a.action_type.value}")
             continue
         kept_actions.append(a.model_copy(update={"evidence_ids": ids}))
     if len(result.proposed_actions) > _MAX_ACTIONS:

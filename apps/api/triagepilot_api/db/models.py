@@ -50,6 +50,7 @@ class UserRow(Base):
     password_hash: Mapped[str] = mapped_column(String(300))
     default_tenant_id: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="active")
+    is_platform: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # platform operator flag
 
 
 class MembershipRow(Base):
@@ -383,6 +384,107 @@ class AuditHeadRow(Base):
     count: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class IncidentRow(Base):
+    """Connected component of correlated alerts, scored by the deterministic chain scorer (Phase 1.5)."""
+
+    __tablename__ = "incidents"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | merged | closed
+    merged_into: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    title: Mapped[str] = mapped_column(String(400))
+    priority: Mapped[str] = mapped_column(String(16), index=True)
+    score: Mapped[float] = mapped_column(Float)
+    stage_reached: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    stages_seen: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    alert_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    entities: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    edges: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime)
+    paged: Mapped[bool] = mapped_column(Boolean, default=False)
+    forced_by_rule: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    score_detail: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # full IncidentScore (reproducible)
+    score_history: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class PageRow(Base):
+    __tablename__ = "pages"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    incident_id: Mapped[str] = mapped_column(String(64), index=True)
+    priority: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    sla_due_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    acked_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    acked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    ack_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class DecoyRow(Base):
+    __tablename__ = "decoys"
+    __table_args__ = (UniqueConstraint("tenant_id", "marker"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(200))
+    placement: Mapped[str] = mapped_column(String(400))
+    marker: Mapped[str] = mapped_column(String(128))  # fake, self-describing token; matched in ingested payloads
+    status: Mapped[str] = mapped_column(String(16), default="armed", index=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    tripped_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    tripped_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    alert_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class AgentIdentityRow(Base):
+    __tablename__ = "agent_identities"
+    __table_args__ = (UniqueConstraint("tenant_id", "name"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(24))
+    owner: Mapped[str] = mapped_column(String(200))
+    declared_purpose: Mapped[str] = mapped_column(Text)
+    allowed_scopes: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="ok")
+    last_seen: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class AgentViolationRow(Base):
+    __tablename__ = "agent_violations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = _tid()
+    identity_id: Mapped[str] = mapped_column(String(64), index=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime)
+    action: Mapped[str] = mapped_column(String(200))
+    resource: Mapped[str] = mapped_column(String(400))
+    expected_scope: Mapped[str] = mapped_column(Text)
+    alert_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class KillSwitchRow(Base):
+    """Platform-level operator control (not tenant RLS-scoped; written only via the platform endpoints)."""
+
+    __tablename__ = "kill_switches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scope: Mapped[str] = mapped_column(String(16))  # all | tenant
+    tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    engaged: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    reason: Mapped[str] = mapped_column(Text)
+    engaged_by: Mapped[str] = mapped_column(String(64))
+    engaged_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    runs_stopped: Mapped[int] = mapped_column(Integer, default=0)
+    released_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    released_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    release_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 def _forbid(*_: Any, **__: Any) -> None:
     raise AppendOnlyError("this table is append-only")
 
@@ -396,6 +498,7 @@ TENANT_SCOPED_TABLES = [
     for t in (
         ConnectorRow, IdempotencyRow, RawEventRow, DeadLetterRow, AlertRow, NormalizedEventRow, AlertLinkRow,
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
-        ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow,
+        ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
+        AgentIdentityRow, AgentViolationRow,
     )
 ]

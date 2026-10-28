@@ -300,6 +300,37 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
                    native_event_id=None if uid is None else str(uid), severity=severity, ocsf=6003)
 
 
+# ------------------------------------------------------------------ decoy tripwire (produced by the backend decoy service)
+
+
+def normalize_decoy(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> NormalizeResult:
+    if not isinstance(raw, dict):
+        return _fail([ParseIssue("NOT_AN_OBJECT", "$", "event must be a JSON object")])
+    rest = snapshot_remaining(raw)
+    t, issues = _require_time(rest, "timestamp")
+    name = pop_path(rest, "decoy_name")
+    if not name:
+        issues.append(ParseIssue("MISSING_REQUIRED_FIELD", "decoy_name", "decoy_name is required"))
+    if issues:
+        return _fail(issues)
+    uid = pop_path(rest, "decoy_id")
+    kind = pop_path(rest, "decoy_kind")
+    placement = pop_path(rest, "placement")
+    observed = pop_path(rest, "observed_in")
+    actor = pop_path(rest, "actor")
+    entities: list[Entity] = []
+    add_entity(entities, "cloud_resource", f"decoy:{name}")
+    _label(entities, "cloud_resource", "decoy")
+    for e in entities:
+        if "decoy" not in e.labels:
+            e.labels = [*e.labels, "decoy"]
+    add_entity(entities, "user", actor)
+    fields = {"decoy_tripped": True, "decoy_kind": kind, "placement": placement, "observed_in": observed}
+    return _finish(source="decoy", tenant_id=tenant_id, raw_event_id=raw_event_id, event_id=event_id, event_time=t,
+                   event_type="decoy_tripped", title=f"Decoy tripped: {name} ({kind})", entities=entities, fields=fields, rest=rest,
+                   techniques=["T1552"], native_event_id=None if uid is None else f"{uid}:{t.isoformat()}", severity="critical", ocsf=6003)
+
+
 # ------------------------------------------------------------------ log-pipeline gap detector
 
 

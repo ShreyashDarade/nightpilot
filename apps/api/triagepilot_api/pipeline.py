@@ -20,7 +20,7 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import ai_plane, audit
+from . import agentic, ai_plane, audit
 from .db.models import (
     AlertLinkRow,
     AlertRow,
@@ -61,6 +61,7 @@ class ProcessOutcome:
     code: str | None = None
     message: str | None = None
     issues: list[dict[str, str]] = field(default_factory=list)
+    touched: set[str] = field(default_factory=set)  # alert ids created/updated (incl. decoy-trip alerts)
 
 
 @dataclass
@@ -282,7 +283,24 @@ def process_raw(
             correlation_id=correlation_id,
             details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
         )
-    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues)
+    touched = {alert.id}
+    agentic.check_agent_scope(db, tenant_id, ev, alert.id, correlation_id)
+    if raw.source != "decoy":  # a planted marker appearing in ANY ingested payload trips its decoy
+        payload_text = json.dumps(payload, ensure_ascii=False)
+        for decoy in agentic.tripped_decoys(db, tenant_id, payload_text):
+            actor_name = next((e.value for e in ev.entities if e.kind == "user"), None) or next(
+                (e.value for e in ev.entities if e.kind == "ip"), None)
+            dpay = agentic.decoy_event_payload(decoy, raw.source, actor_name, ev.event_time)
+            draw = agentic.preserve_decoy_raw(db, blobs, ids, tenant_id, dpay, correlation_id)
+            dout = process_raw(db, blobs, enrich, ids, draw, actor="system:decoy", correlation_id=correlation_id)
+            decoy.status, decoy.tripped_at, decoy.tripped_by = "tripped", now, actor_name
+            decoy.alert_id = dout.alert_id
+            if dout.alert_id:
+                touched.add(dout.alert_id)
+            audit.record(db, tenant_id=tenant_id, actor="system:decoy", action="decoy.tripped", resource=f"decoy:{decoy.id}",
+                         correlation_id=correlation_id, result="denied",
+                         details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
+    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched)
 
 
 def _fail(db: Session, ids: IdFactory, raw: RawEventRow, now: datetime, code: str, message: str, issues: list[dict]) -> ProcessOutcome:

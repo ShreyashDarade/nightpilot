@@ -266,7 +266,7 @@ export function AlertQueuePage() {
                       </td>
                       <td className="px-3 py-2.5 text-muted">{alertStatusLabel[a.status]}</td>
                       <td className="px-3 py-2.5 text-muted">{ownerLabel(a.owner_id, s.userId)}</td>
-                      <td className="px-3 py-2.5 text-subtle">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-subtle">
                         <Time iso={a.last_seen} />
                       </td>
                       <td className="px-3 py-2.5">

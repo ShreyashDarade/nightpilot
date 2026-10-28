@@ -22,7 +22,8 @@ from tp_connectors import ConnectorUnavailable, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
 
-from ..context import RequestContext, UnitOfWorkRoute, current
+from ..config import get_settings
+from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ActionRequestRow, CaseRow, ConnectorRow, EvidenceRow, InvestigationRunRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
@@ -137,6 +138,7 @@ def list_actions(ctx: RequestContext = Depends(current), status: ActionStatus | 
 @router.post("/action-requests/{action_id}/approvals", response_model=Envelope[ActionRequest])
 def decide(action_id: str, body: ApprovalBody, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_APPROVE, f"action_request:{action_id}")
+    check_reauth(ctx, request, required=get_settings().require_reauth_for_approvals, resource=f"action_request:{action_id}")
     key = idempotency_key(request)
     assert key is not None
     h = request_hash({"id": action_id, **body.model_dump()})

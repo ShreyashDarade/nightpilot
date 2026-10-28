@@ -1,0 +1,182 @@
+"""Incident grouping + chain scoring + paging (Phase 1.5).
+
+An incident is a connected component of alerts joined by *active* correlation links. The deterministic
+chain scorer (``tp_risk_engine.score_incident``, AI plane) turns the component into an IncidentScore which is
+stored in full so it can be reproduced later. Paging is an in-app page record here; ``paged`` is set only
+once a page row exists (page_required is only the decision).
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from tp_telemetry import new_id, utcnow
+from triagepilot_schemas import (
+    ChainEdge,
+    IncidentAlertInput,
+    IncidentInputs,
+    IncidentScore,
+    Priority,
+    ScoreResult,
+)
+
+from . import audit
+from .db.models import AlertLinkRow, AlertRow, IncidentRow, NormalizedEventRow, PageRow
+from .serializers import event_out
+
+log = logging.getLogger("triagepilot.incidents")
+_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+PAGE_SLA = {"critical": timedelta(minutes=15), "high": timedelta(hours=1)}
+
+
+def min_priority_ok(priority: str, minimum: str | None) -> bool:
+    return minimum is None or _RANK[priority] >= _RANK[minimum]
+
+
+def _score_incident(inputs: IncidentInputs) -> IncidentScore:
+    try:
+        from tp_risk_engine import score_incident  # type: ignore[import-not-found]
+
+        return score_incident(inputs)
+    except ImportError:  # AI plane without chain scoring: conservative max-of-members fallback
+        top = max(inputs.alerts, key=lambda a: a.score.score)
+        pr = max((a.score.priority for a in inputs.alerts), key=lambda p: _RANK[p.value])
+        return IncidentScore(
+            incident_id=inputs.incident_id, score=top.score.score, priority=pr, completeness=top.score.completeness,
+            stages_seen=[], chain=[], breakdown={"anchor": top.score.score}, page_required=pr == Priority.CRITICAL,
+            page_reason="fallback scorer" if pr == Priority.CRITICAL else None, review_required=False,
+            reason_codes=["fallback:no_chain_scorer"], policy_version="fallback-0", score_policy_version=top.score.policy_version,
+            computed_at=utcnow(),
+        )
+
+
+def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
+    """Connected components (through active links) containing any seed alert."""
+    seen: set[str] = set()
+    comps: list[set[str]] = []
+    for seed in sorted(seeds):
+        if seed in seen:
+            continue
+        comp, frontier = {seed}, {seed}
+        while frontier:
+            rows = db.execute(
+                select(AlertLinkRow).where(
+                    AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
+                    AlertLinkRow.alert_id.in_(list(frontier)) | AlertLinkRow.other_alert_id.in_(list(frontier)),
+                )
+            ).scalars().all()
+            nxt: set[str] = set()
+            for r in rows:
+                for a in (r.alert_id, r.other_alert_id):
+                    if a not in comp:
+                        comp.add(a)
+                        nxt.add(a)
+            frontier = nxt
+            if len(comp) > 200:  # safety bound: pathological hairball
+                break
+        seen |= comp
+        comps.append(comp)
+    return comps
+
+
+def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-") -> list[str]:
+    """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents."""
+    if not touched:
+        return []
+    now = utcnow()
+    changed: list[str] = []
+    open_incidents = db.execute(
+        select(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open")
+    ).scalars().all()
+    for comp in _components(db, tenant_id, touched):
+        alerts = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(list(comp)))).scalars().all()
+        if not alerts:
+            continue
+        top = max(alerts, key=lambda a: a.risk_score)
+        worth = len(alerts) >= 2 or top.priority in {"critical", "high"}
+        existing = sorted((i for i in open_incidents if set(i.alert_ids) & comp), key=lambda i: i.created_at)
+        if not worth and not existing:
+            continue
+        links = db.execute(
+            select(AlertLinkRow).where(
+                AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
+                AlertLinkRow.alert_id.in_(list(comp)), AlertLinkRow.other_alert_id.in_(list(comp)),
+            )
+        ).scalars().all()
+        edges = [ChainEdge(from_alert_id=ln.alert_id, to_alert_id=ln.other_alert_id,
+                           kind="observed" if ln.provenance == "observed" else "inferred", reason="; ".join(ln.reasons)[:300])
+                 for ln in links]
+        inc = existing[0] if existing else None
+        inc_id = inc.id if inc else new_id("inc")
+        alert_inputs = []
+        for a in alerts:
+            evs = db.execute(
+                select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.alert_id == a.id)
+                .order_by(NormalizedEventRow.event_time).limit(100)
+            ).scalars().all()
+            alert_inputs.append(IncidentAlertInput(
+                alert_id=a.id, score=ScoreResult(**a.score), events=[event_out(e) for e in evs], first_seen=a.first_seen, last_seen=a.last_seen))
+        inputs = IncidentInputs(tenant_id=tenant_id, incident_id=inc_id, alerts=alert_inputs, edges=edges)
+        score = _score_incident(inputs)
+        ents: list[dict[str, Any]] = []
+        have: set[tuple[str, str]] = set()
+        for a in alerts:
+            for e in a.entities:
+                k = (e["kind"], e["value"].lower())
+                if k not in have:
+                    have.add(k)
+                    ents.append(e)
+        title = top.title if len(alerts) == 1 else f"{top.title} (+{len(alerts) - 1} linked alerts)"
+        first = min(a.first_seen for a in alerts)
+        last = max(a.last_seen for a in alerts)
+        fields = dict(
+            title=title[:400], priority=score.priority.value, score=score.score, stage_reached=score.stage_reached,
+            stages_seen=list(score.stages_seen), alert_ids=sorted(comp), entities=ents,
+            edges=[e.model_dump(mode="json") for e in edges], first_seen=first, last_seen=last,
+            forced_by_rule=score.forced_by_rule, score_detail=score.model_dump(mode="json"), updated_at=now,
+        )
+        if inc is None:
+            inc = IncidentRow(id=inc_id, tenant_id=tenant_id, status="open", paged=False, created_at=now,
+                              score_history=[{"at": now.isoformat().replace("+00:00", "Z"), "score": score.score,
+                                              "reason": "incident created"}], **fields)
+            db.add(inc)
+            open_incidents.append(inc)
+            audit.record(db, tenant_id=tenant_id, actor="system:correlation", action="incident.create",
+                         resource=f"incident:{inc.id}", correlation_id=correlation_id,
+                         details={"alerts": len(comp), "priority": score.priority.value, "score": score.score})
+        else:
+            moved = abs(inc.score - score.score) >= 0.05 or inc.priority != score.priority.value
+            for k, v in fields.items():
+                setattr(inc, k, v)
+            if moved:
+                inc.score_history = [*inc.score_history, {
+                    "at": now.isoformat().replace("+00:00", "Z"), "score": score.score,
+                    "reason": f"rescored: {len(comp)} alerts, stage {score.stage_reached or 'none'}"}]
+                audit.record(db, tenant_id=tenant_id, actor="system:correlation", action="incident.update",
+                             resource=f"incident:{inc.id}", correlation_id=correlation_id,
+                             details={"alerts": len(comp), "priority": score.priority.value, "score": score.score})
+            for other in existing[1:]:  # components merged: older duplicates are folded into the first
+                other.status, other.merged_into = "merged", inc.id
+        db.flush()
+        _maybe_page(db, inc, score, now, correlation_id)
+        changed.append(inc.id)
+    return changed
+
+
+def _maybe_page(db: Session, inc: IncidentRow, score: IncidentScore, now: datetime, correlation_id: str) -> None:
+    if not score.page_required or inc.paged:
+        return
+    prio = score.priority.value
+    page = PageRow(
+        id=new_id("page"), tenant_id=inc.tenant_id, incident_id=inc.id, priority=prio,
+        reason=score.page_reason or f"{prio} incident: {inc.title}", created_at=now,
+        sla_due_at=now + PAGE_SLA.get(prio, timedelta(hours=4)),
+    )
+    db.add(page)
+    inc.paged = True  # set only now that a page record exists
+    audit.record(db, tenant_id=inc.tenant_id, actor="system:paging", action="page.create", resource=f"page:{page.id}",
+                 correlation_id=correlation_id, details={"incident_id": inc.id, "priority": prio, "reason": page.reason[:200]})

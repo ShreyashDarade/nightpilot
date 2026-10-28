@@ -25,6 +25,7 @@ from .config import get_settings, run_token_secret
 from .db.base import tenant_session
 from .db.models import AlertRow, InvestigationRunRow
 from .evidence_tools import EvidenceService, ScopedEvidenceTools
+from .killswitch import assert_runs_allowed, engaged_for
 from .pipeline import Enrichment
 
 log = logging.getLogger("triagepilot.runs")
@@ -42,6 +43,7 @@ def model_policy() -> str:
 
 def create_run(db: Session, *, tenant_id: str, alert: AlertRow, user_id: str, template: str, correlation_id: str,
                source_ip: str | None) -> InvestigationRunRow:
+    assert_runs_allowed(db, tenant_id)  # operator kill switch (platform-wide or this tenant)
     now = utcnow()
     run = InvestigationRunRow(
         id=new_id("run"), tenant_id=tenant_id, alert_id=alert.id, status="queued", template=template,
@@ -96,6 +98,9 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
                 select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.id == run_id)
             ).scalar_one_or_none()
             if run is None or run.status != "queued":
+                return
+            if engaged_for(db, tenant_id) is not None:  # engaged between accept and start: never begin the run
+                request_cancel(db, run)
                 return
             run.status = "running"
             run.started_at = utcnow()

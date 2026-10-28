@@ -13,7 +13,10 @@ from tp_telemetry import utcnow
 from . import audit
 from .db.models import RawEventRow
 from .errors import ApiError
+from .incidents import refresh_incidents
 from .pipeline import IdFactory, ProcessOutcome, process_raw
+
+INTERNAL_SOURCES = {"decoy"}
 from .services import blobs, enrichment
 
 
@@ -22,8 +25,9 @@ def ingest_batch(
     correlation_id: str, source_ip: str | None, ids: IdFactory | None = None,
 ) -> dict[str, Any]:
     ids = ids or IdFactory()
-    if source not in supported_sources():
-        raise ApiError("VALIDATION_ERROR", f"unsupported source '{source}'", [{"supported": supported_sources()}])
+    external = [s for s in supported_sources() if s not in INTERNAL_SOURCES]  # 'decoy' events are minted by the backend only
+    if source not in external:
+        raise ApiError("VALIDATION_ERROR", f"unsupported source '{source}'", [{"supported": external}])
     try:
         validate_batch(events)
     except EnvelopeError as exc:
@@ -32,6 +36,7 @@ def ingest_batch(
     accepted = duplicates = 0
     rejected: list[dict[str, Any]] = []
     new_alerts = 0
+    touched: set[str] = set()
     store, enrich = blobs(), enrichment()
     for index, event in enumerate(events):
         data, rej = serialize_event(index, event)
@@ -60,10 +65,12 @@ def ingest_batch(
         if out.status == "accepted":
             accepted += 1
             new_alerts += int(out.created_alert)
+            touched |= out.touched
         elif out.status == "duplicate":
             duplicates += 1
         else:
             rejected.append({"index": index, "code": out.code or "PARSE_ERROR", "message": out.message or "rejected"})
+    refresh_incidents(db, tenant_id, touched, correlation_id=correlation_id)
     audit.record(
         db, tenant_id=tenant_id, actor=actor, action="ingest.batch", resource=f"source:{source}",
         correlation_id=correlation_id, source_ip=source_ip,

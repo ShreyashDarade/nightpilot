@@ -16,6 +16,7 @@ NORMALIZERS: dict[str, Callable[..., NormalizeResult]] = {
     "falco": infra.normalize_falco,
     "cloudtrail": infra.normalize_cloudtrail,
     "log_pipeline": infra.normalize_log_pipeline,
+    "decoy": infra.normalize_decoy,
 }
 
 PARSER_VERSIONS = {"wazuh": wazuh.PARSER_VERSION, "elastic": elastic.PARSER_VERSION, "infra": infra.PARSER_VERSION}

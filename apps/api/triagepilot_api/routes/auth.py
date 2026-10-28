@@ -9,7 +9,9 @@ from collections import defaultdict, deque
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
-from tp_authz import issue_token, verify_password
+from datetime import UTC, datetime
+
+from tp_authz import REAUTH_TTL_S, issue_reauth_token, issue_token, verify_password
 from triagepilot_schemas import Tenant, User
 
 from .. import audit
@@ -120,6 +122,30 @@ def switch_tenant(body: SwitchRequest, ctx: RequestContext = Depends(current)) -
     token = issue_token(secret=jwt_secret(), user_id=ctx.user_id, tenant_id=tenant.id, role=role, ttl_s=get_settings().jwt_ttl_s)
     ctx.audit("auth.switch_tenant", f"tenant:{tenant.id}", {"from": ctx.tenant_id, "to": tenant.id})
     return ok(ctx, SwitchData(token=token, tenant=tenant))
+
+
+class ReauthRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str
+
+
+class ReauthData(BaseModel):
+    reauth_token: str
+    expires_at: datetime
+
+
+@router.post("/auth/reauth", response_model=Envelope[ReauthData])
+def reauth(body: ReauthRequest, ctx: RequestContext = Depends(current)) -> dict:
+    """Password re-entry -> 5 minute token for sensitive operations (kill switch; approvals when policy requires)."""
+    _rate_limit(f"reauth|{ctx.user_id}")
+    user = ctx.db.get(UserRow, ctx.user_id)
+    ok_pw = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok_pw:
+        ctx.deferred_audits.append(dict(action="auth.reauth", resource=f"user:{ctx.user_id}", result="failure", details={}))
+        raise ApiError("AUTHENTICATION_REQUIRED", "Password is incorrect")
+    token, exp = issue_reauth_token(secret=jwt_secret(), user_id=ctx.user_id, tenant_id=ctx.tenant_id)
+    ctx.audit("auth.reauth", f"user:{ctx.user_id}", {"ttl_s": REAUTH_TTL_S})
+    return ok(ctx, ReauthData(reauth_token=token, expires_at=datetime.fromtimestamp(exp, UTC)))
 
 
 @router.get("/me", response_model=Envelope[MeData])

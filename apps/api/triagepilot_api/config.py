@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     run_deadline_s: int = 90
     inline_workers: bool = True  # run the intake consumer and investigation worker in-process
     login_rate_limit_per_min: int = 20
+    require_reauth_for_approvals: bool = False  # tenant policy: demand a fresh X-Reauth-Token on approvals
     seed_on_start: bool = False
 
     @property

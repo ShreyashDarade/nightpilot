@@ -23,6 +23,7 @@ from triagepilot_schemas import (
     SupportLabel,
 )
 
+from .grounding import corroborated_accounts, entity_values, is_guess_only_event, target_problem
 from .safety import find_injection, find_injection_in_any
 from .types import LLMRequest, LLMResponse, ProviderError
 
@@ -123,6 +124,7 @@ class _Facts:
     """Everything the rules need, derived from the evidence list."""
 
     def __init__(self, evidence: list[dict[str, Any]]) -> None:
+        self.all = evidence
         self.events = [e for e in evidence if e.get("source_type") in ("event", "raw_event")]
         self.intel = [e for e in evidence if e.get("source_type") == "intel"]
         self.assets = [e for e in evidence if e.get("source_type") in ("asset", "identity")]
@@ -411,8 +413,8 @@ def _propose_actions(f: _Facts) -> list[ActionProposal]:
                 rollback="Remove the address from the blocklist.",
             )
         )
-    user = _first_entity(f, "user", _CRED_TECH)
-    if user and any(t.startswith(_CRED_TECH) for t in f.techniques):
+    user = _first_account(f)
+    if user:
         out.append(
             ActionProposal(
                 action_type=ActionType.RESET_CREDENTIALS, target=user[0],
@@ -422,7 +424,45 @@ def _propose_actions(f: _Facts) -> list[ActionProposal]:
                 rollback="Not reversible; the user sets a new password.",
             )
         )
-    return out[:3]
+    return _grounded(out, f)[:3]
+
+
+def _text(e: dict[str, Any]) -> str:
+    return f"{e.get('title', '')} {e.get('snippet', '')}"
+
+
+def _first_account(f: _Facts) -> tuple[str, list[str]] | None:
+    """A user worth a credential action: a real account (not just a guessed login name) that credential-access or
+    valid-account techniques involve, with the non-guess-only events that show it."""
+    accounts = corroborated_accounts((e.get("source_type", ""), e.get("fields") or {}, _text(e)) for e in f.all)
+    for (kind, value), ids in f.event_entities.items():
+        if kind != "user" or value.lower() not in accounts:
+            continue
+        good = [
+            e["id"] for e in f.events
+            if e["id"] in ids and any(t.startswith(_CRED_TECH) for t in _techniques(e))
+            and not is_guess_only_event(e.get("fields") or {}, _text(e))
+        ]
+        if good:
+            return value, good[:5]
+    return None
+
+
+def _grounded(actions: list[ActionProposal], f: _Facts) -> list[ActionProposal]:
+    """Last line of defence inside the provider: every target must equal an entity observed in the cited evidence and
+    fit the action (same rule the verifier enforces on anything a model proposes)."""
+    by_id = {e["id"]: e for e in f.all}
+    accounts = corroborated_accounts((e.get("source_type", ""), e.get("fields") or {}, _text(e)) for e in f.all)
+    kept = []
+    for a in actions:
+        observed: set[tuple[str, str]] = set()
+        for i in a.evidence_ids:
+            ev = by_id.get(i)
+            if ev:
+                observed |= entity_values(ev.get("fields") or {}, ev.get("source_type", ""))
+        if target_problem(a.action_type.value, a.target, observed, accounts) is None:
+            kept.append(a)
+    return kept
 
 
 # ------------------------------------------------------------------ provider

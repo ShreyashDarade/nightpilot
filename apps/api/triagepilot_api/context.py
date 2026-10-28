@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_authz import Permission, TokenError, decode_token, permissions_for
+from tp_authz import Permission, ReauthError, TokenError, decode_reauth_token, decode_token, permissions_for
 
 from . import audit
 from .config import get_settings, jwt_secret
@@ -32,11 +32,13 @@ class RequestContext:
     role: str
     email: str = ""
     display_name: str = ""
+    is_platform: bool = False
     deferred_audits: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def permissions(self) -> frozenset[Permission]:
-        return permissions_for(self.role)
+        perms = permissions_for(self.role)
+        return perms | {Permission.PLATFORM_OPERATE} if self.is_platform else perms
 
     def require(self, permission: Permission, resource: str = "-") -> None:
         if permission not in self.permissions:
@@ -108,6 +110,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
             role=row.MembershipRow.role,  # authoritative, not the token's claim
             email=row.UserRow.email,
             display_name=row.UserRow.display_name,
+            is_platform=bool(row.UserRow.is_platform),
         )
         request.state.ctx = ctx
         yield ctx
@@ -117,6 +120,23 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
 
 def current(ctx: RequestContext = Depends(authenticate)) -> RequestContext:
     return ctx
+
+
+def check_reauth(ctx: RequestContext, request: Request, *, required: bool, resource: str) -> None:
+    """Validate ``X-Reauth-Token`` (password re-entry within 5 minutes, same user and tenant)."""
+    token = request.headers.get("x-reauth-token")
+    if not token:
+        if required:
+            ctx.deferred_audits.append(dict(action="authz.reauth_missing", resource=resource, result="denied", details={}))
+            raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token")
+        return
+    try:
+        claims = decode_reauth_token(token, secret=jwt_secret())
+    except ReauthError as exc:
+        raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication token is invalid or expired") from exc
+    if claims.user_id != ctx.user_id or claims.tenant_id != ctx.tenant_id:
+        ctx.deferred_audits.append(dict(action="authz.reauth_mismatch", resource=resource, result="denied", details={}))
+        raise ApiError("AUTHENTICATION_REQUIRED", "Re-authentication token is invalid or expired")
 
 
 class UnitOfWorkRoute(APIRoute):

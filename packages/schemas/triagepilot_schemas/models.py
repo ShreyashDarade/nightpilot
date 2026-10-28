@@ -338,6 +338,41 @@ class IncidentScore(Model):
     computed_at: datetime
 
 
+# ---------------------------------------------------------------- agent identities (Phase 1.5 part 2)
+
+
+class AgentIdentity(Model):
+    """A registered non-human identity and the scope it is allowed to act in.
+
+    Scope entries are ``<verb>:<resource-glob>``, e.g. ``egress:pkg-registry-cache.internal``,
+    ``k8s:get:pods``, ``cloud:GetObject:s3://own-artifacts/*``.
+    """
+
+    id: str
+    tenant_id: str
+    name: str
+    kind: Literal["ci_token", "service_account", "ai_agent"]
+    owner: str
+    declared_purpose: str
+    allowed_scopes: list[str]
+    principals: list[str]  # identifiers seen in events: SA subject, role ARN, token id, ...
+    status: Literal["active", "disabled", "unscoped"] = "active"  # unscoped = registered with no scopes yet
+    last_seen: datetime | None = None
+    out_of_scope_events_24h: int = 0
+
+
+class ScopeViolation(Model):
+    at: datetime
+    agent_id: str
+    principal: str
+    action: str  # the event's verb, e.g. "k8s:create:clusterrolebindings"
+    resource: str
+    expected_scope: list[str]
+    event_id: str
+    severity: Priority
+    alert_id: str | None = None  # set once the backend raises an alert for it
+
+
 # ---------------------------------------------------------------- investigations (spec §6)
 
 

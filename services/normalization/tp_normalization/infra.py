@@ -44,6 +44,30 @@ _LOG_TAMPER_EVENTS = {"DeleteTrail", "StopLogging", "UpdateTrail", "PutEventSele
 _DATA_EVENTS = {"GetObject", "ListBucket", "CopyObject", "GetBucketAcl", "ListObjects", "ListObjectsV2"}
 
 
+_STS_ARN = re.compile(r"^arn:(aws[a-z-]*):sts::(\d{12}):assumed-role/([\w+=,.@-]+)/([\w+=,.@-]+)$")
+_ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]+$")
+_INSTANCE_ID = re.compile(r"^i-[0-9a-f]{8,17}$")
+_PROVIDER_ID = re.compile(r"^aws:///[a-z0-9-]+/(i-[0-9a-f]{8,17})$")
+
+
+def role_arn_from_session(arn: Any) -> str | None:
+    """Canonical IAM role ARN for an sts assumed-role session ARN (structural rewrite; never from free text)."""
+    m = _STS_ARN.match(str(arn or ""))
+    return f"arn:{m.group(1)}:iam::{m.group(2)}:role/{m.group(3)}" if m else None
+
+
+def instance_from_session(arn: Any) -> str | None:
+    """EC2 instance-profile sessions are named after the instance (assumed-role/<role>/i-0abc...)."""
+    m = _STS_ARN.match(str(arn or ""))
+    return m.group(4) if m and _INSTANCE_ID.match(m.group(4)) else None
+
+
+def instance_from_provider_id(value: Any) -> str | None:
+    """Bare instance id from a Kubernetes node ``spec.providerID`` (aws:///az/i-0abc...)."""
+    m = _PROVIDER_ID.match(str(value or ""))
+    return m.group(1) if m else None
+
+
 def zone_of(*tokens: Any, explicit: Any = None) -> str | None:
     if isinstance(explicit, str) and explicit:
         return explicit.lower()
@@ -128,6 +152,7 @@ def normalize_k8s_audit(raw: Any, *, tenant_id: str, raw_event_id: str, event_id
     annotations = raw.get("annotations") if isinstance(raw.get("annotations"), dict) else {}
     ticket = annotations.get("change.ticket") or annotations.get("triagepilot.io/change-ticket")
     pod_name = annotations.get("authentication.k8s.io/pod-name")
+    irsa_role = annotations.get("eks.amazonaws.com/role-arn")  # API-server/ServiceAccount annotation (authoritative)
     pop_path(rest, "annotations")
 
     is_binding = resource in {"clusterrolebindings", "rolebindings"} and verb in {"create", "update", "patch"}
@@ -144,6 +169,8 @@ def normalize_k8s_audit(raw: Any, *, tenant_id: str, raw_event_id: str, event_id
         fields["authorized_change"] = True  # ticket AND known automation identity; otherwise stays absent ("unexpected")
     entities: list[Entity] = []
     add_entity(entities, "user", username)
+    if isinstance(irsa_role, str) and _ROLE_ARN.match(irsa_role) and isinstance(username, str) and username.startswith("system:serviceaccount:"):
+        add_entity(entities, "user", irsa_role)  # canonical cloud identity this service account assumes
     for ip in src_ips if isinstance(src_ips, list) else [src_ips]:
         add_entity(entities, "ip", ip)
     if resource:
@@ -243,6 +270,8 @@ def normalize_falco(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: st
     entities: list[Entity] = []
     add_entity(entities, "host", pod)
     add_entity(entities, "host", node)
+    instance = instance_from_provider_id(of.pop("k8s.node.provider_id", None))  # authoritative node record, not free text
+    add_entity(entities, "host", instance)
     add_entity(entities, "user", user)
     add_entity(entities, "process", proc)
     _label(entities, "host", zone)
@@ -280,7 +309,17 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
     pop_path(rest, "eventVersion")
     resource = f"s3://{bucket}/{key}" if bucket and key else (f"s3://{bucket}" if bucket else None)
     entities: list[Entity] = []
-    add_entity(entities, "user", actor_arn)
+    issuer = pop_path(rest, "userIdentity.sessionContext.sessionIssuer.arn")
+    web_subject = pop_path(rest, "userIdentity.userName")
+    add_entity(entities, "user", actor_arn)  # session ARN, kept as-is
+    role = issuer if (isinstance(issuer, str) and _ROLE_ARN.match(issuer)) else role_arn_from_session(actor_arn)
+    if role:
+        add_entity(entities, "user", role)  # canonical role ARN: joins cloud activity to the workload that assumed it
+    if name == "AssumeRoleWithWebIdentity" and isinstance(web_subject, str) and web_subject.startswith("system:serviceaccount:"):
+        add_entity(entities, "user", web_subject)  # IRSA/OIDC subject: direct link to the Kubernetes service account
+    instance = instance_from_session(actor_arn)
+    if instance:
+        add_entity(entities, "host", instance)  # node-role sessions are named after the instance id
     add_entity(entities, "ip", ip)
     if resource:
         add_entity(entities, "cloud_resource", resource)
@@ -353,6 +392,9 @@ def normalize_log_pipeline(raw: Any, *, tenant_id: str, raw_event_id: str, event
     entities: list[Entity] = []
     add_entity(entities, "cloud_resource", f"log:{log_source}")
     add_entity(entities, "host", host)
+    instance_raw = pop_path(rest, "instance_id")
+    if isinstance(instance_raw, str) and _INSTANCE_ID.match(instance_raw):
+        add_entity(entities, "host", instance_raw)  # the node (instance) the log pipeline runs on, if known
     fields: dict[str, Any] = {"log_source": str(log_source), "audit_log_tampered": True, "gap_seconds": gap if kind == "gap" else None}
     return _finish(source="log_pipeline", tenant_id=tenant_id, raw_event_id=raw_event_id, event_id=event_id, event_time=t,
                    event_type="audit_log_gap" if kind == "gap" else "audit_log_deleted",

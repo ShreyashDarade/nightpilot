@@ -15,9 +15,9 @@ from .db.models import RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
 from .pipeline import IdFactory, ProcessOutcome, process_raw
-
-INTERNAL_SOURCES = {"decoy"}
 from .services import blobs, enrichment
+
+INTERNAL_SOURCES = {"decoy"}  # minted by the backend only (never accepted from outside)
 
 
 def ingest_batch(

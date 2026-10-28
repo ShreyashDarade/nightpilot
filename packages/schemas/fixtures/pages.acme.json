@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "id": "page_01M610FJ2FMEQSDTCSQ41G3WMV",
+      "incident_id": "inc_01M610FJ2E42KSVBAT8P2B3B1J",
+      "priority": "critical",
+      "reason": "forced by rule sandbox_egress",
+      "created_at": "2026-10-28T10:21:50.540580Z",
+      "acked_by": null,
+      "acked_at": null,
+      "sla_due_at": "2026-10-28T10:36:50.540580Z"
+    },
+    {
+      "id": "page_01M610FJ1G7YJJ5AHAQR5CJYVQ",
+      "incident_id": "inc_01M610FHKT2BQ5Q2CMFPE9PPFG",
+      "priority": "critical",
+      "reason": "incident score 85.87 >= critical threshold 85.0",
+      "created_at": "2026-10-28T10:21:50.493036Z",
+      "acked_by": null,
+      "acked_at": null,
+      "sla_due_at": "2026-10-28T10:36:50.493036Z"
+    },
+    {
+      "id": "page_01M610FJ1N39FV86PH15MVAR10",
+      "incident_id": "inc_01M610FJ1KVK5VCRS63KVZJ59X",
+      "priority": "critical",
+      "reason": "forced by rule ransomware_technique",
+      "created_at": "2026-10-28T10:21:50.493036Z",
+      "acked_by": null,
+      "acked_at": null,
+      "sla_due_at": "2026-10-28T10:36:50.493036Z"
+    },
+    {
+      "id": "page_01M610FJ1TQ4719RDTVA3QB5HS",
+      "incident_id": "inc_01M610FHKZ1ZNHTQ1D6F02Z0PA",
+      "priority": "critical",
+      "reason": "incident score 91.88 >= critical threshold 85.0",
+      "created_at": "2026-10-28T10:21:50.493036Z",
+      "acked_by": null,
+      "acked_at": null,
+      "sla_due_at": "2026-10-28T10:36:50.493036Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNK46Z0YCT0MHFSS4Z6G",
+    "next_cursor": null
+  }
+}

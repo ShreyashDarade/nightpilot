@@ -1,0 +1,20 @@
+{
+  "data": {
+    "active_runs": 0,
+    "denied_tool_calls_24h": 0,
+    "budget_hits_24h": 0,
+    "circuit_breaker": "closed",
+    "egress_denials_24h": 0,
+    "external_sink": {
+      "status": "degraded",
+      "last_shipped_at": null
+    },
+    "kill_switch": {
+      "engaged": false
+    }
+  },
+  "meta": {
+    "request_id": "req_01M610FNMS40S5EGCNNZDA2RK4",
+    "next_cursor": null
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "id": "al_acme_0021",
+      "tenant_id": "tnt_acme",
+      "title": "File added to the system",
+      "priority": "low",
+      "risk_score": 36.2,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-vpn-01",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T03:28:42.934000Z",
+      "last_seen": "2026-10-28T03:28:42.934000Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0015",
+      "tenant_id": "tnt_acme",
+      "title": "File added to the system",
+      "priority": "low",
+      "risk_score": 41.6,
+      "status": "new",
+      "source": "wazuh",
+      "primary_entity": {
+        "kind": "host",
+        "value": "acme-fs-02",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-27T22:31:51.687000Z",
+      "last_seen": "2026-10-27T22:45:51.687000Z",
+      "occurrence_count": 2,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [],
+      "latest_run_status": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNJNT6SKTKFF4S616S8S",
+    "next_cursor": null
+  }
+}

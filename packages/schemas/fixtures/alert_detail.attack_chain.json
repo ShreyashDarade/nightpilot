@@ -17,7 +17,7 @@
     "last_seen": "2026-10-28T10:42:00Z",
     "occurrence_count": 1,
     "owner_id": null,
-    "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+    "case_id": "case_01M610FKSA1VV6JB52VXJFT5BP",
     "attack_techniques": [
       "T1021.002"
     ],
@@ -106,8 +106,8 @@
         "missing:exploitability",
         "missing:threat_intel_confidence"
       ],
-      "policy_version": "risk-policy-1.1",
-      "computed_at": "2026-10-28T10:07:38.074520Z"
+      "policy_version": "risk-policy-1.2",
+      "computed_at": "2026-10-28T10:21:50.439616Z"
     },
     "entities": [
       {
@@ -218,18 +218,18 @@
     ],
     "correlation_reasons": [
       "fingerprint fp1:a85be5858030318ee5827ea03a247efb1a0e916d (fp1, basis: source_alert_id)",
-      "al_acme_0048: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0048: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0048: ordered attack stages (1->5) on shared entity [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0028: shared identity bob.smith within 4 hours [R-USER-4H corr-1.0.0, observed]",
-      "al_acme_0028: ordered attack stages (2->5) on shared entity [R-USER-4H corr-1.0.0, observed]",
-      "al_acme_0029: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0029: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0029: ordered attack stages (3->5) on shared entity [R-HOST-1H corr-1.0.0, observed]"
+      "al_acme_0048: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0048: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0048: ordered attack stages (1->5) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0028: shared identity bob.smith within 4 hours [R-USER-4H corr-1.1.0, observed]",
+      "al_acme_0028: ordered attack stages (2->5) on a shared entity [R-USER-4H corr-1.1.0, observed]",
+      "al_acme_0029: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0029: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0029: ordered attack stages (3->5) on a shared entity [R-HOST-1H corr-1.1.0, observed]"
     ]
   },
   "meta": {
-    "request_id": "req_01M60ZNMWMAR42S0NZZY0WZQDV",
+    "request_id": "req_01M610FN0K4GFJXZ00T2W5D740",
     "next_cursor": null
   }
 }

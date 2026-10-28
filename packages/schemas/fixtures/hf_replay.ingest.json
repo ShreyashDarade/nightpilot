@@ -47,7 +47,8 @@
           "proc.name": "nsenter",
           "proc.cmdline": "nsenter --target 1 --mount --uts --ipc --net --pid sh",
           "user.name": "root",
-          "container.id": "c0ffee1234ab"
+          "container.id": "c0ffee1234ab",
+          "k8s.node.provider_id": "aws:///us-east-1a/i-0abc123def4567890"
         }
       }
     },
@@ -94,7 +95,8 @@
         },
         "stageTimestamp": "2026-10-28T06:25:00.000Z",
         "annotations": {
-          "authentication.k8s.io/pod-name": "eval-runner-7f9c4"
+          "authentication.k8s.io/pod-name": "eval-runner-7f9c4",
+          "eks.amazonaws.com/role-arn": "arn:aws:iam::111111111111:role/eval-runner"
         }
       }
     },
@@ -150,7 +152,7 @@
         "sourceIPAddress": "198.51.100.77",
         "userIdentity": {
           "type": "AssumedRole",
-          "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "arn": "arn:aws:sts::111111111111:assumed-role/node-ew-role/i-0abc123def4567890",
           "accountId": "111111111111"
         },
         "recipientAccountId": "111111111111",
@@ -167,7 +169,8 @@
         "type": "gap",
         "log_source": "k8s_audit",
         "gap_seconds": 1800,
-        "host": "kube-apiserver-1"
+        "host": "node-ew-04",
+        "instance_id": "i-0abc123def4567890"
       }
     }
   ],

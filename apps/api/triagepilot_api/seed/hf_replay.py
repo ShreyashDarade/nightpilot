@@ -37,7 +37,8 @@ def attack_chain(t0: datetime) -> list[Event]:
             "output": "Critical container escape: nsenter into host namespaces from eval-runner container",
             "output_fields": {"k8s.pod.name": POD, "k8s.ns.name": NS, "proc.name": "nsenter",
                               "proc.cmdline": "nsenter --target 1 --mount --uts --ipc --net --pid sh", "user.name": "root",
-                              "container.id": "c0ffee1234ab"},
+                              "container.id": "c0ffee1234ab",
+                              "k8s.node.provider_id": "aws:///us-east-1a/i-0abc123def4567890"},
         }),
         ("k8s_audit", {
             "kind": "Event", "apiVersion": "audit.k8s.io/v1", "level": "RequestResponse", "auditID": "hf-k8s-1", "stage": "ResponseComplete",
@@ -47,7 +48,8 @@ def attack_chain(t0: datetime) -> list[Event]:
             "requestObject": {"roleRef": {"kind": "ClusterRole", "name": "cluster-admin"},
                               "subjects": [{"kind": "ServiceAccount", "name": "eval-runner", "namespace": NS}]},
             "responseStatus": {"code": 201}, "stageTimestamp": _z(t0 + timedelta(minutes=25)),
-            "annotations": {"authentication.k8s.io/pod-name": POD},  # set by the API server for pod-bound service account tokens
+            "annotations": {"authentication.k8s.io/pod-name": POD,  # set by the API server for pod-bound service account tokens
+                            "eks.amazonaws.com/role-arn": "arn:aws:iam::111111111111:role/eval-runner"},  # IRSA binding
         }),
         ("cloudtrail", {
             "eventVersion": "1.09", "eventTime": _z(t0 + timedelta(minutes=41)), "eventID": "hf-ct-1", "eventSource": "s3.amazonaws.com",
@@ -64,12 +66,13 @@ def attack_chain(t0: datetime) -> list[Event]:
         ("cloudtrail", {
             "eventVersion": "1.09", "eventTime": _z(t0 + timedelta(minutes=55)), "eventID": "hf-ct-3", "eventSource": "cloudtrail.amazonaws.com",
             "eventName": "StopLogging", "sourceIPAddress": "198.51.100.77",
-            "userIdentity": {"type": "AssumedRole", "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1", "accountId": "111111111111"},
+            "userIdentity": {"type": "AssumedRole", "arn": "arn:aws:sts::111111111111:assumed-role/node-ew-role/i-0abc123def4567890",
+                             "accountId": "111111111111"},
             "recipientAccountId": "111111111111", "requestParameters": {"name": "org-trail"},
         }),
         ("log_pipeline", {
             "timestamp": _z(t0 + timedelta(minutes=58)), "id": "hf-gap-1", "type": "gap", "log_source": "k8s_audit", "gap_seconds": 1800,
-            "host": "kube-apiserver-1",
+            "host": "node-ew-04", "instance_id": "i-0abc123def4567890",  # synthetic simplification: control plane co-located on the node
         }),
     ]
 

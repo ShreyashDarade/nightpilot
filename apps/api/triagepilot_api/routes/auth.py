@@ -5,12 +5,11 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict, deque
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
-from datetime import UTC, datetime
-
 from tp_authz import REAUTH_TTL_S, issue_reauth_token, issue_token, verify_password
 from triagepilot_schemas import Tenant, User
 

@@ -39,6 +39,7 @@
   },
   "stageTimestamp": "2026-10-28T06:25:00.000Z",
   "annotations": {
-    "authentication.k8s.io/pod-name": "eval-runner-7f9c4"
+    "authentication.k8s.io/pod-name": "eval-runner-7f9c4",
+    "eks.amazonaws.com/role-arn": "arn:aws:iam::111111111111:role/eval-runner"
   }
 }

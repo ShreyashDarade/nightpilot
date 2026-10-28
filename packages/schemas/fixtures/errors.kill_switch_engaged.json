@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "KILL_SWITCH_ENGAGED",
+    "message": "Investigation runs are halted by an operator kill switch",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M610FNVAHTN6YN01XP5XAJY4"
+  }
+}

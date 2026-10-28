@@ -42,7 +42,7 @@ class Permission(StrEnum):
     IDENTITIES_MANAGE = "agent_identities:manage"
     KILL_SWITCH_TENANT = "kill_switch:tenant"
     # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
-    PLATFORM_OPERATE = "platform:operate"
+    PLATFORM_OPERATE = "platform"
 
 
 P = Permission

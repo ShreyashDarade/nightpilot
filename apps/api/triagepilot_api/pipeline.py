@@ -226,6 +226,7 @@ def process_raw(
                      raw.parse_issues)
 
     ev = res.event
+    ev.entities = [*ev.entities, *agentic.canonical_aliases(db, tenant_id, ev)]  # registered identity aliases (authoritative)
     dedup = event_dedup_key(ev)
     if dedup and db.execute(
         select(NormalizedEventRow.id).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.dedup_key == dedup)

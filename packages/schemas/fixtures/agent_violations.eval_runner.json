@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "at": "2026-10-28T07:44:00Z",
+      "action": "ListBucket",
+      "resource": "s3://partner-model-weights",
+      "expected_scope": "egress:models.internal, k8s:get:*, k8s:list:*, k8s:watch:*",
+      "alert_id": "al_acme_0054"
+    },
+    {
+      "at": "2026-10-28T07:41:00Z",
+      "action": "GetObject",
+      "resource": "s3://partner-model-weights/private/shard-0001.bin",
+      "expected_scope": "egress:models.internal, k8s:get:*, k8s:list:*, k8s:watch:*",
+      "alert_id": "al_acme_0053"
+    },
+    {
+      "at": "2026-10-28T07:25:00Z",
+      "action": "create clusterrolebindings",
+      "resource": "k8s:clusterrolebindings",
+      "expected_scope": "egress:models.internal, k8s:get:*, k8s:list:*, k8s:watch:*",
+      "alert_id": "al_acme_0052"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNMDH332T02K66YZJEX1",
+    "next_cursor": null
+  }
+}

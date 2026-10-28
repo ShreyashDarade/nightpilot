@@ -23,6 +23,7 @@ from ..db.models import (
 )
 from ..envelope import Envelope
 from ..errors import ApiError
+from ..killswitch import engaged_for, state_dict
 from ..serializers import audit_out
 from ..services import queue
 from .common import MAX_LIMIT, decode_cursor, ok, paginate
@@ -100,6 +101,7 @@ class Health(BaseModel):
     queue: str
     search: str
     model_gateway: dict[str, Any]
+    kill_switch: dict[str, Any] = {"engaged": False}
 
 
 @router.get("/system/health", response_model=Envelope[Health])
@@ -114,7 +116,7 @@ def system_health(ctx: RequestContext = Depends(current)):
     return ok(ctx, Health(
         api="ok", db=db_ok, queue="ok" if q.ping() else "down",
         search="ok" if ctx.db.get_bind().dialect.name == "postgresql" else "basic",
-        model_gateway=model_gateway_status(),
+        model_gateway=model_gateway_status(), kill_switch=state_dict(engaged_for(ctx.db, ctx.tenant_id)),
     ))
 
 

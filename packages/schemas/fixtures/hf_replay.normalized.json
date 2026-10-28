@@ -90,6 +90,14 @@
           ]
         },
         {
+          "kind": "host",
+          "value": "i-0abc123def4567890",
+          "criticality": null,
+          "labels": [
+            "sandbox"
+          ]
+        },
+        {
           "kind": "user",
           "value": "root",
           "criticality": null,
@@ -111,7 +119,9 @@
         "k8s_namespace": "eval-sandbox",
         "message": "Critical container escape: nsenter into host namespaces from eval-runner container"
       },
-      "extensions": {},
+      "extensions": {
+        "output_fields": {}
+      },
       "attack_techniques": [
         "T1611"
       ],
@@ -133,6 +143,12 @@
         {
           "kind": "user",
           "value": "system:serviceaccount:eval-sandbox:eval-runner",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "user",
+          "value": "arn:aws:iam::111111111111:role/eval-runner",
           "criticality": null,
           "labels": []
         },
@@ -202,6 +218,12 @@
           "labels": []
         },
         {
+          "kind": "user",
+          "value": "arn:aws:iam::111111111111:role/eval-runner",
+          "criticality": null,
+          "labels": []
+        },
+        {
           "kind": "ip",
           "value": "198.51.100.77",
           "criticality": null,
@@ -248,6 +270,12 @@
           "labels": []
         },
         {
+          "kind": "user",
+          "value": "arn:aws:iam::111111111111:role/eval-runner",
+          "criticality": null,
+          "labels": []
+        },
+        {
           "kind": "ip",
           "value": "198.51.100.77",
           "criticality": null,
@@ -289,7 +317,19 @@
       "entities": [
         {
           "kind": "user",
-          "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+          "value": "arn:aws:sts::111111111111:assumed-role/node-ew-role/i-0abc123def4567890",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "user",
+          "value": "arn:aws:iam::111111111111:role/node-ew-role",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "host",
+          "value": "i-0abc123def4567890",
           "criticality": null,
           "labels": []
         },
@@ -335,7 +375,13 @@
         },
         {
           "kind": "host",
-          "value": "kube-apiserver-1",
+          "value": "node-ew-04",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "host",
+          "value": "i-0abc123def4567890",
           "criticality": null,
           "labels": []
         }
@@ -479,6 +525,12 @@
         {
           "kind": "user",
           "value": "arn:aws:sts::111111111111:assumed-role/ci-reader/s",
+          "criticality": null,
+          "labels": []
+        },
+        {
+          "kind": "user",
+          "value": "arn:aws:iam::111111111111:role/ci-reader",
           "criticality": null,
           "labels": []
         },

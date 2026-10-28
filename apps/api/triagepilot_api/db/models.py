@@ -451,6 +451,7 @@ class AgentIdentityRow(Base):
     owner: Mapped[str] = mapped_column(String(200))
     declared_purpose: Mapped[str] = mapped_column(Text)
     allowed_scopes: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    aliases: Mapped[list[str]] = mapped_column(JSONType, default=list)  # canonical names this identity is known by (authoritative inventory)
     status: Mapped[str] = mapped_column(String(16), default="ok")
     last_seen: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -53,7 +53,7 @@ class ApprovalBody(BaseModel):
 
 class DryRunResult(BaseModel):
     expected_effect: str
-    target_scope: dict[str, Any]
+    target_scope: str
     warnings: list[str]
 
 
@@ -179,7 +179,9 @@ def dry_run(action_id: str, ctx: RequestContext = Depends(current)):
     except TargetError as exc:
         raise ApiError("VALIDATION_ERROR", str(exc)) from exc
     ctx.audit("action_request.dry_run", f"action_request:{row.id}", {})
-    return ok(ctx, DryRunResult(**result))
+    scope = result["target_scope"]
+    return ok(ctx, DryRunResult(expected_effect=result["expected_effect"], warnings=result["warnings"],
+                                target_scope=f"{scope['kind']}: {scope['target']} ({scope['count']} object)"))
 
 
 @router.post("/action-requests/{action_id}/execute", response_model=Envelope[ActionRequest])

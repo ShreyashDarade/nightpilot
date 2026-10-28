@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": "agt_acme_ci_token_14",
+      "name": "ci-release-bot",
+      "kind": "ci_token",
+      "owner": "release-eng@acme.test",
+      "declared_purpose": "Builds and publishes release artifacts",
+      "allowed_scopes": [
+        "egress:pkg-registry-cache.internal",
+        "aws:s3:GetObject",
+        "aws:s3:PutObject"
+      ],
+      "aliases": [],
+      "last_seen": null,
+      "out_of_scope_events_24h": 0,
+      "status": "ok"
+    },
+    {
+      "id": "agt_acme_service_account_46",
+      "name": "system:serviceaccount:eval-sandbox:eval-runner",
+      "kind": "service_account",
+      "owner": "ml-platform@acme.test",
+      "declared_purpose": "Runs model evaluations in the sandbox namespace",
+      "allowed_scopes": [
+        "egress:models.internal",
+        "k8s:get:*",
+        "k8s:list:*",
+        "k8s:watch:*"
+      ],
+      "aliases": [
+        "arn:aws:iam::111111111111:role/eval-runner"
+      ],
+      "last_seen": "2026-10-28T07:44:00Z",
+      "out_of_scope_events_24h": 3,
+      "status": "violating"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNKZM1X3E3EPCPZF1FPH",
+    "next_cursor": null
+  }
+}

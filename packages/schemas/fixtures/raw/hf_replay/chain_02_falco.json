@@ -11,6 +11,7 @@
     "proc.name": "nsenter",
     "proc.cmdline": "nsenter --target 1 --mount --uts --ipc --net --pid sh",
     "user.name": "root",
-    "container.id": "c0ffee1234ab"
+    "container.id": "c0ffee1234ab",
+    "k8s.node.provider_id": "aws:///us-east-1a/i-0abc123def4567890"
   }
 }

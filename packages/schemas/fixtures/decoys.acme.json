@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "dcy_acme_0001",
+      "kind": "api_key",
+      "name": "decoy-aws-deploy-key",
+      "placement": "eval-sandbox/configmap/deploy-secrets",
+      "status": "armed",
+      "tripped_at": null,
+      "tripped_by": null,
+      "alert_id": null,
+      "marker": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNKJ28WJE1K9K3YWMWNK",
+    "next_cursor": null
+  }
+}

@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tp_ingestion import BlobStore
 from tp_telemetry import utcnow
-from triagepilot_schemas import NormalizedEvent
+from triagepilot_schemas import Entity, NormalizedEvent
 
 from . import audit
 from .db.models import AgentIdentityRow, AgentViolationRow, DecoyRow, RawEventRow
@@ -82,6 +82,28 @@ def check_agent_scope(db: Session, tenant_id: str, ev: NormalizedEvent, alert_id
                      details={"scope": scope, "alert_id": alert_id, "declared": ident.allowed_scopes[:10]})
         n += 1
     return n
+
+
+def canonical_aliases(db: Session, tenant_id: str, ev: NormalizedEvent) -> list[Entity]:
+    """Extra ``user`` entities for identities known under several names.
+
+    Sourced ONLY from the admin-registered identity inventory (name + aliases), never from event text, so an attacker
+    controlling a log field cannot manufacture a link between two identities.
+    """
+    identities = db.execute(select(AgentIdentityRow).where(AgentIdentityRow.tenant_id == tenant_id)).scalars().all()
+    if not identities:
+        return []
+    names = _identity_names(ev)
+    have = {e.value.lower() for e in ev.entities if e.kind == "user"}
+    extra: list[Entity] = []
+    for ident in identities:
+        known = [ident.name, *ident.aliases]
+        if names & {k.lower() for k in known}:
+            for k in known:
+                if k.lower() not in have:
+                    have.add(k.lower())
+                    extra.append(Entity(kind="user", value=k))
+    return extra
 
 
 # ------------------------------------------------------------------ decoys

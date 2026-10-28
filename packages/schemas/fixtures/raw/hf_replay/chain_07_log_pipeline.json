@@ -4,5 +4,6 @@
   "type": "gap",
   "log_source": "k8s_audit",
   "gap_seconds": 1800,
-  "host": "kube-apiserver-1"
+  "host": "node-ew-04",
+  "instance_id": "i-0abc123def4567890"
 }

@@ -2,9 +2,9 @@
   "data": {
     "window": "24h",
     "open_alerts_by_priority": {
-      "critical": 1,
+      "critical": 5,
       "high": 1,
-      "medium": 31,
+      "medium": 34,
       "low": 16,
       "informational": 0
     },
@@ -95,7 +95,7 @@
       },
       {
         "t": "2026-10-28T07:00:00Z",
-        "value": 4.0
+        "value": 11.0
       },
       {
         "t": "2026-10-28T08:00:00Z",
@@ -110,7 +110,7 @@
         "value": 3.0
       }
     ],
-    "mean_time_to_triage_s": 0.006684000000000001,
+    "mean_time_to_triage_s": 0.0054605,
     "investigations_running": 0,
     "investigations_completed_24h": 2,
     "pending_approvals": 1,
@@ -181,7 +181,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M60ZNNDKNR8AXVTMYKZ91PE5",
+    "request_id": "req_01M610FNG15KP9V6WSQ2ZK16YY",
     "next_cursor": null
   }
 }

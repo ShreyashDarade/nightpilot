@@ -8,10 +8,13 @@
       "status": "ok",
       "provider": "deterministic",
       "degraded": false
+    },
+    "kill_switch": {
+      "engaged": false
     }
   },
   "meta": {
-    "request_id": "req_01M60ZNNEZ26PAKG9WJYA6SW2P",
+    "request_id": "req_01M610FNH48SXH5B1AE2NGZRM9",
     "next_cursor": null
   }
 }

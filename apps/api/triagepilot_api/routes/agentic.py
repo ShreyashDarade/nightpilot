@@ -137,7 +137,13 @@ def get_incident(incident_id: str, ctx: RequestContext = Depends(current)):
     ))
 
 
-@router.get("/review-queue", response_model=Envelope[list[AlertSummary]])
+class ReviewItem(AlertSummary):
+    completeness: float | None = None
+    missing_inputs: list[str] = []
+    review_reason: str | None = None
+
+
+@router.get("/review-queue", response_model=Envelope[list[ReviewItem]])
 def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
     """Low-score + low-completeness alerts: routed to a human, never auto-suppressed (route:human_review)."""
     ctx.require(Permission.ALERTS_READ, "review-queue")
@@ -148,7 +154,14 @@ def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, 
     ).scalars().all()
     flagged = [r for r in rows if "route:human_review" in (r.score or {}).get("reason_codes", [])]
     page, nxt = paginate(flagged[off: off + limit + 1], off, limit)
-    return ok(ctx, [alert_summary(r, latest_run_status(ctx.db, ctx.tenant_id, r.id)) for r in page], nxt)
+    items = []
+    for r in page:
+        s = r.score or {}
+        reason = next((c for c in s.get("reason_codes", []) if c.startswith("review:")), None)
+        items.append(ReviewItem(**alert_summary(r, latest_run_status(ctx.db, ctx.tenant_id, r.id)).model_dump(),
+                                completeness=s.get("completeness"), missing_inputs=list(s.get("missing_inputs", [])),
+                                review_reason=reason))
+    return ok(ctx, items, nxt)
 
 
 # ---------------------------------------------------------------- pages
@@ -268,6 +281,8 @@ def retire_decoy(decoy_id: str, request: Request, ctx: RequestContext = Depends(
     d = get_or_404(ctx.db, DecoyRow, ctx, decoy_id, "decoy", for_update=True)
     if d.status == "retired":
         raise ApiError("CONFLICT", "decoy is already retired")
+    if d.status == "tripped":
+        raise ApiError("CONFLICT", "a tripped decoy is evidence and cannot be retired")
     before = d.status
     d.status = "retired"
     ctx.audit("decoy.retire", f"decoy:{d.id}", {"before": before})
@@ -286,6 +301,7 @@ class AgentIdentityCreate(BaseModel):
     owner: str = Field(min_length=1, max_length=200)
     declared_purpose: str = Field(min_length=1, max_length=1000)
     allowed_scopes: list[str] = Field(default_factory=list, max_length=50)
+    aliases: list[str] = Field(default_factory=list, max_length=20, description="Other canonical names (e.g. the IAM role ARN)")
 
 
 class AgentIdentityOut(BaseModel):
@@ -295,6 +311,7 @@ class AgentIdentityOut(BaseModel):
     owner: str
     declared_purpose: str
     allowed_scopes: list[str]
+    aliases: list[str] = []
     last_seen: datetime | None
     out_of_scope_events_24h: int
     status: Literal["ok", "violating", "suspended"]
@@ -318,7 +335,7 @@ def _ident_out(ctx: RequestContext, i: AgentIdentityRow) -> AgentIdentityOut:
     n = _violations_24h(ctx, i.id)
     status = "suspended" if i.status == "suspended" else ("violating" if n else "ok")
     return AgentIdentityOut(id=i.id, name=i.name, kind=i.kind, owner=i.owner, declared_purpose=i.declared_purpose,
-                            allowed_scopes=list(i.allowed_scopes), last_seen=i.last_seen, out_of_scope_events_24h=n,
+                            allowed_scopes=list(i.allowed_scopes), aliases=list(i.aliases), last_seen=i.last_seen, out_of_scope_events_24h=n,
                             status=status)  # type: ignore[arg-type]
 
 
@@ -344,7 +361,7 @@ def create_identity(body: AgentIdentityCreate, request: Request, ctx: RequestCon
         raise ApiError("CONFLICT", "an identity with this name is already registered")
     i = AgentIdentityRow(id=new_id("agt"), tenant_id=ctx.tenant_id, name=body.name.strip(), kind=body.kind, owner=body.owner.strip(),
                          declared_purpose=body.declared_purpose.strip(), allowed_scopes=[s.strip() for s in body.allowed_scopes if s.strip()],
-                         status="ok", created_at=utcnow())
+                         aliases=[a.strip() for a in body.aliases if a.strip()], status="ok", created_at=utcnow())
     ctx.db.add(i)
     ctx.db.flush()
     ctx.audit("agent_identity.create", f"agent_identity:{i.id}", {"kind": i.kind, "allowed_scopes": i.allowed_scopes})

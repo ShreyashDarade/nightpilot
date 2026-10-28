@@ -115,9 +115,13 @@ def score_incident(
     ranks = {cp.stages[s][0] for s in stages_seen}
     progression = min(cp.progression_cap, cp.progression_per_stage * max(len(ranks) - 1, 0))
 
+    # A link only evidences a chain if BOTH ends contributed a stage. An edge to a benign / exempt / stage-less alert
+    # (e.g. a CI fetch joined by weak correlation) is noise: it must not add points or satisfy the confirmed-link rule.
+    contributing = {c["alert"].alert_id for lst in cands.values() for c in lst}
+    chain_edges = [e for e in edges if e.from_alert_id in contributing and e.to_alert_id in contributing]
     links = 0.0
     kinds: dict[str, int] = defaultdict(int)
-    for e in edges:
+    for e in chain_edges:
         kinds[e.kind] += 1
     for kind, n in kinds.items():
         per, cap = cp.link_points.get(kind, (0.0, 0.0))
@@ -144,7 +148,7 @@ def score_incident(
             continue
         if not _shape_matches(rule, set(stages_seen)):
             continue
-        if rule.get("confirmed_links") and len(members) > 1 and confirmed_links == 0:
+        if rule.get("confirmed_links") and len(contributing) > 1 and confirmed_links == 0:
             reasons.append(f"chain:rule_withheld_inferred_links_only:{rid}")
             continue
         target = Priority(rule["min"])
@@ -159,7 +163,7 @@ def score_incident(
         reasons.append(f"forced:member_alert:{member_top.alert_id}")
 
     completeness = round(sum(a.score.completeness for a in members) / len(members), 4)
-    if len(members) > 1 and not confirmed_links:
+    if len(contributing) > 1 and not confirmed_links:
         reasons.append("chain:inferred_links_only")
     if len(members) > 1 and not edges:
         reasons.append("chain:alerts_not_linked")

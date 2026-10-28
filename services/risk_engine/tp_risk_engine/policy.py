@@ -10,6 +10,7 @@ from triagepilot_schemas import Priority, ScorePolicy
 
 POLICY_V1_VERSION = "risk-policy-1.0"
 POLICY_V1_1_VERSION = "risk-policy-1.1"
+POLICY_V1_2_VERSION = "risk-policy-1.2"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -99,6 +100,13 @@ V1_1_EXTRA_RULES: list[dict] = [
     },
 ]
 
+# Phase 1.5 part 2: a registered non-human identity acting outside its declared scope (tp_risk_engine.agent_scope).
+# The field is computed by the backend from detect_out_of_scope(); privilege/audit/cross-org violations are Critical via
+# the forced rules above, everything else is at least High.
+V1_2_EXTRA_RULES: list[dict] = [
+    {"id": "agent_out_of_scope", "field": "agent_out_of_scope", "equals": True, "min": "high"},
+]
+
 
 def policy_v1_0() -> ScorePolicy:
     """Frozen: the policy scores were computed with at M1. Never edit; add a new version instead."""
@@ -120,11 +128,24 @@ def policy_v1_1() -> ScorePolicy:
     )
 
 
+def policy_v1_2() -> ScorePolicy:
+    """1.1 plus the out-of-scope-agent rule. Same weights and thresholds."""
+    p = policy_v1_1()
+    return ScorePolicy(
+        version=POLICY_V1_2_VERSION, weights=p.weights, thresholds=p.thresholds,
+        min_priority_rules=[*p.min_priority_rules, *[dict(r) for r in V1_2_EXTRA_RULES]],
+    )
+
+
 def default_policy() -> ScorePolicy:
-    return policy_v1_1()
+    return policy_v1_2()
 
 
-POLICIES: dict[str, ScorePolicy] = {POLICY_V1_VERSION: policy_v1_0(), POLICY_V1_1_VERSION: policy_v1_1()}
+POLICIES: dict[str, ScorePolicy] = {
+    POLICY_V1_VERSION: policy_v1_0(),
+    POLICY_V1_1_VERSION: policy_v1_1(),
+    POLICY_V1_2_VERSION: policy_v1_2(),
+}
 
 
 def get_policy(version: str) -> ScorePolicy:

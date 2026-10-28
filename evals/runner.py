@@ -36,9 +36,9 @@ CAVEATS = [
     "Dataset is synthetic and labelled by the author; metrics are regression signals, not production accuracy.",
     "Chain policy constants (stage bonuses, progression/link points, shape thresholds) and the alert weights/thresholds are "
     "UNCALIBRATED defaults: they need design-partner calibration against historical incidents and false-page rates.",
-    "The Hugging Face replay is built from secondhand reporting. The synthetic variant uses my own events; the fixture variant uses "
-    "the backend's real normalized events, but its edges are as complete as the backend's correlation (cluster and cloud events "
-    "currently have no observed link, so the chain surfaces as several incidents rather than one).",
+    "The Hugging Face replay is built from secondhand reporting. The synthetic variant uses my own events; the fixture variant "
+    "uses the backend's real normalized events with edges from the backend's own correlation rules, so it is only as complete as "
+    "that correlation (the SA-to-role identity link is now present; node-instance links are not yet exercised).",
 ]
 
 TENANT = "tnt_acme"

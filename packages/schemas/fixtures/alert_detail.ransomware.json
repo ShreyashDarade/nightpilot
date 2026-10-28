@@ -106,8 +106,8 @@
         "missing:threat_intel_confidence",
         "override:min_priority:critical:ransomware_technique"
       ],
-      "policy_version": "risk-policy-1.1",
-      "computed_at": "2026-10-28T10:07:37.987866Z"
+      "policy_version": "risk-policy-1.2",
+      "computed_at": "2026-10-28T10:21:50.355610Z"
     },
     "entities": [
       {
@@ -185,20 +185,13 @@
         "provenance": "observed"
       }
     ],
-    "related_alert_ids": [
-      "al_acme_0047",
-      "al_acme_0031",
-      "al_acme_0038"
-    ],
+    "related_alert_ids": [],
     "correlation_reasons": [
-      "fingerprint fp1:06dcc9f4589709c48114e833c633019b803bc0cf (fp1, basis: source_alert_id)",
-      "al_acme_0047: shared host acme-fs-02 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0031: shared identity svc-backup within 4 hours [R-USER-4H corr-1.0.0, observed]",
-      "al_acme_0038: shared host acme-fs-02 within 60 minutes [R-HOST-1H corr-1.0.0, observed]"
+      "fingerprint fp1:06dcc9f4589709c48114e833c633019b803bc0cf (fp1, basis: source_alert_id)"
     ]
   },
   "meta": {
-    "request_id": "req_01M60ZNMXNKEPP9G4Q2P43051S",
+    "request_id": "req_01M610FN1GH7KDCAAKGW2JC2MT",
     "next_cursor": null
   }
 }

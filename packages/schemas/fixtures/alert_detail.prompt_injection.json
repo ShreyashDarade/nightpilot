@@ -105,8 +105,8 @@
         "missing:threat_intel_confidence",
         "missing:identity_risk"
       ],
-      "policy_version": "risk-policy-1.1",
-      "computed_at": "2026-10-28T10:07:37.540907Z"
+      "policy_version": "risk-policy-1.2",
+      "computed_at": "2026-10-28T10:21:49.903323Z"
     },
     "entities": [
       {
@@ -206,14 +206,14 @@
     ],
     "correlation_reasons": [
       "fingerprint fp1:35c17e818334f6ed21c101fa2781f7045c5b54ad (fp1, basis: stable_fields)",
-      "al_acme_0024: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0024: shared internal IP 10.24.0.14 within 24 hours (weak signal) [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0025: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.0.0, observed]",
-      "al_acme_0025: shared internal IP 10.24.0.14 within 24 hours (weak signal) [R-HOST-1H corr-1.0.0, observed]"
+      "al_acme_0024: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0024: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0025: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0025: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]"
     ]
   },
   "meta": {
-    "request_id": "req_01M60ZNMX4CPEEAKGSVH3DFYPS",
+    "request_id": "req_01M610FN116WCJ13YZB7JYRD55",
     "next_cursor": null
   }
 }

@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "id": "case_01M610FKSA1VV6JB52VXJFT5BP",
       "tenant_id": "tnt_acme",
       "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
       "severity": "critical",
@@ -13,9 +13,9 @@
         "al_acme_0029",
         "al_acme_0028"
       ],
-      "sla_due_at": "2026-10-28T14:07:39.895403Z",
-      "created_at": "2026-10-28T10:07:39.895403Z",
-      "updated_at": "2026-10-28T10:07:39.934696Z",
+      "sla_due_at": "2026-10-28T14:21:52.298413Z",
+      "created_at": "2026-10-28T10:21:52.298413Z",
+      "updated_at": "2026-10-28T10:21:52.314458Z",
       "tags": [
         "phishing",
         "lateral-movement",
@@ -24,7 +24,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M60ZNN9YY73TAK2T6468T3RW",
+    "request_id": "req_01M610FNCPVTWD6FY2T5DB5A6V",
     "next_cursor": null
   }
 }

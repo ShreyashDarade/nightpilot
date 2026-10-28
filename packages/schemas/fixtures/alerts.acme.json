@@ -1,6 +1,56 @@
 {
   "data": [
     {
+      "id": "al_acme_0056",
+      "tenant_id": "tnt_acme",
+      "title": "Audit log gap: k8s_audit (1800s)",
+      "priority": "critical",
+      "risk_score": 72.73,
+      "status": "new",
+      "source": "log_pipeline",
+      "primary_entity": {
+        "kind": "host",
+        "value": "node-ew-04",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:58:00Z",
+      "last_seen": "2026-10-28T07:58:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1070"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0051",
+      "tenant_id": "tnt_acme",
+      "title": "Runtime: Container escape attempt: privileged mount of host filesystem",
+      "priority": "medium",
+      "risk_score": 68.46,
+      "status": "new",
+      "source": "falco",
+      "primary_entity": {
+        "kind": "host",
+        "value": "eval-runner-7f9c4",
+        "criticality": null,
+        "labels": [
+          "sandbox"
+        ]
+      },
+      "first_seen": "2026-10-28T07:12:00Z",
+      "last_seen": "2026-10-28T07:12:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1611"
+      ],
+      "latest_run_status": null
+    },
+    {
       "id": "al_acme_0022",
       "tenant_id": "tnt_acme",
       "title": "Credential dumping: LSASS memory access by non-system process",
@@ -45,6 +95,31 @@
       "case_id": null,
       "attack_techniques": [
         "T1486"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0055",
+      "tenant_id": "tnt_acme",
+      "title": "Audit logging disabled or deleted: StopLogging",
+      "priority": "critical",
+      "risk_score": 64.23,
+      "status": "new",
+      "source": "cloudtrail",
+      "primary_entity": {
+        "kind": "host",
+        "value": "i-0abc123def4567890",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:55:00Z",
+      "last_seen": "2026-10-28T07:55:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1070",
+        "T1562.008"
       ],
       "latest_run_status": null
     },
@@ -186,9 +261,35 @@
       "last_seen": "2026-10-28T10:42:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "case_id": "case_01M610FKSA1VV6JB52VXJFT5BP",
       "attack_techniques": [
         "T1021.002"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0052",
+      "tenant_id": "tnt_acme",
+      "title": "Kubernetes: ClusterRoleBinding to cluster-admin created by system:serviceaccount:eval-sandbox:eval-runner",
+      "priority": "critical",
+      "risk_score": 60.77,
+      "status": "new",
+      "source": "k8s_audit",
+      "primary_entity": {
+        "kind": "host",
+        "value": "eval-runner-7f9c4",
+        "criticality": null,
+        "labels": [
+          "sandbox"
+        ]
+      },
+      "first_seen": "2026-10-28T07:25:00Z",
+      "last_seen": "2026-10-28T07:25:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1098"
       ],
       "latest_run_status": null
     },
@@ -217,6 +318,54 @@
       "latest_run_status": null
     },
     {
+      "id": "al_acme_0054",
+      "tenant_id": "tnt_acme",
+      "title": "Cross-organization data access: ListBucket on s3://partner-model-weights",
+      "priority": "medium",
+      "risk_score": 60.0,
+      "status": "new",
+      "source": "cloudtrail",
+      "primary_entity": {
+        "kind": "user",
+        "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:44:00Z",
+      "last_seen": "2026-10-28T07:44:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1530"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0053",
+      "tenant_id": "tnt_acme",
+      "title": "Cross-organization data access: GetObject on s3://partner-model-weights/private/shard-0001.bin",
+      "priority": "medium",
+      "risk_score": 60.0,
+      "status": "new",
+      "source": "cloudtrail",
+      "primary_entity": {
+        "kind": "user",
+        "value": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+        "criticality": null,
+        "labels": []
+      },
+      "first_seen": "2026-10-28T07:41:00Z",
+      "last_seen": "2026-10-28T07:41:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1530"
+      ],
+      "latest_run_status": null
+    },
+    {
       "id": "al_acme_0048",
       "tenant_id": "tnt_acme",
       "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
@@ -234,7 +383,7 @@
       "last_seen": "2026-10-28T09:50:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "case_id": "case_01M610FKSA1VV6JB52VXJFT5BP",
       "attack_techniques": [
         "T1566.002"
       ],
@@ -258,9 +407,35 @@
       "last_seen": "2026-10-28T10:28:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "case_id": "case_01M610FKSA1VV6JB52VXJFT5BP",
       "attack_techniques": [
         "T1059.001"
+      ],
+      "latest_run_status": null
+    },
+    {
+      "id": "al_acme_0050",
+      "tenant_id": "tnt_acme",
+      "title": "Egress not allowlisted: Proxy request from eval-runner-7f9c4 to pkg-registry-cache.internal/npm/..%2f..%2fadmin/cache/_proxy?url=http://169.254.169....",
+      "priority": "critical",
+      "risk_score": 58.18,
+      "status": "new",
+      "source": "proxy",
+      "primary_entity": {
+        "kind": "host",
+        "value": "eval-runner-7f9c4",
+        "criticality": null,
+        "labels": [
+          "sandbox"
+        ]
+      },
+      "first_seen": "2026-10-28T07:00:00Z",
+      "last_seen": "2026-10-28T07:00:00Z",
+      "occurrence_count": 1,
+      "owner_id": null,
+      "case_id": null,
+      "attack_techniques": [
+        "T1190"
       ],
       "latest_run_status": null
     },
@@ -522,7 +697,7 @@
       "last_seen": "2026-10-28T10:12:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M60ZNKBQ2APN69MJNS59G1HS",
+      "case_id": "case_01M610FKSA1VV6JB52VXJFT5BP",
       "attack_techniques": [
         "T1078"
       ],
@@ -1174,7 +1349,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M60ZNMRRMTZFDKKTQR4XZSH5",
+    "request_id": "req_01M610FMWTSPJ9MMVGKJKD34AF",
     "next_cursor": null
   }
 }

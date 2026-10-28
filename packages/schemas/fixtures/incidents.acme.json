@@ -1,0 +1,202 @@
+{
+  "data": [
+    {
+      "id": "inc_01M610FJ2E42KSVBAT8P2B3B1J",
+      "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
+      "priority": "critical",
+      "score": 100.0,
+      "stage_reached": "collection",
+      "stages_seen": [
+        "initial_access",
+        "escape_attempt",
+        "privilege_escalation",
+        "defense_evasion",
+        "collection"
+      ],
+      "alert_ids": [
+        "al_acme_0050",
+        "al_acme_0051",
+        "al_acme_0052",
+        "al_acme_0053",
+        "al_acme_0054",
+        "al_acme_0055",
+        "al_acme_0056"
+      ],
+      "entity_count": 18,
+      "first_seen": "2026-10-28T07:00:00Z",
+      "last_seen": "2026-10-28T07:58:00Z",
+      "paged": true,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FHKZ1ZNHTQ1D6F02Z0PA",
+      "title": "Lateral Movement: Remote SMB Admin Share Access (+3 linked alerts)",
+      "priority": "critical",
+      "score": 91.88,
+      "stage_reached": "lateral_movement",
+      "stages_seen": [
+        "initial_access",
+        "execution",
+        "credential_access",
+        "lateral_movement"
+      ],
+      "alert_ids": [
+        "al_acme_0028",
+        "al_acme_0029",
+        "al_acme_0048",
+        "al_acme_0049"
+      ],
+      "entity_count": 13,
+      "first_seen": "2026-10-28T09:50:00Z",
+      "last_seen": "2026-10-28T10:42:00Z",
+      "paged": true,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FHKT2BQ5Q2CMFPE9PPFG",
+      "title": "Credential dumping: LSASS memory access by non-system process (+2 linked alerts)",
+      "priority": "critical",
+      "score": 85.87,
+      "stage_reached": "exfiltration",
+      "stages_seen": [
+        "credential_access",
+        "privilege_escalation",
+        "exfiltration"
+      ],
+      "alert_ids": [
+        "al_acme_0022",
+        "al_acme_0040",
+        "al_acme_0041"
+      ],
+      "entity_count": 5,
+      "first_seen": "2026-10-28T02:29:00Z",
+      "last_seen": "2026-10-28T05:36:00Z",
+      "paged": true,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FJ183W6JBKBTS2F71DHW",
+      "title": "Potential Data Exfiltration: Large Outbound Transfer (+2 linked alerts)",
+      "priority": "medium",
+      "score": 66.74,
+      "stage_reached": "exfiltration",
+      "stages_seen": [
+        "credential_access",
+        "exfiltration"
+      ],
+      "alert_ids": [
+        "al_acme_0032",
+        "al_acme_0034",
+        "al_acme_0036"
+      ],
+      "entity_count": 4,
+      "first_seen": "2026-10-27T15:50:59.549000Z",
+      "last_seen": "2026-10-27T21:10:05.258000Z",
+      "paged": false,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FHKWGDKJEAMT5S54F93Z",
+      "title": "sshd: brute force trying to get access to the system (+3 linked alerts)",
+      "priority": "medium",
+      "score": 57.83,
+      "stage_reached": "credential_access",
+      "stages_seen": [
+        "initial_access",
+        "credential_access"
+      ],
+      "alert_ids": [
+        "al_acme_0023",
+        "al_acme_0024",
+        "al_acme_0025",
+        "al_acme_0027"
+      ],
+      "entity_count": 9,
+      "first_seen": "2026-10-28T06:45:00Z",
+      "last_seen": "2026-10-28T08:29:05.047000Z",
+      "paged": false,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FJ1KVK5VCRS63KVZJ59X",
+      "title": "Ransomware Behavior Detected: Mass File Encryption",
+      "priority": "critical",
+      "score": 53.22,
+      "stage_reached": "impact",
+      "stages_seen": [
+        "impact"
+      ],
+      "alert_ids": [
+        "al_acme_0046"
+      ],
+      "entity_count": 2,
+      "first_seen": "2026-10-28T08:31:00Z",
+      "last_seen": "2026-10-28T08:31:00Z",
+      "paged": true,
+      "forced_by_rule": "ransomware_technique"
+    },
+    {
+      "id": "inc_01M610FHKP9PF4955WZ4SK7KGE",
+      "title": "Windows logon failure (+2 linked alerts)",
+      "priority": "medium",
+      "score": 50.86,
+      "stage_reached": "privilege_escalation",
+      "stages_seen": [
+        "credential_access",
+        "privilege_escalation"
+      ],
+      "alert_ids": [
+        "al_acme_0016",
+        "al_acme_0017",
+        "al_acme_0019"
+      ],
+      "entity_count": 13,
+      "first_seen": "2026-10-27T23:12:28.879000Z",
+      "last_seen": "2026-10-28T00:58:25.705000Z",
+      "paged": false,
+      "forced_by_rule": null
+    },
+    {
+      "id": "inc_01M610FJ14SABBR0SFTYBMXEVV",
+      "title": "Unusual Process Execution Path (+1 linked alerts)",
+      "priority": "medium",
+      "score": 36.5,
+      "stage_reached": "persistence",
+      "stages_seen": [
+        "persistence"
+      ],
+      "alert_ids": [
+        "al_acme_0031",
+        "al_acme_0045"
+      ],
+      "entity_count": 3,
+      "first_seen": "2026-10-27T15:45:16.846000Z",
+      "last_seen": "2026-10-28T10:42:46.413000Z",
+      "paged": false,
+      "forced_by_rule": "alert_priority:al_acme_0031"
+    },
+    {
+      "id": "inc_01M610FHKFYWPG5DT17FA6SEDS",
+      "title": "Multiple web server 400 error codes from same source IP (+1 linked alerts)",
+      "priority": "low",
+      "score": 33.09,
+      "stage_reached": "discovery",
+      "stages_seen": [
+        "discovery"
+      ],
+      "alert_ids": [
+        "al_acme_0002",
+        "al_acme_0009"
+      ],
+      "entity_count": 8,
+      "first_seen": "2026-10-27T15:48:52.776000Z",
+      "last_seen": "2026-10-27T17:02:01.054000Z",
+      "paged": false,
+      "forced_by_rule": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M610FNHFRXDT1YPJ293E0VA5",
+    "next_cursor": null
+  }
+}

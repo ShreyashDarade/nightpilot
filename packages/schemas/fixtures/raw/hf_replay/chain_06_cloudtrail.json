@@ -7,7 +7,7 @@
   "sourceIPAddress": "198.51.100.77",
   "userIdentity": {
     "type": "AssumedRole",
-    "arn": "arn:aws:sts::111111111111:assumed-role/eval-runner/session1",
+    "arn": "arn:aws:sts::111111111111:assumed-role/node-ew-role/i-0abc123def4567890",
     "accountId": "111111111111"
   },
   "recipientAccountId": "111111111111",

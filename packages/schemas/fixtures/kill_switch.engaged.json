@@ -1,0 +1,15 @@
+{
+  "data": {
+    "engaged": true,
+    "scope": "tenant",
+    "tenant_id": "tnt_acme",
+    "runs_stopped": 0,
+    "engaged_by": "usr_admin_northstar",
+    "at": "2026-10-28T10:21:54.384490Z",
+    "reason": "fixture drill"
+  },
+  "meta": {
+    "request_id": "req_01M610FNTD74R3M48CWR44WKV4",
+    "next_cursor": null
+  }
+}

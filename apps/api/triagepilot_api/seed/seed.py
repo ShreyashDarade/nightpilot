@@ -16,8 +16,10 @@ from tp_telemetry import utcnow
 from ..config import get_settings
 from ..db.base import Base, get_engine, system_session, tenant_session
 from ..db.models import (
+    AgentIdentityRow,
     AssetRow,
     ConnectorRow,
+    DecoyRow,
     KnowledgeDocRow,
     MembershipRow,
     TenantRow,
@@ -25,6 +27,7 @@ from ..db.models import (
 )
 from ..ingest_service import ingest_batch
 from ..pipeline import SeqIds
+from .hf_replay import attack_chain
 from .samples import PROFILES, build_events
 
 log = logging.getLogger("triagepilot.seed")
@@ -90,7 +93,8 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
             db.add(TenantRow(id=tid, name=name, parent_id=parent))
         pw = hash_password(DEV_PASSWORD)
         for uid, email, name, _roles, default in USERS:
-            db.add(UserRow(id=uid, email=email, display_name=name, password_hash=pw, default_tenant_id=default))
+            db.add(UserRow(id=uid, email=email, display_name=name, password_hash=pw, default_tenant_id=default,
+                           is_platform=(email == "admin@northstar.test")))  # the platform operator (MSSP parent admin)
         db.flush()
         for uid, _e, _n, roles, _d in USERS:
             for tid, role in roles.items():
@@ -119,6 +123,21 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
                     config={"base_url": f"https://{ctype}.{profile.domain}"} if ctype in {"wazuh", "elastic"} else {},
                     health={"status": "healthy"}, created_at=now,
                 ))
+            if tid == "tnt_acme":  # registered agents + a decoy so the agentic screens have data
+                for name, kind, owner, purpose, scopes in [
+                    ("system:serviceaccount:eval-sandbox:eval-runner", "service_account", "ml-platform@acme.test",
+                     "Runs model evaluations in the sandbox namespace",
+                     ["egress:models.internal", "k8s:get:*", "k8s:list:*", "k8s:watch:*"]),
+                    ("ci-release-bot", "ci_token", "release-eng@acme.test", "Builds and publishes release artifacts",
+                     ["egress:pkg-registry-cache.internal", "aws:s3:GetObject", "aws:s3:PutObject"]),
+                ]:
+                    db.add(AgentIdentityRow(id=f"agt_acme_{kind}_{len(name)}", tenant_id=tid, name=name, kind=kind, owner=owner,
+                                            declared_purpose=purpose, allowed_scopes=scopes, status="ok", created_at=now,
+                                            aliases=["arn:aws:iam::111111111111:role/eval-runner"] if name.endswith("eval-runner") else []))
+                db.add(DecoyRow(id="dcy_acme_0001", tenant_id=tid, kind="api_key", name="decoy-aws-deploy-key",
+                                placement="eval-sandbox/configmap/deploy-secrets", marker="tp-decoy-apikey-0123456789abcdef",
+                                status="armed", created_by="usr_admin_northstar", created_at=now))
+                db.flush()
             events = build_events(profile, anchor)
             n_alerts = 0
             for source in ("wazuh", "elastic"):
@@ -127,6 +146,14 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
                                    correlation_id="seed", source_ip=None, ids=ids)
                 assert not res["rejected"], res["rejected"]
                 n_alerts += res["accepted"]
+            if tid == "tnt_acme":  # Hugging Face-style sandbox-escape replay (synthetic): drives incidents, pages, scope violations
+                chain = attack_chain(anchor - timedelta(hours=5))
+                for source in ("proxy", "falco", "k8s_audit", "cloudtrail", "log_pipeline"):
+                    batch = [e for s, e in chain if s == source]
+                    res = ingest_batch(db, tenant_id=tid, actor="system:seed", source=source, events=batch,
+                                       ingest_key=f"seed-hf-{source}", correlation_id="seed", source_ip=None, ids=ids)
+                    assert not res["rejected"], res["rejected"]
+                    n_alerts += res["accepted"]
             counts[tid] = n_alerts
     return counts
 

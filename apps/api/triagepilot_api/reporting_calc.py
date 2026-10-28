@@ -28,6 +28,8 @@ from triagepilot_schemas import (
 
 from . import intel
 from .db.models import (
+    LEAN_ALERT,
+    LEAN_RUN_KEEP_RESULT,
     ActionRequestRow,
     AlertRow,
     CaseAlertRow,
@@ -43,6 +45,7 @@ from .db.models import (
 from .errors import ApiError
 
 MAX_WINDOW_DAYS = 92
+METRICS_DEPS = ("alerts", "investigation_runs", "cases", "case_events", "case_alerts", "action_requests", "pages", "incidents", "ai_usage")
 
 
 def zone(name: str) -> ZoneInfo:
@@ -83,7 +86,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
     validate_window(wf, wt)
     tz = zone(tz_name)
     now = utcnow()
-    alerts = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.first_seen >= wf, AlertRow.first_seen <= wt)).scalars().all()
+    alerts = db.execute(select(AlertRow).options(*LEAN_ALERT).where(AlertRow.tenant_id == tenant_id, AlertRow.first_seen >= wf, AlertRow.first_seen <= wt)).scalars().all()
     by_prio = Counter({p: 0 for p in Priority})
     by_status = Counter({s: 0 for s in AlertStatus})
     tech_counts: dict[str, dict[str, Any]] = defaultdict(lambda: {"n": 0, "open": 0, "last": None})
@@ -103,16 +106,20 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
                                  description=info["summary"] if info else "", alert_count=c["n"], open_alert_count=c["open"],
                                  last_seen=c["last"], url=intel.technique_url(t)))
 
-    runs = db.execute(select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id,
+    runs = db.execute(select(InvestigationRunRow).options(*LEAN_RUN_KEEP_RESULT).where(InvestigationRunRow.tenant_id == tenant_id,
                                                         InvestigationRunRow.created_at >= wf, InvestigationRunRow.created_at <= wt)).scalars().all()
     run_status = Counter({s: 0 for s in RunStatus})
     verdicts: Counter[str] = Counter()
-    cost, validities = 0.0, []
+    cost, unmetered, validities = 0.0, 0, []
     for r in runs:
         run_status[RunStatus(r.status)] += 1
         if r.verdict:
             verdicts[f"verdict:{r.verdict}"] += 1
-        cost += sum(float(u.get("cost_usd", 0) or 0) for u in r.usage)
+        for u in r.usage:  # an unknown price (None) is excluded from the sum and counted, never treated as 0
+            if u.get("cost_usd") is None:
+                unmetered += u.get("provider") not in ("deterministic", "stub")
+            else:
+                cost += float(u["cost_usd"])
         v = (r.result or {}).get("verifier")
         if v and v.get("citation_validity") is not None:
             validities.append(float(v["citation_validity"]))
@@ -167,6 +174,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
         time_to_triage_p50_s=percentile(triage, 0.5), time_to_triage_p90_s=percentile(triage, 0.9),
         time_to_close_p50_s=percentile(close_secs, 0.5), investigations_total=len(runs), investigations_by_status=dict(run_status),
         citation_validity_avg=round(sum(validities) / len(validities), 3) if validities else None, ai_cost_usd=round(cost, 4),
+        **({"ai_unmetered_calls": unmetered} if "ai_unmetered_calls" in SocMetrics.model_fields else {}),
         actions_by_status=dict(act_status), cases_opened=len(opened), cases_closed=len(closed), sla_breaches=len(sla),
         pages_sent=len(pages), top_techniques=top, series=[MetricSeriesPoint(day=d, **v) for d, v in series.items()],
     )

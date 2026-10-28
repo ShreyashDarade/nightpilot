@@ -1,8 +1,11 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft, Braces, CalendarClock, FileBarChart, FileCode2, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSystemHealth } from '@/api/hooks';
 import { exportReport, useReport, type ExportFormat } from '@/api/hooks-phase2';
-import type { Report, VerifierReport } from '@/api/types';
+import { ModelChip } from '@/components/model-chip';
+import { providerLabel, reasonText } from '@/lib/ai-format';
+import type { AIProviderId, Report, VerifierReport } from '@/api/types';
 import { useSession } from '@/app/session';
 import { AIBadge, Pill } from '@/components/badges';
 import { PageHeader, Panel, Stat } from '@/components/panel';
@@ -37,6 +40,19 @@ function UnverifiedBanner({ v }: { v: VerifierReport }) {
       </ul>
     </div>
   );
+}
+
+/** Narration provider: the report's own record when present, else the tenant's current setting (labelled as such). */
+function NarrationChip({ r }: { r: Report }) {
+  const health = useSystemHealth();
+  if (!r.params.include_ai_summary && !r.ai_summary) return <span className="text-subtle">No AI summary</span>;
+  const own = r.ai_provider;
+  const cur = health.data?.model_gateway.purposes?.report_narration;
+  const provider = own ?? cur?.provider ?? health.data?.model_gateway.provider ?? 'deterministic';
+  const model = own ? r.ai_model : cur?.model;
+  const name = providerLabel[provider as AIProviderId] ?? provider;
+  const label = provider === 'deterministic' ? 'Deterministic' : model ? `${name} · ${model}` : name;
+  return <ModelChip label={label} provider={provider} degraded={!!r.degraded_reason} reason={reasonText(r.degraded_reason ?? (own ? null : cur?.reason))} note={own ? 'Recorded on this report' : "This report doesn't record its provider; showing the tenant's current narration setting"} />;
 }
 
 function Generating({ r }: { r: Report }) {
@@ -108,10 +124,11 @@ export function ReportViewerPage() {
         subtitle={<>Window {utc(r.params.window_from)} → {utc(r.params.window_to)} · displayed in <span className="font-mono">{r.params.timezone}</span></>}
         actions={<>{back}{exportBtn('json', Braces, 'JSON')}{exportBtn('csv', FileSpreadsheet, 'CSV')}{exportBtn('html', FileCode2, 'HTML / print')}</>}
       />
-      <div className="glass mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="glass mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Status"><ReportStatusPill status={r.status} /></Stat>
         <Stat label="Created">{actorLabel(r.created_by, s.userId)} · <Time iso={r.created_at} /></Stat>
         <Stat label="Source">{r.schedule_id ? <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden /> Schedule <span className="font-mono text-xs">{r.schedule_id}</span></span> : 'On demand'}</Stat>
+        <Stat label="Narrated by"><NarrationChip r={r} /></Stat>
         <Stat label="Report id"><span className="font-mono text-xs">{r.id}</span></Stat>
         <Stat label="Content hash (sha256)">{r.content_hash ? <span className="block truncate font-mono text-xs" title={r.content_hash}>{r.content_hash}</span> : <span className="text-subtle">Set when ready</span>}</Stat>
       </div>

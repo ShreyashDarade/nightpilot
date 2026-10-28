@@ -10,10 +10,6 @@
     },
     "alerts_trend": [
       {
-        "t": "2026-10-27T13:00:00Z",
-        "value": 0.0
-      },
-      {
         "t": "2026-10-27T14:00:00Z",
         "value": 0.0
       },
@@ -108,9 +104,13 @@
       {
         "t": "2026-10-28T13:00:00Z",
         "value": 0.0
+      },
+      {
+        "t": "2026-10-28T14:00:00Z",
+        "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.009562,
+    "mean_time_to_triage_s": 0.01588525,
     "investigations_running": 0,
     "investigations_completed_24h": 4,
     "pending_approvals": 1,
@@ -142,8 +142,29 @@
       "status": "ok",
       "provider": "deterministic",
       "degraded": false,
-      "p95_latency_ms": 9,
-      "spend_24h_usd": 0.0
+      "purposes": {
+        "investigation": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "report_narration": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "hunt_ranking": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        }
+      },
+      "p95_latency_ms": 7,
+      "spend_24h_usd": 0.0,
+      "unmetered_calls_24h": 0
     },
     "top_techniques": [
       {
@@ -181,7 +202,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61CAWVPQ2YA7PPM0MWKBKGY",
+    "request_id": "req_01M61DZE8Z246NEWV0NSTR4BKC",
     "next_cursor": null
   }
 }

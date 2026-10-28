@@ -46,8 +46,9 @@ def paginate(rows: list[T], offset: int, limit: int) -> tuple[list[T], str | Non
     return rows, None
 
 
-def ok(ctx: RequestContext, data: Any, next_cursor: str | None = None) -> dict[str, Any]:
-    return wrap(data, ctx.request_id, next_cursor)
+def ok(ctx: RequestContext, data: Any, next_cursor: str | None = None, *, warnings: list[str] | None = None,
+       recommended: dict[str, Any] | None = None) -> dict[str, Any]:
+    return wrap(data, ctx.request_id, next_cursor, warnings=warnings, recommended=recommended)
 
 
 def get_or_404(db: Session, model: Any, ctx: RequestContext, ident: str, what: str, *, for_update: bool = False) -> Any:

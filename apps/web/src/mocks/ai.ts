@@ -4,9 +4,9 @@
  * - Key changes need X-Reauth-Token; settings PUT needs If-Match and returns 409 on a stale version.
  * - Roles: admin edits; soc_manager reads settings/usage and may test; others get 403.
  */
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import type { AIProviderId, AIProviderTestResult, AIPurpose, AISettings, AIUsageSummary } from '@/api/types';
-import { CATALOG, LIVE_EXTRA, PROVIDERS, aiState, persistAi } from './ai-state';
+import { CATALOG, LIVE_EXTRA, MOONSHOT_HOSTS, PROVIDERS, RECOMMENDED, aiState, persistAi } from './ai-state';
 import { audit, body, fail, guarded, hasReauth, invalid, notFound, ok, reauthRequired, runs } from './handlers';
 
 const PURPOSES: AIPurpose[] = ['investigation', 'report_narration', 'hunt_ranking'];
@@ -16,14 +16,18 @@ const keyWorks = (k: string) => !/bad|invalid/i.test(k);
 const lat = (lo: number, hi: number) => Math.round(lo + Math.random() * (hi - lo));
 
 export const aiHandlers = [
-  http.get('*/v1/ai/providers', guarded('viewAi', ({ c }) => ok(PROVIDERS.map((p) => aiState(c.tid).providers[p])))),
+  http.get('*/v1/ai/providers', guarded('viewAi', ({ c }) => {
+    const t = aiState(c.tid);
+    return ok(PROVIDERS.map((p) => (p === 'moonshot' ? { ...t.providers[p], api_host: MOONSHOT_HOSTS[t.settings.provider_regions?.moonshot ?? 'global'] ?? 'api.moonshot.ai' } : t.providers[p])));
+  })),
 
   http.put('*/v1/ai/providers/:provider/key', guarded('manageAi', async ({ c, d }, req, p) => {
     if (!isProvider(p.provider)) return notFound('Provider');
     const t = aiState(c.tid);
     const info = t.providers[p.provider];
     if (!info.key_required) return invalid(`${info.name} does not use an API key.`, 'provider');
-    if (!hasReauth(req, c.sub)) return reauthRequired();
+    // Like the live API: a missing/expired re-auth token on the key routes is a 401 (the client must not sign out).
+    if (!hasReauth(req, c.sub)) return fail('AUTHENTICATION_REQUIRED', 'Re-authentication required: POST /v1/auth/reauth and send X-Reauth-Token', 401);
     const b = await body<{ api_key?: string }>(req);
     const key = (b.api_key ?? '').trim();
     if (key.length < 8) return invalid('api_key looks too short.', 'api_key'); // never echo the value
@@ -57,7 +61,7 @@ export const aiHandlers = [
     const tested_at = new Date().toISOString();
     let r: AIProviderTestResult;
     if (p.provider === 'deterministic') r = { provider: p.provider, ok: true, latency_ms: 1, status: 'ok', models_found: 1, tested_at };
-    else if (p.provider === 'ollama') r = { provider: p.provider, ok: false, latency_ms: null, status: 'unreachable', models_found: 0, error_category: 'connection_refused', tested_at };
+    else if (p.provider === 'ollama') r = { provider: p.provider, ok: false, latency_ms: null, status: 'unreachable', models_found: 0, error_category: 'ollama_not_configured', tested_at };
     else if (!info.key_configured) r = { provider: p.provider, ok: false, latency_ms: null, status: 'auth_failed', models_found: 0, error_category: 'no_key_configured', tested_at };
     else if (t.keyValid[p.provider] === false) r = { provider: p.provider, ok: false, latency_ms: lat(120, 260), status: 'auth_failed', models_found: 0, error_category: 'invalid_api_key', tested_at };
     else r = { provider: p.provider, ok: true, latency_ms: lat(180, 620), status: 'ok', models_found: CATALOG[p.provider].length + (LIVE_EXTRA[p.provider] ? 1 : 0), tested_at };
@@ -75,7 +79,10 @@ export const aiHandlers = [
     return ok([...CATALOG[p.provider].map((m) => ({ ...m, source: live ? ('provider_api' as const) : m.source })), ...extra]);
   })),
 
-  http.get('*/v1/ai/settings', guarded('viewAi', ({ c }) => ok(aiState(c.tid).settings))),
+  http.get('*/v1/ai/settings', guarded('viewAi', ({ c }) => {
+    const id = `req_${Date.now().toString(36)}`;
+    return HttpResponse.json({ data: aiState(c.tid).settings, meta: { request_id: id, next_cursor: null, recommended: RECOMMENDED } }, { headers: { 'X-Request-ID': id } });
+  })),
   http.put('*/v1/ai/settings', guarded('manageAi', async ({ c, d }, req) => {
     const t = aiState(c.tid);
     const ifMatch = req.headers.get('if-match');
@@ -91,31 +98,42 @@ export const aiHandlers = [
     }
     if (!(Number(b.max_cost_per_run_usd) >= 0 && Number(b.max_cost_per_run_usd) <= 20)) return invalid('max_cost_per_run_usd must be between 0 and 20.', 'max_cost_per_run_usd');
     if (b.monthly_budget_usd != null && !(b.monthly_budget_usd >= 0)) return invalid('monthly_budget_usd must be 0 or more.', 'monthly_budget_usd');
+    const region = b.provider_regions?.moonshot;
+    if (region && !MOONSHOT_HOSTS[region]) return invalid('provider_regions.moonshot must be "global" or "cn".', 'provider_regions.moonshot');
     t.settings = {
       tenant_id: c.tid,
       allow_hosted: !!b.allow_hosted,
-      purposes: Object.fromEntries(PURPOSES.map((x) => [x, { ...b.purposes![x]!, model: b.purposes![x]!.provider === 'deterministic' ? 'rules-v1' : b.purposes![x]!.model }])) as AISettings['purposes'],
+      purposes: Object.fromEntries(PURPOSES.map((x) => [x, { ...b.purposes![x]!, model: b.purposes![x]!.provider === 'deterministic' ? 'deterministic' : b.purposes![x]!.model }])) as AISettings['purposes'],
       fallback_to_deterministic: b.fallback_to_deterministic ?? true,
       max_cost_per_run_usd: Number(b.max_cost_per_run_usd),
       monthly_budget_usd: b.monthly_budget_usd ?? null,
       redact_before_hosted: b.redact_before_hosted ?? true,
+      provider_regions: { ...(t.settings.provider_regions ?? {}), ...(b.provider_regions ?? {}) },
       version: t.settings.version + 1,
       updated_by: c.sub,
       updated_at: new Date().toISOString(),
     };
     audit(d, c.tid, c.sub, 'ai.settings.update', 'ai_settings', 'success', { version: t.settings.version, allow_hosted: t.settings.allow_hosted });
     persistAi();
-    return ok(t.settings);
+    // meta.warnings: a per-run cost cap can't be enforced for a model whose price is unknown.
+    const priceOf = (prov: AIProviderId, model: string) => [...CATALOG[prov], ...(LIVE_EXTRA[prov] ? [LIVE_EXTRA[prov]!] : [])].find((mm) => mm.id === model)?.input_usd_per_mtok;
+    const warnings = t.settings.allow_hosted
+      ? [...new Set(PURPOSES.map((x) => t.settings.purposes[x]).filter((ps) => ps.provider !== 'deterministic' && priceOf(ps.provider, ps.model) == null).map((ps) => `cost cap not enforceable for ${ps.model}`))]
+      : [];
+    const res = ok(t.settings);
+    if (!warnings.length) return res;
+    const id = res.headers.get('X-Request-ID') ?? '';
+    return HttpResponse.json({ data: t.settings, meta: { request_id: id, next_cursor: null, warnings } }, { headers: { 'X-Request-ID': id } });
   })),
 
   http.get('*/v1/ai/usage', guarded('viewAi', ({ c }, req) => {
     const q = new URL(req.url).searchParams;
     const t = aiState(c.tid);
     const n = [...runs.values()].filter((r) => r.base.tenant_id === c.tid).length;
-    const by: AIUsageSummary['by_provider'] = { deterministic: { calls: 40 + n * 3, input_tokens: 0, output_tokens: 0, cost_usd: 0, p50_latency_ms: 35, p95_latency_ms: 90, errors: 0, fallbacks: 0 } };
+    const by: AIUsageSummary['by_provider'] = { deterministic: { calls: 40 + n * 3, input_tokens: 0, output_tokens: 0, cost_usd: 0, unmetered_calls: 0, p50_latency_ms: 35, p95_latency_ms: 90, errors: 0, fallbacks: 0 } };
     PROVIDERS.filter((p) => t.providers[p].hosted && t.providers[p].key_configured).forEach((p, i) => {
       const ok = t.keyValid[p] !== false;
-      by[p] = { calls: ok ? 18 + i * 7 : 3, input_tokens: ok ? 182_400 + i * 9000 : 0, output_tokens: ok ? 24_300 + i * 1500 : 0, cost_usd: ok && CATALOG[p][0]?.input_usd_per_mtok != null ? 0.97 + i * 0.4 : 0, p50_latency_ms: 2100 + i * 300, p95_latency_ms: 6400 + i * 700, errors: ok ? 1 : 3, fallbacks: ok ? 1 : 3 };
+      by[p] = { calls: ok ? 18 + i * 7 : 3, input_tokens: ok ? 182_400 + i * 9000 : 0, output_tokens: ok ? 24_300 + i * 1500 : 0, cost_usd: ok && CATALOG[p][0]?.input_usd_per_mtok != null ? 0.97 + i * 0.4 : 0, unmetered_calls: ok && CATALOG[p][0]?.input_usd_per_mtok == null ? 18 + i * 7 : 0, p50_latency_ms: 2100 + i * 300, p95_latency_ms: 6400 + i * 700, errors: ok ? 1 : 3, fallbacks: ok ? 1 : 3 };
     });
     const mtd = Object.values(by).reduce((s, x) => s + (x.cost_usd ?? 0), 0);
     return ok({ window_from: q.get('from') ?? new Date(Date.now() - 30 * 86_400_000).toISOString(), window_to: q.get('to') ?? new Date().toISOString(), by_provider: by, month_to_date_cost_usd: Math.round(mtd * 100) / 100, monthly_budget_usd: t.settings.monthly_budget_usd ?? null } satisfies AIUsageSummary);

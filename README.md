@@ -157,11 +157,25 @@ and rejected actions, SLA breaches, pages), so the Reports dashboards have real 
 
 ### AI provider (optional)
 
-The deterministic provider is the default and needs no key. Hosted inference is an explicit choice: it needs
-`TRIAGEPILOT_MODEL_PROVIDER=anthropic` (or `auto`) **and** a key. A key in your environment on its own does nothing,
-and with the provider unset no model is used and no network is touched. The provider that was resolved is logged once
-at startup (its name only, never the key) and shown by `/v1/system/health`. To use a model, set these in `.env`
-(see [.env.example](.env.example)):
+The deterministic provider is the default and needs no key. Hosted inference is always an explicit choice.
+
+**Bring your own key (the console's AI settings).** An admin picks, per purpose (investigation, report narration, hunt
+ranking), one of Anthropic Claude, OpenAI, Mistral or Moonshot (Kimi) and a model, and supplies that provider's API key
+(encrypted per tenant, never shown again, never logged). A hosted call happens only when hosted use is switched on,
+the purpose names that provider, and a key is set; anything else runs deterministically and the run records why. A
+provider error, timeout or exhausted budget falls back to the deterministic result and marks the run degraded (or
+fails the run if the tenant turned the fallback off). The worker may only reach the selected provider's host:
+`api.anthropic.com`, `api.openai.com`, `api.mistral.ai`, `api.moonshot.ai` (Moonshot's China endpoint,
+`api.moonshot.cn`, is an explicit region option). The model list comes from the provider live with your key; the
+bundled catalog (`tp_model_gateway.registry`) carries recommended fast defaults and prices. Every price there comes
+from the provider's official pricing page (retrieved 2026-10-28); where the page could not be confirmed (all of
+Moonshot's, and most Mistral aliases) the price is empty and cost shows as "unmetered" instead of a guess.
+`provider_catalog()` lists what could not be confirmed for each provider.
+
+**Environment variables (dev fallback).** `TRIAGEPILOT_MODEL_PROVIDER=anthropic` (or `auto`) **and** a key. A key in your
+environment on its own does nothing, and with the provider unset no model is used and no network is touched. The
+resolved provider is logged once at startup (its name only, never the key) and shown by `/v1/system/health`. Set
+these in `.env` (see [.env.example](.env.example)):
 
 ```bash
 TRIAGEPILOT_MODEL_PROVIDER=anthropic   # or: ollama | deterministic | auto
@@ -169,23 +183,27 @@ ANTHROPIC_API_KEY=...                  # never commit this
 # TRIAGEPILOT_OLLAMA_URL=http://localhost:11434
 ```
 
-The model gateway only contacts hosts on its egress allowlist (`api.anthropic.com`, or the host of
-`ANTHROPIC_BASE_URL`, plus a local Ollama host if configured); with no key it needs no network at all.
-
-**Prove the hosted path with one command.** An opt-in smoke test runs one investigation and one report
-narration through the Anthropic provider and checks that the output validates against the schema, the
-verifier passes, every model call was actually served by Anthropic (no silent fallback to the deterministic
-provider), usage was metered within budget, and no host outside the allowlist was contacted:
+**Prove the hosted path with one command.** An opt-in smoke test runs the provider's model list and connection test,
+then one investigation and one report narration, through the same per-run gateway the backend builds, and checks that
+the output validates against the schema, the verifier passes, every model call was actually served by that provider
+(no silent fallback to the deterministic provider), usage was metered within budget, and no host other than the
+provider's was contacted:
 
 ```bash
+# Anthropic (the default)
 ANTHROPIC_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run --with anthropic pytest tests/ai/test_live_anthropic.py -v -s
+# OpenAI, Mistral or Moonshot: choose the provider and give that provider's key
+TRIAGEPILOT_LIVE_PROVIDER=openai OPENAI_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run pytest tests/ai/test_live_anthropic.py -v -s
 ```
 
-It needs both variables on purpose: it spends real money (a few cents), and a key that happens to be set
-in your shell must not start paying for model calls by itself. For the cheapest run, add
-`TRIAGEPILOT_ANTHROPIC_MODEL=claude-haiku-5-5 TRIAGEPILOT_ANTHROPIC_EFFORT=low`. Without the two variables
-the test is skipped. Its assertions are also exercised offline against a scripted model in
-`tests/ai/test_live_smoke_harness.py`, so only the call to the real API is untested until you run it.
+(`MISTRAL_API_KEY` and `MOONSHOT_API_KEY` for the others; `TRIAGEPILOT_LIVE_MODEL` picks a model, default the catalog's
+fast one.) It needs both the key and `TRIAGEPILOT_LIVE_TESTS=1` on purpose: it spends real money (a few cents), and a
+key that happens to be set in your shell must not start paying for model calls by itself. Without them the test is
+skipped. The default test suite never calls a provider: each adapter is exercised against scripted fake servers
+(success, 401, 429, 5xx, malformed JSON, timeout) in `tests/ai/test_provider_contract.py`, the eval gate
+`cross_provider_contract_failures` runs the same investigation, report and failure scripts through all four, and the
+smoke logic is exercised offline in `tests/ai/test_live_smoke_harness.py`. Those fakes follow the providers' documented
+response shapes, not recordings, so only the call to the real API is untested until you run the live test.
 
 ## Testing & evaluation
 

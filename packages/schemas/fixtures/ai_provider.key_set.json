@@ -1,0 +1,21 @@
+{
+  "data": {
+    "id": "anthropic",
+    "name": "Anthropic Claude",
+    "hosted": true,
+    "api_host": "api.anthropic.com",
+    "key_required": true,
+    "key_configured": true,
+    "key_last4": "0000",
+    "key_set_by": "usr_admin_northstar",
+    "key_set_at": "2026-10-28T14:17:45.478273Z",
+    "status": "untested",
+    "last_tested_at": null,
+    "last_test_latency_ms": null,
+    "last_error_category": null
+  },
+  "meta": {
+    "request_id": "req_01M61DZH812Q84EPVVCFR6ZQ32",
+    "next_cursor": null
+  }
+}

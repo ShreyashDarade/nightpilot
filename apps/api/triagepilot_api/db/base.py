@@ -42,6 +42,7 @@ class Base(DeclarativeBase):
 
 _engine: Engine | None = None
 _factory: sessionmaker[Session] | None = None
+_ro_factory: sessionmaker[Session] | None = None
 
 
 def make_engine(settings: Settings) -> Engine:
@@ -66,19 +67,34 @@ def make_engine(settings: Settings) -> Engine:
 
         @event.listens_for(engine, "begin")
         def _begin_immediate(conn):  # noqa: ANN001
-            # Serialize writers so the per-tenant audit hash chain cannot fork on SQLite (dev/test).
-            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            # Serialize writers so the per-tenant audit hash chain cannot fork on SQLite (dev/test). Read-only request
+            # sessions (see session_factory(read_only=True)) start a plain deferred transaction: with WAL, readers then
+            # neither block nor are blocked by the writer, so GETs stay fast while investigations are writing.
+            if conn.get_execution_options().get("tp_read"):
+                conn.exec_driver_sql("BEGIN")
+            else:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
 
         return engine
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10, pool_recycle=1800, pool_timeout=10)
 
 
 def init_engine(settings: Settings | None = None, engine: Engine | None = None) -> Engine:
-    global _engine, _factory
+    global _engine, _factory, _ro_factory
     settings = settings or get_settings()
     _engine = engine or make_engine(settings)
     _factory = sessionmaker(_engine, expire_on_commit=False, autoflush=False)
     _install_tenant_guc(_factory)
+    _ro_factory = sessionmaker(_engine.execution_options(tp_read=True), expire_on_commit=False, autoflush=False)
+    _install_tenant_guc(_ro_factory)
+
+    @event.listens_for(_ro_factory, "before_flush")
+    def _no_writes(session, flush_context, instances):  # noqa: ANN001, ARG001
+        if session.new or session.dirty or session.deleted:
+            raise RuntimeError("a read-only request session tried to write: the route must be marked as writing")
+    from . import _perf_hooks
+
+    _perf_hooks(_engine, _factory)
     return _engine
 
 
@@ -89,11 +105,11 @@ def get_engine() -> Engine:
     return _engine
 
 
-def session_factory() -> sessionmaker[Session]:
+def session_factory(read_only: bool = False) -> sessionmaker[Session]:
     if _factory is None:
         init_engine()
-    assert _factory is not None
-    return _factory
+    assert _factory is not None and _ro_factory is not None
+    return _ro_factory if read_only else _factory
 
 
 def _install_tenant_guc(factory: sessionmaker[Session]) -> None:

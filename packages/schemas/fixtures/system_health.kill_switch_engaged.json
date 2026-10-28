@@ -7,7 +7,27 @@
     "model_gateway": {
       "status": "ok",
       "provider": "deterministic",
-      "degraded": false
+      "degraded": false,
+      "purposes": {
+        "investigation": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "report_narration": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "hunt_ranking": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        }
+      }
     },
     "kill_switch": {
       "engaged": true,
@@ -15,12 +35,12 @@
       "tenant_id": "tnt_acme",
       "runs_stopped": 0,
       "engaged_by": "usr_admin_northstar",
-      "at": "2026-10-28T13:49:01.913731Z",
+      "at": "2026-10-28T14:17:42.977190Z",
       "reason": "fixture drill"
     }
   },
   "meta": {
-    "request_id": "req_01M61CAY4F09GC342HT45003WE",
+    "request_id": "req_01M61DZETM5XJRX6E8RPACR5DF",
     "next_cursor": null
   }
 }

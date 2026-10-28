@@ -100,7 +100,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   }
   if (!res.ok) {
     const err = await toApiError(res);
-    if (err.status === 401 && path !== '/v1/auth/login') unauthorizedHandler?.();
+    if (err.status === 401 && path !== '/v1/auth/login' && !isReauthRequired(err)) unauthorizedHandler?.();
     throw err;
   }
   return (await res.json()) as Envelope<T>;
@@ -138,6 +138,14 @@ export function saveBlob(blob: Blob, filename: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/**
+ * A 401 that only asks for re-authentication (X-Reauth-Token missing/expired, e.g. PUT /v1/ai/providers/{p}/key)
+ * must not sign the user out. The API says so in the message; 403 + details.rule is the other form.
+ */
+export const isReauthRequired = (e: unknown): boolean =>
+  e instanceof ApiError &&
+  ((e.status === 401 && /re-?authenticat/i.test(e.message)) || (e.status === 403 && (e.code === 'REAUTH_REQUIRED' || JSON.stringify(e.details).includes('reauth_required'))));
 
 /** Route not deployed on this backend yet (vs. a missing record). Pages show "not available yet", never a crash. */
 export const isUnavailable = (e: unknown): boolean =>

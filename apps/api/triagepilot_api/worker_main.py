@@ -16,8 +16,9 @@ from collections.abc import Iterator
 from typing import Any
 
 import httpx
-from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from triagepilot_schemas import Evidence, RunContext
 
@@ -32,6 +33,9 @@ class RunRequest(BaseModel):
     context: RunContext
     token: str
     api_base: str
+    # tenant model settings + the decrypted key for the ONE selected provider, sent per run over the internal network.
+    # Never logged, never stored by the worker; the gateway egress policy allows only that provider's host.
+    ai: dict[str, Any] | None = None
 
 
 class HttpEvidenceTools:
@@ -75,6 +79,31 @@ class HttpEvidenceTools:
         return Evidence(**e) if e else None
 
 
+def _build_gateway(req: RunRequest) -> Any:  # noqa: ANN401
+    """Build this run's gateway, then DROP the key from the request object so nothing downstream can log or echo it."""
+    ai, req.ai = req.ai, None
+    if not ai:
+        return None
+    key = ai.pop("api_key", None)
+    try:
+        from tp_model_gateway import build_run_gateway
+        from triagepilot_schemas import AISettings
+
+        return build_run_gateway(
+            AISettings(**ai["settings"]), "investigation", key, region=ai.get("region"),
+            tenant_id=req.context.tenant_id, ollama_url=ai.get("ollama_url"))
+    except ImportError:
+        return None
+    finally:
+        del key
+
+
+@app.exception_handler(RequestValidationError)
+async def _no_echo(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+    """The default 422 body echoes the submitted input, which here can contain a tenant's provider key."""
+    return JSONResponse(status_code=422, content={"error": "invalid run request"})
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
@@ -84,18 +113,19 @@ def healthz() -> dict[str, str]:
 def run(req: RunRequest) -> StreamingResponse:
     tools = HttpEvidenceTools(req.api_base, req.token)
     investigate, _ = ai_plane.get_investigator()
+    gateway = _build_gateway(req)
     out: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
     def work() -> None:
         try:
             o = investigate(req.context, tools, on_step=lambda s: out.put({"type": "step", "step": s.model_dump(mode="json")}),
-                            is_cancelled=lambda: not tools.active())
+                            is_cancelled=lambda: not tools.active(), gateway=gateway)
             out.put({"type": "outcome", "outcome": {
                 "status": str(o.status.value if hasattr(o.status, "value") else o.status),
                 "result": o.result.model_dump(mode="json") if o.result else None,
                 "steps": [s.model_dump(mode="json") for s in o.steps], "usage": [u.model_dump(mode="json") for u in o.usage],
                 "prompt_version": o.prompt_version, "retrieval_version": o.retrieval_version, "error": o.error,
-                "security_events": o.security_events}})
+                "security_events": o.security_events, "cost_complete": bool(getattr(o, "cost_complete", True))}})
         except Exception as exc:  # noqa: BLE001
             log.error("worker crashed type=%s", type(exc).__name__, exc_info=True)
             out.put({"type": "outcome", "outcome": {"status": "failed", "error": f"investigation failed ({type(exc).__name__})"}})

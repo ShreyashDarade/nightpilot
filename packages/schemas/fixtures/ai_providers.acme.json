@@ -1,0 +1,136 @@
+{
+  "data": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic Claude",
+      "hosted": true,
+      "api_host": "api.anthropic.com",
+      "key_required": true,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "not_configured",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "hosted": true,
+      "api_host": "api.openai.com",
+      "key_required": true,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "not_configured",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "hosted": true,
+      "api_host": "api.mistral.ai",
+      "key_required": true,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "not_configured",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    },
+    {
+      "id": "moonshot",
+      "name": "Moonshot Kimi",
+      "hosted": true,
+      "api_host": "api.moonshot.ai",
+      "key_required": true,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "not_configured",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama (local)",
+      "hosted": false,
+      "api_host": null,
+      "key_required": false,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "not_configured",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    },
+    {
+      "id": "deterministic",
+      "name": "Deterministic (no model)",
+      "hosted": false,
+      "api_host": null,
+      "key_required": false,
+      "key_configured": false,
+      "key_last4": null,
+      "key_set_by": null,
+      "key_set_at": null,
+      "status": "ok",
+      "last_tested_at": null,
+      "last_test_latency_ms": null,
+      "last_error_category": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M61DZH4ZA16KP48EHQ1BP886",
+    "next_cursor": null,
+    "recommended": {
+      "purposes": {
+        "investigation": {
+          "max_output_tokens": 4096,
+          "timeout_s": 45
+        },
+        "report_narration": {
+          "max_output_tokens": 2048,
+          "timeout_s": 30
+        },
+        "hunt_ranking": {
+          "max_output_tokens": 1024,
+          "timeout_s": 10
+        }
+      },
+      "models": {
+        "anthropic": {
+          "investigation": "claude-sonnet-5-5",
+          "report_narration": "claude-sonnet-5-5",
+          "hunt_ranking": "claude-haiku-5-5"
+        },
+        "openai": {
+          "investigation": "gpt-6.1-sol",
+          "report_narration": "gpt-6.1-terra",
+          "hunt_ranking": "gpt-6-luna"
+        },
+        "mistral": {
+          "investigation": "mistral-medium-3-5",
+          "report_narration": "mistral-small-latest",
+          "hunt_ranking": "ministral-8b-latest"
+        },
+        "moonshot": {
+          "investigation": "kimi-k3.1-pro-highspeed",
+          "report_narration": "kimi-k3.1-pro-highspeed",
+          "hunt_ranking": "kimi-k3.1-pro-highspeed"
+        }
+      }
+    }
+  }
+}

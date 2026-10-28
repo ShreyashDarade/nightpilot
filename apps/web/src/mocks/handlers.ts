@@ -146,9 +146,19 @@ export function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, par
       return fail('VALIDATION_ERROR', 'Idempotency-Key header is required on this route.', 422, [{ loc: ['header', 'Idempotency-Key'], msg: 'field required' }]);
     }
     if (cap && !can(c.role, cap)) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
-    return fn({ c, d: db(c.tid) }, request, params as Record<string, string>);
+    // Idempotency: a repeated POST with the same key returns the stored 2xx response, marked Idempotent-Replay.
+    const idem = request.method === 'POST' ? request.headers.get('idempotency-key') : null;
+    const rk = idem ? `${c.sub}|${new URL(request.url).pathname}|${idem}` : '';
+    const hit = idem ? replays.get(rk) : undefined;
+    if (hit) return new HttpResponse(hit.body, { status: hit.status, headers: [...hit.headers, ['Idempotent-Replay', 'true']] });
+    const res = await fn({ c, d: db(c.tid) }, request, params as Record<string, string>);
+    if (idem && res.ok && !(res.headers.get('content-type') ?? '').includes('event-stream')) {
+      replays.set(rk, { status: res.status, body: await res.clone().text(), headers: [...res.headers.entries()] });
+    }
+    return res;
   };
 }
+const replays = new Map<string, { status: number; body: string; headers: [string, string][] }>();
 
 export function audit(d: TenantDB, tid: string, actor: string, action: string, resource: string, result: AuditEvent['result'] = 'success', details: Record<string, unknown> = {}) {
   const prev = d.audit[0]?.hash ?? null;
@@ -374,7 +384,8 @@ export const handlers = [
     const base: RunBase = {
       id, tenant_id: c.tid, alert_id: a.id, template: 'default_triage', created_at: new Date(startedAt).toISOString(), requested_by: c.sub, model_policy: deg ? 'deterministic' : 'hosted_default',
       ai_provider: deg ? 'deterministic' : ai.provider, ai_model: deg ? 'rules-v1' : ai.model, settings_version: ai.version,
-      degraded_reason: deg ? (ai.reason ?? 'The model gateway is degraded; the deterministic provider ran this investigation.') : ai.fellBack ? ai.reason : null,
+      degraded_reason: deg ? (ai.fellBack ? ai.reason : 'gateway_degraded') : ai.fellBack ? ai.reason : null,
+      choice_reason: !ai.fellBack && ai.provider === 'deterministic' ? ai.reason : null,
     };
     runs.set(id, { base, meta: { script, startedAt } });
     persistRun(id, { base, startedAt, degraded: deg });

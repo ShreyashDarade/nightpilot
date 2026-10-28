@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_serializer
 
 T = TypeVar("T")
 
@@ -12,6 +12,17 @@ T = TypeVar("T")
 class Meta(BaseModel):
     request_id: str
     next_cursor: str | None = None
+    warnings: list[str] = []  # non-fatal notes for the caller; omitted from the JSON when empty
+    recommended: dict[str, Any] | None = None  # UI prefill hints (AI settings); omitted when absent
+
+    @model_serializer(mode="wrap")
+    def _omit_empty(self, handler):  # noqa: ANN001, ANN202
+        out = handler(self)
+        if not out.get("warnings"):
+            out.pop("warnings", None)
+        if out.get("recommended") is None:
+            out.pop("recommended", None)
+        return out
 
 
 class Envelope(BaseModel, Generic[T]):
@@ -39,5 +50,11 @@ class ErrorEnvelope(BaseModel):
     meta: Meta
 
 
-def wrap(data: Any, request_id: str, next_cursor: str | None = None) -> dict[str, Any]:
-    return {"data": data, "meta": {"request_id": request_id, "next_cursor": next_cursor}}
+def wrap(data: Any, request_id: str, next_cursor: str | None = None, *, warnings: list[str] | None = None,
+         recommended: dict[str, Any] | None = None) -> dict[str, Any]:
+    meta: dict[str, Any] = {"request_id": request_id, "next_cursor": next_cursor}
+    if warnings:
+        meta["warnings"] = warnings
+    if recommended is not None:
+        meta["recommended"] = recommended
+    return {"data": data, "meta": meta}

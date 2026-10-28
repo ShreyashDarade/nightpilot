@@ -43,6 +43,7 @@ from evals.fake_tools import FakeEvidenceTools  # noqa: E402
 from evals.fixture_replay import fixtures_available, summarize  # noqa: E402
 from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
 from evals.phase2 import phase2_metrics  # noqa: E402
+from evals.provider_contract import run_contract  # noqa: E402
 from evals.scenarios import DATASET_VERSION, T0, Scenario, build_scenarios  # noqa: E402
 
 CAVEATS = [
@@ -81,6 +82,8 @@ TARGETS = {
     "report_coverage_gap_count": ("==", 0),  # seeded-history summaries cover dispositions, MTTT/MTTC and SLA breaches
     "hunt_suggestion_invalid_count": ("==", 0),
     "attack_catalog_missing_count": ("==", 0),
+    # Phase 3: the same scripted runs through Anthropic, OpenAI, Mistral and Moonshot adapters (evals/provider_contract.py)
+    "cross_provider_contract_failures": ("==", 0),
 }
 
 
@@ -339,6 +342,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
             worked_inc = [work_incident(sc) for sc in build_incident_scenarios()]
             fixture = summarize() if fixtures_available() else None
             phase2 = phase2_metrics()
+            contract = run_contract()
         with monitor.phase("scoring"):
             answers = load_answers(DATASET_VERSION)
             results = [grade_scenario(w, answers["alerts"][w.sc.id]) for w in worked]
@@ -352,6 +356,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     metrics["answer_key_access_count"] = len(worker_reads) + leaks
     phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps")}
     metrics.update(phase2)
+    metrics["cross_provider_contract_failures"] = contract["cross_provider_contract_failures"]
     fixture_detail = None
     if fixture is not None:
         fixture_detail = fixture.pop("hf_fixture_detail")
@@ -359,7 +364,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     return {
         "created_at": datetime.now(UTC).isoformat(), "dataset_version": DATASET_VERSION, "score_policy_version": DEFAULT_POLICY.version, "chain_policy_version": DEFAULT_CHAIN_POLICY.version,
         "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
+        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 
 

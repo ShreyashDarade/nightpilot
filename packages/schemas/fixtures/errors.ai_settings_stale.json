@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "settings were changed by someone else (current version 1); reload and retry",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M61DZH8RX7ZC1SG7ESCNCFXK"
+  }
+}

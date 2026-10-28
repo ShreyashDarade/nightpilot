@@ -51,6 +51,12 @@ class BreakerRegistry:
             if b is not None:
                 b.fails, b.open_until = 0, None
 
+    def reset(self, scope: str, provider: str | None = None) -> None:
+        """Forget failures, e.g. after a tenant replaces a key that was failing."""
+        with self._lock:
+            for k in [k for k in self._b if k[0] == scope and (provider is None or k[1] == provider)]:
+                del self._b[k]
+
     def snapshot(self) -> dict[str, dict[str, object]]:
         with self._lock:
             return {f"{s}/{p}": {"fails": b.fails, "open": b.open_until is not None} for (s, p), b in self._b.items()}
@@ -98,3 +104,8 @@ _DEFAULT_POOL = HttpPool()
 
 def default_pool() -> HttpPool:
     return _DEFAULT_POOL
+
+
+def reset_provider_state(tenant_id: str, provider: str | None = None) -> None:
+    """Call when a tenant sets or removes a key: a breaker opened by the old key must not block the new one."""
+    _DEFAULT_BREAKERS.reset(tenant_id, provider)

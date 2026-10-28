@@ -16,6 +16,7 @@ from .. import agentic
 from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.base import system_session, tenant_session
 from ..db.models import (
+    LEAN_ALERT_KEEP_SCORE,
     AgentIdentityRow,
     AgentViolationRow,
     AlertRow,
@@ -32,7 +33,7 @@ from ..errors import ApiError, not_found
 from ..incidents import min_priority_ok
 from ..killswitch import engaged_for, state_dict
 from ..runs import request_cancel
-from ..serializers import alert_summary, latest_run_status
+from ..serializers import alert_summary, latest_run_statuses
 from .common import (
     MAX_LIMIT,
     decode_cursor,
@@ -149,16 +150,17 @@ def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, 
     ctx.require(Permission.ALERTS_READ, "review-queue")
     off = decode_cursor(cursor)
     rows = ctx.db.execute(
-        select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.status.notin_(["closed"]))
+        select(AlertRow).options(*LEAN_ALERT_KEEP_SCORE).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.status.notin_(["closed"]))
         .order_by(AlertRow.last_seen.desc(), AlertRow.id)
     ).scalars().all()
     flagged = [r for r in rows if "route:human_review" in (r.score or {}).get("reason_codes", [])]
     page, nxt = paginate(flagged[off: off + limit + 1], off, limit)
     items = []
+    statuses = latest_run_statuses(ctx.db, ctx.tenant_id, [r.id for r in page])
     for r in page:
         s = r.score or {}
         reason = next((c for c in s.get("reason_codes", []) if c.startswith("review:")), None)
-        items.append(ReviewItem(**alert_summary(r, latest_run_status(ctx.db, ctx.tenant_id, r.id)).model_dump(),
+        items.append(ReviewItem(**alert_summary(r, statuses.get(r.id)).model_dump(),
                                 completeness=s.get("completeness"), missing_inputs=list(s.get("missing_inputs", [])),
                                 review_reason=reason))
     return ok(ctx, items, nxt)

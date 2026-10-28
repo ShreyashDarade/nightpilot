@@ -80,6 +80,16 @@ def _bearer(request: Request) -> str:
     return token.strip()
 
 
+_WRITING_GETS = ("/export", "/raw")  # GETs that append an audit event (exports, raw evidence access) need a writable session
+
+
+def _is_read_only(request: Request) -> bool:
+    path = request.url.path
+    if request.method != "GET" or any(path.endswith(s) for s in _WRITING_GETS):
+        return False
+    return not (path.startswith("/v1/connectors/") and path.endswith("/health"))
+
+
 def authenticate(request: Request) -> Iterator[RequestContext]:
     """Resolve the caller. Role and membership are re-read from the DB on every request, so a
     demoted or removed user loses access immediately even with an unexpired token."""
@@ -89,7 +99,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
     except TokenError as exc:
         raise ApiError("AUTHENTICATION_REQUIRED", "Invalid or expired token") from exc
 
-    db = session_factory()()
+    db = session_factory(read_only=_is_read_only(request))()
     db.info["tenant_id"] = claims.tid
     try:
         row = db.execute(

@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { prefetchNav } from './prefetch';
 import { Check, ChevronsUpDown, Keyboard, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useActionRequests } from '@/api/hooks';
@@ -34,10 +36,14 @@ function NavLink({ item, count }: { item: NavItem; count?: number }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const active = item.to === '/' ? path === '/' : path.startsWith(item.to);
   const Icon = item.icon;
+  const qc = useQueryClient();
+  const warm = () => prefetchNav(qc, item.to);
   return (
     <Tooltip content={item.label} side="right">
       <Link
         to={item.to}
+        onMouseEnter={warm}
+        onFocus={warm}
         aria-current={active ? 'page' : undefined}
         className={cn(
           'group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',

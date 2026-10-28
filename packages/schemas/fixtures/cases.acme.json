@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "case_01M61CANTB74V0GBQB9Q4Z7ANH",
+      "id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
       "tenant_id": "tnt_acme",
       "title": "Phishing-led intrusion: bob.smith / acme-ws-014",
       "severity": "critical",
@@ -13,9 +13,9 @@
         "al_acme_0029",
         "al_acme_0028"
       ],
-      "sla_due_at": "2026-10-28T17:48:53.451341Z",
-      "created_at": "2026-10-28T13:48:53.451341Z",
-      "updated_at": "2026-10-28T13:48:53.522943Z",
+      "sla_due_at": "2026-10-28T18:17:39.909946Z",
+      "created_at": "2026-10-28T14:17:39.909946Z",
+      "updated_at": "2026-10-28T14:17:39.923820Z",
       "tags": [
         "phishing",
         "lateral-movement",
@@ -23,14 +23,14 @@
       ]
     },
     {
-      "id": "case_01M61C8ZVS7NCBZH85A2TPQRS8",
+      "id": "case_01M61DYVN7EEKSJQHSHY85S5E7",
       "tenant_id": "tnt_acme",
       "title": "Suspicious DNS query to rare domain on acme-web-01",
       "severity": "medium",
       "status": "in_progress",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8ZGSPYXV4DPZRYADZ21Q"
+        "al_01M61DYVF184JJWP040HBKKDCP"
       ],
       "sla_due_at": "2026-10-29T09:08:26.426897Z",
       "created_at": "2026-10-28T09:08:26.426897Z",
@@ -41,14 +41,14 @@
       ]
     },
     {
-      "id": "case_01M61C8Y7Z620A71837JJ7GVJB",
+      "id": "case_01M61DYTGMH8DS9VXDS0JZ7BWS",
       "tenant_id": "tnt_acme",
       "title": "Malware Prevention Alert: trojan quarantined on acme-pos-07",
       "severity": "medium",
       "status": "contained",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8XMVQGNXB8QAW77CSP3J"
+        "al_01M61DYT2A4M58ZKJN562K8B14"
       ],
       "sla_due_at": "2026-10-28T20:08:06.881858Z",
       "created_at": "2026-10-27T20:08:06.881858Z",
@@ -59,14 +59,14 @@
       ]
     },
     {
-      "id": "case_01M61C8X7EM7ACYXVAQ12DY6FT",
+      "id": "case_01M61DYSXV6YG2B6Y3MSD1CY7M",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-db-01",
       "severity": "medium",
       "status": "contained",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8W1XBF14HFZ0JMMPYF8H"
+        "al_01M61DYSE9DDJVEJRFDGDQD0NC"
       ],
       "sla_due_at": "2026-10-28T10:58:29.373019Z",
       "created_at": "2026-10-27T10:58:29.373019Z",
@@ -77,14 +77,14 @@
       ]
     },
     {
-      "id": "case_01M61C8T0GSXVMP1SNHTHJ18VX",
+      "id": "case_01M61DYRTWTZTS58MX152CF9DW",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-pos-07",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8SCNBC9SRNY7H8D488TZ"
+        "al_01M61DYRJ4PPJ2W89YEP810ATP"
       ],
       "sla_due_at": "2026-10-27T10:27:51.322729Z",
       "created_at": "2026-10-26T10:27:51.322729Z",
@@ -95,14 +95,14 @@
       ]
     },
     {
-      "id": "case_01M61C8RRYGHWN30CHJV644XDQ",
+      "id": "case_01M61DYR2TY688RA7HVTM3P42N",
       "tenant_id": "tnt_acme",
       "title": "Malware Prevention Alert: trojan quarantined on acme-ws-021",
       "severity": "medium",
       "status": "resolved",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8RDD527VNMC962PB60S2"
+        "al_01M61DYQTQ9C7XBA5WGW1VJFSV"
       ],
       "sla_due_at": "2026-10-27T05:13:44.214216Z",
       "created_at": "2026-10-26T05:13:44.214216Z",
@@ -113,14 +113,14 @@
       ]
     },
     {
-      "id": "case_01M61C8S6SZZ5JSJQ2R56RBBDW",
+      "id": "case_01M61DYRCQVKZ8BPKJX4KRHFQ8",
       "tenant_id": "tnt_acme",
       "title": "New local administrator account created on acme-ws-021",
       "severity": "medium",
       "status": "resolved",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8RVV8J5TPQERXDBCC8YV"
+        "al_01M61DYR4BY0W7AKV4D2EFHFVS"
       ],
       "sla_due_at": "2026-10-27T07:06:07.247836Z",
       "created_at": "2026-10-26T07:06:07.247836Z",
@@ -131,14 +131,14 @@
       ]
     },
     {
-      "id": "case_01M61C8R2EXHPV0DNVC3NEV19E",
+      "id": "case_01M61DYQKNA5M1N3JT6YZG3185",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-vpn-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8QHD4TQYN75NZ9ZR1VQV"
+        "al_01M61DYQC90X4JSYT1RFX1SWHC"
       ],
       "sla_due_at": "2026-10-26T20:32:42.391640Z",
       "created_at": "2026-10-25T20:32:42.391640Z",
@@ -149,14 +149,14 @@
       ]
     },
     {
-      "id": "case_01M61C8VGCKJFX1SMG1Z08A5XP",
+      "id": "case_01M61DYS8PRDZ501X0GMJXAYRZ",
       "tenant_id": "tnt_acme",
       "title": "Port scan detected from internal host on acme-ws-033",
       "severity": "medium",
       "status": "contained",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8TTYDTTTX51Y3RGR66TJ"
+        "al_01M61DYS2586RVC5X4GQWSEDX8"
       ],
       "sla_due_at": "2026-10-28T05:52:05.369856Z",
       "created_at": "2026-10-27T05:52:05.369856Z",
@@ -167,14 +167,14 @@
       ]
     },
     {
-      "id": "case_01M61C8PK7X34SQ2CP4NXBMDMQ",
+      "id": "case_01M61DYPXWBQZHQCNKRHR5WRP7",
       "tenant_id": "tnt_acme",
       "title": "Port scan detected from internal host on acme-web-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8NH2T8QRRMPKYPAPKWPE"
+        "al_01M61DYPGS6C33F9CM9ADWHYJ2"
       ],
       "sla_due_at": "2026-10-26T01:23:39.357532Z",
       "created_at": "2026-10-25T01:23:39.357532Z",
@@ -185,14 +185,14 @@
       ]
     },
     {
-      "id": "case_01M61C8MK5929DVKV4TGS2QTKD",
+      "id": "case_01M61DYP3HJVCMNXJNBZSFZ07G",
       "tenant_id": "tnt_acme",
       "title": "Multiple failed logons followed by a successful logon on acme-ws-033",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8M6P99ZDM7RJNB9W37RA"
+        "al_01M61DYNY8VRA9Z2JR9PPJK3EB"
       ],
       "sla_due_at": "2026-10-25T02:26:13.508227Z",
       "created_at": "2026-10-24T02:26:13.508227Z",
@@ -203,14 +203,14 @@
       ]
     },
     {
-      "id": "case_01M61C8KY4Y4QH4Z9SHEM67AD6",
+      "id": "case_01M61DYNW42WGPW4BB55E16DM7",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-pos-07",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8K9VZ251BTPTFH39M85V"
+        "al_01M61DYNJJ278M6W169JNAWHR0"
       ],
       "sla_due_at": "2026-10-24T21:21:07.404844Z",
       "created_at": "2026-10-23T21:21:07.404844Z",
@@ -221,14 +221,14 @@
       ]
     },
     {
-      "id": "case_01M61C8JNEBA74CDP6MGR4K07W",
+      "id": "case_01M61DYNCRZZJCG0H75SK723WQ",
       "tenant_id": "tnt_acme",
       "title": "Scheduled task created by non-admin on acme-ws-021",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8J89QJNAMMDZG33QM6F5"
+        "al_01M61DYN7M0R91X4ENZ0WMN4FW"
       ],
       "sla_due_at": "2026-10-24T10:26:51.238740Z",
       "created_at": "2026-10-23T10:26:51.238740Z",
@@ -239,14 +239,14 @@
       ]
     },
     {
-      "id": "case_01M61C8HDQADY0JB7H9B75ZF9M",
+      "id": "case_01M61DYMQ5TKBZD9EYAN18D8WC",
       "tenant_id": "tnt_acme",
       "title": "Ransomware Behavior Detected: Mass File Encryption on acme-db-01",
       "severity": "critical",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8GWXGX1Z88P685VNPA04"
+        "al_01M61DYMGYD0S7C72R4Q8TSDVG"
       ],
       "sla_due_at": "2026-10-22T17:45:00Z",
       "created_at": "2026-10-22T13:45:00Z",
@@ -257,14 +257,14 @@
       ]
     },
     {
-      "id": "case_01M61C8G305YHK8JTWMT9TSCX9",
+      "id": "case_01M61DYM3SAMPF86G9NW5YPYR6",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-mail-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8F8FMNF3MYZCM2G2TSHR"
+        "al_01M61DYKQJ00NJW05A5R8AHJJK"
       ],
       "sla_due_at": "2026-10-23T00:12:59.872628Z",
       "created_at": "2026-10-22T00:12:59.872628Z",
@@ -275,14 +275,14 @@
       ]
     },
     {
-      "id": "case_01M61C8GJAJ85XX0ZZA6J6T9JM",
+      "id": "case_01M61DYMB3V6BR7ENNMSVYRMRQ",
       "tenant_id": "tnt_acme",
       "title": "Windows logon failure on acme-ws-021",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8FC1HCEEQMQKKPSJJX8M"
+        "al_01M61DYKRJ6C1NM7RJZH98TDR2"
       ],
       "sla_due_at": "2026-10-23T00:58:42.606166Z",
       "created_at": "2026-10-22T00:58:42.606166Z",
@@ -293,14 +293,14 @@
       ]
     },
     {
-      "id": "case_01M61C8DRPSZ2TJGCK35KC7RSJ",
+      "id": "case_01M61DYK0YMC9K38B2E2TJTTDQ",
       "tenant_id": "tnt_acme",
       "title": "Multiple failed logons followed by a successful logon on acme-db-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8CJXW3BATXTFZPWMPKGM"
+        "al_01M61DYJGCMCWG2W64FTAAJKH5"
       ],
       "sla_due_at": "2026-10-21T23:18:31.888058Z",
       "created_at": "2026-10-20T23:18:31.888058Z",
@@ -311,14 +311,14 @@
       ]
     },
     {
-      "id": "case_01M61C8GF4DB3TVMPHEYC0TZEJ",
+      "id": "case_01M61DYM9R3J8E7PVX95KQ54DD",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-mail-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8FZ2WVYJ4MYRKH1H5JCY"
+        "al_01M61DYM2RQKTC6HJ60B6AMFSE"
       ],
       "sla_due_at": "2026-10-23T00:35:55.819130Z",
       "created_at": "2026-10-22T00:35:55.819130Z",
@@ -329,14 +329,14 @@
       ]
     },
     {
-      "id": "case_01M61C8ENCDYD0Y10T7SYA18F0",
+      "id": "case_01M61DYKBXMECT2H07487Y2MA5",
       "tenant_id": "tnt_acme",
       "title": "Multiple failed logons followed by a successful logon on acme-pos-07",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8E0J9H1FYZX2RRXESA5X"
+        "al_01M61DYK31A3QHAYCPV9A572QW"
       ],
       "sla_due_at": "2026-10-22T02:33:01.541252Z",
       "created_at": "2026-10-21T02:33:01.541252Z",
@@ -347,14 +347,14 @@
       ]
     },
     {
-      "id": "case_01M61C88RKE1FYNPJRK7Z0FMSM",
+      "id": "case_01M61DYH4SM77FR41RRSNX7H7E",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-vpn-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C884BBYNCEFFAX3FMZZ0K"
+        "al_01M61DYGY5SSMPE2658VX2GZ7P"
       ],
       "sla_due_at": "2026-10-20T09:10:41.900996Z",
       "created_at": "2026-10-19T09:10:41.900996Z",
@@ -365,14 +365,14 @@
       ]
     },
     {
-      "id": "case_01M61C8BCW3ABD2BDNXHGZKX9M",
+      "id": "case_01M61DYHWQ2BW8T6BFCD5EQWMD",
       "tenant_id": "tnt_acme",
       "title": "Suspicious DNS query to rare domain on acme-db-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C8AKNFFQJK1XQ62S1JW5T"
+        "al_01M61DYHP786JZT46Q9MHF69SR"
       ],
       "sla_due_at": "2026-10-21T05:14:15.829155Z",
       "created_at": "2026-10-20T05:14:15.829155Z",
@@ -383,14 +383,14 @@
       ]
     },
     {
-      "id": "case_01M61C86KV40V35KD33S4WZHJB",
+      "id": "case_01M61DYGG5TH4YC5XQMM5SM4BR",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-web-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C862FMX3C77XCNQ5B18XY"
+        "al_01M61DYG996GXBE9JX23Y1JTBP"
       ],
       "sla_due_at": "2026-10-20T02:51:52.379042Z",
       "created_at": "2026-10-19T02:51:52.379042Z",
@@ -401,14 +401,14 @@
       ]
     },
     {
-      "id": "case_01M61C88A8TNVKTTRZKJKQXKRS",
+      "id": "case_01M61DYGZBAP39VHEWR1EEHG72",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-web-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C87JR6H1P4SX54KYY95S6"
+        "al_01M61DYGRH0Y8J65DG9QQBBYZV"
       ],
       "sla_due_at": "2026-10-20T08:18:24.825651Z",
       "created_at": "2026-10-19T08:18:24.825651Z",
@@ -419,14 +419,14 @@
       ]
     },
     {
-      "id": "case_01M61C83ZZ88603EQ2CY8BK3D9",
+      "id": "case_01M61DYFEM076C0PGDK67K4YV9",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-ws-033",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C83E3ZB542XSJ8NVHVF08"
+        "al_01M61DYF5JG168MED7SXJ0Z6HE"
       ],
       "sla_due_at": "2026-10-18T23:01:16.852196Z",
       "created_at": "2026-10-17T23:01:16.852196Z",
@@ -437,14 +437,14 @@
       ]
     },
     {
-      "id": "case_01M61C85ZHTX0XX4QCCCMS0ZXG",
+      "id": "case_01M61DYG87CE898DWN2YP21Q2M",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-ws-021",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C85WK26CH4NEGPWXCYW75"
+        "al_01M61DYG775NZCZTFVMEK1K9MP"
       ],
       "sla_due_at": "2026-10-19T23:32:05.352005Z",
       "created_at": "2026-10-18T23:32:05.352005Z",
@@ -455,14 +455,14 @@
       ]
     },
     {
-      "id": "case_01M61C82Q3AYHTXAW0EX7EW7B2",
+      "id": "case_01M61DYETDCGW4W1MFSY8317C1",
       "tenant_id": "tnt_acme",
       "title": "Potential data exfiltration: unusual outbound volume on acme-ws-021",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C82DTEQ379FTNEAMBNBE3"
+        "al_01M61DYEN28H1HXPP8X3SHF63E"
       ],
       "sla_due_at": "2026-10-18T05:49:52.851709Z",
       "created_at": "2026-10-17T05:49:52.851709Z",
@@ -473,14 +473,14 @@
       ]
     },
     {
-      "id": "case_01M61C8451NBHY1BK94DG3T5ZP",
+      "id": "case_01M61DYFG7XJAMB9WZG5TAY3Q3",
       "tenant_id": "tnt_acme",
       "title": "Scheduled task created by non-admin on acme-db-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C83AVSDZADQ0MSAJ7K2DQ"
+        "al_01M61DYF4782BK53WE6N5GETE6"
       ],
       "sla_due_at": "2026-10-19T00:02:57.660808Z",
       "created_at": "2026-10-18T00:02:57.660808Z",
@@ -491,14 +491,14 @@
       ]
     },
     {
-      "id": "case_01M61C81YHY88E5WXG7AR9BF89",
+      "id": "case_01M61DYEBJC1A9DPH4JVPV26MG",
       "tenant_id": "tnt_acme",
       "title": "Malware Prevention Alert: trojan quarantined on acme-mail-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C81BZNBDTCVRFAW3WE2TQ"
+        "al_01M61DYE613GSSQZE9Y0D96RSD"
       ],
       "sla_due_at": "2026-10-17T21:33:38.305603Z",
       "created_at": "2026-10-16T21:33:38.305603Z",
@@ -509,14 +509,14 @@
       ]
     },
     {
-      "id": "case_01M61C836JYX8TSP75RJH8NNCR",
+      "id": "case_01M61DYF274FEQN2D7RW81HC70",
       "tenant_id": "tnt_acme",
       "title": "Multiple failed logons followed by a successful logon on acme-web-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C82VWGW2TFFJXTQ2THV6B"
+        "al_01M61DYEWE1D53434FV906MDCS"
       ],
       "sla_due_at": "2026-10-18T10:59:42.176626Z",
       "created_at": "2026-10-17T10:59:42.176626Z",
@@ -527,14 +527,14 @@
       ]
     },
     {
-      "id": "case_01M61C801FDMJKKB4VDHT9SZFC",
+      "id": "case_01M61DYDMJHE0K6P05AT9HMY29",
       "tenant_id": "tnt_acme",
       "title": "Port scan detected from internal host on acme-pos-07",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C7ZRFCD6GMRNXXEECE5V0"
+        "al_01M61DYDHH41JVXS2WYRQZ6H0J"
       ],
       "sla_due_at": "2026-10-16T23:22:43.382044Z",
       "created_at": "2026-10-15T23:22:43.382044Z",
@@ -545,14 +545,14 @@
       ]
     },
     {
-      "id": "case_01M61C7ZKV16X94TF3X5AF8HSA",
+      "id": "case_01M61DYDFFYKFR0KAYCN3ZGP52",
       "tenant_id": "tnt_acme",
       "title": "Windows logon failure on acme-db-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C7Z0WRKRGQ9SE7DCWY7KG"
+        "al_01M61DYD8M8G8615ZPTNB3CPG6"
       ],
       "sla_due_at": "2026-10-16T07:55:55.365049Z",
       "created_at": "2026-10-15T07:55:55.365049Z",
@@ -563,14 +563,14 @@
       ]
     },
     {
-      "id": "case_01M61C813SNAVXCQ2SE93N2FEY",
+      "id": "case_01M61DYE31C2WFF0AW4ENS98PA",
       "tenant_id": "tnt_acme",
       "title": "Malware Prevention Alert: trojan quarantined on acme-web-01",
       "severity": "medium",
       "status": "closed",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C80KST8VNQ8P3CREBTGGH"
+        "al_01M61DYDVFZKMV3T6HF632SD3B"
       ],
       "sla_due_at": "2026-10-17T04:14:20.898099Z",
       "created_at": "2026-10-16T04:14:20.898099Z",
@@ -581,14 +581,14 @@
       ]
     },
     {
-      "id": "case_01M61C80FFZTQA05V8C9TR3XZC",
+      "id": "case_01M61DYDT9BNX0YPGJRDF9TK1Z",
       "tenant_id": "tnt_acme",
       "title": "Encoded PowerShell command spawned by Office document on acme-ws-033",
       "severity": "medium",
       "status": "in_progress",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C7ZW2S87S4HNT4XH59C5Z"
+        "al_01M61DYDK740FEDWTQPA882EQ0"
       ],
       "sla_due_at": "2026-10-17T01:26:19.343548Z",
       "created_at": "2026-10-16T01:26:19.343548Z",
@@ -599,14 +599,14 @@
       ]
     },
     {
-      "id": "case_01M61C7YS8M8ZH88KNA6K6MDRG",
+      "id": "case_01M61DYD5GQ15GBXGW7AHDDRHK",
       "tenant_id": "tnt_acme",
       "title": "Malware Prevention Alert: trojan quarantined on acme-ws-033",
       "severity": "medium",
       "status": "in_progress",
       "owner_id": "usr_l2_acme",
       "alert_ids": [
-        "al_01M61C7Y8PCGGJ661R93VXQ0Q1"
+        "al_01M61DYCZHWMMK947WWF5XMJBR"
       ],
       "sla_due_at": "2026-10-16T04:23:21.062205Z",
       "created_at": "2026-10-15T04:23:21.062205Z",
@@ -618,7 +618,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61CAWGVFCGFD1GVEX7YTHB9",
+    "request_id": "req_01M61DZE148HGC14X3NKCVJ825",
     "next_cursor": null
   }
 }

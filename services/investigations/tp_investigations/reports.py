@@ -26,7 +26,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from tp_model_gateway import POLICY_DETERMINISTIC, LLMRequest, ModelGateway, ProviderError
+from tp_model_gateway import (
+    DETERMINISTIC_MODEL,
+    POLICY_DETERMINISTIC,
+    LLMRequest,
+    ModelGateway,
+    ProviderError,
+)
 from tp_model_gateway.safety import find_injection, find_injection_in_any
 from triagepilot_schemas import Evidence, ModelUsage, VerifierReport
 
@@ -391,6 +397,8 @@ def narrate_report_detailed(
     except ProviderError as e:
         base.degraded = True
         base.notes.append(f"model unavailable ({e.kind}); deterministic narrative used")
+        # the gateway's message lists provider:category pairs only (e.g. "openai:auth"), never provider text or key material
+        base.usage = [ModelUsage(provider="deterministic", model=DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason=str(e)[:200])]
         return base
     if res.provider == "deterministic":  # fell back inside the gateway: nothing to verify beyond the template
         base.degraded = res.degraded

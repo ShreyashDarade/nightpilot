@@ -35,7 +35,7 @@ def load_env() -> dict[str, str]:
 def ensure_secrets() -> dict[str, str]:
     env = load_env()
     changed = False
-    for key in ("TP_JWT_SECRET", "TP_RUN_TOKEN_SECRET", "TP_DB_PASSWORD", "TP_APP_DB_PASSWORD"):
+    for key in ("TP_JWT_SECRET", "TP_RUN_TOKEN_SECRET", "TP_SECRETS_KEY", "TP_DB_PASSWORD", "TP_APP_DB_PASSWORD"):
         if not env.get(key):
             env[key] = secrets.token_urlsafe(36)
             changed = True

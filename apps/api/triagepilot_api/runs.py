@@ -20,7 +20,7 @@ from tp_authz import issue_run_token
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import RunContext, RunStatus, RunStep
 
-from . import ai_plane, audit
+from . import ai_plane, ai_service, audit
 from .config import get_settings, run_token_secret
 from .db.base import tenant_session
 from .db.models import AlertRow, InvestigationRunRow
@@ -33,22 +33,18 @@ log = logging.getLogger("triagepilot.runs")
 ALLOWED_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge", "get_evidence"]
 TERMINAL = {"completed", "degraded", "needs_review", "failed", "cancelled", "timed_out"}
 TEMPLATES = {"default_triage", "identity_compromise", "malware_execution", "phishing"}
-MAX_COST_USD = 0.50
 MAX_STEPS = 12
-
-
-def model_policy() -> str:
-    return os.environ.get("TP_MODEL_POLICY", "deterministic")
 
 
 def create_run(db: Session, *, tenant_id: str, alert: AlertRow, user_id: str, template: str, correlation_id: str,
                source_ip: str | None) -> InvestigationRunRow:
     assert_runs_allowed(db, tenant_id)  # operator kill switch (platform-wide or this tenant)
     now = utcnow()
+    sel = ai_service.selection_for(db, tenant_id, "investigation")  # key presence only: nothing is decrypted on the request path
     run = InvestigationRunRow(
         id=new_id("run"), tenant_id=tenant_id, alert_id=alert.id, status="queued", template=template,
-        requested_by=user_id, model_policy=model_policy(), budget={
-            "max_steps": MAX_STEPS, "max_cost_usd": MAX_COST_USD, "deadline_s": get_settings().run_deadline_s},
+        requested_by=user_id, model_policy=ai_service.policy_for(sel), ai_selection=sel, budget={
+            "max_steps": MAX_STEPS, "max_cost_usd": sel["max_cost_usd"], "deadline_s": get_settings().run_deadline_s},
         steps=[], usage=[], correlation_id=correlation_id, created_at=now,
     )
     db.add(run)
@@ -59,7 +55,9 @@ def create_run(db: Session, *, tenant_id: str, alert: AlertRow, user_id: str, te
     audit.record(
         db, tenant_id=tenant_id, actor=user_id, action="investigation.start", resource=f"run:{run.id}",
         correlation_id=correlation_id, source_ip=source_ip,
-        details={"alert_id": alert.id, "template": template, "model_policy": run.model_policy},
+        details={"alert_id": alert.id, "template": template, "model_policy": run.model_policy,
+                 "provider": sel["provider"], "model": sel["model"], "settings_version": sel["settings_version"],
+                 "fallback_reason": sel["reason"] or None},
     )
     return run
 
@@ -104,18 +102,27 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
                 return
             run.status = "running"
             run.started_at = utcnow()
-            ctx = RunContext(
-                run_id=run.id, tenant_id=tenant_id, alert_id=run.alert_id, requested_by=run.requested_by,
-                template=run.template, allowed_tools=list(ALLOWED_TOOLS), model_policy=run.model_policy,
-                max_steps=MAX_STEPS, max_cost_usd=MAX_COST_USD, deadline_s=settings.run_deadline_s,
-                correlation_id=run.correlation_id,
-            )
+            run_id_, alert_id_, requested_by_, template_, corr_ = run.id, run.alert_id, run.requested_by, run.template, run.correlation_id
+        # the tenant's settings are read when the run starts (not when it was queued): the key is decrypted here, in this
+        # process, handed to this run's gateway, and referenced nowhere else
+        gw = None if settings.worker_url else ai_service.gateway_for(tenant_id, "investigation")
+        sel = ai_service.selection_for_run(tenant_id, "investigation", gw)
+        ctx = RunContext(
+            run_id=run_id_, tenant_id=tenant_id, alert_id=alert_id_, requested_by=requested_by_, template=template_,
+            allowed_tools=list(ALLOWED_TOOLS), model_policy=ai_service.policy_for(sel), max_steps=MAX_STEPS,
+            max_cost_usd=sel["max_cost_usd"], deadline_s=settings.run_deadline_s, correlation_id=corr_,
+        )
+        with tenant_session(tenant_id) as db:
+            r2 = db.get(InvestigationRunRow, run_id)
+            if r2 is not None and r2.tenant_id == tenant_id:
+                r2.ai_selection, r2.model_policy = sel, ctx.model_policy
         enrich = enrich or Enrichment.default()
         token = issue_run_token(
             secret=run_token_secret(), run_id=run_id, tenant_id=tenant_id, alert_id=ctx.alert_id, deadline_s=ctx.deadline_s
         )
         if settings.worker_url:  # contained worker container: it gets ctx + token only, never DB access
-            outcome, err, timed_out = _run_remote(settings.worker_url, ctx, token, tenant_id, run_id)
+            outcome, err, timed_out = _run_remote(settings.worker_url, ctx, token, tenant_id, run_id,
+                                                  ai_service.worker_model_config(tenant_id, "investigation"))
             _finalize(tenant_id, run_id, outcome, err, timed_out)
             return
         tools = ScopedEvidenceTools(EvidenceService(tenant_id, run_id, ctx.alert_id, enrich), token)
@@ -128,7 +135,7 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
                 holder["outcome"] = investigate(
                     ctx, tools,
                     on_step=lambda s: _persist_step(tenant_id, run_id, s),
-                    is_cancelled=lambda: _is_cancelled(tenant_id, run_id),
+                    is_cancelled=lambda: _is_cancelled(tenant_id, run_id), gateway=gw,
                 )
             except Exception as exc:  # noqa: BLE001 - recorded, never leaked
                 log.error("investigation crashed run=%s type=%s", run_id, type(exc).__name__, exc_info=True)
@@ -147,7 +154,8 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
             pass
 
 
-def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, run_id: str) -> tuple[ai_plane.Outcome | None, str | None, bool]:
+def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, run_id: str,
+                ai: dict[str, Any] | None = None) -> tuple[ai_plane.Outcome | None, str | None, bool]:
     """Call the isolated worker; persist steps as they stream; treat everything it returns as untrusted input."""
     import json
 
@@ -160,7 +168,7 @@ def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, ru
     try:
         with httpx.Client(timeout=httpx.Timeout(10.0, read=ctx.deadline_s + 5.0)) as client:
             with client.stream("POST", worker_url.rstrip("/") + "/run",
-                               json={"context": ctx.model_dump(mode="json"), "token": token, "api_base": api_base}) as resp:
+                               json={"context": ctx.model_dump(mode="json"), "token": token, "api_base": api_base, "ai": ai}) as resp:
                 resp.raise_for_status()
                 for line in resp.iter_lines():
                     if time.monotonic() > deadline:
@@ -179,6 +187,7 @@ def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, ru
                             usage=[ModelUsage(**u) for u in o.get("usage", [])],
                             prompt_version=str(o.get("prompt_version", ""))[:64], retrieval_version=str(o.get("retrieval_version", ""))[:64],
                             error=o.get("error"), security_events=list(o.get("security_events", []))[:50],
+                            cost_complete=bool(o.get("cost_complete", True)),
                         )
     except httpx.TimeoutException:
         return None, None, True
@@ -232,6 +241,9 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
                     result="denied" if "denied" in str(sec.get("type", "")) else "success", details=_safe_event(sec),
                 )
             run.usage = [u.model_dump(mode="json") for u in outcome.usage]
+            sel = dict(run.ai_selection or {})
+            run.ai_selection = {**sel, **ai_service.totals(outcome.usage), "cost_complete": outcome.cost_complete}  # cost None = unknown
+            ai_service.record_usage(db, tenant_id, "investigation", outcome.usage, ref=run_id, settings_version=sel.get("settings_version"))
             if outcome.steps:
                 run.steps = [s.model_dump(mode="json") for s in outcome.steps]
             if outcome.result is not None and run.status not in {"failed", "cancelled", "timed_out"}:

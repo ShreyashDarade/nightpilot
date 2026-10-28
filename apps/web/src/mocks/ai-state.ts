@@ -12,25 +12,22 @@ const NOW = () => new Date().toISOString();
 
 /** Bundled catalog for the mock. Claude prices are Anthropic's published rates; other prices are left unknown (null → "unmetered"). */
 export const CATALOG: Record<AIProviderId, AIModelInfo[]> = {
+  // Defaults per the AI gateway (supervisor, 2026-10-28): investigation -> claude-sonnet-5-5; fast hunt-ranking models below.
   anthropic: [
-    { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', context_window: 1_000_000, input_usd_per_mtok: 4, output_usd_per_mtok: 20, supports_json: true, recommended_for: ['investigation'], source: 'catalog' },
-    { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', context_window: 1_000_000, input_usd_per_mtok: 2, output_usd_per_mtok: 10, supports_json: true, recommended_for: ['report_narration'], source: 'catalog' },
+    { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', context_window: 1_000_000, input_usd_per_mtok: 2, output_usd_per_mtok: 10, supports_json: true, recommended_for: ['investigation', 'report_narration'], source: 'catalog' },
+    { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', context_window: 1_000_000, input_usd_per_mtok: 4, output_usd_per_mtok: 20, supports_json: true, recommended_for: [], source: 'catalog' },
     { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', context_window: 1_000_000, input_usd_per_mtok: 0.1, output_usd_per_mtok: 0.5, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
   ],
   openai: [
-    { id: 'gpt-5', display_name: 'GPT-5', context_window: 400_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['investigation'], source: 'catalog' },
-    { id: 'gpt-5-mini', display_name: 'GPT-5 mini', context_window: 400_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
+    { id: 'gpt-6-luna', display_name: 'GPT-6 Luna', context_window: null, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
   ],
   mistral: [
-    { id: 'mistral-large-latest', display_name: 'Mistral Large', context_window: 128_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['investigation'], source: 'catalog' },
-    { id: 'mistral-small-latest', display_name: 'Mistral Small', context_window: 128_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
+    { id: 'ministral-8b-latest', display_name: 'Ministral 8B', context_window: null, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['hunt_ranking'], source: 'catalog' },
   ],
   moonshot: [
-    { id: 'kimi-k2', display_name: 'Kimi K2', context_window: 128_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: ['investigation'], source: 'catalog' },
+    { id: 'kimi-k3.1-pro-highspeed', display_name: 'Kimi K3.1 Pro (high speed)', context_window: null, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: false, recommended_for: ['hunt_ranking'], source: 'catalog' },
   ],
-  ollama: [
-    { id: 'llama3.1:8b', display_name: 'Llama 3.1 8B (local)', context_window: 128_000, input_usd_per_mtok: null, output_usd_per_mtok: null, supports_json: true, recommended_for: [], source: 'catalog' },
-  ],
+  ollama: [],
   deterministic: [
     { id: 'rules-v1', display_name: 'Deterministic rules v1', context_window: null, input_usd_per_mtok: 0, output_usd_per_mtok: 0, supports_json: true, recommended_for: ['investigation', 'report_narration', 'hunt_ranking'], source: 'catalog' },
   ],
@@ -58,15 +55,29 @@ interface TenantAI {
 }
 
 const KEY = 'tp_mock_ai';
-const det = { provider: 'deterministic' as const, model: 'rules-v1', max_output_tokens: 2048, timeout_s: 30 };
+/** Per-purpose output defaults from the gateway: investigation 4096, narration 2048, ranking 1024. */
+const det = (max_output_tokens: number, timeout_s: number) => ({ provider: 'deterministic' as const, model: 'deterministic', max_output_tokens, timeout_s });
+/** GET /v1/ai/settings meta.recommended (mirrors the live API on 2026-10-28). */
+export const RECOMMENDED = {
+  purposes: { investigation: { max_output_tokens: 4096, timeout_s: 45 }, report_narration: { max_output_tokens: 2048, timeout_s: 30 }, hunt_ranking: { max_output_tokens: 1024, timeout_s: 10 } },
+  models: {
+    anthropic: { investigation: 'claude-sonnet-5-5', report_narration: 'claude-sonnet-5-5', hunt_ranking: 'claude-haiku-5-5' },
+    openai: { hunt_ranking: 'gpt-6-luna' },
+    mistral: { hunt_ranking: 'ministral-8b-latest' },
+    moonshot: { investigation: 'kimi-k3.1-pro-highspeed', report_narration: 'kimi-k3.1-pro-highspeed', hunt_ranking: 'kimi-k3.1-pro-highspeed' },
+  },
+};
+export const MOONSHOT_HOSTS: Record<string, string> = { global: 'api.moonshot.ai', cn: 'api.moonshot.cn' };
 function fresh(tid: string): TenantAI {
   const providers = Object.fromEntries(
     PROVIDERS.map((id) => [id, { id, ...META[id], key_configured: false, key_last4: null, key_set_by: null, key_set_at: null, status: id === 'deterministic' ? 'ok' : META[id].key_required ? 'not_configured' : 'untested', last_tested_at: null, last_test_latency_ms: null, last_error_category: null } satisfies AIProviderInfo]),
   ) as Record<AIProviderId, AIProviderInfo>;
+  providers.moonshot.unconfirmed = ['prices', 'json_mode'];
+  providers.ollama.status = 'not_configured';
   return {
     providers,
     keyValid: {},
-    settings: { tenant_id: tid, allow_hosted: false, purposes: { investigation: { ...det }, report_narration: { ...det }, hunt_ranking: { ...det } }, fallback_to_deterministic: true, max_cost_per_run_usd: 0.5, monthly_budget_usd: null, redact_before_hosted: true, version: 1, updated_by: 'system', updated_at: NOW() },
+    settings: { tenant_id: tid, allow_hosted: false, purposes: { investigation: det(4096, 45), report_narration: det(2048, 30), hunt_ranking: det(1024, 10) }, fallback_to_deterministic: true, max_cost_per_run_usd: 0.5, monthly_budget_usd: null, redact_before_hosted: true, provider_regions: { moonshot: 'global' }, version: 1, updated_by: 'system', updated_at: NOW() },
   };
 }
 
@@ -88,21 +99,32 @@ export const persistAi = () => {
 
 /**
  * Which provider a purpose actually uses (api.md "Explicit choice"): hosted only when allow_hosted is on, the
- * purpose names the provider and its key is set; anything else resolves to deterministic, with the reason.
+ * purpose names the provider and its key is set; anything else resolves to deterministic, with a reason code
+ * (allow_hosted_off, key_missing, provider_deterministic, ollama_not_configured, ... or "<provider>:<failure>" on fallback).
  * `providerDown` simulates a failing provider (the mock's degraded-gateway switch).
  */
 export function resolvePurpose(tid: string, purpose: AIPurpose, providerDown = false): { provider: AIProviderId; model: string; reason: string | null; fellBack: boolean; version: number } {
   const t = aiState(tid);
   const p = t.settings.purposes[purpose];
   const v = t.settings.version;
-  if (p.provider === 'deterministic') return { provider: 'deterministic', model: 'rules-v1', reason: null, fellBack: false, version: v };
+  const det = (reason: string, fellBack = false) => ({ provider: 'deterministic' as const, model: 'rules-v1', reason, fellBack, version: v });
+  if (!p) return det('purpose_not_configured');
+  if (p.provider === 'deterministic') return det('provider_deterministic');
   const info = t.providers[p.provider];
-  if (info.hosted && !t.settings.allow_hosted) return { provider: 'deterministic', model: 'rules-v1', reason: 'Hosted models are switched off for this tenant.', fellBack: false, version: v };
-  if (info.key_required && !info.key_configured) return { provider: 'deterministic', model: 'rules-v1', reason: `No key is set for ${info.name}.`, fellBack: false, version: v };
+  if (!info) return det('unknown_provider');
+  if (p.provider === 'ollama') return det('ollama_not_configured');
+  if (info.hosted && !t.settings.allow_hosted) return det('allow_hosted_off');
+  if (info.key_required && !info.key_configured) return det('key_missing');
+  if (!CATALOG[p.provider].concat(LIVE_EXTRA[p.provider] ?? []).some((m) => m.id === p.model)) return det('invalid_model');
   if (providerDown || t.keyValid[p.provider] === false) {
-    return t.settings.fallback_to_deterministic
-      ? { provider: 'deterministic', model: 'rules-v1', reason: `${info.name} ${t.keyValid[p.provider] === false ? 'rejected the key (auth_failed)' : 'was unreachable'}; fell back to deterministic.`, fellBack: true, version: v }
-      : { provider: p.provider, model: p.model, reason: `${info.name} failed and fallback is off.`, fellBack: false, version: v };
+    const code = `${p.provider}:${t.keyValid[p.provider] === false ? 'auth_failed' : 'unreachable'}`;
+    return t.settings.fallback_to_deterministic ? det(code, true) : { provider: p.provider, model: p.model, reason: code, fellBack: false, version: v };
   }
   return { provider: p.provider, model: p.model, reason: null, fellBack: false, version: v };
 }
+
+/** Model price lookup (null = unknown -> cost_usd null, "unmetered"). */
+export const modelPrice = (provider: string, model: string) => {
+  const m = (CATALOG[provider as AIProviderId] ?? []).concat(LIVE_EXTRA[provider as AIProviderId] ?? []).find((x) => x.id === model);
+  return m ? { in: m.input_usd_per_mtok ?? null, out: m.output_usd_per_mtok ?? null } : { in: null, out: null };
+};

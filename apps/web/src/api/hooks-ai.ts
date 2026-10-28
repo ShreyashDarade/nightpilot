@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, http, isUnavailable } from './client';
-import type { AIModelInfo, AIProviderId, AIProviderInfo, AIProviderTestResult, AISettings, AISettingsUpdate, AIUsageSummary } from './types';
+import type { AIModelInfo, AIProviderId, AIProviderInfo, AIProviderTestResult, AIRecommended, AISettings, AISettingsUpdate, AIUsageSummary } from './types';
 
 /** Phase 3: AI model selection with the tenant's own keys (docs/contracts/api.md "Phase 3"). */
 
@@ -27,8 +27,16 @@ export const useAiModels = (provider: AIProviderId | null) =>
     retry,
   });
 
+interface SettingsEntry { settings: AISettings; recommended: AIRecommended }
+const fetchSettings = async (): Promise<SettingsEntry> => {
+  const env = await http.get<AISettings>('/v1/ai/settings');
+  return { settings: env.data, recommended: ((env.meta as { recommended?: AIRecommended }).recommended ?? {}) };
+};
 export const useAiSettings = (enabled = true) =>
-  useQuery({ queryKey: qkAi.settings, queryFn: () => unwrap(http.get<AISettings>('/v1/ai/settings')), enabled, retry });
+  useQuery({ queryKey: qkAi.settings, queryFn: fetchSettings, select: (d) => d.settings, enabled, retry });
+/** Recommended limits and default model ids from the API (never hardcoded in components). */
+export const useAiRecommended = (enabled = true) =>
+  useQuery({ queryKey: qkAi.settings, queryFn: fetchSettings, select: (d) => d.recommended, enabled, retry });
 
 export const useAiUsage = (f: { from: string; to: string }, enabled = true) =>
   useQuery({ queryKey: qkAi.usage(f), queryFn: () => unwrap(http.get<AIUsageSummary>('/v1/ai/usage', f)), enabled, retry });
@@ -62,10 +70,15 @@ export function useAiMutations() {
       onSuccess: () => void qc.invalidateQueries({ queryKey: qkAi.providers }),
     }),
     /** Optimistic concurrency: If-Match carries the version that was loaded. */
+    /** Returns the saved settings plus any `meta.warnings` (e.g. "cost cap not enforceable for <model>"). */
     saveSettings: useMutation({
-      mutationFn: ({ version, body }: { version: number; body: AISettingsUpdate }) => unwrap(http.put<AISettings>('/v1/ai/settings', body, { headers: { 'If-Match': String(version) } })),
-      onSuccess: (s) => {
-        qc.setQueryData(qkAi.settings, s);
+      mutationFn: async ({ version, body }: { version: number; body: AISettingsUpdate }) => {
+        const env = await http.put<AISettings>('/v1/ai/settings', body, { headers: { 'If-Match': String(version) } });
+        return { settings: env.data, warnings: env.meta.warnings ?? [] };
+      },
+      onSuccess: ({ settings }) => {
+        qc.setQueryData<SettingsEntry>(qkAi.settings, (old) => ({ settings, recommended: old?.recommended ?? {} }));
+        void qc.invalidateQueries({ queryKey: qkAi.providers }); // region changes move api_host
         void qc.invalidateQueries({ queryKey: ['system-health'] });
       },
     }),

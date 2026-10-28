@@ -7,6 +7,8 @@ import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel } from '@/components/panel';
+import { ModelChip } from '@/components/model-chip';
+import { costLabel, runModel } from '@/lib/ai-format';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
@@ -175,6 +177,10 @@ export function WorkbenchPage() {
               Started <Time iso={run.created_at} />
             </span>
             <span className="font-mono text-xs">{run.prompt_version} · {run.retrieval_version}</span>
+            {(() => {
+              const rm = runModel(run);
+              return <ModelChip label={rm.label} provider={rm.provider} degraded={rm.degraded} reason={rm.reason} note={run.settings_version != null ? `AI settings version ${run.settings_version}` : undefined} />;
+            })()}
           </span>
         }
         actions={
@@ -303,11 +309,11 @@ export function WorkbenchPage() {
                 {run.usage.map((u, i) => (
                   <li key={`${i}-${u.provider}/${u.model}`} className="flex items-center justify-between gap-2">
                     <span><span className="font-mono text-xs text-muted">{u.provider}/{u.model}</span>{u.degraded && <Pill tone="warn" className="ml-2">fallback</Pill>}</span>
-                    <span className="num text-xs text-subtle">{u.input_tokens.toLocaleString()}↑ {u.output_tokens.toLocaleString()}↓ · {usd(u.cost_usd)} · {u.latency_ms}ms</span>
+                    <span className="num text-xs text-subtle">{u.input_tokens.toLocaleString()}↑ {u.output_tokens.toLocaleString()}↓ · {costLabel(u.cost_usd)} · {u.latency_ms}ms</span>
                   </li>
                 ))}
                 <li className="flex justify-between border-t border-line/15 pt-2 text-xs text-muted">
-                  <span>Total cost</span><span className="num font-medium text-fg">{usd(run.usage.reduce((a, u) => a + u.cost_usd, 0))}</span>
+                  <span>Total cost</span><span className="num font-medium text-fg" title={run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? 'Some calls used a model with an unknown price; the total is a lower bound, capped by max output tokens' : undefined}>{run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? '≥ ' : ''}{usd(run.usage.reduce((a, u) => a + (u.cost_usd ?? 0), 0))}{run.cost_complete === false || run.usage.some((u) => u.cost_usd == null) ? ' · some unmetered' : ''}</span>
                 </li>
               </ul>
             </Panel>

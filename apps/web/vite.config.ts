@@ -26,6 +26,24 @@ export default defineConfig({
     proxy: { '/v1': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000', changeOrigin: true } },
   },
   preview: { port: 5173, strictPort: true },
-  build: { sourcemap: true, chunkSizeWarningLimit: 900 },
+  build: {
+    sourcemap: true,
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks: long-cached across app deploys, and React Flow/d3 only load with the graph screens.
+        // MSW is deliberately not named here: it stays inside the lazily imported mock chunk (mock mode only).
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\/](@xyflow|d3-[a-z-]+|zustand|classcat)[\/]/.test(id)) return 'vendor-flow';
+          // React and the React-only UI primitives together (separate chunks form an import cycle).
+          if (/[\/](react|react-dom|scheduler|@radix-ui|cmdk|@floating-ui|react-remove-scroll[a-z-]*|aria-hidden|use-sidecar|use-callback-ref|detect-node-es|get-nonce|tslib)[\/]/.test(id)) return 'vendor-react';
+          if (/[\/]@tanstack[\/]/.test(id)) return 'vendor-tanstack';
+          if (/[\/](framer-motion|motion-dom|motion-utils)[\/]/.test(id)) return 'vendor-motion';
+          return undefined;
+        },
+      },
+    },
+  },
   test,
 } as UserConfig);

@@ -14,8 +14,8 @@ from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import Report, ReportParams, ReportSchedule, ReportSummary, SocMetrics
 
+from .. import perf, reporting_calc
 from .. import report_service as svc
-from .. import reporting_calc
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import CaseRow, ReportRow, ReportScheduleRow
 from ..envelope import Envelope
@@ -56,7 +56,10 @@ def soc_metrics(ctx: RequestContext = Depends(current), from_: datetime | None =
     ctx.require(Permission.REPORTS_READ, "reports")
     wt = to or utcnow()
     wf = from_ or (wt - timedelta(days=7))
-    return ok(ctx, reporting_calc.compute_metrics(ctx.db, ctx.tenant_id, wf, wt, tz))
+    key = f"soc:{from_.isoformat() if from_ else '-'}:{to.isoformat() if to else '-'}:{tz}"
+    # default windows end at "now", so the TTL stays short; any committed write to a source table invalidates immediately
+    return ok(ctx, perf.cached(ctx.tenant_id, key, reporting_calc.METRICS_DEPS, 10.0,
+                               lambda: reporting_calc.compute_metrics(ctx.db, ctx.tenant_id, wf, wt, tz)))
 
 
 @router.post("/reports", response_model=Envelope[ReportAccepted], status_code=202)

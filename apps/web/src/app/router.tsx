@@ -7,13 +7,11 @@ import { AlertQueuePage, type AlertSearch } from '@/features/alerts/alert-queue'
 import { AutomationPage } from '@/features/automation/automation-page';
 import { CaseWorkspacePage } from '@/features/cases/case-workspace';
 import { CasesListPage } from '@/features/cases/cases-list';
-import { GraphPage } from '@/features/graph/graph-page';
 import type { HuntingSearch } from '@/features/hunting/hunting-page';
 import type { IntelSearch, IntelTab } from '@/features/intel/intel-page';
 import type { ReportsSearch } from '@/features/reports/reports-page';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
-import { WorkbenchPage } from '@/features/investigations/workbench';
 import { LoginPage } from '@/features/login/login-page';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { phase15Routes } from '@/features/agentic/routes';
@@ -28,6 +26,10 @@ const NotFound = () => (
     </EmptyState>
   </div>
 );
+
+// React Flow / d3-force screens: their vendor chunk loads only when one of these routes is opened.
+const GraphPage = lazyRouteComponent(() => import('@/features/graph/graph-page'), 'GraphPage');
+const WorkbenchPage = lazyRouteComponent(() => import('@/features/investigations/workbench'), 'WorkbenchPage');
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
@@ -49,7 +51,7 @@ const authedRoute = createRoute({
   },
 });
 
-const child = (path: string, component: () => JSX.Element) => createRoute({ getParentRoute: () => authedRoute, path, component });
+const child = (path: string, component: Parameters<typeof createRoute>[0]['component']) => createRoute({ getParentRoute: () => authedRoute, path, component });
 
 const alertsRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -75,6 +77,7 @@ const HuntingPage = lazyRouteComponent(() => import('@/features/hunting/hunting-
 const IntelPage = lazyRouteComponent(() => import('@/features/intel/intel-page'), 'IntelPage');
 const ReportsPage = lazyRouteComponent(() => import('@/features/reports/reports-page'), 'ReportsPage');
 const ReportViewerPage = lazyRouteComponent(() => import('@/features/reports/report-viewer'), 'ReportViewerPage');
+const AiModelsPage = lazyRouteComponent(() => import('@/features/ai/ai-models-page'), 'AiModelsPage');
 const INTEL_TABS: IntelTab[] = ['lookup', 'iocs', 'techniques', 'assets', 'vulnerabilities'];
 const huntingRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -121,6 +124,7 @@ const routeTree = rootRoute.addChildren([
     child('/automation', AutomationPage),
     child('/integrations', IntegrationsPage),
     child('/admin/audit', AuditPage),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/ai', component: AiModelsPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,

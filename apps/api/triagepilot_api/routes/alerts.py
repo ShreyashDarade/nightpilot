@@ -11,11 +11,11 @@ from tp_telemetry import utcnow
 from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, Evidence, NormalizedEvent, Priority
 
 from ..context import RequestContext, UnitOfWorkRoute, current
-from ..db.models import AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow
+from ..db.models import LEAN_ALERT, AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..incidents import close_resolved_incidents
-from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_status
+from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_statuses
 from .common import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["alerts"])
@@ -78,10 +78,11 @@ def list_alerts(
     if to:
         stmt = stmt.where(AlertRow.last_seen <= to)
     rows = ctx.db.execute(
-        stmt.order_by(AlertRow.risk_score.desc(), AlertRow.last_seen.desc(), AlertRow.id).offset(off).limit(limit + 1)
+        stmt.options(*LEAN_ALERT).order_by(AlertRow.risk_score.desc(), AlertRow.last_seen.desc(), AlertRow.id.desc()).offset(off).limit(limit + 1)
     ).scalars().all()
     page, nxt = paginate(list(rows), off, limit)
-    return ok(ctx, [alert_summary(r, latest_run_status(ctx.db, ctx.tenant_id, r.id)) for r in page], nxt)
+    statuses = latest_run_statuses(ctx.db, ctx.tenant_id, [r.id for r in page])
+    return ok(ctx, [alert_summary(r, statuses.get(r.id)) for r in page], nxt)
 
 
 @router.get("/alerts/{alert_id}", response_model=Envelope[AlertDetail])

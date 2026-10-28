@@ -7,9 +7,9 @@ from sqlalchemy import select
 from tp_authz import Permission
 from triagepilot_schemas import AlertSummary, AssetRecord, IntelLookup, TechniqueStat, VulnerabilityRecord
 
-from .. import intel
+from .. import intel, perf
 from ..context import RequestContext, UnitOfWorkRoute, current
-from ..db.models import AlertRow, AssetRow, VulnerabilityRow
+from ..db.models import LEAN_ALERT, AlertRow, AssetRow, VulnerabilityRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..serializers import alert_summary
@@ -57,7 +57,7 @@ def iocs(ctx: RequestContext = Depends(current), type: str | None = None, q: str
 @router.get("/intel/techniques", response_model=Envelope[list[TechniqueStat]])
 def techniques(ctx: RequestContext = Depends(current), tactic: str | None = None, q: str | None = Query(None, max_length=100)):
     ctx.require(Permission.INTEL_READ, "intel")
-    rows = intel.technique_stats(ctx.db, ctx.tenant_id)
+    rows = list(perf.cached(ctx.tenant_id, "techniques", ("alerts",), 30.0, lambda: intel.technique_stats(ctx.db, ctx.tenant_id)))
     if tactic:
         rows = [r for r in rows if tactic.lower() in [t.lower() for t in r.tactics]]
     if q:
@@ -71,10 +71,11 @@ def techniques(ctx: RequestContext = Depends(current), tactic: str | None = None
 def technique_detail(technique: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.INTEL_READ, f"technique:{technique}")
     tid = technique.upper()
-    stat = next((r for r in intel.technique_stats(ctx.db, ctx.tenant_id) if r.technique == tid), None)
+    stat = next((r for r in perf.cached(ctx.tenant_id, "techniques", ("alerts",), 30.0, lambda: intel.technique_stats(ctx.db, ctx.tenant_id))
+                 if r.technique == tid), None)
     if stat is None:
         raise not_found("technique")
-    alerts = [a for a in ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id)
+    alerts = [a for a in ctx.db.execute(select(AlertRow).options(*LEAN_ALERT).where(AlertRow.tenant_id == ctx.tenant_id)
                                         .order_by(AlertRow.last_seen.desc()).limit(500)).scalars()
               if any(t == tid or t.startswith(tid + ".") for t in a.attack_techniques)][:50]
     return ok(ctx, TechniqueDetail(**stat.model_dump(), alerts=[alert_summary(a) for a in alerts]))

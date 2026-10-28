@@ -28,11 +28,13 @@ export const statusMeta: Record<AIProviderStatus, { label: string; tone: 'neutra
   disabled: { label: 'Disabled', tone: 'neutral' },
 };
 
-/** "$4.00 / $20.00 per Mtok"; "unmetered" when either price is unknown (never a guessed number). */
+export const UNMETERED = 'unmetered · capped by max output tokens';
+
+/** "$4.00 in / $20.00 out per Mtok"; unmetered when either price is unknown (never a guessed number). */
 export function priceLabel(m: Pick<AIModelInfo, 'input_usd_per_mtok' | 'output_usd_per_mtok'>): string {
   const i = m.input_usd_per_mtok;
   const o = m.output_usd_per_mtok;
-  if (i == null || o == null) return 'unmetered';
+  if (i == null || o == null) return UNMETERED;
   const f = (v: number) => `$${v.toFixed(2)}`;
   return `${f(i)} in / ${f(o)} out per Mtok`;
 }
@@ -43,6 +45,51 @@ export function contextLabel(n?: number | null): string {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
   return String(n);
+}
+
+/** Run/usage cost: null means the price is unknown, never $0. */
+export const costLabel = (v: number | null | undefined) => (v == null ? 'unmetered' : `$${v.toFixed(v < 0.01 && v > 0 ? 4 : 2)}`);
+
+/** Moonshot region (AISettings.provider_regions.moonshot) and the egress host it selects. */
+export const MOONSHOT_REGIONS = [
+  { id: 'global', label: 'Global', host: 'api.moonshot.ai' },
+  { id: 'cn', label: 'China', host: 'api.moonshot.cn' },
+] as const;
+
+const REASONS: Record<string, string> = {
+  allow_hosted_off: 'Hosted models are switched off for this tenant, so the deterministic provider ran.',
+  key_missing: 'No API key is set for the selected provider, so the deterministic provider ran.',
+  provider_deterministic: 'This purpose is set to the deterministic provider.',
+  purpose_not_configured: 'No model is configured for this purpose, so the deterministic provider ran.',
+  unknown_provider: 'The configured provider isn’t recognised, so the deterministic provider ran.',
+  invalid_model: 'The configured model isn’t offered by that provider, so the deterministic provider ran.',
+  ollama_not_configured: 'Ollama has no host configured, so the deterministic provider ran.',
+  gateway_degraded: 'The model gateway is degraded, so the deterministic provider ran with a fixed playbook.',
+};
+const FAILURES: Record<string, string> = {
+  rate_limit: 'was rate limited',
+  rate_limited: 'was rate limited',
+  timeout: 'timed out',
+  unreachable: 'was unreachable',
+  auth_failed: 'rejected the API key',
+  budget: 'would have exceeded the cost budget',
+  budget_exhausted: 'would have exceeded the cost budget',
+  bad_response: 'returned an invalid response',
+};
+/**
+ * Plain-language text for a deterministic/fallback reason code. Accepts a bare code (`allow_hosted_off`) or a
+ * provider-scoped failure (`openai:rate_limit`); anything else (already prose) is returned unchanged.
+ */
+export function reasonText(code: string | null | undefined): string | null {
+  if (!code) return null;
+  const c = code.trim();
+  if (REASONS[c]) return REASONS[c]!;
+  const m = /^([a-z]+):([a-z_]+)$/.exec(c);
+  if (m) {
+    const who = providerLabel[m[1] as AIProviderId] ?? m[1];
+    return `${who} ${FAILURES[m[2]!] ?? m[2]!.replace(/_/g, ' ')}; the deterministic provider finished the work.`;
+  }
+  return c;
 }
 
 /** Key display: never the key itself, only "•••• last4". */
@@ -67,5 +114,7 @@ export function runModel(run: Pick<InvestigationRun, 'status' | 'usage' | 'error
   const degraded = run.status === 'degraded' || usage.some((u) => u.degraded) || !!run.degraded_reason;
   const name = providerLabel[provider as AIProviderId] ?? provider;
   const label = provider === 'deterministic' ? 'Deterministic' : model ? `${name} · ${model}` : name;
-  return { provider, model, label, degraded, reason: degraded ? (run.degraded_reason ?? run.error ?? 'The hosted model was unavailable, so the deterministic provider finished the run.') : null };
+  const code = run.degraded_reason ?? usage.find((u) => u.reason)?.reason ?? null;
+  const reason = degraded ? (reasonText(code) ?? run.error ?? 'The hosted model was unavailable, so the deterministic provider finished the run.') : reasonText(code);
+  return { provider, model, label, degraded, reason };
 }

@@ -143,6 +143,11 @@ def seed(anchor: datetime | None = None, reset: bool = False, history: bool = Tr
                                       query={**query, "window_from": (anchor - timedelta(days=7)).isoformat(), "window_to": anchor.isoformat()},
                                       window_relative=rel, params=params, techniques=techs,
                                       updated_by="usr_l2_acme" if tid == "tnt_acme" else "usr_admin_northstar", updated_at=now))
+            from .. import (
+                ai_service,  # Phase 3: every tenant starts deterministic with hosted calls off (explicit opt-in)
+            )
+
+            ai_service.store_settings(db, ai_service.default_settings(tid, now=now).model_copy(update={"updated_by": "system:seed"}))
             if tid == "tnt_acme":
                 db.add(ReportScheduleRow(id="sch_acme_weekly", tenant_id=tid, type="executive", title="Weekly executive summary",
                                          frequency="weekly", window="7d", timezone="Asia/Kolkata", recipients=["soc-leads@acme.test"],

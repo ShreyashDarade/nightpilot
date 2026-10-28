@@ -65,7 +65,7 @@ function EventDrawer({ event, related, onClose, onPivot }: { event: NormalizedEv
       </div>
       {related.length > 0 && (
         <p className="mt-4 text-xs text-subtle">
-          Alerts related to this result:{' '}
+          Alerts for this event:{' '}
           {related.slice(0, 8).map((id) => <Link key={id} to="/alerts/$alertId" params={{ alertId: id }} className="mr-1.5 font-mono text-cyan-text hover:underline">{id}</Link>)}
         </p>
       )}
@@ -170,7 +170,7 @@ export function HuntResults({
           <table className="w-full min-w-[760px] border-collapse text-sm" aria-label="Hunt results">
             <thead>
               <tr className="border-b border-line/20 text-left">
-                {['Time', 'Type', 'Event', 'Entities', 'ATT&CK'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}
+                {['Time', 'Type', 'Event', 'Entities', 'ATT&CK', 'Alerts'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -198,6 +198,14 @@ export function HuntResults({
                     </ul>
                   </td>
                   <td className="px-4 py-2 font-mono text-xs">{e.attack_techniques.join(', ') || <span className="text-subtle">—</span>}</td>
+                  <td className="px-4 py-2" onClick={(k) => k.stopPropagation()}>
+                    {(result.event_alert_ids?.[e.id] ?? []).length === 0 ? <span className="text-xs text-subtle">—</span> : (
+                      <ul className="flex flex-col gap-0.5" aria-label={`Alerts for event ${e.id}`}>
+                        {result.event_alert_ids![e.id]!.slice(0, 3).map((id) => <li key={id}><Link to="/alerts/$alertId" params={{ alertId: id }} className="font-mono text-[11px] text-cyan-text hover:underline">{id}</Link></li>)}
+                        {result.event_alert_ids![e.id]!.length > 3 && <li className="text-[11px] text-subtle">+{result.event_alert_ids![e.id]!.length - 3}</li>}
+                      </ul>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -215,7 +223,7 @@ export function HuntResults({
           </ul>
         </div>
       )}
-      <EventDrawer event={open} related={result.related_alert_ids} onClose={() => setOpen(null)} onPivot={onPivot} />
+      <EventDrawer event={open} related={open ? (result.event_alert_ids?.[open.id] ?? result.related_alert_ids) : []} onClose={() => setOpen(null)} onPivot={onPivot} />
     </Panel>
   );
 }

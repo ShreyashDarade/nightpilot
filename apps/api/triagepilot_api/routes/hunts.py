@@ -21,7 +21,7 @@ from triagepilot_schemas import (
     SavedHunt,
 )
 
-from .. import ai_plane, hunting
+from .. import ai_plane, ai_service, hunting
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow
 from ..envelope import Envelope
@@ -135,6 +135,10 @@ def suggestions(ctx: RequestContext = Depends(current)):
     since = utcnow() - timedelta(days=7)
     rows = ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.last_seen >= since)
                           .order_by(AlertRow.risk_score.desc()).limit(40)).scalars().all()
+    try:
+        gw = ai_service.gateway_for(ctx.tenant_id, "hunt_ranking", ctx.db)  # the tenant's own settings and key
+    except Exception:  # noqa: BLE001 - a settings/gateway problem must never break suggestions
+        gw = None
     ctx.db.rollback()  # no transaction held while the (possibly model-backed) suggester runs
     techniques: dict[str, int] = {}
     for a in rows:
@@ -143,7 +147,7 @@ def suggestions(ctx: RequestContext = Depends(current)):
     recent = [alert_summary(a) for a in rows[:20]]
     ordered = [t for t, _ in sorted(techniques.items(), key=lambda kv: (-kv[1], kv[0]))][:10]
     try:
-        out = ai_plane.get_hunt_suggester()(ordered, recent)
+        out = ai_plane.get_hunt_suggester()(ordered, recent, gateway=gw, policy=gw.run_policy if gw is not None else "deterministic")
     except Exception:  # noqa: BLE001 - suggestions are best effort; fall back to deterministic templates
         out = ai_plane.fallback_suggest(ordered, recent)
     safe = []

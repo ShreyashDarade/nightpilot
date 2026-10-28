@@ -212,6 +212,33 @@ def main() -> None:
         time.sleep(1.0)
         dump("report_schedules.list.json", get("/v1/report-schedules", hm))
 
+        # ---- Phase 3: model selection with the tenant's own keys (the key shown below is a sentinel, never a real secret)
+        ai_h = {**ha, "X-Reauth-Token": c.post("/v1/auth/reauth", headers=ha, json={"password": "demo1234"}).json()["data"]["reauth_token"]}
+        dump("ai_providers.acme.json", get("/v1/ai/providers", hm))
+        dump("ai_settings.acme.json", get("/v1/ai/settings", hm))
+        dump("ai_models.openai.catalog.json", get("/v1/ai/providers/openai/models", hm))
+        dump("ai_usage.acme.json", get("/v1/ai/usage", hm))
+        dump("errors.ai_reauth_required.json", c.put("/v1/ai/providers/anthropic/key", headers=ha, json={"api_key": "sk-fixture-NOT-A-REAL-KEY-0000"}).json())
+        dump("ai_provider.key_set.json", c.put("/v1/ai/providers/anthropic/key", headers=ai_h, json={"api_key": "sk-fixture-NOT-A-REAL-KEY-0000"}).json())
+        cur = get("/v1/ai/settings", ha)["data"]
+        stale = c.put("/v1/ai/settings", headers={**ha, "If-Match": str(cur["version"] + 3)}, json={
+            k: cur[k] for k in ("allow_hosted", "purposes", "fallback_to_deterministic", "max_cost_per_run_usd", "monthly_budget_usd",
+                                "redact_before_hosted", "provider_regions")})
+        dump("errors.ai_settings_stale.json", stale.json())
+        from tp_model_gateway import catalog_models as _cm
+
+        unpriced = next(m.id for m in _cm("moonshot") if m.input_usd_per_mtok is None)
+        pu = {"provider": "moonshot", "model": unpriced, "max_output_tokens": 4096, "timeout_s": 45}
+        upd = c.put("/v1/ai/settings", headers={**ha, "If-Match": str(cur["version"])}, json={
+            "allow_hosted": True, "purposes": {"investigation": pu, "report_narration": pu, "hunt_ranking": pu}, "fallback_to_deterministic": True,
+            "max_cost_per_run_usd": 0.5, "monthly_budget_usd": 50, "redact_before_hosted": True, "provider_regions": {"moonshot": "global"}})
+        dump("ai_settings.updated_with_warning.json", upd.json())
+        dump("system_health.ai_hosted_no_key.json", get("/v1/system/health", hm))
+        c.put("/v1/ai/settings", headers={**ha, "If-Match": str(upd.json()["data"]["version"])}, json={
+            k: cur[k] for k in ("allow_hosted", "purposes", "fallback_to_deterministic", "max_cost_per_run_usd", "monthly_budget_usd",
+                                "redact_before_hosted", "provider_regions")})  # back to deterministic
+        c.post("/v1/ai/providers/anthropic/key/remove", headers={**ha, "X-Reauth-Token": ai_h["X-Reauth-Token"]}, json={"reason": "fixture cleanup"})
+
         errs = {}
         errs["401_no_token"] = c.get("/v1/alerts").json()
         errs["403_permission_denied"] = c.post("/v1/connectors", headers=h1, json={"type": "mock_edr", "name": "x"}).json()
@@ -294,6 +321,11 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   event ids + hashes), `hunt_suggestions.json`; `intel_*.json`, `assets.acme.json`, `asset.detail.*.json`, `vulnerabilities.*.json`;
   `soc_metrics.acme.json`, `report.{soc_metrics,executive,incident}.json` (ready reports with the AI summary + verifier), `report_export.*`
   (json/csv/html as served), `report_schedule*.json`.
+* Phase 3 (model selection, bring your own key): `ai_providers.acme.json` (key state only: configured flag + last 4, never the key; `meta.recommended`
+  has the per-purpose token/time limits and recommended models), `ai_settings.acme.json`, `ai_settings.updated_with_warning.json` (`meta.warnings`
+  when the chosen model has no known price), `ai_models.openai.catalog.json` (bundled catalog; live lists need a key), `ai_usage.acme.json`,
+  `ai_provider.key_set.json` (uses a fixture sentinel, not a real key), `system_health.ai_hosted_no_key.json` (resolved provider per purpose),
+  `errors.ai_reauth_required.json`, `errors.ai_settings_stale.json` (409).
 * `errors.examples.json` - one example per error code family.
 """
 

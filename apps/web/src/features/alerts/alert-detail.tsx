@@ -445,6 +445,13 @@ export function AlertDetailPage() {
   const m = useApiMutations();
   const q = useAlert(alertId);
   const all = useAlerts({});
+  // No waterfall: everything that needs only the alert id starts now, in parallel with the alert itself.
+  // The panels below read the same query keys, so these requests are shared, not repeated.
+  useAlertEvents(alertId);
+  const runsQ = useRuns({ alert_id: alertId });
+  useRun(runsQ.data?.[0]?.id ?? ''); // latest run detail as soon as the run list lands
+  useActionRequests();
+  useAuditEvents({ resource: `alert:${alertId}` }, s.can('readAudit'));
   const [escalate, setEscalate] = useState(false);
   const a = q.data;
 

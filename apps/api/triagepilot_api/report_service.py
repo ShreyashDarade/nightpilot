@@ -24,7 +24,7 @@ from triagepilot_schemas import (
     VerifierReport,
 )
 
-from . import ai_plane, audit, reporting_calc
+from . import ai_plane, ai_service, audit, reporting_calc
 from .db.base import system_session, tenant_session
 from .db.models import ReportRow, ReportScheduleRow, TenantRow
 from .serializers import evidence_out
@@ -101,6 +101,27 @@ def _jsonable(facts: dict[str, Any]) -> dict[str, Any]:
     return json.loads(canonical_json({k: v for k, v in facts.items()}))
 
 
+def _narrate(tenant_id: str, rtype: str, facts: dict[str, Any], evidence: list[Evidence]) -> tuple[str, Any, list[Any], dict[str, Any]]:
+    """The tenant's configured narrator (or the deterministic one). A model/gateway failure degrades, never fails the report."""
+    sel: dict[str, Any] = {}
+    try:
+        gw = ai_service.gateway_for(tenant_id, "report_narration")
+        sel = ai_service.selection_for_run(tenant_id, "report_narration", gw)
+        if gw.run_policy != "deterministic":  # the tenant opted in: model-backed narration through its own gateway
+            from tp_investigations import narrate_report_detailed  # type: ignore[import-not-found]
+
+            r = narrate_report_detailed(rtype, dict(facts), list(evidence), gateway=gw, policy=gw.run_policy)
+            return r.markdown, r.report, list(r.usage or []), sel
+    except Exception:  # noqa: BLE001 - settings/gateway/model problem: fall through to the deterministic narrator
+        pass
+    try:
+        narrate, _src = ai_plane.get_narrator()  # the deterministic narrator (also the test seam)
+        text, v = narrate(rtype, dict(facts), list(evidence))
+    except Exception:  # noqa: BLE001
+        text, v = ai_plane.fallback_narrate(rtype, dict(facts), list(evidence))
+    return text, v, [], sel
+
+
 def generate_report(report_id: str, tenant_id: str) -> None:
     """Build a report. Phase A (read + compute) and C (write) use short sessions; the narrator (a model call) runs
     between them with NO transaction open. Never raises: failures are stored sanitized on the report."""
@@ -126,12 +147,10 @@ def generate_report(report_id: str, tenant_id: str) -> None:
             sec_dump = [s.model_dump(mode="json") for s in sections]
             metrics_dump = metrics.model_dump(mode="json") if metrics else None
         summary, verifier = None, None
+        usage: list[Any] = []
+        sel: dict[str, Any] = {}
         if params.include_ai_summary:  # outside any transaction
-            try:
-                narrate, _src = ai_plane.get_narrator()
-                text, v = narrate(rtype, dict(facts), list(evidence))
-            except Exception:  # noqa: BLE001 - AI plane failure degrades to the deterministic narrator
-                text, v = ai_plane.fallback_narrate(rtype, dict(facts), list(evidence))
+            text, v, usage, sel = _narrate(tenant_id, rtype, facts, evidence)
             summary, verifier = text, _verify(text, v, facts, evidence)
         with tenant_session(tenant_id) as db:
             row = db.execute(select(ReportRow).where(ReportRow.tenant_id == tenant_id, ReportRow.id == report_id)).scalar_one()
@@ -146,9 +165,13 @@ def generate_report(report_id: str, tenant_id: str) -> None:
                     data={"verified": bool(verifier and verifier.passed)}).model_dump(mode="json")]
             row.status = "ready"
             row.content_hash = content_hash(row)
+            if usage:
+                ai_service.record_usage(db, tenant_id, "report_narration", usage, ref=report_id, settings_version=sel.get("settings_version"))
             audit.record(db, tenant_id=tenant_id, actor="system:reports", action="report.generate", resource=f"report:{report_id}",
                          correlation_id=report_id, details={"type": rtype, "content_hash": row.content_hash,
-                                                            "ai_summary_verified": bool(verifier and verifier.passed)})
+                                                            "ai_summary_verified": bool(verifier and verifier.passed),
+                                                            "ai_provider": sel.get("provider"), "ai_model": sel.get("model"),
+                                                            "ai_fallback_reason": sel.get("reason") or None})
     except Exception as exc:  # noqa: BLE001
         log.error("report generation failed report=%s type=%s", report_id, type(exc).__name__, exc_info=True)
         try:

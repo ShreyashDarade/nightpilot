@@ -1,230 +1,238 @@
 {
   "data": [
     {
-      "id": "aud_01M61CAWQ6DRX03YYA49QNWSHG",
+      "id": "aud_01M61DZE6823TEXVSBW21FGDCW",
       "tenant_id": "tnt_acme",
       "actor": "usr_mgr_acme",
       "action": "case.export",
-      "resource": "case:case_01M61CANTB74V0GBQB9Q4Z7ANH",
+      "resource": "case:case_01M61DZBT5GKX9BF2HFNN9P8H5",
       "result": "success",
-      "timestamp": "2026-10-28T13:49:00.518882Z",
-      "correlation_id": "req_01M61CAWNNH6GJHV2D3XJ3SJ4E",
+      "timestamp": "2026-10-28T14:17:42.344845Z",
+      "correlation_id": "req_01M61DZE4NV3ZGS3AM6AP2AJRJ",
       "source_ip": "testclient",
       "details": {
-        "manifest_sha256": "c1d4376e2168c75a245bfaa3a20a4b7179f5c4bc4ffe9542abc3fa891cd2d8b6",
+        "manifest_sha256": "9f14fff1291d7cb41b0dc3a2e775869cf4293f4fe3fd22acc81496acb7f4734f",
         "evidence": 13
       },
-      "prev_hash": "929fe3c577b651a55d81235705d15f96f3cc43dd4bc58628f3659497a3269a00",
-      "hash": "b8de761e7e0944e6b4ca7a17082e9879c828abc12460d004492e06829e5df61a"
+      "prev_hash": "9d17ea29c898cd2b68b860f296d000c1f99005530330d830d13cec9dc4fbed8f",
+      "hash": "3783c3064e8387017fff605d362b30318a6edc626bef82dc4bd1fdb296aa5f06"
     },
     {
-      "id": "aud_01M61CAW5SE8B1V7KHT0R0ZJR1",
+      "id": "aud_01M61DZDVRDT6K9DR2N5MZV09K",
       "tenant_id": "tnt_acme",
       "actor": "system:worker",
       "action": "investigation.finish",
-      "resource": "run:run_01M61CAVTY5AJDA7SMH30XM4KR",
+      "resource": "run:run_01M61DZDJDGKPAT5BV7D1W3N70",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.961983Z",
-      "correlation_id": "req_01M61CAVTQT36H7F1EDAZB9GKN",
+      "timestamp": "2026-10-28T14:17:42.008185Z",
+      "correlation_id": "req_01M61DZDJ3BHPNJ3066E6XH3NY",
       "source_ip": null,
       "details": {
         "status": "needs_review",
         "verdict": "true_positive",
-        "duration_s": 0.32611
+        "duration_s": 0.239503
       },
-      "prev_hash": "62325dac88056bc0a53b924c0fd75f928844575859eae501e60bf0ff47ef7b31",
-      "hash": "929fe3c577b651a55d81235705d15f96f3cc43dd4bc58628f3659497a3269a00"
+      "prev_hash": "a0cdda98327d3e5c36e60af9ccbe06cb650d3aaa09c22841357c32d4c5b9ea62",
+      "hash": "9d17ea29c898cd2b68b860f296d000c1f99005530330d830d13cec9dc4fbed8f"
     },
     {
-      "id": "aud_01M61CAW5MPQND56Z5K8R3TTPV",
+      "id": "aud_01M61DZDVGJXKVW853ZZHFHCEF",
       "tenant_id": "tnt_acme",
-      "actor": "run:run_01M61CAVTY5AJDA7SMH30XM4KR",
+      "actor": "run:run_01M61DZDJDGKPAT5BV7D1W3N70",
       "action": "investigation.security_event",
-      "resource": "run:run_01M61CAVTY5AJDA7SMH30XM4KR",
+      "resource": "run:run_01M61DZDJDGKPAT5BV7D1W3N70",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.957039Z",
-      "correlation_id": "req_01M61CAVTQT36H7F1EDAZB9GKN",
+      "timestamp": "2026-10-28T14:17:42.000875Z",
+      "correlation_id": "req_01M61DZDJ3BHPNJ3066E6XH3NY",
       "source_ip": null,
       "details": {
         "type": "prompt_injection_suspected_in_evidence",
-        "run_id": "run_01M61CAVTY5AJDA7SMH30XM4KR",
+        "run_id": "run_01M61DZDJDGKPAT5BV7D1W3N70",
         "tenant_id": "tnt_acme",
-        "correlation_id": "req_01M61CAVTQT36H7F1EDAZB9GKN",
+        "correlation_id": "req_01M61DZDJ3BHPNJ3066E6XH3NY",
         "evidence_id": "ev_acme_0042"
       },
-      "prev_hash": "74a8912d950e533c2bf0a75811ad58064372b75afabdde0c0a2ec7df473f5e0b",
-      "hash": "62325dac88056bc0a53b924c0fd75f928844575859eae501e60bf0ff47ef7b31"
+      "prev_hash": "85c0e47a279e9ad7b002a898fe00ba48eb8539e3972bc8daeff325b25fd92039",
+      "hash": "a0cdda98327d3e5c36e60af9ccbe06cb650d3aaa09c22841357c32d4c5b9ea62"
     },
     {
-      "id": "aud_01M61CAVV0GNRPB0CD2SE56Z26",
+      "id": "aud_01M61DZDJFJ33DBPWW8T6DNMWB",
       "tenant_id": "tnt_acme",
       "actor": "usr_l1_acme",
       "action": "investigation.start",
-      "resource": "run:run_01M61CAVTY5AJDA7SMH30XM4KR",
+      "resource": "run:run_01M61DZDJDGKPAT5BV7D1W3N70",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.616373Z",
-      "correlation_id": "req_01M61CAVTQT36H7F1EDAZB9GKN",
+      "timestamp": "2026-10-28T14:17:41.711853Z",
+      "correlation_id": "req_01M61DZDJ3BHPNJ3066E6XH3NY",
       "source_ip": "testclient",
       "details": {
         "alert_id": "al_acme_0023",
         "template": "default_triage",
-        "model_policy": "deterministic"
+        "model_policy": "deterministic",
+        "provider": "deterministic",
+        "model": "rules-v1",
+        "settings_version": 1,
+        "fallback_reason": "provider_deterministic"
       },
-      "prev_hash": "bc6af9187d8a535614a25474b3597135eb5570d58716536df0eb7b5add234580",
-      "hash": "74a8912d950e533c2bf0a75811ad58064372b75afabdde0c0a2ec7df473f5e0b"
+      "prev_hash": "1a26e9595107a33db972e2f6456fcdedafa24a3d0cfa6450bebd38900264d39c",
+      "hash": "85c0e47a279e9ad7b002a898fe00ba48eb8539e3972bc8daeff325b25fd92039"
     },
     {
-      "id": "aud_01M61CAVRHFW2Z9REDA0D1SECM",
+      "id": "aud_01M61DZDGDZ2WFBV7JXEHDJZFY",
       "tenant_id": "tnt_acme",
       "actor": "system:worker",
       "action": "investigation.finish",
-      "resource": "run:run_01M61CAVDD8AFW263CE0EQPWKH",
+      "resource": "run:run_01M61DZD87VGE5W53RPRVVW14K",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.537533Z",
-      "correlation_id": "req_01M61CAVD1641PD2YVNK2V08PA",
+      "timestamp": "2026-10-28T14:17:41.645191Z",
+      "correlation_id": "req_01M61DZD81E89ND4ZE8DZEGGVP",
       "source_ip": null,
       "details": {
         "status": "completed",
         "verdict": "true_positive",
-        "duration_s": 0.330347
+        "duration_s": 0.246025
       },
-      "prev_hash": "20894a8a719c580dcb28ebbe48854e0a0b30a497bbb268c2ab08718ce107b253",
-      "hash": "bc6af9187d8a535614a25474b3597135eb5570d58716536df0eb7b5add234580"
+      "prev_hash": "286a013ef5d4232928faa0b997ef57c2baef7518825b8708d51dd07ff39a4455",
+      "hash": "1a26e9595107a33db972e2f6456fcdedafa24a3d0cfa6450bebd38900264d39c"
     },
     {
-      "id": "aud_01M61CAVDF7K3GVMP8H1RCACNA",
+      "id": "aud_01M61DZD893KA3WYC4RAMA3H6J",
       "tenant_id": "tnt_acme",
       "actor": "usr_l1_acme",
       "action": "investigation.start",
-      "resource": "run:run_01M61CAVDD8AFW263CE0EQPWKH",
+      "resource": "run:run_01M61DZD87VGE5W53RPRVVW14K",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.183652Z",
-      "correlation_id": "req_01M61CAVD1641PD2YVNK2V08PA",
+      "timestamp": "2026-10-28T14:17:41.385083Z",
+      "correlation_id": "req_01M61DZD81E89ND4ZE8DZEGGVP",
       "source_ip": "testclient",
       "details": {
         "alert_id": "al_acme_0049",
         "template": "default_triage",
-        "model_policy": "deterministic"
+        "model_policy": "deterministic",
+        "provider": "deterministic",
+        "model": "rules-v1",
+        "settings_version": 1,
+        "fallback_reason": "provider_deterministic"
       },
-      "prev_hash": "b104665a5c388d120d1854fb13eed191badb632f0891ad6c284cae9fd7843992",
-      "hash": "20894a8a719c580dcb28ebbe48854e0a0b30a497bbb268c2ab08718ce107b253"
+      "prev_hash": "1e854aec30b883578a15f6de628c1aaff75da88a445ca4671332d73fed5dbe01",
+      "hash": "286a013ef5d4232928faa0b997ef57c2baef7518825b8708d51dd07ff39a4455"
     },
     {
-      "id": "aud_01M61CAVBBF9Q41A0E27Q6J0H8",
+      "id": "aud_01M61DZD7GC1B1Q0KA2VQ7ZTD7",
       "tenant_id": "tnt_acme",
       "actor": "usr_mgr_acme",
       "action": "evidence.read_raw",
       "resource": "evidence:ev_acme_0071",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:59.115256Z",
-      "correlation_id": "req_01M61CAVASHR7CHP9ZS6FF41HF",
+      "timestamp": "2026-10-28T14:17:41.360475Z",
+      "correlation_id": "req_01M61DZD79NX6S3X1MAN5GMCGH",
       "source_ip": "testclient",
       "details": {
         "raw_event_id": "raw_acme_0071"
       },
-      "prev_hash": "c066d3b5827a3a0cdf38400487de45d6cd4e8e05e97db2d97c865c1a9d0ca111",
-      "hash": "b104665a5c388d120d1854fb13eed191badb632f0891ad6c284cae9fd7843992"
+      "prev_hash": "e6e234598cecf5404530298b1f0b10e4c3f492b489637e04a1b87ec4fb4023dc",
+      "hash": "1e854aec30b883578a15f6de628c1aaff75da88a445ca4671332d73fed5dbe01"
     },
     {
-      "id": "aud_01M61CASR5ZTCNKSFA2BK3XAVA",
+      "id": "aud_01M61DZCSXPNBTJHKCVX2CXFET",
       "tenant_id": "tnt_acme",
       "actor": "usr_admin_northstar",
       "action": "auth.login",
       "resource": "user:usr_admin_northstar",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:57.477297Z",
-      "correlation_id": "req_01M61CAS6HQ1TPTTZ74WF56VKJ",
+      "timestamp": "2026-10-28T14:17:40.925297Z",
+      "correlation_id": "req_01M61DZCMZFHJVZGDN89MJZ6HS",
       "source_ip": "testclient",
       "details": {},
-      "prev_hash": "1e2e5034b51eacc13d9bba7523db91776bf0a507bdc64a25926570a0323f7d61",
-      "hash": "c066d3b5827a3a0cdf38400487de45d6cd4e8e05e97db2d97c865c1a9d0ca111"
+      "prev_hash": "88adb3d0e95de853f63d2874df42655da3aa8589829c80cbcaf9644735b5d3a7",
+      "hash": "e6e234598cecf5404530298b1f0b10e4c3f492b489637e04a1b87ec4fb4023dc"
     },
     {
-      "id": "aud_01M61CAS5NT7STHNT22V8CH20H",
+      "id": "aud_01M61DZCMVBC5HNS8ZH7F9K7JK",
       "tenant_id": "tnt_acme",
       "actor": "usr_l1_acme",
       "action": "auth.login",
       "resource": "user:usr_l1_acme",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:56.885691Z",
-      "correlation_id": "req_01M61CARK4GA5ZCGWP7XXJKB39",
+      "timestamp": "2026-10-28T14:17:40.763219Z",
+      "correlation_id": "req_01M61DZCFSBC96Q2YQEARHH7GS",
       "source_ip": "testclient",
       "details": {},
-      "prev_hash": "506d2f812f2a69f9d827e8d2db2b4d164734644ade762cdb9b3cbc129e8552ba",
-      "hash": "1e2e5034b51eacc13d9bba7523db91776bf0a507bdc64a25926570a0323f7d61"
+      "prev_hash": "1bff08f5df36c96d4ba895c10636eb78573287ff42c329e0660d0c205c763643",
+      "hash": "88adb3d0e95de853f63d2874df42655da3aa8589829c80cbcaf9644735b5d3a7"
     },
     {
-      "id": "aud_01M61CARHW1BVVQJFWVXV7VRQS",
+      "id": "aud_01M61DZCFMFR5KHP72TRJZ3J3S",
       "tenant_id": "tnt_acme",
       "actor": "usr_l2_acme",
       "action": "auth.login",
       "resource": "user:usr_l2_acme",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:56.252814Z",
-      "correlation_id": "req_01M61CAR0MHTK3BAQWPRRXCTBZ",
+      "timestamp": "2026-10-28T14:17:40.596753Z",
+      "correlation_id": "req_01M61DZCATX109SRDKX4SK46TJ",
       "source_ip": "testclient",
       "details": {},
-      "prev_hash": "b418146ccbc107a9b18ddaf84e3897784734a82f9a332d200ac30f737eec7e0f",
-      "hash": "506d2f812f2a69f9d827e8d2db2b4d164734644ade762cdb9b3cbc129e8552ba"
+      "prev_hash": "1be3497f68bc9478d59a085b24001b8a42742157f522fd7617c511767ef12dd3",
+      "hash": "1bff08f5df36c96d4ba895c10636eb78573287ff42c329e0660d0c205c763643"
     },
     {
-      "id": "aud_01M61CAQZG3N7D5Y3X5E2K5TZ8",
+      "id": "aud_01M61DZCAGN49PHJ4ATW8C97GW",
       "tenant_id": "tnt_acme",
       "actor": "usr_mgr_acme",
       "action": "auth.login",
       "resource": "user:usr_mgr_acme",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:55.664223Z",
-      "correlation_id": "req_01M61CAQCYX643PENJWB3TQYZ3",
+      "timestamp": "2026-10-28T14:17:40.432565Z",
+      "correlation_id": "req_01M61DZC5JGV3ENGQ7T6DVKEMR",
       "source_ip": "testclient",
       "details": {},
-      "prev_hash": "d40efa62d26f1cde3c1bbfbd6149872ee7492fef6ff4b3d9a159c0b2acbb8e09",
-      "hash": "b418146ccbc107a9b18ddaf84e3897784734a82f9a332d200ac30f737eec7e0f"
+      "prev_hash": "fa7a543cfc6bb4cf12d3ad1afbbeab5fadf541275fc6d93876e87cffaafda0b6",
+      "hash": "1be3497f68bc9478d59a085b24001b8a42742157f522fd7617c511767ef12dd3"
     },
     {
-      "id": "aud_01M61CANY58VXCYWSAQDEKKA30",
+      "id": "aud_01M61DZBV13B1W24G3YCS5HVTB",
       "tenant_id": "tnt_acme",
       "actor": "usr_l2_acme",
       "action": "action_request.create",
-      "resource": "action_request:act_01M61CANY2QBC7JMWEPYX1S4JF",
+      "resource": "action_request:act_01M61DZBV0F6Z9MERYVYAFFXXB",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:53.573077Z",
-      "correlation_id": "req_01M61CANXKGAX409WFWW5TCG0M",
+      "timestamp": "2026-10-28T14:17:39.937285Z",
+      "correlation_id": "req_01M61DZBTXZF08K4Z5NH5YGNX1",
       "source_ip": "testclient",
       "details": {
         "action_type": "isolate_host",
         "target": "acme-ws-014",
-        "case_id": "case_01M61CANTB74V0GBQB9Q4Z7ANH",
+        "case_id": "case_01M61DZBT5GKX9BF2HFNN9P8H5",
         "policy_version": "action-policy-1.0.0"
       },
-      "prev_hash": "51ec64ff28e8b9db746beb58bdc65e0d98c7e3fa83a32638404c8cc88264c8dd",
-      "hash": "d40efa62d26f1cde3c1bbfbd6149872ee7492fef6ff4b3d9a159c0b2acbb8e09"
+      "prev_hash": "78efeea54fd5fd5ac4d95611bf9f3b1ff99cdd15dc06185f67e6dac1e24fa43b",
+      "hash": "fa7a543cfc6bb4cf12d3ad1afbbeab5fadf541275fc6d93876e87cffaafda0b6"
     },
     {
-      "id": "aud_01M61CANWMF2YM5CH67Q5VXS0Z",
+      "id": "aud_01M61DZBTMCVC4QBKCRXQMTZCQ",
       "tenant_id": "tnt_acme",
       "actor": "usr_l2_acme",
       "action": "case.comment",
-      "resource": "case:case_01M61CANTB74V0GBQB9Q4Z7ANH",
+      "resource": "case:case_01M61DZBT5GKX9BF2HFNN9P8H5",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:53.524224Z",
-      "correlation_id": "req_01M61CANWDVRZRQY56Y5VT0EVB",
+      "timestamp": "2026-10-28T14:17:39.924426Z",
+      "correlation_id": "req_01M61DZBTHP5YJB58K5C1CDER9",
       "source_ip": "testclient",
       "details": {
         "length": 93
       },
-      "prev_hash": "6aff3b5800bc929c65abc947b5b22ddac4ccd68d7d760f1ebeb9c215cfdf9e0e",
-      "hash": "51ec64ff28e8b9db746beb58bdc65e0d98c7e3fa83a32638404c8cc88264c8dd"
+      "prev_hash": "383976b4aaf453d4340f9409efe2f24f48dfa60c9c99d4f310786c6214e01a62",
+      "hash": "78efeea54fd5fd5ac4d95611bf9f3b1ff99cdd15dc06185f67e6dac1e24fa43b"
     },
     {
-      "id": "aud_01M61CANTQ7HPJJYBCFRHD207E",
+      "id": "aud_01M61DZBT8S74WBE32780YCE9N",
       "tenant_id": "tnt_acme",
       "actor": "usr_l2_acme",
       "action": "case.create",
-      "resource": "case:case_01M61CANTB74V0GBQB9Q4Z7ANH",
+      "resource": "case:case_01M61DZBT5GKX9BF2HFNN9P8H5",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:53.463684Z",
-      "correlation_id": "req_01M61CANSSBVJWSPCE10XGFXCN",
+      "timestamp": "2026-10-28T14:17:39.912850Z",
+      "correlation_id": "req_01M61DZBT1JA57HXJ4DDG99QQQ",
       "source_ip": "testclient",
       "details": {
         "alert_ids": [
@@ -235,31 +243,31 @@
         ],
         "severity": "critical"
       },
-      "prev_hash": "1b5b667656ef14fe8a3acec61d502b3c24fcd4affe5f16806011f0c64a3f2344",
-      "hash": "6aff3b5800bc929c65abc947b5b22ddac4ccd68d7d760f1ebeb9c215cfdf9e0e"
+      "prev_hash": "28e4bfb84e50b27cd22fdb5b2df84790b413f2042cc31b8324ce8af5667c6059",
+      "hash": "383976b4aaf453d4340f9409efe2f24f48dfa60c9c99d4f310786c6214e01a62"
     },
     {
-      "id": "aud_01M61CAN5ZK2K7WFRN8XARGTJF",
+      "id": "aud_01M61DZBPGDC6MXCENZFSPPBDQ",
       "tenant_id": "tnt_acme",
       "actor": "usr_l2_acme",
       "action": "auth.login",
       "resource": "user:usr_l2_acme",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:52.799659Z",
-      "correlation_id": "req_01M61CAMNZGBM84VD64ZPDY8YX",
+      "timestamp": "2026-10-28T14:17:39.792369Z",
+      "correlation_id": "req_01M61DZBH92T841BMZ5EDT1RB2",
       "source_ip": "testclient",
       "details": {},
-      "prev_hash": "65f3541ba8abcd950b58080380b332f8dc3830e9130d45b38ce8120957c5e00c",
-      "hash": "1b5b667656ef14fe8a3acec61d502b3c24fcd4affe5f16806011f0c64a3f2344"
+      "prev_hash": "965c351346fae669c00b150c68dec461ff213291e37d9a73f7285cb81f9ea6b0",
+      "hash": "28e4bfb84e50b27cd22fdb5b2df84790b413f2042cc31b8324ce8af5667c6059"
     },
     {
-      "id": "aud_01M61CAFJKTZQ97Q7C6JYD3N4B",
+      "id": "aud_01M61DZA26Z59PSJ855B4A17YA",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:log_pipeline",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:47.059137Z",
+      "timestamp": "2026-10-28T14:17:38.118981Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -269,17 +277,17 @@
         "new_alerts": 1,
         "idempotency_key": "seed-hf-log_pipeline"
       },
-      "prev_hash": "f74767751b77bff3dc87d96200ae5d7e7ff75d0bfbdef42b7fc83ff90916d4de",
-      "hash": "65f3541ba8abcd950b58080380b332f8dc3830e9130d45b38ce8120957c5e00c"
+      "prev_hash": "4005d92f13716dcdb900c86f28e6a90a7ebf6d0e52a39cfc8a45e291b3d23351",
+      "hash": "965c351346fae669c00b150c68dec461ff213291e37d9a73f7285cb81f9ea6b0"
     },
     {
-      "id": "aud_01M61CAFHV68S2KXK9Y9R7GHQQ",
+      "id": "aud_01M61DZA1YDWP20EB10411EMCP",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0056",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:47.035793Z",
+      "timestamp": "2026-10-28T14:17:38.110059Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -288,17 +296,17 @@
         "score": 72.73,
         "source": "log_pipeline"
       },
-      "prev_hash": "badcf786b4ada07d55b5844b2af0d1a5c54eb3a82bee3ea0a089e529c7e9ec91",
-      "hash": "f74767751b77bff3dc87d96200ae5d7e7ff75d0bfbdef42b7fc83ff90916d4de"
+      "prev_hash": "97228b36552b1069195e3f6a209eacc000cfb9afd2c6c75d6ab88a830e05ec63",
+      "hash": "4005d92f13716dcdb900c86f28e6a90a7ebf6d0e52a39cfc8a45e291b3d23351"
     },
     {
-      "id": "aud_01M61CAFG7T3KKXDD9RZVDJB81",
+      "id": "aud_01M61DZA1EHMM49VT0QM6NKVHP",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:cloudtrail",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.983515Z",
+      "timestamp": "2026-10-28T14:17:38.094850Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -308,17 +316,17 @@
         "new_alerts": 3,
         "idempotency_key": "seed-hf-cloudtrail"
       },
-      "prev_hash": "4ed617cd467d1b637792445591a1a5bdf0dfdc7ce6ae7712e95743261db140d4",
-      "hash": "badcf786b4ada07d55b5844b2af0d1a5c54eb3a82bee3ea0a089e529c7e9ec91"
+      "prev_hash": "7a0ca78eb9c482b34c59caa221e25256eca008d49217aa55b3adb99747495ece",
+      "hash": "97228b36552b1069195e3f6a209eacc000cfb9afd2c6c75d6ab88a830e05ec63"
     },
     {
-      "id": "aud_01M61CAFG21P6WSBRDP0EBPJ1Y",
+      "id": "aud_01M61DZA1DJ3X5AFXNTZR243JK",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.update",
-      "resource": "incident:inc_01M61CAF1H05DDQKQVSDWRXKDD",
+      "resource": "incident:inc_01M61DZ9WR00F6HSQ3ZZDKTMZM",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.978706Z",
+      "timestamp": "2026-10-28T14:17:38.093235Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -326,17 +334,17 @@
         "priority": "critical",
         "score": 100.0
       },
-      "prev_hash": "319deaa802b321e2aabb44ce2c25efc0468356c2496029cae212906683f7b48a",
-      "hash": "4ed617cd467d1b637792445591a1a5bdf0dfdc7ce6ae7712e95743261db140d4"
+      "prev_hash": "675cfd8513b990e3e399c292a923790d4791d24b559bc61090a62287a29b912f",
+      "hash": "7a0ca78eb9c482b34c59caa221e25256eca008d49217aa55b3adb99747495ece"
     },
     {
-      "id": "aud_01M61CAFF64D6P1V8TX8E9KAW4",
+      "id": "aud_01M61DZA16YDDR38VJQTZE7Y0S",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0055",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.950741Z",
+      "timestamp": "2026-10-28T14:17:38.086144Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -345,17 +353,17 @@
         "score": 64.23,
         "source": "cloudtrail"
       },
-      "prev_hash": "fc25633b903fe0133e2436fa6f8e5c30bb53987e4127a71abcd4e6f81a6fb4c0",
-      "hash": "319deaa802b321e2aabb44ce2c25efc0468356c2496029cae212906683f7b48a"
+      "prev_hash": "c983a6b26b46c303f0af4183b1163421083826dafbfe5bd6abad76482cc410db",
+      "hash": "675cfd8513b990e3e399c292a923790d4791d24b559bc61090a62287a29b912f"
     },
     {
-      "id": "aud_01M61CAFDGJQ4CFB9699A6P5X3",
+      "id": "aud_01M61DZA0KZ2FB1NXQQXCAA408",
       "tenant_id": "tnt_acme",
       "actor": "system:agent-monitor",
       "action": "agent.out_of_scope",
       "resource": "agent_identity:agt_acme_service_account_46",
       "result": "denied",
-      "timestamp": "2026-10-28T13:48:46.896472Z",
+      "timestamp": "2026-10-28T14:17:38.067639Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -368,17 +376,17 @@
           "k8s:watch:*"
         ]
       },
-      "prev_hash": "e866c743ab26c730a13c0a9af70838d0663cb198b6a8b41916dca02f72188dd3",
-      "hash": "fc25633b903fe0133e2436fa6f8e5c30bb53987e4127a71abcd4e6f81a6fb4c0"
+      "prev_hash": "05e439b0c4afba024886b854d9c9589dfb81c77be6a2ec04e588ba252fa6b428",
+      "hash": "c983a6b26b46c303f0af4183b1163421083826dafbfe5bd6abad76482cc410db"
     },
     {
-      "id": "aud_01M61CAFD4R9CJYVS5F4JGSCJE",
+      "id": "aud_01M61DZA0H7RT9Y0ARNTQC27B8",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0054",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.884299Z",
+      "timestamp": "2026-10-28T14:17:38.065724Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -387,17 +395,17 @@
         "score": 60.0,
         "source": "cloudtrail"
       },
-      "prev_hash": "f9c0aa3d1eadd60ace409de21bae4bdcff0ea5e1f26b732d482858ee15b9b9c9",
-      "hash": "e866c743ab26c730a13c0a9af70838d0663cb198b6a8b41916dca02f72188dd3"
+      "prev_hash": "e5e1ad32c029da6409f3ae0cd83a940bd9706569cb61c7e786d91684e9ae89dc",
+      "hash": "05e439b0c4afba024886b854d9c9589dfb81c77be6a2ec04e588ba252fa6b428"
     },
     {
-      "id": "aud_01M61CAFASC4M0CQ2CXZF73FQE",
+      "id": "aud_01M61DZ9ZJKBS7Y6HETXM6XF3Q",
       "tenant_id": "tnt_acme",
       "actor": "system:agent-monitor",
       "action": "agent.out_of_scope",
       "resource": "agent_identity:agt_acme_service_account_46",
       "result": "denied",
-      "timestamp": "2026-10-28T13:48:46.809333Z",
+      "timestamp": "2026-10-28T14:17:38.034659Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -410,17 +418,17 @@
           "k8s:watch:*"
         ]
       },
-      "prev_hash": "122b3a8003c75b6e0a290c817faba7ae361ffc1a1bd04a2f4d6169ce74061fa9",
-      "hash": "f9c0aa3d1eadd60ace409de21bae4bdcff0ea5e1f26b732d482858ee15b9b9c9"
+      "prev_hash": "ed6361281aa00b9bd4c2cee038c01cde327d2b0d8f4340f069f1a7c790d0044c",
+      "hash": "e5e1ad32c029da6409f3ae0cd83a940bd9706569cb61c7e786d91684e9ae89dc"
     },
     {
-      "id": "aud_01M61CAFAJB0RZ56XXA2J1PCK3",
+      "id": "aud_01M61DZ9ZHEY84NPZT8XWHJZTW",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0053",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.802709Z",
+      "timestamp": "2026-10-28T14:17:38.033052Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -429,17 +437,17 @@
         "score": 60.0,
         "source": "cloudtrail"
       },
-      "prev_hash": "1d41997e892e26d11a491a95804cd764fe6a3a93a05a6ec465c43275e112b577",
-      "hash": "122b3a8003c75b6e0a290c817faba7ae361ffc1a1bd04a2f4d6169ce74061fa9"
+      "prev_hash": "268a620088d8db9f8d85b1f7035f4af46fc4b8a56efb6233dd5637fbc1b91ca2",
+      "hash": "ed6361281aa00b9bd4c2cee038c01cde327d2b0d8f4340f069f1a7c790d0044c"
     },
     {
-      "id": "aud_01M61CAF843PK40G8M2P4Z4R9J",
+      "id": "aud_01M61DZ9YFV6XKJP0D2BDJY9EP",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:k8s_audit",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.724061Z",
+      "timestamp": "2026-10-28T14:17:37.999271Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -449,17 +457,17 @@
         "new_alerts": 1,
         "idempotency_key": "seed-hf-k8s_audit"
       },
-      "prev_hash": "bfd15f7e593c2d62d8b750a28bd727dc57f65ccb933037f29364ad4a7586a2d9",
-      "hash": "1d41997e892e26d11a491a95804cd764fe6a3a93a05a6ec465c43275e112b577"
+      "prev_hash": "75d3aac2c09d797e8add108c7ab965926e8f70dcb2e426872b78cafa0871094b",
+      "hash": "268a620088d8db9f8d85b1f7035f4af46fc4b8a56efb6233dd5637fbc1b91ca2"
     },
     {
-      "id": "aud_01M61CAF7XCEWX2GMN6DATAX87",
+      "id": "aud_01M61DZ9YDBYXHD81WYFAFXAM1",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.update",
-      "resource": "incident:inc_01M61CAF1H05DDQKQVSDWRXKDD",
+      "resource": "incident:inc_01M61DZ9WR00F6HSQ3ZZDKTMZM",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.717765Z",
+      "timestamp": "2026-10-28T14:17:37.997869Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -467,17 +475,17 @@
         "priority": "critical",
         "score": 87.69
       },
-      "prev_hash": "8052455f7db46ec478c75781453c33a29745ab002534b08d31a15f9f810660c1",
-      "hash": "bfd15f7e593c2d62d8b750a28bd727dc57f65ccb933037f29364ad4a7586a2d9"
+      "prev_hash": "a0e505010349bb5085ee799fa0a72e636b91c9f8a90ccc5d02a78949ceb45d4d",
+      "hash": "75d3aac2c09d797e8add108c7ab965926e8f70dcb2e426872b78cafa0871094b"
     },
     {
-      "id": "aud_01M61CAF70HJ4NRGERV9ZT9YAG",
+      "id": "aud_01M61DZ9Y70B6E9MC7Q6Z6CWBD",
       "tenant_id": "tnt_acme",
       "actor": "system:agent-monitor",
       "action": "agent.out_of_scope",
       "resource": "agent_identity:agt_acme_service_account_46",
       "result": "denied",
-      "timestamp": "2026-10-28T13:48:46.688070Z",
+      "timestamp": "2026-10-28T14:17:37.991625Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -490,17 +498,17 @@
           "k8s:watch:*"
         ]
       },
-      "prev_hash": "bd7670362774a6037a0056f0c0d4126377d80e4f4822736aba4e41b3d92edcf5",
-      "hash": "8052455f7db46ec478c75781453c33a29745ab002534b08d31a15f9f810660c1"
+      "prev_hash": "5ae8415ea7877cca2493908260fa4a5f3eefbbd173eff2cbcad5276ac2816b3c",
+      "hash": "a0e505010349bb5085ee799fa0a72e636b91c9f8a90ccc5d02a78949ceb45d4d"
     },
     {
-      "id": "aud_01M61CAF6P985DJK2Y7PR1VKCG",
+      "id": "aud_01M61DZ9Y5HTDKKRXEE5CC6TJ7",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0052",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.678622Z",
+      "timestamp": "2026-10-28T14:17:37.989203Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -509,17 +517,17 @@
         "score": 60.77,
         "source": "k8s_audit"
       },
-      "prev_hash": "810494eedb2e300abc321d92bdc280f222c28d6f3a882b5b64ee2135f18333af",
-      "hash": "bd7670362774a6037a0056f0c0d4126377d80e4f4822736aba4e41b3d92edcf5"
+      "prev_hash": "fa71396121b6d42a684b6842edbb36a0e6f699893ed229dc0d67e5256788b539",
+      "hash": "5ae8415ea7877cca2493908260fa4a5f3eefbbd173eff2cbcad5276ac2816b3c"
     },
     {
-      "id": "aud_01M61CAF4YCE64A0SBPRSSG6AX",
+      "id": "aud_01M61DZ9XMJ6MHWRTPFXHY8P7Z",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:falco",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.622335Z",
+      "timestamp": "2026-10-28T14:17:37.972390Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -529,17 +537,17 @@
         "new_alerts": 1,
         "idempotency_key": "seed-hf-falco"
       },
-      "prev_hash": "5c3d21afd9889aed30020e299a62cbd0afcdee80cc555c13238452c05f957333",
-      "hash": "810494eedb2e300abc321d92bdc280f222c28d6f3a882b5b64ee2135f18333af"
+      "prev_hash": "59edefeb3102416fad558fa9e8fe35b05e81a3a73d7e488f96af1d0e739ef600",
+      "hash": "fa71396121b6d42a684b6842edbb36a0e6f699893ed229dc0d67e5256788b539"
     },
     {
-      "id": "aud_01M61CAF4QQZBJ7YHXDF3Y0123",
+      "id": "aud_01M61DZ9XKDTFB319KKVZMHFAS",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.update",
-      "resource": "incident:inc_01M61CAF1H05DDQKQVSDWRXKDD",
+      "resource": "incident:inc_01M61DZ9WR00F6HSQ3ZZDKTMZM",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.615629Z",
+      "timestamp": "2026-10-28T14:17:37.971377Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -547,17 +555,17 @@
         "priority": "critical",
         "score": 65.57
       },
-      "prev_hash": "08cdcaef4f5db39e3995a34785b75f8c6e08a2c12cbeb3d05439822bc1dc433b",
-      "hash": "5c3d21afd9889aed30020e299a62cbd0afcdee80cc555c13238452c05f957333"
+      "prev_hash": "f3e4d8e04e5b795a30167538cabc80eba284f5f444251cae0fe0ab98d3bdce72",
+      "hash": "59edefeb3102416fad558fa9e8fe35b05e81a3a73d7e488f96af1d0e739ef600"
     },
     {
-      "id": "aud_01M61CAF43M7R7X3RF5J8S63P0",
+      "id": "aud_01M61DZ9XE9WDEBENT6FAPCARY",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0051",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.595463Z",
+      "timestamp": "2026-10-28T14:17:37.966775Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -566,17 +574,17 @@
         "score": 68.46,
         "source": "falco"
       },
-      "prev_hash": "a0a1d3d3208a1b07bbd166e55799428bd94afb4c78d4dd10927d8a3b47806f46",
-      "hash": "08cdcaef4f5db39e3995a34785b75f8c6e08a2c12cbeb3d05439822bc1dc433b"
+      "prev_hash": "d2049906967b6f871c895f03b11f079d3a83a23f54605acd8991abf32d50c867",
+      "hash": "f3e4d8e04e5b795a30167538cabc80eba284f5f444251cae0fe0ab98d3bdce72"
     },
     {
-      "id": "aud_01M61CAF21QM8KHQBQ17Z2CJNB",
+      "id": "aud_01M61DZ9WVZQN1T2GPFBEHSZS9",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:proxy",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.529993Z",
+      "timestamp": "2026-10-28T14:17:37.947206Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -586,35 +594,35 @@
         "new_alerts": 1,
         "idempotency_key": "seed-hf-proxy"
       },
-      "prev_hash": "1a8bc78b0bfa00578b91acdb0f8b704acd5a055bfeab16fc67f7bc8ce8ea1e31",
-      "hash": "a0a1d3d3208a1b07bbd166e55799428bd94afb4c78d4dd10927d8a3b47806f46"
+      "prev_hash": "b525288d083cac2fbc3b308e3ebb3403614e5e92ac1eeb52f06fe6f2b8dbc3cd",
+      "hash": "d2049906967b6f871c895f03b11f079d3a83a23f54605acd8991abf32d50c867"
     },
     {
-      "id": "aud_01M61CAF1WCH068D6TYVNXZXF1",
+      "id": "aud_01M61DZ9WTD28MG4KSHWQXTTCY",
       "tenant_id": "tnt_acme",
       "actor": "system:paging",
       "action": "page.create",
-      "resource": "page:page_01M61CAF1V8YPEHN5QW9R0T16Z",
+      "resource": "page:page_01M61DZ9WTM54PA2VSS8EM2DCP",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.524923Z",
+      "timestamp": "2026-10-28T14:17:37.946291Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
-        "incident_id": "inc_01M61CAF1H05DDQKQVSDWRXKDD",
+        "incident_id": "inc_01M61DZ9WR00F6HSQ3ZZDKTMZM",
         "priority": "critical",
         "reason": "forced by rule sandbox_egress"
       },
-      "prev_hash": "54fd651aeab7ee8265465d6f073869a2a29004d29195000703cdd3f8d71704f7",
-      "hash": "1a8bc78b0bfa00578b91acdb0f8b704acd5a055bfeab16fc67f7bc8ce8ea1e31"
+      "prev_hash": "07272f03701546f1c7dab78b87da169b436d24a82054a166ed1c362b3816fca4",
+      "hash": "b525288d083cac2fbc3b308e3ebb3403614e5e92ac1eeb52f06fe6f2b8dbc3cd"
     },
     {
-      "id": "aud_01M61CAF1PFF0FXK0E46B7A17Y",
+      "id": "aud_01M61DZ9WS6KGJD83M9W1Y4SDN",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.create",
-      "resource": "incident:inc_01M61CAF1H05DDQKQVSDWRXKDD",
+      "resource": "incident:inc_01M61DZ9WR00F6HSQ3ZZDKTMZM",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.518820Z",
+      "timestamp": "2026-10-28T14:17:37.945207Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -622,17 +630,17 @@
         "priority": "critical",
         "score": 55.9
       },
-      "prev_hash": "d65214360070f0327a86f54013536959ba4ecc36308800cd0b404d78e3ec1a58",
-      "hash": "54fd651aeab7ee8265465d6f073869a2a29004d29195000703cdd3f8d71704f7"
+      "prev_hash": "72d614fbd571049c8a47dc87af85cd7938814d618d103dc8506c700feea3c885",
+      "hash": "07272f03701546f1c7dab78b87da169b436d24a82054a166ed1c362b3816fca4"
     },
     {
-      "id": "aud_01M61CAF126N8P2PN2FEZ1RB0C",
+      "id": "aud_01M61DZ9WNVTJTB6Q2TDFJHYZT",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0050",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.498975Z",
+      "timestamp": "2026-10-28T14:17:37.941169Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -641,17 +649,17 @@
         "score": 58.18,
         "source": "proxy"
       },
-      "prev_hash": "6f430a768005cd763452306713e53eaf49f04ad50d708d601004afd3ed7e1b34",
-      "hash": "d65214360070f0327a86f54013536959ba4ecc36308800cd0b404d78e3ec1a58"
+      "prev_hash": "ee38ce61a8d89ae195cf94e8b2207c3cceca953ee9d84673f274e55723357f80",
+      "hash": "72d614fbd571049c8a47dc87af85cd7938814d618d103dc8506c700feea3c885"
     },
     {
-      "id": "aud_01M61CAEZC528A2W4V3RPK09TN",
+      "id": "aud_01M61DZ9W5BRQ13EV1N1VENKWA",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "ingest.batch",
       "resource": "source:elastic",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.444696Z",
+      "timestamp": "2026-10-28T14:17:37.925014Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -661,35 +669,35 @@
         "new_alerts": 20,
         "idempotency_key": "seed-elastic"
       },
-      "prev_hash": "61237261006032d89f5d268013f90a58b36c44c53aabc90c07b9ac727448f645",
-      "hash": "6f430a768005cd763452306713e53eaf49f04ad50d708d601004afd3ed7e1b34"
+      "prev_hash": "a90980b1a73297eba3db3db24dcf845ac5973dd1fd43f650a5b99b5bc4d8d31c",
+      "hash": "ee38ce61a8d89ae195cf94e8b2207c3cceca953ee9d84673f274e55723357f80"
     },
     {
-      "id": "aud_01M61CAEZAD4MMXC0P9XSBPSMS",
+      "id": "aud_01M61DZ9W42AC4MK1Y97YEJVP2",
       "tenant_id": "tnt_acme",
       "actor": "system:paging",
       "action": "page.create",
-      "resource": "page:page_01M61CAEZ9AQ12R48JWVGWG6Z4",
+      "resource": "page:page_01M61DZ9W3NW3W1KWV065P59NK",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.442073Z",
+      "timestamp": "2026-10-28T14:17:37.924147Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
-        "incident_id": "inc_01M61CAD18DM0Z7PD3P1MRJX70",
+        "incident_id": "inc_01M61DZ99H7VTYH5DNF001D02J",
         "priority": "critical",
         "reason": "incident score 91.88 >= critical threshold 85.0"
       },
-      "prev_hash": "30f907423c97b65fdadaa7a77a3ef67cf81441cd3167b436e7612b3196e2d676",
-      "hash": "61237261006032d89f5d268013f90a58b36c44c53aabc90c07b9ac727448f645"
+      "prev_hash": "c70d89121263cfdcf70316330bce1434f41c927cf1e2d890a1ad0c9134d60194",
+      "hash": "a90980b1a73297eba3db3db24dcf845ac5973dd1fd43f650a5b99b5bc4d8d31c"
     },
     {
-      "id": "aud_01M61CAEZ6RWF6YSGZPTTTBBBP",
+      "id": "aud_01M61DZ9W24P1Q2SYYFSR2BB3Z",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.update",
-      "resource": "incident:inc_01M61CAD18DM0Z7PD3P1MRJX70",
+      "resource": "incident:inc_01M61DZ99H7VTYH5DNF001D02J",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.438597Z",
+      "timestamp": "2026-10-28T14:17:37.922982Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -697,35 +705,35 @@
         "priority": "critical",
         "score": 91.88
       },
-      "prev_hash": "6071475cfa90f4b324e4aa7dde43d35ac88f1b249f5a56a7414b7b7d4e5cb27b",
-      "hash": "30f907423c97b65fdadaa7a77a3ef67cf81441cd3167b436e7612b3196e2d676"
+      "prev_hash": "4a693db1c0dd6d1e51d2f3b45a8a09e30ef031284701ac14310bc9c2d795a61c",
+      "hash": "c70d89121263cfdcf70316330bce1434f41c927cf1e2d890a1ad0c9134d60194"
     },
     {
-      "id": "aud_01M61CAEYTXMSBJT8E3TE3104V",
+      "id": "aud_01M61DZ9VZ30WK2MC0N0QZR9AJ",
       "tenant_id": "tnt_acme",
       "actor": "system:paging",
       "action": "page.create",
-      "resource": "page:page_01M61CAEYSM17JZ3JSKSKABF6A",
+      "resource": "page:page_01M61DZ9VYYY67HN15R8Z932XC",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.426345Z",
+      "timestamp": "2026-10-28T14:17:37.919209Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
-        "incident_id": "inc_01M61CAEYNAG2E0ETEZY9WC21X",
+        "incident_id": "inc_01M61DZ9VXB7TH4HCW1FFD3XYE",
         "priority": "critical",
         "reason": "forced by rule ransomware_technique"
       },
-      "prev_hash": "be7cd0322d8894e4a884267b9cc14d3855f62400b4dc8763760113e214337e57",
-      "hash": "6071475cfa90f4b324e4aa7dde43d35ac88f1b249f5a56a7414b7b7d4e5cb27b"
+      "prev_hash": "a7f8fc27d99f2b9ea0c70ec306783b1d622da3471eb6e5b544753293407d7347",
+      "hash": "4a693db1c0dd6d1e51d2f3b45a8a09e30ef031284701ac14310bc9c2d795a61c"
     },
     {
-      "id": "aud_01M61CAEYRX4FX3DK07C3J2N5B",
+      "id": "aud_01M61DZ9VYFWVJNV7FJHXQTW5Q",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.create",
-      "resource": "incident:inc_01M61CAEYNAG2E0ETEZY9WC21X",
+      "resource": "incident:inc_01M61DZ9VXB7TH4HCW1FFD3XYE",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.424065Z",
+      "timestamp": "2026-10-28T14:17:37.918338Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -733,35 +741,35 @@
         "priority": "critical",
         "score": 53.22
       },
-      "prev_hash": "fdc77ae62733ea344df8c8383cee2213e6fe7f0209ed80ffd329c2872cb33df1",
-      "hash": "be7cd0322d8894e4a884267b9cc14d3855f62400b4dc8763760113e214337e57"
+      "prev_hash": "fd43209209500d82956d1d612f3146352d07e97ea8e13d5475df2a22140a6911",
+      "hash": "a7f8fc27d99f2b9ea0c70ec306783b1d622da3471eb6e5b544753293407d7347"
     },
     {
-      "id": "aud_01M61CAEYEPG6BY89YHS447P2K",
+      "id": "aud_01M61DZ9VVPGNBRFVD562ZM1G8",
       "tenant_id": "tnt_acme",
       "actor": "system:paging",
       "action": "page.create",
-      "resource": "page:page_01M61CAEYDJWF2MAM0FPA2ST80",
+      "resource": "page:page_01M61DZ9VTV4KGTVZ4KVJMTNHB",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.414145Z",
+      "timestamp": "2026-10-28T14:17:37.915271Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
-        "incident_id": "inc_01M61CAD128VPKBM99PX5KGE0E",
+        "incident_id": "inc_01M61DZ99FR3326AC6F17SW0MT",
         "priority": "critical",
         "reason": "incident score 85.87 >= critical threshold 85.0"
       },
-      "prev_hash": "7814d326c995e2ce75e704b46fa8f83b331e38b88ceae69beaab31b679bfc323",
-      "hash": "fdc77ae62733ea344df8c8383cee2213e6fe7f0209ed80ffd329c2872cb33df1"
+      "prev_hash": "e4c73c383e9f807d389c6726c5c0f24ead29cb0f71dd0fe3fccd415562d59b1d",
+      "hash": "fd43209209500d82956d1d612f3146352d07e97ea8e13d5475df2a22140a6911"
     },
     {
-      "id": "aud_01M61CAEYATDPJK5YVHFGZRM6A",
+      "id": "aud_01M61DZ9VSD867W1APJ50A011C",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.update",
-      "resource": "incident:inc_01M61CAD128VPKBM99PX5KGE0E",
+      "resource": "incident:inc_01M61DZ99FR3326AC6F17SW0MT",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.410609Z",
+      "timestamp": "2026-10-28T14:17:37.913827Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -769,17 +777,17 @@
         "priority": "critical",
         "score": 85.87
       },
-      "prev_hash": "dca1df67f655a65f4918918f98508f437143acd3d39bd71ea1ca7410105fe55e",
-      "hash": "7814d326c995e2ce75e704b46fa8f83b331e38b88ceae69beaab31b679bfc323"
+      "prev_hash": "c847e529b86181a9fcce36138e7a4f02a7b4b4c5ed6b08d3a0dc47b4dc3dd78c",
+      "hash": "e4c73c383e9f807d389c6726c5c0f24ead29cb0f71dd0fe3fccd415562d59b1d"
     },
     {
-      "id": "aud_01M61CAEXWKXVM75XS5SH71WMT",
+      "id": "aud_01M61DZ9VNEYSZG63W5QFS9VMQ",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.create",
-      "resource": "incident:inc_01M61CAEXQMP38XVE8PABXSR11",
+      "resource": "incident:inc_01M61DZ9VKRK6HA8E9AYR5ZR0X",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.396555Z",
+      "timestamp": "2026-10-28T14:17:37.909080Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -787,17 +795,17 @@
         "priority": "medium",
         "score": 66.74
       },
-      "prev_hash": "49466ecab6612b68e96c2a28884894eba71987a6918c5e8394d832659c324914",
-      "hash": "dca1df67f655a65f4918918f98508f437143acd3d39bd71ea1ca7410105fe55e"
+      "prev_hash": "f1c581da2279c63ad34a4266d7ac594677d61b3ab1a232ac736645120ac0a640",
+      "hash": "c847e529b86181a9fcce36138e7a4f02a7b4b4c5ed6b08d3a0dc47b4dc3dd78c"
     },
     {
-      "id": "aud_01M61CAEXBP6S5NX57CKERAPKJ",
+      "id": "aud_01M61DZ9VHHK6VWBD8G8ZT3TRB",
       "tenant_id": "tnt_acme",
       "actor": "system:correlation",
       "action": "incident.create",
-      "resource": "incident:inc_01M61CAEX4PV7VGGA7SGQ155EN",
+      "resource": "incident:inc_01M61DZ9VF215P1RKDV8TCXQG1",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.379419Z",
+      "timestamp": "2026-10-28T14:17:37.905374Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -805,17 +813,17 @@
         "priority": "medium",
         "score": 36.5
       },
-      "prev_hash": "1b42d8547038be0287f24416129515ea5457544441f206ad1b6ec36b03ecb347",
-      "hash": "49466ecab6612b68e96c2a28884894eba71987a6918c5e8394d832659c324914"
+      "prev_hash": "a8d2dce65c8864e17fd1b200ebb81e83055d87c6638111db89926b0cf5d45e56",
+      "hash": "f1c581da2279c63ad34a4266d7ac594677d61b3ab1a232ac736645120ac0a640"
     },
     {
-      "id": "aud_01M61CAEN5SV2RCHHVWHFAH105",
+      "id": "aud_01M61DZ9SG8V5ATE4CW8SRF9HB",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0049",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:46.117538Z",
+      "timestamp": "2026-10-28T14:17:37.840377Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -824,17 +832,17 @@
         "score": 61.57,
         "source": "elastic"
       },
-      "prev_hash": "d7890cae5fa8dc0b53a2901540e0f409c55a4c159ce6143ec84317a0427faf39",
-      "hash": "1b42d8547038be0287f24416129515ea5457544441f206ad1b6ec36b03ecb347"
+      "prev_hash": "bca6e1e7d066fabf355c9bf85ed573ee1c3910aac14f0a3b826e60db237e39a5",
+      "hash": "a8d2dce65c8864e17fd1b200ebb81e83055d87c6638111db89926b0cf5d45e56"
     },
     {
-      "id": "aud_01M61CAEB3JH4GVH55V82CZDZE",
+      "id": "aud_01M61DZ9RCPM96ECXB67YB0F8M",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0048",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.795758Z",
+      "timestamp": "2026-10-28T14:17:37.804117Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -843,17 +851,17 @@
         "score": 59.43,
         "source": "elastic"
       },
-      "prev_hash": "b8eab118080f9b162084fb9e1718e6decaf79e4bee91da67ca59cb548e439885",
-      "hash": "d7890cae5fa8dc0b53a2901540e0f409c55a4c159ce6143ec84317a0427faf39"
+      "prev_hash": "9effa902181d5fc9c053cba14bf7436f726f9a87e709e68a09c65ae175ccb076",
+      "hash": "bca6e1e7d066fabf355c9bf85ed573ee1c3910aac14f0a3b826e60db237e39a5"
     },
     {
-      "id": "aud_01M61CAE8SWAR80JVRN521HDKZ",
+      "id": "aud_01M61DZ9QV5Q2ZC8GA1ANARK91",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0047",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.721888Z",
+      "timestamp": "2026-10-28T14:17:37.787179Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -862,17 +870,17 @@
         "score": 62.0,
         "source": "elastic"
       },
-      "prev_hash": "ecabaa7f9b97e0dc0a49be162ac4b401a2b8a8240bb405764e693cf1ae922f3d",
-      "hash": "b8eab118080f9b162084fb9e1718e6decaf79e4bee91da67ca59cb548e439885"
+      "prev_hash": "989491eae449e2506a6cc99879e7ff507aa3f12a41aa763e678028474e14ce81",
+      "hash": "9effa902181d5fc9c053cba14bf7436f726f9a87e709e68a09c65ae175ccb076"
     },
     {
-      "id": "aud_01M61CAE5RKD94JPYEVSV7CM9B",
+      "id": "aud_01M61DZ9PK3DP5DWPKW8NQR6XS",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0046",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.624599Z",
+      "timestamp": "2026-10-28T14:17:37.747629Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -881,17 +889,17 @@
         "score": 67.0,
         "source": "elastic"
       },
-      "prev_hash": "8213c488ed913a17008bfd884fa53ea415257de2d8661024d2452c4795ea4a92",
-      "hash": "ecabaa7f9b97e0dc0a49be162ac4b401a2b8a8240bb405764e693cf1ae922f3d"
+      "prev_hash": "630d8f4d9a6139830d1bc5110d04943ce629700d71d8c3c51976a384fd310eb9",
+      "hash": "989491eae449e2506a6cc99879e7ff507aa3f12a41aa763e678028474e14ce81"
     },
     {
-      "id": "aud_01M61CAE23CM4HYWD6E9N4VMW4",
+      "id": "aud_01M61DZ9P2XST86QM1WR9DTB7G",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0045",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.507991Z",
+      "timestamp": "2026-10-28T14:17:37.730758Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -900,17 +908,17 @@
         "score": 49.14,
         "source": "elastic"
       },
-      "prev_hash": "9237ed4387a840625d4ff049901d51d6053b6b09a93e0dc91bcb1c4652b052ea",
-      "hash": "8213c488ed913a17008bfd884fa53ea415257de2d8661024d2452c4795ea4a92"
+      "prev_hash": "e4aa61d1d4c377a41279b4c82312ebcf74d302d86a83988ccd4732c598bfb77a",
+      "hash": "630d8f4d9a6139830d1bc5110d04943ce629700d71d8c3c51976a384fd310eb9"
     },
     {
-      "id": "aud_01M61CADZKVHH1BB0ZJYXEV2JZ",
+      "id": "aud_01M61DZ9NF5717RZT1TJMYR7J7",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0044",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.427308Z",
+      "timestamp": "2026-10-28T14:17:37.711365Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -919,17 +927,17 @@
         "score": 40.8,
         "source": "elastic"
       },
-      "prev_hash": "1f5732a6f866edb80cb913a6b762c4373fd501311c74866471a74eb32b0dff57",
-      "hash": "9237ed4387a840625d4ff049901d51d6053b6b09a93e0dc91bcb1c4652b052ea"
+      "prev_hash": "ab9dafcc639225a4ae198fbb51b4a8592906610d268d3d3954a8e2dd3ce21b95",
+      "hash": "e4aa61d1d4c377a41279b4c82312ebcf74d302d86a83988ccd4732c598bfb77a"
     },
     {
-      "id": "aud_01M61CADY2Q8Q45JV6G2HVKP72",
+      "id": "aud_01M61DZ9JMF4KGDMPPR55GE9ZW",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0043",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.378774Z",
+      "timestamp": "2026-10-28T14:17:37.620448Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -938,17 +946,17 @@
         "score": 56.86,
         "source": "elastic"
       },
-      "prev_hash": "e23c53aff1a19527761d7446d705a3f792ca1a71585b22a2fecd1b05459d87f7",
-      "hash": "1f5732a6f866edb80cb913a6b762c4373fd501311c74866471a74eb32b0dff57"
+      "prev_hash": "8ded7c7c2e9f3345870888f60e90fb325bff67a863e377e8e78e54945dbf1421",
+      "hash": "ab9dafcc639225a4ae198fbb51b4a8592906610d268d3d3954a8e2dd3ce21b95"
     },
     {
-      "id": "aud_01M61CADW8B4F8CP17A068DPH1",
+      "id": "aud_01M61DZ9J3QHF0ECF5BGQPEXAB",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0042",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.320573Z",
+      "timestamp": "2026-10-28T14:17:37.603923Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -957,17 +965,17 @@
         "score": 46.43,
         "source": "elastic"
       },
-      "prev_hash": "c26c0d92ca34e2c611a2cdc21dc47c8fa9b9d77d86e68f6eaabda1fbbc0782c2",
-      "hash": "e23c53aff1a19527761d7446d705a3f792ca1a71585b22a2fecd1b05459d87f7"
+      "prev_hash": "91633ef828540592a78ecb26be90c33bdf326ccf5e0fa40585623cf9608de29c",
+      "hash": "8ded7c7c2e9f3345870888f60e90fb325bff67a863e377e8e78e54945dbf1421"
     },
     {
-      "id": "aud_01M61CADTDERP3N9T4WVBG7R6Z",
+      "id": "aud_01M61DZ9HJFHT3EQ8M6MPSGEZJ",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0041",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.261682Z",
+      "timestamp": "2026-10-28T14:17:37.586329Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -976,17 +984,17 @@
         "score": 62.0,
         "source": "elastic"
       },
-      "prev_hash": "e598550be4f38060aa2bd60acda78442d1b3a6f495d34197acd78733dedd4e28",
-      "hash": "c26c0d92ca34e2c611a2cdc21dc47c8fa9b9d77d86e68f6eaabda1fbbc0782c2"
+      "prev_hash": "dc74e1d0eff47a5b9c23b55f7ace83df9bebe118412a0cc739c72d3f5225df4f",
+      "hash": "91633ef828540592a78ecb26be90c33bdf326ccf5e0fa40585623cf9608de29c"
     },
     {
-      "id": "aud_01M61CADRR5ZN2S9GXY55DRRK0",
+      "id": "aud_01M61DZ9GYN1XKJMP7C1GF544Q",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0040",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.208435Z",
+      "timestamp": "2026-10-28T14:17:37.566350Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -995,17 +1003,17 @@
         "score": 63.29,
         "source": "elastic"
       },
-      "prev_hash": "199da9121d206fd84abdab1699fb5aeaade81159ca0e212451447625b0df38ab",
-      "hash": "e598550be4f38060aa2bd60acda78442d1b3a6f495d34197acd78733dedd4e28"
+      "prev_hash": "665fa86938820c1146b9a3d33a552a99d04ce52e1f8308a9533ee8368d57361e",
+      "hash": "dc74e1d0eff47a5b9c23b55f7ace83df9bebe118412a0cc739c72d3f5225df4f"
     },
     {
-      "id": "aud_01M61CADQF9CB1X6MPR0MXGBZZ",
+      "id": "aud_01M61DZ9GCRR601QDB8HBBNZ6G",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0039",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.167753Z",
+      "timestamp": "2026-10-28T14:17:37.548415Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1014,17 +1022,17 @@
         "score": 47.23,
         "source": "elastic"
       },
-      "prev_hash": "e271d6234cf960cfb4b0afff9c173eec25ef52d0f1ab2d47926688d537e8d0f8",
-      "hash": "199da9121d206fd84abdab1699fb5aeaade81159ca0e212451447625b0df38ab"
+      "prev_hash": "cbe2ae248ad46ac43daa1a6cbf1337c3424b6c44c6d9b626da7940448e5fbc3b",
+      "hash": "665fa86938820c1146b9a3d33a552a99d04ce52e1f8308a9533ee8368d57361e"
     },
     {
-      "id": "aud_01M61CADN9SP1GSA5VD934D5F1",
+      "id": "aud_01M61DZ9FR9E991VDCFF6GKRJK",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0038",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.097558Z",
+      "timestamp": "2026-10-28T14:17:37.528777Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1033,17 +1041,17 @@
         "score": 54.14,
         "source": "elastic"
       },
-      "prev_hash": "86660320b363fcfbcedc3247c94c32665fecf857d85a660375aec9cf0d07a3b2",
-      "hash": "e271d6234cf960cfb4b0afff9c173eec25ef52d0f1ab2d47926688d537e8d0f8"
+      "prev_hash": "e947e5092f8ea3c91524bb77001204aba8bfbf999563954c3d3f8d3765e4651c",
+      "hash": "cbe2ae248ad46ac43daa1a6cbf1337c3424b6c44c6d9b626da7940448e5fbc3b"
     },
     {
-      "id": "aud_01M61CADK2DFD9J7VEMT4V291E",
+      "id": "aud_01M61DZ9F4NSW28P3YSB1N41ZR",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0037",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:45.026452Z",
+      "timestamp": "2026-10-28T14:17:37.508252Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1052,17 +1060,17 @@
         "score": 36.94,
         "source": "elastic"
       },
-      "prev_hash": "685608874ace31e0432f59fbf230afa5310cc24cd4557684c6ca04a121cba684",
-      "hash": "86660320b363fcfbcedc3247c94c32665fecf857d85a660375aec9cf0d07a3b2"
+      "prev_hash": "b758ec1fcf5a5c8e8e1dfe3be3ae38a60fb2703bc7c8e15b4ec83260fd56d19e",
+      "hash": "e947e5092f8ea3c91524bb77001204aba8bfbf999563954c3d3f8d3765e4651c"
     },
     {
-      "id": "aud_01M61CADGNHKZ0PSAHD15DEF8W",
+      "id": "aud_01M61DZ9EK77PKDK2MFM3V30SK",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0036",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:44.949610Z",
+      "timestamp": "2026-10-28T14:17:37.491252Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1071,17 +1079,17 @@
         "score": 54.14,
         "source": "elastic"
       },
-      "prev_hash": "f95eba1cc397bcaf1e63b0b07feb22f97d8350b106d648aede61b22af0839272",
-      "hash": "685608874ace31e0432f59fbf230afa5310cc24cd4557684c6ca04a121cba684"
+      "prev_hash": "7424ecfe5863cd1912c43c1bdcdeaefe263b5d09673f9b19a9a7b945caf27477",
+      "hash": "b758ec1fcf5a5c8e8e1dfe3be3ae38a60fb2703bc7c8e15b4ec83260fd56d19e"
     },
     {
-      "id": "aud_01M61CADDNYRHP81BBJB1TX7Z2",
+      "id": "aud_01M61DZ9DFQR1554SP9DHA1ZW4",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0035",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:44.853353Z",
+      "timestamp": "2026-10-28T14:17:37.455208Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1090,17 +1098,17 @@
         "score": 47.23,
         "source": "elastic"
       },
-      "prev_hash": "784cd6fbf3a8bf8fbf71d33a415505478be4bd1d9f038c1fabc016d6ae36190f",
-      "hash": "f95eba1cc397bcaf1e63b0b07feb22f97d8350b106d648aede61b22af0839272"
+      "prev_hash": "b267e06f4e1440991ea15a19ed8e48011370a61b14e6342143fca03fff11d7f3",
+      "hash": "7424ecfe5863cd1912c43c1bdcdeaefe263b5d09673f9b19a9a7b945caf27477"
     },
     {
-      "id": "aud_01M61CADAQH9WGYZ6A35HJN9EE",
+      "id": "aud_01M61DZ9CEF4ERQ225WD99J2JZ",
       "tenant_id": "tnt_acme",
       "actor": "system:seed",
       "action": "alert.create",
       "resource": "alert:al_acme_0034",
       "result": "success",
-      "timestamp": "2026-10-28T13:48:44.759159Z",
+      "timestamp": "2026-10-28T14:17:37.422188Z",
       "correlation_id": "seed",
       "source_ip": null,
       "details": {
@@ -1109,12 +1117,12 @@
         "score": 63.29,
         "source": "elastic"
       },
-      "prev_hash": "96f4d323e3c0a8ad99b6fadbdc6cb5e112fc6b52d05fcc8c6274ecde024f240e",
-      "hash": "784cd6fbf3a8bf8fbf71d33a415505478be4bd1d9f038c1fabc016d6ae36190f"
+      "prev_hash": "53368fe6e831517d88bcbeaa7e2c3dce0f948679dde6c5ff89eeaf25e35804c7",
+      "hash": "b267e06f4e1440991ea15a19ed8e48011370a61b14e6342143fca03fff11d7f3"
     }
   ],
   "meta": {
-    "request_id": "req_01M61CAWSMZ4XCQ59PS22HT0XC",
+    "request_id": "req_01M61DZE7S72HXKV21Z6QG2BTH",
     "next_cursor": "eyJvIjogNjB9"
   }
 }

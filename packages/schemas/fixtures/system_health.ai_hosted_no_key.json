@@ -1,0 +1,41 @@
+{
+  "data": {
+    "api": "ok",
+    "db": "ok",
+    "queue": "ok",
+    "search": "basic",
+    "model_gateway": {
+      "status": "degraded",
+      "provider": "deterministic",
+      "degraded": true,
+      "purposes": {
+        "investigation": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "moonshot",
+          "reason": "key_missing"
+        },
+        "report_narration": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "moonshot",
+          "reason": "key_missing"
+        },
+        "hunt_ranking": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "moonshot",
+          "reason": "key_missing"
+        }
+      },
+      "reason": "key_missing"
+    },
+    "kill_switch": {
+      "engaged": false
+    }
+  },
+  "meta": {
+    "request_id": "req_01M61DZH9KR5J9QMYX95CQ7E4G",
+    "next_cursor": null
+  }
+}

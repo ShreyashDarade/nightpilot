@@ -19,6 +19,8 @@
       "actions:execute",
       "actions:propose",
       "actions:read",
+      "ai:read",
+      "ai:test",
       "alerts:override_priority",
       "alerts:read",
       "alerts:update",
@@ -51,7 +53,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M61CATBY432XCWQKBJWF013P",
+    "request_id": "req_01M61DZD00A3R3AQ85ZDGXVNXN",
     "next_cursor": null
   }
 }

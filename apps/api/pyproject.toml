@@ -23,6 +23,8 @@ dependencies = [
   "triagepilot-cases",
   "triagepilot-actions",
   "triagepilot-reporting",
+  "cryptography>=50.0.2",
+  "orjson>=3.13.0",
 ]
 
 [build-system]

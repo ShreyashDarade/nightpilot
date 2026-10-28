@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     jwt_ttl_s: int = 8 * 3600
     # Signs per-run worker tokens. Distinct from jwt_secret so user tokens never work as run tokens.
     run_token_secret: str | None = None
+    # Master key for per-tenant encryption of provider API keys (BYOK). Required in prod; dev generates a per-process one.
+    secrets_key: str | None = None
+    ollama_url: str | None = None  # local model endpoint (no key, no hosted egress); unset = Ollama unavailable
     worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     run_deadline_s: int = 90

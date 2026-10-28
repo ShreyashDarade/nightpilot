@@ -61,3 +61,21 @@ class Provider(Protocol):
     is_hosted: bool  # True = data leaves the deployment boundary; blocked under local_only
 
     def complete(self, req: LLMRequest, *, timeout_s: float) -> LLMResponse: ...
+
+
+@dataclass(frozen=True)
+class RunSelection:
+    """What one run will use for one purpose, and why. Contains no key material."""
+
+    purpose: str
+    requested_provider: str  # what the tenant's settings asked for
+    provider: str  # what the run actually uses ("deterministic" unless every condition for hosted use held)
+    model: str
+    hosted: bool
+    reason: str  # "" for the requested provider, else why the run is deterministic (see byok.REASON_*)
+    settings_version: int
+    region: str | None = None
+    max_output_tokens: int = 2048
+    timeout_s: int = 30
+    max_cost_usd: float = 0.5
+    fallback_to_deterministic: bool = True

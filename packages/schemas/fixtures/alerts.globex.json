@@ -49,7 +49,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9S31BQH1TKGR2WEDSG4D",
+      "id": "al_01M61DZ3QDYRWZZQHDGVXXCWKX",
       "tenant_id": "tnt_globex",
       "title": "Ransomware Behavior Detected: Mass File Encryption",
       "priority": "critical",
@@ -66,7 +66,7 @@
       "last_seen": "2026-10-22T13:00:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9SRD6M9RJSW7Q1Y48HNB",
+      "case_id": "case_01M61DZ3XBXC96CPZMJY1JN7S1",
       "attack_techniques": [
         "T1486"
       ],
@@ -186,14 +186,14 @@
       "last_seen": "2026-10-28T10:42:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CAQ992VDJQTN38PVP9JRY",
+      "case_id": "case_01M61DZC4RK6EF34G03FPEDM4N",
       "attack_techniques": [
         "T1021.002"
       ],
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9ND3FQ6KYJXJHHKMWGSH",
+      "id": "al_01M61DZ2N33GZ84TYF0T2BFB0P",
       "tenant_id": "tnt_globex",
       "title": "New local administrator account created",
       "priority": "medium",
@@ -217,7 +217,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9MECRC18M1ANEN4N4N7R",
+      "id": "al_01M61DZ2BD07XABRGH0AVD49GA",
       "tenant_id": "tnt_globex",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "medium",
@@ -234,14 +234,14 @@
       "last_seen": "2026-10-21T05:26:17Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9N7RX0V2RQ87WB668HWK",
+      "case_id": "case_01M61DZ2K966C9DB2ET7QKT936",
       "attack_techniques": [
         "T1059.001"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C95EDBT316YQN48JMY9RJ",
+      "id": "al_01M61DYXFA203DR3PW8EPCYGQK",
       "tenant_id": "tnt_globex",
       "title": "New local administrator account created",
       "priority": "medium",
@@ -258,14 +258,14 @@
       "last_seen": "2026-10-16T06:15:57Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C968RHBSV6P2C045NDMNN",
+      "case_id": "case_01M61DYXQGQBCZXMPS1N811YEX",
       "attack_techniques": [
         "T1136.001"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61CA8FT13G9SFDRW6WRV2CK",
+      "id": "al_01M61DZ7ZVPBY2SGBCAHQFW1NK",
       "tenant_id": "tnt_globex",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "medium",
@@ -282,14 +282,14 @@
       "last_seen": "2026-10-28T07:34:53Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA97VNNFR4N49SKJHC3S1",
+      "case_id": "case_01M61DZ881DNKP1M1ZSBXZH7V0",
       "attack_techniques": [
         "T1059.001"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61CA7FNFKRRC1XR7H6TP5S2",
+      "id": "al_01M61DZ7PB2P5B7YN5PYE5JAGH",
       "tenant_id": "tnt_globex",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "medium",
@@ -306,7 +306,7 @@
       "last_seen": "2026-10-28T04:24:23Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA87NEH2YB9NG034XWRW3",
+      "case_id": "case_01M61DZ7XW1QT5AA3H29MNA861",
       "attack_techniques": [
         "T1059.001"
       ],
@@ -337,7 +337,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA1DJBNCX01JTVE3FWHX6",
+      "id": "al_01M61DZ626BX0STNR0QYGFJYBQ",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -354,14 +354,14 @@
       "last_seen": "2026-10-25T05:30:48Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA1QSCDQZYZW682DHWE56",
+      "case_id": "case_01M61DZ64CT5HCJKPMRKKE2RAE",
       "attack_techniques": [
         "T1041"
       ],
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9YG7H8A309T7Y770RABN",
+      "id": "al_01M61DZ57ZWBEDGH8CP9BQAM24",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -378,14 +378,14 @@
       "last_seen": "2026-10-24T03:47:29Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9Z4X801SF3PCDC8E0QA1",
+      "case_id": "case_01M61DZ5ETG60MWGVNMMWG486T",
       "attack_techniques": [
         "T1041"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9WYTT11H2SWABV37J68T",
+      "id": "al_01M61DZ4SJSB7YB631JS2EWB7P",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -402,14 +402,14 @@
       "last_seen": "2026-10-23T23:52:30Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9XRYXK0MGF8KH9YKFP7Z",
+      "case_id": "case_01M61DZ51TWCHTXBJ4N8SCBSW9",
       "attack_techniques": [
         "T1204"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9AWMREBDZ7X4H77T2M7W",
+      "id": "al_01M61DYZAK0Q2H8M572B3SWXVS",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -426,14 +426,14 @@
       "last_seen": "2026-10-17T20:41:42Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9BFQZ282E37WNB31R5E4",
+      "case_id": "case_01M61DYZG6J9TAWQERN2X9DKJA",
       "attack_techniques": [
         "T1204"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C94B0Q7STWCAR7VYKWEEV",
+      "id": "al_01M61DYX4ZBZ7GJZQGDH9DSX53",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -450,14 +450,14 @@
       "last_seen": "2026-10-15T05:46:37Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C94Y4KQAHR0XTM8WB4BJ6",
+      "case_id": "case_01M61DYXBE5T5TATE7WAZNRE1M",
       "attack_techniques": [
         "T1041"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C93DHFH0HQF8DT6HQ3QKP",
+      "id": "al_01M61DYWWT833HMYK62AG60DT9",
       "tenant_id": "tnt_globex",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "medium",
@@ -474,14 +474,14 @@
       "last_seen": "2026-10-15T03:42:38Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C943Y16A075Y3MM5EZMVZ",
+      "case_id": "case_01M61DYX3K42WZ5DD2VBTN46WY",
       "attack_techniques": [
         "T1059.001"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9256V3MMQY56YTE8B3H0",
+      "id": "al_01M61DYWGCRRSCXNM1B8ZVQX5B",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -498,7 +498,7 @@
       "last_seen": "2026-10-14T22:27:22Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C92SAR5D0W73M68TQQNHH",
+      "case_id": "case_01M61DYWR5BABNVFH0H5H4HSQ9",
       "attack_techniques": [
         "T1041"
       ],
@@ -522,7 +522,7 @@
       "last_seen": "2026-10-28T10:28:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CAQ992VDJQTN38PVP9JRY",
+      "case_id": "case_01M61DZC4RK6EF34G03FPEDM4N",
       "attack_techniques": [
         "T1059.001"
       ],
@@ -594,7 +594,7 @@
       "last_seen": "2026-10-28T09:50:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CAQ992VDJQTN38PVP9JRY",
+      "case_id": "case_01M61DZC4RK6EF34G03FPEDM4N",
       "attack_techniques": [
         "T1566.002"
       ],
@@ -625,7 +625,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9TW9PGASNM0YFTXMBPHA",
+      "id": "al_01M61DZ4840N7F94APA7TN9GWX",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -642,14 +642,14 @@
       "last_seen": "2026-10-23T08:43:37Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9VHYN4EDDNT6DNK9Q489",
+      "case_id": "case_01M61DZ4D35GD4CQF6S0XJVZ1Q",
       "attack_techniques": [
         "T1041"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C92NMT42DEK0B42J0KPW2",
+      "id": "al_01M61DYWPFNTPCG56E0B6W8JQ8",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -666,14 +666,14 @@
       "last_seen": "2026-10-14T23:45:10Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C92X3DQ4TXJ3PYD7RCH0B",
+      "case_id": "case_01M61DYWS5YG1JNZ2KQYA7Q3BH",
       "attack_techniques": [
         "T1204"
       ],
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C96C2ZMJ30QY106BASXP4",
+      "id": "al_01M61DYXS2KSFCARNP3VQMVV4F",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -690,14 +690,14 @@
       "last_seen": "2026-10-16T08:07:28Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C97EN1035DV5RJ5E9ZKSS",
+      "case_id": "case_01M61DYY6MV2TZD1KDBPAFGM7C",
       "attack_techniques": [
         "T1204"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C988KV3NKGF1AJTF7FB48",
+      "id": "al_01M61DYYGR9CQ9HYAFV87FYZBG",
       "tenant_id": "tnt_globex",
       "title": "Multiple failed logons followed by a successful logon",
       "priority": "medium",
@@ -714,14 +714,14 @@
       "last_seen": "2026-10-17T01:39:48Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C98CG383HYXKQGZ0V4R0M",
+      "case_id": "case_01M61DYYHS1EDQ2B7H0YWSZYWS",
       "attack_techniques": [
         "T1110"
       ],
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9DW5MT3AXKP8ZE0Q95VF",
+      "id": "al_01M61DZ07TSXHKV0JYG0561GSC",
       "tenant_id": "tnt_globex",
       "title": "Encoded PowerShell command spawned by Office document",
       "priority": "medium",
@@ -738,14 +738,14 @@
       "last_seen": "2026-10-18T19:03:35Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9EEE9ZD57JYBMYWNJCF5",
+      "case_id": "case_01M61DZ0DKW7469TRA67HWGM1F",
       "attack_techniques": [
         "T1059.001"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C958G9Q5A8B6CWG5N02GZ",
+      "id": "al_01M61DYXDXHYKRVX11MDY7PXAP",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -762,7 +762,7 @@
       "last_seen": "2026-10-16T05:11:32Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C95M9PFW33A49XKAGF43J",
+      "case_id": "case_01M61DYXG9WTX6JDBBKMMYY1C9",
       "attack_techniques": [
         "T1204"
       ],
@@ -817,7 +817,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9K00X17FQJ2MPCEDZTSA",
+      "id": "al_01M61DZ1V8XMSYRT3CHM0427MY",
       "tenant_id": "tnt_globex",
       "title": "Integrity checksum changed during patch window",
       "priority": "medium",
@@ -865,7 +865,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA5Q700AV623ZX5E3NF9M",
+      "id": "al_01M61DZ754F5G95FHPEJFF3FRW",
       "tenant_id": "tnt_globex",
       "title": "New local administrator account created",
       "priority": "medium",
@@ -889,7 +889,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61CA3DHNDCTCFA60GK5ZFCP",
+      "id": "al_01M61DZ6JR5VQ3HXRFQZHEDQK9",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -906,14 +906,14 @@
       "last_seen": "2026-10-26T03:15:17Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA43AYFSECY7N3RJ5ZMFG",
+      "case_id": "case_01M61DZ6R7E2FRFBGSB2NSACXG",
       "attack_techniques": [
         "T1204"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9ZGFBB65CZ0FAZ75W4GB",
+      "id": "al_01M61DZ5J78XYZ868W1ZA781DK",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -930,7 +930,7 @@
       "last_seen": "2026-10-24T18:53:22Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA03RQ20406T58NS94PA6",
+      "case_id": "case_01M61DZ5QQ013QW5KEE08SRCB3",
       "attack_techniques": [
         "T1041"
       ],
@@ -961,7 +961,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9J080DX3N6E06Y9YB27M",
+      "id": "al_01M61DZ1FYTF2S4VSKZAVCKKWQ",
       "tenant_id": "tnt_globex",
       "title": "Integrity checksum changed during patch window",
       "priority": "medium",
@@ -1057,7 +1057,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA2NSE4A9BR1ZNPKB93Z9",
+      "id": "al_01M61DZ6C91CX7N0F47R2YM5BB",
       "tenant_id": "tnt_globex",
       "title": "Port scan detected from internal host",
       "priority": "medium",
@@ -1098,7 +1098,7 @@
       "last_seen": "2026-10-28T10:12:00Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CAQ992VDJQTN38PVP9JRY",
+      "case_id": "case_01M61DZC4RK6EF34G03FPEDM4N",
       "attack_techniques": [
         "T1078"
       ],
@@ -1177,7 +1177,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9T2ENJ3VFEH4YJ602760",
+      "id": "al_01M61DZ40E01FZ7ADPHBG59HHT",
       "tenant_id": "tnt_globex",
       "title": "Integrity checksum changed during patch window",
       "priority": "medium",
@@ -1225,7 +1225,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9W40MEBX7S8NRKVKFPVC",
+      "id": "al_01M61DZ4HEHM39T8YMEZY9CJVX",
       "tenant_id": "tnt_globex",
       "title": "Malware Prevention Alert: trojan quarantined",
       "priority": "medium",
@@ -1242,7 +1242,7 @@
       "last_seen": "2026-10-23T19:49:29Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9WP49H2DYRPDPP5KQJF7",
+      "case_id": "case_01M61DZ4QE857NR6Y0Z4XDF2B2",
       "attack_techniques": [
         "T1204"
       ],
@@ -1297,7 +1297,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C964794TVCGJQ25BVTTMB",
+      "id": "al_01M61DYXNAN2ATS1ZYD5X19KE1",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "medium",
@@ -1338,14 +1338,14 @@
       "last_seen": "2026-10-28T05:01:59.706000Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CAQ992VDJQTN38PVP9JRY",
+      "case_id": "case_01M61DZC4RK6EF34G03FPEDM4N",
       "attack_techniques": [
         "T1078"
       ],
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA25XXE8XFZV4C2760NHX",
+      "id": "al_01M61DZ689N5N90D7T453A0RZ2",
       "tenant_id": "tnt_globex",
       "title": "Potential data exfiltration: unusual outbound volume",
       "priority": "medium",
@@ -1362,7 +1362,7 @@
       "last_seen": "2026-10-25T18:06:51Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA2C7SADVYDMB80GPMAXZ",
+      "case_id": "case_01M61DZ69WAV4CXXX1RG5MSKV9",
       "attack_techniques": [
         "T1041"
       ],
@@ -1393,7 +1393,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA6FJW3ESQMWYH6D2W5SW",
+      "id": "al_01M61DZ7DXVM3VTV565Y8KY1VY",
       "tenant_id": "tnt_globex",
       "title": "Multiple failed logons followed by a successful logon",
       "priority": "medium",
@@ -1410,7 +1410,7 @@
       "last_seen": "2026-10-28T01:24:28Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61CA750D6G12C9A8TJ8RYKQ",
+      "case_id": "case_01M61DZ7KJP5ANQGD5ADHNJW68",
       "attack_techniques": [
         "T1110"
       ],
@@ -1465,7 +1465,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61CA08EB95BJKQKW3TJPXAC",
+      "id": "al_01M61DZ5RXFSRZAXC232E6P9SJ",
       "tenant_id": "tnt_globex",
       "title": "Integrity checksum changed during patch window",
       "priority": "medium",
@@ -1489,7 +1489,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C98JQXPD7Y8857AFBB1H6",
+      "id": "al_01M61DYYKXZ2YHBK5A1BCZ9C0C",
       "tenant_id": "tnt_globex",
       "title": "Port scan detected from internal host",
       "priority": "medium",
@@ -1513,7 +1513,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61CA5CF5WKJZ51A9F98CYD9",
+      "id": "al_01M61DZ72WBYM469CJP4J0TMA1",
       "tenant_id": "tnt_globex",
       "title": "Windows logon failure",
       "priority": "medium",
@@ -1537,7 +1537,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9KPQPWMH6Z5T1B8FNJ7B",
+      "id": "al_01M61DZ231PEXCV89GT278RV1Q",
       "tenant_id": "tnt_globex",
       "title": "Windows logon failure",
       "priority": "medium",
@@ -1561,7 +1561,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9CQ5TP2YM8EY5P6D4GBS",
+      "id": "al_01M61DYZX4P99SVBVMSDPDJ5Q4",
       "tenant_id": "tnt_globex",
       "title": "Windows logon failure",
       "priority": "medium",
@@ -1578,14 +1578,14 @@
       "last_seen": "2026-10-18T08:19:48Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9DGN2F3GQQ1P9ZVZ88NR",
+      "case_id": "case_01M61DZ03Q504VRTE80XX88N5B",
       "attack_techniques": [
         "T1110"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9RB4PCEQP3D7EP0G4M4E",
+      "id": "al_01M61DZ3G076NNHB5KKEG40485",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "medium",
@@ -1609,7 +1609,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9T7GXS13QQKRXS8BBDN7",
+      "id": "al_01M61DZ41GGB5GQSCDW07Q06AD",
       "tenant_id": "tnt_globex",
       "title": "Port scan detected from internal host",
       "priority": "medium",
@@ -1657,7 +1657,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9QQZY76471M52T85WX98",
+      "id": "al_01M61DZ3A2QNT1SEKBAN0JF6NE",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "medium",
@@ -1681,7 +1681,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9GRXSJ6C7AXZJ2RZS4QP",
+      "id": "al_01M61DZ14TV4H98N0D796QTMJ4",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "medium",
@@ -1698,14 +1698,14 @@
       "last_seen": "2026-10-19T05:55:49Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9HKHM99ZCGT4MD8RRPQ0",
+      "case_id": "case_01M61DZ1BN4BEFK550KRD74H4Y",
       "attack_techniques": [
         "T1053.005"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9F3XNMW08D2JW7M456KZ",
+      "id": "al_01M61DZ0HY2XFT0ZK295HH76TD",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "medium",
@@ -1729,7 +1729,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9BZB037TXPWE45Z0J00P",
+      "id": "al_01M61DYZKERRVAWS846QHW9EZA",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "medium",
@@ -1753,7 +1753,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61CA4RT6ZH6TXM2YQ7EM2N7",
+      "id": "al_01M61DZ6X54X7502SVN2H65J80",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "low",
@@ -1825,7 +1825,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9EZJ1QNFSJ2C936NYT23",
+      "id": "al_01M61DZ0GW0XK3WA9T0RQXRENB",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "low",
@@ -1895,7 +1895,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C98PB8APNXR8DFJ8XBX2V",
+      "id": "al_01M61DYYMZP05YK5TG7XAPYW4W",
       "tenant_id": "tnt_globex",
       "title": "Port scan detected from internal host",
       "priority": "low",
@@ -1912,14 +1912,14 @@
       "last_seen": "2026-10-17T06:14:43Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9AG1W54HHRNRJP8FSQYC",
+      "case_id": "case_01M61DYZ7SHWJ59RN40KX8BV1H",
       "attack_techniques": [
         "T1046"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C97WZP5V07AG0E7B5F7D6",
+      "id": "al_01M61DYYBH4ST5TQ3XX8T9YMHM",
       "tenant_id": "tnt_globex",
       "title": "Integrity checksum changed during patch window",
       "priority": "low",
@@ -1943,7 +1943,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9N27MHPES6BEZDR52ADP",
+      "id": "al_01M61DZ2HSJCTMS0ZB77DY6Y9G",
       "tenant_id": "tnt_globex",
       "title": "Windows logon failure",
       "priority": "low",
@@ -1960,7 +1960,7 @@
       "last_seen": "2026-10-21T06:54:49Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9PMY29CE841JK3YAMSKF",
+      "case_id": "case_01M61DZ31GN5WX51QNVV0VFZX0",
       "attack_techniques": [
         "T1110"
       ],
@@ -2111,7 +2111,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C9G8ACRRCT5CBZ5P3V8AW",
+      "id": "al_01M61DZ0YDKQ379S4XXCRWW5G6",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "low",
@@ -2128,14 +2128,14 @@
       "last_seen": "2026-10-19T04:38:15Z",
       "occurrence_count": 1,
       "owner_id": null,
-      "case_id": "case_01M61C9GZJPP6WJRAEEND56EYJ",
+      "case_id": "case_01M61DZ169VMGWZK1X9T3M0RFB",
       "attack_techniques": [
         "T1053.005"
       ],
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9Q61AP91FFV199A9AVNP",
+      "id": "al_01M61DZ34EFF33WYPVGGZA2RBQ",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "low",
@@ -2183,7 +2183,7 @@
       "latest_run_status": null
     },
     {
-      "id": "al_01M61C98TVY47NQE3HYQJFH06W",
+      "id": "al_01M61DYYPWKFTEJ4C3TK68CF0G",
       "tenant_id": "tnt_globex",
       "title": "Scheduled task created by non-admin",
       "priority": "low",
@@ -2207,7 +2207,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9XMMX2RSMFYF8SV7PH8A",
+      "id": "al_01M61DZ509943NF7VRZ2YAFMFR",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "low",
@@ -2231,7 +2231,7 @@
       "latest_run_status": "completed"
     },
     {
-      "id": "al_01M61C9J4NF2ND9SR36MBTB2Q3",
+      "id": "al_01M61DZ1HEX81N8FM19PA29R95",
       "tenant_id": "tnt_globex",
       "title": "Suspicious DNS query to rare domain",
       "priority": "low",
@@ -2398,7 +2398,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M61CATHXY57JC8SC1A8XJA58",
+    "request_id": "req_01M61DZD1FE3KD7RS2C1PEF84K",
     "next_cursor": null
   }
 }

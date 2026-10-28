@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, defer, mapped_column
 
 from .base import Base, JSONType, UTCDateTime
 
@@ -126,6 +126,10 @@ class AlertRow(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "fingerprint"),
         Index("ix_alerts_tenant_last_seen", "tenant_id", "last_seen"),
+        Index("ix_alerts_tenant_risk", "tenant_id", "risk_score", "last_seen", "id"),  # default list order, scanned backwards
+        Index("ix_alerts_tenant_status_risk", "tenant_id", "status", "risk_score"),
+        Index("ix_alerts_tenant_priority_risk", "tenant_id", "priority", "risk_score"),
+        Index("ix_alerts_tenant_first_seen", "tenant_id", "first_seen"),  # overview / metrics windows
     )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
@@ -157,6 +161,8 @@ class NormalizedEventRow(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "dedup_key"),
         Index("ix_events_tenant_time", "tenant_id", "event_time"),
+        Index("ix_events_tenant_alert", "tenant_id", "alert_id"),
+        Index("ix_events_tenant_type_time", "tenant_id", "event_type", "event_time"),
     )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
@@ -227,6 +233,8 @@ class RunEvidenceRow(Base):
 
 class InvestigationRunRow(Base):
     __tablename__ = "investigation_runs"
+    __table_args__ = (Index("ix_runs_tenant_alert_created", "tenant_id", "alert_id", "created_at"),
+                      Index("ix_runs_tenant_created", "tenant_id", "created_at"))
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     alert_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -239,6 +247,8 @@ class InvestigationRunRow(Base):
     budget: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     usage: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    # what the run actually used: provider/model/settings_version/requested/reason/region, plus totals once finished
+    ai_selection: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -266,6 +276,7 @@ class RunFeedbackRow(Base):
 
 class CaseRow(Base):
     __tablename__ = "cases"
+    __table_args__ = (Index("ix_cases_tenant_status", "tenant_id", "status"),)
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     title: Mapped[str] = mapped_column(String(400))
@@ -308,6 +319,7 @@ class CaseEventRow(Base):
 
 class ActionRequestRow(Base):
     __tablename__ = "action_requests"
+    __table_args__ = (Index("ix_actions_tenant_status", "tenant_id", "status"),)
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     case_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -362,6 +374,7 @@ class AuditEventRow(Base):
     """Append-only, hash-chained per tenant (FR-013)."""
 
     __tablename__ = "audit_events"
+    __table_args__ = (Index("ix_audit_tenant_ts", "tenant_id", "timestamp"), Index("ix_audit_tenant_action_ts", "tenant_id", "action", "timestamp"))
     seq: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
     id: Mapped[str] = mapped_column(String(64), unique=True)
     tenant_id: Mapped[str] = _tid()
@@ -570,6 +583,54 @@ class ReportScheduleRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class AIProviderKeyRow(Base):
+    """A tenant's provider API key. Only ciphertext (Fernet, tenant-derived key) and the last 4 characters are stored."""
+
+    __tablename__ = "ai_provider_keys"
+    __table_args__ = (UniqueConstraint("tenant_id", "provider"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = _tid()
+    provider: Mapped[str] = mapped_column(String(24))
+    ciphertext: Mapped[str] = mapped_column(Text)
+    key_last4: Mapped[str] = mapped_column(String(8))
+    set_by: Mapped[str] = mapped_column(String(64))
+    set_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(16), default="untested")
+    last_tested_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_test_latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class AISettingsRow(Base):
+    __tablename__ = "ai_settings"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # AISettings minus server fields
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class AIUsageRow(Base):
+    """One metered model call (investigation, report narration or hunt ranking). cost_usd NULL = price unknown, never 0."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (Index("ix_ai_usage_tenant_ts", "tenant_id", "ts"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = _tid()
+    ts: Mapped[datetime] = mapped_column(UTCDateTime)
+    purpose: Mapped[str] = mapped_column(String(24))
+    provider: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(100))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    degraded: Mapped[bool] = mapped_column(Boolean, default=False)
+    reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    settings_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ref: Mapped[str | None] = mapped_column(String(64), nullable=True)  # run id / report id
+
+
 class KillSwitchRow(Base):
     """Platform-level operator control (not tenant RLS-scoped; written only via the platform endpoints)."""
 
@@ -602,6 +663,14 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow,
     )
 ]
+
+
+# Lean loads for list/aggregate paths: skip the wide JSON/Text columns that those responses never read.
+LEAN_ALERT = (defer(AlertRow.search_text), defer(AlertRow.score), defer(AlertRow.entities), defer(AlertRow.correlation_reasons),
+              defer(AlertRow.priority_override))
+LEAN_ALERT_KEEP_SCORE = (defer(AlertRow.search_text), defer(AlertRow.entities), defer(AlertRow.correlation_reasons), defer(AlertRow.priority_override))
+LEAN_RUN = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.result), defer(InvestigationRunRow.error))
+LEAN_RUN_KEEP_RESULT = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.error))  # metrics read result.verifier

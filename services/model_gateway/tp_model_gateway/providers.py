@@ -96,7 +96,7 @@ class AnthropicProvider:
         if self._client is not None:
             return self._client
         try:
-            import anthropic
+            import anthropic  # noqa: F401  (availability check; the pooled client imports it itself)
         except ImportError as e:  # optional dependency
             raise ProviderError("unavailable", "the 'anthropic' package is not installed", retryable=False) from e
         if not self._api_key:
@@ -146,9 +146,14 @@ class AnthropicProvider:
 
         if getattr(msg, "stop_reason", None) == "refusal":
             raise ProviderError("refusal", "model declined the request", retryable=False)
-        text = "".join(b.text for b in msg.content if getattr(b, "type", None) == "text")
+        blocks = getattr(msg, "content", None)
+        if not isinstance(blocks, list | tuple):
+            raise ProviderError("bad_response", "anthropic returned an unusable response (no content)", retryable=False)
+        text = "".join(b.text for b in blocks if getattr(b, "type", None) == "text" and isinstance(getattr(b, "text", None), str))
         if getattr(msg, "stop_reason", None) == "max_tokens" and not text.strip():
             raise ProviderError("server", "output truncated before any text was produced", retryable=False)
+        if not text.strip():
+            raise ProviderError("bad_response", "anthropic returned an unusable response (empty content)", retryable=False)
         usage = getattr(msg, "usage", None)
         tin = int(getattr(usage, "input_tokens", 0) or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) + int(getattr(usage, "cache_read_input_tokens", 0) or 0)
         tout = int(getattr(usage, "output_tokens", 0) or 0)

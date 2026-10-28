@@ -223,7 +223,11 @@ export function SaveHuntDialog({
 }
 
 /* ------------------------------------------------------------------ execute dialog */
-export function ExecuteDialog({ hunt, version, onOpenChange, busy, onExecute }: { hunt: SavedHunt | null; version?: number; onOpenChange: (o: boolean) => void; busy: boolean; onExecute: (params: Record<string, string>) => void }) {
+/** Server-side 422 details for execute: [{param, problem}] (errors.hunt_param_missing.json). */
+export const paramErrorsOf = (details: unknown[]): Record<string, string> =>
+  Object.fromEntries(details.flatMap((d) => (d && typeof d === 'object' && 'param' in d ? [[String((d as { param: unknown }).param), String((d as { problem?: unknown }).problem ?? 'invalid value')]] : [])));
+
+export function ExecuteDialog({ hunt, version, onOpenChange, busy, onExecute, errors = {} }: { hunt: SavedHunt | null; version?: number; onOpenChange: (o: boolean) => void; busy: boolean; onExecute: (params: Record<string, string>) => void; errors?: Record<string, string> }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   useEffect(() => {
     if (hunt) setVals(Object.fromEntries(hunt.params.map((p) => [p.name, p.default ?? ''])));
@@ -243,7 +247,7 @@ export function ExecuteDialog({ hunt, version, onOpenChange, busy, onExecute }: 
       ) : (
         <div className="space-y-3">
           {hunt.params.map((p) => (
-            <Field key={p.name} label={`{{${p.name}}}`} hint={p.description || undefined}>
+            <Field key={p.name} label={`{{${p.name}}}`} hint={p.description || undefined} error={errors[p.name] ? `Server: ${errors[p.name]}` : null}>
               {(fp) => <Input {...fp} value={vals[p.name] ?? ''} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })} className="font-mono" />}
             </Field>
           ))}

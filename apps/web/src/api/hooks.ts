@@ -112,13 +112,13 @@ export const useRuns = (filters: { alert_id?: string; status?: string } = {}) =>
   });
 
 export const useRun = (id: string) =>
-  useQuery({ queryKey: qk.run(id), queryFn: () => unwrap(http.get<InvestigationRun>(`/v1/investigations/${id}`)) });
+  useQuery({ queryKey: qk.run(id), queryFn: () => unwrap(http.get<InvestigationRun>(`/v1/investigations/${id}`)), enabled: !!id });
 
 export const useCases = () =>
   useQuery({ queryKey: qk.cases, queryFn: () => unwrap(http.get<CaseSummary[]>('/v1/cases', { limit: 200 })) });
 
 export const useCase = (id: string) =>
-  useQuery({ queryKey: qk.case(id), queryFn: () => unwrap(http.get<Case>(`/v1/cases/${id}`)) });
+  useQuery({ queryKey: qk.case(id), queryFn: () => unwrap(http.get<Case>(`/v1/cases/${id}`)), enabled: !!id });
 
 export const useActionRequests = (status?: string) =>
   useQuery({

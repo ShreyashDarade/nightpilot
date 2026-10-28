@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "rpt_01M61CAZSFP6JS3G6TYCKGX8PF",
+    "id": "rpt_01M61DZFEQV8XX6Z0DZKB952PS",
     "tenant_id": "tnt_acme",
     "type": "soc_metrics",
     "title": "SOC metrics: 2026-10-21 to 2026-10-28 (Asia/Kolkata)",
@@ -13,7 +13,7 @@
     },
     "status": "ready",
     "created_by": "usr_l2_acme",
-    "created_at": "2026-10-28T13:49:03.663719Z",
+    "created_at": "2026-10-28T14:17:43.639249Z",
     "schedule_id": null,
     "content_hash": "678707e8b33fc6967c25cf8b8a4c43e474f2f1c16db92d398f0330e640aaa0a3",
     "metrics": {
@@ -616,7 +616,7 @@
     "error": null
   },
   "meta": {
-    "request_id": "req_01M61CAZVSCF2HSZ6MT2WXDXDJ",
+    "request_id": "req_01M61DZFG04H7MGKH8RV3MX6MY",
     "next_cursor": null
   }
 }

@@ -15,6 +15,7 @@ import type {
   RunStep,
   VerifierReport,
 } from '@/api/types';
+import { modelPrice } from './ai-state';
 import { fakeSha256 } from './seed';
 
 export interface ScriptStep {
@@ -271,15 +272,19 @@ export interface RunBase {
   ai_provider?: string;
   ai_model?: string;
   degraded_reason?: string | null;
+  /** why deterministic was chosen when it wasn't a fallback (e.g. allow_hosted_off) */
+  choice_reason?: string | null;
   settings_version?: number;
 }
 
-/** Relabels the scripted usage with the provider/model the run actually resolved to. */
+/** Relabels the scripted usage with the provider/model the run actually resolved to; unknown prices -> cost null. */
 function usageFor(base: RunBase, scripted: ModelUsage[]): ModelUsage[] {
-  if (scripted.some((u) => u.degraded)) return scripted;
+  if (scripted.some((u) => u.degraded)) return scripted.map((u) => ({ ...u, reason: base.degraded_reason ?? u.reason ?? null }));
   const provider = base.ai_provider ?? 'deterministic';
-  if (provider === 'deterministic') return [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 60, degraded: false }];
-  return scripted.map((u) => ({ ...u, provider, model: base.ai_model ?? u.model }));
+  if (provider === 'deterministic') return [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 60, degraded: !!base.degraded_reason, reason: base.degraded_reason ?? base.choice_reason ?? null }];
+  const model = base.ai_model ?? 'unknown';
+  const price = modelPrice(provider, model);
+  return scripted.map((u) => ({ ...u, provider, model, cost_usd: price.in == null || price.out == null ? null : Math.round(((u.input_tokens * price.in + u.output_tokens * price.out) / 1_000_000) * 10_000) / 10_000 }));
 }
 
 /** Materialise the run as it would look `now` — shared by REST snapshots and the SSE playback. */
@@ -311,5 +316,6 @@ export function snapshotRun(base: RunBase, meta: RunMeta, now: number): Investig
     verdict: done ? script.result.verdict : null, confidence: done ? script.result.confidence : null, requested_by: base.requested_by, model_policy: base.model_policy,
     prompt_version: 'triage-prompt@2026.10.3', retrieval_version: 'hybrid-rrf@1.4', steps, evidence, usage: done ? usageFor(base, script.usage) : [], result: done ? script.result : null, error: null,
     ai_provider: (base.ai_provider ?? 'deterministic') as InvestigationRun['ai_provider'], ai_model: base.ai_model ?? 'rules-v1', degraded_reason: base.degraded_reason ?? null, settings_version: base.settings_version ?? null,
+    cost_complete: done ? usageFor(base, script.usage).every((u) => u.cost_usd != null) : true,
   };
 }

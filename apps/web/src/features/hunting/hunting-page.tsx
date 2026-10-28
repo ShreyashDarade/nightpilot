@@ -11,7 +11,8 @@ import { useIntentKey } from '@/lib/intent';
 import { buildHuntQuery, emptyForm, extractParams, formFromQuery, substituteParams, syncParams, toLocalInput, type FilterKey, type FormErrors, type HuntForm } from '@/lib/hunt-query';
 import { denyReason } from '@/lib/permissions';
 import { HuntResults } from './hunt-results';
-import { ExecuteDialog, HistoryPanel, SaveHuntDialog, SavedHuntsPanel, SuggestionsPanel, type SaveValues } from './hunt-panels';
+import { ExecuteDialog, HistoryPanel, SaveHuntDialog, SavedHuntsPanel, SuggestionsPanel, paramErrorsOf, type SaveValues } from './hunt-panels';
+import { ApiError } from '@/api/client';
 import { QueryBuilder } from './query-builder';
 
 export interface HuntingSearch {
@@ -45,6 +46,7 @@ export function HuntingPage() {
   const [loaded, setLoaded] = useState<{ hunt?: SavedHunt; fromSuggestion?: boolean } | null>(null);
   const [saveMode, setSaveMode] = useState<'create' | 'version' | null>(null);
   const [executing, setExecuting] = useState<{ hunt: SavedHunt; version?: number } | null>(null);
+  const [execErrors, setExecErrors] = useState<Record<string, string>>({});
   const [liveIds, setLiveIds] = useState<Set<string>>(() => new Set());
   const [exporting, setExporting] = useState(false);
 
@@ -166,9 +168,12 @@ export function HuntingPage() {
       const r = await m.execute.mutateAsync({ id: executing.hunt.id, params: vals, version: executing.version, key: execKey.key });
       execKey.reset();
       setExecuting(null);
+      setExecErrors({});
       showExecution(r.id, true);
     } catch (e) {
-      fromError(e, 'Hunt could not execute');
+      const perParam = e instanceof ApiError && e.status === 422 ? paramErrorsOf(e.details) : {};
+      if (Object.keys(perParam).length) setExecErrors(perParam); // shown inline on the parameter inputs
+      else fromError(e, 'Hunt could not execute');
     }
   }
 
@@ -261,7 +266,7 @@ export function HuntingPage() {
       {saveMode && (
         <SaveHuntDialog open onOpenChange={(o) => !o && setSaveMode(null)} mode={saveMode} initial={saveInitial(saveMode)} preset={form.preset} busy={m.create.isPending || m.version.isPending} onSave={(v) => void save(v)} />
       )}
-      <ExecuteDialog hunt={executing?.hunt ?? null} version={executing?.version} onOpenChange={(o) => !o && setExecuting(null)} busy={m.execute.isPending} onExecute={(v) => void execute(v)} />
+      <ExecuteDialog hunt={executing?.hunt ?? null} version={executing?.version} onOpenChange={(o) => { if (!o) { setExecuting(null); setExecErrors({}); } }} busy={m.execute.isPending} onExecute={(v) => void execute(v)} errors={execErrors} />
     </>
   );
 }

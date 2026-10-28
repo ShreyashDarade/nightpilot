@@ -66,6 +66,30 @@ test('reports', async ({ page }) => {
   await page.screenshot({ path: `${dir}/17-report-schedules.png` });
 });
 
+test('AI models', async ({ page }) => {
+  await login(page, /Platform admin/);
+  await page.goto('/admin/ai');
+  const card = page.getByRole('listitem', { name: 'Claude (Anthropic) provider' });
+  await card.getByRole('button', { name: /Set Claude .* key/ }).click();
+  await page.getByRole('dialog', { name: /Set Claude .* API key/ }).getByLabel('API key').fill('sk-ant-demo-screenshot-key-7Q2f');
+  await page.getByRole('button', { name: 'Save key' }).click();
+  const reauth = page.getByRole('dialog', { name: 'Confirm your password' });
+  await reauth.getByRole('textbox', { name: 'Password' }).fill('demo1234');
+  await reauth.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card.getByText('•••• 7Q2f')).toBeVisible();
+  await card.getByRole('button', { name: /Test connection to Claude/ }).click();
+  await expect(card.getByText('OK', { exact: true })).toBeVisible();
+  await page.getByRole('group', { name: 'Investigation model' }).getByLabel('Provider', { exact: true }).selectOption('anthropic');
+  await page.getByRole('switch', { name: 'Allow hosted models' }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(5200); // let toasts clear
+  await page.screenshot({ path: `${dir}/18-ai-models.png` });
+  await page.locator('#ai-policy').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.evaluate(() => window.scrollBy(0, -70)); // clear the sticky header
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${dir}/19-ai-models-policy.png` });
+});
+
 test('approval queue (contrast fix)', async ({ page }) => {
   await login(page, /Platform admin/);
   await page.goto('/automation');

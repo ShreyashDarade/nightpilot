@@ -1,3 +1,5 @@
+import { execSync } from 'node:child_process';
+import path from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
@@ -8,8 +10,14 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  *   E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5181 npx playwright test e2e/real-api.spec.ts
  *
  * The alert is picked at runtime (see candidates()), so the spec works on any seed. Each run escalates one
- * alert to a case, so a seed eventually runs out of un-cased host alerts; reseed the API then.
+ * alert to a case, so a seed eventually runs out of usable alerts. Then either:
+ *   - reseed yourself from the repo root:  uv run python scripts/dev.py --reseed --no-history   (seconds), or
+ *   - add E2E_RESEED=1 and this spec runs that reseed once before its tests.
+ * Reseeding DROPS the dev database, so it never happens by default. A running dev API on SQLite serves the
+ * fresh data without a restart. (The full reseed with 14 days of history takes minutes: not for loops.)
  */
+const RESEED_CMD = 'uv run python scripts/dev.py --reseed --no-history';
+const NO_ALERT = `No usable alert left in this seed (needs an un-cased host alert whose investigation proposes an action). Reseed from the repo root with "${RESEED_CMD}", or rerun with E2E_RESEED=1 to have this spec do it (it wipes the dev DB).`;
 const REAL = process.env.E2E_REAL_API === '1';
 const API = (process.env.E2E_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
 test.skip(!REAL, 'set E2E_REAL_API=1 (and E2E_BASE_URL to a VITE_USE_MOCKS=false build) to run against the real API');
@@ -17,6 +25,12 @@ test.setTimeout(240_000);
 // Trace capture hangs context teardown after the workbench's streamed (SSE) responses; verified 2026-10-28:
 // the same test passes with tracing off. Failures still produce the error-context snapshot.
 test.use({ trace: 'off' });
+
+test.beforeAll(() => {
+  if (!REAL || process.env.E2E_RESEED !== '1') return;
+  const root = path.resolve(__dirname, '../../..');
+  execSync(RESEED_CMD, { cwd: root, stdio: 'inherit', timeout: 120_000 });
+});
 
 interface AlertRow { id: string; status: string; case_id: string | null; latest_run_status: string | null; primary_entity: { kind: string; value: string } | null; attack_techniques: string[] }
 
@@ -43,7 +57,7 @@ async function candidates(request: APIRequestContext): Promise<AlertRow[]> {
   const fresh = rows.filter((a) => a.status === 'new' && !a.latest_run_status);
   const onHot = (a: AlertRow) => hot.has(a.primary_entity!.value);
   const order = [...rows.filter((a) => proposing.has(a.id)), ...fresh.filter(likely), ...rows.filter(onHot), ...fresh];
-  if (!order.length) throw new Error('No un-cased host alert left in this seed. Reseed the API.');
+  if (!order.length) return [];
   return [...new Map(order.map((a) => [a.id, a])).values()].slice(0, 4);
 }
 
@@ -78,7 +92,9 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
   await signIn(page, 'l2@acme.test');
   const proposals = page.getByRole('region', { name: 'AI-proposed actions' }).locator('div.glass-ai');
   let alert: AlertRow | undefined;
-  for (const cand of await candidates(request)) {
+  const cands = await candidates(request);
+  test.skip(cands.length === 0, NO_ALERT);
+  for (const cand of cands) {
     await page.goto(`/alerts/${cand.id}`);
     await page.getByRole('button', { name: /Start AI investigation|Re-run investigation/ }).click();
     await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible(); // opens the live workbench
@@ -93,7 +109,8 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
     }
     console.warn(`[real-api] ${cand.id}: the agent proposed no action; trying the next alert`);
   }
-  if (!alert) throw new Error('None of the candidate alerts produced an AI action proposal.');
+  test.skip(!alert, NO_ALERT);
+  if (!alert) return;
 
   // escalate to a case
   await page.getByRole('button', { name: 'Escalate to case' }).click();

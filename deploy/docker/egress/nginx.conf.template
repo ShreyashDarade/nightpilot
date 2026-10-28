@@ -1,14 +1,33 @@
-# Egress allowlist gateway for investigation workers (AGENTIC_THREATS Phase 1).
-# The worker network is `internal: true` (no route to the internet). This is the ONLY container that is on both
-# that network and the outside, and it forwards to exactly the provider host(s) rendered into PROVIDER_UPSTREAMS
-# by deploy/docker/egress/render.py (from tp_model_gateway.allowed_hosts_from_env()). Everything else is refused.
+# Egress allowlist gateway for investigation workers.
+# The worker network is `internal: true` (no route to the internet). This is the ONLY container on both that network and
+# the outside. Supported model-provider hosts resolve to it (network aliases) and are forwarded as TLS passthrough keyed on
+# the SNI name; any other name has no upstream and is refused. Extra plain-HTTP upstreams (e.g. Ollama) are rendered by
+# deploy/docker/egress/render.py. The tenant's API key travels inside the worker's TLS session to the provider: this
+# gateway never sees or logs it.
 worker_processes 1;
 events { worker_connections 256; }
+
+stream {
+  resolver 127.0.0.11 valid=30s;
+  map $ssl_preread_server_name $provider_upstream {
+${SNI_ALLOWLIST}
+    default "";   # not allowlisted: no upstream, the connection is closed
+  }
+  log_format sni '$remote_addr sni=$ssl_preread_server_name status=$status bytes=$bytes_sent';
+  access_log /dev/stdout sni;
+  server {
+    listen 443;
+    ssl_preread on;
+    proxy_pass $provider_upstream;
+    proxy_connect_timeout 5s;
+  }
+}
+
 http {
   access_log /dev/stdout;
   error_log /dev/stderr warn;
   server_tokens off;
-  # one listener per allowlisted provider host, rendered below
+  # one listener per extra upstream, rendered below
   ${PROVIDER_SERVERS}
   server {  # default: deny everything that is not an explicit allowlisted listener
     listen 8080 default_server;

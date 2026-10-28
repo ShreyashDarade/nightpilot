@@ -207,8 +207,13 @@ function execute(tid: string, sub: string, q: HuntQuery, hunt?: { id: string; ve
       }
     }),
   );
-  const values = new Set(page.flatMap((e) => e.entities.map((x) => lc(x.value))));
-  const related = d.alerts.filter((a) => a.primary_entity && values.has(lc(a.primary_entity.value))).map((a) => a.id);
+  // Per-row links (event_alert_ids): an event belongs to the alerts whose primary entity it involves.
+  const alertsFor = (e: NormalizedEvent) => {
+    const vals = new Set(e.entities.map((x) => lc(x.value)));
+    return d.alerts.filter((a) => a.primary_entity && vals.has(lc(a.primary_entity.value))).map((a) => a.id).slice(0, 5);
+  };
+  const event_alert_ids = Object.fromEntries(page.map((e) => [e.id, alertsFor(e)]));
+  const related = Object.values(event_alert_ids).flat();
   const r: HuntResult = {
     id: ulid('hex'),
     tenant_id: tid,
@@ -225,6 +230,7 @@ function execute(tid: string, sub: string, q: HuntQuery, hunt?: { id: string; ve
     groups: [...groups.values()].sort((a, b) => b.count - a.count),
     event_ids: page.map((e) => e.id),
     related_alert_ids: [...new Set(related)].sort(),
+    event_alert_ids,
     events: page,
   };
   d.executions.unshift(r);
@@ -234,11 +240,14 @@ function execute(tid: string, sub: string, q: HuntQuery, hunt?: { id: string; ve
 const PARAM_RE = /\{\{\s*([a-zA-Z_][\w-]*)\s*\}\}/g;
 function resolveParams(h: SavedHunt, given: Record<string, string>): HuntQuery | Response {
   const values: Record<string, string> = {};
+  const missing: string[] = [];
   for (const p of h.params) {
     const v = given[p.name]?.trim() || p.default || '';
-    if (!v) return invalid(`missing value for parameter "${p.name}"`, `params.${p.name}`);
+    if (!v) missing.push(p.name);
     values[p.name] = v;
   }
+  // errors.hunt_param_missing.json
+  if (missing.length) return fail('VALIDATION_ERROR', `missing value for parameter(s): ${missing.join(', ')}`, 422, missing.map((param) => ({ param, problem: 'no default and no value supplied' })));
   const sub = (s: string | null | undefined) => (s ? s.replace(PARAM_RE, (_m, n: string) => values[n] ?? '') || null : (s ?? null));
   const q = clone(h.query);
   (Object.keys(q.filters) as (keyof HuntQuery['filters'])[]).forEach((k) => (q.filters[k] = sub(q.filters[k])));

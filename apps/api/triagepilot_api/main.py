@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 from tp_telemetry import RedactingFilter, new_request_id
 
+from . import perf
 from .config import Settings, get_settings
 from .db.base import init_engine
 from .errors import ApiError, error_response, install_error_handlers
 from .routes import (
     actions,
     agentic,
+    ai,
     alerts,
     auth,
     cases,
@@ -67,11 +71,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redirect_slashes=False,  # a 307 to an absolute URL breaks behind the dev proxy; /v1/x/ is simply 404
         description="Phase 1 REST API. Contract: docs/contracts/api.md",
     )
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)  # responses >= 1 KB; SSE streams are skipped by Starlette
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Reauth-Token"],
-        expose_headers=["X-Request-ID", "Idempotent-Replay"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Reauth-Token", "If-Match"],
+        expose_headers=["X-Request-ID", "Idempotent-Replay", "Server-Timing"],
     )
 
     @app.middleware("http")
@@ -81,14 +86,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > MAX_BODY:
             return error_response(request, ApiError("PAYLOAD_TOO_LARGE", "request body too large"))
+        timing = perf.start_request()
+        t0 = time.perf_counter()
         response: Response = await call_next(request)
+        response.headers["Server-Timing"] = perf.server_timing(timing, (time.perf_counter() - t0) * 1000)
         response.headers["X-Request-ID"] = rid
         response.headers.setdefault("Cache-Control", "no-store")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai):
         app.include_router(module.router, prefix="/v1")
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)
 

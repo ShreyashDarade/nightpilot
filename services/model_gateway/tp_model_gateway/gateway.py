@@ -19,7 +19,7 @@ from .egress import EgressPolicy, policy_from_env, provider_choice
 from .providers import AnthropicProvider, OllamaProvider
 from .runtime import BreakerRegistry
 from .safety import RedactionReport, redact
-from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError
+from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError, RunSelection
 
 # model_policy values carried in RunContext
 POLICY_DETERMINISTIC = "deterministic"
@@ -57,6 +57,8 @@ class ModelGateway:
         allow_deterministic_fallback: bool = True,
         breakers: BreakerRegistry | None = None,
         breaker_scope: str = "",
+        redact_hosted: bool = True,
+        selection: RunSelection | None = None,
     ) -> None:
         if "deterministic" not in providers:
             providers = {**providers, "deterministic": DeterministicProvider()}
@@ -74,6 +76,8 @@ class ModelGateway:
         self.resolution: dict[str, str] = {"requested": "(constructed directly)", "resolved": self.primary, "reason": "explicit providers"}
         self.call_timeout_s = call_timeout_s  # per-purpose cap on a single provider call (AIPurposeSetting.timeout_s)
         self.allow_deterministic_fallback = allow_deterministic_fallback
+        self.redact_hosted = redact_hosted  # AISettings.redact_before_hosted (the structured payload is never sent regardless)
+        self.selection = selection  # set for per-run gateways (see byok.build_run_gateway)
         # Breakers are per (scope, provider). Per-run gateways pass a shared registry and the tenant id as scope.
         self._breakers = breakers or BreakerRegistry(threshold=breaker_threshold, cooldown_s=breaker_cooldown_s, clock=clock)
         self._scope = breaker_scope
@@ -81,11 +85,23 @@ class ModelGateway:
     def describe(self) -> dict[str, Any]:
         """What this gateway will actually do, for logs and /v1/system/health. Never includes key material."""
         p = self.providers.get(self.primary)
-        return {
+        d: dict[str, Any] = {
             "provider": self.primary, "model": getattr(p, "model", None), "hosted": bool(getattr(p, "is_hosted", False)),
             "requested": self.resolution.get("requested"), "reason": self.resolution.get("reason"),
             "egress_hosts": self.egress.sorted_hosts(), "ai_available": self.is_ai_available(POLICY_HOSTED_DEFAULT),
         }
+        if self.selection is not None:  # per-run gateway: what the run record and /system/health show
+            s = self.selection
+            d.update(purpose=s.purpose, settings_version=s.settings_version, region=s.region, timeout_s=s.timeout_s,
+                     max_output_tokens=s.max_output_tokens, fallback_to_deterministic=s.fallback_to_deterministic)
+        return d
+
+    @property
+    def run_policy(self) -> str:
+        """The `RunContext.model_policy` for a run on this gateway."""
+        if self.primary == "deterministic":
+            return POLICY_DETERMINISTIC
+        return POLICY_HOSTED_DEFAULT if getattr(self.providers[self.primary], "is_hosted", False) else POLICY_LOCAL_ONLY
 
     # ---- routing
 
@@ -143,7 +159,12 @@ class ModelGateway:
                     budget = remaining if remaining is not None else 60.0
                     if self.call_timeout_s is not None and provider.name != "deterministic":
                         budget = min(budget, self.call_timeout_s)
-                    resp = provider.complete(send, timeout_s=budget)
+                    try:
+                        resp = provider.complete(send, timeout_s=budget)
+                    except ProviderError:
+                        raise
+                    except Exception as exc:  # an adapter bug must degrade the run, not crash it; only the class name is kept
+                        raise ProviderError("unavailable", f"{provider.name} adapter error ({type(exc).__name__})", retryable=False) from None
                 except ProviderError as e:
                     errors.append(f"{provider.name}:{e.kind}")
                     self._record_failure(provider.name)
@@ -166,6 +187,8 @@ class ModelGateway:
                 )
                 if degraded and errors:
                     usage = usage.model_copy(update={"reason": ", ".join(errors)[:200]})
+                elif provider.name == "deterministic" and self.selection is not None and self.selection.reason:
+                    usage = usage.model_copy(update={"reason": self.selection.reason})  # why this run did not use a hosted model
                 return GatewayResult(
                     response=resp, usage=usage, degraded=degraded, provider=provider.name, attempts=attempts,
                     errors=errors, redactions=dict(redactions.counts), skipped=skipped,
@@ -181,10 +204,12 @@ class ModelGateway:
 
     def _redact_request(self, req: LLMRequest) -> tuple[LLMRequest, RedactionReport]:
         total = RedactionReport()
-        system, r1 = redact(req.system, redact_emails=self.redact_emails)
-        prompt, r2 = redact(req.prompt, redact_emails=self.redact_emails)
-        total.merge(r1)
-        total.merge(r2)
+        system, prompt = req.system, req.prompt
+        if self.redact_hosted:
+            system, r1 = redact(req.system, redact_emails=self.redact_emails)
+            prompt, r2 = redact(req.prompt, redact_emails=self.redact_emails)
+            total.merge(r1)
+            total.merge(r2)
         return LLMRequest(task=req.task, system=system, prompt=prompt, payload={}, max_tokens=req.max_tokens, json_output=req.json_output), total
 
     def _breaker_open(self, name: str) -> bool:

@@ -220,9 +220,12 @@ export interface ModelUsage {
   model: string;
   input_tokens: number;
   output_tokens: number;
-  cost_usd: number;
+  /** null = price unknown ("unmetered"); 0 only for genuinely free calls */
+  cost_usd: number | null;
   latency_ms: number;
   degraded: boolean;
+  /** sanitized fallback/downgrade reason, e.g. "openai:rate_limit" or "allow_hosted_off" */
+  reason?: string | null;
 }
 
 export interface InvestigationRunSummary {
@@ -255,6 +258,8 @@ export interface InvestigationRun extends InvestigationRunSummary {
   ai_model?: string | null;
   degraded_reason?: string | null;
   settings_version?: number | null;
+  /** false when some calls had an unknown price, so the total cost is a lower bound */
+  cost_complete?: boolean;
 }
 
 export interface CaseEvent {
@@ -452,7 +457,7 @@ export interface DryRunResult {
 
 export interface Envelope<T> {
   data: T;
-  meta: { request_id: string; next_cursor?: string | null };
+  meta: { request_id: string; next_cursor?: string | null; warnings?: string[] };
 }
 
 export type FeedbackRating = 'useful' | 'incorrect' | 'incomplete' | 'unsafe';
@@ -966,6 +971,8 @@ export interface AIProviderInfo {
   last_test_latency_ms?: number | null;
   /** sanitized, never raw provider text */
   last_error_category?: string | null;
+  /** capabilities the backend couldn't confirm, e.g. ["prices", "json_mode"] (Moonshot); optional until in the schema */
+  unconfirmed?: string[];
 }
 
 export interface AIProviderTestResult {
@@ -998,9 +1005,17 @@ export interface AISettings {
   max_cost_per_run_usd: number;
   monthly_budget_usd?: number | null;
   redact_before_hosted: boolean;
+  /** only moonshot: "global" (api.moonshot.ai) | "cn" (api.moonshot.cn) is meaningful today */
+  provider_regions?: Partial<Record<AIProviderId, string>>;
   version: number;
   updated_by: string;
   updated_at: string;
+}
+
+/** GET /v1/ai/settings meta.recommended: per-purpose limits and per-provider default model ids. */
+export interface AIRecommended {
+  purposes?: Partial<Record<AIPurpose, { max_output_tokens?: number; timeout_s?: number }>>;
+  models?: Partial<Record<AIProviderId, Partial<Record<AIPurpose, string>>>>;
 }
 
 /** PUT /v1/ai/settings body: AISettings without server-owned fields (version goes in If-Match). */
@@ -1008,6 +1023,8 @@ export type AISettingsUpdate = Omit<AISettings, 'tenant_id' | 'version' | 'updat
 
 export interface AIUsageProvider {
   calls: number;
+  /** calls whose model price is unknown (their cost is not in cost_usd) */
+  unmetered_calls: number;
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;

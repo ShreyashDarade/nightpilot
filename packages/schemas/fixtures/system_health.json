@@ -7,14 +7,34 @@
     "model_gateway": {
       "status": "ok",
       "provider": "deterministic",
-      "degraded": false
+      "degraded": false,
+      "purposes": {
+        "investigation": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "report_narration": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        },
+        "hunt_ranking": {
+          "provider": "deterministic",
+          "model": "rules-v1",
+          "requested": "deterministic",
+          "reason": "provider_deterministic"
+        }
+      }
     },
     "kill_switch": {
       "engaged": false
     }
   },
   "meta": {
-    "request_id": "req_01M61CAWZ541XC84CAVRRW4WHS",
+    "request_id": "req_01M61DZEB7J3VHCTQBQWTE7VJ8",
     "next_cursor": null
   }
 }

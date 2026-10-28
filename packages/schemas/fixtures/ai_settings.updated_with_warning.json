@@ -1,0 +1,81 @@
+{
+  "data": {
+    "tenant_id": "tnt_acme",
+    "allow_hosted": true,
+    "purposes": {
+      "investigation": {
+        "provider": "moonshot",
+        "model": "kimi-k3.1-pro",
+        "max_output_tokens": 4096,
+        "timeout_s": 45
+      },
+      "report_narration": {
+        "provider": "moonshot",
+        "model": "kimi-k3.1-pro",
+        "max_output_tokens": 4096,
+        "timeout_s": 45
+      },
+      "hunt_ranking": {
+        "provider": "moonshot",
+        "model": "kimi-k3.1-pro",
+        "max_output_tokens": 4096,
+        "timeout_s": 45
+      }
+    },
+    "fallback_to_deterministic": true,
+    "max_cost_per_run_usd": 0.5,
+    "monthly_budget_usd": 50.0,
+    "redact_before_hosted": true,
+    "provider_regions": {
+      "moonshot": "global"
+    },
+    "version": 2,
+    "updated_by": "usr_admin_northstar",
+    "updated_at": "2026-10-28T14:17:45.510366Z"
+  },
+  "meta": {
+    "request_id": "req_01M61DZH93VSNXHGHQ33QY82PC",
+    "next_cursor": null,
+    "warnings": [
+      "cost cap not enforceable for kimi-k3.1-pro; bounded by max_output_tokens"
+    ],
+    "recommended": {
+      "purposes": {
+        "investigation": {
+          "max_output_tokens": 4096,
+          "timeout_s": 45
+        },
+        "report_narration": {
+          "max_output_tokens": 2048,
+          "timeout_s": 30
+        },
+        "hunt_ranking": {
+          "max_output_tokens": 1024,
+          "timeout_s": 10
+        }
+      },
+      "models": {
+        "anthropic": {
+          "investigation": "claude-sonnet-5-5",
+          "report_narration": "claude-sonnet-5-5",
+          "hunt_ranking": "claude-haiku-5-5"
+        },
+        "openai": {
+          "investigation": "gpt-6.1-sol",
+          "report_narration": "gpt-6.1-terra",
+          "hunt_ranking": "gpt-6-luna"
+        },
+        "mistral": {
+          "investigation": "mistral-medium-3-5",
+          "report_narration": "mistral-small-latest",
+          "hunt_ranking": "ministral-8b-latest"
+        },
+        "moonshot": {
+          "investigation": "kimi-k3.1-pro-highspeed",
+          "report_narration": "kimi-k3.1-pro-highspeed",
+          "hunt_ranking": "kimi-k3.1-pro-highspeed"
+        }
+      }
+    }
+  }
+}

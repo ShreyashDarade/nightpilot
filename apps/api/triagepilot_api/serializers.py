@@ -79,6 +79,21 @@ def latest_run_status(db: Session, tenant_id: str, alert_id: str) -> str | None:
     ).scalar_one_or_none()
 
 
+def latest_run_statuses(db: Session, tenant_id: str, alert_ids: list[str]) -> dict[str, str]:
+    """alert id -> status of its most recent run, in ONE query (the list endpoints used to issue one per alert)."""
+    if not alert_ids:
+        return {}
+    out: dict[str, str] = {}
+    rows = db.execute(
+        select(InvestigationRunRow.alert_id, InvestigationRunRow.status)
+        .where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.alert_id.in_(alert_ids))
+        .order_by(InvestigationRunRow.created_at.desc())
+    ).all()
+    for aid, st in rows:
+        out.setdefault(aid, st)  # newest first: the first row per alert is its latest run
+    return out
+
+
 def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
     return AlertSummary(
         id=r.id, tenant_id=r.tenant_id, title=r.title, priority=r.priority, risk_score=r.risk_score,  # type: ignore[arg-type]

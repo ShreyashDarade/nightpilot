@@ -1,0 +1,383 @@
+"""Tenant AI settings, provider keys (BYOK), per-run gateway construction and usage metering (Phase 3).
+
+Rules enforced here:
+* A hosted call happens only when ``allow_hosted`` is true, the purpose names that provider and a key is stored.
+  Anything else resolves to the deterministic provider and the run records why (b3's ``resolve_selection``).
+* Keys are decrypted only inside :func:`gateway_for` / :func:`worker_model_config`, at call time, and handed straight to
+  the per-run gateway. They are never logged, audited, returned, cached or placed in any record.
+* Nothing here keeps a database transaction open across a provider call.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from tp_telemetry import utcnow
+from triagepilot_schemas import (
+    AIModelInfo,
+    AIProviderInfo,
+    AISettings,
+    AIUsageSummary,
+    ModelUsage,
+)
+
+from . import secrets_box
+from .config import get_settings
+from .db.base import tenant_session
+from .db.models import AIProviderKeyRow, AISettingsRow, AIUsageRow
+from .errors import ApiError
+
+log = logging.getLogger("triagepilot.ai")
+
+PURPOSES = ("investigation", "report_narration", "hunt_ranking")
+MODELS_TTL_S = 600
+
+
+def _gw():  # noqa: ANN202 - lazy: the AI plane is optional at import time
+    import tp_model_gateway as g
+
+    return g
+
+
+# ------------------------------------------------------------------ settings
+
+
+def default_settings(tenant_id: str, *, now: datetime | None = None) -> AISettings:
+    """Deterministic everywhere, hosted calls off: nothing leaves the deployment until an admin opts in."""
+    from triagepilot_schemas import AIPurposeSetting
+
+    g = _gw()  # b3's per-purpose recommendations: investigation synthesis degrades with the schema's flat 2048-token default
+    return AISettings(
+        tenant_id=tenant_id, allow_hosted=False,
+        purposes={p: AIPurposeSetting(provider="deterministic", model="deterministic", max_output_tokens=g.RECOMMENDED_MAX_OUTPUT_TOKENS[p],
+                                      timeout_s=g.RECOMMENDED_TIMEOUT_S[p]) for p in PURPOSES},  # type: ignore[misc]
+        version=1, updated_by="system:default", updated_at=now or utcnow(),
+    )
+
+
+def load_settings(db: Session, tenant_id: str) -> AISettings:
+    row = db.execute(select(AISettingsRow).where(AISettingsRow.tenant_id == tenant_id)).scalar_one_or_none()
+    if row is None:
+        return default_settings(tenant_id)
+    return AISettings(**{**row.settings, "tenant_id": tenant_id, "version": row.version, "updated_by": row.updated_by,
+                         "updated_at": row.updated_at})
+
+
+def store_settings(db: Session, settings: AISettings) -> None:
+    """Upsert. The caller has already checked the version precondition."""
+    payload = settings.model_dump(mode="json", exclude={"tenant_id", "version", "updated_by", "updated_at"})
+    row = db.execute(select(AISettingsRow).where(AISettingsRow.tenant_id == settings.tenant_id).with_for_update()).scalar_one_or_none()
+    if row is None:
+        db.add(AISettingsRow(tenant_id=settings.tenant_id, settings=payload, version=settings.version,
+                             updated_by=settings.updated_by, updated_at=settings.updated_at))
+    else:
+        row.settings, row.version, row.updated_by, row.updated_at = payload, settings.version, settings.updated_by, settings.updated_at
+    db.flush()
+
+
+def known_models(tenant_id: str, provider: str, cached_only: bool = True) -> set[str]:
+    """Model ids acceptable in settings: the bundled catalog plus whatever the tenant's live list returned (if cached)."""
+    ids = {m.id for m in _gw().catalog_models(provider)}
+    hit = _MODELS.get((tenant_id, provider))
+    if hit and hit[0] > time.monotonic():
+        ids |= {m.id for m in hit[1]}
+    return ids
+
+
+def validate_settings(tenant_id: str, s: AISettings) -> None:
+    g = _gw()
+    specs = {c["id"]: c for c in g.provider_catalog()}
+    for purpose in s.purposes:
+        if purpose not in PURPOSES:
+            raise ApiError("VALIDATION_ERROR", f"unknown purpose '{purpose}'")
+    for purpose, cfg in s.purposes.items():
+        if cfg.provider not in specs and cfg.provider != "deterministic":
+            raise ApiError("VALIDATION_ERROR", f"unknown provider '{cfg.provider}' for {purpose}")
+        if cfg.provider in ("deterministic",):
+            continue
+        if cfg.provider == "ollama":
+            if not get_settings().ollama_url:
+                raise ApiError("VALIDATION_ERROR", "ollama is not configured on this deployment (TP_OLLAMA_URL)")
+            continue
+        if cfg.model not in known_models(tenant_id, cfg.provider):
+            raise ApiError("VALIDATION_ERROR", f"model '{cfg.model[:80]}' is not a known {cfg.provider} model; "
+                                               f"list models for this provider first")
+    for prov, region in s.provider_regions.items():
+        regions = specs.get(prov, {}).get("regions") or []
+        if region not in regions:
+            raise ApiError("VALIDATION_ERROR", f"region '{region}' is not available for {prov}")
+
+
+def recommended() -> dict[str, Any]:
+    """Prefill hints for the settings UI: per-purpose token/time limits and the recommended model per provider and purpose."""
+    g = _gw()
+    return {
+        "purposes": {p: {"max_output_tokens": g.RECOMMENDED_MAX_OUTPUT_TOKENS[p], "timeout_s": g.RECOMMENDED_TIMEOUT_S[p]} for p in PURPOSES},
+        "models": {c["id"]: c.get("recommended", {}) for c in g.provider_catalog() if c["hosted"]},
+    }
+
+
+def cost_warnings(tenant_id: str, s: AISettings) -> list[str]:
+    """A per-run cost cap cannot be enforced for a model whose price is unknown: say so, and name what bounds the spend instead."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for cfg in s.purposes.values():
+        if cfg.provider in ("deterministic", "ollama") or cfg.model in seen:
+            continue
+        pool = {m.id: m for m in _gw().catalog_models(cfg.provider)}
+        hit = cached_models(tenant_id, cfg.provider)
+        pool.update({m.id: m for m in hit or []})
+        info = pool.get(cfg.model)
+        if info is not None and (info.input_usd_per_mtok is None or info.output_usd_per_mtok is None):
+            seen.add(cfg.model)
+            out.append(f"cost cap not enforceable for {cfg.model}; bounded by max_output_tokens")
+    return out
+
+
+def reset_provider(tenant_id: str, provider: str) -> None:
+    """A new/removed key invalidates pooled clients and breaker state for that tenant+provider (b3's runtime)."""
+    try:
+        _gw().reset_provider_state(tenant_id, provider)
+    except (ImportError, AttributeError):  # older gateway: nothing to reset
+        pass
+
+
+# ------------------------------------------------------------------ keys
+
+
+def key_rows(db: Session, tenant_id: str) -> dict[str, AIProviderKeyRow]:
+    return {r.provider: r for r in db.execute(select(AIProviderKeyRow).where(AIProviderKeyRow.tenant_id == tenant_id)).scalars()}
+
+
+def provider_infos(db: Session, tenant_id: str) -> list[AIProviderInfo]:
+    keys = key_rows(db, tenant_id)
+    out: list[AIProviderInfo] = []
+    for c in _gw().provider_catalog():
+        k = keys.get(c["id"])
+        if not c["hosted"]:
+            status = "ok" if c["id"] == "deterministic" else ("untested" if get_settings().ollama_url else "not_configured")
+        else:
+            status = "not_configured" if k is None else k.status
+        out.append(AIProviderInfo(
+            id=c["id"], name=c["name"], hosted=c["hosted"], api_host=c["api_host"] or None, key_required=c["key_required"],
+            key_configured=k is not None, key_last4=k.key_last4 if k else None, key_set_by=k.set_by if k else None,
+            key_set_at=k.set_at if k else None, status=status,  # type: ignore[arg-type]
+            last_tested_at=k.last_tested_at if k else None, last_test_latency_ms=k.last_test_latency_ms if k else None,
+            last_error_category=k.last_error_category if k else None,
+        ))
+    return out
+
+
+def decrypt_key(db: Session, tenant_id: str, provider: str) -> str | None:
+    row = db.execute(select(AIProviderKeyRow).where(AIProviderKeyRow.tenant_id == tenant_id,
+                                                    AIProviderKeyRow.provider == provider)).scalar_one_or_none()
+    if row is None:
+        return None
+    try:
+        return secrets_box.decrypt(tenant_id, provider, row.ciphertext)
+    except secrets_box.SecretsUnavailable:
+        log.error("stored provider key cannot be decrypted tenant=%s provider=%s", tenant_id, provider)  # no key material
+        return None
+
+
+# ------------------------------------------------------------------ models cache (10 min per tenant+provider)
+
+_MODELS: dict[tuple[str, str], tuple[float, list[AIModelInfo]]] = {}
+_MODELS_LOCK = threading.Lock()
+
+
+def cached_models(tenant_id: str, provider: str) -> list[AIModelInfo] | None:
+    with _MODELS_LOCK:
+        hit = _MODELS.get((tenant_id, provider))
+        return hit[1] if hit and hit[0] > time.monotonic() else None
+
+
+def cache_models(tenant_id: str, provider: str, models: list[AIModelInfo]) -> None:
+    with _MODELS_LOCK:
+        _MODELS[(tenant_id, provider)] = (time.monotonic() + MODELS_TTL_S, models)
+
+
+def invalidate_models(tenant_id: str, provider: str | None = None) -> None:
+    with _MODELS_LOCK:
+        for k in [k for k in _MODELS if k[0] == tenant_id and (provider is None or k[1] == provider)]:
+            del _MODELS[k]
+
+
+# ------------------------------------------------------------------ per-run gateway
+
+
+def _region(settings: AISettings, provider: str) -> str | None:
+    return settings.provider_regions.get(provider)  # type: ignore[call-overload]
+
+
+def selection_for(db: Session, tenant_id: str, purpose: str) -> dict[str, Any]:
+    """What a run of this purpose WILL use, without decrypting anything (key presence only). Safe on the request path."""
+    g = _gw()
+    s = load_settings(db, tenant_id)
+    cfg = s.purposes.get(purpose)  # type: ignore[call-overload]
+    present = bool(cfg and cfg.provider in key_rows(db, tenant_id))
+    over = _over_budget(db, tenant_id, s)
+    sel = g.resolve_selection(s.model_copy(update={"allow_hosted": False}) if over else s, purpose, "present" if present else None,
+                              region=_region(s, cfg.provider) if cfg else None, ollama_url=get_settings().ollama_url)
+    d = _sel_dict(sel)
+    if over and d["provider"] == "deterministic" and d["requested_provider"] != "deterministic":
+        d["reason"] = REASON_BUDGET
+    return d
+
+
+def _sel_dict(sel: Any) -> dict[str, Any]:
+    return {"purpose": sel.purpose, "provider": sel.provider, "model": sel.model, "requested_provider": sel.requested_provider,
+            "hosted": sel.hosted, "reason": sel.reason, "settings_version": sel.settings_version, "region": sel.region,
+            "max_cost_usd": sel.max_cost_usd}
+
+
+def selection_for_run(tenant_id: str, purpose: str, gw: Any | None) -> dict[str, Any]:
+    """The selection a started run really uses: from its gateway when built here, else resolved from the stored settings."""
+    if gw is not None and getattr(gw, "selection", None) is not None:
+        return _sel_dict(gw.selection)
+    with tenant_session(tenant_id) as db:
+        return selection_for(db, tenant_id, purpose)
+
+
+REASON_BUDGET = "monthly_budget_exhausted"
+
+
+def _over_budget(db: Session, tenant_id: str, s: AISettings) -> bool:
+    """Hosted calls stop (fall back to deterministic) once the month's KNOWN spend reaches the budget. Unknown prices add 0."""
+    return s.monthly_budget_usd is not None and month_to_date_cost(db, tenant_id) >= s.monthly_budget_usd
+
+
+def policy_for(selection: dict[str, Any]) -> str:
+    if selection["provider"] == "deterministic":
+        return "deterministic"
+    return "hosted_default" if selection["hosted"] else "local_only"
+
+
+def gateway_for(tenant_id: str, purpose: str, db: Session | None = None) -> Any:
+    """Build this run's gateway. Decrypts the tenant's key for the selected provider, uses it once, keeps no reference."""
+    g = _gw()
+
+    def build(session: Session) -> Any:
+        s = load_settings(session, tenant_id)
+        cfg = s.purposes.get(purpose)  # type: ignore[call-overload]
+        over = _over_budget(session, tenant_id, s)
+        key = None if over or not cfg or cfg.provider in ("deterministic", "ollama") else decrypt_key(session, tenant_id, cfg.provider)
+        gw = g.build_run_gateway(s.model_copy(update={"allow_hosted": False}) if over else s, purpose, key,
+                                 region=_region(s, cfg.provider) if cfg else None, tenant_id=tenant_id, ollama_url=get_settings().ollama_url)
+        if over and gw.primary == "deterministic" and cfg and cfg.provider != "deterministic":
+            import dataclasses
+
+            gw.selection = dataclasses.replace(gw.selection, reason=REASON_BUDGET)
+            gw.resolution = {**gw.resolution, "reason": REASON_BUDGET}
+        return gw
+
+    if db is not None:
+        return build(db)
+    with tenant_session(tenant_id) as session:
+        return build(session)
+
+
+def worker_model_config(tenant_id: str, purpose: str) -> dict[str, Any]:
+    """Payload for the contained worker: settings + the decrypted key for the selected provider only (internal network)."""
+    with tenant_session(tenant_id) as db:
+        s = load_settings(db, tenant_id)
+        cfg = s.purposes.get(purpose)  # type: ignore[call-overload]
+        key = decrypt_key(db, tenant_id, cfg.provider) if cfg and cfg.provider not in ("deterministic", "ollama") else None
+        return {"settings": s.model_dump(mode="json"), "api_key": key, "region": _region(s, cfg.provider) if cfg else None,
+                "ollama_url": get_settings().ollama_url}
+
+
+def health_for_tenant(db: Session, tenant_id: str) -> dict[str, Any]:
+    """Resolved provider per purpose for this tenant, for /system/health. No key material."""
+    per: dict[str, Any] = {}
+    degraded = False
+    for p in PURPOSES:
+        sel = selection_for(db, tenant_id, p)
+        per[p] = {"provider": sel["provider"], "model": sel["model"], "requested": sel["requested_provider"], "reason": sel["reason"] or None}
+        if sel["requested_provider"] not in ("deterministic",) and sel["provider"] == "deterministic":
+            degraded = True
+    first = per["investigation"]
+    return {"status": "degraded" if degraded else "ok", "provider": first["provider"], "degraded": degraded, "purposes": per,
+            **({"reason": next(v["reason"] for v in per.values() if v["reason"])} if degraded else {})}
+
+
+# ------------------------------------------------------------------ usage metering
+
+
+def record_usage(db: Session, tenant_id: str, purpose: str, usage: list[ModelUsage], *, ref: str | None,
+                 settings_version: int | None) -> None:
+    now = utcnow()
+    for u in usage:
+        if u.provider in ("stub",):
+            continue
+        db.add(AIUsageRow(
+            tenant_id=tenant_id, ts=now, purpose=purpose, provider=u.provider[:24], model=u.model[:100],
+            input_tokens=int(u.input_tokens or 0), output_tokens=int(u.output_tokens or 0),
+            cost_usd=u.cost_usd,  # None stays NULL: unknown price is never coerced to 0
+            latency_ms=int(u.latency_ms or 0), degraded=bool(u.degraded), reason=(u.reason or None) and u.reason[:64],
+            settings_version=settings_version, ref=ref,
+        ))
+    db.flush()
+
+
+def totals(usage: list[dict[str, Any]] | list[ModelUsage]) -> dict[str, Any]:
+    """Run totals. cost_usd is None when no call had a known price; ``unmetered_calls`` counts the rest."""
+    rows = [u.model_dump() if isinstance(u, ModelUsage) else u for u in usage]
+    known = [float(r["cost_usd"]) for r in rows if r.get("cost_usd") is not None]
+    return {"calls": len(rows), "input_tokens": sum(int(r.get("input_tokens") or 0) for r in rows),
+            "output_tokens": sum(int(r.get("output_tokens") or 0) for r in rows),
+            "cost_usd": round(sum(known), 6) if known else None,
+            "unmetered_calls": sum(1 for r in rows if r.get("cost_usd") is None and r.get("provider") not in ("deterministic", "stub")),
+            "latency_ms": sum(int(r.get("latency_ms") or 0) for r in rows)}
+
+
+def _pct(sorted_vals: list[int], q: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    return float(sorted_vals[min(len(sorted_vals) - 1, int(round(q * (len(sorted_vals) - 1))))])
+
+
+def usage_summary(db: Session, tenant_id: str, wf: datetime, wt: datetime, budget: float | None) -> AIUsageSummary:
+    rows = db.execute(select(AIUsageRow).where(AIUsageRow.tenant_id == tenant_id, AIUsageRow.ts >= wf, AIUsageRow.ts <= wt)).scalars().all()
+    by: dict[str, dict[str, float]] = {}
+    lat: dict[str, list[int]] = {}
+    for r in rows:
+        b = by.setdefault(r.provider, {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "unmetered_calls": 0,
+                                       "errors": 0, "fallbacks": 0, "p50_latency_ms": 0.0, "p95_latency_ms": 0.0})
+        b["calls"] += 1
+        b["input_tokens"] += r.input_tokens
+        b["output_tokens"] += r.output_tokens
+        if r.cost_usd is None:
+            if r.provider != "deterministic":
+                b["unmetered_calls"] += 1  # excluded from the cost sum, never counted as 0
+        else:
+            b["cost_usd"] += r.cost_usd
+        if r.degraded:
+            b["fallbacks"] += 1
+        if r.reason and not r.degraded:
+            b["errors"] += 1
+        lat.setdefault(r.provider, []).append(r.latency_ms)
+    for prov, vals in lat.items():
+        vals.sort()
+        by[prov]["p50_latency_ms"], by[prov]["p95_latency_ms"] = _pct(vals, 0.5), _pct(vals, 0.95)
+        by[prov]["cost_usd"] = round(by[prov]["cost_usd"], 6)
+    now = utcnow()
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    mtd = db.execute(select(AIUsageRow.cost_usd).where(AIUsageRow.tenant_id == tenant_id, AIUsageRow.ts >= month_start)).scalars().all()
+    return AIUsageSummary(window_from=wf, window_to=wt, by_provider=by,
+                          month_to_date_cost_usd=round(sum(c for c in mtd if c is not None), 6), monthly_budget_usd=budget)
+
+
+def month_to_date_cost(db: Session, tenant_id: str) -> float:
+    start = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return sum(c for c in db.execute(select(AIUsageRow.cost_usd).where(
+        AIUsageRow.tenant_id == tenant_id, AIUsageRow.ts >= start)).scalars() if c is not None)
+
+
+_ = timedelta

@@ -167,6 +167,7 @@ class Outcome:
     retrieval_version: str = "stub-1"
     error: str | None = None
     security_events: list[dict[str, Any]] = field(default_factory=list)  # persisted as audit events (FR-013)
+    cost_complete: bool = True  # False when any call had an unknown price: max_cost_usd was not enforceable for the run
 
 
 Investigator = Callable[..., Outcome]
@@ -174,7 +175,7 @@ Investigator = Callable[..., Outcome]
 
 def stub_investigation(
     ctx: RunContext, tools: EvidenceTools, *, on_step: Callable[[RunStep], None] | None = None,
-    is_cancelled: Callable[[], bool] | None = None,
+    is_cancelled: Callable[[], bool] | None = None, gateway: Any = None,
 ) -> Outcome:
     """Deterministic fallback: exercises every tool, cites only evidence the tools returned."""
     steps: list[RunStep] = []
@@ -235,6 +236,7 @@ def get_investigator() -> tuple[Investigator, str]:
                 result=o.result, status=RunStatus(o.status), steps=list(o.steps), usage=list(o.usage),
                 prompt_version=o.prompt_version, retrieval_version=o.retrieval_version, error=o.error,
                 security_events=list(getattr(o, "security_events", []) or []),
+                cost_complete=bool(getattr(o, "cost_complete", True)),
             )
 
         return run, "tp_investigations"
@@ -306,7 +308,7 @@ def get_narrator() -> tuple[Callable[[str, dict[str, Any], list[Evidence]], tupl
         return fallback_narrate, "fallback"
 
 
-def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSummary]) -> list[HuntSuggestion]:
+def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSummary], **_unused: Any) -> list[HuntSuggestion]:
     from datetime import timedelta
 
     now = datetime.now(UTC)
@@ -321,7 +323,7 @@ def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSumm
     return out
 
 
-def get_hunt_suggester() -> Callable[[list[str], list[AlertSummary]], list[HuntSuggestion]]:
+def get_hunt_suggester() -> Callable[..., list[HuntSuggestion]]:
     try:
         from tp_investigations import suggest_hunts  # type: ignore[import-not-found]
 

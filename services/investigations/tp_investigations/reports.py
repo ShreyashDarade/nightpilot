@@ -232,6 +232,11 @@ def _group(facts: dict[str, Any], prefix: str, order: tuple[str, ...] | None = N
     return [(k[len(prefix) + 1:], _fmt(facts[k]), k) for k in keys]
 
 
+def _uncitable(facts: dict[str, Any], prefix: str) -> int:
+    """Numeric facts under `prefix` whose key cannot be written as a citation tag (so they are not narrated)."""
+    return sum(1 for k in facts if isinstance(k, str) and k.startswith(prefix + ".") and not _SAFE_KEY.match(k) and _is_num(facts[k]))
+
+
 def _scalar(facts: dict[str, Any], label: str, key: str, unit: str = "") -> str | None:
     v = facts.get(key)
     if not _is_num(v):
@@ -248,6 +253,9 @@ def _metrics_sentences(facts: dict[str, Any], *, executive: bool) -> list[str]:
         s.append(_line("Alerts by status", [(n, v) for n, v, _ in g], [k for *_, k in g]))
         g = _group(facts, "metrics.dispositions")
         s.append(_line("Dispositions", [(n, v) for n, v, _ in g], [k for *_, k in g]))
+        omitted = _uncitable(facts, "metrics.dispositions")
+        if omitted:
+            s.append(f"Note: {omitted} disposition value(s) have names that cannot be cited and were left out of this summary.")
     p50, p90 = facts.get("metrics.time_to_triage_p50_s"), facts.get("metrics.time_to_triage_p90_s")
     if _is_num(p50):
         extra = f" (90th percentile {_fmt(p90)} seconds)" if _is_num(p90) else ""

@@ -253,3 +253,12 @@ def _model_rank(ranked: list[tuple[float, HuntSuggestion, dict[str, str]]], gate
     for pos, item in zip(idx, reordered, strict=True):
         out[pos] = item
     return out
+
+
+def template_summary() -> dict[str, Any]:
+    """What the suggester is built on, for the eval report's calibration notes."""
+    days = sorted({t["days"] for t in _TEMPLATES.values()})
+    return {
+        "technique_templates": len(_TEMPLATES), "window_days_used": days, "pivot_window_hours": 48, "default_limit": 200,
+        "priority_weights": dict(_PRIORITY_WEIGHT),
+    }

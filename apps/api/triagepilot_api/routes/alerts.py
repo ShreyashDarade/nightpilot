@@ -14,6 +14,7 @@ from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..incidents import close_resolved_incidents
 from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_status
 from .common import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
 
@@ -121,6 +122,9 @@ def patch_alert(alert_id: str, body: AlertPatch, ctx: RequestContext = Depends(c
     if after:
         row.updated_at = utcnow()
         ctx.audit("alert.update", f"alert:{row.id}", {"before": before, "after": after})
+        if "status" in after:
+            ctx.db.flush()
+            close_resolved_incidents(ctx.db, ctx.tenant_id, [row.id], correlation_id=ctx.request_id, actor=ctx.user_id)
     ctx.db.flush()
     return ok(ctx, alert_detail(ctx.db, row))
 

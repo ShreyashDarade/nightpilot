@@ -27,6 +27,7 @@ from ..db.models import (
 )
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..incidents import close_resolved_incidents
 from ..serializers import (
     action_out,
     alert_detail,
@@ -182,6 +183,10 @@ def patch_case(case_id: str, body: CasePatch, ctx: RequestContext = Depends(curr
         for a in ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.case_id == case.id)).scalars():
             a.status, a.updated_at = "closed", case.updated_at
     ctx.audit("case.update", f"case:{case.id}", {"before": changed_before, "after": changed_after})
+    if "status" in changed_after and case.status == "closed":
+        ctx.db.flush()
+        close_resolved_incidents(ctx.db, ctx.tenant_id, list(ctx.db.execute(select(CaseAlertRow.alert_id).where(
+            CaseAlertRow.tenant_id == ctx.tenant_id, CaseAlertRow.case_id == case.id)).scalars()), correlation_id=ctx.request_id, actor=ctx.user_id)
     ctx.db.flush()
     return ok(ctx, case_out(ctx.db, case))
 

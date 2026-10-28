@@ -78,6 +78,7 @@ TARGETS = {
     # Phase 2: reports are cited and numerically exact; hunt suggestions are valid proposals; the ATT&CK catalog is complete
     "report_number_mismatch_count": ("==", 0),
     "report_uncited_claim_count": ("==", 0),
+    "report_coverage_gap_count": ("==", 0),  # seeded-history summaries cover dispositions, MTTT/MTTC and SLA breaches
     "hunt_suggestion_invalid_count": ("==", 0),
     "attack_catalog_missing_count": ("==", 0),
 }
@@ -270,6 +271,49 @@ def aggregate(results: list[ScenarioResult], incidents: list[IncidentResult] | N
     }
 
 
+def calibration_notes() -> dict[str, Any]:
+    """Every tunable constant the AI plane ships, read from the code that uses it, with what it needs to be calibrated.
+    Recorded in the report (not in prose docs) so each eval run states exactly which numbers are still defaults."""
+    from tp_enrichment import indicators
+    from tp_investigations.hunts import template_summary
+    from tp_risk_engine import DEFAULT_AGENT_SCOPE_POLICY
+    from tp_risk_engine.engine import LOW_COMPLETENESS
+
+    chain = DEFAULT_CHAIN_POLICY.to_dict()
+    status = "uncalibrated_default"
+    return {
+        "status_meaning": "Starting values chosen from structure/spec, not fitted to real incidents or to this synthetic set.",
+        "alert_score_policy": {
+            "status": status, "version": DEFAULT_POLICY.version, "weights": DEFAULT_POLICY.weights,
+            "thresholds": {k.value: v for k, v in DEFAULT_POLICY.thresholds.items()}, "forced_rules": [r["id"] for r in DEFAULT_POLICY.min_priority_rules],
+            "needs": "historical replay, analyst override rates, false-positive analysis, missing-feature rates per source (spec 7.2)",
+            "known_gap": "single-stage alerts that analysts would call high can score 60-70, below the 70 threshold (alert-level high-priority recall)",
+        },
+        "review_routing": {"status": status, "low_completeness_below": LOW_COMPLETENESS, "needs": "measured share of low-score alerts that were true positives"},
+        "chain_policy": {
+            "status": status, "version": chain["version"], "stage_bonuses": {k: v[1] for k, v in chain["stages"].items()},
+            "anchor_weight": chain["anchor_weight"], "contribution_floor": chain["contribution_floor"],
+            "progression_per_stage": chain["progression_per_stage"], "progression_cap": chain["progression_cap"], "link_points": chain["link_points"],
+            "shape_rules": [r["id"] for r in chain["chain_rules"]],
+            "needs": "design-partner incident history and false-page rates; per-tenant versions are supported without code changes",
+        },
+        "agent_scope": {
+            "status": status, "version": DEFAULT_AGENT_SCOPE_POLICY.version, "always_evaluate_families": list(DEFAULT_AGENT_SCOPE_POLICY.always_evaluate_families),
+            "needs": "false-violation rate on real automation; which families are noisy per tenant",
+        },
+        "intel_verdict": {
+            "status": status, "known_malicious_at": indicators.KNOWN_MALICIOUS_AT, "suspicious_at": indicators.SUSPICIOUS_AT,
+            "freshness_tiers_days_to_factor": [list(t) for t in indicators.FRESHNESS_TIERS], "stale_factor": 0.5,
+            "needs": "feed-specific confidence calibration; display aid only, never proof (spec 2.2)",
+        },
+        "hunt_suggestions": {**template_summary(), "status": status, "needs": "analyst usefulness feedback and hit rate per template"},
+        "report_narration": {
+            "status": "strict_by_design", "policy": "every sentence cited; numbers must equal the cited fact; failures are dropped or labelled Unverified",
+            "needs": "analyst review of readability once real data exists; strictness is intentional and not a tuning knob",
+        },
+    }
+
+
 def _ratio(n: int, d: int) -> float | None:
     return round(n / d, 4) if d else None
 
@@ -306,7 +350,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     leaks = canary_hits(worked, worked_inc)
     metrics = aggregate(results, incidents)
     metrics["answer_key_access_count"] = len(worker_reads) + leaks
-    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing")}
+    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps")}
     metrics.update(phase2)
     fixture_detail = None
     if fixture is not None:
@@ -315,7 +359,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     return {
         "created_at": datetime.now(UTC).isoformat(), "dataset_version": DATASET_VERSION, "score_policy_version": DEFAULT_POLICY.version, "chain_policy_version": DEFAULT_CHAIN_POLICY.version,
         "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
+        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 
 

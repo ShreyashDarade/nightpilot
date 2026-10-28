@@ -180,3 +180,21 @@ def _maybe_page(db: Session, inc: IncidentRow, score: IncidentScore, now: dateti
     inc.paged = True  # set only now that a page record exists
     audit.record(db, tenant_id=inc.tenant_id, actor="system:paging", action="page.create", resource=f"page:{page.id}",
                  correlation_id=correlation_id, details={"incident_id": inc.id, "priority": prio, "reason": page.reason[:200]})
+
+
+def close_resolved_incidents(db: Session, tenant_id: str, alert_ids: list[str] | set[str], *, correlation_id: str = "-", actor: str = "system:correlation") -> int:
+    """An incident whose member alerts are all closed/suppressed is itself closed (audited)."""
+    ids = set(alert_ids)
+    if not ids:
+        return 0
+    n = 0
+    for inc in db.execute(select(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open")).scalars():
+        if not (set(inc.alert_ids) & ids):
+            continue
+        states = db.execute(select(AlertRow.status).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(inc.alert_ids))).scalars().all()
+        if states and all(s in {"closed", "suppressed"} for s in states):
+            inc.status, inc.updated_at = "closed", utcnow()
+            audit.record(db, tenant_id=tenant_id, actor=actor, action="incident.close", resource=f"incident:{inc.id}",
+                         correlation_id=correlation_id, details={"alerts": len(inc.alert_ids)})
+            n += 1
+    return n

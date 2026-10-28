@@ -51,6 +51,9 @@ USERS = [
     ("usr_admin_northstar", "admin@northstar.test", "Sam Okafor (MSSP Admin)",
      {"tnt_acme": "admin", "tnt_globex": "admin", "tnt_northstar": "admin"}, "tnt_acme"),
     ("usr_analyst_globex", "analyst@globex.test", "Tara Lindqvist (L1)", {"tnt_globex": "analyst_l1"}, "tnt_globex"),
+    # additive demo accounts so Globex can run the propose/approve flow with separation of duties
+    ("usr_l2_globex", "l2@globex.test", "Joon Park (L2)", {"tnt_globex": "responder_l2"}, "tnt_globex"),
+    ("usr_mgr_globex", "manager@globex.test", "Ines Moreau (SOC Manager)", {"tnt_globex": "soc_manager"}, "tnt_globex"),
 ]
 _FALLBACK_RUNBOOKS = [
     ("rb_phishing", "Phishing and credential harvesting response", "Verify the clicked URL and recipient, reset credentials for "
@@ -81,7 +84,7 @@ def create_schema_if_needed() -> None:
         Base.metadata.create_all(engine)
 
 
-def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
+def seed(anchor: datetime | None = None, reset: bool = False, history: bool = True) -> dict[str, int]:
     settings = get_settings()
     if settings.env == "prod":
         raise RuntimeError("refusing to seed demo data in prod")
@@ -159,6 +162,12 @@ def seed(anchor: datetime | None = None, reset: bool = False) -> dict[str, int]:
                                 placement="eval-sandbox/configmap/deploy-secrets", marker="tp-decoy-apikey-0123456789abcdef",
                                 status="armed", created_by="usr_admin_northstar", created_at=now))
                 db.flush()
+    if history:  # ~14 days of triaged/closed alerts, cases, actions and investigations through the real API (simulated clock)
+        from .history import seed_history
+
+        seed_history(anchor)
+    for tid, profile in PROFILES.items():
+        with tenant_session(tid) as db:
             events = build_events(profile, anchor)
             n_alerts = 0
             for source in ("wazuh", "elastic"):

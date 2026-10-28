@@ -27,6 +27,9 @@ _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 _URL = re.compile(r"^[a-z][a-z0-9+.\-]*://\S+$")
 _HASH_LENGTHS = {32, 40, 64, 128}
 _DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9_]([a-z0-9_\-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9\-]{1,62}$")
+KNOWN_MALICIOUS_AT = 0.7  # effective confidence (source confidence x freshness) at or above this -> known_malicious
+SUSPICIOUS_AT = 0.35  # at or above this -> suspicious
+FRESHNESS_TIERS = ((30, 1.0), (180, 0.85), (365, 0.7))  # (max age in days, factor); older -> 0.5, never seen -> 0.8
 _KEV = re.compile(r"known.exploited|\bkev\b", re.I)
 
 # Networks that are internal by construction. Documentation ranges (192.0.2/24, 198.51.100/24, 203.0.113/24) are
@@ -98,7 +101,7 @@ def _freshness(o: IntelObservation, now: datetime) -> float:
     if o.last_seen is None:
         return 0.8
     age = (now - _aware(o.last_seen)).days
-    return 1.0 if age <= 30 else 0.85 if age <= 180 else 0.7 if age <= 365 else 0.5
+    return next((f for max_age, f in FRESHNESS_TIERS if age <= max_age), 0.5)
 
 
 def valid_observations(observations: Iterable[IntelObservation], now: datetime) -> list[IntelObservation]:
@@ -125,8 +128,8 @@ def verdict_for(
         return "no_intel"
     best = max(o.confidence * _freshness(o, now) for o in live)
     if indicator_type == "cve":
-        return "suspicious" if best >= 0.35 or any(o.summary and _KEV.search(o.summary) for o in live) else "no_intel"
-    return "known_malicious" if best >= 0.7 else "suspicious" if best >= 0.35 else "no_intel"
+        return "suspicious" if best >= SUSPICIOUS_AT or any(o.summary and _KEV.search(o.summary) for o in live) else "no_intel"
+    return "known_malicious" if best >= KNOWN_MALICIOUS_AT else "suspicious" if best >= SUSPICIOUS_AT else "no_intel"
 
 
 def lookup_indicator(

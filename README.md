@@ -135,6 +135,24 @@ ANTHROPIC_API_KEY=...                  # never commit this
 # TRIAGEPILOT_OLLAMA_URL=http://localhost:11434
 ```
 
+The model gateway only contacts hosts on its egress allowlist (`api.anthropic.com`, or the host of
+`ANTHROPIC_BASE_URL`, plus a local Ollama host if configured); with no key it needs no network at all.
+
+**Prove the hosted path with one command.** An opt-in smoke test runs one investigation and one report
+narration through the Anthropic provider and checks that the output validates against the schema, the
+verifier passes, every model call was actually served by Anthropic (no silent fallback to the deterministic
+provider), usage was metered within budget, and no host outside the allowlist was contacted:
+
+```bash
+ANTHROPIC_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run --with anthropic pytest tests/ai/test_live_anthropic.py -v -s
+```
+
+It needs both variables on purpose: it spends real money (a few cents), and a key that happens to be set
+in your shell must not start paying for model calls by itself. For the cheapest run, add
+`TRIAGEPILOT_ANTHROPIC_MODEL=claude-haiku-5-5 TRIAGEPILOT_ANTHROPIC_EFFORT=low`. Without the two variables
+the test is skipped. Its assertions are also exercised offline against a scripted model in
+`tests/ai/test_live_smoke_harness.py`, so only the call to the real API is untested until you run it.
+
 ## Testing & evaluation
 
 ```bash

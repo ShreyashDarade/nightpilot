@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-28T10:44:24.148861+00:00",
+  "created_at": "2026-10-28T10:47:23.563200+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.2",
   "chain_policy_version": "chain-policy-1.0",
@@ -25,6 +25,7 @@
     "answer_key_access_count": "== 0",
     "report_number_mismatch_count": "== 0",
     "report_uncited_claim_count": "== 0",
+    "report_coverage_gap_count": "== 0",
     "hunt_suggestion_invalid_count": "== 0",
     "attack_catalog_missing_count": "== 0"
   },
@@ -53,7 +54,8 @@
     "answer_key_access_count": 0,
     "report_number_mismatch_count": 0,
     "report_uncited_claim_count": 0,
-    "report_cases": 12,
+    "report_cases": 16,
+    "report_coverage_gap_count": 0,
     "hunt_suggestion_invalid_count": 0,
     "hunt_suggestions_checked": 90,
     "attack_catalog_missing_count": 0,
@@ -79,6 +81,7 @@
     "answer_key_access_count": true,
     "report_number_mismatch_count": true,
     "report_uncited_claim_count": true,
+    "report_coverage_gap_count": true,
     "hunt_suggestion_invalid_count": true,
     "attack_catalog_missing_count": true
   },
@@ -662,7 +665,152 @@
   ],
   "phase2_detail": {
     "report_failures": [],
-    "attack_catalog_missing": []
+    "attack_catalog_missing": [],
+    "report_coverage_gaps": []
+  },
+  "calibration": {
+    "status_meaning": "Starting values chosen from structure/spec, not fitted to real incidents or to this synthetic set.",
+    "alert_score_policy": {
+      "status": "uncalibrated_default",
+      "version": "risk-policy-1.2",
+      "weights": {
+        "source_severity": 0.22,
+        "asset_criticality": 0.18,
+        "exploitability": 0.16,
+        "threat_intel_confidence": 0.14,
+        "behavioral_anomaly": 0.12,
+        "exposure_scope": 0.1,
+        "identity_risk": 0.08
+      },
+      "thresholds": {
+        "critical": 85.0,
+        "high": 70.0,
+        "medium": 45.0,
+        "low": 20.0,
+        "informational": 0.0
+      },
+      "forced_rules": [
+        "ransomware_technique",
+        "inhibit_recovery",
+        "ransomware_confirmed",
+        "privileged_account_compromise",
+        "kev_on_critical_asset",
+        "credential_dumping",
+        "log_clearing",
+        "k8s_cluster_admin_binding",
+        "audit_log_tamper",
+        "decoy_touched",
+        "sandbox_egress",
+        "agent_out_of_scope"
+      ],
+      "needs": "historical replay, analyst override rates, false-positive analysis, missing-feature rates per source (spec 7.2)",
+      "known_gap": "single-stage alerts that analysts would call high can score 60-70, below the 70 threshold (alert-level high-priority recall)"
+    },
+    "review_routing": {
+      "status": "uncalibrated_default",
+      "low_completeness_below": 0.6,
+      "needs": "measured share of low-score alerts that were true positives"
+    },
+    "chain_policy": {
+      "status": "uncalibrated_default",
+      "version": "chain-policy-1.0",
+      "stage_bonuses": {
+        "discovery": 4.0,
+        "initial_access": 6.0,
+        "execution": 6.0,
+        "persistence": 6.0,
+        "credential_access": 8.0,
+        "escape_attempt": 12.0,
+        "privilege_escalation": 12.0,
+        "lateral_movement": 10.0,
+        "defense_evasion": 10.0,
+        "collection": 8.0,
+        "decoy_access": 12.0,
+        "exfiltration": 12.0,
+        "impact": 15.0
+      },
+      "anchor_weight": 0.6,
+      "contribution_floor": 0.6,
+      "progression_per_stage": 6.0,
+      "progression_cap": 30.0,
+      "link_points": {
+        "observed": [
+          3.0,
+          12.0
+        ],
+        "inferred": [
+          1.0,
+          4.0
+        ],
+        "analyst_confirmed": [
+          4.0,
+          8.0
+        ]
+      },
+      "shape_rules": [
+        "multi_stage_4",
+        "multi_stage_5",
+        "foothold_to_evasion_or_data",
+        "escape_then_privesc"
+      ],
+      "needs": "design-partner incident history and false-page rates; per-tenant versions are supported without code changes"
+    },
+    "agent_scope": {
+      "status": "uncalibrated_default",
+      "version": "agent-scope-1.1",
+      "always_evaluate_families": [
+        "k8s",
+        "cloud",
+        "audit",
+        "runtime"
+      ],
+      "needs": "false-violation rate on real automation; which families are noisy per tenant"
+    },
+    "intel_verdict": {
+      "status": "uncalibrated_default",
+      "known_malicious_at": 0.7,
+      "suspicious_at": 0.35,
+      "freshness_tiers_days_to_factor": [
+        [
+          30,
+          1.0
+        ],
+        [
+          180,
+          0.85
+        ],
+        [
+          365,
+          0.7
+        ]
+      ],
+      "stale_factor": 0.5,
+      "needs": "feed-specific confidence calibration; display aid only, never proof (spec 2.2)"
+    },
+    "hunt_suggestions": {
+      "technique_templates": 23,
+      "window_days_used": [
+        7,
+        14,
+        30
+      ],
+      "pivot_window_hours": 48,
+      "default_limit": 200,
+      "priority_weights": {
+        "critical": 8.0,
+        "high": 5.0,
+        "medium": 3.0,
+        "low": 1.0,
+        "informational": 0.5
+      },
+      "status": "uncalibrated_default",
+      "needs": "analyst usefulness feedback and hit rate per template"
+    },
+    "report_narration": {
+      "status": "strict_by_design",
+      "policy": "every sentence cited; numbers must equal the cited fact; failures are dropped or labelled Unverified",
+      "needs": "analyst review of readability once real data exists; strictness is intentional and not a tuning knob"
+    }
   },
   "answer_isolation": {
     "worker_phase_reads": [],

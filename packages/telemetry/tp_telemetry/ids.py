@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 _ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32
@@ -26,8 +27,19 @@ def new_request_id() -> str:
     return new_id("req")
 
 
+_clock_override: Callable[[], datetime] | None = None
+
+
+def set_clock(fn: Callable[[], datetime] | None) -> None:
+    """Simulated time for deterministic history seeding and tests. Refused in prod: audit/approval timestamps must be real."""
+    global _clock_override
+    if fn is not None and os.environ.get("TP_ENV", "dev") == "prod":
+        raise RuntimeError("the simulated clock is not available in prod")
+    _clock_override = fn
+
+
 def utcnow() -> datetime:
-    return datetime.now(UTC)
+    return _clock_override() if _clock_override is not None else datetime.now(UTC)
 
 
 def iso_z(value: datetime) -> str:

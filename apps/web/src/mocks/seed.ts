@@ -71,15 +71,16 @@ export const userName = (id: string) => USERS.find((u) => u.id === id)?.display_
 
 /* ---------------------------------------------------------------- scoring */
 const WEIGHTS: Record<ScoreComponentName, number> = {
-  source_severity: 0.2,
-  asset_criticality: 0.2,
-  exploitability: 0.1,
-  threat_intel_confidence: 0.15,
-  behavioral_anomaly: 0.15,
+  source_severity: 0.22,
+  asset_criticality: 0.18,
+  exploitability: 0.16,
+  threat_intel_confidence: 0.14,
+  behavioral_anomaly: 0.12,
   exposure_scope: 0.1,
-  identity_risk: 0.1,
+  identity_risk: 0.08,
 };
-export const POLICY_VERSION = 'risk-policy-2026.10.2';
+/** Matches the backend policy (packages/schemas/fixtures/alert_detail.*.json). */
+export const POLICY_VERSION = 'risk-policy-1.2';
 export const priorityFor = (score: number): Priority =>
   score >= 85 ? 'critical' : score >= 70 ? 'high' : score >= 45 ? 'medium' : score >= 20 ? 'low' : 'informational';
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -51,6 +52,15 @@ class Settings(BaseSettings):
     expose_openapi: bool | None = None  # default: on in dev/test, off in prod
     # ---- observability
     metrics_token: str | None = None  # TP_METRICS_TOKEN: if set, /metrics requires "Authorization: Bearer <token>" (else private peer only)
+    # ---- database pool and limits (Postgres). A request that cannot get a connection fails fast; a statement that runs too long, a lock wait that drags on
+    # and a transaction left open are ended by the SERVER, so one stuck request can never pin the pool or a lock for minutes.
+    db_pool_size: int = 20  # TP_DB_POOL_SIZE: persistent connections per API process
+    db_max_overflow: int = 20
+    db_pool_timeout_s: float = 10.0  # waiting for a free connection longer than this = 503, not an unbounded queue
+    db_pool_recycle_s: int = 1800
+    db_statement_timeout_ms: int = 30_000
+    db_lock_timeout_ms: int = 5_000
+    db_idle_in_transaction_timeout_ms: int = 60_000
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
     chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces
     pdf_timeout_s: float = 30.0
@@ -80,6 +90,27 @@ class Settings(BaseSettings):
 
 
 _generated_secret: str | None = None
+
+
+def _apply_file_env() -> None:
+    """Docker/Kubernetes secrets: ``TP_X_FILE=/run/secrets/x`` fills ``TP_X`` with the file's contents (trailing newline stripped) when TP_X is not set. Settings
+    that are genuinely about a FILE (``TP_SECRETS_KEY_FILE``) are left alone: only ``<field>_FILE`` where ``<field>`` is a setting and ``<field>_file`` is not."""
+    fields = set(Settings.model_fields)
+    for key in list(os.environ):
+        if not (key.startswith("TP_") and key.endswith("_FILE")):
+            continue
+        base = key[: -len("_FILE")]
+        name = base[3:].lower()
+        if name not in fields or f"{name}_file" in fields or base in os.environ:
+            continue
+        try:
+            with open(os.environ[key], encoding="utf-8") as fh:
+                os.environ[base] = fh.read().rstrip("\r\n")
+        except OSError:
+            raise RuntimeError(f"{key} points to a file that cannot be read") from None
+
+
+_apply_file_env()
 
 
 @lru_cache

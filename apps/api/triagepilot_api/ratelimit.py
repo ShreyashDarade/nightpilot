@@ -29,7 +29,7 @@ DEFAULTS: dict[str, dict[str, tuple[int, int]]] = {
     "callback": {"ip": (300, 60)},  # bridge confirmations; a flood of bad tokens is still bounded per IP
     "scim": {"ip": (600, 60)},  # an IdP syncing a large directory is chatty; bad tokens are still bounded per IP
     "ingest": {"ip": (600, 60), "tenant": (1200, 60)},
-    "search": {"ip": (1200, 60), "tenant": (600, 60)},
+    "search": {"ip": (3000, 60), "tenant": (3000, 60), "user": (600, 60)},  # a console polls several lists per second: per USER 10/s, per tenant 50/s
     "export": {"ip": (60, 60), "tenant": (20, 60), "user": (10, 60)},
 }
 

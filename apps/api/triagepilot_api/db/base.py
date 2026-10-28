@@ -79,7 +79,12 @@ def make_engine(settings: Settings) -> Engine:
                 conn.exec_driver_sql("BEGIN IMMEDIATE")
 
         return engine
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10, pool_recycle=1800, pool_timeout=10)
+    return create_engine(
+        url, pool_pre_ping=True, pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow, pool_recycle=settings.db_pool_recycle_s,
+        pool_timeout=settings.db_pool_timeout_s,
+        connect_args={"options": f"-c statement_timeout={int(settings.db_statement_timeout_ms)} -c lock_timeout={int(settings.db_lock_timeout_ms)} "
+                                 f"-c idle_in_transaction_session_timeout={int(settings.db_idle_in_transaction_timeout_ms)}"},
+    )
 
 
 def init_engine(settings: Settings | None = None, engine: Engine | None = None) -> Engine:

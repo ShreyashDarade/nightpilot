@@ -4,7 +4,8 @@
 #   1. stack with the load-test overlay (seeded data, audited break-glass login for the generator):
 #        docker compose -p tp-prod -f deploy/prod/docker-compose.yml -f deploy/prod/docker-compose.loadtest.yml up -d --build
 #   2. sh scripts/loadtest/run.sh step                 # ingest staircase: what this machine sustains
-#      EPS=500 sh scripts/loadtest/run.sh steady       # mixed load at EPS, 2x burst, recovery
+#      EPS=500 sh scripts/loadtest/run.sh steady       # mixed load at EPS, 2x burst, recovery; exit 1 unless gate 5 passes
+#      sh scripts/loadtest/gate.sh                      # the release-gate run in one command (stack + seed + test + verdict)
 #
 # k6 joins the stack's `edge` network, where the public hostname resolves to Caddy, and verifies the certificate against
 # Caddy's local CA root (exported from the caddy volume). Results: deploy/prod/out/<mode>.{csv,txt,md,json}
@@ -38,5 +39,8 @@ rc=$?
 set -e
 tail -60 "$OUT/$MODE.txt"
 python "$(w "$ROOT/scripts/loadtest/analyze.py")" "$(w "$OUT/$MODE.csv")" --mode "$MODE" --steady "$STEADY_S" --burst "$BURST_S" --recover "$RECOVER_S" \
-  --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$(w "$OUT/$MODE.analysis.json")" | tee "$OUT/$MODE.md"
-echo "k6 exit code: $rc (non-zero = a k6 threshold was crossed; see the tables above)"
+  --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$(w "$OUT/$MODE.analysis.json")" --gate > "$OUT/$MODE.md"
+gate=$?
+cat "$OUT/$MODE.md"
+echo "k6 exit code: $rc (non-zero = a k6 threshold was crossed); analysis exit code: $gate"
+exit $gate

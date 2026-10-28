@@ -50,6 +50,8 @@ put jwt_secret "$(rand_hex 48)"
 put run_token_secret "$(rand_hex 48)"
 put secrets_key "$(rand_hex 48)"
 put metrics_token "$(rand_hex 32)"             # bearer Prometheus presents to the API /metrics
+put walg_libsodium_key "$(rand_hex 32)"        # WAL-G client-side encryption key (hex, 32 bytes): keep an offline copy
+put pdf_renderer_password "$(rand_hex 24)"     # basic auth between the API and the PDF renderer
 # --- object storage (MinIO stand-in for S3)
 put minio_root_password "$(rand_hex 32)"
 put minio_backup_secret_key "$(rand_hex 32)"

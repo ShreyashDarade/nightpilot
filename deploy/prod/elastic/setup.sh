@@ -19,13 +19,32 @@ c -X PUT "$ES/_security/role/triagepilot_connector" -d '{
 c -X PUT "$ES/_security/user/triagepilot" -d "{\"password\": \"$TPW\", \"roles\": [\"triagepilot_connector\"], \"full_name\": \"TriagePilot connector\"}" >/dev/null
 echo "user triagepilot -> role triagepilot_connector"
 
+# The Elastic Security detection-alerts index (what Kibana's detection engine writes). Kibana is not part of the stand-in, so
+# the alert document is written directly, in the detection engine's field layout; the connector reads it in
+# api=elasticsearch mode. Mapping: the connector sorts on @timestamp and kibana.alert.uuid (keyword).
+IDX=.alerts-security.alerts-default
+code=$(curl -s -o /dev/null -w '%{http_code}' -u "elastic:$EPW" "$ES/$IDX")
+if [ "$code" != 200 ]; then
+  c -X PUT "$ES/$IDX" -d '{"mappings": {"properties": {
+    "@timestamp": {"type": "date"},
+    "kibana": {"properties": {"alert": {"properties": {"uuid": {"type": "keyword"}, "severity": {"type": "keyword"},
+      "risk_score": {"type": "float"}, "workflow_status": {"type": "keyword"}, "reason": {"type": "text"},
+      "rule": {"properties": {"name": {"type": "keyword"}, "uuid": {"type": "keyword"}, "rule_id": {"type": "keyword"}}}}}}},
+    "host": {"properties": {"name": {"type": "keyword"}}}, "user": {"properties": {"name": {"type": "keyword"}}}}}}' >/dev/null
+fi
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-c -X POST "$ES/tp-sample-alerts/_doc/sample-1?refresh=true" -d "{
-  \"@timestamp\": \"$now\", \"kibana.alert.rule.name\": \"Suspicious PowerShell EncodedCommand\",
-  \"kibana.alert.severity\": \"high\", \"kibana.alert.risk_score\": 73, \"kibana.alert.workflow_status\": \"open\",
-  \"host.name\": \"acme-ws-042\", \"user.name\": \"jdoe\", \"process.command_line\": \"powershell.exe -enc SQBFAFgA\",
-  \"threat.technique.id\": [\"T1059.001\"], \"event.kind\": \"signal\"}" >/dev/null
+uuid=$(cat /proc/sys/kernel/random/uuid)
+c -X POST "$ES/$IDX/_doc/$uuid?refresh=true" -d "{
+  \"@timestamp\": \"$now\", \"event\": {\"kind\": \"signal\"},
+  \"kibana\": {\"alert\": {\"uuid\": \"$uuid\", \"severity\": \"high\", \"risk_score\": 73, \"workflow_status\": \"open\",
+    \"reason\": \"process event with process powershell.exe, by jdoe on tp-elastic-ws-042 created high alert Suspicious PowerShell EncodedCommand.\",
+    \"rule\": {\"name\": \"Suspicious PowerShell EncodedCommand\", \"uuid\": \"6b1c-tp-demo\", \"rule_id\": \"tp-demo-powershell-enc\",
+      \"threat\": [{\"framework\": \"MITRE ATT&CK\", \"technique\": [{\"id\": \"T1059.001\", \"name\": \"PowerShell\"}]}]}}},
+  \"host\": {\"name\": \"tp-elastic-ws-042\"}, \"user\": {\"name\": \"jdoe\"},
+  \"process\": {\"name\": \"powershell.exe\", \"command_line\": \"powershell.exe -enc SQBFAFgA\"},
+  \"source\": {\"ip\": \"10.20.4.42\"}}" >/dev/null
+echo "detection alert written: $IDX/$uuid at $now"
 # prove the connector identity works and is read-only outside tp-*
-curl -sS -f -u "triagepilot:$TPW" "$ES/tp-sample-alerts/_count" | sed 's/.*"count":\([0-9]*\).*/connector can read sample alerts: \1/'
+curl -sS -f -u "triagepilot:$TPW" "$ES/$IDX/_count" | sed 's/.*"count":\([0-9]*\).*/connector can read detection alerts: \1/'
 code=$(curl -s -o /dev/null -w '%{http_code}' -u "triagepilot:$TPW" -X DELETE "$ES/logs-anything")
 echo "connector delete outside tp-*: HTTP $code (403 expected)"

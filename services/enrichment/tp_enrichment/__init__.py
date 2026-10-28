@@ -25,8 +25,11 @@ from .sigma import (
     sigma_tags_to_attack,
     validate_sigma,
 )
+from .sigma_hunt import SigmaHunt, sigma_to_hunt
 
 __all__ = [
+    "SigmaHunt",
+    "sigma_to_hunt",
     "FIELD_MAP",
     "SUPPORTED_LOGSOURCES",
     "SigmaAttackMapping",

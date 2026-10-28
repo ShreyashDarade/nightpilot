@@ -26,6 +26,16 @@ export MSYS_NO_PATHCONV=1
 w() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 skip() { case " $SKIP " in *" $1 "*) return 0 ;; esac; return 1; }
 PY=${PYTHON:-python}
+# Guard: every tool must see the SAME output directory. (An MSYS path such as /c/Users/... handed to a Windows-native tool
+# resolves to C:\c\Users\..., which once scattered reports into a stray tree.) Refuse to run unless python sees our marker.
+marker=".tp-scan-$$"
+: > "$OUT/$marker"
+if ! "$PY" -c "import os, sys; sys.exit(0 if os.path.isfile(os.path.join(sys.argv[1], sys.argv[2])) else 1)" "$OUT" "$marker"; then
+  rm -f "$OUT/$marker"
+  echo "refusing to run: '$OUT' does not resolve to the same directory for $PY (path translation problem)" >&2
+  exit 2
+fi
+rm -f "$OUT/$marker"
 SUMMARY="$OUT/summary.md"
 echo "# Security scan $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$SUMMARY"
 bad=0

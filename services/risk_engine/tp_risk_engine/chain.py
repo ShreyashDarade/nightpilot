@@ -14,7 +14,7 @@ least one observed/analyst-confirmed link (heuristic-only links cannot page).
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
@@ -43,7 +43,10 @@ def score_incident(
     score_policy: ScorePolicy | None = None,
     *,
     computed_at: datetime | None = None,
+    cache: StageCache | None = None,
 ) -> IncidentScore:
+    """Score an incident. `cache` (optional) remembers each member alert's stage candidates, so re-scoring an incident after ONE new or changed alert only matches stage rules
+    against that alert's events instead of every event of every member; the result is identical with or without it (see `StageCache` for the contract)."""
     cp = chain_policy or DEFAULT_CHAIN_POLICY
     sp = score_policy or DEFAULT_POLICY
     now = computed_at or datetime.now(UTC)
@@ -78,37 +81,28 @@ def score_incident(
     edges = [e for e in inputs.edges if e.from_alert_id in comp and e.to_alert_id in comp]
 
     # ---- stage candidates
-    cands: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    cands: dict[str, list[tuple[Any, str | None, datetime, Entity | None]]] = defaultdict(list)  # stage -> (alert, technique, time, entity)
     exempt_events = 0
     for al in members:
-        seen: set[tuple[str, str | None]] = set()
-        for ev in sorted(al.events, key=lambda e: e.event_time):
-            if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
-                exempt_events += 1  # sanctioned activity (e.g. a matched change ticket) does not build a chain
-                continue
-            for stage, tech in _event_stages(ev, cp):
-                if (stage, tech) in seen or stage not in cp.stages:
-                    continue
-                seen.add((stage, tech))
-                cands[stage].append({"alert": al, "tech": tech, "at": ev.event_time, "entity": _pick_entity(ev)})
+        items, exempt = _alert_candidates(al, cp, cache)
+        exempt_events += exempt
+        for stage, tech, at, entity in items:
+            cands[stage].append((al, tech, at, entity))
 
     if exempt_events:
         reasons.append(f"chain:authorized_events_excluded:{exempt_events}")
     entries: list[ChainEntry] = []
     stage_total = 0.0
     for stage, lst in cands.items():
-        rep = min(lst, key=lambda c: (-c["alert"].score.score, c["at"], c["alert"].alert_id))
-        bonus = cp.stages[stage][1] * (cp.contribution_floor + (1 - cp.contribution_floor) * rep["alert"].score.score / 100.0)
+        rep = min(lst, key=lambda c: (-c[0].score.score, c[2], c[0].alert_id))
+        bonus = cp.stages[stage][1] * (cp.contribution_floor + (1 - cp.contribution_floor) * rep[0].score.score / 100.0)
         bonus = round(bonus, 2)
         stage_total += bonus
         for c in lst:
-            entries.append(
-                ChainEntry(
-                    stage=stage,  # type: ignore[arg-type]
-                    alert_id=c["alert"].alert_id, technique=c["tech"], entity=c["entity"], at=c["at"],
-                    score_contribution=bonus if c is rep else 0.0,
-                )
-            )
+            # model_construct: every field is already a validated value (stage names come from the policy, the entity is a model instance), so skip re-validating thousands of entries
+            entries.append(ChainEntry.model_construct(
+                stage=stage, alert_id=c[0].alert_id, technique=c[1], entity=c[3], at=c[2], score_contribution=bonus if c is rep else 0.0,
+            ))
     entries.sort(key=lambda e: (e.at, cp.stages[e.stage][0], e.alert_id))
     stage_order = list(cp.stages)
     stages_seen = sorted(cands, key=lambda s: (cp.stages[s][0], stage_order.index(s)))
@@ -117,7 +111,7 @@ def score_incident(
 
     # A link only evidences a chain if BOTH ends contributed a stage. An edge to a benign / exempt / stage-less alert
     # (e.g. a CI fetch joined by weak correlation) is noise: it must not add points or satisfy the confirmed-link rule.
-    contributing = {c["alert"].alert_id for lst in cands.values() for c in lst}
+    contributing = {c[0].alert_id for lst in cands.values() for c in lst}
     chain_edges = [e for e in edges if e.from_alert_id in contributing and e.to_alert_id in contributing]
     links = 0.0
     kinds: dict[str, int] = defaultdict(int)
@@ -203,17 +197,96 @@ def is_incident_reproducible(
 # ------------------------------------------------------------------ helpers
 
 
+class StageCache:
+    """Per-alert stage candidates for `score_incident`, bounded (LRU). Key: (alert id, the ids of its events in time order, chain policy version, exempt fields).
+
+    CONTRACT: events are immutable while cached. If an event's fields are rewritten under the same id (for example `mark_out_of_scope` adding `agent_out_of_scope`),
+    call `invalidate(alert_id)` (or `clear()`); a NEW event on an alert changes the key by itself. Safe to share between threads for reads of existing keys; give each
+    worker its own instance otherwise (a lost update only costs a recompute)."""
+
+    def __init__(self, max_alerts: int = 20000) -> None:
+        self.max_alerts = max_alerts
+        self._d: OrderedDict[tuple[Any, ...], tuple[list[tuple[str, str | None, datetime, Entity | None]], int]] = OrderedDict()
+        self.hits = 0
+        self.misses = 0
+
+    def get(self, key: tuple[Any, ...]) -> tuple[list[tuple[str, str | None, datetime, Entity | None]], int] | None:
+        v = self._d.get(key)
+        if v is None:
+            self.misses += 1
+            return None
+        self._d.move_to_end(key)
+        self.hits += 1
+        return v
+
+    def put(self, key: tuple[Any, ...], value: tuple[list[tuple[str, str | None, datetime, Entity | None]], int]) -> None:
+        self._d[key] = value
+        self._d.move_to_end(key)
+        while len(self._d) > self.max_alerts:
+            self._d.popitem(last=False)
+
+    def invalidate(self, alert_id: str) -> None:
+        for k in [k for k in self._d if k[0] == alert_id]:
+            del self._d[k]
+
+    def clear(self) -> None:
+        self._d.clear()
+
+    def __len__(self) -> int:
+        return len(self._d)
+
+
+def _alert_candidates(al: Any, cp: ChainPolicy, cache: StageCache | None) -> tuple[list[tuple[str, str | None, datetime, Entity | None]], int]:
+    """(stage, technique, time, entity) candidates of ONE alert in the order the full scan produces them, and its count of exempt events."""
+    ordered = sorted(al.events, key=lambda e: e.event_time)
+    key = None
+    if cache is not None:
+        key = (al.alert_id, tuple(e.id for e in ordered), cp.version, tuple(cp.exempt_fields))
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+    items: list[tuple[str, str | None, datetime, Entity | None]] = []
+    exempt = 0
+    seen: set[tuple[str, str | None]] = set()
+    for ev in ordered:
+        if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
+            exempt += 1  # sanctioned activity (e.g. a matched change ticket) does not build a chain
+            continue
+        for stage, tech in _event_stages(ev, cp):
+            if (stage, tech) in seen or stage not in cp.stages:
+                continue
+            seen.add((stage, tech))
+            items.append((stage, tech, ev.event_time, _pick_entity(ev)))
+    result = (items, exempt)
+    if cache is not None and key is not None:
+        cache.put(key, result)
+    return result
+
+
+_PLAN: dict[int, tuple[ChainPolicy, list[tuple[str, dict[str, Any], str | None]]]] = {}
+
+
+def _stage_plan(cp: ChainPolicy) -> list[tuple[str, dict[str, Any], str | None]]:
+    """The stage rules split into (stage, event-level body, technique) once per policy object instead of once per event."""
+    hit = _PLAN.get(id(cp))
+    if hit is not None and hit[0] is cp:
+        return hit[1]
+    plan = [(rule["stage"], {k: v for k, v in rule.items() if k != "stage"}, rule.get("technique")) for rule in cp.stage_rules]
+    if len(_PLAN) > 64:
+        _PLAN.clear()
+    _PLAN[id(cp)] = (cp, plan)
+    return plan
+
+
 def _event_stages(ev: NormalizedEvent, cp: ChainPolicy) -> list[tuple[str, str | None]]:
     out: dict[tuple[str, str | None], None] = {}
-    for rule in cp.stage_rules:
-        body = {k: v for k, v in rule.items() if k != "stage"}
+    for stage, body, want in _stage_plan(cp):
         if not event_matches(body, ev):
             continue
         tech = None
-        if "technique" in rule:
-            want = rule["technique"]
+        if want is not None:
             tech = next((t for t in ev.attack_techniques if t == want or t.startswith(want + ".")), None)
-        out[(rule["stage"], tech)] = None
+        out[(stage, tech)] = None
     # a technique-labelled hit supersedes an unlabelled hit for the same stage
     labelled = {s for (s, t) in out if t is not None}
     return [(s, t) for (s, t) in out if t is not None or s not in labelled]

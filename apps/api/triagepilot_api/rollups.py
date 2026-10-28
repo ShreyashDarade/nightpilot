@@ -380,7 +380,7 @@ def metrics_from_rollups(db: Session, tenant_id: str, wf: datetime, wt: datetime
 
 def _lock(db: Session, tenant_id: str, bucket: datetime) -> None:
     if db.get_bind().dialect.name == "postgresql":  # serialize concurrent recomputes of one bucket (READ COMMITTED would lose updates)
-        key = int.from_bytes(hashlib.sha1(f"{tenant_id}|{iso(bucket)}".encode()).digest()[:8], "big", signed=True)
+        key = int.from_bytes(hashlib.sha1(f"{tenant_id}|{iso(bucket)}".encode(), usedforsecurity=False).digest()[:8], "big", signed=True)
         db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": key})
 
 

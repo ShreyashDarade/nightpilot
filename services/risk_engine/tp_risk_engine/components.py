@@ -36,14 +36,22 @@ class Derived:
 # ------------------------------------------------------------------ helpers
 
 
+_PARTS: dict[str, tuple[str, ...]] = {}
+
+
 def _lookup(event: NormalizedEvent, name: str) -> Any:
     """Find a field by flat or dotted name across fields and extensions (None if absent)."""
+    parts = _PARTS.get(name)
+    if parts is None:
+        parts = _PARTS[name] = tuple(name.split("."))
     for bag in (event.fields, event.extensions):
         if name in bag:
             return bag[name]
+        if len(parts) == 1:  # a flat name that is not a key is simply absent
+            continue
         cur: Any = bag
         ok = True
-        for part in name.split("."):
+        for part in parts:
             if isinstance(cur, dict) and part in cur:
                 cur = cur[part]
             else:

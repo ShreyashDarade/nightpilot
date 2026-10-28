@@ -55,7 +55,7 @@ def load(path: str):
     return reqs, trends, dropped
 
 
-def table(rows, phase_label: str) -> list[str]:
+def table(rows, phase_label: str, fails: list[str] | None = None) -> list[str]:
     by = defaultdict(list)
     errs = defaultdict(int)
     for _, name, v, _status, ok, _ in rows:
@@ -82,6 +82,13 @@ def table(rows, phase_label: str) -> list[str]:
             res = "ok (over 150 ms target)"
         else:
             res = "ok"
+        if fails is not None and slo is not None:
+            phase = phase_label.split(" (")[0]
+            if res in ("NO DATA", "**MISS**"):
+                fails.append(f"{phase}: {name} {res.strip('*')} (p95 {p95:.0f} ms, SLO {slo} ms)")
+            n_all = len(vals) + errs.get(name, 0)
+            if n_all and errs.get(name, 0) / n_all > 0.01:
+                fails.append(f"{phase}: {name} error rate {errs[name] / n_all:.1%} (> 1%)")
         out.append(f"| {name} | {len(vals)} | {errs.get(name, 0)} | {pct(vals, .5):.0f} | {p95:.0f} | {pct(vals, .99):.0f} | "
                    f"{f'< {slo} ms' if slo else '-'} | {res} |")
     return out
@@ -100,7 +107,9 @@ def main() -> int:
     ap.add_argument("--steps", default="100,200,300,400,500,600")
     ap.add_argument("--step-s", type=int, default=60)
     ap.add_argument("--json")
+    ap.add_argument("--gate", action="store_true", help="exit 1 unless every release-gate-5 criterion passes (steady mode)")
     a = ap.parse_args()
+    fails: list[str] = []
     reqs, trends, dropped = load(a.csv)
     if not reqs:
         print("no http_req_duration samples")
@@ -139,7 +148,8 @@ def main() -> int:
             rows = [r for r in reqs if lo <= r[0] < hi]
             ing = [r for r in rows if r[1] == "POST /ingest/events" and r[4]]
             secs = max(1.0, min(hi, end) - lo)
-            lines += table(rows, f"{label} ({secs:.0f} s): achieved ingest {len(ing) * a.batch / secs:.0f} events/s")
+            lines += table(rows, f"{label} ({secs:.0f} s): achieved ingest {len(ing) * a.batch / secs:.0f} events/s",
+                           fails if label == "steady state" else None)
             summary[label] = {"achieved_eps": round(len(ing) * a.batch / secs, 1)}
         # queue recovery
         steady_vals = [v for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok and burst_start - 120 <= ts < burst_start]
@@ -167,15 +177,30 @@ def main() -> int:
                      ", ".join(f"{int(w)}: {p:.0f}" for w, p in windows[:18]))
         lines.append(f"- dropped iterations (VUs exhausted): {dict(dropped) or 0}")
         summary["recovery_seconds"] = rec
+        steady_eps = summary["steady state"]["achieved_eps"]
+        if steady_eps < 0.95 * a.eps:
+            fails.append(f"steady state: achieved {steady_eps:.0f} events/s < 95% of the {a.eps} events/s target")
+        if rec is None or rec > 1800:
+            fails.append("queue recovery: not back to normal lag within the observation window (spec: 30 min)")
+        n_ingest = sum(1 for r in reqs if r[1] == "POST /ingest/events")
+        if dropped.get("ingest", 0) > 0.01 * max(1, n_ingest):
+            fails.append(f"ingest: {dropped['ingest']:.0f} dropped iterations (the generator could not keep the schedule)")
         summary["steady_ingest_p95_ms"] = base
         for m, vals in trends.items():
             lines.append(f"- {m}: n={len(vals)} p50={pct(vals, .5):.0f} p95={pct(vals, .95):.0f} max={max(vals):.0f}")
             summary[m] = {"n": len(vals), "p50": pct(vals, .5), "p95": pct(vals, .95)}
+        done = trends.get("tp_investigation_complete_ms", [])
+        if not done or pct(done, .95) > 60_000:
+            fails.append("investigation completion: p95 >= 60 s or no completed run (spec 14.1)")
+    if a.mode == "steady":
+        lines.append("\n### Release gate 5 (load): " + ("PASS" if not fails else "FAIL"))
+        lines += [f"- {f}" for f in fails]
+        summary["gate"] = {"pass": not fails, "failures": fails}
     print("\n".join(lines))
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:
             json.dump(summary, fh, indent=2, default=str)
-    return 0
+    return 1 if (a.gate and a.mode == "steady" and fails) else 0
 
 
 if __name__ == "__main__":

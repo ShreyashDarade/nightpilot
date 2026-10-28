@@ -73,6 +73,9 @@ for (const theme of ['dark', 'light'] as const) {
     test.setTimeout(420_000);
     await page.goto('/login');
     await setTheme(page, theme);
+    // the login card fades in: audit its settled colours, not a frame of the entrance animation
+    await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+    await page.waitForTimeout(1200);
     const login = await audit(page, `${theme} /login`);
     await signIn(page, /Platform admin/);
     await setTheme(page, theme);

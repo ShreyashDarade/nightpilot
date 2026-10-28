@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("triagepilot.api")
@@ -24,6 +25,7 @@ STATUS_BY_CODE = {
     "SCHEMA_VALIDATION_FAILED": 422,
     "RATE_LIMITED": 429,
     "CONNECTOR_UNAVAILABLE": 503,
+    "SERVICE_BUSY": 503,  # database pool exhausted, lock wait or statement timeout: retry shortly
     "RENDERER_UNAVAILABLE": 503,  # no usable headless Chromium for PDF export (other formats still work)
     "ACTION_APPROVAL_REQUIRED": 409,
     "MODEL_PROVIDER_UNAVAILABLE": 503,
@@ -68,6 +70,23 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
         return error_response(request, exc, exc.headers or None)
+
+    @app.exception_handler(sa_exc.TimeoutError)
+    async def _pool_busy(request: Request, exc: sa_exc.TimeoutError) -> JSONResponse:  # connection pool exhausted
+        log.warning("database pool exhausted")
+        err = ApiError("SERVICE_BUSY", "The service is busy; retry shortly")
+        err.headers["Retry-After"] = "2"
+        return error_response(request, err, err.headers)
+
+    @app.exception_handler(sa_exc.OperationalError)
+    async def _db_busy(request: Request, exc: sa_exc.OperationalError) -> JSONResponse:
+        text = str(getattr(exc, "orig", exc)).lower()
+        if "lock timeout" in text or "statement timeout" in text or "canceling statement" in text or "idle-in-transaction" in text or "database is locked" in text:
+            log.warning("database busy: %s", "lock/statement timeout")
+            err = ApiError("SERVICE_BUSY", "The service is busy; retry shortly")
+            err.headers["Retry-After"] = "2"
+            return error_response(request, err, err.headers)
+        raise exc
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:

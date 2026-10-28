@@ -6,6 +6,7 @@ from .agent_scope import (
     AGENT_SCOPE_POLICY_VERSION,
     DEFAULT_AGENT_SCOPE_POLICY,
     AgentScopePolicy,
+    ScopeEvaluator,
     ScopeReport,
     detect_out_of_scope,
     get_agent_scope_policy,
@@ -23,6 +24,7 @@ from .chain_policy import (
     register_chain_policy,
 )
 from .engine import is_reproducible, needs_human_review, score
+from .incremental import AlertScoreState, PolicyMismatch
 from .policy import (
     CANDIDATE_CRITICAL_PACK,
     DEFAULT_POLICY,
@@ -41,6 +43,8 @@ from .policy import (
 from .rules import validate_dampening, validate_rule
 
 __all__ = [
+    "AlertScoreState",
+    "PolicyMismatch",
     "AGENT_SCOPE_POLICIES",
     "AGENT_SCOPE_POLICY_V1_0",
     "get_agent_scope_policy",
@@ -50,6 +54,7 @@ __all__ = [
     "POLICY_V1_3_VERSION",
     "POLICY_V1_4_VERSION",
     "AgentScopePolicy",
+    "ScopeEvaluator",
     "ScopeReport",
     "detect_out_of_scope",
     "mark_out_of_scope",

@@ -43,7 +43,11 @@ x-api-env: &api-env
   TP_METRICS_TOKEN_FILE: /run/secrets/metrics_token   # Prometheus scrapes /metrics with this bearer (internal network only)
   TP_TRUSTED_PROXIES: ${TP_EDGE_SUBNET:-10.231.10.0/24}   # Caddy's network: X-Forwarded-For/-Proto believed only from it
   # SSRF guard: private-range hosts outbound calls may reach (the local stand-ins + the IdP behind Caddy). Go-live: your hosts.
-  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,elasticsearch,redpanda,triagepilot.localhost}
+  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,wazuh-indexer,elasticsearch,redpanda,pdf-renderer,triagepilot.localhost}
+  # server-side PDF through the sidecar (contract: deploy/prod/README section "PDF renderer" in the root README)
+  TP_PDF_RENDERER_URL: http://pdf-renderer:3000
+  TP_PDF_RENDERER_USER: tp-api
+  TP_PDF_RENDERER_PASSWORD_FILE: /run/secrets/pdf_renderer_password
   TP_WORKER_URL: http://investigation-worker:9000
   TP_BLOB_DIR: /app/data/blobs
   TP_MAX_CONCURRENT_RUNS: ${TP_MAX_CONCURRENT_RUNS:-8}
@@ -87,6 +91,8 @@ secrets:
   run_token_secret: {file: ./secrets/run_token_secret}
   secrets_key: {file: ./secrets/secrets_key}
   metrics_token: {file: ./secrets/metrics_token}
+  walg_libsodium_key: {file: ./secrets/walg_libsodium_key}
+  pdf_renderer_password: {file: ./secrets/pdf_renderer_password}
   minio_root_password: {file: ./secrets/minio_root_password}
   minio_backup_secret_key: {file: ./secrets/minio_backup_secret_key}
   minio_app_secret_key: {file: ./secrets/minio_app_secret_key}
@@ -179,7 +185,7 @@ services:
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["python", "/opt/tp/check_config.py", "--database"]
     environment: *api-env
-    secrets: &api-secrets [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, metrics_token, keycloak_api_client_secret, minio_app_secret_key]
+    secrets: &api-secrets [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, metrics_token, keycloak_api_client_secret, minio_app_secret_key, pdf_renderer_password]
     volumes:
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - ../../scripts/check_config.py:/opt/tp/check_config.py:ro
@@ -214,7 +220,7 @@ services:
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
     read_only: true
     tmpfs: ["/tmp:size=64m"]
-    networks: [public, edge, backend, workers_internal]
+    networks: [public, edge, backend, workers_internal, render]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -285,7 +291,10 @@ services:
     build: {context: ./postgres}
     user: postgres
     command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB",
-              "-c", "log_min_duration_statement=500", "-c", "password_encryption=scram-sha-256", "-c", "shared_preload_libraries=pg_stat_statements"]
+              "-c", "log_min_duration_statement=500", "-c", "password_encryption=scram-sha-256", "-c", "shared_preload_libraries=pg_stat_statements",
+              # continuous WAL archiving to S3 (WAL-G): point-in-time recovery; archive_timeout bounds the RPO
+              "-c", "wal_level=replica", "-c", "archive_mode=on", "-c", "archive_command=/usr/local/bin/walg.sh wal-push %p",
+              "-c", "archive_timeout=${TP_WAL_ARCHIVE_TIMEOUT_S:-60}"]
     environment:
       POSTGRES_USER: triagepilot
       POSTGRES_DB: triagepilot
@@ -294,7 +303,7 @@ services:
       TP_APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
       TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
       TP_MONITOR_DB_PASSWORD_FILE: /run/secrets/monitor_db_password
-    secrets: [postgres_owner_password, app_db_password, backup_db_password, monitor_db_password]
+    secrets: [postgres_owner_password, app_db_password, backup_db_password, monitor_db_password, minio_backup_secret_key, walg_libsodium_key]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
@@ -311,6 +320,64 @@ services:
     deploy:
       resources:
         limits: {cpus: "${TP_PG_CPUS:-4.0}", memory: "${TP_PG_MEMORY:-1536M}"}
+
+  walg-basebackup:  # WAL-G full base backups (daily) + retention; the WAL itself is archived by postgres continuously
+    <<: *hardening
+    image: tp-prod-postgres:${TP_IMAGE_TAG:-local}
+    user: postgres
+    entrypoint: ["/usr/local/bin/walg-basebackup.sh"]
+    environment:
+      TP_WALG_FULL_INTERVAL_S: ${TP_WALG_FULL_INTERVAL_S:-86400}
+      TP_WALG_RETAIN_FULL: ${TP_WALG_RETAIN_FULL:-7}
+      TP_WALG_INITIAL_DELAY_S: ${TP_WALG_INITIAL_DELAY_S:-60}
+    secrets: [postgres_owner_password, minio_backup_secret_key, walg_libsodium_key]
+    volumes: ["pgdata:/var/lib/postgresql/data:ro"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,uid=999,gid=999", "/var/run/postgresql:size=1m,uid=999,gid=999"]
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio-setup: {condition: service_completed_successfully}
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 256M}
+
+  pdf-renderer:  # headless Chromium (Gotenberg, Chromium-only build) for server-side PDF; reachable only by the API
+    <<: *hardening
+    image: tp-prod-pdf:${TP_IMAGE_TAG:-local}
+    build: {context: ./pdf}
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/usr/bin/tini", "--"]
+    command:
+      - gotenberg
+      - --api-port=3000
+      - --api-timeout=60s
+      - --api-enable-basic-auth
+      - --api-body-limit=26MB
+      - --webhook-disable
+      - --chromium-disable-javascript
+      - --chromium-max-queue-size=8
+      - --chromium-restart-after=50
+      # only the uploaded document under /tmp may load: no http(s)/ws/ftp fetches, no other local files (SSRF + LFI guard)
+      - --chromium-deny-list=^(?:https?|wss?|ftp|data|blob|chrome|about)(?::|$).*|^file:(?!//\/tmp/).*
+      - --log-format=json
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: tp-api
+      GOTENBERG_API_BASIC_AUTH_PASSWORD_FILE: /run/secrets/pdf_renderer_password
+    secrets: [pdf_renderer_password]
+    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro"]
+    read_only: true
+    tmpfs: ["/tmp:size=512m,uid=1001,gid=1001", "/home/gotenberg:size=64m,uid=1001,gid=1001"]
+    shm_size: 256m
+    networks: [render]   # internal-only network shared with the API: no internet, no database
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "${TP_PDF_CPUS:-1.5}", memory: "${TP_PDF_MEMORY:-1G}", pids: 256}
 
   redis:
     <<: *hardening
@@ -600,7 +667,30 @@ services:
     cap_drop: [ALL]
     restart: "no"
 
-  wazuh-manager:  # connector target: Wazuh server API on :55000 (https, self-signed). No indexer/dashboard (not needed).
+  wazuh-indexer:  # Wazuh indexer (OpenSearch 2.x) holding wazuh-alerts-*, which the TriagePilot Wazuh connector reads
+    <<: *hardening
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-indexer:4.12.0
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    environment:
+      OPENSEARCH_JAVA_OPTS: -Xms768m -Xmx768m
+    volumes:
+      - ./wazuh/indexer.yml:/usr/share/wazuh-indexer/opensearch.yml:ro
+      - wazuh_indexer_data:/var/lib/wazuh-indexer
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 1536M}
+
+  wazuh-manager:  # Wazuh server: analysisd raises alerts, its bundled Filebeat ships them to wazuh-indexer; API on :55000
     <<: *hardening
     profiles: [siem, heavy]
     image: wazuh/wazuh-manager:4.12.0
@@ -610,8 +700,12 @@ services:
     environment:
       API_USERNAME: wazuh-wui
       API_PASSWORD_FILE: /run/secrets/wazuh_api_password
-      INDEXER_URL: https://wazuh-indexer.invalid:9200
+      INDEXER_URL: http://wazuh-indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: none   # the lab indexer runs without its security plugin (see deploy/prod/wazuh/indexer.yml)
       FILEBEAT_SSL_VERIFICATION_MODE: none
+    depends_on:
+      wazuh-indexer: {condition: service_healthy}
     secrets: [wazuh_api_password]
     volumes:
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
@@ -664,6 +758,7 @@ networks:
     ipam:
       config: [{subnet: "${TP_EDGE_SUBNET:-10.231.10.0/24}"}]
   backend: {internal: true}
+  render: {internal: true}   # api <-> pdf-renderer only
   workers_internal: {internal: true}
   egress: {}
   ops: {}
@@ -684,3 +779,4 @@ volumes:
   wazuh_logs: {}
   wazuh_queue: {}
   wazuh_api_config: {}
+  wazuh_indexer_data: {}

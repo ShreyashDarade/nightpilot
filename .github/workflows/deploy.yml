@@ -71,6 +71,8 @@ jobs:
         run: TP_COMPOSE="$DC" sh deploy/docker/verify_worker_isolation.sh
       - name: Backup + restore drill
         run: sh scripts/restore_drill.sh
+      - name: Point-in-time recovery drill (WAL-G; RPO and RTO)
+        run: sh scripts/restore_pitr_drill.sh
       - name: Migrations upgrade -> downgrade base -> upgrade
         run: sh deploy/prod/bin/migrations_roundtrip.sh
       - name: Alert rules (promtool unit tests)

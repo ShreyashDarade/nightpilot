@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import json
 import logging
 import re
@@ -24,7 +25,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, quote, urlparse
-from xml.etree import ElementTree
 
 import httpx
 from sqlalchemy import func, select
@@ -194,13 +194,12 @@ class S3:
             r = self.request("GET", "", query=q)
             if r.status_code != 200:
                 raise _http_error(r.status_code)
-            root = ElementTree.fromstring(r.content)
-            ns = {"s": root.tag.split("}")[0].strip("{")} if root.tag.startswith("{") else {}
-            keys += [(e.text or "") for e in root.findall(".//s:Contents/s:Key" if ns else ".//Contents/Key", ns)]
-            trunc = root.find("s:IsTruncated" if ns else "IsTruncated", ns)
-            nxt = root.find("s:NextContinuationToken" if ns else "NextContinuationToken", ns)
-            if trunc is not None and (trunc.text or "").lower() == "true" and nxt is not None and nxt.text:
-                token = nxt.text
+            text = r.text[: 8 * 1024 * 1024]  # bounded; and NO XML parser: three tags are read with fixed patterns (no entity expansion, no DTD, nothing to attack)
+            keys += [html.unescape(k) for k in re.findall(r"<Key>([^<]{1,1024})</Key>", text)]
+            trunc = re.search(r"<IsTruncated>\s*true\s*</IsTruncated>", text, re.I)
+            nxt = re.search(r"<NextContinuationToken>([^<]{1,2048})</NextContinuationToken>", text)
+            if trunc and nxt:
+                token = html.unescape(nxt.group(1))
             else:
                 break
         return sorted(keys)

@@ -156,6 +156,96 @@ def _families(identity: AgentIdentity) -> set[str]:
 # ------------------------------------------------------------------ detection
 
 
+@dataclass
+class IdentityHit:
+    """What one event means for one registered identity it is attributed to."""
+
+    identity: AgentIdentity
+    principal: str
+    outcome: str  # "violation" | "needs_scoping" | "unevaluated" | "in_scope"
+    violation: ScopeViolation | None = None
+    family: str | None = None  # the action family (or "event"), for the needs-scoping summary
+
+
+def _has_glob(pattern: str) -> bool:
+    return any(c in pattern for c in "*?[")
+
+
+class ScopeEvaluator:
+    """Judge events against a fixed set of identities. Build it once (it precomputes per identity the lower-cased principal patterns, the normalised scopes and the
+    judged families, and indexes the identities by tenant and by exact principal) and call `evaluate(ev)` per ingested event: the cost is O(principals in the event +
+    glob patterns of its tenant + matching identities), independent of how many events were judged before and of how many identities exist.
+    `detect_out_of_scope` is a loop over this class, so batch and per-event results are the same by construction."""
+
+    def __init__(self, identities: list[AgentIdentity], *, policy: AgentScopePolicy = DEFAULT_AGENT_SCOPE_POLICY) -> None:
+        self.policy = policy
+        always = {x.lower() for x in policy.always_evaluate_families}
+        self._info: list[dict[str, Any]] = []
+        self._exact: dict[str, dict[str, list[int]]] = {}  # tenant -> lower-cased exact principal -> identity indexes (list order)
+        self._globs: dict[str, list[tuple[str, int]]] = {}  # tenant -> (lower-cased pattern, identity index)
+        for idx, ident in enumerate(identities):
+            fams = _families(ident)
+            info: dict[str, Any] = {
+                "ident": ident, "scopes": [_norm(s) for s in ident.allowed_scopes], "scoped": bool(ident.allowed_scopes), "evaluated": fams | always, "expected": {},
+            }
+            for s in ident.allowed_scopes:
+                info["expected"].setdefault(s.partition(":")[0].lower(), []).append(s)
+            self._info.append(info)
+            for pat in (p.lower() for p in ident.principals):
+                if _has_glob(pat):
+                    self._globs.setdefault(ident.tenant_id, []).append((pat, idx))
+                else:
+                    self._exact.setdefault(ident.tenant_id, {}).setdefault(pat, []).append(idx)
+
+    def _attributed(self, ev: NormalizedEvent, candidates: list[str]) -> list[tuple[int, str]]:
+        """(identity index, principal) in identity-list order; the principal is the FIRST candidate that matches any of the identity's patterns."""
+        exact = self._exact.get(ev.tenant_id, {})
+        globs = self._globs.get(ev.tenant_id, [])
+        first: dict[int, str] = {}
+        for cand in candidates:
+            low = cand.lower()
+            for idx in exact.get(low, ()):
+                first.setdefault(idx, cand)
+            for pat, idx in globs:
+                if idx not in first and fnmatchcase(low, pat):
+                    first[idx] = cand
+        return [(idx, first[idx]) for idx in sorted(first)]
+
+    def evaluate(self, ev: NormalizedEvent) -> list[IdentityHit]:
+        candidates = event_principals(ev)
+        if not candidates:
+            return []
+        hits_idx = self._attributed(ev, candidates)
+        if not hits_idx:
+            return []
+        act = observed_action(ev)
+        label = act.action if act else f"event:{ev.event_type}"
+        norm_action = _norm(act.action) if act else ""
+        out: list[IdentityHit] = []
+        for idx, principal in hits_idx:
+            info = self._info[idx]
+            ident = info["ident"]
+            if ident.status == "disabled":  # a disabled identity acting at all is out of scope by definition
+                out.append(IdentityHit(ident, principal, "violation", _violation(ev, ident, principal, act, label, [], Priority.HIGH)))
+                continue
+            if ident.status == "unscoped" or not info["scoped"]:
+                out.append(IdentityHit(ident, principal, "needs_scoping", None, act.family if act else "event"))
+                continue
+            if act is None or act.family not in info["evaluated"]:
+                out.append(IdentityHit(ident, principal, "unevaluated"))
+                continue
+            if any(fnmatchcase(norm_action, sc) for sc in info["scopes"]):
+                out.append(IdentityHit(ident, principal, "in_scope"))
+                continue
+            sev = Priority.CRITICAL if act.sensitive else Priority.HIGH
+            out.append(IdentityHit(ident, principal, "violation", _violation(ev, ident, principal, act, label, info["expected"].get(act.family, []), sev)))
+        return out
+
+    def violations_for(self, ev: NormalizedEvent) -> list[ScopeViolation]:
+        """Just the violations of ONE event (what `mark_out_of_scope` needs when the backend judges events as they arrive)."""
+        return [h.violation for h in self.evaluate(ev) if h.violation is not None]
+
+
 def detect_out_of_scope(
     identities: list[AgentIdentity],
     events: list[NormalizedEvent],
@@ -164,49 +254,27 @@ def detect_out_of_scope(
 ) -> ScopeReport:
     report = ScopeReport()
     scoping: dict[str, dict[str, Any]] = {}
+    evaluator = ScopeEvaluator(identities, policy=policy)
     for ev in sorted(events, key=lambda e: (e.event_time, e.id)):
-        candidates = event_principals(ev)
-        if not candidates:
-            continue
-        act = observed_action(ev)
-        for ident in identities:
-            if ident.tenant_id != ev.tenant_id:  # never attribute across tenants
-                continue
-            principal = _principal_match(ident, candidates)
-            if principal is None:
-                continue
+        for hit in evaluator.evaluate(ev):
+            ident = hit.identity
             row = report.activity.setdefault(ident.id, {"events": 0, "last_seen": ev.event_time, "violations": 0})
             row["events"] += 1
             row["last_seen"] = max(row["last_seen"], ev.event_time)
-            label = act.action if act else f"event:{ev.event_type}"
-
-            if ident.status == "disabled":  # a disabled identity acting at all is out of scope by definition
-                report.violations.append(_violation(ev, ident, principal, act, label, [], Priority.HIGH))
+            if hit.outcome == "violation":
+                report.violations.append(hit.violation)  # type: ignore[arg-type]
                 row["violations"] += 1
-                continue
-            if ident.status == "unscoped" or not ident.allowed_scopes:
+            elif hit.outcome == "needs_scoping":
                 f = scoping.get(ident.id)
                 if f is None:
-                    f = scoping[ident.id] = {"principal": principal, "first": ev.event_time, "last": ev.event_time, "count": 0, "families": {}, "samples": []}
+                    f = scoping[ident.id] = {"principal": hit.principal, "first": ev.event_time, "last": ev.event_time, "count": 0, "families": {}, "samples": []}
                 f["count"] += 1
                 f["last"] = max(f["last"], ev.event_time)
-                f["families"][act.family if act else "event"] = None
+                f["families"][hit.family] = None
                 if len(f["samples"]) < 5:
                     f["samples"].append(ev.id)
-                continue
-            if act is None:
+            elif hit.outcome == "unevaluated":
                 report.unevaluated += 1
-                continue
-            evaluated = _families(ident) | {x.lower() for x in policy.always_evaluate_families}
-            if act.family not in evaluated:
-                report.unevaluated += 1
-                continue
-            if any(_scope_matches(s, act.action) for s in ident.allowed_scopes):
-                continue
-            expected = [s for s in ident.allowed_scopes if s.partition(":")[0].lower() == act.family]
-            sev = Priority.CRITICAL if act.sensitive else Priority.HIGH
-            report.violations.append(_violation(ev, ident, principal, act, label, expected, sev))
-            row["violations"] += 1
     report.needs_scoping = [
         ScopingFinding(
             agent_id=aid, principal=f["principal"], first_seen=f["first"], last_seen=f["last"], event_count=f["count"],
@@ -227,12 +295,16 @@ def _violation(ev: NormalizedEvent, ident: AgentIdentity, principal: str, act: O
     )
 
 
+_SEV_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
 def mark_out_of_scope(ev: NormalizedEvent, violations: list[ScopeViolation]) -> NormalizedEvent:
     """Copy of `ev` carrying the fields the score policy keys on (risk-policy-1.2: min High). Set by the backend from
-    this module's output; never trusted from source-supplied content."""
+    this module's output; never trusted from source-supplied content. Pass the violations of THIS event (`ScopeEvaluator.violations_for`) so the cost does not grow with the
+    number of violations of other events; any extra violations in the list are ignored, as before."""
     mine = [v for v in violations if v.event_id == ev.id]
     if not mine:
         return ev
-    worst = max(mine, key=lambda v: ["informational", "low", "medium", "high", "critical"].index(v.severity.value))
+    worst = max(mine, key=lambda v: _SEV_RANK[v.severity.value])
     extra = {"agent_out_of_scope": True, "agent_id": worst.agent_id, "agent_scope_action": worst.action}
     return ev.model_copy(update={"fields": {**ev.fields, **extra}})

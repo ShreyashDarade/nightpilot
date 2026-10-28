@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import os
 import threading
 import time
 from collections.abc import Iterable
@@ -30,16 +31,20 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .config import get_settings
 
+# Several API workers (uvicorn --workers N): set PROMETHEUS_MULTIPROC_DIR (an empty directory shared by the workers, cleared at start) BEFORE the process starts. Counters and
+# histograms are then aggregated across workers by the multiprocess collector; gauges declare how (livesum/max). Per-process collectors (process/gc) do not apply there.
+MULTIPROC = bool(os.environ.get("PROMETHEUS_MULTIPROC_DIR"))
 REGISTRY = CollectorRegistry(auto_describe=True)
-ProcessCollector(registry=REGISTRY)
-PlatformCollector(registry=REGISTRY)
-GCCollector(registry=REGISTRY)
+if not MULTIPROC:
+    ProcessCollector(registry=REGISTRY)
+    PlatformCollector(registry=REGISTRY)
+    GCCollector(registry=REGISTRY)
 
 _BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 
 HTTP_REQUESTS = Counter("tp_http_requests_total", "HTTP requests by route template and status (Rate, Errors)", ["method", "route", "status"], registry=REGISTRY)
 HTTP_DURATION = Histogram("tp_http_request_duration_seconds", "HTTP request latency by route template (Duration)", ["method", "route"], buckets=_BUCKETS, registry=REGISTRY)
-HTTP_INFLIGHT = Gauge("tp_http_requests_in_flight", "Requests currently being served", registry=REGISTRY)
+HTTP_INFLIGHT = Gauge("tp_http_requests_in_flight", "Requests currently being served", registry=REGISTRY, multiprocess_mode="livesum")
 
 MODEL_CALLS = Counter("tp_model_calls_total", "Model calls by provider, purpose and outcome", ["provider", "purpose", "outcome"], registry=REGISTRY)
 MODEL_LATENCY = Histogram("tp_model_latency_seconds", "Model call latency", ["provider", "purpose"], buckets=(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 80, 160), registry=REGISTRY)
@@ -53,21 +58,23 @@ AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)
 NOTIFICATIONS = Counter("tp_notifications_total", "Notification deliveries by channel kind and result", ["kind", "result"], registry=REGISTRY)
 
-AUDIT_SINK_LAG = Gauge("tp_audit_sink_lag_events", "Audit events written but not yet shipped to the external sink (max across tenants)", registry=REGISTRY)
-AUDIT_SINK_LAST_SHIPPED = Gauge("tp_audit_sink_last_shipped_timestamp_seconds", "Unix time of the last successful audit shipment (0 = never)", registry=REGISTRY)
+AUDIT_SINK_LAG = Gauge("tp_audit_sink_lag_events", "Audit events written but not yet shipped to the external sink (max across tenants)", registry=REGISTRY, multiprocess_mode="max")
+AUDIT_SINK_LAST_SHIPPED = Gauge("tp_audit_sink_last_shipped_timestamp_seconds", "Unix time of the last successful audit shipment (0 = never)", registry=REGISTRY, multiprocess_mode="max")
 
-_lag_cache: tuple[float, list[tuple[str, float]]] | None = None
+_snap_cache: tuple[float, dict[str, list]] | None = None
 _lag_lock = threading.Lock()
 LAG_TTL_S = 15.0
 
 
-def connector_lag_seconds() -> list[tuple[str, float]]:
-    """(connector type, seconds since its newest event) across tenants, cached 15 s. Per tenant session (RLS), bounded to 500 tenants."""
-    global _lag_cache
+def connector_snapshot() -> dict[str, list]:
+    """``lag``: (connector type, seconds since its newest event); ``up``: (connector id, type, 1/0). Per tenant session (RLS), bounded to 500 tenants, cached 15 s.
+    ``up`` is 1 for a running, non-failing connector and 0 for failing or paused ones (what an alert rule wants: ``tp_connector_up == 0``)."""
+    global _snap_cache
     with _lag_lock:
-        if _lag_cache and _lag_cache[0] > time.monotonic():
-            return _lag_cache[1]
-    out: dict[str, float] = {}
+        if _snap_cache and _snap_cache[0] > time.monotonic():
+            return _snap_cache[1]
+    lag: dict[str, float] = {}
+    up: list[tuple[str, str, int]] = []
     try:
         from sqlalchemy import func, select
         from tp_telemetry import utcnow
@@ -80,18 +87,23 @@ def connector_lag_seconds() -> list[tuple[str, float]]:
         now = utcnow()
         for tid in tenants:
             with tenant_session(tid, read_only=True) as db:
-                types = {t for (t,) in db.execute(select(ConnectorRow.type).where(ConnectorRow.tenant_id == tid, ConnectorRow.paused.is_(False)))}
-                for t in types:
+                rows = list(db.execute(select(ConnectorRow.id, ConnectorRow.type, ConnectorRow.paused, ConnectorRow.health).where(ConnectorRow.tenant_id == tid)))
+                for cid, ctype, paused, health in rows:
+                    up.append((cid, ctype, 0 if paused or (health or {}).get("status") == "failing" else 1))
+                for t in {ctype for _cid, ctype, paused, _h in rows if not paused}:
                     last = db.execute(select(func.max(RawEventRow.received_at)).where(RawEventRow.tenant_id == tid, RawEventRow.source == t)).scalar_one()
-                    lag = (now - last).total_seconds() if last is not None else float("nan")
-                    if lag == lag:  # not NaN
-                        out[t] = max(out.get(t, 0.0), lag)
+                    if last is not None:
+                        lag[t] = max(lag.get(t, 0.0), (now - last).total_seconds())
     except Exception:  # noqa: BLE001 - a scrape must never fail because the DB hiccuped
-        return _lag_cache[1] if _lag_cache else []
-    result = sorted(out.items())
+        return _snap_cache[1] if _snap_cache else {"lag": [], "up": []}
+    snap = {"lag": sorted(lag.items()), "up": sorted(up)}
     with _lag_lock:
-        _lag_cache = (time.monotonic() + LAG_TTL_S, result)
-    return result
+        _snap_cache = (time.monotonic() + LAG_TTL_S, snap)
+    return snap
+
+
+def connector_lag_seconds() -> list[tuple[str, float]]:
+    return connector_snapshot()["lag"]
 
 
 class AppCollector:
@@ -117,23 +129,35 @@ class AppCollector:
                 yield g
         except Exception:  # noqa: BLE001
             pass
+        snap = connector_snapshot()
         lag = GaugeMetricFamily("tp_connector_lag_seconds", "Seconds since the newest event from a connector type (max across tenants)", labels=["type"])
-        for t, v in connector_lag_seconds():
+        for t, v in snap["lag"]:
             lag.add_metric([t], v)
         yield lag
+        upm = GaugeMetricFamily("tp_connector_up", "1 when a connector is running and not failing, 0 when it is failing or paused", labels=["connector_id", "type"])
+        for cid, ctype, v in snap["up"]:
+            upm.add_metric([cid, ctype], float(v))
+        yield upm
 
 
 REGISTRY.register(AppCollector())  # type: ignore[arg-type]
 
 
 def render() -> tuple[bytes, str]:
+    if MULTIPROC:
+        from prometheus_client import multiprocess
+
+        reg = CollectorRegistry()
+        multiprocess.MultiProcessCollector(reg)  # sums counters/histograms over every worker's files
+        reg.register(AppCollector())  # type: ignore[arg-type]  # scrape-time gauges come from the worker that answers (queue depth is that worker's)
+        return generate_latest(reg), CONTENT_TYPE_LATEST
     return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
 
 
 def reset_for_tests() -> None:
-    global _lag_cache
+    global _snap_cache
     with _lag_lock:
-        _lag_cache = None
+        _snap_cache = None
 
 
 # ------------------------------------------------------------------ access control for /metrics

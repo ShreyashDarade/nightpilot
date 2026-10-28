@@ -336,6 +336,7 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
             continue
         score_alert(db, enrich, alert, now)
         correlate_alert(db, alert, now)
+        db.flush()  # the next alert's link lookup must see the links this one just created (autoflush is off)
         if aid in created:
             audit.record(db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{aid}", correlation_id=correlation_id,
                          details={**created[aid], "priority": alert.priority, "score": alert.risk_score})
@@ -352,7 +353,7 @@ def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datet
     for (kind, value), ent in want.items():
         if (kind, value) in have:
             continue
-        digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode()).hexdigest()[:16]  # noqa: S324 - id only
+        digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode(), usedforsecurity=False).hexdigest()[:16]  # noqa: S324 - an id, not a security use
         db.add(AssetRow(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,
                         labels=list(ent.labels), owner=None, source="observed", updated_at=now))
 

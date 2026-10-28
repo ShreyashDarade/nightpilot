@@ -289,8 +289,10 @@ class _Runner:
 
 
 def seed_history(anchor: datetime, days: int = 14, seed: int = 11) -> dict[str, dict[str, int]]:
+    from ..config import get_settings
     from ..main import app
 
+    get_settings().run_executor = "sync"  # the history needs each investigation finished before the next step (and the simulated clock)
     client = TestClient(app)
     cur = [anchor - timedelta(days=days + 1)]
     set_clock(lambda: cur[0])

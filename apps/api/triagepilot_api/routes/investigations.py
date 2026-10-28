@@ -54,7 +54,7 @@ def start_investigation(alert_id: str, background: BackgroundTasks, body: StartB
         correlation_id=ctx.request_id, source_ip=ctx.source_ip,
     )
     # Dispatched only after the request transaction commits (UnitOfWorkRoute) - never inside it.
-    background.add_task(runs.dispatch_run, run.id, ctx.tenant_id)
+    background.add_task(runs.submit, run.id, ctx.tenant_id)
     return ok(ctx, AcceptedJob(run_id=run.id, status_url=f"/v1/investigations/{run.id}", status="queued",
                                budget=run.budget, template=template))
 

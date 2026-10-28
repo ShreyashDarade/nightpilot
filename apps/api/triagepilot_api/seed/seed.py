@@ -207,8 +207,10 @@ def seed_demo_case() -> None:
     """Escalate each tenant's attack chain to a case; propose a (still pending) isolate action in acme."""
     from fastapi.testclient import TestClient
 
+    from ..config import get_settings
     from ..main import app
 
+    get_settings().run_executor = "sync"  # seeding runs inline; the dev server restores the pool on its own start
     client = TestClient(app)
     for email, tenant, propose in [("l2@acme.test", "tnt_acme", True), ("analyst@globex.test", "tnt_globex", False)]:
         r = client.post("/v1/auth/login", json={"email": email, "password": DEV_PASSWORD})

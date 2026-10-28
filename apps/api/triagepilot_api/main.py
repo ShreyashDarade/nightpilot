@@ -14,7 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import perf
+from . import perf, runs
 from .config import Settings, get_settings
 from .db.base import init_engine
 from .errors import ApiError, error_response, install_error_handlers
@@ -60,11 +60,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         init_engine(settings)
+        runs.recover()  # re-enqueue runs a previous process left queued (no-op in sync/test mode)
         stop = threading.Event()
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
         yield
         stop.set()
+        left = runs.shutdown_executor()  # running investigations get run_drain_s to finish; queued ones are recovered next start
+        if left.get("queued") or left.get("running"):
+            logging.getLogger("triagepilot.run_executor").warning("shutdown with runs outstanding: %s", left)
 
     app = FastAPI(
         title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,

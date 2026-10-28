@@ -4,7 +4,10 @@
 #   sh deploy/docker/verify_worker_isolation.sh
 # Every check must print PASS; the script exits non-zero if any containment property does not hold.
 set -u
-C="docker compose -f deploy/docker/docker-compose.yml --env-file .env --profile full"
+# A stale DOCKER_HOST (e.g. tcp://localhost:2375) can override Docker Desktop. Use DOCKER_CONTEXT=desktop-linux (and unset
+# DOCKER_HOST for this command: `env -u DOCKER_HOST DOCKER_CONTEXT=desktop-linux sh deploy/docker/verify_worker_isolation.sh`).
+CTX=${DOCKER_CONTEXT:+--context $DOCKER_CONTEXT}
+C="docker $CTX compose -f deploy/docker/docker-compose.yml --env-file .env --profile full"
 fail=0
 pass() { echo "PASS  $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
@@ -35,6 +38,34 @@ try:
     urllib.request.urlopen("http://egress-gateway:8080/", timeout=5)
 except urllib.error.HTTPError as e:
     raise SystemExit(0 if e.code == 403 else 1)
+raise SystemExit(1)
+PY
+# 5b. an allowlisted provider host resolves to the gateway and completes a TLS handshake + a real HTTP exchange through it (no key sent)
+$W python - <<'PY' >/dev/null 2>&1 && pass "api.openai.com is reachable through the egress gateway (SNI allowlisted)" || bad "allowlisted provider host not reachable through the gateway"
+import ssl, socket
+ctx = ssl.create_default_context()
+with socket.create_connection(("api.openai.com", 443), timeout=10) as raw, ctx.wrap_socket(raw, server_hostname="api.openai.com") as tls:
+    tls.sendall(b"GET /v1/models HTTP/1.1
+Host: api.openai.com
+Connection: close
+
+")
+    first = tls.recv(64)
+raise SystemExit(0 if first.startswith(b"HTTP/1.1 401") or first.startswith(b"HTTP/1.1 200") else 1)  # 401 = reached OpenAI, no key
+PY
+# 5c. a name that is NOT on the allowlist is refused by the gateway (no upstream for that SNI), even though the TCP port is open
+$W python - <<'PY' >/dev/null 2>&1 && pass "a non-allowlisted SNI (example.com) is refused by the gateway" || bad "gateway forwarded a non-allowlisted SNI"
+import ssl, socket
+ctx = ssl.create_default_context()
+try:
+    with socket.create_connection(("api.openai.com", 443), timeout=10) as raw, ctx.wrap_socket(raw, server_hostname="example.com") as tls:
+        tls.sendall(b"GET / HTTP/1.1
+Host: example.com
+
+")
+        tls.recv(16)
+except (ssl.SSLError, OSError):
+    raise SystemExit(0)  # refused: the handshake never completes
 raise SystemExit(1)
 PY
 # 6. the worker holds no standing credentials

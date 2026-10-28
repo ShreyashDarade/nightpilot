@@ -25,7 +25,7 @@ def main() -> None:
     os.environ.update({
         "TP_ENV": "test", "TP_DATABASE_URL": f"sqlite:///{(tmp / 'f.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
         "TP_JWT_SECRET": "fixture-export-only-secret-not-used-anywhere", "TP_RUN_TOKEN_SECRET": "fixture-export-run-secret",
-        "TP_LOGIN_RATE_LIMIT_PER_MIN": "1000", "TP_SCHEDULER_ENABLED": "false",
+        "TP_LOGIN_RATE_LIMIT_PER_MIN": "1000", "TP_SCHEDULER_ENABLED": "false", "TP_RUN_EXECUTOR": "sync",
     })
     from fastapi.testclient import TestClient
     from triagepilot_api.main import app

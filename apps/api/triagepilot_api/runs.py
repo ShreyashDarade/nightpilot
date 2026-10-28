@@ -14,7 +14,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from tp_authz import issue_run_token
 from tp_telemetry import new_id, utcnow
@@ -24,9 +24,11 @@ from . import ai_plane, ai_service, audit
 from .config import get_settings, run_token_secret
 from .db.base import tenant_session
 from .db.models import AlertRow, InvestigationRunRow
+from .errors import ApiError
 from .evidence_tools import EvidenceService, ScopedEvidenceTools
 from .killswitch import assert_runs_allowed, engaged_for
 from .pipeline import Enrichment
+from .run_executor import RunExecutor
 
 log = logging.getLogger("triagepilot.runs")
 
@@ -36,9 +38,74 @@ TEMPLATES = {"default_triage", "identity_compromise", "malware_execution", "phis
 MAX_STEPS = 12
 
 
+# ---------------------------------------------------------------- executor: the request path only enqueues
+
+_executor: RunExecutor | None = None
+_executor_lock = threading.Lock()
+
+
+def executor() -> RunExecutor:
+    global _executor
+    with _executor_lock:
+        if _executor is None:
+            _executor = RunExecutor(dispatch_run, get_settings().max_concurrent_runs)
+        return _executor
+
+
+def submit(run_id: str, tenant_id: str) -> None:
+    """Called after the request transaction committed. Never blocks on a run (pool mode); inline in sync/test mode."""
+    if get_settings().run_executor == "sync":
+        dispatch_run(run_id, tenant_id)
+    elif not executor().submit(tenant_id, run_id):
+        log.warning("run left queued (shutting down) run=%s", run_id)  # recover() re-enqueues it on the next start
+
+
+def executor_stats() -> dict[str, int]:
+    return executor().stats() if _executor is not None else {"running": 0, "queued": 0, "capacity": get_settings().max_concurrent_runs}
+
+
+def shutdown_executor(drain_s: float | None = None) -> dict[str, int]:
+    global _executor
+    with _executor_lock:
+        ex, _executor = _executor, None
+    return ex.shutdown(get_settings().run_drain_s if drain_s is None else drain_s) if ex is not None else {}
+
+
+def recover() -> dict[str, int]:
+    """On start: re-enqueue runs left ``queued`` by a previous process; fail ``running`` runs that outlived any possible deadline
+    (their process died). Another live process's recent runs are left alone, and the dispatcher's guarded claim makes a double
+    enqueue harmless."""
+    from .db.base import system_session
+    from .db.models import TenantRow
+
+    stats = {"requeued": 0, "failed": 0}
+    if get_settings().run_executor == "sync":
+        return stats
+    grace = timedelta(seconds=get_settings().run_deadline_s + 60)
+    with system_session() as sdb:
+        tenants = list(sdb.execute(select(TenantRow.id)).scalars())
+    for tid in tenants:
+        with tenant_session(tid) as db:
+            rows = db.execute(select(InvestigationRunRow).where(
+                InvestigationRunRow.tenant_id == tid, InvestigationRunRow.status.in_(["queued", "running"]))
+                .order_by(InvestigationRunRow.created_at)).scalars().all()
+            for r in rows:
+                if r.status == "queued":
+                    executor().submit(tid, r.id)
+                    stats["requeued"] += 1
+                elif r.started_at is not None and utcnow() - r.started_at > grace:
+                    r.status, r.error, r.finished_at = "failed", "interrupted by a server restart", utcnow()
+                    stats["failed"] += 1
+    return stats
+
+
 def create_run(db: Session, *, tenant_id: str, alert: AlertRow, user_id: str, template: str, correlation_id: str,
                source_ip: str | None) -> InvestigationRunRow:
     assert_runs_allowed(db, tenant_id)  # operator kill switch (platform-wide or this tenant)
+    active = db.execute(select(func.count()).select_from(InvestigationRunRow).where(
+        InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.status.in_(["queued", "running"]))).scalar_one()
+    if active >= get_settings().max_active_runs_per_tenant:
+        raise ApiError("RATE_LIMITED", "too many investigations are queued or running for this tenant; try again shortly")
     now = utcnow()
     sel = ai_service.selection_for(db, tenant_id, "investigation")  # key presence only: nothing is decrypted on the request path
     run = InvestigationRunRow(
@@ -170,6 +237,7 @@ def dispatch_run(run_id: str, tenant_id: str, enrich: Enrichment | None = None) 
         with tenant_session(tenant_id) as db:  # ONE short write: running + started_at + what the run will really use
             r2 = db.execute(
                 select(InvestigationRunRow).where(InvestigationRunRow.tenant_id == tenant_id, InvestigationRunRow.id == run_id)
+                .with_for_update()  # the claim: two processes (or a double enqueue) cannot both start the same run
             ).scalar_one_or_none()
             if r2 is None or r2.status != "queued":  # cancelled while we prepared
                 return

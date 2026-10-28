@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     run_deadline_s: int = 90
+    run_executor: str = "pool"  # "pool" = bounded background workers; "sync" = inline (tests only)
+    max_concurrent_runs: int = 8  # investigation runs executing at once per API process; the rest wait as status "queued"
+    max_active_runs_per_tenant: int = 100  # queued + running per tenant; beyond this a kickoff is refused with 429
+    run_drain_s: int = 20  # shutdown: how long running investigations may finish before the process exits
     inline_workers: bool = True  # run the intake consumer and investigation worker in-process
     login_rate_limit_per_min: int = 20
     require_reauth_for_approvals: bool = False  # tenant policy: demand a fresh X-Reauth-Token on approvals

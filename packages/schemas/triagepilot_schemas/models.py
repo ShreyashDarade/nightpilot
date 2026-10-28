@@ -356,6 +356,7 @@ class AgentIdentity(Model):
     declared_purpose: str
     allowed_scopes: list[str]
     principals: list[str]  # identifiers seen in events: SA subject, role ARN, token id, ...
+    aliases: list[str] = []  # canonical-identity aliases from authoritative sources (backend correlation)
     status: Literal["active", "disabled", "unscoped"] = "active"  # unscoped = registered with no scopes yet
     last_seen: datetime | None = None
     out_of_scope_events_24h: int = 0
@@ -371,6 +372,250 @@ class ScopeViolation(Model):
     event_id: str
     severity: Priority
     alert_id: str | None = None  # set once the backend raises an alert for it
+
+
+class ScopingFinding(Model):
+    """One finding per registered identity that acts with no declared scopes (instead of a violation per event)."""
+
+    agent_id: str
+    principal: str
+    first_seen: datetime
+    last_seen: datetime
+    event_count: int
+    families_seen: list[str]  # e.g. ["k8s", "egress"]
+    sample_event_ids: list[str] = []
+    message: str = "Registered identity is acting without declared scopes; add allowed_scopes."
+
+
+# ---------------------------------------------------------------- threat hunting (spec §4.12, FR-018)
+
+
+class HuntFilters(Model):
+    event_type: str | None = None
+    source: str | None = None
+    technique: str | None = None  # ATT&CK id prefix match, e.g. "T1059"
+    host: str | None = None
+    user: str | None = None
+    ip: str | None = None
+    entity: str | None = None  # any entity value, exact match
+
+
+class HuntQuery(Model):
+    """Structured filters are required scope; ``text`` narrows within them and is never an authorization filter."""
+
+    filters: HuntFilters = HuntFilters()
+    text: str | None = None
+    window_from: datetime
+    window_to: datetime
+    group_by: Literal["none", "host", "user", "ip", "technique", "event_type"] = "none"
+    limit: int = Field(default=200, ge=1, le=500)
+
+
+class HuntParam(Model):
+    name: str  # referenced as {{name}} in filter values or text
+    description: str = ""
+    default: str | None = None
+
+
+class SavedHunt(Model):
+    id: str
+    tenant_id: str
+    name: str
+    description: str = ""
+    query: HuntQuery  # window is relative at execution time when window_relative is set
+    window_relative: str | None = None  # e.g. "24h", "7d"; overrides window_from/window_to on execute
+    params: list[HuntParam] = []
+    techniques: list[str] = []
+    version: int
+    created_by: str
+    updated_at: datetime
+    shared: bool = True
+
+
+class HuntGroup(Model):
+    key: str
+    count: int
+    first_seen: datetime
+    last_seen: datetime
+
+
+class HuntExecution(Model):
+    """Reproducible record of one run: saved query + version + resolved query + window + time (FR-018)."""
+
+    id: str
+    tenant_id: str
+    hunt_id: str | None = None
+    hunt_version: int | None = None
+    query: HuntQuery  # fully resolved (params substituted, relative window applied)
+    query_fingerprint: str
+    executed_by: str
+    executed_at: datetime
+    total: int
+    truncated: bool
+    duration_ms: int
+    rows_scanned: int
+    groups: list[HuntGroup] = []
+    event_ids: list[str] = []
+    related_alert_ids: list[str] = []
+
+
+class HuntResult(HuntExecution):
+    events: list[NormalizedEvent] = []
+
+
+class HuntSuggestion(Model):
+    """Suggested hunt from the AI plane: deterministic templates, optionally model-ranked. Proposal only."""
+
+    title: str
+    rationale: str
+    query: HuntQuery
+    techniques: list[str] = []
+    based_on: list[str] = []  # alert ids / technique ids that motivated it
+    provenance: Provenance = Provenance.GENERATED
+
+
+# ---------------------------------------------------------------- intelligence (spec §4.7, §12.1)
+
+
+class IntelLookup(Model):
+    indicator: str
+    type: Literal["ip", "domain", "url", "file_hash", "cve", "technique", "unknown"]
+    observations: list[IntelObservation]
+    verdict: Literal["known_malicious", "suspicious", "no_intel", "allowlisted"]  # display aid, not proof
+    sightings_alert_ids: list[str] = []
+    sightings_event_count: int = 0
+    first_sighted: datetime | None = None
+    last_sighted: datetime | None = None
+    sources_checked: list[str] = []
+    cached: bool = False
+
+
+class TechniqueStat(Model):
+    technique: str  # e.g. "T1059.001"
+    name: str
+    tactics: list[str]
+    description: str = ""
+    alert_count: int
+    open_alert_count: int
+    last_seen: datetime | None = None
+    url: str | None = None  # attack.mitre.org reference
+
+
+class AssetRecord(Model):
+    id: str
+    tenant_id: str
+    kind: Literal["host", "user", "cloud_resource"]
+    value: str
+    criticality: int | None = Field(default=None, ge=0, le=100)
+    labels: list[str] = []
+    owner: str | None = None
+    source: str
+    updated_at: datetime
+    open_alert_count: int = 0
+    open_vulnerability_count: int = 0
+
+
+class VulnerabilityRecord(Model):
+    id: str
+    tenant_id: str
+    cve_id: str
+    asset_id: str
+    asset_value: str
+    cvss: float | None = Field(default=None, ge=0, le=10)
+    exploited_status: Literal["known_exploited", "poc_available", "none_known"]
+    patch_state: Literal["unpatched", "patch_available", "patched", "mitigated"]
+    observed_at: datetime
+    summary: str = ""
+
+
+# ---------------------------------------------------------------- reports (spec §4.13, FR-020)
+
+ReportType = Literal["soc_metrics", "incident", "executive"]
+
+
+class ReportParams(Model):
+    window_from: datetime
+    window_to: datetime
+    timezone: str = "UTC"  # IANA name; buckets and display only, storage stays UTC
+    case_id: str | None = None  # required for "incident"
+    include_ai_summary: bool = True
+
+
+class MetricSeriesPoint(Model):
+    day: str  # YYYY-MM-DD in the report timezone
+    alerts: int
+    closed: int
+    investigations: int
+
+
+class SocMetrics(Model):
+    window_from: datetime
+    window_to: datetime
+    timezone: str
+    alerts_ingested: int
+    alerts_by_priority: dict[Priority, int]
+    alerts_by_status: dict[AlertStatus, int]
+    dispositions: dict[str, int]  # investigation verdicts / closure reasons
+    time_to_triage_p50_s: float | None
+    time_to_triage_p90_s: float | None
+    time_to_close_p50_s: float | None
+    investigations_total: int
+    investigations_by_status: dict[RunStatus, int]
+    citation_validity_avg: float | None
+    ai_cost_usd: float
+    actions_by_status: dict[ActionStatus, int]
+    cases_opened: int
+    cases_closed: int
+    sla_breaches: int
+    pages_sent: int
+    top_techniques: list[TechniqueStat]
+    series: list[MetricSeriesPoint]
+
+
+class ReportSection(Model):
+    title: str
+    kind: Literal["metrics", "table", "timeline", "narrative", "evidence"]
+    body: str = ""  # markdown for narrative sections
+    data: dict[str, Any] = {}
+    provenance: Provenance = Provenance.OBSERVED  # narrative from the AI plane is GENERATED
+    evidence_ids: list[str] = []
+
+
+class ReportSummary(Model):
+    id: str
+    tenant_id: str
+    type: ReportType
+    title: str
+    params: ReportParams
+    status: Literal["generating", "ready", "failed"]
+    created_by: str
+    created_at: datetime
+    schedule_id: str | None = None
+    content_hash: str | None = None  # sha256 over the canonical report JSON
+
+
+class Report(ReportSummary):
+    metrics: SocMetrics | None = None
+    sections: list[ReportSection] = []
+    ai_summary: str | None = None  # generated; every factual sentence cites evidence/metric keys
+    ai_summary_verifier: VerifierReport | None = None
+    error: str | None = None
+
+
+class ReportSchedule(Model):
+    id: str
+    tenant_id: str
+    type: ReportType
+    title: str
+    frequency: Literal["daily", "weekly", "monthly"]
+    window: Literal["24h", "7d", "30d"]
+    timezone: str = "UTC"
+    recipients: list[str] = []  # stored for delivery integrations; Phase 1 does not send email
+    enabled: bool = True
+    next_run_at: datetime
+    last_run_at: datetime | None = None
+    last_report_id: str | None = None
+    created_by: str
 
 
 # ---------------------------------------------------------------- investigations (spec §6)

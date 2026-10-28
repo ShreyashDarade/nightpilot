@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "inc_01M610FJ2E42KSVBAT8P2B3B1J",
+    "id": "inc_01M610MHWFNWKRKC3RNJ5CMGP4",
     "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
     "priority": "critical",
     "score": 100.0,
@@ -268,28 +268,28 @@
     ],
     "score_history": [
       {
-        "at": "2026-10-28T10:21:50.540580Z",
+        "at": "2026-10-28T10:24:34.190776Z",
         "score": 55.9,
         "reason": "incident created"
       },
       {
-        "at": "2026-10-28T10:21:50.561485Z",
+        "at": "2026-10-28T10:24:34.209808Z",
         "score": 65.57,
         "reason": "rescored: 2 alerts, stage escape_attempt"
       },
       {
-        "at": "2026-10-28T10:21:50.584285Z",
+        "at": "2026-10-28T10:24:34.234646Z",
         "score": 87.69,
         "reason": "rescored: 3 alerts, stage privilege_escalation"
       },
       {
-        "at": "2026-10-28T10:21:50.691283Z",
+        "at": "2026-10-28T10:24:34.341652Z",
         "score": 100.0,
         "reason": "rescored: 6 alerts, stage collection"
       }
     ],
     "score_detail": {
-      "incident_id": "inc_01M610FJ2E42KSVBAT8P2B3B1J",
+      "incident_id": "inc_01M610MHWFNWKRKC3RNJ5CMGP4",
       "score": 100.0,
       "priority": "critical",
       "completeness": 0.4686,
@@ -446,11 +446,11 @@
       ],
       "policy_version": "chain-policy-1.0",
       "score_policy_version": "risk-policy-1.2",
-      "computed_at": "2026-10-28T10:21:50.717310Z"
+      "computed_at": "2026-10-28T10:24:34.369500Z"
     }
   },
   "meta": {
-    "request_id": "req_01M610FNJ7PCBDVJYW6ECF4B88",
+    "request_id": "req_01M610MNAP90XDCHZGNRFP1HKQ",
     "next_cursor": null
   }
 }

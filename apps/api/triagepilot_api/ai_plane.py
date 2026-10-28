@@ -246,3 +246,85 @@ __all__ = [
     "ActionProposal", "Entity", "FallbackIntel", "Outcome", "get_intel_provider", "get_investigator",
     "get_scorer", "stub_investigation", "stub_score",
 ]
+
+
+# ----------------------------------------------------------------------------- Phase 2: hunt suggestions + report narration
+
+import re as _re  # noqa: E402
+
+from triagepilot_schemas import AlertSummary, HuntFilters, HuntQuery, HuntSuggestion, VerifierReport  # noqa: E402
+
+_CITE = _re.compile(r"\[([A-Za-z0-9_.:\-]+)\]")
+
+
+def verify_summary(text: str, facts: dict[str, Any], evidence_ids: set[str]) -> VerifierReport:
+    """API-side check, applied to ANY narrator: cited metric keys must exist in facts, cited ids in the evidence set."""
+    cites = _CITE.findall(text)
+    invalid = sorted({c for c in cites if c not in facts and c not in evidence_ids})
+    sentences = [s for s in _re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    cited_sentences = sum(1 for s in sentences if _CITE.search(s))
+    validity = 1.0 if not cites else round((len(cites) - len([c for c in cites if c in invalid])) / len(cites), 3)
+    coverage = 1.0 if not sentences else round(cited_sentences / len(sentences), 3)
+    violations = [] if cites else ["summary cites nothing"]
+    return VerifierReport(passed=not invalid and coverage >= 0.8 and bool(cites), citation_validity=validity,
+                          claim_support_coverage=coverage, invalid_evidence_ids=invalid, policy_violations=violations)
+
+
+def fallback_narrate(report_type: str, facts: dict[str, Any], evidence: list[Evidence]) -> tuple[str, VerifierReport]:
+    """Deterministic narrator used when the AI plane has none: states only what the facts contain, cites each key."""
+    sents: list[str] = []
+
+    def add(text: str, *keys: str) -> None:
+        if all(k in facts for k in keys):
+            sents.append(text.format(**{k.replace(".", "_"): facts[k] for k in keys}) + " " + "".join(f"[{k}]" for k in keys) + ".")
+
+    if report_type == "incident":
+        add("Case '{case_title}' is {case_status} with severity {case_severity}", "case.title", "case.status", "case.severity")
+        add("The timeline holds {timeline_count} recorded events", "timeline.count")
+        add("{actions_executed} response action(s) were executed and {actions_pending} are pending", "actions.executed", "actions.pending")
+        add("{alerts_count} alert(s) are linked to the case", "alerts.count")
+    else:
+        add("{metrics_alerts_ingested} alert(s) were ingested in the window", "metrics.alerts_ingested")
+        add("{metrics_alerts_by_priority_critical} critical and {metrics_alerts_by_priority_high} high priority alert(s) were raised",
+            "metrics.alerts_by_priority.critical", "metrics.alerts_by_priority.high")
+        add("{metrics_investigations_total} AI investigation(s) ran", "metrics.investigations_total")
+        add("{metrics_cases_opened} case(s) were opened and {metrics_cases_closed} closed", "metrics.cases_opened", "metrics.cases_closed")
+        add("{metrics_sla_breaches} SLA breach(es) were recorded", "metrics.sla_breaches")
+        add("{metrics_pages_sent} page(s) were sent", "metrics.pages_sent")
+    if not sents:
+        sents.append("No computable facts were provided for this report.")
+    text = " ".join(sents)
+    return text, verify_summary(text, facts, {e.id for e in evidence})
+
+
+def get_narrator() -> tuple[Callable[[str, dict[str, Any], list[Evidence]], tuple[str, VerifierReport]], str]:
+    try:
+        from tp_investigations import narrate_report  # type: ignore[import-not-found]
+
+        return narrate_report, "tp_investigations"
+    except ImportError:
+        return fallback_narrate, "fallback"
+
+
+def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSummary]) -> list[HuntSuggestion]:
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    out = []
+    for tech in recent_techniques[:6]:
+        based = [a.id for a in recent_alerts if tech in a.attack_techniques][:5]
+        out.append(HuntSuggestion(
+            title=f"Hunt for {tech} activity across all hosts",
+            rationale=f"{tech} appeared in {len(based) or 'recent'} alert(s) in the last 7 days; look for related events on other assets.",
+            query=HuntQuery(filters=HuntFilters(technique=tech), window_from=now - timedelta(days=7), window_to=now, group_by="host"),
+            techniques=[tech], based_on=based))
+    return out
+
+
+def get_hunt_suggester() -> Callable[[list[str], list[AlertSummary]], list[HuntSuggestion]]:
+    try:
+        from tp_investigations import suggest_hunts  # type: ignore[import-not-found]
+
+        return suggest_hunts
+    except ImportError:
+        return fallback_suggest

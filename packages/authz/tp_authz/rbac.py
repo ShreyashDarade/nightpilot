@@ -41,6 +41,14 @@ class Permission(StrEnum):
     DECOYS_MANAGE = "decoys:manage"
     IDENTITIES_MANAGE = "agent_identities:manage"
     KILL_SWITCH_TENANT = "kill_switch:tenant"
+    # Phase 2: hunting, intelligence, reports
+    HUNTS_READ = "hunts:read"
+    HUNTS_RUN = "hunts:run"
+    HUNTS_WRITE = "hunts:write"
+    INTEL_READ = "intel:read"
+    REPORTS_READ = "reports:read"
+    REPORTS_GENERATE = "reports:generate"
+    REPORT_SCHEDULES_MANAGE = "report_schedules:manage"
     # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
     PLATFORM_OPERATE = "platform"
 
@@ -49,6 +57,9 @@ P = Permission
 
 _READ = {
     P.INCIDENTS_READ,
+    P.HUNTS_READ,
+    P.INTEL_READ,
+    P.REPORTS_READ,
     P.OVERVIEW_READ,
     P.SYSTEM_READ,
     P.CONNECTORS_READ,
@@ -67,6 +78,7 @@ _L1 = _READ | {
     P.CASES_UPDATE,
     P.CASES_COMMENT,
     P.PAGES_ACK,
+    P.HUNTS_RUN,
 }
 _L2 = _L1 | {
     P.ALERTS_OVERRIDE_PRIORITY,
@@ -75,8 +87,10 @@ _L2 = _L1 | {
     P.ACTIONS_PROPOSE,
     P.ACTIONS_DRY_RUN,
     P.ACTIONS_EXECUTE,
+    P.HUNTS_WRITE,
+    P.REPORTS_GENERATE,
 }
-_MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE}
+_MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE, P.REPORT_SCHEDULES_MANAGE}
 _ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT}
 _AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.EVIDENCE_READ_RAW}
 

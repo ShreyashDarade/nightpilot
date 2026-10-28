@@ -339,7 +339,7 @@ class AssetRow(Base):
     tenant_id: Mapped[str] = _tid()
     kind: Mapped[str] = mapped_column(String(16))  # host | user
     value: Mapped[str] = mapped_column(String(300))
-    criticality: Mapped[int] = mapped_column(Integer, default=50)
+    criticality: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = unknown (observed, not in CMDB)
     labels: Mapped[list[str]] = mapped_column(JSONType, default=list)
     owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source: Mapped[str] = mapped_column(String(32), default="cmdb")
@@ -469,6 +469,106 @@ class AgentViolationRow(Base):
     alert_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
+class HuntRow(Base):
+    __tablename__ = "hunts"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    name: Mapped[str] = mapped_column(String(200))
+    shared: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    current_version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class HuntVersionRow(Base):
+    """Immutable saved-hunt versions: old versions stay reproducible (FR-018)."""
+
+    __tablename__ = "hunt_versions"
+    __table_args__ = (UniqueConstraint("hunt_id", "version"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = _tid()
+    hunt_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    query: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    window_relative: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    params: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    updated_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class HuntExecutionRow(Base):
+    __tablename__ = "hunt_executions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    hunt_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    hunt_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    query: Mapped[dict[str, Any]] = mapped_column(JSONType)  # fully resolved
+    query_fingerprint: Mapped[str] = mapped_column(String(64))
+    executed_by: Mapped[str] = mapped_column(String(64))
+    executed_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    total: Mapped[int] = mapped_column(Integer)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    rows_scanned: Mapped[int] = mapped_column(Integer)
+    groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    event_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    related_alert_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
+
+
+class VulnerabilityRow(Base):
+    __tablename__ = "vulnerabilities"
+    __table_args__ = (UniqueConstraint("tenant_id", "asset_id", "cve_id"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    cve_id: Mapped[str] = mapped_column(String(32), index=True)
+    asset_id: Mapped[str] = mapped_column(String(64), index=True)
+    cvss: Mapped[float | None] = mapped_column(Float, nullable=True)
+    exploited_status: Mapped[str] = mapped_column(String(24))
+    patch_state: Mapped[str] = mapped_column(String(24))
+    observed_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    summary: Mapped[str] = mapped_column(Text, default="")
+
+
+class ReportRow(Base):
+    __tablename__ = "reports"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    type: Mapped[str] = mapped_column(String(24), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    params: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    schedule_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
+    ai_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_summary_verifier: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ReportScheduleRow(Base):
+    __tablename__ = "report_schedules"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    type: Mapped[str] = mapped_column(String(24))
+    title: Mapped[str] = mapped_column(String(300))
+    frequency: Mapped[str] = mapped_column(String(16))
+    window: Mapped[str] = mapped_column(String(8))
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    recipients: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    next_run_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_report_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class KillSwitchRow(Base):
     """Platform-level operator control (not tenant RLS-scoped; written only via the platform endpoints)."""
 
@@ -500,6 +600,7 @@ TENANT_SCOPED_TABLES = [
         ConnectorRow, IdempotencyRow, RawEventRow, DeadLetterRow, AlertRow, NormalizedEventRow, AlertLinkRow,
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
-        AgentIdentityRow, AgentViolationRow,
+        AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
+        ReportScheduleRow,
     )
 ]

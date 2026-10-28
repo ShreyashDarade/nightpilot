@@ -20,7 +20,15 @@
       "owner_id": null,
       "case_id": null,
       "attack_techniques": [],
-      "latest_run_status": null
+      "latest_run_status": null,
+      "completeness": 0.5,
+      "missing_inputs": [
+        "exploitability",
+        "threat_intel_confidence",
+        "behavioral_anomaly",
+        "identity_risk"
+      ],
+      "review_reason": "review:low_score_low_completeness"
     },
     {
       "id": "al_acme_0015",
@@ -42,11 +50,19 @@
       "owner_id": null,
       "case_id": null,
       "attack_techniques": [],
-      "latest_run_status": null
+      "latest_run_status": null,
+      "completeness": 0.5,
+      "missing_inputs": [
+        "exploitability",
+        "threat_intel_confidence",
+        "behavioral_anomaly",
+        "identity_risk"
+      ],
+      "review_reason": "review:low_score_low_completeness"
     }
   ],
   "meta": {
-    "request_id": "req_01M610FNJNT6SKTKFF4S616S8S",
+    "request_id": "req_01M610MNB6QYYBBJDH5FAEV1W4",
     "next_cursor": null
   }
 }

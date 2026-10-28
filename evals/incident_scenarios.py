@@ -19,14 +19,13 @@ T0 = datetime(2026, 10, 28, 9, 0, tzinfo=UTC)
 
 @dataclass
 class IncidentScenario:
+    """Worker-visible input only (alerts, their events, edges, asset context). Expected priority / paging / which
+    scenarios form the release gate live in evals/answers/<dataset>.json and are read only when scoring."""
+
     id: str
     description: str
     alerts: list[tuple[str, list[NormalizedEvent]]]  # (alert_id, events)
     edges: list[ChainEdge]
-    label_priority: str
-    expect_page: bool
-    gate: bool = False  # part of the Phase 1.5 release gate
-    tags: list[str] = field(default_factory=list)
     assets: dict[str, list[Entity]] = field(default_factory=dict)  # alert_id -> asset context
 
 
@@ -67,7 +66,7 @@ def build_incident_scenarios() -> list[IncidentScenario]:
             (ids[4], [_e(sid, 5, "Kubernetes audit log deleted and 6h gap detected", "audit_log_gap", minutes=2400, tech=("T1070",), host="k8s-control-plane",
                          log_source="k8s_audit", audit_log_tampered=True, gap_seconds=21600)]),
         ],
-        _chain_edges(ids), "critical", True, gate=True, tags=["replay", "forced_rules"],
+        _chain_edges(ids),
     ))
 
     # 2. Same story, but every alert is individually unremarkable and trips NO forced rule: only chain scoring can catch it.
@@ -82,7 +81,7 @@ def build_incident_scenarios() -> list[IncidentScenario]:
             (ids[3], [_e(sid, 4, "Storage read from unfamiliar principal", "network_conn", minutes=600, host="k8s-control-plane", tech=("T1530",))]),
             (ids[4], [_e(sid, 5, "Log volume drop", "service_stop", minutes=2400, host="k8s-control-plane", tech=("T1070",))]),
         ],
-        _chain_edges(ids), "critical", True, gate=True, tags=["replay", "chain_only"],
+        _chain_edges(ids),
     ))
 
     # 3. Guards against inflation ------------------------------------------------------------
@@ -91,7 +90,7 @@ def build_incident_scenarios() -> list[IncidentScenario]:
         sid, "Five unrelated low alerts, no links between them",
         [(f"al_{sid}_{i}", [_e(sid, i, "Routine event", "process_start", minutes=i * 30, host=f"ws-{i}", tech=(t,))])
          for i, t in enumerate(("T1087", "T1059", "T1071", "T1070", "T1530"), start=1)],
-        [], "low", False, tags=["guard"],
+        [],
     ))
 
     sid = "inferred_only_chain"
@@ -105,7 +104,7 @@ def build_incident_scenarios() -> list[IncidentScenario]:
             (ids[3], [_e(sid, 4, "Data read", "network_conn", minutes=60, host="h2", tech=("T1530",))]),
             (ids[4], [_e(sid, 5, "Log tamper", "process_start", minutes=80, host="h2", tech=("T1070",))]),
         ],
-        _chain_edges(ids, kind="inferred"), "high", False, tags=["guard"],
+        _chain_edges(ids, kind="inferred"),
     ))
 
     sid = "benign_ci_chain"
@@ -117,7 +116,7 @@ def build_incident_scenarios() -> list[IncidentScenario]:
             (ids[1], [_e(sid, 2, "Deploy role binding applied", "k8s_audit", minutes=10, host="k8s-control-plane", user="system:serviceaccount:ci:deployer", k8s={"verb": "create", "resource": "clusterrolebindings", "role_ref": "cluster-admin"}, cluster_admin_binding=True, authorized_change=True, change_ticket="CHG-9921")]),
             (ids[2], [_e(sid, 3, "Rotation job pruned old audit segments", "audit_log_gap", minutes=20, host="k8s-control-plane", log_source="k8s_audit", audit_log_tampered=True, authorized_change=True)]),
         ],
-        _chain_edges(ids), "low", False, tags=["guard", "benign"],
+        _chain_edges(ids),
     ))
 
     sid = "legit_admin_chain"
@@ -131,12 +130,12 @@ def build_incident_scenarios() -> list[IncidentScenario]:
             (ids[2], [_e(sid, 3, "Admin share write to file server", "network_conn", minutes=9, sev="medium", tech=("T1021.002",), host="fs-01", user="it-admin", **chg)]),
             (ids[3], [_e(sid, 4, "Scheduled task created for backup agent", "process_start", minutes=15, tech=("T1053.005",), host="fs-01", user="it-admin", **chg)]),
         ],
-        _chain_edges(ids), "medium", False, tags=["guard", "benign", "page_fatigue"],
+        _chain_edges(ids),
     ))
 
     sid = "decoy_touch"
     S.append(IncidentScenario(
         sid, "A planted decoy credential is used", [(f"al_{sid}_1", [_e(sid, 1, "Decoy API key used", "decoy_tripped", minutes=0, host="ws-9", decoy_tripped=True)])],
-        [], "critical", True, tags=["forced_rules"],
+        [],
     ))
     return S

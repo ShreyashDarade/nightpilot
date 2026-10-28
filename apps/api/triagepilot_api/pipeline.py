@@ -105,6 +105,22 @@ def event_content_hash(ev: NormalizedEvent) -> str:
     return hashlib.sha256(canonical_json(ev.model_dump(mode="json")).encode("utf-8")).hexdigest()
 
 
+def _field_text(ev: NormalizedEvent) -> str:
+    """Searchable text from selected normalized fields (hunting ``text`` narrows within structured filters)."""
+    parts: list[str] = [ev.event_type, ev.source]
+    for k in ("process_name", "command_line", "parent_process", "dest_host", "url_path", "resource", "event_name", "rule", "file_path"):
+        v = ev.fields.get(k)
+        if v:
+            parts.append(str(v)[:300])
+    msg = ev.fields.get("message")
+    if msg:
+        parts.append(str(msg)[:400])
+    k8s = ev.fields.get("k8s")
+    if isinstance(k8s, dict):
+        parts.append(" ".join(str(v) for v in k8s.values() if v))
+    return " ".join(parts).lower()
+
+
 def _snippet(ev: NormalizedEvent) -> str:
     bits = [ev.title]
     for k in ("host", "user", "src_ip", "dst_ip", "process_name", "command_line"):
@@ -143,7 +159,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime)
                     AssetRow.tenant_id == alert.tenant_id, AssetRow.kind == ent.kind, AssetRow.value == ent.value
                 )
             ).scalar_one_or_none()
-            if a:
+            if a and a.criticality is not None:  # observed-only assets have no criticality: missing input, never 0
                 assets.append(Entity(kind=ent.kind, value=ent.value, criticality=a.criticality, labels=a.labels))
         elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
             seen_ind.add(ent.value)
@@ -267,7 +283,7 @@ def process_raw(
         ocsf_class_uid=ev.ocsf_class_uid, severity_native=ev.severity_native, title=ev.title,
         entities=[e.model_dump(mode="json") for e in ev.entities], fields=ev.fields, extensions=ev.extensions,
         attack_techniques=ev.attack_techniques, schema_version=ev.schema_version, parser_version=ev.parser_version,
-        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques),
+        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques) + " " + _field_text(ev),
     ))
     db.add(EvidenceRow(
         id=ids.new("ev", tenant_id), tenant_id=tenant_id, source_type="event", source_ref=ev.id, title=ev.title,
@@ -284,6 +300,7 @@ def process_raw(
             correlation_id=correlation_id,
             details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
         )
+    _observe_assets(db, tenant_id, ev, now)
     touched = {alert.id}
     agentic.check_agent_scope(db, tenant_id, ev, alert.id, correlation_id)
     if raw.source != "decoy":  # a planted marker appearing in ANY ingested payload trips its decoy
@@ -302,6 +319,21 @@ def process_raw(
                          correlation_id=correlation_id, result="denied",
                          details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
     return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched)
+
+
+def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime) -> None:
+    """Entities become asset records (source 'observed', criticality unknown) so the Intelligence view lists them."""
+    want = {(e.kind, e.value): e for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300}
+    if not want:
+        return
+    have = {(a.kind, a.value) for a in db.execute(select(AssetRow).where(
+        AssetRow.tenant_id == tenant_id, AssetRow.value.in_([v for _, v in want]))).scalars()}
+    for (kind, value), ent in want.items():
+        if (kind, value) in have:
+            continue
+        digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode()).hexdigest()[:16]  # noqa: S324 - id only
+        db.add(AssetRow(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,
+                        labels=list(ent.labels), owner=None, source="observed", updated_at=now))
 
 
 def _fail(db: Session, ids: IdFactory, raw: RawEventRow, now: datetime, code: str, message: str, issues: list[dict]) -> ProcessOutcome:

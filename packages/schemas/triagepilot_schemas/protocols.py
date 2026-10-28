@@ -9,7 +9,10 @@ from collections.abc import Callable
 from typing import Protocol
 
 from .models import (
+    AlertSummary,
     Evidence,
+    HuntSuggestion,
+    VerifierReport,
     IntelObservation,
     InvestigationResult,
     RunContext,
@@ -58,6 +61,20 @@ class Investigator(Protocol):
         on_step: StepCallback | None = None,
         is_cancelled: CancelCheck | None = None,
     ) -> InvestigationResult: ...
+
+
+class ReportNarrator(Protocol):
+    """AI plane: write a cited executive summary for a report. Implemented by tp_investigations (or a sibling).
+
+    ``facts`` are backend-computed metric keys -> values and evidence summaries; the narrator may only state
+    what they support, and must cite metric keys (e.g. "metrics.sla_breaches") or evidence ids.
+    """
+
+    def __call__(self, report_type: str, facts: dict[str, object], evidence: list[Evidence]) -> tuple[str, VerifierReport]: ...
+
+
+class HuntSuggester(Protocol):
+    def __call__(self, recent_techniques: list[str], recent_alerts: list[AlertSummary]) -> list[HuntSuggestion]: ...
 
 
 class RiskScorer(Protocol):

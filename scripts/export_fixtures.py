@@ -154,11 +154,15 @@ def main() -> None:
         dump("hunt_execution.stored.json", get(f"/v1/hunts/executions/{exid}", hm))
         dump("hunt_execution.export.json", get(f"/v1/hunts/executions/{exid}/export", hm))
         dump("hunt_suggestions.json", get("/v1/hunts/suggestions", hm))
-        v2 = c.post(f"/v1/hunts/{hid}/versions", headers=h2, json={
+        v2 = c.post(f"/v1/hunts/{hid}/versions", headers={**h2, "Idempotency-Key": "fx-hunt-v2"}, json={
             "name": "Everything one account touched", "description": "now authentication only",
             "query": {"filters": {"user": "{{user}}", "event_type": "auth_success"}, **win, "group_by": "host", "limit": 100},
             "window_relative": "7d", "params": [{"name": "user", "default": "bob.smith"}], "techniques": [], "shared": True})
         dump("hunt.new_version.json", v2.json())
+        mk = c.post("/v1/hunts", headers={**h2, "Idempotency-Key": "fx-hunt-noparam"}, json={
+            "name": "Needs a user", "query": {"filters": {"user": "{{user}}"}, **win}, "window_relative": "7d",
+            "params": [{"name": "user", "description": "account to pivot on"}], "techniques": [], "shared": True})
+        dump("errors.hunt_param_missing.json", c.post(f"/v1/hunts/{mk.json()['data']['id']}/execute", headers=h1, json={}).json())
         dump("errors.hunt_window_too_long.json", c.post("/v1/hunts/run", headers=h1, json={
             "filters": {}, "window_from": "2026-08-01T00:00:00Z", "window_to": "2026-10-28T00:00:00Z"}).json())
 
@@ -177,7 +181,7 @@ def main() -> None:
         dump("soc_metrics.acme.json", get(f"/v1/reports/soc-metrics?from={win['window_from']}&to={win['window_to']}&tz=Asia/Kolkata", hm))
 
         def make_report(rtype: str, params: dict, name: str) -> str:
-            r = c.post("/v1/reports", headers=h2, json={"type": rtype, "params": params})
+            r = c.post("/v1/reports", headers={**h2, "Idempotency-Key": f"fx-report-{name}"}, json={"type": rtype, "params": params})
             if name == "executive":
                 dump("report.accepted.json", r.json())
             rid = r.json()["data"]["report_id"]
@@ -197,13 +201,14 @@ def main() -> None:
         for fmt, ext in (("csv", "csv"), ("html", "html")):
             (OUT / f"report_export.incident.{ext}").write_text(c.get(f"/v1/reports/{rid_inc}/export?format={fmt}", headers=hm).text, encoding="utf-8")
         (OUT / "report_export.soc_metrics.json").write_text(c.get(f"/v1/reports/{rid_soc}/export?format=json", headers=hm).text, encoding="utf-8")
-        dump("errors.report_incident_needs_case.json", c.post("/v1/reports", headers=h2, json={"type": "incident", "params": win}).json())
-        sch = c.post("/v1/report-schedules", headers=hm, json={"type": "soc_metrics", "title": "Daily SOC metrics", "frequency": "daily",
+        dump("errors.report_incident_needs_case.json", c.post("/v1/reports", headers={**h2, "Idempotency-Key": "fx-report-nocase"}, json={"type": "incident", "params": win}).json())
+        dump("errors.idempotency_key_required.json", c.post("/v1/reports", headers=h2, json={"type": "soc_metrics", "params": win}).json())
+        sch = c.post("/v1/report-schedules", headers={**hm, "Idempotency-Key": "fx-sched-1"}, json={"type": "soc_metrics", "title": "Daily SOC metrics", "frequency": "daily",
                                                               "window": "24h", "timezone": "Asia/Kolkata", "recipients": ["soc@acme.test"]})
         dump("report_schedule.created.json", sch.json())
         sid = sch.json()["data"]["id"]
-        dump("report_schedule.run_now.json", c.post(f"/v1/report-schedules/{sid}/run-now", headers=hm).json())
-        dump("report_schedule.disabled.json", c.post(f"/v1/report-schedules/{sid}/disable", headers=hm).json())
+        dump("report_schedule.run_now.json", c.post(f"/v1/report-schedules/{sid}/run-now", headers={**hm, "Idempotency-Key": "fx-sched-run"}).json())
+        dump("report_schedule.disabled.json", c.post(f"/v1/report-schedules/{sid}/disable", headers={**hm, "Idempotency-Key": "fx-sched-off"}).json())
         time.sleep(1.0)
         dump("report_schedules.list.json", get("/v1/report-schedules", hm))
 

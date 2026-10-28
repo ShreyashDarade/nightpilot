@@ -622,6 +622,81 @@ class ReportSchedule(Model):
     created_by: str
 
 
+# ---------------------------------------------------------------- AI model selection, bring your own key (Phase 3)
+
+AIProviderId = Literal["anthropic", "openai", "mistral", "moonshot", "ollama", "deterministic"]
+AIPurpose = Literal["investigation", "report_narration", "hunt_ranking"]
+
+
+class AIModelInfo(Model):
+    id: str  # provider's model id, exactly as the provider API expects it
+    display_name: str
+    context_window: int | None = None
+    input_usd_per_mtok: float | None = None  # None = unknown; cost then shows "unmetered"
+    output_usd_per_mtok: float | None = None
+    supports_json: bool = True
+    recommended_for: list[AIPurpose] = []
+    source: Literal["provider_api", "catalog"] = "catalog"  # live-listed with the tenant's key vs bundled default
+
+
+class AIProviderInfo(Model):
+    """One provider as seen by a tenant. Key material is never returned, only whether one is set and its last 4."""
+
+    id: AIProviderId
+    name: str
+    hosted: bool  # False for ollama/deterministic
+    api_host: str | None  # egress host the gateway will contact; None for deterministic
+    key_required: bool
+    key_configured: bool = False
+    key_last4: str | None = None
+    key_set_by: str | None = None
+    key_set_at: datetime | None = None
+    status: Literal["not_configured", "untested", "ok", "auth_failed", "unreachable", "rate_limited", "disabled"]
+    last_tested_at: datetime | None = None
+    last_test_latency_ms: int | None = None
+    last_error_category: str | None = None  # sanitized, never raw provider text that could echo the key
+
+
+class AIProviderTestResult(Model):
+    provider: AIProviderId
+    ok: bool
+    latency_ms: int | None = None
+    status: Literal["ok", "auth_failed", "unreachable", "rate_limited", "bad_response"]
+    models_found: int = 0
+    error_category: str | None = None
+    tested_at: datetime
+
+
+class AIPurposeSetting(Model):
+    provider: AIProviderId
+    model: str  # must be a model id of that provider; ignored for deterministic
+    max_output_tokens: int = Field(default=2048, ge=64, le=32000)
+    timeout_s: int = Field(default=30, ge=5, le=120)
+
+
+class AISettings(Model):
+    """Per-tenant model policy. Deterministic is always the fallback and the default."""
+
+    tenant_id: str
+    allow_hosted: bool = False  # master switch; False = no hosted call regardless of purposes
+    purposes: dict[AIPurpose, AIPurposeSetting]
+    fallback_to_deterministic: bool = True  # on provider error/timeout/budget, never fail the workflow
+    max_cost_per_run_usd: float = Field(default=0.50, ge=0, le=20)
+    monthly_budget_usd: float | None = Field(default=None, ge=0)
+    redact_before_hosted: bool = True
+    version: int
+    updated_by: str
+    updated_at: datetime
+
+
+class AIUsageSummary(Model):
+    window_from: datetime
+    window_to: datetime
+    by_provider: dict[str, dict[str, float]]  # provider -> {calls, input_tokens, output_tokens, cost_usd, p50_latency_ms, p95_latency_ms, errors, fallbacks}
+    month_to_date_cost_usd: float
+    monthly_budget_usd: float | None
+
+
 # ---------------------------------------------------------------- investigations (spec §6)
 
 

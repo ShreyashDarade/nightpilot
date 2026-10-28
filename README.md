@@ -7,7 +7,8 @@ It normalises their alerts, scores them with an explainable deterministic risk m
 AI investigations whose every claim cites stored evidence, and turns verified findings into cases and
 response actions that a human must approve. It is an investigation and workflow layer, not a SIEM.
 
-> Status: **Phase 1 in progress** (working name, pending trademark clearance). See [Roadmap](#roadmap).
+> Status: **Phases 1, 1.5 and 2 built and running end to end**; Phase 3 (bring-your-own-key model selection,
+> latency work) in progress. Working name, pending trademark clearance. See [Roadmap](#roadmap).
 
 ![Command Deck overview](assets/screenshots/overview.png)
 
@@ -29,6 +30,22 @@ response actions that a human must approve. It is an investigation and workflow 
   that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
   sandbox egress.
 
+## What's in the console
+
+| Area | What you can do |
+|---|---|
+| Overview | Command Deck: threat radar, open alerts by priority, alert trend, SLA queue, connector and model health |
+| Alerts | Keyboard-first queue; alert detail with explainable risk ring (missing inputs shown, never counted as zero), evidence vs AI panels, audit timeline |
+| Investigations | Start an AI investigation, watch its execution graph stream live, read claim-level cited findings and the verifier result, give feedback |
+| Incidents & paging | Attack-chain incidents with kill-chain timeline and score history; persistent Critical paging banner with SLA countdown and acknowledge |
+| Review queue | Low-score, low-context alerts routed to a human; never auto-suppressed |
+| Cases & approvals | Case workspace and timeline; propose response actions; hold-to-approve with separation of duties and re-authentication; evidence export with hashes |
+| Threat hunting | Structured query builder (filters are the scope, text only narrows), saved and versioned hunts with parameters, stored reproducible runs, evidence export, AI-suggested hunts you load but never auto-run |
+| Intelligence | Offline IOC lookup with sources, confidence, freshness, TLP and sightings in your tenant; ATT&CK matrix with alert-count heat; assets; vulnerabilities with known-exploited flags |
+| Reports | Live SOC metrics (time to triage/close, SLA breaches, pages, actions, AI usage) in your timezone; SOC, incident and executive reports with a cited, verified AI summary; JSON, CSV and print-ready HTML export; schedules |
+| Agent safety | Decoys (honeytokens), registered agent identities with out-of-scope detection, platform agent health, kill switch |
+| Administration | Connectors and their health, hash-chained audit log |
+
 ## UI
 
 A futuristic "Mission Control for the SOC" console: dark glass panels, live execution graphs, and
@@ -42,6 +59,14 @@ WCAG AA contrast, full keyboard navigation, and severity never conveyed by colou
 **AI investigation workbench**: live execution graph, cited findings, alternative hypotheses, verifier result.
 
 <img src="assets/screenshots/investigation-workbench.png" alt="Investigation workbench" width="720">
+
+| Threat hunting with AI-suggested hunts | Executive report with a cited, verified AI summary |
+|---|---|
+| ![Threat hunting](apps/web/docs/screenshots/10-threat-hunting.png) | ![Report viewer](apps/web/docs/screenshots/16-report-viewer.png) |
+
+| Intelligence: ATT&CK matrix | Attack-chain incident |
+|---|---|
+| ![ATT&CK matrix](apps/web/docs/screenshots/13-intel-attack-matrix.png) | ![Incident attack chain](apps/web/docs/screenshots/05-incident-attack-chain.png) |
 
 ## Architecture
 
@@ -102,7 +127,9 @@ npm install
 npm run dev            # http://localhost:5173, mock API via MSW
 ```
 
-To use the real API, set `VITE_USE_MOCKS=false` and `VITE_API_URL=http://localhost:8000` in `apps/web/.env.local`.
+To use the real API, put `VITE_USE_MOCKS=false` in `apps/web/.env.local` and leave `VITE_API_URL` empty: the dev
+server then proxies `/v1` to `http://127.0.0.1:8000` (override with `API_PROXY_TARGET`), so any port works. Setting
+`VITE_API_URL=http://localhost:8000` also works when the console runs on :5173 (the API's CORS origin).
 
 ### API
 
@@ -167,6 +194,9 @@ make test                              # backend + AI suites (uv run pytest)
 make lint                              # ruff
 uv run python -m evals.runner --strict # AI quality gates
 cd apps/web && npm run typecheck && npm test
+cd apps/web && npx playwright test     # browser e2e on mock data
+# browser e2e against the live API (API on :8000, console in real-API mode):
+cd apps/web && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/real-api.spec.ts
 ```
 
 The eval gates follow spec §6.6: high-priority precision ≥ 0.85, critical recall ≥ 0.90, citation
@@ -180,11 +210,16 @@ in [evals/reports](evals/reports).
 | Milestone | Scope | State |
 |---|---|---|
 | M0 | Contracts, shared schemas, plan | Done |
-| M1 | Each workstream runs standalone | AI plane and backend done; web in progress |
-| M2 | Backend ↔ AI wired end to end | Working in-process; Docker worker isolation written, not yet verified |
-| M3 | Web console on the real API | Planned |
-| M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity | Planned |
-| 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, decoys, agent identities, kill switch | AI items done; backend/UI in progress |
+| M1 | Each workstream runs standalone | Done |
+| M2 | Backend ↔ AI wired end to end | Done in-process; Docker worker network isolation written, not yet verified (no Docker daemon in dev) |
+| M3 | Web console on the real API | Done: every screen and the Phase 2 pages pass browser tests against the live API |
+| 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
+| 2 | Threat hunting, Intelligence, Reports | Done |
+| 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | In progress |
+| M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
+
+Known limits today: reports export as print-ready HTML (no server-side PDF); the report scheduler runs in a single API
+process; the live hosted-model path has an opt-in smoke test that hasn't been run in CI.
 
 Deferred: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, Sigma import/export, MSSP customer portal.
 

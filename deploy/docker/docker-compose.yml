@@ -20,7 +20,7 @@ services:
       POSTGRES_DB: triagepilot
       POSTGRES_PASSWORD: ${TP_DB_PASSWORD:?run scripts/dev.py once or set TP_DB_PASSWORD in .env}
       TP_APP_DB_PASSWORD: ${TP_APP_DB_PASSWORD:?set TP_APP_DB_PASSWORD in .env}
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${TP_PG_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./initdb:/docker-entrypoint-initdb.d:ro
@@ -34,8 +34,20 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
-    ports: ["127.0.0.1:6379:6379"]
+    ports: ["127.0.0.1:${TP_REDIS_PORT:-6379}:6379"]
     networks: [backend]
+
+  migrate:  # one-shot: applies the schema as the OWNER role, then exits; the API starts only after it succeeded
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/docker/Dockerfile.api}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      TP_ENV: dev
+      TP_MIGRATION_DATABASE_URL: postgresql://triagepilot:${TP_DB_PASSWORD}@postgres:5432/triagepilot
+      TP_JWT_SECRET: ${TP_JWT_SECRET:?}
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [backend]
+    restart: "no"
 
   api:
     profiles: ["full"]
@@ -48,8 +60,10 @@ services:
       TP_RUN_TOKEN_SECRET: ${TP_RUN_TOKEN_SECRET:?}
       TP_SECRETS_KEY: ${TP_SECRETS_KEY:?}   # master key for per-tenant provider-key encryption (BYOK)
       TP_WORKER_URL: http://investigation-worker:9000
-    depends_on: {postgres: {condition: service_healthy}}
-    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:${TP_API_PORT:-8000}:8000"]
     networks: [backend, workers_internal, default]
     volumes: [apidata:/app/data]
 
@@ -59,6 +73,7 @@ services:
     # nginx.conf is rendered from the AI plane's allowed host list; with none configured it denies everything.
     environment:
       TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}              # extra upstreams only (e.g. ollama:11434); providers are built in
+      TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}  # public DNS: Docker DNS would resolve provider names to this container
       TP_EGRESS_MOONSHOT_CN: ${TP_EGRESS_MOONSHOT_CN:-0}  # 1 only when a tenant selected Moonshot's cn region
     volumes:
       - ./egress:/templates:ro

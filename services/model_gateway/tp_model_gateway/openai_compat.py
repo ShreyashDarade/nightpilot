@@ -85,7 +85,9 @@ def http_error(spec: ProviderSpec, status: int, headers: httpx.Headers, content:
 
 def transport_error(spec: ProviderSpec, e: Exception) -> ProviderError:
     """httpx failures carry URLs, never headers, but we still do not forward their text."""
-    if isinstance(e, httpx.TimeoutException):
+    if isinstance(e, httpx.ConnectTimeout):  # the request never reached the provider: nothing was billed
+        return ProviderError("connection", f"could not reach {spec.id}", retryable=False)
+    if isinstance(e, httpx.TimeoutException):  # read/write/pool timeout: the provider may have generated (and billed) the answer
         return ProviderError("timeout", f"{spec.id} request timed out", retryable=False)
     return ProviderError("connection", f"could not reach {spec.id}", retryable=False)
 
@@ -201,29 +203,54 @@ class OpenAICompatProvider:
     # ---- response
 
     def _parse(self, r: httpx.Response, latency_ms: int) -> LLMResponse:
-        bad = lambda why: ProviderError("bad_response", f"{self.name} returned an unusable response ({why})", retryable=False)  # noqa: E731
         try:
             data = r.json()
             choice = data["choices"][0]
             message = choice.get("message") or {}
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-            raise bad("malformed JSON") from None
+            data, choice, message = None, {}, {}
+            tokens = None  # the body could not be read, so what was billed is unknown
+        else:
+            tokens = _usage_tokens(data)
+        price = price_for(self.name, self.model)
+
+        def billed() -> dict[str, Any]:
+            tin, tout = tokens or (0, 0)
+            return {"input_tokens": tin, "output_tokens": tout, "cost_usd": (price.cost(tin, tout) if price and tokens else None)}
+
+        def bad(why: str, kind: str = "bad_response") -> ProviderError:
+            msg = f"{self.name} declined the request" if kind == "refusal" else f"{self.name} returned an unusable response ({why})"
+            return ProviderError(kind, msg, retryable=False, billed=billed())  # type: ignore[arg-type]
+
+        if data is None:
+            raise bad("malformed JSON")
         finish = choice.get("finish_reason")
         if finish == "content_filter" or (isinstance(message.get("refusal"), str) and message["refusal"]):
-            raise ProviderError("refusal", f"{self.name} declined the request", retryable=False)
+            raise bad("", "refusal")
         text = _chunks_to_text(message.get("content"))
         if not text.strip():
             raise bad("truncated before any text" if finish in ("length", "model_length") else "empty content")
         if finish in ("error", "model_length"):
             raise bad(f"finish_reason={finish}")
-        u = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-        tin, tout = _int(u.get("prompt_tokens")), _int(u.get("completion_tokens"))
         model = data.get("model") if isinstance(data.get("model"), str) and machine_token(data.get("model")) else self.model
-        price = price_for(self.name, self.model)
+        tin, tout = tokens or (0, 0)
         return LLMResponse(
             text=text, provider=self.name, model=model, input_tokens=tin, output_tokens=tout, latency_ms=latency_ms,
-            cost_usd=price.cost(tin, tout) if price else None, request_id=machine_token(r.headers.get("x-request-id")),
+            # no usable usage block -> the tokens are unknown, so the cost is unknown: never a priced 0.0
+            cost_usd=price.cost(tin, tout) if price and tokens else None, usage_reported=tokens is not None,
+            request_id=machine_token(r.headers.get("x-request-id")),
         )
+
+
+def _usage_tokens(data: Any) -> tuple[int, int] | None:
+    """(prompt, completion) tokens if the response reports both as non-negative numbers, else None (not reported)."""
+    u = data.get("usage") if isinstance(data, dict) else None
+    if not isinstance(u, dict):
+        return None
+    vals = [u.get("prompt_tokens"), u.get("completion_tokens")]
+    if not all(isinstance(v, int | float) and not isinstance(v, bool) and v >= 0 for v in vals):
+        return None
+    return int(vals[0]), int(vals[1])
 
 
 def _int(v: Any) -> int:

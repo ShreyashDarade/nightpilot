@@ -111,6 +111,10 @@ def _narrate(tenant_id: str, rtype: str, facts: dict[str, Any], evidence: list[E
             from tp_investigations import narrate_report_detailed  # type: ignore[import-not-found]
 
             r = narrate_report_detailed(rtype, dict(facts), list(evidence), gateway=gw, policy=gw.run_policy)
+            if r.degraded or r.provider == "deterministic":  # record what ACTUALLY wrote the summary, not what was requested
+                why = "; ".join(r.notes)[:120] if r.notes else "model output not used"
+                sel = {**sel, "requested_provider": sel.get("provider"), "provider": "deterministic", "model": "deterministic",
+                       "hosted": False, "requested_hosted": bool(sel.get("hosted")), "reason": why or "degraded"}
             return r.markdown, r.report, list(r.usage or []), sel
     except Exception:  # noqa: BLE001 - settings/gateway/model problem: fall through to the deterministic narrator
         pass
@@ -160,8 +164,7 @@ def generate_report(report_id: str, tenant_id: str) -> None:
             if summary:  # the model actually used for the narration (deterministic when the tenant did not opt in or it fell back)
                 used = sel or {"purpose": "report_narration", "provider": "deterministic", "model": "deterministic", "hosted": False,
                                "reason": "gateway_unavailable"}
-                priced = [u for u in usage if u.provider not in ("deterministic", "stub")]
-                row.ai_selection = {**used, **ai_service.totals(usage), "cost_complete": all(u.cost_usd is not None for u in priced)}
+                row.ai_selection = ai_service.narration_selection(used, usage)
             row.ai_summary_verifier = verifier.model_dump(mode="json") if verifier else None
             if summary:
                 row.sections = [*row.sections, ReportSection(

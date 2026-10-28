@@ -223,6 +223,7 @@ class _Run:
         try:
             res = self.gw.complete(req, policy=policy, deadline=self.deadline_at)
         except ProviderError as e:
+            self.usage.extend(e.failed_usage)  # hosted attempts that may have been billed are metered even though the call failed
             if not self.gw.allow_deterministic_fallback:
                 raise _ModelUnavailable(str(e)[:160] if e.kind == "unavailable" else e.kind) from e
             self.degraded = True
@@ -232,6 +233,7 @@ class _Run:
 
             res = GatewayResult(response=res, usage=ModelUsage(provider=res.provider, model=res.model, cost_usd=0.0, degraded=True, reason=f"all:{e.kind}"), degraded=True, provider="deterministic", attempts=0, errors=[f"all:{e.kind}"])
         self.check_cancel()
+        self.usage.extend(res.failed_usage)
         self.usage.append(res.usage)
         if res.degraded:
             self.degraded = True

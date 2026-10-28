@@ -632,6 +632,34 @@ class AIUsageRow(Base):
     ref: Mapped[str | None] = mapped_column(String(64), nullable=True)  # run id / report id
 
 
+class LeaseRow(Base):
+    """Singleton-job ownership (global, not tenant scoped): one holder at a time, renewed before it expires."""
+
+    __tablename__ = "leases"
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    holder: Mapped[str] = mapped_column(String(200))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    acquired_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class MetricRollupRow(Base):
+    """Pre-aggregated metrics for one tenant and one 15-minute UTC bucket (see triagepilot_api.rollups)."""
+
+    __tablename__ = "metric_rollups"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    bucket_start: Mapped[datetime] = mapped_column(UTCDateTime, primary_key=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+
+
+class RollupStateRow(Base):
+    """Per tenant: have the rollups been built (complete)? Until then metrics are computed live and the first read builds them."""
+
+    __tablename__ = "rollup_state"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    complete: Mapped[bool] = mapped_column(Boolean, default=False)
+    built_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class KillSwitchRow(Base):
     """Platform-level operator control (not tenant RLS-scoped; written only via the platform endpoints)."""
 
@@ -664,7 +692,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow,
     )
 ]
 

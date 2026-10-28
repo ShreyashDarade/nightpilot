@@ -8,7 +8,9 @@ worker_processes 1;
 events { worker_connections 256; }
 
 stream {
-  resolver 127.0.0.11 valid=30s;
+  # NOT Docker's embedded DNS: on the internal network the provider hostnames are aliases of THIS container, so it would
+  # resolve them to itself and loop. Public resolvers return the real provider addresses (egress network only).
+  resolver ${RESOLVER} valid=30s ipv6=off;
   map $ssl_preread_server_name $provider_upstream {
 ${SNI_ALLOWLIST}
     default "";   # not allowlisted: no upstream, the connection is closed

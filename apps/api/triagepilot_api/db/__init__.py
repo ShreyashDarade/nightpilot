@@ -6,3 +6,6 @@ def _perf_hooks(engine, factory) -> None:  # noqa: ANN001
 
     perf.install_engine_timing(engine)
     perf.install_write_tracking(factory)
+    from .. import rollups
+
+    rollups.install(factory)

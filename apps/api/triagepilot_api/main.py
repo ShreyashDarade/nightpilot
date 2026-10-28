@@ -40,14 +40,21 @@ MAX_BODY = 8 * 1024 * 1024
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
     """In-process report scheduler tick. Creates due reports only; nothing is ever sent to recipients."""
+    from . import leases
     from .report_service import run_due_schedules
 
     log = logging.getLogger("triagepilot.scheduler")
+    ttl = interval_s * 2.5  # a holder that dies is replaced after at most this long
     while not stop.wait(interval_s):
         try:
-            run_due_schedules()
+            # only the process holding the "report-scheduler" lease ticks, so two API processes never create each report twice
+            leases.tick_if_leader("report-scheduler", run_due_schedules, ttl_s=ttl)
         except Exception:  # noqa: BLE001
             log.error("scheduler tick failed", exc_info=True)
+    try:
+        leases.release("report-scheduler")  # clean shutdown: hand over immediately
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -60,7 +67,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         init_engine(settings)
-        runs.recover()  # re-enqueue runs a previous process left queued (no-op in sync/test mode)
+        try:
+            runs.recover()  # re-enqueue runs a previous process left queued (no-op in sync/test mode)
+        except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
+            logging.getLogger("triagepilot.run_executor").warning("run recovery skipped", exc_info=True)
         stop = threading.Event()
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()

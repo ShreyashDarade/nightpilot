@@ -26,7 +26,7 @@ from triagepilot_schemas import (
     TechniqueStat,
 )
 
-from . import intel
+from . import intel, rollups
 from .db.models import (
     LEAN_ALERT,
     LEAN_RUN_KEEP_RESULT,
@@ -82,7 +82,40 @@ def _aware(d: datetime) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=UTC)
 
 
+def ensure_rollups(db: Session, tenant_id: str) -> bool:
+    """True when the tenant's rollups are built. A never-built tenant is built now (once), in a write transaction: on the caller's own
+    session when it is writable, else on a separate short session after the caller's read transaction is released."""
+    from .db.base import tenant_session
+
+    st = rollups.tenant_state(db, tenant_id)
+    if st is not None and st.complete:
+        return True
+    read_only = bool(db.get_bind().get_execution_options().get("tp_read"))  # type: ignore[union-attr]
+    try:
+        if read_only:
+            db.rollback()  # no second connection while this one holds a snapshot
+            with tenant_session(tenant_id) as wdb:
+                rollups.rebuild(wdb, tenant_id)
+        else:
+            rollups.rebuild(db, tenant_id)
+            db.flush()
+        return True
+    except Exception:  # noqa: BLE001 - rollups are an optimisation: fall back to the live computation
+        return False
+
+
 def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str = "UTC") -> SocMetrics:
+    """SOC metrics from the incremental rollups (full 15-minute buckets) + a live head/tail. Equal to compute_metrics_live."""
+    validate_window(wf, wt)
+    tz = zone(tz_name)
+    if not ensure_rollups(db, tenant_id):
+        return compute_metrics_live(db, tenant_id, wf, wt, tz_name)
+    return rollups.metrics_from_rollups(db, tenant_id, wf, wt, tz_name, tz, utcnow())
+
+
+def compute_metrics_live(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str = "UTC") -> SocMetrics:
+    """The original full computation (loads every row in the window). Kept as the reference the rollups are tested against and as the
+    fallback when rollups cannot be built."""
     validate_window(wf, wt)
     tz = zone(tz_name)
     now = utcnow()
@@ -110,7 +143,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
                                                         InvestigationRunRow.created_at >= wf, InvestigationRunRow.created_at <= wt)).scalars().all()
     run_status = Counter({s: 0 for s in RunStatus})
     verdicts: Counter[str] = Counter()
-    cost, unmetered, validities = 0.0, 0, []
+    nano, unmetered, validities = 0, 0, []  # cost in integer nano-USD so rollups and live sum identically
     for r in runs:
         run_status[RunStatus(r.status)] += 1
         if r.verdict:
@@ -119,7 +152,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
             if u.get("cost_usd") is None:
                 unmetered += u.get("provider") not in ("deterministic", "stub")
             else:
-                cost += float(u["cost_usd"])
+                nano += round(float(u["cost_usd"]) * 1e9)
         v = (r.result or {}).get("verifier")
         if v and v.get("citation_validity") is not None:
             validities.append(float(v["citation_validity"]))
@@ -173,7 +206,7 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
         alerts_by_priority=dict(by_prio), alerts_by_status=dict(by_status), dispositions=dict(verdicts),
         time_to_triage_p50_s=percentile(triage, 0.5), time_to_triage_p90_s=percentile(triage, 0.9),
         time_to_close_p50_s=percentile(close_secs, 0.5), investigations_total=len(runs), investigations_by_status=dict(run_status),
-        citation_validity_avg=round(sum(validities) / len(validities), 3) if validities else None, ai_cost_usd=round(cost, 4),
+        citation_validity_avg=round(math.fsum(validities) / len(validities), 3) if validities else None, ai_cost_usd=round(nano / 1e9, 4),
         **({"ai_unmetered_calls": unmetered} if "ai_unmetered_calls" in SocMetrics.model_fields else {}),
         actions_by_status=dict(act_status), cases_opened=len(opened), cases_closed=len(closed), sla_breaches=len(sla),
         pages_sent=len(pages), top_techniques=top, series=[MetricSeriesPoint(day=d, **v) for d, v in series.items()],

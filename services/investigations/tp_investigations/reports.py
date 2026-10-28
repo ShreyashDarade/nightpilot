@@ -404,19 +404,19 @@ def narrate_report_detailed(
         base.degraded = True
         base.notes.append(f"model unavailable ({e.kind}); deterministic narrative used")
         # the gateway's message lists provider:category pairs only (e.g. "openai:auth"), never provider text or key material
-        base.usage = [ModelUsage(provider="deterministic", model=DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason=str(e)[:200])]
+        base.usage = [*e.failed_usage, ModelUsage(provider="deterministic", model=DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason=str(e)[:200])]
         return base
     if res.provider == "deterministic":  # fell back inside the gateway: nothing to verify beyond the template
         base.degraded = res.degraded
-        base.usage = [res.usage]
+        base.usage = [*res.failed_usage, res.usage]
         return base
     md, report, stats = verify_narrative(res.response.text, facts, evidence)
     if not report.passed or stats.sentences == 0:
         base.degraded = True
-        base.usage = [res.usage]
+        base.usage = [*res.failed_usage, res.usage]
         base.notes.append("model draft failed verification; deterministic narrative used")
         return base
-    return NarrationResult(md, report, res.provider, degraded=res.degraded, dropped_sentences=stats.dropped, labelled_sentences=stats.labelled, usage=[res.usage])
+    return NarrationResult(md, report, res.provider, degraded=res.degraded, dropped_sentences=stats.dropped, labelled_sentences=stats.labelled, usage=[*res.failed_usage, res.usage])
 
 
 def narrate_report(report_type: str, facts: dict[str, object], evidence: list[Evidence]) -> tuple[str, VerifierReport]:

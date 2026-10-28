@@ -326,6 +326,24 @@ def record_usage(db: Session, tenant_id: str, purpose: str, usage: list[ModelUsa
     db.flush()
 
 
+def narration_selection(used: dict[str, Any], usage: list[ModelUsage]) -> dict[str, Any]:
+    """The record of how a summary was written, derived ONLY from the ModelUsage rows that actually exist.
+
+    A hosted call that left no hosted usage row (a failed or degraded call, or a path that dropped its usage) has an unknown cost: it is
+    never recorded as a free, complete $0 call. ``cost_complete`` is False, ``cost_usd`` is None, and when the selection still says
+    hosted the reason is ``usage_missing``."""
+    hosted_row = [u for u in usage if u.provider not in ("deterministic", "stub")]
+    attempted_hosted = bool(used.get("hosted") or used.get("requested_hosted"))
+    sel = {**used, **totals(usage)}
+    sel["cost_complete"] = all(u.cost_usd is not None for u in hosted_row)
+    if attempted_hosted and not hosted_row:
+        sel["cost_complete"], sel["cost_usd"] = False, None
+        sel["usage_missing"] = True
+        if used.get("hosted"):
+            sel["reason"] = "usage_missing"
+    return sel
+
+
 def totals(usage: list[dict[str, Any]] | list[ModelUsage]) -> dict[str, Any]:
     """Run totals. cost_usd is None when no call had a known price; ``unmetered_calls`` counts the rest."""
     rows = [u.model_dump() if isinstance(u, ModelUsage) else u for u in usage]

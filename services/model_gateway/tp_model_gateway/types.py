@@ -13,11 +13,15 @@ ErrorKind = Literal[
 class ProviderError(Exception):
     """A model call failed. `retryable` tells the gateway whether bounded retries make sense."""
 
-    def __init__(self, kind: ErrorKind, message: str, *, retryable: bool, retry_after_s: float | None = None):
+    def __init__(self, kind: ErrorKind, message: str, *, retryable: bool, retry_after_s: float | None = None, billed: dict[str, Any] | None = None):
         super().__init__(message)
         self.kind = kind
         self.retryable = retryable
         self.retry_after_s = retry_after_s
+        # What a FAILED call may have cost, when the provider got far enough to bill it (an unusable 200, a refusal, a truncation):
+        # {"input_tokens": int, "output_tokens": int, "cost_usd": float | None}. None = the call was never billed (401, 429, connect).
+        self.billed = billed
+        self.failed_usage: list[Any] = []  # ModelUsage rows for failed hosted attempts that may have cost money, set by the gateway
 
 
 class PolicyBlocked(ProviderError):
@@ -51,7 +55,8 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: int = 0
-    cost_usd: float | None = 0.0  # None = the model's price is unknown (never guessed): reported as unmetered
+    cost_usd: float | None = 0.0  # None = the price or the provider's usage report is missing (never guessed): reported as unmetered
+    usage_reported: bool = True  # False: the provider's 200 carried no usable token counts, so tokens are unknown (0 here) and cost is None
     request_id: str | None = None
 
 

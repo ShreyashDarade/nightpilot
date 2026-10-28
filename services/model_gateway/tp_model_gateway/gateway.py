@@ -37,6 +37,9 @@ class GatewayResult:
     errors: list[str] = field(default_factory=list)  # sanitized categories, e.g. "anthropic:timeout" (never provider text)
     redactions: dict[str, int] = field(default_factory=dict)  # kind -> count, for the security audit event
     skipped: list[str] = field(default_factory=list)  # providers not tried because of policy/breaker
+    # Failed hosted attempts that may still have cost money (a timeout, an unusable 200): one row each, cost None when unknown.
+    # Callers must append these to the run's usage next to `usage`, or those calls would not be metered at all.
+    failed_usage: list[ModelUsage] = field(default_factory=list)
 
 
 class ModelGateway:
@@ -137,6 +140,7 @@ class ModelGateway:
         chain, skipped = self.candidates(policy)
         errors: list[str] = []
         attempts = 0
+        failed_usage: list[ModelUsage] = []
         redactions = RedactionReport()
         # A real model was expected (configured primary) but is unusable -> deterministic fallback counts as degraded.
         first_real = chain[0].name != "deterministic" or bool(skipped)
@@ -155,6 +159,7 @@ class ModelGateway:
                     errors.append(f"{provider.name}:deadline")
                     break
                 attempts += 1
+                started = self._clock()
                 try:
                     budget = remaining if remaining is not None else 60.0
                     if self.call_timeout_s is not None and provider.name != "deterministic":
@@ -167,6 +172,9 @@ class ModelGateway:
                         raise ProviderError("unavailable", f"{provider.name} adapter error ({type(exc).__name__})", retryable=False) from None
                 except ProviderError as e:
                     errors.append(f"{provider.name}:{e.kind}")
+                    row = self._failed_row(provider, e, int(max(self._clock() - started, 0) * 1000))
+                    if row is not None:
+                        failed_usage.append(row)
                     self._record_failure(provider.name)
                     if not e.retryable or attempt >= self.max_retries:
                         break
@@ -189,12 +197,31 @@ class ModelGateway:
                     usage = usage.model_copy(update={"reason": ", ".join(errors)[:200]})
                 elif provider.name == "deterministic" and self.selection is not None and self.selection.reason:
                     usage = usage.model_copy(update={"reason": self.selection.reason})  # why this run did not use a hosted model
+                elif not resp.usage_reported:
+                    usage = usage.model_copy(update={"reason": "usage_not_reported"})  # the provider sent no token counts: cost is unknown, not 0
                 return GatewayResult(
                     response=resp, usage=usage, degraded=degraded, provider=provider.name, attempts=attempts,
-                    errors=errors, redactions=dict(redactions.counts), skipped=skipped,
+                    errors=errors, redactions=dict(redactions.counts), skipped=skipped, failed_usage=failed_usage,
                 )
         # Only reachable if even the deterministic provider failed (e.g. out of time): controlled failure.
-        raise ProviderError("unavailable", "no model provider could serve the request: " + ", ".join(errors), retryable=False)
+        err = ProviderError("unavailable", "no model provider could serve the request: " + ", ".join(errors), retryable=False)
+        err.failed_usage = failed_usage  # hosted attempts that may have been billed are still metered by the caller
+        raise err
+
+    @staticmethod
+    def _failed_row(provider: Provider, e: ProviderError, elapsed_ms: int) -> ModelUsage | None:
+        """A usage row for a failed HOSTED attempt that may have cost money, else None (401, 429, connect failures bill nothing)."""
+        if not getattr(provider, "is_hosted", False) or provider.name == "deterministic":
+            return None
+        if e.billed is not None:  # the provider answered (and billed) but the answer was unusable: tokens as reported, cost if priced
+            b = e.billed
+            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), input_tokens=int(b.get("input_tokens", 0)),
+                              output_tokens=int(b.get("output_tokens", 0)), cost_usd=b.get("cost_usd"), latency_ms=elapsed_ms,
+                              degraded=True, reason=f"{provider.name}:{e.kind}")
+        if e.kind == "timeout":  # the provider may have generated (and billed) the answer we stopped waiting for: unknown, not free
+            return ModelUsage(provider=provider.name, model=getattr(provider, "model", ""), cost_usd=None, latency_ms=elapsed_ms,
+                              degraded=True, reason=f"{provider.name}:timeout")
+        return None
 
     def require_ai(self, policy: str) -> None:
         if policy != POLICY_DETERMINISTIC and not self.is_ai_available(policy) and policy == POLICY_LOCAL_ONLY:

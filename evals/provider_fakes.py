@@ -9,7 +9,8 @@ code path that forwards provider text would leak it and fail the tests.
 
 Behaviours, consumed in order from `script` (then "ok"):
   ok  auth  quota  rate_limit  rate_limit_retry_after  server  overloaded  html_504  bad_request
-  malformed  empty  null_content  truncated  refusal  timeout  connect_error
+  malformed  empty  null_content  truncated  refusal  timeout  connect_timeout  connect_error
+  no_usage  partial_usage   (a valid 200 whose `usage` block is missing, or lacks completion_tokens)
 """
 
 from __future__ import annotations
@@ -158,6 +159,14 @@ class FakeProvider:
             msgs = body.get("messages", [{}, {}])
             text = self.answer(str(msgs[0].get("content", "")), str(msgs[-1].get("content", "")))
             return httpx.Response(200, json=ok_body(self.provider, text, model=self.model or body.get("model", "m")))
+        if behaviour in ("no_usage", "partial_usage"):
+            msgs = body.get("messages", [{}, {}])
+            full = ok_body(self.provider, self.answer(str(msgs[0].get("content", "")), str(msgs[-1].get("content", ""))), model=self.model or body.get("model", "m"))
+            if behaviour == "no_usage":
+                full.pop("usage")
+            else:
+                full["usage"] = {"prompt_tokens": 1200}  # completion_tokens missing
+            return httpx.Response(200, json=full)
         if behaviour == "malformed":
             return httpx.Response(200, content=b'{"id": "x", "choices": [{"message": {"content": "tru')
         if behaviour == "empty":
@@ -175,6 +184,8 @@ class FakeProvider:
             raise httpx.ReadTimeout("timed out", request=request)
         if behaviour == "connect_error":
             raise httpx.ConnectError("connection refused", request=request)
+        if behaviour == "connect_timeout":
+            raise httpx.ConnectTimeout("connect timed out", request=request)
         status, headers, body = error_response(self.provider, behaviour, key=self.key)
         if isinstance(body, str):
             return httpx.Response(status, content=body.encode(), headers=headers)
@@ -244,6 +255,10 @@ class FakeAnthropic:
             return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], stop_reason=stop, model=kw.get("model", "m"), usage=usage, _request_id="req_011CSHoEeqs5C35K")
         if behaviour == "ok":
             return msg(self.answer(str(kw.get("system", "")), str(kw["messages"][-1]["content"])))
+        if behaviour in ("no_usage", "partial_usage"):
+            m = msg(self.answer(str(kw.get("system", "")), str(kw["messages"][-1]["content"])))
+            m.usage = None if behaviour == "no_usage" else SimpleNamespace(input_tokens=1200)
+            return m
         if behaviour == "malformed":
             return SimpleNamespace(content=None, stop_reason="end_turn", model="m", usage=usage)  # a body the SDK parsed oddly
         if behaviour in ("empty", "null_content"):

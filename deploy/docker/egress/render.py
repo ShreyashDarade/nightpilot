@@ -48,8 +48,9 @@ def render(template: str, env: dict[str, str] | None = None) -> tuple[str, list[
     }}
   }}"""
         )
+    resolver = " ".join((env if env is not None else os.environ).get("TP_EGRESS_RESOLVER", "1.1.1.1 8.8.8.8").split())
     sni_map = "\n".join(f"    {h} {h}:443;" for h in tls)
-    out = (template.replace("${PROVIDER_SERVERS}", "\n".join(http_blocks)).replace("${SNI_ALLOWLIST}", sni_map))
+    out = (template.replace("${PROVIDER_SERVERS}", "\n".join(http_blocks)).replace("${SNI_ALLOWLIST}", sni_map).replace("${RESOLVER}", resolver))
     return out, [*tls, *extra]
 
 

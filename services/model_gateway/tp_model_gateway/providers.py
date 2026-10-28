@@ -144,23 +144,29 @@ class AnthropicProvider:
                 raise
         latency = int((time.monotonic() - t0) * 1000)
 
+        usage = getattr(msg, "usage", None)
+        reported = usage is not None and all(isinstance(getattr(usage, f, None), int | float) for f in ("input_tokens", "output_tokens"))
+        tin = (int(usage.input_tokens or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) + int(getattr(usage, "cache_read_input_tokens", 0) or 0)) if reported else 0
+        tout = int(usage.output_tokens or 0) if reported else 0
+
+        def billed() -> dict[str, Any]:
+            return {"input_tokens": tin, "output_tokens": tout, "cost_usd": cost_usd(self.model, tin, tout) if reported else None}
+
         if getattr(msg, "stop_reason", None) == "refusal":
-            raise ProviderError("refusal", "model declined the request", retryable=False)
+            raise ProviderError("refusal", "model declined the request", retryable=False, billed=billed())
         blocks = getattr(msg, "content", None)
         if not isinstance(blocks, list | tuple):
-            raise ProviderError("bad_response", "anthropic returned an unusable response (no content)", retryable=False)
+            raise ProviderError("bad_response", "anthropic returned an unusable response (no content)", retryable=False, billed=billed())
         text = "".join(b.text for b in blocks if getattr(b, "type", None) == "text" and isinstance(getattr(b, "text", None), str))
         if getattr(msg, "stop_reason", None) == "max_tokens" and not text.strip():
-            raise ProviderError("server", "output truncated before any text was produced", retryable=False)
+            raise ProviderError("server", "output truncated before any text was produced", retryable=False, billed=billed())
         if not text.strip():
-            raise ProviderError("bad_response", "anthropic returned an unusable response (empty content)", retryable=False)
-        usage = getattr(msg, "usage", None)
-        tin = int(getattr(usage, "input_tokens", 0) or 0) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0) + int(getattr(usage, "cache_read_input_tokens", 0) or 0)
-        tout = int(getattr(usage, "output_tokens", 0) or 0)
+            raise ProviderError("bad_response", "anthropic returned an unusable response (empty content)", retryable=False, billed=billed())
         return LLMResponse(
             text=text, provider=self.name, model=getattr(msg, "model", None) or self.model,
             input_tokens=tin, output_tokens=tout, latency_ms=latency,
-            cost_usd=cost_usd(self.model, tin, tout), request_id=getattr(msg, "_request_id", None),
+            cost_usd=cost_usd(self.model, tin, tout) if reported else None, usage_reported=reported,
+            request_id=getattr(msg, "_request_id", None),
         )
 
     @staticmethod

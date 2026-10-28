@@ -26,8 +26,9 @@ def cost_summary(usages: Iterable[ModelUsage]) -> CostSummary:
     rows = list(usages)
     unknown = sum(1 for u in rows if u.cost_usd is None)
     total = round(sum(u.cost_usd for u in rows if u.cost_usd is not None), 6)
+    priced_hosted = sum(1 for u in rows if u.cost_usd is not None and u.provider != "deterministic")
     if not unknown:
         return CostSummary(total, True, 0, _money(total))
-    if unknown == len(rows):
+    if not priced_hosted:  # only unknown-price calls plus free deterministic rows: there is no known amount to show
         return CostSummary(total, False, unknown, "unmetered")
     return CostSummary(total, False, unknown, f"at least {_money(total)} ({unknown} call(s) unmetered)")

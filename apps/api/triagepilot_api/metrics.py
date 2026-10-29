@@ -13,6 +13,7 @@ import os
 import threading
 import time
 from collections.abc import Iterable
+from typing import Any
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -53,7 +54,7 @@ MODEL_UNMETERED = Counter("tp_model_unmetered_calls_total", "Hosted model calls 
 MODEL_TOKENS = Counter("tp_model_tokens_total", "Reported model tokens", ["provider", "purpose", "direction"], registry=REGISTRY)
 
 INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and result", ["source", "result"], registry=REGISTRY)
-INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed)", ["result"], registry=REGISTRY)
+INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated)", ["result"], registry=REGISTRY)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)
@@ -183,7 +184,10 @@ _INTERNAL = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "1
 
 
 def _internal_peer(request: Request) -> bool:
-    peer = request.client.host if request.client else ""
+    return internal_address(request.client.host if request.client else "")
+
+
+def internal_address(peer: str) -> bool:
     try:
         ip = ipaddress.ip_address(peer)
     except ValueError:
@@ -192,13 +196,17 @@ def _internal_peer(request: Request) -> bool:
 
 
 def allowed(request: Request) -> bool:
+    return allowed_for(request.client.host if request.client else "", request.headers)
+
+
+def allowed_for(peer: str, headers: Any) -> bool:  # noqa: ANN401 - any case-insensitive mapping (Starlette or http.server headers)
     """Internal network only: a configured bearer token, else a private/loopback peer that did NOT arrive through the public proxy
     (public traffic always carries X-Forwarded-For)."""
     token = get_settings().metrics_token
     if token:
-        auth = request.headers.get("authorization", "")
+        auth = headers.get("authorization", "") or ""
         return auth.lower().startswith("bearer ") and hmac.compare_digest(auth.split(" ", 1)[1].strip(), token)
-    return _internal_peer(request) and "x-forwarded-for" not in request.headers and "x-forwarded-host" not in request.headers
+    return internal_address(peer) and headers.get("x-forwarded-for") is None and headers.get("x-forwarded-host") is None
 
 
 # ------------------------------------------------------------------ RED middleware

@@ -353,7 +353,7 @@ client with redirect URI `<TP_PUBLIC_URL>/auth/callback`, a `groups` claim in th
 | IdP | `TP_OIDC_ISSUER`, `TP_OIDC_CLIENT_ID`, `TP_OIDC_ROLE_MAP`; client secret in `secrets/keycloak_api_client_secret`; keep `TP_LOCAL_LOGIN=0` |
 | SMTP | `TP_SMTP_HOST`, `TP_SMTP_PORT`, `TP_SMTP_FROM`, `TP_SMTP_STARTTLS=1`; alert mail: `observability/alertmanager/alertmanager.yml` |
 | S3 | `TP_S3_ENDPOINT`, `TP_S3_REGION`, `TP_S3_APP_ACCESS_KEY` + `secrets/minio_app_secret_key`; backups: `TP_BACKUP_S3_ENDPOINT`, `TP_BACKUP_S3_ACCESS_KEY`, `secrets/minio_backup_secret_key` |
-| Wazuh / Elastic / Kafka | Connectors are configured per tenant (`POST /v1/connectors`): Wazuh reads your **indexer** (`wazuh-alerts-*`, a read-only role), Elastic reads Kibana's detection API or `.alerts-security.alerts-*`; add their hosts to `TP_OUTBOUND_ALLOW` when they are private. The lab Wazuh indexer runs without its security plugin (`deploy/prod/wazuh/indexer.yml`), which production must not copy. `TP_KAFKA_BOOTSTRAP` is for a future Kafka intake |
+| Wazuh / Elastic / Kafka | Connectors are configured per tenant (`POST /v1/connectors`): Wazuh reads your **indexer** (`wazuh-alerts-*`, a read-only role), Elastic reads Kibana's detection API or `.alerts-security.alerts-*`; add their hosts to `TP_OUTBOUND_ALLOW` when they are private. The lab Wazuh indexer runs without its security plugin (`deploy/prod/wazuh/indexer.yml`), which production must not copy. `TP_KAFKA_BOOTSTRAP` is the async intake's queue |
 | Outbound allowlist | `TP_OUTBOUND_ALLOW`: private hosts the SSRF guard may reach (defaults to the local stand-ins) |
 
 **Backups and restore.** The `backup` service runs `pg_dump` daily (`TP_BACKUP_INTERVAL_S`) inside an exported snapshot,
@@ -433,18 +433,17 @@ to the API and the gateway, and the gateway only to public 443.
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
 | 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
-| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0024), nothing committed; load target of 500 events/s per tenant not met (about 25 events/s per worker today), see `docs/supervisor/STATUS.md` |
+| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0031); async intake built (stored + queued, consumed in batches); the load gate at 120 events/s failed (r5) and its fixes (one writer per tenant, rollups off the request path, single-leader recovery, sweeper, worker metrics) are in, gate r6 pending, see `docs/supervisor/STATUS.md` |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
 
 **Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
 121 ms on SQLite and about 220 ms on Postgres (SLO 300 ms). Investigations run on a bounded, per-tenant fair run
 queue (`TP_MAX_CONCURRENT_RUNS`, default 8), so the request path only enqueues. SOC metrics read 15-minute rollups
-maintained on the write path: at 100k alerts a 92-day window takes 113 ms against 3.1 s for a full recount, and the
+that a background flusher keeps current (a write only appends a dirty-bucket mark; a read computes unflushed buckets live, so no request ever waits on a rollup lock): at 100k alerts a 92-day window takes 113 ms against 3.1 s for a full recount, and the
 results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
 time (a database lease).
 
-Known limits today: ingest tops out at about 25 events/s per API worker per tenant (an opt-in asynchronous intake is
-proposed, not built); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
+Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: about 50 events/s per consumer process on mixed traffic measured locally, gate r6 on the prod stack pending); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
 ingest; a `customer_viewer` user needs the shared `Role` schema updated before it can sign in; the opt-in live tests
 (Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral are supported but not live-verified (not required for this release).
 

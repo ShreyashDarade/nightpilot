@@ -1,6 +1,7 @@
 """KafkaQueue: the IntakeQueue on a Kafka-API broker (Redpanda or Apache Kafka).
 
-* One topic keyed by tenant id: all messages of a tenant land on one partition, so a tenant's events are consumed in the order they were published.
+* One topic keyed by tenant id: all messages of a tenant land on one partition, so ONE consumer of the group handles a tenant at a time (the consumer's write
+  phase is serialised per tenant anyway; spreading a tenant over partitions only made consumers queue on each other's lock) and its events come in publish order.
 * At-least-once: ``poll`` hands out one message and commits it when the NEXT ``poll`` (or ``close``) happens. A consumer that dies between the two gets the
   message again; the pipeline already ignores a raw event it has seen (idempotent), so a redelivery is harmless.
 * Dead letters go to their own topic with the sanitized reason (never payloads or secrets), and are readable back for triage/replay.
@@ -46,6 +47,10 @@ class KafkaSettings:
     ssl_cafile: str | None = None
     request_timeout_ms: int = 10_000
     max_poll_records: int = 500  # one poll can return a whole batch (a consumer processes batches, not single messages)
+    # Poll-to-commit budget: a consumer that does not poll again within max_poll_interval_ms is evicted from the group (a rebalance, and its partitions' work restarts).
+    # The consumer bounds one pass (lock waits, retries, the write itself) well under this (TP_INTAKE_POLL_BUDGET_S, default 120 s), so 300 s leaves 2.5x headroom.
+    max_poll_interval_ms: int = 300_000
+    session_timeout_ms: int = 30_000  # liveness is the heartbeat thread's job, independent of how long a batch takes
     max_depth: int = 1_000_000  # publish refuses (QueueFull) beyond this many undelivered messages, like the other backends
 
     def client_args(self) -> dict[str, Any]:
@@ -112,7 +117,9 @@ class KafkaQueue:
     def _cons(self) -> Any:  # noqa: ANN401
         if self._consumer is None:
             self._consumer = self._consumer_f(self.cfg.topic, **self.cfg.client_args(), group_id=self.cfg.group, enable_auto_commit=False,
-                                              auto_offset_reset="earliest", max_poll_records=self.cfg.max_poll_records, consumer_timeout_ms=0)
+                                              auto_offset_reset="earliest", max_poll_records=self.cfg.max_poll_records, consumer_timeout_ms=0,
+                                              max_poll_interval_ms=self.cfg.max_poll_interval_ms, session_timeout_ms=self.cfg.session_timeout_ms,
+                                              heartbeat_interval_ms=max(1000, self.cfg.session_timeout_ms // 10))
         return self._consumer
 
     def _send(self, topic: str, key: str, value: str) -> None:
@@ -128,9 +135,7 @@ class KafkaQueue:
     def publish(self, message: IntakeMessage) -> None:
         if self.cfg.max_depth and self._depth_now() >= self.cfg.max_depth:
             raise QueueFull()
-        # keyed by tenant AND raw event: a tenant's load spreads over every partition (and so over every consumer) instead of one. Order within a tenant is not needed:
-        # counts and first/last-seen are commutative and the consumer's write phase is serialised per tenant.
-        self._send(self.cfg.topic, f"{message.tenant_id}:{message.raw_event_id}", message.dumps())
+        self._send(self.cfg.topic, message.tenant_id, message.dumps())  # keyed by tenant: one partition, so one consumer per tenant (see the module docstring)
 
     def poll(self, timeout: float = 0.0) -> IntakeMessage | None:
         with self._lock:

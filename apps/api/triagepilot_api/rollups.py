@@ -6,11 +6,15 @@ report timezone can be served from the same buckets. A read merges the buckets t
 two partial edges (at most 15 minutes each) live, with the SAME aggregation code that builds the buckets, so rollup and live results
 agree by construction (``tests/backend/test_rollups.py`` also compares both against the original full computation).
 
-Write path: a session that flushes alerts/runs/cases/actions/pages records which (tenant, bucket, facet) it touched. In
-``before_commit``, inside the same transaction, those facets are recomputed from the source rows and upserted, under a per-bucket
-lock (Postgres advisory lock; SQLite writers are already serialized), so the rollup commits atomically with the change and two
-concurrent writers cannot overwrite each other with stale numbers. ``rebuild`` repopulates a tenant from scratch (CLI:
-``scripts/rebuild_rollups.py``); a tenant that has never been built is built lazily on its first metrics read.
+Write path (OFF the request path): a session that flushes alerts/runs/cases/actions/pages records which (tenant, bucket, facet) it touched, and in
+``before_commit`` appends one row per bucket to ``metric_rollup_dirty`` in the same transaction (so a rolled-back write leaves no mark). That is a plain INSERT: it takes
+no lock and waits for nobody, however many writers touch the same bucket. ``flush_dirty`` (one leader process, every few seconds) recomputes the marked buckets from the
+source rows under a per-bucket advisory lock and deletes the marks it covered; writers and readers never take that lock.
+
+Read path: stored buckets are merged with the head/tail computed live; a bucket that still has a mark is computed live too (the same aggregation code), so the answer is
+current the moment a write commits, not when the flusher gets to it. Too many marked buckets in the window (a flusher that is down) means the whole window is computed live.
+``build_tenant`` / ``rebuild`` repopulate a tenant from scratch (CLI: ``scripts/rebuild_rollups.py``); a tenant that has never been built is built by the flusher (until
+then its metrics are computed live: slower, never wrong).
 
 Facets (each keyed by its own timestamp column):
   a  alerts by first_seen: priority/status counts, technique counts, triage samples, closed-alert update times
@@ -32,9 +36,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
+from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import (
     ActionStatus,
     AlertStatus,
@@ -51,12 +55,14 @@ from .db.models import (
     AlertRow,
     CaseRow,
     InvestigationRunRow,
+    MetricRollupDirtyRow,
     MetricRollupRow,
     PageRow,
     RollupStateRow,
 )
 
 BUCKET_S = 900
+MAX_LIVE_DIRTY = 200  # more marked buckets than this inside a window: compute the whole window live instead of one bucket at a time
 FACETS = ("a", "r", "c", "x", "p")
 _SLUG = re.compile(r"[^a-z0-9_.-]+")
 _CHUNK = 400
@@ -358,19 +364,39 @@ def assemble(m: Merged, db: Session, tenant_id: str, wf: datetime, wt: datetime,
     )
 
 
-def metrics_from_rollups(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str, tz: ZoneInfo, now: datetime) -> SocMetrics:
-    """Full buckets from ``metric_rollups``; the (at most 15 minute) head and tail computed live with the same aggregation."""
+def dirty_buckets(db: Session, tenant_id: str, lo: datetime, hi: datetime) -> dict[datetime, set[str]]:
+    """Buckets in [lo, hi) with a write the flusher has not folded in yet, and the facets that write touched. Read-only, no lock."""
+    out: dict[datetime, set[str]] = defaultdict(set)
+    for b, facets in db.execute(select(MetricRollupDirtyRow.bucket_start, MetricRollupDirtyRow.facets).where(
+            MetricRollupDirtyRow.tenant_id == tenant_id, MetricRollupDirtyRow.bucket_start >= lo, MetricRollupDirtyRow.bucket_start < hi)):
+        out[aware(b)].update(facets)
+    return out
+
+
+def metrics_from_rollups(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str, tz: ZoneInfo, now: datetime) -> SocMetrics | None:
+    """Full buckets from ``metric_rollups``; the (at most 15 minute) head and tail computed live with the same aggregation; a bucket with an unflushed write is computed
+    live as well. None when too many buckets are marked (the caller computes the whole window live). Never takes a lock."""
     wf, wt = aware(wf), aware(wt)
     b0, b1 = ceil_bucket(wf), floor_bucket(wt)
     m = Merged()
     if b1 <= b0:  # shorter than one aligned bucket: all live
         m.add(compute_part(db, tenant_id, wf, wt, True, False))
     else:
+        dirty = dirty_buckets(db, tenant_id, b0, b1)  # BEFORE the stored buckets: a flush that lands in between has already written the bucket we are about to read
+        if len(dirty) > MAX_LIVE_DIRTY:
+            return None
         if wf < b0:
             m.add(compute_part(db, tenant_id, wf, b0, False, False))
-        for (data,) in db.execute(select(MetricRollupRow.data).where(
+        seen: set[datetime] = set()
+        for b, data in db.execute(select(MetricRollupRow.bucket_start, MetricRollupRow.data).where(
                 MetricRollupRow.tenant_id == tenant_id, MetricRollupRow.bucket_start >= b0, MetricRollupRow.bucket_start < b1)):
+            b = aware(b)
+            seen.add(b)
+            if b in dirty:
+                data = {**data, **compute_part(db, tenant_id, b, b + timedelta(seconds=BUCKET_S), False, True, sorted(dirty[b]))}
             m.add(data)
+        for b in sorted(set(dirty) - seen):  # a bucket no stored row exists for yet (its first write is still unflushed)
+            m.add(compute_part(db, tenant_id, b, b + timedelta(seconds=BUCKET_S), False, True, sorted(dirty[b])))
         m.add(compute_part(db, tenant_id, b1, wt, True, False))
     return assemble(m, db, tenant_id, wf, wt, tz_name, tz, now)
 
@@ -390,10 +416,15 @@ def _is_empty(data: dict[str, Any]) -> bool:
             and not data.get("x", {}).get("open") and not data.get("p"))
 
 
-def recompute_bucket(db: Session, tenant_id: str, bucket: datetime, facets: Iterable[str]) -> None:
+def _empty_parts() -> dict[str, Any]:
+    return {"a": agg_alerts([], {}, True), "r": agg_runs([], True), "c": agg_cases([], []), "x": agg_actions([]), "p": 0}
+
+
+def recompute_bucket(db: Session, tenant_id: str, bucket: datetime, facets: Iterable[str], *, from_scratch: bool = False) -> None:
+    """``from_scratch`` (rebuild): the stored data is not trusted and not merged: every facet is the empty value unless ``facets`` computes it."""
     _lock(db, tenant_id, bucket)  # lock first, THEN read the source rows: we see everything committed before us
     row = db.get(MetricRollupRow, (tenant_id, bucket))
-    data = dict(row.data) if row is not None else {}
+    data = _empty_parts() if from_scratch else (dict(row.data) if row is not None else {})
     data.update(compute_part(db, tenant_id, bucket, bucket + timedelta(seconds=BUCKET_S), False, True, facets))
     if _is_empty(data):
         if row is not None:
@@ -407,6 +438,58 @@ def recompute_bucket(db: Session, tenant_id: str, bucket: datetime, facets: Iter
 
 def tenant_state(db: Session, tenant_id: str) -> RollupStateRow | None:
     return db.get(RollupStateRow, tenant_id)
+
+
+def build_tenant(tenant_id: str) -> dict[str, int]:
+    """Build (or repair) one tenant's rollups, in the flusher / CLI (never on a request). The state row is committed FIRST, so every write from then on is marked and the
+    flusher folds it in; the marks that already exist are covered by the rebuild itself and removed with it."""
+    from .db.base import tenant_session
+
+    with tenant_session(tenant_id) as db:
+        if db.get(RollupStateRow, tenant_id) is None:
+            db.add(RollupStateRow(tenant_id=tenant_id, complete=False, built_at=utcnow()))
+    with tenant_session(tenant_id) as db:
+        covered = list(db.execute(select(MetricRollupDirtyRow.id).where(MetricRollupDirtyRow.tenant_id == tenant_id)).scalars())
+        res = rebuild(db, tenant_id)
+        for i in range(0, len(covered), _CHUNK):
+            db.execute(delete(MetricRollupDirtyRow).where(MetricRollupDirtyRow.tenant_id == tenant_id, MetricRollupDirtyRow.id.in_(covered[i:i + _CHUNK])))
+    return res
+
+
+def flush_dirty(tenant_ids: Iterable[str] | None = None, *, per_tenant: int = 500) -> int:
+    """Fold marked buckets into ``metric_rollups`` (and build tenants that have no rollups yet). Run by ONE process at a time (lease ``rollup-flusher``); the per-bucket
+    advisory lock only protects against a second flusher or a rebuild. Returns the marks handled (0 = nothing left to do)."""
+    from .db.base import system_session, tenant_session
+    from .db.models import TenantRow
+
+    with system_session() as sdb:
+        tenants = list(sdb.execute(select(TenantRow.id).where(TenantRow.status == "active")).scalars())
+    if tenant_ids is not None:
+        tenants = [t for t in tenants if t in set(tenant_ids)]
+    handled = 0
+    for tid in tenants:
+        with tenant_session(tid, read_only=True) as db:
+            state = db.get(RollupStateRow, tid)
+            built = state is not None and state.complete
+        if not built:
+            build_tenant(tid)
+            handled += 1
+            continue
+        with tenant_session(tid) as db:
+            marks = db.execute(select(MetricRollupDirtyRow.id, MetricRollupDirtyRow.bucket_start, MetricRollupDirtyRow.facets).where(
+                MetricRollupDirtyRow.tenant_id == tid).order_by(MetricRollupDirtyRow.bucket_start).limit(per_tenant)).all()
+            if not marks:
+                continue
+            todo: dict[datetime, set[str]] = defaultdict(set)
+            for _id, b, facets in marks:
+                todo[aware(b)].update(facets)
+            for b in sorted(todo):  # fixed order: no lock-order deadlocks between flushers
+                recompute_bucket(db, tid, b, sorted(todo[b]))
+            ids = [m[0] for m in marks]
+            for i in range(0, len(ids), _CHUNK):  # only the marks READ above: one that arrived meanwhile stays for the next round
+                db.execute(delete(MetricRollupDirtyRow).where(MetricRollupDirtyRow.tenant_id == tid, MetricRollupDirtyRow.id.in_(ids[i:i + _CHUNK])))
+            handled += len(marks)
+    return handled
 
 
 def rebuild(db: Session, tenant_id: str) -> dict[str, int]:
@@ -427,7 +510,7 @@ def rebuild(db: Session, tenant_id: str) -> dict[str, int]:
     for (b,) in db.execute(select(MetricRollupRow.bucket_start).where(MetricRollupRow.tenant_id == tenant_id)):
         keys[aware(b)].update(FACETS)  # stale rows (data that no longer exists) are recomputed to empty and removed
     for b in sorted(keys):
-        recompute_bucket(db, tenant_id, b, sorted(keys[b]))
+        recompute_bucket(db, tenant_id, b, sorted(keys[b]), from_scratch=True)
     db.flush()
     state.complete, state.built_at = True, utcnow()
     return {"buckets": len(keys)}
@@ -489,10 +572,12 @@ def install(factory: Any) -> None:  # noqa: ANN401 - a sessionmaker
                 fs = session.execute(select(AlertRow.first_seen).where(AlertRow.tenant_id == tid, AlertRow.id == aid)).scalar_one_or_none()
                 if fs is not None:
                     pending.setdefault((tid, floor_bucket(fs)), set()).add("a")
-            for (tid, bucket) in sorted(pending, key=lambda k: (k[0], k[1])):  # fixed order: no lock-order deadlocks
-                if session.get(RollupStateRow, tid) is None:  # never built: the first read builds it from the source rows
+            now = utcnow()
+            for (tid, bucket) in sorted(pending, key=lambda k: (k[0], k[1])):
+                if session.get(RollupStateRow, tid) is None:  # never built: the flusher builds it from the source rows (and a read computes live until then)
                     continue
-                recompute_bucket(session, tid, bucket, sorted(pending[(tid, bucket)]))
+                # an append-only mark: a plain INSERT, no lock, no wait. The flusher recomputes the bucket later; a read computes it live meanwhile.
+                session.add(MetricRollupDirtyRow(id=new_id("rd"), tenant_id=tid, bucket_start=bucket, facets="".join(sorted(pending[(tid, bucket)])), marked_at=now))
             session.flush()
         finally:
             session.info["tp_rollup_busy"] = False

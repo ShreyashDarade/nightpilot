@@ -932,6 +932,19 @@ class MetricRollupRow(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
 
 
+class MetricRollupDirtyRow(Base):
+    """A write that changed source rows of one rollup bucket: an append-only mark (never updated, so concurrent writers never wait on each other). The rollup flusher
+    recomputes the bucket and deletes the marks it covered; a read computes marked buckets live (see triagepilot_api.rollups)."""
+
+    __tablename__ = "metric_rollup_dirty"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    bucket_start: Mapped[datetime] = mapped_column(UTCDateTime)
+    facets: Mapped[str] = mapped_column(String(8))  # letters of rollups.FACETS
+    marked_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    __table_args__ = (Index("ix_metric_rollup_dirty_tenant_bucket", "tenant_id", "bucket_start"),)
+
+
 class RollupStateRow(Base):
     """Per tenant: have the rollups been built (complete)? Until then metrics are computed live and the first read builds them."""
 

@@ -37,8 +37,7 @@ def main() -> int:
     bad = 0
     for t in tenants:
         t0 = time.perf_counter()
-        with tenant_session(t) as db:
-            res = rollups.rebuild(db, t)
+        res = rollups.build_tenant(t)
         print(f"{t}: {res['buckets']} buckets rebuilt in {time.perf_counter() - t0:.1f}s")
         if a.verify:
             wt = utcnow()

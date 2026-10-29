@@ -14,17 +14,22 @@ visible p95 < 10 s.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import os
+import random
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from tp_ingestion import (
     EnvelopeError,
     IntakeMessage,
@@ -44,6 +49,7 @@ from .db.base import tenant_session
 from .db.models import DeadLetterRow, RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
+from .ingest_service import TenantBusy
 from .pipeline import IdFactory, finalize_alerts, finish_batch, preload_batch, prepare_raw, process_raw
 from .services import blobs, enrichment, queue
 
@@ -155,33 +161,88 @@ def publish(messages: list[IntakeMessage]) -> int:
     return sent
 
 
-def sweep(now: Any = None, *, limit: int = 1000, tenant_ids: list[str] | None = None) -> int:  # noqa: ANN401
-    """Re-publish rows that were accepted but never reached (or never left) the queue: published-after-commit failures, a queue that lost its data, a consumer that died
-    with messages in flight. Idempotent: consumers skip rows that are no longer ``queued``. Called from the background loop (leader only)."""
+_republished: dict[str, float] = {}  # raw event id -> monotonic time this process last put it back on the queue (the cooldown)
+_republished_lock = threading.Lock()
+
+
+def sweep(now: Any = None, *, limit: int = 1000, tenant_ids: list[str] | None = None, leader: bool = True) -> int:  # noqa: ANN401
+    """Re-publish rows that were accepted but never reached (or never left) the queue: a publish that failed after the commit, a queue that lost its data, a consumer that died
+    with messages in flight. Idempotent: consumers skip rows that are no longer ``queued``.
+
+    It is a RECOVERY path, so it must never add load of its own (it once did: every cycle re-published every row still waiting its turn behind a deep queue, and the queue
+    depth grew by thousands per minute while the acked POSTs were a handful). Hence:
+
+    * only the sweep leader runs it (lease ``intake-sweeper``): N workers do not each re-publish the same rows;
+    * only while the queue is nearly empty (``intake_sweep_idle_depth``): a deep queue means rows are waiting, not lost;
+    * only rows older than ``intake_sweep_age_s``, at most ``intake_sweep_per_cycle`` per call (all tenants together), and a row it re-published is left alone for
+      ``intake_sweep_cooldown_s``."""
+    from . import leases
     from .db.base import system_session
     from .db.models import TenantRow
 
-    now = now or utcnow()
     s = get_settings()
+    if leader and not leases.try_acquire("intake-sweeper", ttl_s=max(60.0, s.intake_sweep_age_s / 2)):
+        return 0
+    try:
+        if queue().depth() > s.intake_sweep_idle_depth:
+            return 0
+    except Exception:  # noqa: BLE001 - a broker that cannot even report its depth cannot take a re-publish either; try again next cycle
+        return 0
+    now = now or utcnow()
     cutoff = now - timedelta(seconds=s.intake_sweep_age_s)
+    mono = time.monotonic()
+    with _republished_lock:
+        for rid in [r for r, t in _republished.items() if mono - t > s.intake_sweep_cooldown_s]:
+            del _republished[rid]
     with system_session() as sdb:
         tenants = list(sdb.execute(select(TenantRow.id).where(TenantRow.status == "active")).scalars())
     if tenant_ids is not None:
         tenants = [t for t in tenants if t in tenant_ids]
+    budget = min(limit, s.intake_sweep_per_cycle) if tenant_ids is None else limit
     sent = 0
     for tid in tenants:
+        if budget <= 0:
+            break
         with tenant_session(tid, read_only=True) as db:
             rows = list(db.execute(select(RawEventRow.id, RawEventRow.source, RawEventRow.correlation_id).where(
-                RawEventRow.tenant_id == tid, RawEventRow.mapping_status == QUEUED, RawEventRow.received_at < cutoff).order_by(RawEventRow.received_at).limit(limit)))
+                RawEventRow.tenant_id == tid, RawEventRow.mapping_status == QUEUED, RawEventRow.received_at < cutoff).order_by(RawEventRow.received_at)
+                .limit(budget + len(_republished))))
+        with _republished_lock:
+            rows = [r for r in rows if r[0] not in _republished][:budget]
         if rows:
             msgs = [IntakeMessage(id=new_id("msg"), tenant_id=tid, source=src, raw_event_id=rid, correlation_id=corr or "", extra={"actor": "system:intake-recovery"})
                     for rid, src, corr in rows]
-            sent += publish(msgs)
+            n = publish(msgs)
+            with _republished_lock:
+                _republished.update({m.raw_event_id: mono for m in msgs})
+            budget -= len(msgs)
+            sent += n
             metrics.INTAKE.labels("recovered").inc(len(msgs))
     return sent
 
 
 # ------------------------------------------------------------------ consumer side
+
+
+# lock_not_available, deadlock, serialization failure, query_canceled, too_many_connections, admin_shutdown, connection failures
+TRANSIENT_SQLSTATES = {"55P03", "40P01", "40001", "57014", "53300", "57P01", "08000", "08003", "08006"}
+
+_tenant_locks: dict[str, threading.Lock] = {}
+_tenant_locks_guard = threading.Lock()
+
+
+@contextlib.contextmanager
+def tenant_mutex(tenant_id: str, wait_s: float) -> Iterator[None]:
+    """One writer per tenant INSIDE this process, taken before a database connection is: consumer threads of one process that hold messages of the same tenant queue here
+    (holding nothing) instead of each holding a pooled connection while waiting on the database's advisory lock. Across processes the advisory lock does the same job."""
+    with _tenant_locks_guard:
+        lock = _tenant_locks.setdefault(tenant_id, threading.Lock())
+    if not lock.acquire(timeout=max(0.0, wait_s)):
+        raise TenantBusy(tenant_id)
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 class IntakeConsumer:
@@ -191,6 +252,7 @@ class IntakeConsumer:
         self.batch = batch or s.intake_batch
         self.wait_s = wait_s if wait_s is not None else s.intake_batch_wait_ms / 1000
         self.max_attempts = max_attempts or s.intake_max_attempts
+        self.lock_wait_s, self.retry_attempts, self.poll_budget_s = s.intake_lock_wait_s, s.intake_retry_attempts, s.intake_poll_budget_s
 
     # -- one pass
     def _take(self, n: int, timeout: float) -> list[IntakeMessage]:
@@ -208,10 +270,14 @@ class IntakeConsumer:
 
     def run_once(self, timeout: float = 1.0) -> int:
         """Take up to ``batch`` messages (waiting at most ``timeout`` for the first, then up to ``wait_s`` for stragglers so a batch can fill: per-batch work is amortised
-        over its events), process them per tenant. Returns messages handled."""
+        over its events), process them per tenant. Returns messages handled.
+
+        Poll-to-commit is bounded: the whole pass (every tenant's waits, retries and writes) must end within ``intake_poll_budget_s``; a tenant group the budget has no room
+        for is handed back to the queue untouched, so the consumer polls again (and stays in its Kafka group) in time."""
         msgs = self._take(self.batch, timeout)
         if not msgs:
             return 0
+        deadline = time.monotonic() + self.poll_budget_s
         end = time.monotonic() + self.wait_s
         while len(msgs) < self.batch and time.monotonic() < end:
             more = self._take(self.batch - len(msgs), min(0.05, max(0.0, end - time.monotonic())))
@@ -223,7 +289,10 @@ class IntakeConsumer:
         for m in msgs:
             by_tenant[m.tenant_id].append(m)
         for tid, group in by_tenant.items():
-            self._process(tid, group)
+            if time.monotonic() >= deadline:
+                self._hand_back(group)
+                continue
+            self._process(tid, group, deadline)
         return len(msgs)
 
     def drain(self, max_rounds: int = 1000) -> int:
@@ -237,20 +306,64 @@ class IntakeConsumer:
         return total
 
     # -- per tenant
-    def _process(self, tenant_id: str, msgs: list[IntakeMessage]) -> None:
+    @staticmethod
+    def transient(exc: BaseException) -> bool:
+        """A failure that says nothing about the events: a lock wait that timed out, a deadlock / serialization failure, a dropped connection, an exhausted pool, a tenant
+        turn that stayed taken. Retrying the same batch later is right; judging its events one by one is wrong (each would meet the same lock)."""
+        if isinstance(exc, (TenantBusy, PoolTimeout, OperationalError, InterfaceError)):
+            return True
+        if isinstance(exc, DBAPIError):
+            code = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
+            return exc.connection_invalidated or code in TRANSIENT_SQLSTATES
+        return False
+
+    def _attempt(self, tenant_id: str, msgs: list[IntakeMessage], deadline: float) -> bool:
+        """The WHOLE batch in one transaction, retried with exponential backoff (and jitter) while the failure is transient. True = done; False = still transient after
+        ``intake_retry_attempts`` or out of poll budget (the caller hands the batch back); anything else (a poison event) is raised."""
+        delay = 0.25
+        for n in range(self.retry_attempts):
+            try:
+                metrics.INTAKE.labels("processed").inc(self._transaction(tenant_id, msgs, min(float(self.lock_wait_s), max(1.0, deadline - time.monotonic()))))
+                return True
+            except Exception as e:  # noqa: BLE001
+                if not self.transient(e):
+                    raise
+                metrics.INTAKE.labels("lock_retry").inc()
+                log.warning("intake batch of %s for %s hit a transient database condition (%s): attempt %s/%s", len(msgs), tenant_id, type(e).__name__, n + 1, self.retry_attempts)
+                pause = delay * (0.5 + random.random())  # noqa: S311 - jitter, not security
+                if n + 1 >= self.retry_attempts or time.monotonic() + pause >= deadline:
+                    return False
+                time.sleep(pause)
+                delay = min(delay * 2, 5.0)
+        return False
+
+    def _process(self, tenant_id: str, msgs: list[IntakeMessage], deadline: float | None = None) -> None:
+        deadline = deadline if deadline is not None else time.monotonic() + self.poll_budget_s
         try:
-            done = self._transaction(tenant_id, msgs)
-            metrics.INTAKE.labels("processed").inc(done)
+            if not self._attempt(tenant_id, msgs, deadline):
+                self._hand_back(msgs)
             return
         except Exception as e:  # noqa: BLE001
-            log.warning("intake batch failed (%s): retrying event by event", type(e).__name__)
-        for m in msgs:  # isolate a poison event: each message in its own transaction
+            metrics.INTAKE.labels("isolated").inc()
+            log.warning("intake batch failed (%s): isolating the poison event one by one", type(e).__name__)
+        for m in msgs:  # not transient: one bad event. Each message in its own transaction (a transient failure there is again retried, never counted against the event)
             try:
-                metrics.INTAKE.labels("processed").inc(self._transaction(tenant_id, [m]))
+                if not self._attempt(tenant_id, [m], deadline):
+                    self._hand_back([m])
             except Exception as e:  # noqa: BLE001
                 self._failed(tenant_id, m, e)
 
-    def _transaction(self, tenant_id: str, msgs: list[IntakeMessage]) -> int:
+    def _hand_back(self, msgs: list[IntakeMessage]) -> None:
+        """Put messages back on the queue untouched (no attempt is counted: nothing is wrong with them). If even that fails the rows are still ``queued``: the sweeper has them."""
+        metrics.INTAKE.labels("requeued").inc(len(msgs))
+        for m in msgs:
+            try:
+                self.q.publish(m)
+            except Exception:  # noqa: BLE001
+                log.warning("intake hand-back publish failed", exc_info=True)
+                break
+
+    def _transaction(self, tenant_id: str, msgs: list[IntakeMessage], lock_wait_s: float = 30.0) -> int:
         """Three phases, so the tenant lock and a database connection are held only while the database is actually being written:
 
         1. read the queued rows (short read-only transaction), then read the payloads and normalize them (pure Python: no connection held);
@@ -282,8 +395,8 @@ class IntakeConsumer:
             stub = RawEventRow(id=rid, tenant_id=tid, source=source, payload_ref=snapshot[rid][0])  # transient: only prepare_raw reads it
             data = blobs_by_id[rid]
             prepared[rid] = prepare_raw(store, ids, stub, data) if data is not None else None
-        with tenant_session(tenant_id) as db:
-            take_tenant_turn(db, tenant_id)
+        with tenant_mutex(tenant_id, lock_wait_s), tenant_session(tenant_id) as db:
+            take_tenant_turn(db, tenant_id, wait_s=lock_wait_s)
             raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids), RawEventRow.mapping_status == QUEUED)
                                    .order_by(RawEventRow.received_at, RawEventRow.id)).scalars())
             if not raws:

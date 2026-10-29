@@ -83,25 +83,10 @@ def _aware(d: datetime) -> datetime:
 
 
 def ensure_rollups(db: Session, tenant_id: str) -> bool:
-    """True when the tenant's rollups are built. A never-built tenant is built now (once), in a write transaction: on the caller's own
-    session when it is writable, else on a separate short session after the caller's read transaction is released."""
-    from .db.base import tenant_session
-
+    """True when the tenant's rollups are built. A read NEVER builds them (that is a long write under locks, and the request path must not take either): a tenant that
+    is not built yet is answered by the live computation until the rollup flusher (``rollups.flush_dirty``) has built it."""
     st = rollups.tenant_state(db, tenant_id)
-    if st is not None and st.complete:
-        return True
-    read_only = bool(db.get_bind().get_execution_options().get("tp_read"))  # type: ignore[union-attr]
-    try:
-        if read_only:
-            db.rollback()  # no second connection while this one holds a snapshot
-            with tenant_session(tenant_id) as wdb:
-                rollups.rebuild(wdb, tenant_id)
-        else:
-            rollups.rebuild(db, tenant_id)
-            db.flush()
-        return True
-    except Exception:  # noqa: BLE001 - rollups are an optimisation: fall back to the live computation
-        return False
+    return st is not None and st.complete
 
 
 def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str = "UTC") -> SocMetrics:
@@ -110,7 +95,8 @@ def compute_metrics(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_
     tz = zone(tz_name)
     if not ensure_rollups(db, tenant_id):
         return compute_metrics_live(db, tenant_id, wf, wt, tz_name)
-    return rollups.metrics_from_rollups(db, tenant_id, wf, wt, tz_name, tz, utcnow())
+    got = rollups.metrics_from_rollups(db, tenant_id, wf, wt, tz_name, tz, utcnow())
+    return got if got is not None else compute_metrics_live(db, tenant_id, wf, wt, tz_name)  # a flusher that fell far behind: the window is computed live
 
 
 def compute_metrics_live(db: Session, tenant_id: str, wf: datetime, wt: datetime, tz_name: str = "UTC") -> SocMetrics:

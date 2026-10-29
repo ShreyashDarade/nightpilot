@@ -69,6 +69,38 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
         pass
 
 
+def boot_recovery() -> bool:
+    """Re-enqueue the investigation runs a previous process left queued (no-op in sync/test mode). It is a sweep of the whole database, so ONE process of a (re)starting
+    fleet does it: the holder of the ``boot-recovery`` lease, left to expire so the siblings that boot next to it skip it (every uvicorn child used to scan every tenant
+    and re-queue the same runs). True when this process ran it."""
+    from . import leases
+
+    if not leases.try_acquire("boot-recovery", ttl_s=120.0):
+        return False
+    runs.recover()
+    return True
+
+
+def _rollup_loop(stop: threading.Event, interval_s: float = 5.0) -> None:
+    """Folds the write path's dirty-bucket marks into the metric rollups (and builds tenants that have none). Leader-only: one flusher at a time, and no request ever waits
+    for it. While marks remain it runs back to back."""
+    from . import leases, rollups
+
+    log = logging.getLogger("triagepilot.rollups")
+    while not stop.is_set():
+        busy = False
+        try:
+            busy = bool(leases.try_acquire("rollup-flusher", ttl_s=interval_s * 6) and rollups.flush_dirty())
+        except Exception:  # noqa: BLE001
+            log.error("rollup flush failed", exc_info=True)
+        if not busy:
+            stop.wait(interval_s)
+    try:
+        leases.release("rollup-flusher")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
     from . import (
@@ -128,7 +160,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             with system_session() as _db:
                 prod_config.assert_no_demo_users(_db)
         try:
-            runs.recover()  # re-enqueue runs a previous process left queued (no-op in sync/test mode)
+            boot_recovery()
         except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
             logging.getLogger("triagepilot.run_executor").warning("run recovery skipped", exc_info=True)
         stop = threading.Event()
@@ -137,6 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
             threading.Thread(target=_connector_loop, args=(stop,), name="connector-poller", daemon=True).start()
+            threading.Thread(target=_rollup_loop, args=(stop,), name="rollup-flusher", daemon=True).start()
         yield
         stop.set()
         otel.shutdown()  # flush pending spans

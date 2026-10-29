@@ -929,7 +929,7 @@ class ConnectorHealth(Model):
 class Connector(Model):
     id: str
     tenant_id: str
-    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel"]
+    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel", "jira", "servicenow"]
     name: str
     secret_ref: str | None = None  # reference only, never the secret
     config: dict[str, Any] = {}
@@ -939,7 +939,7 @@ class Connector(Model):
 
 
 class ConnectorCreate(Model):
-    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel"]
+    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel", "jira", "servicenow"]
     name: str
     config: dict[str, Any] = {}
     secret: str | None = Field(default=None, json_schema_extra={"writeOnly": True})

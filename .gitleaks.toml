@@ -14,4 +14,9 @@ regexes = [
   '''abcd1234efgh''',
   # Idempotency / external keys are ULID identifiers, not secrets (exk_<26-char Crockford base32>)
   '''exk_[0-9A-HJKMNP-TV-Z]{26}''',
+  # Backend test placeholders (exact values; base64 one decodes to "fake-id:fake-key")
+  '''ZmFrZS1pZDpmYWtlLWtleQ==''',
+  '''sk-rotate-me-0123456789abcdef''',
+  '''sk-test-0123456789abcdef''',
+  '''wh-signing-secret-0123456789abcdef''',
 ]

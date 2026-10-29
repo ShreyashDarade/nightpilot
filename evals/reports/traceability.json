@@ -1,6 +1,6 @@
 {
- "created_at": "2026-10-29T06:19:26.060600+00:00",
- "inputs_hash": "ac9ed37ae8270eec",
+ "created_at": "2026-10-29T06:41:12.038607+00:00",
+ "inputs_hash": "ca922065756405f0",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -9,8 +9,8 @@
   "must_with_passing_link": 17,
   "must_without_passing_link": [],
   "coverage": {
-   "strong": 13,
-   "partial": 11,
+   "strong": 14,
+   "partial": 10,
    "weak": 0,
    "none": 0
   },
@@ -44,16 +44,9 @@
     "coverage": "partial",
     "owner": "backend",
     "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink)."
-   },
-   {
-    "id": "FR-017",
-    "coverage": "partial",
-    "owner": "backend",
-    "gap": "The acceptance sentence (temporary destination outage does not drop an accepted action or hide its final delivery status) is well proven for notification webhooks/Slack/email and for the webhook action bridge. What is missing: the requirement names 'tickets' - there is no Jira/ServiceNow (ticket system) connector in apps/api; create_ticket is only an action type run by the simulator or the generic webhook bridge, so retries/idempotency/delivery history for a ticket destination are untested because the integration does not exist; the delivery history for action dispatch is the action's own result/timeline (no unified delivery-history listing for actions); the notification outage tests use an injected scripted sink and the scheduler/worker loop restart (durable queue surviving a process restart) is not tested. Owner: backend."
    }
   ],
   "failed_links": [
-   "FR-003: tests/backend/test_ingest.py::test_replay_with_same_key_creates_no_duplicates",
    "FR-011: tests/backend/test_seed_history.py::test_closed_cases_have_consistent_timelines"
   ],
   "postgres_lane": {
@@ -237,7 +230,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "Acceptance sentence: POSTing the same body twice with the same Idempotency-Key returns 200 with Idempotent-Replay: true and an identical response, and the alert list still has exactly one alert with occurrence_count 1.",
-     "status": "failed",
+     "status": "passed",
      "tests_run": 1
     },
     {
@@ -345,7 +338,7 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 13,
+   "passing_pytest_links": 14,
    "has_passing_link": true
   },
   {
@@ -1766,8 +1759,8 @@
    "id": "FR-017",
    "priority": "Must",
    "capability": "Integration reliability",
-   "coverage": "partial",
-   "gap": "The acceptance sentence (temporary destination outage does not drop an accepted action or hide its final delivery status) is well proven for notification webhooks/Slack/email and for the webhook action bridge. What is missing: the requirement names 'tickets' - there is no Jira/ServiceNow (ticket system) connector in apps/api; create_ticket is only an action type run by the simulator or the generic webhook bridge, so retries/idempotency/delivery history for a ticket destination are untested because the integration does not exist; the delivery history for action dispatch is the action's own result/timeline (no unified delivery-history listing for actions); the notification outage tests use an injected scripted sink and the scheduler/worker loop restart (durable queue surviving a process restart) is not tested. Owner: backend.",
+   "coverage": "strong",
+   "gap": "Residual only: real Jira/ServiceNow are exercised only through documented-shape fakes (no live tenant); the delivery workers' loop restart is covered by the dead-sender test, not by a process-restart test.",
    "owner": "backend",
    "links": [
     {
@@ -1849,9 +1842,49 @@
      "reason": "UI: Retry delivery dl_3 re-queues a failed delivery and shows 'Delivered on retry' (mocked backend).",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ticketing_flow.py::test_destination_outage_does_not_drop_the_accepted_action_or_hide_its_final_status",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "FR-017 acceptance for tickets: a Jira/ServiceNow destination outage does not drop the accepted create_ticket action and its final delivery status stays visible.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ticketing_flow.py::test_timeout_after_the_issue_was_created_is_adopted_not_duplicated",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A timeout after the remote issue was created is adopted on retry, not duplicated (idempotent ticket delivery).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ticketing_flow.py::test_concurrent_triggers_and_senders_create_one_ticket",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Concurrent triggers and senders create exactly one ticket.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ticketing_flow.py::test_an_exhausted_outage_fails_the_action_visibly_and_a_manager_can_requeue",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "An exhausted outage fails the action visibly and a manager can requeue it.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ticketing_flow.py::test_no_secret_in_any_row_log_line_error_or_response",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "No secret appears in any delivery row, log line, error or response.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 9,
+   "passing_pytest_links": 14,
    "has_passing_link": true
   },
   {

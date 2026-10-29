@@ -14,10 +14,13 @@ visible p95 < 10 s.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import os
 import threading
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
@@ -76,8 +79,27 @@ def check_capacity() -> None:
         raise err
 
 
+def prepare_events(events: Any) -> tuple[list[tuple[int, bytes, str]], list[dict[str, Any]], str]:  # noqa: ANN401
+    """Serialize and hash every event ONCE. Returns ``(prepared, rejected, request_digest)``; the request digest (over the digests, so it identifies the content) is what the
+    idempotency key is checked against: no second canonical-JSON pass over the whole body."""
+    prepared: list[tuple[int, bytes, str]] = []
+    rejected: list[dict[str, Any]] = []
+    h = hashlib.sha256()
+    for index, event in enumerate(events):
+        data, rej = serialize_event(index, event)
+        if rej is not None or data is None:
+            rejected.append((rej or Rejection(index, "INVALID", "invalid event")).as_dict())
+            h.update(b"!" + str(index).encode() + b";")
+            continue
+        digest = sha256_hex(data)
+        prepared.append((index, data, digest))
+        h.update(digest.encode())
+    return prepared, rejected, h.hexdigest()
+
+
 def accept_batch(db: Any, *, tenant_id: str, actor: str, source: str, events: Any, ingest_key: str | None, correlation_id: str,  # noqa: ANN401
-                 source_ip: str | None, ids: IdFactory | None = None) -> tuple[dict[str, Any], list[IntakeMessage]]:
+                 source_ip: str | None, ids: IdFactory | None = None, prepared_events: tuple[list[tuple[int, bytes, str]], list[dict[str, Any]], str] | None = None
+                 ) -> tuple[dict[str, Any], list[IntakeMessage]]:
     """Validate, de-duplicate, preserve and mark ``queued``. Returns the response body and the messages to publish AFTER the caller's transaction commits."""
     ids = ids or IdFactory()
     external = [x for x in supported_sources() if x not in INTERNAL_SOURCES]
@@ -88,14 +110,7 @@ def accept_batch(db: Any, *, tenant_id: str, actor: str, source: str, events: An
     except EnvelopeError as exc:
         raise ApiError("VALIDATION_ERROR", exc.message) from exc
     store = blobs()
-    prepared: list[tuple[int, bytes, str]] = []
-    rejected: list[dict[str, Any]] = []
-    for index, event in enumerate(events):
-        data, rej = serialize_event(index, event)
-        if rej is not None or data is None:
-            rejected.append((rej or Rejection(index, "INVALID", "invalid event")).as_dict())
-            continue
-        prepared.append((index, data, sha256_hex(data)))
+    prepared, rejected, _ = prepared_events if prepared_events is not None else prepare_events(events)
     known: set[str] = set()
     digests = [d for _, _, d in prepared]
     for i in range(0, len(digests), 500):  # one query per 500 events instead of one per event
@@ -178,21 +193,32 @@ class IntakeConsumer:
         self.max_attempts = max_attempts or s.intake_max_attempts
 
     # -- one pass
-    def run_once(self, timeout: float = 1.0) -> int:
-        """Take up to ``batch`` messages (waiting at most ``timeout`` for the first, then ``wait_s`` for stragglers), process them per tenant. Returns messages handled."""
+    def _take(self, n: int, timeout: float) -> list[IntakeMessage]:
+        many = getattr(self.q, "poll_many", None)  # Kafka: one round trip for the batch
+        if many is not None:
+            return many(n, timeout)
         first = self.q.poll(timeout=timeout)
-        if first is None:
-            return 0
-        msgs = [first]
-        end = time.monotonic() + self.wait_s
-        while len(msgs) < self.batch:
+        out = [first] if first is not None else []
+        while out and len(out) < n:
             m = self.q.poll(timeout=0.0)
             if m is None:
-                if time.monotonic() >= end:
-                    break
+                break
+            out.append(m)
+        return out
+
+    def run_once(self, timeout: float = 1.0) -> int:
+        """Take up to ``batch`` messages (waiting at most ``timeout`` for the first, then up to ``wait_s`` for stragglers so a batch can fill: per-batch work is amortised
+        over its events), process them per tenant. Returns messages handled."""
+        msgs = self._take(self.batch, timeout)
+        if not msgs:
+            return 0
+        end = time.monotonic() + self.wait_s
+        while len(msgs) < self.batch and time.monotonic() < end:
+            more = self._take(self.batch - len(msgs), min(0.05, max(0.0, end - time.monotonic())))
+            if not more:
                 time.sleep(0.01)
                 continue
-            msgs.append(m)
+            msgs.extend(more)
         by_tenant: dict[str, list[IntakeMessage]] = defaultdict(list)
         for m in msgs:
             by_tenant[m.tenant_id].append(m)
@@ -242,11 +268,20 @@ class IntakeConsumer:
             snapshot = {r.id: (r.payload_ref, r.source, r.tenant_id) for r in rows}
         if not queued_ids:
             return len(msgs)  # redelivery of something already done
+        def read(rid: str) -> bytes | None:  # blob reads are I/O (a volume, possibly a network one): done concurrently, they release the GIL
+            try:
+                return store.get(snapshot[rid][0])
+            except (KeyError, ValueError, OSError):
+                return None
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            blobs_by_id = dict(zip(queued_ids, pool.map(read, queued_ids), strict=True))
         prepared: dict[str, tuple[Any, Any] | None] = {}
         for rid in queued_ids:
-            ref, source, tid = snapshot[rid]
-            stub = RawEventRow(id=rid, tenant_id=tid, source=source, payload_ref=ref)  # transient: only prepare_raw reads it
-            prepared[rid] = prepare_raw(store, ids, stub)
+            _ref, source, tid = snapshot[rid]
+            stub = RawEventRow(id=rid, tenant_id=tid, source=source, payload_ref=snapshot[rid][0])  # transient: only prepare_raw reads it
+            data = blobs_by_id[rid]
+            prepared[rid] = prepare_raw(store, ids, stub, data) if data is not None else None
         with tenant_session(tenant_id) as db:
             take_tenant_turn(db, tenant_id)
             raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids), RawEventRow.mapping_status == QUEUED)
@@ -311,9 +346,30 @@ class IntakeConsumer:
 # ------------------------------------------------------------------ running consumers
 
 
+_last_beat: float | None = None
+
+
+def beat() -> None:
+    """Called by every consumer loop pass: a process-local timestamp (the metric) and, for a stand-alone worker, a heartbeat file (the container health check)."""
+    global _last_beat
+    _last_beat = time.monotonic()
+    path = os.environ.get("TP_INTAKE_HEARTBEAT_FILE")
+    if path:
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(str(int(time.time())))
+        except OSError:
+            pass
+
+
+def heartbeat_age_s() -> float | None:
+    return None if _last_beat is None else time.monotonic() - _last_beat
+
+
 def consumer_loop(stop: threading.Event, name: str = "intake") -> None:
     c = IntakeConsumer()
     while not stop.is_set():
+        beat()
         try:
             c.run_once(timeout=1.0)
         except Exception:  # noqa: BLE001 - a broker blip must not kill the consumer

@@ -53,7 +53,9 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
         raise ApiError("VALIDATION_ERROR", f"unsupported schema_version '{body.schema_version[:20]}'", [{"supported_major": SCHEMA_VERSION.split(".")[0], "current": SCHEMA_VERSION}])
     key = idempotency_key(request)
     assert key is not None
-    h = request_hash(body.model_dump())
+    is_async = intake.resolve_mode() == "async"
+    prepared_events = intake.prepare_events(body.events) if is_async else None
+    h = request_hash({"source": body.source, "events": prepared_events[2]}) if prepared_events is not None else request_hash(body.model_dump())
     cached = idem_lookup(ctx, "ingest", key, h)
     if cached is not None:
         return cached
@@ -64,11 +66,11 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
     ).first()
     if paused:
         raise ApiError("CONNECTOR_UNAVAILABLE", "the connector for this source is paused")
-    if intake.resolve_mode() == "async":
+    if is_async:
         intake.check_capacity()
         result, messages = intake.accept_batch(
             ctx.db, tenant_id=ctx.tenant_id, actor=ctx.user_id, source=body.source, events=body.events, ingest_key=key,
-            correlation_id=ctx.request_id, source_ip=ctx.source_ip,
+            correlation_id=ctx.request_id, source_ip=ctx.source_ip, prepared_events=prepared_events,
         )
         ctx.after_commit.append(lambda: intake.publish(messages))  # only once the rows are durable; a failed publish is repaired by the sweeper
         response.status_code = 202

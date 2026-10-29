@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_cases import (
+    ALLOWED_TRANSITIONS,
     InvalidTransition,
     check_transition,
     diff,
@@ -190,12 +191,12 @@ def patch_case(case_id: str, body: CasePatch, ctx: RequestContext = Depends(curr
     new_status = body.status.value if body.status is not None else case.status
     if new_status != case.status:
         reopen = is_reopen(case.status, new_status)
+        if new_status in ALLOWED_TRANSITIONS.get(case.status, set()) and needs_reason(case.status, new_status) and not (reason or closure or (new_status == "closed" and case.closure_reason)):
+            raise ApiError("VALIDATION_ERROR", "a reason is required to reopen a case" if reopen else "a reason is required to close a case")  # 422 first: a missing reason is a request problem
         try:
             check_transition(case.status, new_status, (closure or reason or case.closure_reason) if new_status == "closed" else None)
         except InvalidTransition as exc:
             raise ApiError("CONFLICT", exc.message) from exc
-        if needs_reason(case.status, new_status) and not (reason or closure):
-            raise ApiError("VALIDATION_ERROR", "a reason is required to reopen a case" if reopen else "a reason is required to close a case")
         after["status"] = new_status
         if new_status == "closed":
             after["closure_reason"] = closure or reason

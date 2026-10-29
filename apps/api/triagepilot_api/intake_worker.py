@@ -5,7 +5,9 @@ Same code as the in-process consumer (``intake.IntakeConsumer``); it also sweeps
 from __future__ import annotations
 
 import logging
+import os
 import signal
+import sys
 import threading
 
 from . import intake
@@ -13,7 +15,24 @@ from .config import get_settings
 from .db.base import init_engine
 
 
+def healthcheck(max_age_s: int = 60) -> int:
+    """Container health check: ``python -m triagepilot_api.intake_worker --healthcheck`` exits 0 when the consumer loop has polled within ``max_age_s`` seconds
+    (heartbeat file ``TP_INTAKE_HEARTBEAT_FILE``, default /tmp/tp-intake.heartbeat)."""
+    import os
+    import time
+
+    path = os.environ.get("TP_INTAKE_HEARTBEAT_FILE", "/tmp/tp-intake.heartbeat")  # noqa: S108 - a heartbeat file, nothing secret
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return 0 if time.time() - int(fh.read().strip() or 0) <= max_age_s else 1
+    except (OSError, ValueError):
+        return 1
+
+
 def main() -> int:
+    if "--healthcheck" in sys.argv[1:]:
+        return healthcheck()
+    os.environ.setdefault("TP_INTAKE_HEARTBEAT_FILE", "/tmp/tp-intake.heartbeat")  # noqa: S108
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     s = get_settings()
     init_engine(s)

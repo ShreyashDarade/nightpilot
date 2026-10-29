@@ -73,7 +73,7 @@ def _out(ctx: RequestContext, row: AuditSinkRow | None) -> SinkOut:
 
 @router.get("/admin/audit-sink", response_model=Envelope[SinkOut])
 def get_sink(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.ADMIN_SETTINGS, "audit_sink")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "audit_sink")
     return ok(ctx, _out(ctx, ctx.db.get(AuditSinkRow, ctx.tenant_id)))
 
 

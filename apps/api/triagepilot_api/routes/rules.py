@@ -241,8 +241,11 @@ def test_rule(rule_id: str, ctx: RequestContext = Depends(current)):
 
 @router.post("/rules/{rule_id}/promote", response_model=Envelope[Rule])
 def promote_rule(rule_id: str, ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.RULES_MANAGE, f"rule:{rule_id}")
+    ctx.require(Permission.RULES_PROMOTE, f"rule:{rule_id}")  # soc_manager / admin only (a responder writes and tests rules; it never moves them to production)
     r = _row(ctx, rule_id, for_update=True)
+    if r.created_by == ctx.user_id:
+        ctx.deferred_audits.append(dict(action="rule.promote", resource=f"rule:{r.id}", result="denied", details={"reason": "author"}))
+        raise ApiError("PERMISSION_DENIED", "Promotion is by someone other than the rule's author", [{"rule": "author_cannot_promote"}])
     if r.status == "production":
         raise ApiError("CONFLICT", "this rule is already in production")
     if not (r.last_test and r.last_test.get("passed") and r.last_test.get("version") == r.version):
@@ -257,7 +260,6 @@ def promote_rule(rule_id: str, ctx: RequestContext = Depends(current)):
     if r.promotion["requested_by"] == ctx.user_id:
         ctx.deferred_audits.append(dict(action="rule.promote", resource=f"rule:{r.id}", result="denied", details={"reason": "two_person"}))
         raise ApiError("PERMISSION_DENIED", "Two-person rule: the requester cannot approve their own promotion", [{"rule": "two_person"}])
-    ctx.require(Permission.RULES_PROMOTE, f"rule:{rule_id}")
     r.status, r.promoted_by, r.version, r.updated_at = "production", ctx.user_id, r.version + 1, now
     r.last_test = {**r.last_test, "version": r.version}  # the promoted version IS the tested content (version bumps on promotion, content is unchanged)
     approved_request = r.promotion

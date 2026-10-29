@@ -58,6 +58,7 @@ class Permission(StrEnum):
     RULES_READ = "rules:read"  # detection rules (Sigma): list, view, export
     RULES_MANAGE = "rules:manage"  # import, test, request promotion (L2 and up)
     RULES_PROMOTE = "rules:promote"  # approve a promotion to production (SOC manager / admin; never the requester)
+    ADMIN_SETTINGS_READ = "admin:settings:read"  # read-only view of the admin settings pages (audit sink, retention, portal, scoring, metering): admin and auditor
     ADMIN_SETTINGS = "admin:settings"  # audit sink, retention, exports (admin only; destination changes need re-authentication)
     USERS_MANAGE = "users:manage"  # users, roles, sessions, SCIM tokens (admin only; never granted by a group-less role)
     # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
@@ -104,8 +105,8 @@ _L2 = _L1 | {
     P.RULES_MANAGE,
 }
 _MANAGER = _L2 | {P.RULES_PROMOTE, P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE, P.REPORT_SCHEDULES_MANAGE, P.AI_READ, P.AI_TEST, P.NOTIFICATIONS_READ}
-_ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT, P.AI_MANAGE, P.USERS_MANAGE, P.NOTIFICATIONS_MANAGE, P.ADMIN_SETTINGS}
-_AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.EVIDENCE_READ_RAW, P.NOTIFICATIONS_READ}
+_ADMIN = _MANAGER | {P.ADMIN_SETTINGS_READ, P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT, P.AI_MANAGE, P.USERS_MANAGE, P.NOTIFICATIONS_MANAGE, P.ADMIN_SETTINGS}
+_AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.NOTIFICATIONS_READ, P.ADMIN_SETTINGS_READ}  # (no raw evidence payloads: auditors read the audit trail and metadata)
 
 # MSSP customer stakeholder (portal): read-only overview, incidents, cases and reports of ITS OWN tenant. No raw evidence, no alerts queue, no AI settings, no admin.
 # Commenting on a case is NOT a role permission: it is allowed only when the tenant's admin turned portal comments on (see routes/cases.py).

@@ -45,6 +45,7 @@ class KafkaSettings:
     sasl_password: str | None = None
     ssl_cafile: str | None = None
     request_timeout_ms: int = 10_000
+    max_poll_records: int = 500  # one poll can return a whole batch (a consumer processes batches, not single messages)
     max_depth: int = 1_000_000  # publish refuses (QueueFull) beyond this many undelivered messages, like the other backends
 
     def client_args(self) -> dict[str, Any]:
@@ -111,7 +112,7 @@ class KafkaQueue:
     def _cons(self) -> Any:  # noqa: ANN401
         if self._consumer is None:
             self._consumer = self._consumer_f(self.cfg.topic, **self.cfg.client_args(), group_id=self.cfg.group, enable_auto_commit=False,
-                                              auto_offset_reset="earliest", max_poll_records=1, consumer_timeout_ms=0)
+                                              auto_offset_reset="earliest", max_poll_records=self.cfg.max_poll_records, consumer_timeout_ms=0)
         return self._consumer
 
     def _send(self, topic: str, key: str, value: str) -> None:
@@ -127,7 +128,9 @@ class KafkaQueue:
     def publish(self, message: IntakeMessage) -> None:
         if self.cfg.max_depth and self._depth_now() >= self.cfg.max_depth:
             raise QueueFull()
-        self._send(self.cfg.topic, message.tenant_id, message.dumps())
+        # keyed by tenant AND raw event: a tenant's load spreads over every partition (and so over every consumer) instead of one. Order within a tenant is not needed:
+        # counts and first/last-seen are commutative and the consumer's write phase is serialised per tenant.
+        self._send(self.cfg.topic, f"{message.tenant_id}:{message.raw_event_id}", message.dumps())
 
     def poll(self, timeout: float = 0.0) -> IntakeMessage | None:
         with self._lock:
@@ -154,6 +157,26 @@ class KafkaQueue:
         if now - self._depth_at > 1.0:
             self._depth_val, self._depth_at = self.depth(), now
         return self._depth_val
+
+    def poll_many(self, max_messages: int, timeout: float = 0.0) -> list[IntakeMessage]:
+        """Up to ``max_messages`` in ONE broker round trip; the previous batch is committed first (at-least-once: it is committed when the consumer asks for more)."""
+        with self._lock:
+            c = self._cons()
+            if self._uncommitted:
+                try:
+                    c.commit()
+                    self._uncommitted = False
+                except Exception as e:  # noqa: BLE001
+                    log.warning("kafka commit failed: %s", type(e).__name__)
+            try:
+                batches = c.poll(timeout_ms=int(timeout * 1000), max_records=max_messages)
+            except Exception as e:  # noqa: BLE001
+                log.warning("kafka poll failed: %s", type(e).__name__)
+                raise QueueUnavailable(type(e).__name__) from e
+            out = [IntakeMessage.loads(rec.value.decode("utf-8")) for records in batches.values() for rec in records]
+            if out:
+                self._uncommitted = True
+            return out
 
     def dead_letter(self, message: IntakeMessage, reason: str) -> None:
         self._send(self.dead_topic, message.tenant_id, json.dumps({"message": asdict(message), "reason": reason}))

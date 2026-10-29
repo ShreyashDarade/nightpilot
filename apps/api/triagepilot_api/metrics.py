@@ -121,6 +121,21 @@ class AppCollector:
             g.add_metric([], float(value))
             yield g
         try:
+            from .services import queue
+
+            g = GaugeMetricFamily("tp_intake_queue_depth", "Ingest messages published and not yet processed (the intake queue's backlog)")
+            g.add_metric([], float(queue().depth()))
+            yield g
+            from . import intake
+
+            age = intake.heartbeat_age_s()
+            if age is not None:
+                h = GaugeMetricFamily("tp_intake_consumer_heartbeat_age_seconds", "Seconds since an intake consumer of this process last polled the queue")
+                h.add_metric([], age)
+                yield h
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             from .db.base import get_engine
 
             pool = get_engine().pool

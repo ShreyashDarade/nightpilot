@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     search_timeout_s: float = 3.0  # a search that takes longer falls back to the database for that request
     ingest_mode: str = "auto"  # TP_INGEST_MODE: sync | async | auto (async in prod when the queue is kafka/redis, sync otherwise). async = POST /ingest/events returns 202 after storing + enqueueing
     intake_consumers: int = 1  # consumer threads per API process (0 = none here: run `python -m triagepilot_api.intake_worker` elsewhere); only used in async mode
-    intake_batch: int = 200  # messages a consumer takes per pass
-    intake_batch_wait_ms: int = 200  # how long a consumer waits for stragglers to fill a batch
+    intake_batch: int = 500  # messages a consumer takes per pass (per-batch work is amortised over them)
+    intake_batch_wait_ms: int = 400  # how long a consumer waits for stragglers to fill a batch (adds at most this much to the end-to-end lag)
     intake_max_attempts: int = 5  # an event that fails this many times is dead-lettered
     intake_max_backlog: int = 200_000  # queue depth beyond which ingest answers 503 + Retry-After instead of accepting more
     intake_sweep_age_s: int = 60  # accepted rows still "queued" after this long are re-published (publish failed / queue lost them)
@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     db_lock_timeout_ms: int = 5_000
     db_idle_in_transaction_timeout_ms: int = 60_000
     max_inflight: int = 0  # TP_MAX_INFLIGHT: requests being served at once per process; 0 = the DB pool size (see InflightLimitMiddleware)
+    ingest_inflight: int = 0  # TP_INGEST_INFLIGHT: of those slots, how many /v1/ingest requests may use (0 = a third, at least 2); the console keeps the rest
     inflight_wait_s: float = 5.0  # a request waits at most this long for a free slot, then 503 + Retry-After
     ingest_queue_wait_ms: int = 3000  # a batch waits at most this long for its tenant's turn (ingest of one tenant is serialized); then 503 + Retry-After
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)

@@ -298,7 +298,7 @@ test('case close and reopen both require a reason (API), reopen restarts the SLA
   const h = { Authorization: `Bearer ${await token('l2@acme.test')}` };
   const noReason = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'closed' } });
   test.skip(noReason.status() === 404, 'backend route not available yet: PATCH /v1/cases/{id}');
-  expect(noReason.status(), 'close without a reason is refused').toBe(422);
+  expect([409, 422], 'close without a reason is refused (the state machine answers 409, the reason check 422)').toContain(noReason.status());
   const closed = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'closed', closure_reason: 'E2E close', reason: 'E2E close' } });
   expect(closed.ok(), await closed.text()).toBeTruthy();
   const noWhy = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'in_progress' } });

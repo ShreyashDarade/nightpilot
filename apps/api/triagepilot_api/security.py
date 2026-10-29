@@ -75,21 +75,24 @@ class InflightLimitMiddleware:
 
     def __init__(self, app: ASGIApp):
         self.app = app
-        self._sem: asyncio.Semaphore | None = None
-        self._size = 0
+        self._sem: dict[str, asyncio.Semaphore] = {}
+        self._size: tuple[int, int] = (0, 0)
 
-    def _semaphore(self) -> asyncio.Semaphore:
+    def _semaphore(self, ingest: bool) -> asyncio.Semaphore:
+        """Two budgets out of the pool: /v1/ingest requests have their own, so a flood of ingest calls can only ever 503 other ingest calls, never the console."""
         s = get_settings()
-        size = s.max_inflight or s.db_pool_size
-        if self._sem is None or size != self._size:
-            self._sem, self._size = asyncio.Semaphore(max(1, size)), size
-        return self._sem
+        size = max(2, s.max_inflight or s.db_pool_size)
+        ing = min(size - 1, s.ingest_inflight or max(2, size // 3))
+        if not self._sem or (size, ing) != self._size:
+            self._sem = {"ingest": asyncio.Semaphore(max(1, ing)), "console": asyncio.Semaphore(max(1, size - ing))}
+            self._size = (size, ing)
+        return self._sem["ingest" if ingest else "console"]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in self.EXEMPT:
             await self.app(scope, receive, send)
             return
-        sem = self._semaphore()
+        sem = self._semaphore(scope["path"].startswith("/v1/ingest/"))
         try:
             await asyncio.wait_for(sem.acquire(), timeout=get_settings().inflight_wait_s)
         except TimeoutError:

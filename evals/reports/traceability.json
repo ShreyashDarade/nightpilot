@@ -1,6 +1,6 @@
 {
- "created_at": "2026-10-29T06:41:12.038607+00:00",
- "inputs_hash": "ca922065756405f0",
+ "created_at": "2026-10-29T08:19:10.665894+00:00",
+ "inputs_hash": "b13538ed03139d0e",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -37,7 +37,7 @@
     "id": "FR-014",
     "coverage": "partial",
     "owner": "backend",
-    "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (150) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 436 of 1,050 cells (about 90 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role. Open finding: the matrix currently fails for GET /v1/ticket-deliveries (L1/L2 allowed, contract: manager/admin/auditor) and POST /v1/ticket-deliveries/{id}/retry (soc_manager denied, contract: manager/admin); reported to backend."
+    "gap": "Independent role matrix over EVERY /v1 OpenAPI operation (152) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated: tests/contract/test_rbac_matrix.py, expectations from docs/contracts/api.md (named rules plus the Phase 4 'rules for cells not named individually', decided 2026-10-29); no cell is left unspecified. It fails on an operation without a row and on any mismatch. OPEN FINDINGS (the matrix is red on these, reported to backend): auditor is denied the admin-only GETs the contract now allows it (audit-sink, admin/retention and runs, admin/portal, admin/scoring, usage/metering); auditor can read raw evidence (GET /v1/evidence/{id}/raw); customer_viewer can read GET /v1/report-schedules; responder_l2 can promote rules. Web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role."
    },
    {
     "id": "FR-016",
@@ -46,9 +46,7 @@
     "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink)."
    }
   ],
-  "failed_links": [
-   "FR-011: tests/backend/test_seed_history.py::test_closed_cases_have_consistent_timelines"
-  ],
+  "failed_links": [],
   "postgres_lane": {
    "ran": true,
    "links": 3,
@@ -1014,7 +1012,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "closed cases: chronological timestamps, final status_changed event resolved->closed with reason == closure_reason",
-     "status": "failed",
+     "status": "passed",
      "tests_run": 1
     },
     {
@@ -1091,7 +1089,7 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 10,
+   "passing_pytest_links": 11,
    "has_passing_link": true
   },
   {
@@ -1339,7 +1337,7 @@
    "priority": "Must",
    "capability": "RBAC/ABAC",
    "coverage": "partial",
-   "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (150) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 436 of 1,050 cells (about 90 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role. Open finding: the matrix currently fails for GET /v1/ticket-deliveries (L1/L2 allowed, contract: manager/admin/auditor) and POST /v1/ticket-deliveries/{id}/retry (soc_manager denied, contract: manager/admin); reported to backend.",
+   "gap": "Independent role matrix over EVERY /v1 OpenAPI operation (152) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated: tests/contract/test_rbac_matrix.py, expectations from docs/contracts/api.md (named rules plus the Phase 4 'rules for cells not named individually', decided 2026-10-29); no cell is left unspecified. It fails on an operation without a row and on any mismatch. OPEN FINDINGS (the matrix is red on these, reported to backend): auditor is denied the admin-only GETs the contract now allows it (audit-sink, admin/retention and runs, admin/portal, admin/scoring, usage/metering); auditor can read raw evidence (GET /v1/evidence/{id}/raw); customer_viewer can read GET /v1/report-schedules; responder_l2 can promote rules. Web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role.",
    "owner": "backend",
    "links": [
     {
@@ -1477,9 +1475,33 @@
      "reason": "Asserts auditor can readAudit but not triage or ackPage in the UI permission helper.",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_a_lower_staff_role_never_does_what_a_higher_one_cannot",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Observed hierarchy invariant over all operations: l1 within l2 within soc_manager within admin.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_the_unauthenticated_caller_gets_nothing_except_the_public_authentication_routes",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Unauthenticated callers are refused on every operation except the public authentication routes.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_customer_viewer_comments_follow_the_tenants_portal_setting",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Conditional cell: customer_viewer comments are refused with the tenant's portal comments off and allowed with them on (both states exercised through PUT /v1/admin/portal).",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 15,
+   "passing_pytest_links": 18,
    "has_passing_link": true
   },
   {

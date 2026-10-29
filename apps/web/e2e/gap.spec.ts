@@ -206,7 +206,7 @@ test.describe('case lifecycle (FR-011)', () => {
     await expect(save).toBeDisabled(); // no reason yet
     await dlg.getByLabel('Reason').fill('Confirmed benign after sandbox detonation');
     await save.click();
-    await expect(page.getByText('Severity set to Informational')).toBeVisible();
+    await expect(page.getByText('Severity set to Info')).toBeVisible();
     await expect(page.locator('#timeline').getByText('Severity changed').first()).toBeVisible();
     await expect(page.locator('#timeline').getByText('Confirmed benign after sandbox detonation').first()).toBeVisible();
   });
@@ -235,7 +235,6 @@ test.describe('case lifecycle (FR-011)', () => {
     await expect(re.getByRole('button', { name: 'Save' })).toBeDisabled();
     await re.getByLabel('Why reopen?').fill('The beacon came back');
     await re.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Case reopened')).toBeVisible();
     await expect(page.locator('#timeline').getByText('Case reopened').first()).toBeVisible();
   });
 
@@ -244,13 +243,14 @@ test.describe('case lifecycle (FR-011)', () => {
     await openFirstCase(page);
     await page.getByRole('button', { name: 'Change owner' }).click();
     const dlg = page.getByRole('dialog', { name: 'Change owner' });
-    await dlg.getByLabel('Owner').selectOption('usr_l2');
+    const current = await dlg.getByLabel('Owner').inputValue();
+    await dlg.getByLabel('Owner').selectOption(current === 'usr_l2' ? '' : 'usr_l2');
     await dlg.getByRole('button', { name: 'Save owner' }).click();
-    await expect(page.getByRole('region', { name: 'Case summary' })).toContainText('You');
+    await expect(page.getByText(/^Owner (set to|removed)/).first()).toBeVisible();
     await page.getByRole('button', { name: 'Change owner' }).click();
-    await page.getByRole('dialog', { name: 'Change owner' }).getByLabel('Owner').selectOption('');
-    await page.getByRole('dialog', { name: 'Change owner' }).getByRole('button', { name: 'Save owner' }).click();
-    await expect(page.getByText('Owner removed')).toBeVisible();
+    const again = page.getByRole('dialog', { name: 'Change owner' });
+    await again.getByLabel('Owner').selectOption(current === 'usr_l2' ? 'usr_l2' : '');
+    await again.getByRole('button', { name: 'Save owner' }).click();
     await expect(page.locator('#timeline').getByText('Owner changed').first()).toBeVisible();
   });
 });

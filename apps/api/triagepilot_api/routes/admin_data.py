@@ -79,7 +79,7 @@ def _run_out(r: RetentionRunRow) -> RunOut:
 
 @router.get("/admin/retention", response_model=Envelope[RetentionOut])
 def get_retention(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.ADMIN_SETTINGS, "retention")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "retention")
     return ok(ctx, _retention_out(ctx))
 
 
@@ -117,7 +117,7 @@ def run_retention(background: BackgroundTasks, ctx: RequestContext = Depends(cur
 
 @router.get("/admin/retention/runs", response_model=Envelope[list[RunOut]])
 def list_runs(ctx: RequestContext = Depends(current), limit: int = Query(20, ge=1, le=MAX_LIMIT)):  # noqa: A002
-    ctx.require(Permission.ADMIN_SETTINGS, "retention")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "retention")
     rows = ctx.db.execute(select(RetentionRunRow).where(RetentionRunRow.tenant_id == ctx.tenant_id).order_by(RetentionRunRow.created_at.desc()).limit(limit)).scalars().all()
     return ok(ctx, [_run_out(r) for r in rows])
 
@@ -229,7 +229,7 @@ class MeteringOut(BaseModel):
 
 @router.get("/usage/metering", response_model=None)
 def usage_metering(ctx: RequestContext = Depends(current), from_: datetime | None = Query(None, alias="from"), to: datetime | None = None, format: str = "json"):  # noqa: A002
-    ctx.require(Permission.ADMIN_SETTINGS, "usage")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "usage")
     end = (to or utcnow()).astimezone(UTC) if (to is None or to.tzinfo) else to.replace(tzinfo=UTC)
     start = (from_.astimezone(UTC) if from_ is not None and from_.tzinfo else (from_.replace(tzinfo=UTC) if from_ is not None else end - timedelta(days=30)))
     if start >= end or end - start > timedelta(days=metering.MAX_WINDOW_DAYS):
@@ -260,7 +260,7 @@ class PortalOut(BaseModel):
 
 @router.get("/admin/portal", response_model=Envelope[PortalOut])
 def get_portal(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.ADMIN_SETTINGS, "portal")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "portal")
     from ..db.models import TenantPolicyRow
 
     row = ctx.db.get(TenantPolicyRow, ctx.tenant_id)

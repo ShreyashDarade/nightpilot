@@ -146,7 +146,7 @@ def _is_public(value: str) -> bool:
 MAX_REBUILD_EVENTS = 1000  # when the state has to be rebuilt from stored events: the first N (in arrival order)
 
 
-def score_context(db: Session, enrich: Enrichment, alert: AlertRow) -> tuple[list[Entity], list[Any]]:
+def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: dict[tuple[str, str], Any] | None = None) -> tuple[list[Entity], list[Any]]:
     """The asset criticality and threat-intel matches a score of this alert uses (observed-only assets have no criticality: a missing input, never 0)."""
     assets: list[Entity] = []
     intel = []
@@ -154,7 +154,7 @@ def score_context(db: Session, enrich: Enrichment, alert: AlertRow) -> tuple[lis
     for e in alert.entities:
         ent = Entity(**e)
         if ent.kind in {"host", "user"}:
-            a = db.execute(
+            a = assets_by.get((ent.kind, ent.value)) if assets_by is not None else db.execute(
                 select(AssetRow).where(
                     AssetRow.tenant_id == alert.tenant_id, AssetRow.kind == ent.kind, AssetRow.value == ent.value
                 )
@@ -167,7 +167,8 @@ def score_context(db: Session, enrich: Enrichment, alert: AlertRow) -> tuple[lis
     return assets, intel
 
 
-def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None) -> None:
+def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None,
+                assets_by: dict[tuple[str, str], Any] | None = None) -> None:
     """Score the alert. With the AI plane's incremental ``AlertScoreState`` the cost of a new occurrence is flat: the stored state absorbs ONLY ``new_events``
     (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
     ``new_events`` not known) is rebuilt once from the stored events. Results equal scoring all events from scratch."""
@@ -194,7 +195,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
             .limit(MAX_REBUILD_EVENTS if incremental else 200)
         ).scalars().all()
         events = [event_out(r) for r in rows]
-    assets, intel = score_context(db, enrich, alert)
+    assets, intel = score_context(db, enrich, alert, assets_by)
     if incremental:
         if state is None:
             from tp_risk_engine import AlertScoreState
@@ -278,11 +279,11 @@ class BatchCtx:
     dirty_alerts: dict[str, AlertRow] = field(default_factory=dict)  # their search_text is recomputed once, after the whole batch
 
 
-def prepare_raw(blobs: BlobStore, ids: IdFactory, raw: RawEventRow) -> tuple[Any, Any] | None:
+def prepare_raw(blobs: BlobStore, ids: IdFactory, raw: RawEventRow, data: bytes | None = None) -> tuple[Any, Any] | None:
     """The part of processing that needs no database: read the stored payload and normalize it. Returns ``(payload, normalize result)`` or None when the payload cannot be
     read (the caller then lets ``process_raw`` record the failure). Safe to run outside any transaction."""
     try:
-        payload = json.loads(blobs.get(raw.payload_ref).decode("utf-8"))
+        payload = json.loads((data if data is not None else blobs.get(raw.payload_ref)).decode("utf-8"))
     except (KeyError, BlobIntegrityError, ValueError):
         return None
     return payload, normalize(raw.source, payload, tenant_id=raw.tenant_id, raw_event_id=raw.id, event_id=ids.new("evt", raw.tenant_id))
@@ -511,11 +512,14 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
     scored: list[AlertRow] = []
-    for aid in sorted(touched):
-        alert = db.get(AlertRow, aid)
-        if alert is None or alert.tenant_id != tenant_id:
-            continue
-        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(aid))
+    alerts = [a for a in (db.get(AlertRow, aid) for aid in sorted(touched)) if a is not None and a.tenant_id == tenant_id]
+    values = sorted({e["value"] for a in alerts for e in a.entities if e["kind"] in {"host", "user"}})
+    assets_by: dict[tuple[str, str], Any] = {}
+    for i in range(0, len(values), 500):  # the asset criticality every touched alert needs, in a few queries instead of one per entity per alert
+        for row in db.execute(select(AssetRow).where(AssetRow.tenant_id == tenant_id, AssetRow.value.in_(values[i:i + 500]))).scalars():
+            assets_by[(row.kind, row.value)] = row
+    for alert in alerts:
+        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(alert.id), assets_by=assets_by)
         scored.append(alert)
     db.flush()
     correlate_batch(db, scored, now)  # one pass for the whole batch

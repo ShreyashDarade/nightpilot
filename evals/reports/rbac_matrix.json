@@ -2,42 +2,11 @@
  "source": "tests/contract/rbac_expectations.json vs tests/contract/rbac_probe.py",
  "operations": 152,
  "cells": {
-  "allow": 434,
-  "deny": 557,
-  "unspecified": 10,
+  "allow": 442,
+  "deny": 559,
+  "unspecified": 0,
   "exempt": 63
  },
- "unspecified_by_operation": {
-  "GET /v1/admin/audit-sink": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/exports": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/exports/{export_id}": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/exports/{export_id}/download": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/portal": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/retention": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/retention/runs": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/scim/tokens": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/admin/scoring": {
-   "auditor": "deny (403)"
-  },
-  "GET /v1/usage/metering": {
-   "auditor": "deny (403)"
-  }
- },
+ "unspecified_by_operation": {},
  "note": "contract silent: the code's answer is shown, not endorsed; each needs a decision (amend the contract or the code)"
 }

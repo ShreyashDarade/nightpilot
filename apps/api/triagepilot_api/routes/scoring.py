@@ -54,7 +54,7 @@ def _out(ctx: RequestContext) -> Scoring:
 
 @router.get("/admin/scoring", response_model=Envelope[Scoring])
 def get_scoring(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.ADMIN_SETTINGS, "scoring")
+    ctx.require(Permission.ADMIN_SETTINGS_READ, "scoring")
     return ok(ctx, _out(ctx))
 
 

@@ -161,7 +161,7 @@ def _sched(ctx: RequestContext, schedule_id: str, for_update: bool = False) -> R
 
 @router.get("/report-schedules", response_model=Envelope[list[ReportSchedule]])
 def list_schedules(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.REPORTS_READ, "report_schedules")
+    ctx.require(Permission.ALERTS_READ, "report_schedules")  # internal operations: staff roles, not the customer portal
     rows = ctx.db.execute(select(ReportScheduleRow).where(ReportScheduleRow.tenant_id == ctx.tenant_id)
                           .order_by(ReportScheduleRow.created_at.desc())).scalars().all()
     return ok(ctx, [svc.schedule_out(s) for s in rows])

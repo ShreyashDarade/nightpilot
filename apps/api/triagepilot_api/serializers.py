@@ -181,6 +181,23 @@ def case_summary(db: Session, r: CaseRow) -> CaseSummary:
     )
 
 
+def case_summaries(db: Session, rows: list[CaseRow]) -> list[CaseSummary]:
+    """The summaries of a PAGE of cases with one query for all their alert ids (``case_summary`` per case was one query each: the N+1 behind GET /cases)."""
+    if not rows:
+        return []
+    by_case: dict[str, list[str]] = {}
+    ids = [r.id for r in rows]
+    for i in range(0, len(ids), 500):
+        for case_id, alert_id in db.execute(
+            select(CaseAlertRow.case_id, CaseAlertRow.alert_id).where(CaseAlertRow.tenant_id == rows[0].tenant_id, CaseAlertRow.case_id.in_(ids[i:i + 500])).order_by(CaseAlertRow.id)
+        ):
+            by_case.setdefault(case_id, []).append(alert_id)
+    return [CaseSummary(
+        id=r.id, tenant_id=r.tenant_id, title=r.title, severity=r.severity, status=r.status,  # type: ignore[arg-type]
+        owner_id=r.owner_id, alert_ids=by_case.get(r.id, []), sla_due_at=r.sla_due_at, created_at=r.created_at, updated_at=r.updated_at, tags=r.tags,
+    ) for r in rows]
+
+
 def action_out(r: ActionRequestRow) -> ActionRequest:
     from tp_telemetry import utcnow
 

@@ -45,7 +45,7 @@ from ..serializers import (
     alert_detail,
     case_event_out,
     case_out,
-    case_summary,
+    case_summaries,
     evidence_out,
     run_out,
 )
@@ -112,7 +112,7 @@ def list_cases(
         stmt = stmt.where(CaseRow.owner_id == owner)
     rows = ctx.db.execute(stmt.order_by(CaseRow.updated_at.desc(), CaseRow.id).offset(off).limit(limit + 1)).scalars().all()
     page, nxt = paginate(list(rows), off, limit)
-    outs = [case_summary(ctx.db, r) for r in page]
+    outs = case_summaries(ctx.db, page)
     if portal:
         outs = [o.model_copy(update={"alert_ids": []}) for o in outs]
     return ok(ctx, outs, nxt)

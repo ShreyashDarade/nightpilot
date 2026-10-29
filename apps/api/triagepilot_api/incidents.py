@@ -110,12 +110,12 @@ def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
             continue
         comp, frontier = {seed}, {seed}
         while frontier:
-            rows = db.execute(
-                select(AlertLinkRow).where(
+            rows = db.execute(  # two id columns, not an ORM entity per link (components reach thousands of links)
+                select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id).where(
                     AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
                     AlertLinkRow.alert_id.in_(list(frontier)) | AlertLinkRow.other_alert_id.in_(list(frontier)),
                 )
-            ).scalars().all()
+            ).all()
             nxt: set[str] = set()
             for r in rows:
                 for a in (r.alert_id, r.other_alert_id):
@@ -136,10 +136,15 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         return []
     now = utcnow()
     changed: list[str] = []
-    open_incidents = db.execute(
-        select(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open")
-    ).scalars().all()
-    for comp in _components(db, tenant_id, touched):
+    # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
+    open_members: dict[str, set[str]] = {iid: set(members) for iid, members in db.execute(
+        select(IncidentRow.id, IncidentRow.alert_ids).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open"))}
+    open_incidents: list[IncidentRow] = []
+    comps = _components(db, tenant_id, touched)
+    wanted = [iid for iid, members in open_members.items() if any(members & comp for comp in comps)]
+    if wanted:
+        open_incidents = list(db.execute(select(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.id.in_(wanted))).scalars())
+    for comp in comps:
         alerts = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(list(comp)))).scalars().all()
         if not alerts:
             continue
@@ -149,11 +154,11 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         if not worth and not existing:
             continue
         links = db.execute(
-            select(AlertLinkRow).where(
+            select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id, AlertLinkRow.provenance, AlertLinkRow.reasons).where(
                 AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
                 AlertLinkRow.alert_id.in_(list(comp)), AlertLinkRow.other_alert_id.in_(list(comp)),
             )
-        ).scalars().all()
+        ).all()
         edges = [ChainEdge(from_alert_id=ln.alert_id, to_alert_id=ln.other_alert_id,
                            kind="observed" if ln.provenance == "observed" else "inferred", reason="; ".join(ln.reasons)[:300])
                  for ln in links]

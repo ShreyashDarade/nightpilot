@@ -10,6 +10,7 @@ import ipaddress
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import select
@@ -168,11 +169,11 @@ def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: d
 
 
 def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None,
-                assets_by: dict[tuple[str, str], Any] | None = None) -> None:
+                assets_by: dict[tuple[str, str], Any] | None = None, policy: Any = None) -> None:  # noqa: ANN401
     """Score the alert. With the AI plane's incremental ``AlertScoreState`` the cost of a new occurrence is flat: the stored state absorbs ONLY ``new_events``
     (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
     ``new_events`` not known) is rebuilt once from the stored events. Results equal scoring all events from scratch."""
-    policy = tenant_policy.resolve(db, alert.tenant_id, enrich.policy)  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
+    policy = policy if policy is not None else tenant_policy.resolve(db, alert.tenant_id, enrich.policy)  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
     incremental = getattr(enrich.scorer, "__module__", "").startswith("tp_risk_engine")
     state = None
     if incremental and alert.score_state and new_events is not None:
@@ -277,6 +278,7 @@ class BatchCtx:
     assets_have: set[tuple[str, str]] = field(default_factory=set)
     aliased: set[str] = field(default_factory=set)
     dirty_alerts: dict[str, AlertRow] = field(default_factory=dict)  # their search_text is recomputed once, after the whole batch
+    pending_assets: list[dict[str, Any]] = field(default_factory=list)
 
 
 def prepare_raw(blobs: BlobStore, ids: IdFactory, raw: RawEventRow, data: bytes | None = None) -> tuple[Any, Any] | None:
@@ -324,6 +326,10 @@ def preload_batch(db: Session, tenant_id: str, prepared: list[tuple[Any, Any]]) 
 def finish_batch(db: Session, ctx: BatchCtx) -> None:
     for alert in ctx.dirty_alerts.values():
         alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
+    for i in range(0, len(ctx.pending_assets), 500):
+        insert_many_ignore(db, AssetRow, ctx.pending_assets[i:i + 500])
+    if ctx.pending_assets:
+        db.info.setdefault("tp_touched", set()).add((ctx.pending_assets[0]["tenant_id"], "assets"))
     db.flush()
 
 
@@ -378,18 +384,25 @@ def process_raw(
         new_id_ = ids.new("al", tenant_id)
         # INSERT .. ON CONFLICT DO NOTHING on (tenant, fingerprint): two transactions creating the same alert at once (a poll and a backfill, two ingest calls) never
         # raise UniqueViolation; the loser waits for the winner's commit, finds the row and simply attaches its event to it.
-        won = insert_ignore(db, AlertRow, dict(
+        values = dict(
             id=new_id_, tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
             title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
             primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents,
             first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
             score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
             search_text="", created_at=now, updated_at=now,
-        ), conflict=["tenant_id", "fingerprint"])
-        alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
-        created = won and alert.id == new_id_
+        )
         if batch is not None:
+            # the consumer holds the tenant's ingest turn (an advisory lock every ingest path takes), so nobody else can create this fingerprint meanwhile: a plain ORM add,
+            # written with the rest of the batch in one multi-row INSERT at the batch's single flush (no statement per new alert)
+            alert = AlertRow(**values)
+            db.add(alert)
+            created = True
             batch.alerts[fp.value] = alert
+        else:
+            won = insert_ignore(db, AlertRow, values, conflict=["tenant_id", "fingerprint"])
+            alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
+            created = won and alert.id == new_id_
     if not created:
         alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
         alert.first_seen = min(alert.first_seen, ev.event_time)
@@ -485,6 +498,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
         have.setdefault((row.other_alert_id, row.alert_id), row)
     recency = {r.id: i for i, r in enumerate(rows)}  # rows are newest first
     changed = 0
+    new_links: list[dict[str, Any]] = []
     for a in alerts:
         f = facts[a.id]
         cand_ids: set[str] = set()
@@ -496,14 +510,19 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
         for ln in correlate(f, [facts[i] for i in ranked]):
             existing = have.get((a.id, ln.other_alert_id))
             if existing is None:
-                row = AlertLinkRow(tenant_id=tenant, alert_id=a.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id, rule_version=RULESET_VERSION, link_type=ln.link_type,
-                                   provenance=ln.provenance, reasons=ln.reasons, created_at=now)
-                db.add(row)
-                have[(a.id, ln.other_alert_id)] = have[(ln.other_alert_id, a.id)] = row
+                new_links.append(dict(tenant_id=tenant, alert_id=a.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id, rule_version=RULESET_VERSION, link_type=ln.link_type,
+                                      provenance=ln.provenance, reasons=ln.reasons, created_at=now))
+                pending = SimpleNamespace(unlinked_at=None, reasons=ln.reasons)  # (a later alert of this batch may meet the same pair)
+                have[(a.id, ln.other_alert_id)] = have[(ln.other_alert_id, a.id)] = pending
                 changed += 1
             elif existing.unlinked_at is None and existing.reasons != ln.reasons:
                 existing.reasons = ln.reasons
                 existing.rule_version = RULESET_VERSION
+    if new_links:  # ONE multi-row INSERT .. ON CONFLICT DO NOTHING per chunk (an ORM add per link was one statement each: 24 of them, 170 ms apiece, in a profiled batch)
+        db.flush()
+        for i in range(0, len(new_links), 500):
+            insert_many_ignore(db, AlertLinkRow, new_links[i:i + 500])
+        db.info.setdefault("tp_touched", set()).add((tenant, "alert_links"))
     return changed
 
 
@@ -512,14 +531,16 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
     scored: list[AlertRow] = []
-    alerts = [a for a in (db.get(AlertRow, aid) for aid in sorted(touched)) if a is not None and a.tenant_id == tenant_id]
+    found = {a.id: a for a in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(sorted(touched)))).scalars()} if touched else {}  # one query, not one per alert
+    alerts = [found[aid] for aid in sorted(touched) if aid in found]
+    policy = tenant_policy.resolve(db, tenant_id, enrich.policy)  # the tenant's rules, resolved ONCE for the batch
     values = sorted({e["value"] for a in alerts for e in a.entities if e["kind"] in {"host", "user"}})
     assets_by: dict[tuple[str, str], Any] = {}
     for i in range(0, len(values), 500):  # the asset criticality every touched alert needs, in a few queries instead of one per entity per alert
         for row in db.execute(select(AssetRow).where(AssetRow.tenant_id == tenant_id, AssetRow.value.in_(values[i:i + 500]))).scalars():
             assets_by[(row.kind, row.value)] = row
     for alert in alerts:
-        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(alert.id), assets_by=assets_by)
+        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(alert.id), assets_by=assets_by, policy=policy)
         scored.append(alert)
     db.flush()
     correlate_batch(db, scored, now)  # one pass for the whole batch
@@ -553,6 +574,20 @@ def insert_ignore(db: Session, model: Any, values: dict[str, Any], conflict: lis
         return False
 
 
+def insert_many_ignore(db: Session, model: Any, rows: list[dict[str, Any]]) -> None:  # noqa: ANN401
+    """Multi-row ``INSERT .. ON CONFLICT DO NOTHING`` without RETURNING (Postgres and SQLite); a plain insert on anything else."""
+    table = model.__table__
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as dialect_insert
+    elif dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as dialect_insert
+    else:
+        db.execute(table.insert(), rows)
+        return
+    db.execute(dialect_insert(table).values(rows).on_conflict_do_nothing())
+
+
 def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime, batch: BatchCtx | None = None) -> None:
     """Entities become asset records (source 'observed', criticality unknown) so the Intelligence view lists them."""
     want = {(e.kind, e.value): e for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300}
@@ -572,8 +607,11 @@ def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datet
             batch.assets_have.add((kind, value))
         digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode(), usedforsecurity=False).hexdigest()[:16]  # noqa: S324 - an id, not a security use
         # the id is derived from (tenant, kind, value): a concurrent transaction observing the same asset must not fail on the primary key
-        insert_ignore(db, AssetRow, dict(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,
-                                         labels=list(ent.labels), owner=None, source="observed", updated_at=now))
+        row = dict(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality, labels=list(ent.labels), owner=None, source="observed", updated_at=now)
+        if batch is not None:
+            batch.pending_assets.append(row)  # written with the batch (one multi-row INSERT .. ON CONFLICT DO NOTHING)
+        else:
+            insert_ignore(db, AssetRow, row)
 
 
 def _fail(db: Session, ids: IdFactory, raw: RawEventRow, now: datetime, code: str, message: str, issues: list[dict]) -> ProcessOutcome:

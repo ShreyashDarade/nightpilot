@@ -99,6 +99,7 @@ class Settings(BaseSettings):
     pdf_renderer_user: str | None = None  # TP_PDF_RENDERER_USER / TP_PDF_RENDERER_PASSWORD (or _FILE): HTTP basic auth for the sidecar
     pdf_renderer_password: str | None = None
     pdf_max_concurrency: int = 2
+    pdf_queue_wait_s: float = 10.0  # how long an export waits for a free renderer slot before answering 503 busy
     otel_endpoint: str | None = None  # TP_OTEL_ENDPOINT: OTLP/HTTP collector base URL (e.g. http://otel-collector:4318); unset = tracing off
     otel_service_name: str = "triagepilot-api"
     otel_sample_ratio: float | None = None  # default 0.1 in prod, 1.0 elsewhere

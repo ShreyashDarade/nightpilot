@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-29T05:15:03.440784+00:00",
+  "created_at": "2026-10-29T06:27:45.623170+00:00",
   "dataset_version": "synthetic-v1",
   "score_policy_version": "risk-policy-1.4",
   "chain_policy_version": "chain-policy-1.0",
@@ -1677,7 +1677,19 @@
         "Every AI verdict requires an analyst disposition (accept, amend or reject) before it is relied on.",
         "Proposed actions are proposals only: they start in pending_approval and need a human approval."
       ],
-      "why": "Gate 4 is not met (see thresholds) and no human has reviewed the evaluation labels: AI verdicts inform an analyst and decide nothing."
+      "why": "Gate 4 is not met (see thresholds), so AI verdicts inform an analyst and decide nothing. Label acceptance (label_review) does not change the numbers."
+    },
+    "label_review": {
+      "dataset_version": "expanded-v2",
+      "statement": "Accepted by the product owner on 2026-10-29. No per-label human analyst review was performed; labels were reviewed by independent AI reviewers (see blind-reviewer-3).",
+      "accepted": true,
+      "date": "2026-10-29",
+      "per_label_human_review_performed": false,
+      "ai_reviewers": [
+        "blind-model-reviewer-2",
+        "blind-model-reviewer-3"
+      ],
+      "effect": "Acceptance of the label set only. It does not change any metric, threshold or the AI-advisory policy: release gate 4 is still not met on the held-out split."
     },
     "opt_in_rule_pack": {
       "id": "candidate-critical-rules-2026-10",

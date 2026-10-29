@@ -16,7 +16,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    text,
 )
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, defer, mapped_column
 
 from .base import Base, JSONType, UTCDateTime
@@ -359,6 +361,7 @@ class AlertRow(Base):
         Index("ix_alerts_tenant_status_risk", "tenant_id", "status", "risk_score"),
         Index("ix_alerts_tenant_priority_risk", "tenant_id", "priority", "risk_score"),
         Index("ix_alerts_tenant_first_seen", "tenant_id", "first_seen"),  # overview / metrics windows
+        Index("ix_alerts_review", "tenant_id", "last_seen", "id", postgresql_where=text("needs_review AND status <> 'closed'")),  # the review queue (partial on Postgres)
     )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
@@ -378,6 +381,7 @@ class AlertRow(Base):
     case_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     attack_techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
     score: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # score carries route:human_review (the review queue is a SQL filter on this)
     score_inputs: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # asset context + intel matches the CURRENT score used (FR-007: reproduce it later)
     score_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # tp_risk_engine.AlertScoreState: scoring a new occurrence is O(1), not O(events)
     priority_override: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)

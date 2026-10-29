@@ -1,6 +1,6 @@
 {
- "created_at": "2026-10-29T05:22:01.285349+00:00",
- "inputs_hash": "58798b83fc0722f3",
+ "created_at": "2026-10-29T06:19:26.060600+00:00",
+ "inputs_hash": "ac9ed37ae8270eec",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -9,24 +9,12 @@
   "must_with_passing_link": 17,
   "must_without_passing_link": [],
   "coverage": {
-   "strong": 9,
-   "partial": 15,
+   "strong": 13,
+   "partial": 11,
    "weak": 0,
    "none": 0
   },
   "must_not_strong": [
-   {
-    "id": "FR-003",
-    "coverage": "partial",
-    "owner": "backend",
-    "gap": "The acceptance criterion (replay with same key = no duplicates) is fully proven. NOT proven from the requirement: (1) schema versioning of ingested payloads/normalized records: no test asserts schema_version or parser_version is recorded on ingest (grep of tests finds no schema_version assertion); (2) retries on the HTTP ingest path: the Kafka/Redis IntakeQueue is only exercised as a standalone library and is wired only into readiness/platform status, not into POST /v1/ingest/events, so 'durable ingestion with retries' is only evidenced by client-side idempotent replay and connector backoff; (3) there is no API/UI to list or replay dead letters and no test of such a path (DeadLetterRow is only read directly from the DB); (4) the payload-size 413 tests with streamed/lying Content-Length target /v1/hunts/run, not ingest."
-   },
-   {
-    "id": "FR-004",
-    "coverage": "partial",
-    "owner": "backend",
-    "gap": "Raw retrieval with hash/source/received-time/retention is well covered. The case-export acceptance is only partly asserted: the test requires hash/content_sha256 for every evidence item but raw_payload_sha256 only for the subset that has one (a filter 'with_raw'), never asserts provenance_meta.source and received_at, and does not assert that evidence cited by an investigation run or by an action request is actually present in the export (the exporter code adds those but only a generic non-empty 'evidence' check exists in test_e2e_flow). Add a test that builds a case whose run/action cites evidence and asserts every cited evidence id appears with hash, raw hash, source and received_at."
-   },
    {
     "id": "FR-005",
     "coverage": "partial",
@@ -36,38 +24,26 @@
    {
     "id": "FR-007",
     "coverage": "partial",
-    "owner": "backend",
-    "gap": "Engine-level reproduction is well proven (alert, incident, old policy versions, API/DB stored scores). Not proven: (1) no user-facing reproduce path (API endpoint or UI action or documented procedure) is tested, 'a user can reproduce' is only shown through library functions and a DB-level test that uses the current tenant policy, not a stored-version replay through the API; (2) no test asserts the persisted/API score exposes computed_at (timestamp) or reason_codes on every alert, or that the UI shows policy version/timestamp/reason codes (only components, missing inputs, score are tested in risk-ring.test.tsx; scoring-panel.tsx has no test)."
+    "owner": "frontend",
+    "gap": "Backend half closed: stored explanation fields (components, missing inputs, policy version, timestamp, reason codes) and an API reproduce path with stored-version replay are tested (test_score_reproduce.py). Residual (frontend): the console never calls GET /v1/alerts/{id}/score/reproduce (tests/contract/test_ui_backend_wiring.py fails on it) and scoring-panel.tsx has no test that policy version, timestamp and reason codes are shown, so 'a user can reproduce' is an API capability, not yet a UI one."
    },
    {
     "id": "FR-011",
     "coverage": "partial",
-    "owner": "backend",
-    "gap": "Acceptance is asserted only for status transitions open->in_progress->closed; timestamp of a status_changed event is never asserted in test_every_transition (only on create events and in seed data); reason is recorded only for closure (non-closing transitions have no reason, and the PATCH API accepts no free reason field), so 'all state transitions record reason' is not true or tested. No test of severity change (and SLA recalculation), owner change before/after, or reopen paths, nor of the full state machine (check_transition table). Requirement items with no tests or no implementation: case TASKS (no task model/endpoints in routes/cases.py or schemas), SLA breach behaviour for cases, comments' timeline events. No frontend test of case status change or timeline (only 'Escalate to case' in real-api.spec.ts)."
-   },
-   {
-    "id": "FR-013",
-    "coverage": "partial",
-    "owner": "backend",
-    "gap": "Mostly proven; residual holes: (1) no test asserts that GET /v1/audit-events for tenant A never returns tenant B's rows (only the role check for globex L1 and tenant-scoped sink/verify are tested); (2) source_ip / session metadata is never asserted with a real value (only source_ip=None appears in tests); (3) there is no dedicated audit export endpoint - export is via the admin-only full-tenant zip or the audit sink, and the 'application roles cannot delete' proof is only a hard DB-level assertion on the Postgres branch (SQLite run proves tamper detection, not prevention); (4) no web test of the Audit log page (chainLinksConsistent is untested; only e2e navigation/a11y touch /admin/audit and real-api.spec reads it)."
+    "owner": "frontend",
+    "gap": "Backend lifecycle closed: transitions with actor/timestamp/before/after/reason, reopen, severity->SLA, owner change and tasks are tested (test_case_lifecycle.py). Residual: SLA breach behaviour for cases is not asserted anywhere; the state machine is covered by the transitions exercised, not exhaustively; no frontend test of case status change, tasks or timeline (only 'Escalate to case' in real-api.spec.ts)."
    },
    {
     "id": "FR-014",
     "coverage": "partial",
     "owner": "backend",
-    "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (143) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 454 of 938 cells (94 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering, dead letters), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role."
-   },
-   {
-    "id": "FR-015",
-    "coverage": "partial",
-    "owner": "backend",
-    "gap": "Gateway-level retry/backoff/breaker/fallback behaviour is strongly tested (in tests/ai), as are run-level degraded status and report fallback. Not proven: (1) no API-level test that a provider outage (calls failing, breaker open) makes GET /v1/system/health model_gateway.degraded true - health degradation is only asserted for key_missing / allow_hosted_off / budget exhaustion, not for a failing provider; (2) no test that the rest of the app (alerts, cases, ingest, actions) stays functional while hosted calls fail - non-AI continuity is only shown for reports and the investigation run; (3) selecting the customer-hosted provider (ollama) through PUT /v1/ai/settings, including the 'ollama is not configured' validation (TP_OLLAMA_URL), has no backend API test (only the provider list shows ollama and the adapter is unit-tested); (4) the 'under policy' part for per-provider egress allow-list is tested but not tied to the admin API flow. Owner for the API health/continuity tests is backend; the ollama gateway wiring check could be done by AI."
+    "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (150) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 436 of 1,050 cells (about 90 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role. Open finding: the matrix currently fails for GET /v1/ticket-deliveries (L1/L2 allowed, contract: manager/admin/auditor) and POST /v1/ticket-deliveries/{id}/retry (soc_manager denied, contract: manager/admin); reported to backend."
    },
    {
     "id": "FR-016",
     "coverage": "partial",
     "owner": "backend",
-    "gap": "Raw events, normalized events, model traces, cases and exports are each deleted/expired by tests; deletion jobs are audited and retryable; the search index is cleaned. Not proven or not implemented: (1) the embeddings class is a declared no-op ('no embeddings are stored') - the test only asserts the skip note, there is no embedding store or purge path to test; (2) no derived cache is purged or tested (intel lookup cache, report/hunt execution results, model-list cache are outside retention classes), so the 'caches as policy requires' clause is unaddressed; (3) retry of a failed search-index delete (Searcher.remove -> _remember) is only covered for writes in test_a_down_cluster_never_fails_a_request_and_missed_writes_are_retried, not for the retention delete path; (4) audit class is intentionally never deleted (append-only) so retention for audit relies on the audit sink; (5) the UI retention test uses a mocked backend (real-api-p4 spec is read-only/skips). Retention for per-class days is only exercised for the default windows via aged data, not for custom per-class settings driving a run."
+    "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink)."
    },
    {
     "id": "FR-017",
@@ -78,7 +54,7 @@
   ],
   "failed_links": [
    "FR-003: tests/backend/test_ingest.py::test_replay_with_same_key_creates_no_duplicates",
-   "FR-014: tests/contract/test_rbac_matrix.py::test_every_openapi_operation_has_a_row_and_every_row_an_operation"
+   "FR-011: tests/backend/test_seed_history.py::test_closed_cases_have_consistent_timelines"
   ],
   "postgres_lane": {
    "ran": true,
@@ -252,8 +228,8 @@
    "id": "FR-003",
    "priority": "Must",
    "capability": "Durable ingestion",
-   "coverage": "partial",
-   "gap": "The acceptance criterion (replay with same key = no duplicates) is fully proven. NOT proven from the requirement: (1) schema versioning of ingested payloads/normalized records: no test asserts schema_version or parser_version is recorded on ingest (grep of tests finds no schema_version assertion); (2) retries on the HTTP ingest path: the Kafka/Redis IntakeQueue is only exercised as a standalone library and is wired only into readiness/platform status, not into POST /v1/ingest/events, so 'durable ingestion with retries' is only evidenced by client-side idempotent replay and connector backoff; (3) there is no API/UI to list or replay dead letters and no test of such a path (DeadLetterRow is only read directly from the DB); (4) the payload-size 413 tests with streamed/lying Content-Length target /v1/hunts/run, not ingest.",
+   "coverage": "strong",
+   "gap": "Residual only: no test of the payload-size 413 (streamed or lying Content-Length) on POST /v1/ingest/events itself (the 413 tests target /v1/hunts/run and the webhook action); the Kafka adapter flow runs in pytest against the adapter's test double, not a live broker (the compose Kafka path is covered by the load test); async intake is the production profile while the test default is sync.",
    "owner": "backend",
    "links": [
     {
@@ -319,17 +295,65 @@
      "reason": "Library-level only: IntakeQueue dead_letter keeps the reason and removes the message (also [kafka-fake]; redis/kafka-live are skipped without env). Backpressure test_a_full_queue_pushes_back_instead_of_growing[memory] and redelivery test_a_message_is_redelivered_until_the_consumer_asks_for_the_next_one cover at-least-once.",
      "status": "passed",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_async_intake.py::test_the_request_only_stores_and_enqueues_then_the_consumer_makes_the_alerts_visible",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Async intake: POST /ingest/events validates, preserves and enqueues (202); consumers make the alerts visible (durable ingestion path).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_async_intake.py::test_a_failed_publish_after_the_commit_loses_nothing_the_sweeper_republishes",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A failed queue publish after the commit loses nothing: the sweeper republishes (retries on the HTTP ingest path).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_async_intake.py::test_redelivery_is_harmless_and_each_event_counts_once",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "At-least-once delivery: redelivery of a queue message creates no duplicates.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_async_intake.py::test_a_poison_event_does_not_block_its_neighbours_and_ends_dead_lettered",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A poison event ends dead-lettered after bounded retries without blocking its neighbours.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_dead_letters.py::test_list_inspect_and_replay_a_dead_letter_back_into_an_alert",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Dead letters can be listed, inspected and replayed (admin, audited) back into an alert.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_dead_letters.py::test_the_ingest_envelope_carries_and_checks_a_schema_version",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The ingest envelope carries and checks a schema version.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 7,
+   "passing_pytest_links": 13,
    "has_passing_link": true
   },
   {
    "id": "FR-004",
    "priority": "Must",
    "capability": "Raw evidence preservation",
-   "coverage": "partial",
-   "gap": "Raw retrieval with hash/source/received-time/retention is well covered. The case-export acceptance is only partly asserted: the test requires hash/content_sha256 for every evidence item but raw_payload_sha256 only for the subset that has one (a filter 'with_raw'), never asserts provenance_meta.source and received_at, and does not assert that evidence cited by an investigation run or by an action request is actually present in the export (the exporter code adds those but only a generic non-empty 'evidence' check exists in test_e2e_flow). Add a test that builds a case whose run/action cites evidence and asserts every cited evidence id appears with hash, raw hash, source and received_at.",
+   "coverage": "strong",
+   "gap": "Residual only: provenance of records outside evidence (timeline rows, comments) is covered by the manifest hash, not by per-record source/received_at assertions.",
    "owner": "backend",
    "links": [
     {
@@ -387,9 +411,25 @@
      "reason": "UI (mock API): raw payload view shows sha256 and is rendered as untrusted text (no HTML injection).",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_export_fr004.py::test_export_has_source_and_received_at_for_every_record_and_the_cited_extras",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Case export: source and received_at for EVERY cited record, and the evidence cited by a run or an action request is included even when not linked to the case's alerts.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_export_fr004.py::test_export_lists_the_tasks_inside_the_hashed_manifest",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Case export lists the case's tasks inside the hashed manifest.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 6,
+   "passing_pytest_links": 8,
    "has_passing_link": true
   },
   {
@@ -597,8 +637,8 @@
    "priority": "Must",
    "capability": "Risk explanation",
    "coverage": "partial",
-   "gap": "Engine-level reproduction is well proven (alert, incident, old policy versions, API/DB stored scores). Not proven: (1) no user-facing reproduce path (API endpoint or UI action or documented procedure) is tested, 'a user can reproduce' is only shown through library functions and a DB-level test that uses the current tenant policy, not a stored-version replay through the API; (2) no test asserts the persisted/API score exposes computed_at (timestamp) or reason_codes on every alert, or that the UI shows policy version/timestamp/reason codes (only components, missing inputs, score are tested in risk-ring.test.tsx; scoring-panel.tsx has no test).",
-   "owner": "backend",
+   "gap": "Backend half closed: stored explanation fields (components, missing inputs, policy version, timestamp, reason codes) and an API reproduce path with stored-version replay are tested (test_score_reproduce.py). Residual (frontend): the console never calls GET /v1/alerts/{id}/score/reproduce (tests/contract/test_ui_backend_wiring.py fails on it) and scoring-panel.tsx has no test that policy version, timestamp and reason codes are shown, so 'a user can reproduce' is an API capability, not yet a UI one.",
+   "owner": "frontend",
    "links": [
     {
      "node": "tests/ai/test_risk_engine.py::test_reproducible_from_recorded_inputs_and_policy",
@@ -671,9 +711,57 @@
      "reason": "UI renders components by weight and keeps a missing input as its own null segment",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_every_scored_alert_carries_the_explanation_fields",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Every scored alert carries components, missing inputs, policy version, timestamp and reason codes.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_a_freshly_scored_alert_reproduces_exactly_from_its_recorded_inputs",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "GET /v1/alerts/{id}/score/reproduce reproduces a fresh score exactly from its recorded inputs and policy version.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_the_asset_context_used_at_scoring_time_is_what_is_reproduced_not_todays",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Reproduction uses the asset context recorded at scoring time, not today's.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_a_tampered_or_stale_record_is_reported_with_the_differing_fields",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A tampered or stale record is reported with the differing fields.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_older_scores_without_stored_inputs_are_reconstructed_and_say_so",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Older scores without stored inputs are reconstructed and say so.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_score_reproduce.py::test_reproduce_permissions_isolation_and_unscored",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Reproduce endpoint permissions (alerts:read), tenant isolation and unscored alerts.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 8,
+   "passing_pytest_links": 14,
    "has_passing_link": true
   },
   {
@@ -909,8 +997,8 @@
    "priority": "Must",
    "capability": "Case lifecycle",
    "coverage": "partial",
-   "gap": "Acceptance is asserted only for status transitions open->in_progress->closed; timestamp of a status_changed event is never asserted in test_every_transition (only on create events and in seed data); reason is recorded only for closure (non-closing transitions have no reason, and the PATCH API accepts no free reason field), so 'all state transitions record reason' is not true or tested. No test of severity change (and SLA recalculation), owner change before/after, or reopen paths, nor of the full state machine (check_transition table). Requirement items with no tests or no implementation: case TASKS (no task model/endpoints in routes/cases.py or schemas), SLA breach behaviour for cases, comments' timeline events. No frontend test of case status change or timeline (only 'Escalate to case' in real-api.spec.ts).",
-   "owner": "backend",
+   "gap": "Backend lifecycle closed: transitions with actor/timestamp/before/after/reason, reopen, severity->SLA, owner change and tasks are tested (test_case_lifecycle.py). Residual: SLA breach behaviour for cases is not asserted anywhere; the state machine is covered by the transitions exercised, not exhaustively; no frontend test of case status change, tasks or timeline (only 'Escalate to case' in real-api.spec.ts).",
+   "owner": "frontend",
    "links": [
     {
      "node": "tests/backend/test_cases.py::test_every_transition_records_actor_before_after_reason",
@@ -933,7 +1021,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "closed cases: chronological timestamps, final status_changed event resolved->closed with reason == closure_reason",
-     "status": "passed",
+     "status": "failed",
      "tests_run": 1
     },
     {
@@ -952,9 +1040,65 @@
      "reason": "comments supported: stored with actor, sanitized, empty rejected, audited",
      "status": "passed",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_every_transition_records_actor_timestamp_before_after_and_reason",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Every case state transition records actor, timestamp, before, after and a reason (timeline events).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_the_moves_that_change_a_cases_standing_need_a_reason",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Moves that change a case's standing require a reason.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_reopen_brings_the_case_and_its_alerts_back_with_a_fresh_sla",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Reopen path: case and alerts return with a fresh SLA, on the timeline.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_severity_change_recalculates_the_sla_and_records_both_values",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Severity change recalculates the SLA and records before/after.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_owner_changes_are_on_the_timeline_and_must_be_members",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Owner changes are on the timeline and the owner must be a member.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_tasks_create_assign_complete_list_with_timeline_events",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Case tasks: create, assign, complete, list, each with a timeline event.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_case_lifecycle.py::test_task_validation_permissions_isolation_and_closed_cases",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Task validation, permissions, tenant isolation and closed cases.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 4,
+   "passing_pytest_links": 10,
    "has_passing_link": true
   },
   {
@@ -1069,8 +1213,8 @@
    "id": "FR-013",
    "priority": "Must",
    "capability": "Immutable audit record",
-   "coverage": "partial",
-   "gap": "Mostly proven; residual holes: (1) no test asserts that GET /v1/audit-events for tenant A never returns tenant B's rows (only the role check for globex L1 and tenant-scoped sink/verify are tested); (2) source_ip / session metadata is never asserted with a real value (only source_ip=None appears in tests); (3) there is no dedicated audit export endpoint - export is via the admin-only full-tenant zip or the audit sink, and the 'application roles cannot delete' proof is only a hard DB-level assertion on the Postgres branch (SQLite run proves tamper detection, not prevention); (4) no web test of the Audit log page (chainLinksConsistent is untested; only e2e navigation/a11y touch /admin/audit and real-api.spec reads it).",
+   "coverage": "strong",
+   "gap": "Residual only: application-role delete/update prevention is proven at the database level only on the Postgres lane (SQLite proves tamper detection, not prevention); no web test of the Audit log page (chainLinksConsistent is untested; only e2e navigation touches /admin/audit).",
    "owner": "backend",
    "links": [
     {
@@ -1152,9 +1296,49 @@
      "reason": "A retention run reports results['audit'] as skipped with an 'append-only' note, i.e. the retention job (the only background deleter) never deletes audit rows.",
      "status": "passed",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_audit_fr013.py::test_the_audit_listing_and_export_never_contain_another_tenants_rows",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Audit listing and export never contain another tenant's rows.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_audit_fr013.py::test_the_real_client_address_is_recorded_only_through_a_trusted_proxy",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "source_ip is the real client address, recorded only through a trusted proxy.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_audit_fr013.py::test_jsonl_export_carries_everything_needed_to_verify_the_chain",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "JSONL audit export carries what is needed to verify the hash chain.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_audit_fr013.py::test_a_tampered_database_row_is_reported_by_the_export",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A tampered row is reported by the export (tamper evidence).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_audit_fr013.py::test_who_may_export_and_unauthenticated",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Audit export roles (manager/admin/auditor) and unauthenticated refusal.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 10,
+   "passing_pytest_links": 15,
    "has_passing_link": true
   },
   {
@@ -1162,7 +1346,7 @@
    "priority": "Must",
    "capability": "RBAC/ABAC",
    "coverage": "partial",
-   "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (143) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 454 of 938 cells (94 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering, dead letters), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role.",
+   "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (150) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 436 of 1,050 cells (about 90 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role. Open finding: the matrix currently fails for GET /v1/ticket-deliveries (L1/L2 allowed, contract: manager/admin/auditor) and POST /v1/ticket-deliveries/{id}/retry (soc_manager denied, contract: manager/admin); reported to backend.",
    "owner": "backend",
    "links": [
     {
@@ -1170,7 +1354,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "Independent role matrix: every /v1 operation of the live OpenAPI must have a row in rbac_expectations.json (written from docs/contracts/api.md), so a new route cannot ship without a role decision.",
-     "status": "failed",
+     "status": "passed",
      "tests_run": 1
     },
     {
@@ -1302,15 +1486,15 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 14,
+   "passing_pytest_links": 15,
    "has_passing_link": true
   },
   {
    "id": "FR-015",
    "priority": "Must",
    "capability": "Model-provider abstraction",
-   "coverage": "partial",
-   "gap": "Gateway-level retry/backoff/breaker/fallback behaviour is strongly tested (in tests/ai), as are run-level degraded status and report fallback. Not proven: (1) no API-level test that a provider outage (calls failing, breaker open) makes GET /v1/system/health model_gateway.degraded true - health degradation is only asserted for key_missing / allow_hosted_off / budget exhaustion, not for a failing provider; (2) no test that the rest of the app (alerts, cases, ingest, actions) stays functional while hosted calls fail - non-AI continuity is only shown for reports and the investigation run; (3) selecting the customer-hosted provider (ollama) through PUT /v1/ai/settings, including the 'ollama is not configured' validation (TP_OLLAMA_URL), has no backend API test (only the provider list shows ollama and the adapter is unit-tested); (4) the 'under policy' part for per-provider egress allow-list is tested but not tied to the admin API flow. Owner for the API health/continuity tests is backend; the ollama gateway wiring check could be done by AI.",
+   "coverage": "strong",
+   "gap": "Residual only: the per-provider egress allow-list is unit-tested and provider choice is tested through the admin API, but no single test drives the allow-list through the admin settings flow end to end.",
    "owner": "backend",
    "links": [
     {
@@ -1416,9 +1600,41 @@
      "reason": "UI shows a degraded run as Deterministic with the fallback reason (e.g. Claude timed out; the deterministic provider finished the work).",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ai_outage_fr015.py::test_health_goes_degraded_from_real_failures_and_recovers_on_one_success",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "GET /system/health model_gateway goes degraded from real provider failures and recovers on one success.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ai_outage_fr015.py::test_a_real_run_during_an_outage_still_finishes_and_the_non_ai_workflows_stay_up",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "During a provider outage an investigation run still finishes (fallback) and non-AI workflows stay up.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ai_outage_fr015.py::test_ollama_is_selected_and_validated_through_the_settings_api",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The customer-hosted (ollama) provider is selected and validated through PUT /v1/ai/settings.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_ai_outage_fr015.py::test_only_admins_choose_providers",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Only admins choose providers.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 12,
+   "passing_pytest_links": 16,
    "has_passing_link": true
   },
   {
@@ -1426,7 +1642,7 @@
    "priority": "Must",
    "capability": "Retention and deletion",
    "coverage": "partial",
-   "gap": "Raw events, normalized events, model traces, cases and exports are each deleted/expired by tests; deletion jobs are audited and retryable; the search index is cleaned. Not proven or not implemented: (1) the embeddings class is a declared no-op ('no embeddings are stored') - the test only asserts the skip note, there is no embedding store or purge path to test; (2) no derived cache is purged or tested (intel lookup cache, report/hunt execution results, model-list cache are outside retention classes), so the 'caches as policy requires' clause is unaddressed; (3) retry of a failed search-index delete (Searcher.remove -> _remember) is only covered for writes in test_a_down_cluster_never_fails_a_request_and_missed_writes_are_retried, not for the retention delete path; (4) audit class is intentionally never deleted (append-only) so retention for audit relies on the audit sink; (5) the UI retention test uses a mocked backend (real-api-p4 spec is read-only/skips). Retention for per-class days is only exercised for the default windows via aged data, not for custom per-class settings driving a run.",
+   "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink).",
    "owner": "backend",
    "links": [
     {
@@ -1509,9 +1725,41 @@
      "reason": "UI flow (against mocked backend): Run now, a Partial run lists the failed class, Retry creates a run marked 'retry of rr_...' that Succeeds.",
      "status": "exists",
      "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_retention_fr016.py::test_embeddings_are_explicitly_not_applicable_and_a_schema_guard_keeps_it_honest",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Embeddings are explicitly not applicable (no embedding store), guarded by a schema test.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_retention_fr016.py::test_a_retention_run_drops_the_tenants_cached_reads",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A retention run drops the tenant's cached reads (derived data).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_retention_fr016.py::test_a_search_index_delete_that_fails_is_queued_retried_and_never_lost",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A failed search-index delete is queued, retried and never lost.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/backend/test_retention_fr016.py::test_a_failed_class_is_retryable_and_the_run_is_audited",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A failed class is retryable and the deletion run is audited.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 8,
+   "passing_pytest_links": 12,
    "has_passing_link": true
   },
   {

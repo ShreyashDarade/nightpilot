@@ -86,8 +86,9 @@ def _deliveries_out(ctx: RequestContext, rows: list[TicketDeliveryRow]) -> list[
 
 @router.get("/cases/{case_id}/tickets", response_model=Envelope[list[ExternalTicket]])
 def case_tickets(case_id: str, ctx: RequestContext = Depends(current)):
+    # contract (gap-closure roles): analyst_l1+ and auditor read; customer_viewer is denied (it holds cases:read but not connectors:read)
     ctx.require(Permission.CASES_READ, f"case:{case_id}")
-    ctx.require(Permission.CONNECTORS_READ, f"case:{case_id}")  # integration internals: not for the customer portal
+    ctx.require(Permission.CONNECTORS_READ, f"case:{case_id}")
     get_or_404(ctx.db, CaseRow, ctx, case_id, "case")
     rows = ctx.db.execute(select(TicketLinkRow).where(TicketLinkRow.tenant_id == ctx.tenant_id, TicketLinkRow.case_id == case_id)
                           .order_by(TicketLinkRow.created_at)).scalars().all()
@@ -97,7 +98,8 @@ def case_tickets(case_id: str, ctx: RequestContext = Depends(current)):
 @router.get("/ticket-deliveries", response_model=Envelope[list[TicketDelivery]])
 def list_deliveries(ctx: RequestContext = Depends(current), case_id: str | None = None, connector_id: str | None = None, status: str | None = None,
                     op: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
-    ctx.require(Permission.CONNECTORS_READ, "ticket_deliveries")
+    # contract (gap-closure roles): soc_manager, admin and auditor read the delivery log -- the same audience as the notification delivery log
+    ctx.require(Permission.NOTIFICATIONS_READ, "ticket_deliveries")
     if status and status not in STATUSES:
         raise ApiError("VALIDATION_ERROR", "status must be queued, retrying, delivered or dead")
     if op and op not in ("create", "comment", "close"):
@@ -120,7 +122,9 @@ def list_deliveries(ctx: RequestContext = Depends(current), case_id: str | None 
 @router.post("/ticket-deliveries/{delivery_id}/retry", response_model=Envelope[TicketDelivery])
 def retry_delivery(delivery_id: str, ctx: RequestContext = Depends(current)):
     """Put a dead delivery back in the queue (the background sender attempts it again with a fresh attempt budget)."""
-    ctx.require(Permission.CONNECTORS_MANAGE, f"ticket_delivery:{delivery_id}")
+    # contract (gap-closure roles): soc_manager and admin. actions:approve is held by exactly those two roles: re-sending to the ticket system is the
+    # same kind of decision as releasing an approved action. (A dedicated tickets:retry permission is proposed in the ticketing report.)
+    ctx.require(Permission.ACTIONS_APPROVE, f"ticket_delivery:{delivery_id}")
     d = ticketing_runtime.requeue(ctx.db, ctx.tenant_id, delivery_id)
     if d is None:
         raise not_found("ticket delivery")

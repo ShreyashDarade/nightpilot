@@ -163,14 +163,28 @@ test('Jira and ServiceNow come through the manifest-driven wizard with their cre
   await expect(w.getByText(/Format: user:password \(auth=basic, an integration user\)/)).toBeVisible();
 });
 
-test('audit export downloads JSONL with chain verification', async ({ page }) => {
+test('audit export downloads JSONL and labels the chain honestly', async ({ page }) => {
   await login(page, /Platform admin/);
   await nav(page, 'Administration · Audit', 'Audit log');
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export JSONL' }).click();
   expect((await dl).suggestedFilename()).toMatch(/\.jsonl$/);
-  await expect(page.getByText(/^Exported \d+ audit event/)).toBeVisible();
-  await expect(page.getByText(/Every event hash recomputes/)).toBeVisible();
+  const panel = page.getByTestId('export-verification');
+  await expect(panel).toContainText(/Complete chain: every event hash recomputes/);
+  await expect(panel).toContainText('Events link to each other: Yes');
+  // a filtered export is a subset, never "complete"
+  await page.getByLabel('Actor').fill('usr_admin');
+  const dl2 = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  expect((await dl2).suggestedFilename()).toMatch(/\.csv$/);
+  await expect(panel).toContainText(/Filtered subset/);
+  await expect(panel).toContainText('Complete chain: No');
+});
+
+test('audit export is hidden from analysts (no audit access)', async ({ page }) => {
+  await login(page, /Analyst L1/);
+  await nav(page, 'Administration · Audit', 'Audit log');
+  await expect(page.getByRole('button', { name: 'Export JSONL' })).toHaveCount(0);
 });
 
 test('alert risk score can be reproduced from its recorded inputs', async ({ page }) => {

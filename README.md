@@ -233,7 +233,7 @@ response shapes, not recordings, so only the call to the real API is untested un
 
 **Live-verified (2026-10-28):** the smoke test passes fully hosted on OpenAI (`gpt-6-luna`, and the default
 `gpt-6.1-sol`/`gpt-6.1-terra`; about $0.002 and $0.03 per run) and Moonshot (`kimi-k3.1-pro-highspeed`, about 7k tokens,
-unpriced). Anthropic and Mistral have not been run live yet. Each provider has a model card (what was verified live, measured
+unpriced). Anthropic and Mistral are supported but not live-verified (not required for this release). Each provider has a model card (what was verified live, measured
 latencies, what could not be confirmed, what data is sent after redaction, and the provider's public retention and training
 terms with their source URLs and retrieval date) in `evals/reports/model_card_<provider>.json`.
 
@@ -260,7 +260,7 @@ precision is 1.00 and High recall 0.78, Critical recall 0.70, so release gate 4 
 `calibration_expanded-v2.json`, `gate4_views.json`, `release_gate_4` in the eval report). The ticket check is format-only: a fake ticket id still lands at
 Medium and in the review queue. 1.0-1.3 stay frozen and retrievable. Two further forced rules (web shell, Kubernetes-secret-theft-to-cloud) were written after
 the held-out misses were known, so they are an opt-in rule pack (`candidate-critical-rules-2026-10`, `tp_risk_engine.with_rule_pack`), labelled not yet validated on
-held-out data. The red team also runs behind a hosted-flagged adversary that only sees pseudonymised text. No human has reviewed the evaluation labels.
+held-out data. The red team also runs behind a hosted-flagged adversary that only sees pseudonymised text. The evaluation label set was accepted by the product owner on 2026-10-29; no per-label human analyst review was performed (labels were reviewed by independent AI reviewers). That does not change the numbers or the advisory policy.
 
 ## Testing & evaluation
 
@@ -446,7 +446,7 @@ time (a database lease).
 Known limits today: ingest tops out at about 25 events/s per API worker per tenant (an opt-in asynchronous intake is
 proposed, not built); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
 ingest; a `customer_viewer` user needs the shared `Role` schema updated before it can sign in; the opt-in live tests
-(Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral haven't been exercised live.
+(Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral are supported but not live-verified (not required for this release).
 
 Optional backends (all off by default, the laptop runs without them): `TP_SEARCH_BACKEND=elasticsearch` mirrors alert and
 event text into Elasticsearch 7.9+/8 (OpenSearch works, with the database answering terms that contain `*`, `?` or a

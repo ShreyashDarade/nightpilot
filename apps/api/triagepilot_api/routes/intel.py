@@ -98,7 +98,7 @@ def list_assets(ctx: RequestContext = Depends(current), kind: str | None = None,
         esc = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(AssetRow.value.ilike(f"%{esc}%", escape="\\"))
     rows = ctx.db.execute(stmt.order_by(AssetRow.criticality.desc().nulls_last(), AssetRow.value).limit(limit)).scalars().all()
-    ac, vc = intel.open_alert_counts(ctx.db, ctx.tenant_id), intel.open_vuln_counts(ctx.db, ctx.tenant_id)
+    ac, vc = intel.open_alert_counts(ctx.db, ctx.tenant_id, {(a.kind, a.value) for a in rows}), intel.open_vuln_counts(ctx.db, ctx.tenant_id)
     return ok(ctx, [intel.asset_out(a, ac.get((a.kind, a.value), 0), vc.get(a.id, 0)) for a in rows])
 
 
@@ -108,7 +108,7 @@ def get_asset(asset_id: str, ctx: RequestContext = Depends(current)):
     a = ctx.db.execute(select(AssetRow).where(AssetRow.tenant_id == ctx.tenant_id, AssetRow.id == asset_id)).scalar_one_or_none()
     if a is None:
         raise not_found("asset")
-    ac, vc = intel.open_alert_counts(ctx.db, ctx.tenant_id), intel.open_vuln_counts(ctx.db, ctx.tenant_id)
+    ac, vc = intel.open_alert_counts(ctx.db, ctx.tenant_id, {(a.kind, a.value)}), intel.open_vuln_counts(ctx.db, ctx.tenant_id)
     alerts = [r for r in ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id)
                                         .order_by(AlertRow.last_seen.desc()).limit(2000)).scalars()
               if any(e["kind"] == a.kind and e["value"] == a.value for e in r.entities)][:50]

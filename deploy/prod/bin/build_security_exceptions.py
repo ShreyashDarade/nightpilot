@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import sys
@@ -104,6 +105,52 @@ PACKAGES: dict[str, dict] = {
 }
 
 
+APPROVAL_NOTE = ("Release gate 2 requires an owner's sign-off on this exact exception set: accepted_by {name, role, date, decision, "
+                 "scope, exception_set_sha256, review_by}. A regeneration keeps the sign-off while the set is unchanged and clears it "
+                 "(keeping previous_acceptance) when findings are added or removed.")
+
+
+def exception_set_sha256(exceptions: list[dict]) -> str:
+    """Identity of the accepted set: sha256 of the sorted "cve|package" lines joined by newlines (no trailing newline)."""
+    return hashlib.sha256("\n".join(sorted(f"{e['id']}|{e['package']}" for e in exceptions)).encode()).hexdigest()
+
+
+def carry_approval(path: str, exceptions: list[dict]) -> dict:
+    """Keep an existing sign-off while the regenerated set is identical; otherwise clear it and remember who signed what."""
+    old: dict = {}
+    if os.path.exists(path):
+        try:
+            old = json.load(open(path, encoding="utf-8")).get("approval") or {}
+        except (OSError, ValueError):
+            old = {}
+    approval: dict = {"proposed_by": "platform", "accepted_by": None, "note": APPROVAL_NOTE}
+    if old.get("previous_acceptance"):
+        approval["previous_acceptance"] = old["previous_acceptance"]
+    signed = old.get("accepted_by")
+    if isinstance(signed, dict):
+        if signed.get("exception_set_sha256") == exception_set_sha256(exceptions):
+            approval["accepted_by"] = signed
+        else:
+            approval["previous_acceptance"] = {
+                "name": signed.get("name"), "role": signed.get("role"), "date": signed.get("date"),
+                "exception_set_sha256": signed.get("exception_set_sha256"),
+                "cleared_on": TODAY.isoformat(), "reason": "the exception set changed: new or removed findings need a fresh sign-off",
+            }
+    return approval
+
+
+def approval_status(doc: dict) -> str:
+    """One line for --verify. A missing or stale sign-off is a warning (GitHub annotation in CI), never a failure."""
+    signed = (doc.get("approval") or {}).get("accepted_by")
+    current = exception_set_sha256(doc.get("exceptions") or [])
+    if isinstance(signed, dict) and signed.get("exception_set_sha256") == current:
+        return (f"approved by {signed.get('name')} ({signed.get('role')}) on {signed.get('date')}, "
+                f"{signed.get('decision', 'accepted')}, review by {signed.get('review_by')}")
+    why = "the signed set differs from the current exceptions" if isinstance(signed, dict) else "no sign-off recorded"
+    msg = f"UNAPPROVED: sign-off required ({why}; set sha256 {current[:12]}...)"
+    return f"::warning::{msg}" if os.environ.get("GITHUB_ACTIONS") == "true" else msg
+
+
 def report_name(image: str) -> str:
     return "trivy-" + image.replace("/", "_").replace(":", "_") + ".json"
 
@@ -158,6 +205,7 @@ def main() -> int:
         for x in sorted(open_findings):
             print(f"OPEN  {x}")
         print(f"{len(open_findings)} open HIGH/CRITICAL finding(s) not covered by {os.path.normpath(a.out)}")
+        print(approval_status(json.load(open(a.out, encoding="utf-8"))))   # a missing sign-off warns; it does not fail
         return 1 if open_findings else 0
     entries: dict[tuple[str, str], dict] = {}
     totals: dict[str, dict[str, int]] = {}
@@ -191,17 +239,18 @@ def main() -> int:
                 })
                 if image not in e["images"]:
                     e["images"].append(image)
+    exceptions = sorted(entries.values(), key=lambda e: (e["severity"] != "CRITICAL", e["package"], e["id"]))
     doc = {
         "schema": "triagepilot.security-exceptions/v1",
         "generated": TODAY.isoformat(),
         "scanner": "trivy 0.64.1 (HIGH, CRITICAL; OS + language packages)",
-        "approval": {"proposed_by": "platform", "accepted_by": None,
-                     "note": "Release gate 2 requires an owner's sign-off: set accepted_by (name, date) after review."},
+        "exception_set_sha256": exception_set_sha256(exceptions),
+        "approval": carry_approval(a.out, exceptions),
         "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is "
                   "not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the "
                   "review_by date or as soon as a fix is published, whichever is first.",
         "totals_by_image": totals,
-        "exceptions": sorted(entries.values(), key=lambda e: (e["severity"] != "CRITICAL", e["package"], e["id"])),
+        "exceptions": exceptions,
     }
     if missing or fixable:
         for m in sorted(missing):

@@ -122,7 +122,7 @@ def render_pdf(html: str) -> bytes:
     s = get_settings()
     if s.pdf_renderer_url:
         sem = _semaphore()
-        if not sem.acquire(timeout=10):
+        if not sem.acquire(timeout=get_settings().pdf_queue_wait_s):
             raise RendererUnavailable("busy")
         try:
             return _render_remote(html)
@@ -132,7 +132,7 @@ def render_pdf(html: str) -> bytes:
     if exe is None:
         raise RendererUnavailable("no_chromium")
     sem = _semaphore()
-    if not sem.acquire(timeout=10):
+    if not sem.acquire(timeout=get_settings().pdf_queue_wait_s):
         raise RendererUnavailable("busy")
     tmp = Path(tempfile.mkdtemp(prefix="tp-pdf-"))
     try:

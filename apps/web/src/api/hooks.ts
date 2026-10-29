@@ -201,7 +201,7 @@ export function useApiMutations() {
       onSuccess: () => inv(qk.cases, ['alerts'], ['alert'], ['overview']),
     }),
     patchCase: useMutation({
-      mutationFn: ({ id, ...body }: { id: string; status?: string; severity?: string; owner_id?: string | null; closure_reason?: string }) =>
+      mutationFn: ({ id, ...body }: { id: string; status?: string; severity?: string; owner_id?: string | null; closure_reason?: string; reason?: string }) =>
         unwrap(http.patch<Case>(`/v1/cases/${id}`, body)),
       onSuccess: (c) => {
         qc.setQueryData(qk.case(c.id), c);

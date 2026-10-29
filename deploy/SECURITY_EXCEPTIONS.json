@@ -4,7 +4,15 @@
   "scanner": "trivy 0.64.1 (HIGH, CRITICAL; OS + language packages)",
   "approval": {
     "proposed_by": "platform",
-    "accepted_by": null,
+    "accepted_by": {
+      "name": "Shreyashdarade555@gmail.com",
+      "role": "product owner",
+      "date": "2026-10-29",
+      "decision": "accepted",
+      "scope": "all 77 exceptions in this file (generated 2026-10-29)",
+      "exception_set_sha256": "46991675aa3ece803ce62cf1ebea122619e2dab3e0e9db07ac5ceb5736ec61ff",
+      "review_by": "2026-11-12"
+    },
     "note": "Release gate 2 requires an owner's sign-off: set accepted_by (name, date) after review."
   },
   "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the review_by date or as soon as a fix is published, whichever is first.",

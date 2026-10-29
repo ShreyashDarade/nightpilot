@@ -71,8 +71,8 @@ DATA_SENT = {
 
 # ---------------------------------------------------------------- measured live (single runs, 2026-10-28; see calibration_notes()["hosted_model_latency"])
 LIVE = {
-    "anthropic": {"verified_live": False, "note": "No Anthropic key was supplied for live testing. The adapter is covered by contract tests against a stubbed SDK and by the cross-provider eval gate only."},
-    "mistral": {"verified_live": False, "note": "No Mistral key was supplied for live testing. The adapter is covered by contract tests against a fake server that follows Mistral's documented request and error shapes (including the 422 `detail` form)."},
+    "anthropic": {"verified_live": False, "status": "supported, not live-verified (not required for this release)", "note": "Live verification is not required for this release (product owner, 2026-10-29); no Anthropic key was used for live testing. The adapter is covered by contract tests against a stubbed SDK and by the cross-provider eval gate only."},
+    "mistral": {"verified_live": False, "status": "supported, not live-verified (not required for this release)", "note": "Live verification is not required for this release (product owner, 2026-10-29); no Mistral key was used for live testing. The adapter is covered by contract tests against a fake server that follows Mistral's documented request and error shapes (including the 422 `detail` form)."},
     "openai": {
         "verified_live": True, "date": RETRIEVED,
         "what_passed": [
@@ -191,7 +191,7 @@ SCORE_POLICY = {
     "default": DEFAULT_POLICY.version, "thresholds": {k.value: v for k, v in DEFAULT_POLICY.thresholds.items()},
     "completeness_guard": DEFAULT_POLICY.high_requires_completeness, "dampening_rules": [r["id"] for r in DEFAULT_POLICY.dampening_rules],
     "forced_rules": [r["id"] for r in DEFAULT_POLICY.min_priority_rules],
-    "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). No human has reviewed the evaluation labels.",
+    "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). The evaluation label set was accepted by the product owner on 2026-10-29; no per-label human analyst review was performed (labels were reviewed by independent AI reviewers).",
     "root_rule_note": ("aws_root_console_login_no_mfa needs event_source signin.amazonaws.com and mfa_enabled false; root is fields.principal_type == 'Root', with a username fallback "
                        "('root') for sensors without principal_type: the field decides whenever it is present. The principal_type branch is covered by unit tests only (no evaluation scenario carries it)."),
     "known_limit": ("The authorized-change dampener checks a change-ticket id for FORMAT only; it does not look the ticket up in a change system. A malicious alert that carries a "
@@ -200,7 +200,7 @@ SCORE_POLICY = {
     "opt_in_rule_pack": {"id": CANDIDATE_CRITICAL_PACK, "status": RULE_PACKS[CANDIDATE_CRITICAL_PACK]["status"], "rules": [r["id"] for r in RULE_PACKS[CANDIDATE_CRITICAL_PACK]["rules"]],
                          "why_not_default": RULE_PACKS[CANDIDATE_CRITICAL_PACK]["why"]},
 }
-ADVISORY = {**advisory_policy(), "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no human has reviewed the evaluation labels, so a model verdict informs an analyst and decides nothing.",
+ADVISORY = {**advisory_policy(), "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no per-label human analyst review of the evaluation labels was performed (the label set was accepted by the product owner on 2026-10-29, which does not change the numbers), so a model verdict informs an analyst and decides nothing.",
             "setting": "AISettings.ai_verdicts_advisory (default true)"}
 
 

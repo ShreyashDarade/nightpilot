@@ -70,7 +70,8 @@
  },
  "live_verification": {
   "verified_live": false,
-  "note": "No Mistral key was supplied for live testing. The adapter is covered by contract tests against a fake server that follows Mistral's documented request and error shapes (including the 422 `detail` form)."
+  "status": "supported, not live-verified (not required for this release)",
+  "note": "Live verification is not required for this release (product owner, 2026-10-29); no Mistral key was used for live testing. The adapter is covered by contract tests against a fake server that follows Mistral's documented request and error shapes (including the 422 `detail` form)."
  },
  "advisory_policy": {
   "version": "advisory-1.0",
@@ -91,7 +92,7 @@
    "Every AI verdict requires an analyst disposition (accept, amend or reject) before it is relied on.",
    "Proposed actions are proposals only: they start in pending_approval and need a human approval."
   ],
-  "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no human has reviewed the evaluation labels, so a model verdict informs an analyst and decides nothing.",
+  "why": "Release gate 4 is not met on the held-out test split (critical recall 0.70) and no per-label human analyst review of the evaluation labels was performed (the label set was accepted by the product owner on 2026-10-29, which does not change the numbers), so a model verdict informs an analyst and decides nothing.",
   "setting": "AISettings.ai_verdicts_advisory (default true)"
  },
  "score_policy": {
@@ -124,7 +125,7 @@
    "dcsync_domain_compromise",
    "aws_root_console_login_no_mfa"
   ],
-  "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). No human has reviewed the evaluation labels.",
+  "release_gate_4": "NOT MET: held-out High recall 0.78 (target 0.80) and Critical recall 0.70 (target 0.90). The evaluation label set was accepted by the product owner on 2026-10-29; no per-label human analyst review was performed (labels were reviewed by independent AI reviewers).",
   "root_rule_note": "aws_root_console_login_no_mfa needs event_source signin.amazonaws.com and mfa_enabled false; root is fields.principal_type == 'Root', with a username fallback ('root') for sensors without principal_type: the field decides whenever it is present. The principal_type branch is covered by unit tests only (no evaluation scenario carries it).",
   "known_limit": "The authorized-change dampener checks a change-ticket id for FORMAT only; it does not look the ticket up in a change system. A malicious alert that carries a well-formed ticket id is capped at Medium (never lower), is routed to the human-review queue and is never silent; a known-exploited vulnerability or a known-malicious intel match disables the dampener, and Critical is never dampened. Accepted by the supervisor on 2026-10-29.",
   "opt_in_rule_pack": {

@@ -10,16 +10,17 @@ import re
 import threading
 import time
 from collections import defaultdict
-from datetime import datetime
+from collections.abc import Collection
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from tp_correlation import is_popular_domain, is_public_ip
 from triagepilot_schemas import AssetRecord, IntelLookup, IntelObservation, TechniqueStat, VulnerabilityRecord
 
 from . import ai_plane
-from .db.models import AlertRow, AssetRow, NormalizedEventRow, VulnerabilityRow
+from .db.models import AlertRow, AssetRow, VulnerabilityRow
 
 _HASH = re.compile(r"^[a-fA-F0-9]{32}$|^[a-fA-F0-9]{40}$|^[a-fA-F0-9]{64}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.I)
@@ -70,20 +71,34 @@ def _is_allowlisted(indicator: str, kind: str) -> bool:
     return kind == "domain" and (is_popular_domain(indicator) or indicator.lower().endswith(".internal"))
 
 
+def _pg(db: Session) -> bool:
+    return db.get_bind().dialect.name == "postgresql"
+
+
 def sightings(db: Session, tenant_id: str, indicator: str) -> tuple[list[str], int, datetime | None, datetime | None]:
+    """Alerts, event count and first/last time this tenant saw the indicator as an ENTITY value. One aggregate query: the matching events (found through the search_text
+    index) are counted in the database, not pulled into Python and compared row by row."""
     v = indicator.strip().lower()
     esc = v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    rows = db.execute(select(NormalizedEventRow.alert_id, NormalizedEventRow.event_time, NormalizedEventRow.entities).where(
-        NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.search_text.like(f"%{esc}%", escape="\\")
-    ).limit(5000)).all()
-    alerts: set[str] = set()
-    times: list[datetime] = []
-    for alert_id, t, ents in rows:
-        if any(str(e.get("value", "")).lower() == v for e in ents):
-            if alert_id:
-                alerts.add(alert_id)
-            times.append(t)
-    return sorted(alerts), len(times), (min(times) if times else None), (max(times) if times else None)
+    params = {"t": tenant_id, "pat": f"%{esc}%", "v": v}
+    if _pg(db):
+        exists = "EXISTS (SELECT 1 FROM jsonb_array_elements(n.entities) x WHERE lower(x->>'value') = :v)"
+    else:
+        exists = "EXISTS (SELECT 1 FROM json_each(n.entities) x WHERE lower(json_extract(x.value, '$.value')) = :v)"
+    where = f"n.tenant_id = :t AND n.search_text LIKE :pat ESCAPE '\\' AND {exists}"
+    n, first, last = db.execute(text(f"SELECT count(*), min(n.event_time), max(n.event_time) FROM normalized_events n WHERE {where}"), params).one()
+    if not n:
+        return [], 0, None, None
+    alerts = sorted(r[0] for r in db.execute(text(f"SELECT DISTINCT n.alert_id FROM normalized_events n WHERE {where} AND n.alert_id IS NOT NULL"), params))
+    return alerts, int(n), _dt(first), _dt(last)
+
+
+def _dt(v: Any) -> datetime | None:  # noqa: ANN401
+    """SQLite returns timestamps from a raw aggregate as text."""
+    if v is None or isinstance(v, datetime):
+        return v
+    d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
 
 
 def build_lookup(db: Session, tenant_id: str, indicator: str) -> IntelLookup:
@@ -105,14 +120,21 @@ def build_lookup(db: Session, tenant_id: str, indicator: str) -> IntelLookup:
 
 
 def tenant_indicators(db: Session, tenant_id: str, limit: int = 400) -> list[str]:
-    seen: dict[str, None] = {}
-    for (ents,) in db.execute(select(AlertRow.entities).where(AlertRow.tenant_id == tenant_id).limit(3000)):
-        for e in ents:
-            if e["kind"] in {"ip", "domain", "url", "file_hash"} and not _is_allowlisted(e["value"], classify(e["value"])):
-                seen.setdefault(e["value"], None)
-                if len(seen) >= limit:
-                    return list(seen)
-    return list(seen)
+    """Distinct public indicators (ip, domain, url, file_hash) seen on this tenant's alerts: found by the database (distinct values only), then the allowlist is applied to those
+    few hundred values instead of to every entity of 3,000 alerts."""
+    if _pg(db):
+        sql = ("SELECT DISTINCT e->>'value' FROM alerts a, jsonb_array_elements(a.entities) e WHERE a.tenant_id = :t AND e->>'kind' IN ('ip','domain','url','file_hash') "
+               "ORDER BY 1 LIMIT 5000")
+    else:
+        sql = ("SELECT DISTINCT json_extract(e.value, '$.value') FROM alerts a, json_each(a.entities) e WHERE a.tenant_id = :t "
+               "AND json_extract(e.value, '$.kind') IN ('ip','domain','url','file_hash') ORDER BY 1 LIMIT 5000")
+    out: list[str] = []
+    for (value,) in db.execute(text(sql), {"t": tenant_id}):
+        if value is not None and not _is_allowlisted(value, classify(value)):
+            out.append(value)
+            if len(out) >= limit:
+                break
+    return out
 
 
 # ---------------------------------------------------------------- ATT&CK
@@ -172,13 +194,31 @@ def vuln_out(v: VulnerabilityRow, asset_value: str) -> VulnerabilityRecord:
                                observed_at=v.observed_at, summary=v.summary)
 
 
-def open_alert_counts(db: Session, tenant_id: str) -> dict[tuple[str, str], int]:
+def open_alert_counts(db: Session, tenant_id: str, keys: Collection[tuple[str, str]] | None = None) -> dict[tuple[str, str], int]:
+    """Open (not closed/suppressed) alerts per (kind, value) entity, counted in SQL. ``keys`` restricts the answer to the entities you are about to show (a page of assets): the
+    database then only counts those, instead of every entity of every alert."""
+    params: dict[str, Any] = {"t": tenant_id}
+    value_filter = ""
+    if keys is not None:
+        values = sorted({v for _, v in keys})
+        if not values:
+            return {}
+        names = []
+        for i, v in enumerate(values):
+            params[f"v{i}"] = v
+            names.append(f":v{i}")
+        value_filter = " AND {col} IN (" + ", ".join(names) + ")"
+    if _pg(db):
+        sql = ("SELECT e->>'kind', e->>'value', count(*) FROM alerts a, jsonb_array_elements(a.entities) e WHERE a.tenant_id = :t AND a.status NOT IN ('closed','suppressed')"
+               + value_filter.format(col="(e->>'value')") + " GROUP BY 1, 2")
+    else:
+        sql = ("SELECT json_extract(e.value, '$.kind'), json_extract(e.value, '$.value'), count(*) FROM alerts a, json_each(a.entities) e WHERE a.tenant_id = :t "
+               "AND a.status NOT IN ('closed','suppressed')" + value_filter.format(col="json_extract(e.value, '$.value')") + " GROUP BY 1, 2")
     out: dict[tuple[str, str], int] = defaultdict(int)
-    for ents, status in db.execute(select(AlertRow.entities, AlertRow.status).where(AlertRow.tenant_id == tenant_id)):
-        if status in {"closed", "suppressed"}:
-            continue
-        for e in ents:
-            out[(e["kind"], e["value"])] += 1
+    wanted = set(keys) if keys is not None else None
+    for kind, value, n in db.execute(text(sql), params):
+        if wanted is None or (kind, value) in wanted:
+            out[(kind, value)] += int(n)
     return out
 
 

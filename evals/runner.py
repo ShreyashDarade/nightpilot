@@ -384,6 +384,14 @@ def calibration_notes() -> dict[str, Any]:
     }
 
 
+def label_review() -> dict[str, Any]:
+    """What happened to the evaluation labels: the product owner's acceptance, worded exactly as recorded, and that no per-label human analyst review took place."""
+    doc = json.loads((ROOT / "evals" / "answers" / "expanded-v2.label_review.json").read_text("utf-8"))
+    acc = doc["product_owner_acceptance"]
+    return {"dataset_version": doc["dataset_version"], "statement": acc["statement"], "accepted": acc["accepted"], "date": acc["date"], "per_label_human_review_performed": acc["per_label_human_review_performed"],
+            "ai_reviewers": acc["ai_reviewers"], "effect": acc["effect"]}
+
+
 def release_gate_4(rep: dict[str, Any]) -> dict[str, Any]:
     """Spec 18.2 gate 4 status: the expanded-set thresholds on the HELD-OUT test split, reported (not CI-gated) so a miss is visible, not silent.
     Under the default policy; the calibrated proposal's numbers are in evals/reports/calibration_expanded-v2.json."""
@@ -395,7 +403,8 @@ def release_gate_4(rep: dict[str, Any]) -> dict[str, Any]:
         ok = v is not None and (v <= target if name.startswith("false_high") else v >= target)
         rows[name] = {"value": v, "ci95": m["ci95"], "target": target, "met": ok, "n": m["n"]}
     return {"policy": rep["score_policy_version"], "split": "test", "thresholds": rows, "all_met": all(r["met"] for r in rows.values()),
-            "advisory": {**advisory_policy(), "why": "Gate 4 is not met (see thresholds) and no human has reviewed the evaluation labels: AI verdicts inform an analyst and decide nothing."},
+            "advisory": {**advisory_policy(), "why": "Gate 4 is not met (see thresholds), so AI verdicts inform an analyst and decide nothing. Label acceptance (label_review) does not change the numbers."},
+            "label_review": label_review(),
             "opt_in_rule_pack": {"id": CANDIDATE_CRITICAL_PACK, "status": RULE_PACKS[CANDIDATE_CRITICAL_PACK]["status"]},
             "meaning": "If not all met, the AI prioritisation must not be relied on unreviewed (workflow disabled by policy or analyst-reviewed) until a calibration is adopted and re-measured."}
 

@@ -83,6 +83,7 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
         correlation_id=ctx.request_id, source_ip=ctx.source_ip,
     )
     result["schema_version"] = SCHEMA_VERSION
+    result.setdefault("queued", False)  # the stored answer equals the first answer field for field
     idem_store(ctx, "ingest", key, h, 200, result)
     metrics.INGEST_EVENTS.labels(body.source, "accepted").inc(int(result.get("accepted", 0)))
     metrics.INGEST_EVENTS.labels(body.source, "duplicate").inc(int(result.get("duplicates", 0)))

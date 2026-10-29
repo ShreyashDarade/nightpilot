@@ -1,22 +1,22 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, ListChecks, MessageSquare, Send, ShieldAlert, Tag, Workflow, XCircle } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, ListChecks, MessageSquare, RotateCcw, Send, ShieldAlert, Tag, UserRound, Workflow, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useActionRequests, useAlerts, useApiMutations, useCase } from '@/api/hooks';
 import { http } from '@/api/client';
-import type { Case, CaseEvent, CaseStatus } from '@/api/types';
+import type { CaseEvent, CaseStatus } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader, Panel, Stat } from '@/components/panel';
 import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/overlay';
 import { ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
-import { Field, Select, Textarea } from '@/components/ui/form';
+import { Textarea } from '@/components/ui/form';
 import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/meta';
 import { actorLabel } from '@/lib/people';
 import { humanize } from '@/lib/format';
 import { denyReason } from '@/lib/permissions';
+import { OwnerDialog, SeverityDialog, StatusDialog } from './case-lifecycle';
 import { TasksPanel, TicketsPanel } from './case-tasks';
 
 const eventMeta: Record<string, { icon: typeof Flag; label: string }> = {
@@ -34,6 +34,9 @@ const eventMeta: Record<string, { icon: typeof Flag; label: string }> = {
   task_completed: { icon: CheckCircle2, label: 'Task completed' },
   task_cancelled: { icon: XCircle, label: 'Task cancelled' },
   task_reopened: { icon: ListChecks, label: 'Task reopened' },
+  reopened: { icon: RotateCcw, label: 'Case reopened' },
+  severity_changed: { icon: GitCommitVertical, label: 'Severity changed' },
+  owner_changed: { icon: UserRound, label: 'Owner changed' },
 };
 
 /** Task events carry {task_id, title?, assignee_id?, due_at?, status?}: show them as words, not ids. */
@@ -52,11 +55,20 @@ export function taskEventText(e: CaseEvent, me?: string): string | null {
   return parts.join(' · ') || null;
 }
 
+/** Before/after values in words: owners by name, SLA times as dates, status labels. */
+export function changeValue(key: string, v: unknown, me?: string): string {
+  if (v == null || v === '') return key === 'owner_id' ? 'Unassigned' : '—';
+  if (key === 'owner_id') return actorLabel(String(v), me);
+  if (key === 'sla_due_at') return new Date(String(v)).toLocaleString();
+  if (key === 'status') return caseStatusLabel[v as CaseStatus] ?? humanize(String(v));
+  return String(v);
+}
+
 function TimelineItem({ e, me }: { e: CaseEvent; me?: string }) {
   const m = eventMeta[e.event_type] ?? { icon: History, label: humanize(e.event_type) };
   const Icon = m.icon;
   const taskText = taskEventText(e, me);
-  const change = taskText ? null : e.before && e.after ? Object.keys(e.after).map((k) => `${humanize(k)}: ${String(e.before?.[k] ?? '—')} → ${String(e.after?.[k])}`).join(' · ') : null;
+  const change = taskText ? null : e.before && e.after ? Object.keys(e.after).map((k) => `${humanize(k)}: ${changeValue(k, e.before?.[k], me)} → ${changeValue(k, e.after?.[k], me)}`).join(' · ') : null;
   const isComment = e.event_type === 'comment';
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
@@ -79,31 +91,6 @@ function TimelineItem({ e, me }: { e: CaseEvent; me?: string }) {
   );
 }
 
-function StatusDialog({ c, open, onOpenChange }: { c: Case; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const m = useApiMutations();
-  const { fromError, toast } = useToast();
-  const [status, setStatus] = useState<CaseStatus>(c.status);
-  const [reason, setReason] = useState('');
-  const closing = status === 'closed' || status === 'resolved';
-  async function save() {
-    try {
-      await m.patchCase.mutateAsync({ id: c.id, status, closure_reason: closing ? reason : undefined });
-      toast({ tone: 'success', title: `Case ${caseStatusLabel[status].toLowerCase()}` });
-      onOpenChange(false);
-    } catch (e) {
-      fromError(e, 'Could not update the case');
-    }
-  }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Update case status" footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.patchCase.isPending} disabled={closing && !reason.trim()}>Save</Button></>}>
-      <div className="space-y-4">
-        <Field label="Status">{(p) => <Select {...p} value={status} onChange={(e) => setStatus(e.target.value as CaseStatus)}>{(Object.keys(caseStatusLabel) as CaseStatus[]).map((k) => <option key={k} value={k}>{caseStatusLabel[k]}</option>)}</Select>}</Field>
-        {closing && <Field label="Closure reason" hint="Required to resolve or close. Recorded on the timeline.">{(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What was found, and why is it safe to close?" />}</Field>}
-      </div>
-    </Dialog>
-  );
-}
-
 export function CaseWorkspacePage() {
   const { caseId } = useParams({ strict: false }) as { caseId: string };
   const s = useSession();
@@ -113,7 +100,7 @@ export function CaseWorkspacePage() {
   const alerts = useAlerts({});
   const actions = useActionRequests();
   const [comment, setComment] = useState('');
-  const [status, setStatus] = useState(false);
+  const [dialog, setDialog] = useState<'status' | 'severity' | 'owner' | null>(null);
   const c = q.data;
 
   if (q.isLoading) return <div className="space-y-4"><Skeleton className="h-20 rounded-xl" /><Skeleton className="h-80 rounded-xl" /></div>;
@@ -121,6 +108,7 @@ export function CaseWorkspacePage() {
 
   const linked = (alerts.data ?? []).filter((a) => c.alert_ids.includes(a.id));
   const myActions = (actions.data ?? []).filter((a) => a.case_id === c.id);
+  const closed = c.status === 'closed' || c.status === 'resolved';
   const timeline = [...c.timeline].sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp));
 
   async function post() {
@@ -154,7 +142,8 @@ export function CaseWorkspacePage() {
         actions={
           <>
             <Button variant="outline" onClick={() => void exportBundle()}><Download className="h-4 w-4" aria-hidden /> Export evidence</Button>
-            <Button variant="primary" onClick={() => setStatus(true)} disabled={!s.can('triage')}>Update status</Button>
+            <Button variant="outline" onClick={() => setDialog('severity')} disabled={!s.can('triage') || closed}>Change severity</Button>
+            <Button variant="primary" onClick={() => setDialog('status')} disabled={!s.can('triage')}>{closed ? <><RotateCcw className="h-4 w-4" aria-hidden /> Reopen…</> : 'Update status'}</Button>
           </>
         }
       />
@@ -162,7 +151,7 @@ export function CaseWorkspacePage() {
         <Stat label="Severity"><SeverityBadge priority={c.severity} /></Stat>
         <Stat label="Status"><Pill tone={c.status === 'closed' || c.status === 'resolved' ? 'neutral' : c.status === 'contained' ? 'ok' : 'cyan'}>{caseStatusLabel[c.status]}</Pill></Stat>
         <Stat label="SLA">{c.status === 'closed' || c.status === 'resolved' ? 'Closed' : <SlaTimer due={c.sla_due_at} />}</Stat>
-        <Stat label="Owner">{actorLabel(c.owner_id, s.userId)}</Stat>
+        <Stat label="Owner"><span className="inline-flex items-center gap-1.5">{actorLabel(c.owner_id, s.userId)}{s.can('triage') && <Button size="xs" variant="ghost" onClick={() => setDialog('owner')} aria-label="Change owner"><UserRound className="h-3 w-3" aria-hidden /> Change</Button>}</span></Stat>
         <Stat label="Tags"><span className="flex flex-wrap gap-1">{c.tags.length ? c.tags.map((t) => <span key={t} className="inline-flex items-center gap-1 rounded bg-fg/[0.07] px-1.5 text-xs"><Tag className="h-3 w-3" aria-hidden />{t}</span>) : '—'}</span></Stat>
         {c.closure_reason && <div className="sm:col-span-2 lg:col-span-5"><Stat label="Closure reason">{c.closure_reason}</Stat></div>}
       </section>
@@ -221,7 +210,9 @@ export function CaseWorkspacePage() {
           </Panel>
         </div>
       </div>
-      {status && <StatusDialog c={c} open={status} onOpenChange={setStatus} />}
+      {dialog === 'status' && <StatusDialog c={c} onClose={() => setDialog(null)} />}
+      {dialog === 'severity' && <SeverityDialog c={c} onClose={() => setDialog(null)} />}
+      {dialog === 'owner' && <OwnerDialog c={c} onClose={() => setDialog(null)} />}
     </>
   );
 }

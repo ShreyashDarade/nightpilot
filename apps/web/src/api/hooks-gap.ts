@@ -210,25 +210,50 @@ export interface AuditExportInfo {
   truncated: boolean;
   eventHashesValid: boolean | null;
   completeChain: boolean | null;
+  /** Do the exported events link to one another? Only the JSONL `_chain` trailer says so (a CSV has no room for it); null for a filtered subset. */
+  linked: boolean | null;
   lastHash: string | null;
   headHash: string | null;
 }
 const bool = (v: string | null) => (v === 'true' ? true : v === 'false' ? false : null);
 /** Reads the chain-verification headers the API sends with an audit export. */
-export function auditExportInfo(h: Headers): AuditExportInfo {
+export function auditExportInfo(h: Headers, trailer?: { linked?: boolean | null } | null): AuditExportInfo {
   return {
     count: Number(h.get('X-Audit-Count') ?? 0),
     sha256: h.get('X-Export-SHA256'),
     truncated: h.get('X-Audit-Truncated') === 'true',
     eventHashesValid: bool(h.get('X-Audit-Event-Hashes-Valid')),
     completeChain: bool(h.get('X-Audit-Complete-Chain')),
+    linked: typeof trailer?.linked === 'boolean' ? trailer.linked : null,
     lastHash: h.get('X-Audit-Last-Hash') || null,
     headHash: h.get('X-Audit-Head-Hash') || null,
   };
 }
+const readText = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(b); });
+/** The JSONL export ends with one `{"_chain": {...}}` line; read it from the tail of the file without parsing every event. */
+export async function readChainTrailer(blob: Blob): Promise<{ linked?: boolean | null } | null> {
+  const lines = (await readText(blob.slice(Math.max(0, blob.size - 8192)))).trimEnd().split('\n');
+  try {
+    const parsed = JSON.parse(lines.at(-1) ?? '') as { _chain?: { linked?: boolean | null } };
+    return parsed._chain ?? null;
+  } catch {
+    return null;
+  }
+}
+export interface AuditExportFilters { actor?: string; resource?: string; action?: string; from?: string; to?: string }
+/** What an export's chain metadata proves, said plainly: a filtered or time-limited export is never "the complete chain". */
+export function chainVerdict(i: AuditExportInfo, f: AuditExportFilters): { tone: 'ok' | 'warn' | 'danger'; text: string } {
+  const subset = !!(f.actor || f.resource || f.action);
+  const ranged = !!(f.from || f.to);
+  if (i.eventHashesValid === false) return { tone: 'danger', text: 'Some event hashes do not recompute from their own fields. Treat this export as tampered or corrupted.' };
+  if (i.completeChain) return { tone: 'ok', text: 'Complete chain: every event hash recomputes, the events link end to end, and the last one is the live chain head.' };
+  if (subset) return { tone: 'warn', text: 'Filtered subset: each event hash recomputes, but events between the matches are left out, so this is not proof of a complete chain.' };
+  if (ranged || i.truncated) return { tone: 'warn', text: `${i.truncated ? 'Truncated export' : 'Time-limited export'}: every event hash recomputes${i.linked ? ' and the events link to one another' : ''}, but it does not cover the whole chain up to the live head.` };
+  return { tone: 'warn', text: 'Every event hash recomputes, but the export does not match the live chain head, so it is not shown as the complete chain.' };
+}
 /** GET /v1/audit-events/export (JSONL with a final _chain line, or CSV): saved as a file; returns the chain metadata. */
-export async function exportAuditEvents(format: 'jsonl' | 'csv', f: { actor?: string; resource?: string; action?: string; from?: string; to?: string }): Promise<AuditExportInfo> {
+export async function exportAuditEvents(format: 'jsonl' | 'csv', f: AuditExportFilters): Promise<AuditExportInfo> {
   const { blob, filename, headers } = await fetchFile('/v1/audit-events/export', { format, ...f } as Query);
   saveBlob(blob, filename ?? `audit-export.${format}`);
-  return auditExportInfo(headers);
+  return auditExportInfo(headers, format === 'jsonl' ? await readChainTrailer(blob) : null);
 }

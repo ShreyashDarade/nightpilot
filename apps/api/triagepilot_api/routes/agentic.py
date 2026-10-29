@@ -149,12 +149,11 @@ def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, 
     """Low-score + low-completeness alerts: routed to a human, never auto-suppressed (route:human_review)."""
     ctx.require(Permission.ALERTS_READ, "review-queue")
     off = decode_cursor(cursor)
-    rows = ctx.db.execute(
-        select(AlertRow).options(*LEAN_ALERT_KEEP_SCORE).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.status.notin_(["closed"]))
-        .order_by(AlertRow.last_seen.desc(), AlertRow.id)
-    ).scalars().all()
-    flagged = [r for r in rows if "route:human_review" in (r.score or {}).get("reason_codes", [])]
-    page, nxt = paginate(flagged[off: off + limit + 1], off, limit)
+    flagged = list(ctx.db.execute(  # filtered and paged IN SQL on the indexed flag (it used to load every open alert and filter in Python: cost grew with the alert count)
+        select(AlertRow).options(*LEAN_ALERT_KEEP_SCORE).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.needs_review.is_(True), AlertRow.status.notin_(["closed"]))
+        .order_by(AlertRow.last_seen.desc(), AlertRow.id).offset(off).limit(limit + 1)
+    ).scalars())
+    page, nxt = paginate(flagged, off, limit)
     items = []
     statuses = latest_run_statuses(ctx.db, ctx.tenant_id, [r.id for r in page])
     for r in page:

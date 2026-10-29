@@ -208,6 +208,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
     alert.score = result.model_dump(mode="json")
     alert.score_inputs = {"asset_context": [a.model_dump(mode="json") for a in assets], "intel_matches": [i.model_dump(mode="json") for i in intel],
                           "occurrence_count": alert.occurrence_count, "recorded_at": now.isoformat().replace("+00:00", "Z")}
+    alert.needs_review = "route:human_review" in result.reason_codes
     alert.risk_score = result.score
     override = alert.priority_override
     alert.priority = override["priority"] if override else result.priority.value

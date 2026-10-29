@@ -4417,5 +4417,17 @@
    "sampling": "30 scenarios, 5 per source, chosen by hash (supervisor)",
    "files": "evals/answers/blind-review-3/"
   }
+ },
+ "product_owner_acceptance": {
+  "accepted": true,
+  "date": "2026-10-29",
+  "statement": "Accepted by the product owner on 2026-10-29. No per-label human analyst review was performed; labels were reviewed by independent AI reviewers (see blind-reviewer-3).",
+  "per_label_human_review_performed": false,
+  "ai_reviewers": [
+   "blind-model-reviewer-2",
+   "blind-model-reviewer-3"
+  ],
+  "recorded_via": "relayed to the AI-plane session by the supervisor session (proj-hit-32) as the product owner's decision; not a per-label attestation",
+  "effect": "Acceptance of the label set only. It does not change any metric, threshold or the AI-advisory policy: release gate 4 is still not met on the held-out split."
  }
 }

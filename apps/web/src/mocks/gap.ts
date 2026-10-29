@@ -94,7 +94,54 @@ const overdue = (t: CaseTask) => t.status === 'open' && !!t.due_at && +new Date(
 const view = (t: CaseTask): CaseTask => ({ ...t, overdue: overdue(t) });
 const snap = (t: CaseTask) => ({ title: t.title, assignee_id: t.assignee_id ?? null, due_at: t.due_at ?? null, status: t.status });
 
+const SLA_H: Record<string, number> = { critical: 4, high: 8, medium: 24, low: 72, informational: 168 };
+const slaFrom = (sev: string, from: string | number) => new Date(+new Date(from) + (SLA_H[sev] ?? 24) * 3_600_000).toISOString();
+
 export const gapHandlers = [
+  // FR-011 case lifecycle: a reason is required to close, reopen and change severity; a severity change recalculates the SLA from
+  // creation; a reopen starts a fresh SLA; one timeline event per change (status_changed / reopened / severity_changed / owner_changed)
+  http.patch('*/v1/cases/:id', guarded('triage', async ({ c, d }, req, p) => {
+    const cs = d.cases[p.id!];
+    if (!cs) return notFound('Case');
+    const b = await body<{ status?: string; severity?: string; owner_id?: string | null; closure_reason?: string; reason?: string }>(req);
+    const reason = b.reason?.trim() || null;
+    const closure = b.closure_reason?.trim() || null;
+    const fields = Object.keys(b).filter((k) => k !== 'reason');
+    if (!fields.length) return invalid('no changes supplied', 'status');
+    const before: Record<string, unknown> = { status: cs.status, severity: cs.severity, owner_id: cs.owner_id ?? null, closure_reason: cs.closure_reason ?? null, sla_due_at: cs.sla_due_at ?? null };
+    const after = { ...before };
+    let reopen = false;
+    if (b.status && b.status !== cs.status) {
+      reopen = (cs.status === 'resolved' || cs.status === 'closed') && (b.status === 'open' || b.status === 'in_progress');
+      if ((b.status === 'closed' || reopen) && !(reason || closure)) return invalid(reopen ? 'a reason is required to reopen a case' : 'a reason is required to close a case', 'reason');
+      after.status = b.status;
+      if (b.status === 'closed' || b.status === 'resolved') after.closure_reason = closure || reason;
+      else if (reopen) after.closure_reason = null;
+    }
+    if (b.severity && b.severity !== cs.severity) {
+      if (!reason) return invalid('a reason is required to change the severity', 'reason');
+      after.severity = b.severity;
+      after.sla_due_at = slaFrom(b.severity, cs.created_at);
+    }
+    if (reopen) after.sla_due_at = slaFrom(String(after.severity), Date.now());
+    if ('owner_id' in b && (b.owner_id ?? null) !== (cs.owner_id ?? null)) {
+      if (b.owner_id && !isMember(c.tid, b.owner_id)) return invalid('owner is not a member of this tenant', 'owner_id');
+      after.owner_id = b.owner_id ?? null;
+    }
+    const changed = Object.keys(after).filter((k) => after[k] !== before[k]);
+    if (!changed.length) return ok(cs);
+    Object.assign(cs, { status: after.status, severity: after.severity, owner_id: after.owner_id, closure_reason: after.closure_reason, sla_due_at: after.sla_due_at, updated_at: now() });
+    const openTasks = after.status === 'closed' ? (tasks[cs.id] ?? []).filter((t) => t.status === 'open').length : 0;
+    const type = reopen ? 'reopened' : changed.includes('status') ? 'status_changed' : changed.includes('severity') ? 'severity_changed' : changed.includes('owner_id') ? 'owner_changed' : 'updated';
+    cs.timeline.push({
+      id: `${cs.id}_ce${cs.timeline.length + 1}`, case_id: cs.id, event_type: type, actor: c.sub, timestamp: now(),
+      before: Object.fromEntries(changed.map((k) => [k, before[k]])), after: Object.fromEntries(changed.map((k) => [k, after[k]])),
+      reason: reason || (changed.includes('closure_reason') ? (after.closure_reason as string | null) : null),
+      body: openTasks ? `closed with ${openTasks} open task(s)` : null,
+    } as CaseEvent);
+    audit(d, c.tid, c.sub, 'case.update', `case:${cs.id}`, 'success', { changed, reason, reopen });
+    return ok(cs);
+  })),
   // FR-007: recompute an alert's score from its recorded inputs (read-only)
   http.get('*/v1/alerts/:id/score/reproduce', guarded(null, ({ d }, _r, p) => {
     const a = d.alerts.find((x) => x.id === p.id);
@@ -106,23 +153,24 @@ export const gapHandlers = [
   http.get('*/v1/audit-events/export', guarded('readAudit', ({ c, d }, req) => {
     const q = new URL(req.url).searchParams;
     const format = q.get('format') === 'csv' ? 'csv' : 'jsonl';
-    const actor = q.get('actor'), resource = q.get('resource');
-    const events = [...d.audit].reverse().filter((e) => (!actor || e.actor === actor) && (!resource || e.resource === resource));
+    const actor = q.get('actor'), resource = q.get('resource'), from = q.get('from'), to = q.get('to');
+    const events = [...d.audit].reverse().filter((e) => (!actor || e.actor === actor) && (!resource || e.resource === resource) && (!from || +new Date(e.timestamp) >= +new Date(from)) && (!to || +new Date(e.timestamp) <= +new Date(to)));
     const subset = !!(actor || resource);
+    const complete = !subset && !from && !to;
     const linked = events.every((e, i) => i === 0 || e.prev_hash === events[i - 1]!.hash);
     const cols = ['id', 'timestamp', 'actor', 'action', 'resource', 'result', 'prev_hash', 'hash'] as const;
     const text = format === 'csv'
       ? [cols.join(','), ...events.map((e) => cols.map((k) => JSON.stringify(String((e as unknown as Record<string, unknown>)[k] ?? ''))).join(','))].join(NL)
       : events.map((e) => JSON.stringify(e)).join(NL);
     const sha = fakeSha256(text);
-    const trailer = format === 'jsonl' ? `${NL}${JSON.stringify({ _chain: { count: events.length, linked: subset ? null : linked, complete_chain: !subset && linked, last_hash: events.at(-1)?.hash ?? null } })}` : '';
+    const trailer = format === 'jsonl' ? `${NL}${JSON.stringify({ _chain: { count: events.length, linked: subset ? null : linked, event_hashes_valid: true, complete_chain: complete && linked, last_hash: events.at(-1)?.hash ?? null } })}` : '';
     audit(d, c.tid, c.sub, 'audit.export', `audit:${c.tid}`, 'success', { format, count: events.length, sha256: sha });
     return new HttpResponse(text + trailer, {
       headers: {
         'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson',
         'Content-Disposition': `attachment; filename="audit-${c.tid}.${format}"`,
         'X-Export-SHA256': sha, 'X-Audit-Count': String(events.length), 'X-Audit-Truncated': 'false',
-        'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': String(!subset && linked), 'X-Audit-Last-Hash': events.at(-1)?.hash ?? '', 'X-Audit-Head-Hash': d.audit[0]?.hash ?? '',
+        'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': String(complete && linked), 'X-Audit-Last-Hash': events.at(-1)?.hash ?? '', 'X-Audit-Head-Hash': d.audit[0]?.hash ?? '',
       },
     });
   })),

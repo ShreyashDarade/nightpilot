@@ -265,6 +265,13 @@ def add_comment(case_id: str, body: CommentBody, ctx: RequestContext = Depends(c
     return ok(ctx, case_event_out(ev))
 
 
+def task_list(ctx: RequestContext, case_id: str) -> list[Any]:
+    from .case_tasks import _out as task_out
+
+    rows = ctx.db.execute(select(CaseTaskRow).where(CaseTaskRow.tenant_id == ctx.tenant_id, CaseTaskRow.case_id == case_id).order_by(CaseTaskRow.created_at, CaseTaskRow.id)).scalars()
+    return [task_out(t) for t in rows]
+
+
 @router.get("/cases/{case_id}/export", dependencies=[Depends(limit("export"))])
 def export_case(case_id: str, ctx: RequestContext = Depends(current)) -> dict[str, Any]:
     ctx.require(Permission.CASES_EXPORT, f"case:{case_id}")
@@ -294,11 +301,22 @@ def export_case(case_id: str, ctx: RequestContext = Depends(current)) -> dict[st
         if e.id not in ev_ids:
             ev_rows.append(e)
             ev_ids.add(e.id)
-    cited = {i for a in actions for i in a.evidence_ids}
+    cited = {i for a in actions for i in a.evidence_ids}  # evidence an action request cites...
+    for r in runs:  # ...and evidence a run's claims cite (it may not be linked to the case's alerts, but it is part of what the case rests on)
+        for claim in ((r.result or {}).get("claims") or []):
+            cited.update(str(i) for i in (claim.get("evidence_ids") or []))
     for e in ctx.db.execute(select(EvidenceRow).where(EvidenceRow.tenant_id == ctx.tenant_id, EvidenceRow.id.in_(list(cited) or ["-"]))).scalars():
         if e.id not in ev_ids:
             ev_rows.append(e)
             ev_ids.add(e.id)
+    cited_by: dict[str, set[str]] = {}
+    for a in actions:
+        for i in a.evidence_ids:
+            cited_by.setdefault(i, set()).add(f"action_request:{a.id}")
+    for r in runs:
+        for claim in ((r.result or {}).get("claims") or []):
+            for i in claim.get("evidence_ids") or []:
+                cited_by.setdefault(str(i), set()).add(f"run:{r.id}")
     raw_ids = sorted({e.raw_event_id for e in ev_rows if e.raw_event_id})
     raws = ctx.db.execute(select(RawEventRow).where(RawEventRow.tenant_id == ctx.tenant_id, RawEventRow.id.in_(raw_ids or ["-"]))).scalars().all()
     raw_by_id = {r.id: r for r in raws}
@@ -308,8 +326,10 @@ def export_case(case_id: str, ctx: RequestContext = Depends(current)) -> dict[st
         raw = raw_by_id.get(e.raw_event_id or "")
         d["provenance_meta"] = {
             "raw_event_id": raw.id if raw else None, "raw_payload_sha256": raw.payload_hash if raw else None,
-            "source": raw.source if raw else e.source_type, "received_at": raw.received_at.isoformat() if raw else None,
-            "content_sha256": e.hash,
+            "source": raw.source if raw else e.source_type,
+            # always present (FR-004): when the record has no raw payload behind it, the time it was recorded here
+            "received_at": (raw.received_at if raw else e.created_at).isoformat(), "received_at_basis": "raw_event" if raw else "evidence_recorded",
+            "content_sha256": e.hash, "retention_class": raw.retention_class if raw else None, "cited_by": sorted(cited_by.get(e.id, [])),
         }
         evidence.append(d)
     head = ctx.db.get(AuditHeadRow, ctx.tenant_id)
@@ -324,6 +344,7 @@ def export_case(case_id: str, ctx: RequestContext = Depends(current)) -> dict[st
         actions=[action_out(a).model_dump(mode="json") for a in actions],
         runs=[run_out(ctx.db, r).model_dump(mode="json") for r in runs],
         audit_head_hash=head.last_hash if head else None,
+        extra_sections={"tasks": [t.model_dump(mode="json") for t in task_list(ctx, case.id)]},
     )
     ctx.audit("case.export", f"case:{case.id}", {"manifest_sha256": bundle["manifest_sha256"], "evidence": len(evidence)})
     return ok(ctx, bundle)

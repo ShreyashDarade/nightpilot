@@ -29,6 +29,7 @@ def build_export_bundle(
     actions: list[dict[str, Any]],
     runs: list[dict[str, Any]],
     audit_head_hash: str | None,
+    extra_sections: dict[str, list[dict[str, Any]]] | None = None,  # e.g. {"tasks": [...]}: hashed and listed in the manifest like the others
 ) -> dict[str, Any]:
     """Assemble a self-describing bundle; each section is hashed and the manifest is hashed too.
 
@@ -42,6 +43,7 @@ def build_export_bundle(
         "raw_events": raw_events,
         "action_requests": actions,
         "investigation_runs": runs,
+        **(extra_sections or {}),
     }
     manifest = {name: {"sha256": sha256_json(body), "count": len(body) if isinstance(body, list) else 1}
                 for name, body in sections.items()}

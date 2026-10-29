@@ -216,6 +216,44 @@ export const CONNECTOR_TYPES: Record<string, unknown>[] = [
       { name: 'timeout_s', label: 'Request timeout (seconds)', type: 'integer', required: false, default: 10, min: 1, max: 60 },
     ],
   },
+  // ticketing (services/connectors/tp_connectors/ticketing.py, abridged)
+  {
+    type: 'jira', version: '1.0', title: 'Jira Cloud', category: 'ticketing',
+    description: 'Opens a Jira issue for a case (on creation, escalation or an approved create_ticket action), stores its key and link on the case, adds case updates as comments and can move the issue through a workflow transition when the case closes.',
+    capabilities: ['actions', 'tickets'], supported_actions: ['create_ticket'],
+    required_scopes: ['Jira project permissions: Browse projects, Create issues, Add comments, Transition issues'],
+    fields_collected: ['sent, not collected: case title, severity, status, case id and console link'], egress_destinations: ['customer Jira Cloud site (https://<site>.atlassian.net)'],
+    supported_versions: ['Jira Cloud platform REST API v3'], rate_limit: 'One request per delivery. 429 and Retry-After are honoured.',
+    retry_policy: 'Queued deliveries, at most 6 attempts with backoff; 401/403/404/400/422 are final at once.', licensing_note: 'Uses your Jira site and your licences; no Atlassian code is redistributed.',
+    known_limitations: ['Jira Server / Data Center (REST v2) is not supported'],
+    secret: { label: 'API token', format: 'email:api_token (auth=basic, an Atlassian account API token) or an OAuth 2.0 access token (auth=bearer)' },
+    config_fields: [
+      { name: 'base_url', label: 'Jira site URL', type: 'url', required: true, help: 'e.g. https://acme.atlassian.net' },
+      { name: 'project_key', label: 'Project key', type: 'string', required: true, help: 'e.g. SEC' },
+      { name: 'issue_type', label: 'Issue type', type: 'string', required: false, default: 'Task' },
+      { name: 'auth', label: 'Authentication', type: 'enum', required: false, default: 'basic', options: ['basic', 'bearer'] },
+      { name: 'on_case_created', label: 'Open a ticket when a case is created', type: 'boolean', required: false, default: true },
+      { name: 'min_severity', label: 'Lowest case severity that opens a ticket automatically', type: 'enum', required: false, default: 'high', options: ['informational', 'low', 'medium', 'high', 'critical'] },
+      { name: 'sync_comments', label: 'Copy analyst comments to the ticket', type: 'boolean', required: false, default: false, help: 'Off by default: comments may hold details the ticket audience should not see.' },
+    ],
+  },
+  {
+    type: 'servicenow', version: '1.0', title: 'ServiceNow', category: 'ticketing',
+    description: 'Creates a ServiceNow record (an incident by default) for a case through the Table API, stores its number and link on the case, adds case updates as work notes and can resolve the record when the case closes.',
+    capabilities: ['actions', 'tickets'], supported_actions: ['create_ticket'],
+    required_scopes: ['A user with create/write on the target table (e.g. itil for incident)'],
+    fields_collected: ['sent, not collected: case title, severity, status, case id and console link'], egress_destinations: ['customer ServiceNow instance (https://<instance>.service-now.com)'],
+    supported_versions: ['ServiceNow Table API (/api/now/table), current releases'], rate_limit: 'One request per delivery. 429 + Retry-After is honoured.',
+    retry_policy: 'Queued deliveries, at most 6 attempts with backoff; 401/403/404/400/422 are final at once.', licensing_note: 'Uses your ServiceNow instance and your licences.',
+    known_limitations: ['OAuth token refresh is not performed: a bearer token must be rotated before it expires'],
+    secret: { label: 'Credentials', format: 'user:password (auth=basic, an integration user) or an OAuth access token (auth=bearer)' },
+    config_fields: [
+      { name: 'base_url', label: 'Instance URL', type: 'url', required: true, help: 'e.g. https://acme.service-now.com' },
+      { name: 'table', label: 'Table', type: 'string', required: false, default: 'incident' },
+      { name: 'auth', label: 'Authentication', type: 'enum', required: false, default: 'basic', options: ['basic', 'bearer'] },
+      { name: 'resolve_on_close', label: 'Resolve the record when the case closes', type: 'boolean', required: false, default: false },
+    ],
+  },
 ];
 
 /* ------------------------------------------------------------------ handlers */

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { http, type Query } from './client';
+import { fetchFile, http, saveBlob, type Query } from './client';
 
 /* Gap-closure batch: dead letters (admin), case tasks, case tickets and ticket deliveries. Shapes from the API's OpenAPI. */
 
@@ -201,4 +201,34 @@ export function useRetryTicketDelivery() {
       void qc.invalidateQueries({ queryKey: ['case-tickets'] });
     },
   });
+}
+
+/* ------------------------------------------------------------------ audit export (FR-013) */
+export interface AuditExportInfo {
+  count: number;
+  sha256: string | null;
+  truncated: boolean;
+  eventHashesValid: boolean | null;
+  completeChain: boolean | null;
+  lastHash: string | null;
+  headHash: string | null;
+}
+const bool = (v: string | null) => (v === 'true' ? true : v === 'false' ? false : null);
+/** Reads the chain-verification headers the API sends with an audit export. */
+export function auditExportInfo(h: Headers): AuditExportInfo {
+  return {
+    count: Number(h.get('X-Audit-Count') ?? 0),
+    sha256: h.get('X-Export-SHA256'),
+    truncated: h.get('X-Audit-Truncated') === 'true',
+    eventHashesValid: bool(h.get('X-Audit-Event-Hashes-Valid')),
+    completeChain: bool(h.get('X-Audit-Complete-Chain')),
+    lastHash: h.get('X-Audit-Last-Hash') || null,
+    headHash: h.get('X-Audit-Head-Hash') || null,
+  };
+}
+/** GET /v1/audit-events/export (JSONL with a final _chain line, or CSV): saved as a file; returns the chain metadata. */
+export async function exportAuditEvents(format: 'jsonl' | 'csv', f: { actor?: string; resource?: string; action?: string; from?: string; to?: string }): Promise<AuditExportInfo> {
+  const { blob, filename, headers } = await fetchFile('/v1/audit-events/export', { format, ...f } as Query);
+  saveBlob(blob, filename ?? `audit-export.${format}`);
+  return auditExportInfo(headers);
 }

@@ -317,7 +317,7 @@ sh deploy/prod/init-secrets.sh                      # random secrets into deploy
                                                     # and deploy/prod/.env from .env.example (non-secret settings)
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml up -d --build --wait            # core stack
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile idp up -d              # + Keycloak (OIDC stand-in)
-#   --profile siem (Elasticsearch 8 + Wazuh manager and indexer), --profile streaming (Redpanda), --profile heavy (all)
+#   --profile siem (Elasticsearch 8 + Wazuh manager and indexer), --profile heavy (idp + siem)
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml exec -T caddy \
   cat /data/caddy/pki/authorities/local/root.crt > deploy/prod/certs/caddy-root.crt          # trust this CA locally
 curl --cacert deploy/prod/certs/caddy-root.crt https://triagepilot.localhost:8443/readyz      # (Windows curl: add --ssl-no-revoke)
@@ -328,10 +328,10 @@ The console is at `https://triagepilot.localhost:8443`. What runs:
 | Layer | Services |
 |---|---|
 | Edge | Caddy 2.11.7, built from source with a current Go (TLS: its own CA for `*.localhost`, ACME for a real `TP_DOMAIN`; HSTS, strict CSP with no `unsafe-inline`, Brotli/gzip precompressed assets, `/metrics` and the API docs never exposed) |
-| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist), `pdf-renderer` (headless Chromium, see below) |
-| Data | Postgres 16.15 + pgvector with continuous WAL archiving (WAL-G), Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
+| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies; ingest is async: stored + queued, HTTP 202), `intake-worker` (consumes the queue: normalizes, scores, correlates; `TP_INTAKE_CONSUMERS` threads, scale with `--scale intake-worker=N`), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist), `pdf-renderer` (headless Chromium, see below) |
+| Data | Postgres 16.15 + pgvector with continuous WAL archiving (WAL-G), Redpanda (Kafka API: the durable intake queue, `TP_QUEUE_BACKEND=kafka`), Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
 | Ops | `backup` (scheduled encrypted pg_dump), `walg-basebackup` (daily WAL-G base backups + retention), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
-| Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`); Redpanda (`streaming`) |
+| Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`) |
 
 Images are pinned. Base images come from the ECR Public mirror of the Docker official images by default (no Docker Hub rate
 limit); set `TP_BASE_REGISTRY=docker.io/library` to build from Docker Hub instead, as CI does (ECR rate-limits shared runners). Our
@@ -402,10 +402,12 @@ Prometheus `:9095`, Alertmanager `:9094`, MailHog `:8026`, MinIO console `:9002`
 Prometheus scrapes `/metrics` with the bearer token in `secrets/metrics_token`.
 
 **Scaling.** Run one uvicorn worker per API container and scale replicas (`up -d --scale api=3`; Caddy spreads requests and
-Prometheus scrapes each replica). Postgres is the shared bottleneck: give it the CPU, or use a managed instance. Heavy profiles
-are optional, because real Elastic/Wazuh/Kafka live outside the stack. Kubernetes:
+Prometheus scrapes each replica). Ingest throughput scales with the intake workers (`--scale intake-worker=N`, or
+`TP_INTAKE_CONSUMERS`); the API only stores and enqueues. Postgres is the shared bottleneck: give it the CPU, or use a managed
+instance. Heavy profiles are optional, because real Elastic/Wazuh live outside the stack. Kubernetes:
 `helm install tp deploy/helm/triagepilot -f my-values.yaml` with an `existingSecret` (keys in `values.yaml`), managed
-Postgres/Redis, and an ingress controller. The chart mirrors the compose isolation with NetworkPolicies: the worker may talk only
+Postgres/Redis/Kafka, an ingress controller, and a ReadWriteMany storage class for `dataVolume` (raw payloads written by the API
+and read by the `intake-worker` pods; or point `dataVolume.existingClaim` at one). The chart mirrors the compose isolation with NetworkPolicies: the worker may talk only
 to the API and the gateway, and the gateway only to public 443.
 
 **Go-live checklist** (only you can provide these):

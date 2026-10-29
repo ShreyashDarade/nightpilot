@@ -177,7 +177,7 @@ export async function logoutSession(): Promise<string | null> {
  * Authenticated file fetch for export endpoints (a plain link can't send the Authorization header).
  * Returns the body as a Blob plus the server-suggested filename.
  */
-export async function fetchFile(path: string, query?: Query): Promise<{ blob: Blob; filename: string | null; contentType: string }> {
+export async function fetchFile(path: string, query?: Query): Promise<{ blob: Blob; filename: string | null; contentType: string; headers: Headers }> {
   let res: Response;
   try {
     res = await fetch(buildUrl(path, query), { headers: authHeaders({ Accept: '*/*' }) });
@@ -191,7 +191,7 @@ export async function fetchFile(path: string, query?: Query): Promise<{ blob: Bl
   }
   const cd = res.headers.get('Content-Disposition') ?? '';
   const filename = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd)?.[1] ?? null;
-  return { blob: await res.blob(), filename, contentType: res.headers.get('Content-Type') ?? 'application/octet-stream' };
+  return { blob: await res.blob(), filename, contentType: res.headers.get('Content-Type') ?? 'application/octet-stream', headers: res.headers };
 }
 
 /** Saves a Blob as a file download. */

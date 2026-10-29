@@ -28,6 +28,7 @@ class Role(StrEnum):
     SOC_MANAGER = "soc_manager"
     ADMIN = "admin"
     AUDITOR = "auditor"
+    CUSTOMER_VIEWER = "customer_viewer"  # MSSP customer portal: read-only views of its own tenant
 
 
 class Priority(StrEnum):

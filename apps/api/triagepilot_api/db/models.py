@@ -658,6 +658,7 @@ class IncidentRow(Base):
     """Connected component of correlated alerts, scored by the deterministic chain scorer (Phase 1.5)."""
 
     __tablename__ = "incidents"
+    input_sig: Mapped[str | None] = mapped_column(String(40), nullable=True)  # hash of everything the last scoring read: an unchanged component is not rescored
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | merged | closed

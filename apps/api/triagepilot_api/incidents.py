@@ -124,14 +124,36 @@ def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
                         nxt.add(a)
             frontier = nxt
             if len(comp) > 200:  # safety bound: pathological hairball
+                log.warning("incident component of %s alerts truncated at the 200-alert bound (tenant %s)", len(comp), tenant_id)
                 break
         seen |= comp
         comps.append(comp)
     return comps
 
 
-def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-") -> list[str]:
-    """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents."""
+def _signature(alerts: list[AlertRow], edges: list[Any], ids: dict[str, list[str]]) -> str:
+    """Everything an incident's score is computed from: its alerts (score, priority, times, entities, title, the first events the chain scorer reads) and its links."""
+    import hashlib
+    import json
+
+    try:
+        from tp_risk_engine.chain_policy import DEFAULT_CHAIN_POLICY
+
+        policy = str(DEFAULT_CHAIN_POLICY.version)
+    except Exception:  # noqa: BLE001
+        policy = ""
+    body = [policy, sorted((e.from_alert_id, e.to_alert_id, e.kind, e.reason) for e in edges),
+            [(a.id, a.title, round(float(a.risk_score), 9), a.priority, a.first_seen.isoformat(), a.last_seen.isoformat(),
+              json.dumps(a.entities, sort_keys=True, default=str), (a.score or {}).get("policy_version"), ids.get(a.id, [])) for a in sorted(alerts, key=lambda x: x.id)]]
+    return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()  # noqa: S324 - a change detector, not a security use
+
+
+def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-", batch_events: dict[str, list[Any]] | None = None) -> list[str]:
+    """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents.
+
+    A component whose inputs (see ``_signature``) are the same as at its last scoring is left alone: same inputs give the same incident, so re-writing it (and its audit,
+    page and notification checks) is pure cost. ``batch_events`` are the events a batch just stored: for an alert ALL of whose events are in it (created in the batch)
+    they are used instead of reading them back."""
     if not touched:
         return []
     now = utcnow()
@@ -166,15 +188,24 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         was_critical = bool(inc and inc.priority == "critical")
         inc_id = inc.id if inc else new_id("inc")
         ids = _member_event_ids(db, tenant_id, [a.id for a in alerts])
+        sig = _signature(alerts, edges, ids)
+        if inc is not None and inc.input_sig == sig:
+            continue  # nothing this incident is computed from has changed
+        in_batch = {a.id: sorted(batch_events[a.id], key=lambda e: (e.event_time, e.id))[:EVENTS_PER_ALERT] for a in alerts
+                    if batch_events and a.id in batch_events and a.occurrence_count == len(batch_events[a.id])}
+
+        def events_of(aid: str, _in_batch: dict[str, list[Any]] = in_batch) -> list[Any]:  # (bound per component)
+            return _in_batch[aid] if aid in _in_batch else _load_events(db, tenant_id, aid)
+
         cache = _stage_cache() if _has_event_free_scoring() else None
         alert_inputs = []
         for a in alerts:
             # an alert whose stage candidates are cached for exactly these event ids is scored WITHOUT loading its events (a new occurrence changes the ids: that alert, only, is loaded)
             lean = cache is not None and cache.is_cached(a.id, ids[a.id])
-            alert_inputs.append(IncidentAlertInput(alert_id=a.id, score=ScoreResult(**a.score), events=[] if lean else _load_events(db, tenant_id, a.id),
+            alert_inputs.append(IncidentAlertInput(alert_id=a.id, score=ScoreResult(**a.score), events=[] if lean else events_of(a.id),
                                                    first_seen=a.first_seen, last_seen=a.last_seen))
         inputs = IncidentInputs(tenant_id=tenant_id, incident_id=inc_id, alerts=alert_inputs, edges=edges)
-        score = _score_incident(inputs, event_ids=ids if cache is not None else None, load_events=(lambda aid: _load_events(db, tenant_id, aid)) if cache is not None else None)
+        score = _score_incident(inputs, event_ids=ids if cache is not None else None, load_events=events_of if cache is not None else None)
         ents: list[dict[str, Any]] = []
         have: set[tuple[str, str]] = set()
         for a in alerts:
@@ -190,7 +221,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             title=title[:400], priority=score.priority.value, score=score.score, stage_reached=score.stage_reached,
             stages_seen=list(score.stages_seen), alert_ids=sorted(comp), entities=ents,
             edges=[e.model_dump(mode="json") for e in edges], first_seen=first, last_seen=last,
-            forced_by_rule=score.forced_by_rule, score_detail=score.model_dump(mode="json"), updated_at=now,
+            forced_by_rule=score.forced_by_rule, score_detail=score.model_dump(mode="json"), updated_at=now, input_sig=sig,
         )
         if inc is None:
             inc = IncidentRow(id=inc_id, tenant_id=tenant_id, status="open", paged=False, created_at=now,

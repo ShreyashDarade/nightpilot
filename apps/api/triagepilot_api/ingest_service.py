@@ -94,7 +94,7 @@ def ingest_batch(
         else:
             rejected.append({"index": index, "code": out.code or "PARSE_ERROR", "message": out.message or "rejected"})
     finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation_id, new_events=arrived)  # score + correlate each alert ONCE per batch
-    refresh_incidents(db, tenant_id, touched, correlation_id=correlation_id)
+    refresh_incidents(db, tenant_id, touched, correlation_id=correlation_id, batch_events=arrived)
     audit.record(
         db, tenant_id=tenant_id, actor=actor, action="ingest.batch", resource=f"source:{source}",
         correlation_id=correlation_id, source_ip=source_ip,

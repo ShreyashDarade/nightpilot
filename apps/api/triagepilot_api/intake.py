@@ -314,7 +314,7 @@ class IntakeConsumer:
             finish_batch(db, ctx)  # search_text once per alert, ONE flush for every row of the batch
             actor = max(by_actor, key=lambda a: by_actor[a])
             finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation, new_events=arrived)
-            refresh_incidents(db, tenant_id, touched, correlation_id=correlation)
+            refresh_incidents(db, tenant_id, touched, correlation_id=correlation, batch_events=arrived)
             audit.record(db, tenant_id=tenant_id, actor=actor, action="ingest.processed", resource=f"source:{raws[0].source}", correlation_id=correlation,
                          details={"accepted": accepted, "duplicates": duplicates, "rejected": rejected, "new_alerts": new_alerts, "batch": len(raws)})
         return len(msgs)

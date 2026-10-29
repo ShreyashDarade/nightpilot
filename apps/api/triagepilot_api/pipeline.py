@@ -188,7 +188,9 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
         except (ValueError, KeyError, TypeError, PolicyMismatch):  # stale state / different rules: rebuild below
             state = None
     events: list[NormalizedEvent] = []
-    if state is None:
+    if state is None and incremental and new_events and alert.occurrence_count == len(new_events):
+        events = sorted(new_events, key=lambda e: (e.event_time, e.id))  # the alert was created in this batch: its events ARE the new ones, no need to read them back
+    elif state is None:
         rows = db.execute(
             select(NormalizedEventRow)
             .where(NormalizedEventRow.tenant_id == alert.tenant_id, NormalizedEventRow.alert_id == alert.id)
@@ -520,8 +522,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
                 existing.rule_version = RULESET_VERSION
     if new_links:  # ONE multi-row INSERT .. ON CONFLICT DO NOTHING per chunk (an ORM add per link was one statement each: 24 of them, 170 ms apiece, in a profiled batch)
         db.flush()
-        for i in range(0, len(new_links), 500):
-            insert_many_ignore(db, AlertLinkRow, new_links[i:i + 500])
+        insert_links(db, new_links)
         db.info.setdefault("tp_touched", set()).add((tenant, "alert_links"))
     return changed
 
@@ -572,6 +573,28 @@ def insert_ignore(db: Session, model: Any, values: dict[str, Any], conflict: lis
         return True
     except IntegrityError:
         return False
+
+
+def insert_links(db: Session, links: list[dict[str, Any]]) -> None:
+    """New alert links in ONE statement. Postgres: ``INSERT .. SELECT FROM unnest(arrays)`` (a handful of array parameters; a multi-VALUES statement with thousands of bound
+    parameters took ~90 ms to parse and plan) with ON CONFLICT DO NOTHING; elsewhere chunked multi-row inserts."""
+    if db.get_bind().dialect.name == "postgresql":
+        import json
+
+        from sqlalchemy import text
+
+        cols = ["tenant_id", "alert_id", "other_alert_id", "rule_id", "rule_version", "link_type", "provenance"]
+        params: dict[str, Any] = {c: [ln[c] for ln in links] for c in cols}
+        params["reasons"] = [json.dumps(ln["reasons"]) for ln in links]
+        params["created_at"] = [ln["created_at"] for ln in links]
+        db.execute(text(
+            "INSERT INTO alert_links (tenant_id, alert_id, other_alert_id, rule_id, rule_version, link_type, provenance, reasons, created_at) "
+            "SELECT x.t, x.a, x.o, x.r, x.v, x.l, x.p, x.rs::jsonb, x.c FROM unnest(CAST(:tenant_id AS text[]), CAST(:alert_id AS text[]), CAST(:other_alert_id AS text[]), "
+            "CAST(:rule_id AS text[]), CAST(:rule_version AS text[]), CAST(:link_type AS text[]), CAST(:provenance AS text[]), CAST(:reasons AS text[]), "
+            "CAST(:created_at AS timestamptz[])) AS x(t, a, o, r, v, l, p, rs, c) ON CONFLICT DO NOTHING"), params)
+        return
+    for i in range(0, len(links), 500):
+        insert_many_ignore(db, AlertLinkRow, links[i:i + 500])
 
 
 def insert_many_ignore(db: Session, model: Any, rows: list[dict[str, Any]]) -> None:  # noqa: ANN401

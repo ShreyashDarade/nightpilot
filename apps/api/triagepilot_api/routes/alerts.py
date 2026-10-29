@@ -88,6 +88,70 @@ def list_alerts(
     return ok(ctx, [alert_summary(r, statuses.get(r.id)) for r in page], nxt)
 
 
+class ScoreDiff(BaseModel):
+    field: str
+    recorded: Any = None
+    recomputed: Any = None
+
+
+class ScoreReproduction(BaseModel):
+    match: bool  # the recomputed score equals the recorded one in every field except the timestamp
+    policy_version: str
+    policy_known: bool
+    inputs_source: str  # "recorded": the asset/intel context stored with the score; "reconstructed": looked up now (older score: it may differ for that reason alone)
+    events_used: int
+    events_at_scoring: int | None = None
+    diff: list[ScoreDiff] = []
+    notes: list[str] = []
+    recorded: dict[str, Any]
+    recomputed: dict[str, Any] | None = None
+
+
+@router.get("/alerts/{alert_id}/score/reproduce", response_model=Envelope[ScoreReproduction])
+def reproduce_score(alert_id: str, ctx: RequestContext = Depends(current)):
+    """FR-007: recompute the alert's score from its recorded inputs and the recorded policy version, and say whether it comes out the same. Nothing is changed."""
+    ctx.require(Permission.ALERTS_READ, f"alert:{alert_id}")
+    from tp_risk_engine import get_policy
+    from tp_risk_engine import score as risk_score
+    from triagepilot_schemas import Entity, IntelObservation, ScoreInputs, ScoreResult
+
+    from ..pipeline import MAX_REBUILD_EVENTS, score_context
+    from ..services import enrichment
+
+    alert = get_or_404(ctx.db, AlertRow, ctx, alert_id, "alert")
+    if not alert.score:
+        raise ApiError("CONFLICT", "this alert has not been scored yet")
+    recorded = ScoreResult(**alert.score)
+    notes: list[str] = []
+    try:
+        policy = get_policy(recorded.policy_version)
+        known = True
+    except KeyError:
+        return ok(ctx, ScoreReproduction(match=False, policy_version=recorded.policy_version, policy_known=False, inputs_source="none", events_used=0,
+                                         notes=["the recorded policy version is not known to this build: the score cannot be recomputed here"], recorded=alert.score))
+    rows = ctx.db.execute(select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == ctx.tenant_id, NormalizedEventRow.alert_id == alert.id)
+                          .order_by(NormalizedEventRow.event_time).limit(MAX_REBUILD_EVENTS)).scalars().all()
+    events = [event_out(e) for e in rows]
+    saved = alert.score_inputs
+    if saved:
+        assets = [Entity(**e) for e in saved.get("asset_context", [])]
+        intel = [IntelObservation(**i) for i in saved.get("intel_matches", [])]
+        source, at_scoring = "recorded", saved.get("occurrence_count")
+        if at_scoring is not None and at_scoring != alert.occurrence_count:
+            notes.append(f"the alert had {at_scoring} occurrence(s) when it was scored and has {alert.occurrence_count} now")
+    else:
+        assets, intel = score_context(ctx.db, enrichment(), alert)
+        source, at_scoring = "reconstructed", None
+        notes.append("this score predates stored inputs: asset criticality and intel were looked up again, so a difference may come from those changing, not from the engine")
+    if len(events) >= MAX_REBUILD_EVENTS:
+        notes.append(f"only the first {MAX_REBUILD_EVENTS} events are re-read")
+    fresh = risk_score(ScoreInputs(tenant_id=ctx.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel), policy, computed_at=recorded.computed_at)
+    a, b = recorded.model_dump(mode="json"), fresh.model_dump(mode="json")
+    diff = [ScoreDiff(field=k, recorded=a.get(k), recomputed=b.get(k)) for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+    return ok(ctx, ScoreReproduction(match=not diff, policy_version=recorded.policy_version, policy_known=known, inputs_source=source, events_used=len(events), events_at_scoring=at_scoring,
+                                     diff=diff, notes=notes, recorded=a, recomputed=b))
+
+
 @router.get("/alerts/{alert_id}", response_model=Envelope[AlertDetail])
 def get_alert(alert_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ALERTS_READ, f"alert:{alert_id}")

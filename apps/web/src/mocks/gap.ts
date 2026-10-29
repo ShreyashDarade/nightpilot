@@ -2,13 +2,14 @@
  * Mock API for the gap-closure batch: dead letters (admin only, incl. reads), case tasks (L1+ edit, auditor read,
  * never the portal), linked tickets and ticket deliveries. Shapes follow the API's OpenAPI.
  */
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import type { CaseEvent } from '@/api/types';
 import type { CaseTask, DeadLetter, DeadLetterDetail, ExternalTicket, TicketDelivery } from '@/api/hooks-gap';
 import { audit, body, fail, guarded, invalid, notFound, ok } from './handlers';
 import { USERS, ago, fakeSha256 } from './seed';
 
 let seq = 0;
+const NL = String.fromCharCode(10);
 const id = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`;
 const now = () => new Date().toISOString();
 
@@ -94,6 +95,38 @@ const view = (t: CaseTask): CaseTask => ({ ...t, overdue: overdue(t) });
 const snap = (t: CaseTask) => ({ title: t.title, assignee_id: t.assignee_id ?? null, due_at: t.due_at ?? null, status: t.status });
 
 export const gapHandlers = [
+  // FR-007: recompute an alert's score from its recorded inputs (read-only)
+  http.get('*/v1/alerts/:id/score/reproduce', guarded(null, ({ d }, _r, p) => {
+    const a = d.alerts.find((x) => x.id === p.id);
+    if (!a) return notFound('Alert');
+    const recorded = { score: a.score.score, priority: a.priority, policy_version: a.score.policy_version, completeness: a.score.completeness };
+    return ok({ match: true, policy_version: a.score.policy_version, policy_known: true, inputs_source: 'recorded', events_used: 3, events_at_scoring: 3, diff: [], notes: [], recorded, recomputed: recorded });
+  })),
+  // audit export (FR-013): JSONL with a final _chain line, or CSV; chain metadata in headers
+  http.get('*/v1/audit-events/export', guarded('readAudit', ({ c, d }, req) => {
+    const q = new URL(req.url).searchParams;
+    const format = q.get('format') === 'csv' ? 'csv' : 'jsonl';
+    const actor = q.get('actor'), resource = q.get('resource');
+    const events = [...d.audit].reverse().filter((e) => (!actor || e.actor === actor) && (!resource || e.resource === resource));
+    const subset = !!(actor || resource);
+    const linked = events.every((e, i) => i === 0 || e.prev_hash === events[i - 1]!.hash);
+    const cols = ['id', 'timestamp', 'actor', 'action', 'resource', 'result', 'prev_hash', 'hash'] as const;
+    const text = format === 'csv'
+      ? [cols.join(','), ...events.map((e) => cols.map((k) => JSON.stringify(String((e as unknown as Record<string, unknown>)[k] ?? ''))).join(','))].join(NL)
+      : events.map((e) => JSON.stringify(e)).join(NL);
+    const sha = fakeSha256(text);
+    const trailer = format === 'jsonl' ? `${NL}${JSON.stringify({ _chain: { count: events.length, linked: subset ? null : linked, complete_chain: !subset && linked, last_hash: events.at(-1)?.hash ?? null } })}` : '';
+    audit(d, c.tid, c.sub, 'audit.export', `audit:${c.tid}`, 'success', { format, count: events.length, sha256: sha });
+    return new HttpResponse(text + trailer, {
+      headers: {
+        'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson',
+        'Content-Disposition': `attachment; filename="audit-${c.tid}.${format}"`,
+        'X-Export-SHA256': sha, 'X-Audit-Count': String(events.length), 'X-Audit-Truncated': 'false',
+        'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': String(!subset && linked), 'X-Audit-Last-Hash': events.at(-1)?.hash ?? '', 'X-Audit-Head-Hash': d.audit[0]?.hash ?? '',
+      },
+    });
+  })),
+
   // dead letters: admin only, reads included (they expose raw payloads); every read and replay is audited
   http.get('*/v1/admin/dead-letters', guarded('manageDeadLetters', ({ c }, req) => {
     const q = new URL(req.url).searchParams;

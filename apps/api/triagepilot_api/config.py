@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     intake_max_attempts: int = 5  # an event that fails this many times is dead-lettered
     intake_max_backlog: int = 200_000  # queue depth beyond which ingest answers 503 + Retry-After instead of accepting more
     intake_sweep_age_s: int = 60  # accepted rows still "queued" after this long are re-published (publish failed / queue lost them)
+    export_runner: str = "auto"  # TP_EXPORT_RUNNER: process (a child process builds the package: the API process never pays the CPU) | inline | auto (process, except in tests)
     queue_backend: str = "auto"  # TP_QUEUE_BACKEND: auto (redis if TP_REDIS_URL answers, else in-process) | memory | redis | kafka (Redpanda / Apache Kafka)
     kafka_bootstrap: str | None = None  # TP_KAFKA_BOOTSTRAP: redpanda:9092[,broker2:9092]
     kafka_topic: str = "triagepilot.intake"

@@ -7,6 +7,7 @@
 #   EPS=200 STEADY_S=600 sh scripts/loadtest/gate.sh   # scaled to a smaller machine (state the scale in the report)
 #   KEEP_UP=1 sh scripts/loadtest/gate.sh              # leave the stack running afterwards
 #   BUILD=0 sh scripts/loadtest/gate.sh                # reuse the images already built (no rebuild)
+#   TP_API_WORKERS=6 TP_API_CPUS=6.0 INTAKE_WORKERS=2 TP_INTAKE_CONSUMERS=4 sh scripts/loadtest/gate.sh   # size to the machine
 # Windows/Git Bash: DOCKER="env -u DOCKER_HOST docker --context desktop-linux" sh scripts/loadtest/gate.sh
 set -eu
 D=${DOCKER:-docker}
@@ -21,7 +22,7 @@ if [ "${BUILD:-1}" = 1 ]; then
   dc build
 fi
 echo "== boot (seed; the first seed takes a few minutes)"
-dc up -d --wait --wait-timeout 900
+dc up -d --wait --wait-timeout 900 --scale intake-worker="${INTAKE_WORKERS:-1}"
 echo "== load test: EPS=${EPS:-500} BATCH=${BATCH:-25} steady=${STEADY_S:-300}s burst=${BURST_S:-60}s recovery=${RECOVER_S:-600}s"
 set +e
 DOCKER="$D" TP_COMPOSE_PROJECT="$P" EPS="${EPS:-500}" BATCH="${BATCH:-25}" STEADY_S="${STEADY_S:-300}" BURST_S="${BURST_S:-60}" \

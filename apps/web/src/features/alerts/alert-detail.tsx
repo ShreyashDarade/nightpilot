@@ -24,6 +24,7 @@ import { EntityChip } from '@/components/entity';
 import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel, Stat } from '@/components/panel';
 import { HatchSwatch, RiskRing } from '@/components/risk-ring';
+import { ScoreReproduce } from './score-reproduce';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
@@ -94,6 +95,7 @@ function RiskPanel({ alert }: { alert: AlertDetail }) {
               ))}
             </ul>
           )}
+          <ScoreReproduce alertId={alert.id} />
         </div>
       </div>
     </Panel>

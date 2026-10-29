@@ -363,7 +363,9 @@ services:
     shm_size: 256m
     networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U triagepilot -d triagepilot"]
+      # over TCP: during first-boot initdb the temporary server listens on the unix socket only, so a socket probe reports
+      # "ready" before the real server accepts connections (migrate then failed with "connection refused")
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U triagepilot -d triagepilot"]
       interval: 5s
       timeout: 3s
       retries: 30

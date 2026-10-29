@@ -146,6 +146,27 @@ def _is_public(value: str) -> bool:
 MAX_REBUILD_EVENTS = 1000  # when the state has to be rebuilt from stored events: the first N (in arrival order)
 
 
+def score_context(db: Session, enrich: Enrichment, alert: AlertRow) -> tuple[list[Entity], list[Any]]:
+    """The asset criticality and threat-intel matches a score of this alert uses (observed-only assets have no criticality: a missing input, never 0)."""
+    assets: list[Entity] = []
+    intel = []
+    seen_ind: set[str] = set()
+    for e in alert.entities:
+        ent = Entity(**e)
+        if ent.kind in {"host", "user"}:
+            a = db.execute(
+                select(AssetRow).where(
+                    AssetRow.tenant_id == alert.tenant_id, AssetRow.kind == ent.kind, AssetRow.value == ent.value
+                )
+            ).scalar_one_or_none()
+            if a and a.criticality is not None:  # observed-only assets have no criticality: missing input, never 0
+                assets.append(Entity(kind=ent.kind, value=ent.value, criticality=a.criticality, labels=a.labels))
+        elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
+            seen_ind.add(ent.value)
+            intel.extend(enrich.intel.lookup(ent.value))
+    return assets, intel
+
+
 def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None) -> None:
     """Score the alert. With the AI plane's incremental ``AlertScoreState`` the cost of a new occurrence is flat: the stored state absorbs ONLY ``new_events``
     (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
@@ -173,22 +194,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
             .limit(MAX_REBUILD_EVENTS if incremental else 200)
         ).scalars().all()
         events = [event_out(r) for r in rows]
-    assets: list[Entity] = []
-    intel = []
-    seen_ind: set[str] = set()
-    for e in alert.entities:
-        ent = Entity(**e)
-        if ent.kind in {"host", "user"}:
-            a = db.execute(
-                select(AssetRow).where(
-                    AssetRow.tenant_id == alert.tenant_id, AssetRow.kind == ent.kind, AssetRow.value == ent.value
-                )
-            ).scalar_one_or_none()
-            if a and a.criticality is not None:  # observed-only assets have no criticality: missing input, never 0
-                assets.append(Entity(kind=ent.kind, value=ent.value, criticality=a.criticality, labels=a.labels))
-        elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
-            seen_ind.add(ent.value)
-            intel.extend(enrich.intel.lookup(ent.value))
+    assets, intel = score_context(db, enrich, alert)
     if incremental:
         if state is None:
             from tp_risk_engine import AlertScoreState
@@ -200,6 +206,8 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
         result = enrich.scorer(
             ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel), policy)
     alert.score = result.model_dump(mode="json")
+    alert.score_inputs = {"asset_context": [a.model_dump(mode="json") for a in assets], "intel_matches": [i.model_dump(mode="json") for i in intel],
+                          "occurrence_count": alert.occurrence_count, "recorded_at": now.isoformat().replace("+00:00", "Z")}
     alert.risk_score = result.score
     override = alert.priority_override
     alert.priority = override["priority"] if override else result.priority.value

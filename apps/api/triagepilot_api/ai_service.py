@@ -11,6 +11,7 @@ Rules enforced here:
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta
@@ -90,6 +91,9 @@ def known_models(tenant_id: str, provider: str, cached_only: bool = True) -> set
     return ids
 
 
+_OLLAMA_MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+
+
 def validate_settings(tenant_id: str, s: AISettings) -> None:
     g = _gw()
     specs = {c["id"]: c for c in g.provider_catalog()}
@@ -104,6 +108,8 @@ def validate_settings(tenant_id: str, s: AISettings) -> None:
         if cfg.provider == "ollama":
             if not get_settings().ollama_url:
                 raise ApiError("VALIDATION_ERROR", "ollama is not configured on this deployment (TP_OLLAMA_URL)")
+            if not _OLLAMA_MODEL.fullmatch(cfg.model or ""):  # a customer-hosted model is free text (no catalog), but it is a name, not a payload
+                raise ApiError("VALIDATION_ERROR", f"model for {purpose} must be an ollama model name such as 'llama3.1:8b' (letters, digits, . _ : / -; at most 100 characters)")
             continue
         if cfg.model not in known_models(tenant_id, cfg.provider):
             raise ApiError("VALIDATION_ERROR", f"model '{cfg.model[:80]}' is not a known {cfg.provider} model; "
@@ -293,20 +299,60 @@ def worker_model_config(tenant_id: str, purpose: str) -> dict[str, Any]:
                 "ollama_url": get_settings().ollama_url}
 
 
+OUTAGE_WINDOW_S = 900  # the recent calls that count towards "is this provider down right now"
+OUTAGE_LOOKBACK = 3  # the latest N calls of the provider: if at least OUTAGE_MIN of them failed and the NEWEST one failed, it is an outage
+OUTAGE_MIN = 2
+
+
+def provider_outage(db: Session, tenant_id: str, provider: str, now: Any = None) -> dict[str, Any] | None:  # noqa: ANN401
+    """FR-015: an outage is read from what really happened, not from configuration. The gateway already retries a transient failure a bounded number of times and falls back
+    to the deterministic provider (the run still finishes, flagged degraded); every such failed attempt leaves a metered row. If the latest calls to this provider failed
+    (the newest one too) within the last 15 minutes it is reported as an outage; one later success ends it."""
+    from datetime import timedelta
+
+    now = now or utcnow()
+    rows = db.execute(select(AIUsageRow).where(AIUsageRow.tenant_id == tenant_id, AIUsageRow.provider == provider, AIUsageRow.ts >= now - timedelta(seconds=OUTAGE_WINDOW_S))
+                      .order_by(AIUsageRow.ts.desc(), AIUsageRow.id.desc()).limit(OUTAGE_LOOKBACK)).scalars().all()
+    if not rows or not rows[0].degraded or sum(1 for r in rows if r.degraded) < OUTAGE_MIN:
+        return None
+    failing = []
+    for r in rows:  # the unbroken run of failures, newest first
+        if not r.degraded:
+            break
+        failing.append(r)
+    return {"provider": provider, "since": failing[-1].ts, "last_failure_at": failing[0].ts, "failures": len(failing), "last_error": (failing[0].reason or "unavailable")[:120],
+            "retries_per_call": int(getattr(_gw(), "DEFAULT_MAX_RETRIES", 2))}
+
+
 def health_for_tenant(db: Session, tenant_id: str) -> dict[str, Any]:
-    """Resolved provider per purpose for this tenant, for /system/health. No key material."""
+    """Resolved provider per purpose for this tenant, for /system/health. No key material. ``degraded`` is true when a hosted provider was asked for but cannot be used (no key,
+    not configured, budget) OR when the provider is failing right now (outage): the AI features fall back to the deterministic provider and everything else is unaffected."""
     per: dict[str, Any] = {}
     degraded = False
+    outages: dict[str, dict[str, Any]] = {}
     for p in PURPOSES:
         sel = selection_for(db, tenant_id, p)
         per[p] = {"provider": sel["provider"], "model": sel["model"], "requested": sel["requested_provider"], "reason": sel["reason"] or None}
         if sel["requested_provider"] not in ("deterministic",) and sel["provider"] == "deterministic":
             degraded = True
+        elif sel["provider"] != "deterministic":
+            if sel["provider"] not in outages:
+                found = provider_outage(db, tenant_id, sel["provider"])
+                if found:
+                    outages[sel["provider"]] = found
+            if sel["provider"] in outages:
+                per[p]["outage"] = True
+                per[p]["reason"] = f"{sel['provider']}:outage"
+                degraded = True
     first = per["investigation"]
     cfg = load_settings(db, tenant_id)
-    return {"status": "degraded" if degraded else "ok", "provider": first["provider"], "degraded": degraded, "purposes": per,
-            "ai_verdicts_advisory": cfg.ai_verdicts_advisory, "pseudonymize_entities": cfg.pseudonymize_entities,  # the UI labels AI verdicts "advisory"
-            **({"reason": next(v["reason"] for v in per.values() if v["reason"])} if degraded else {})}
+    out: dict[str, Any] = {"status": "degraded" if degraded else "ok", "provider": first["provider"], "degraded": degraded, "purposes": per,
+                           "ai_verdicts_advisory": cfg.ai_verdicts_advisory, "pseudonymize_entities": cfg.pseudonymize_entities,  # the UI labels AI verdicts "advisory"
+                           **({"reason": next(v["reason"] for v in per.values() if v["reason"])} if degraded else {})}
+    if outages:
+        out["outage"] = [{**o, "since": o["since"].isoformat().replace("+00:00", "Z"), "last_failure_at": o["last_failure_at"].isoformat().replace("+00:00", "Z")} for o in outages.values()]
+        out["non_ai_workflows"] = "unaffected"  # alerts, ingest, cases, hunts and reports do not call a model; AI work falls back to the deterministic provider
+    return out
 
 
 # ------------------------------------------------------------------ usage metering

@@ -33,7 +33,7 @@ $D run --rm --network "${P}_edge" --user 0 \
   -v "$(w "$ROOT/deploy/prod/secrets/loadtest_password"):/secrets/loadtest_password:ro" -v "$(w "$OUT"):/out" \
   -e SSL_CERT_FILE=/ca/root.crt -e BASE_URL="$BASE" -e MODE="$MODE" -e EPS="$EPS" -e BATCH="$BATCH" -e STEADY_S="$STEADY_S" \
   -e BURST_S="$BURST_S" -e RECOVER_S="$RECOVER_S" -e READ_RPS="${READ_RPS:-40}" -e KICKOFF_RPS="${KICKOFF_RPS:-1}" \
-  -e HUNT_RPS="${HUNT_RPS:-0.5}" -e REPORT_PER_MIN="${REPORT_PER_MIN:-2}" -e STEPS="$STEPS" -e STEP_S="$STEP_S" \
+  -e HUNT_RPS="${HUNT_RPS:-0.5}" -e REPORT_PER_MIN="${REPORT_PER_MIN:-2}" -e STEPS="$STEPS" -e STEP_S="$STEP_S" -e TENANTS="${TENANTS:-2}" -e LAG_PER_MIN="${LAG_PER_MIN:-12}" \
   "$K6_IMAGE" run --quiet --out "csv=/out/$MODE.csv" --summary-export "/out/$MODE.summary.json" /scripts/triagepilot.js > "$OUT/$MODE.txt" 2>&1
 rc=$?
 set -e

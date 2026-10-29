@@ -35,6 +35,7 @@ const runComplete = new Trend('tp_investigation_complete_ms', true);
 // end-to-end lag: ingest one uniquely tagged event, poll until its alert is visible (async intake: ack != processed)
 const ingestLag = new Trend('tp_ingest_lag_ms', true);
 const LAG_PER_MIN = Number(__ENV.LAG_PER_MIN || 12);
+const TENANTS = Number(__ENV.TENANTS || 2);   // ingest spread over acme (+ globex)
 const TERMINAL = ['completed', 'degraded', 'needs_review', 'failed', 'cancelled', 'timed_out'];
 
 const ratePerSec = (eps) => Math.max(1, Math.round(eps / BATCH));
@@ -98,6 +99,7 @@ function login(email) {
 export function setup() {
   const mgr = login('manager+load@acme.test');
   const l2 = login('l2+load@acme.test');
+  const mgr2 = login('manager+load@globex.test');
   const h = { headers: { Authorization: `Bearer ${mgr}` } };
   const alerts = http.get(`${BASE}/v1/alerts?limit=200`, h).json('data') || [];
   const detail = alerts.filter((a) => ['critical', 'high'].includes(a.priority)).map((a) => a.id);
@@ -105,17 +107,19 @@ export function setup() {
   const cases = http.get(`${BASE}/v1/cases?limit=20`, h).json('data') || [];
   if (!alerts.length) throw new Error('no alerts visible: is the load-test seed loaded?');
   console.log(`setup: ${alerts.length} alerts, ${detail.length} high/critical, ${fresh.length} kickoff candidates, ${cases.length} cases`);
-  return { mgr, l2, t0: Date.now(), detail: detail.length ? detail : alerts.map((a) => a.id), fresh: fresh.length ? fresh : alerts.map((a) => a.id) };
+  return { mgr, l2, mgr2, t0: Date.now(), detail: detail.length ? detail : alerts.map((a) => a.id), fresh: fresh.length ? fresh : alerts.map((a) => a.id) };
 }
 
 // Access tokens live 15 min (TP_JWT_TTL_S=900) and a gate run is longer: after 12 min each VU signs in again (once per role).
-const TOKEN_REFRESH_MS = 12 * 60 * 1000;
-const EMAILS = { mgr: 'manager+load@acme.test', l2: 'l2+load@acme.test' };
+const TOKEN_REFRESH_MS = Number(__ENV.TOKEN_REFRESH_MIN || 55) * 60 * 1000;
+const EMAILS = { mgr: 'manager+load@acme.test', l2: 'l2+load@acme.test', mgr2: 'manager+load@globex.test' };
 const vuTokens = {};
 function tok(d, role) {
   if (Date.now() - d.t0 < TOKEN_REFRESH_MS) return d[role];
   const cur = vuTokens[role];
-  if (!cur || Date.now() - cur.t > TOKEN_REFRESH_MS) vuTokens[role] = { v: login(EMAILS[role]), t: Date.now() };
+  if (!cur || Date.now() - cur.t > TOKEN_REFRESH_MS) {
+    try { vuTokens[role] = { v: login(EMAILS[role]), t: Date.now() }; } catch (e) { return cur ? cur.v : d[role]; }
+  }
   return vuTokens[role].v;
 }
 
@@ -149,7 +153,8 @@ function wazuhEvent(i) {
 export function ingest(d) {
   const events = Array.from({ length: BATCH }, (_, i) => wazuhEvent(i));
   const r = http.post(`${BASE}/v1/ingest/events`, JSON.stringify({ source: 'wazuh', events }),
-    { headers: auth(tok(d, 'mgr'), { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /ingest/events' }, timeout: '60s',
+    { headers: auth(tok(d, TENANTS > 1 && exec.scenario.iterationInTest % 2 ? 'mgr2' : 'mgr'), { 'Idempotency-Key': `lt-${uid()}` }),
+      tags: { name: 'POST /ingest/events' }, timeout: '60s',
       responseCallback: http.expectedStatuses(200, 202) });
   ingestEvents.add(BATCH);
   // sync mode answers 200 (processed), async mode 202 (stored + queued; processed by the intake worker)

@@ -75,6 +75,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         action_callbacks,
         audit_sink,
         connector_runtime,
+        exports,
         intake,
         leases,
         retention,
@@ -91,6 +92,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         notifier.run_due()
         audit_sink.run_due()
         retention.sweep_all()
+        exports.sweep_stuck()  # an export whose process died is failed, not queued for ever
         ticketing_runtime.run_due()  # Jira / ServiceNow ticket outbox (retries with backoff, per-attempt history)
         if intake.resolve_mode() == "async":
             intake.sweep()  # accepted-but-unqueued events are re-published

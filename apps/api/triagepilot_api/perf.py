@@ -66,6 +66,17 @@ def versions(tenant_id: str, tables: tuple[str, ...]) -> tuple[int, ...]:
         return tuple(_versions.get((tenant_id, t), 0) for t in tables)
 
 
+def purge_tenant(tenant_id: str) -> int:
+    """Drop every cached read of this tenant (a retention run removed data the cached answers were computed from). Returns how many entries went."""
+    with _vlock:
+        gone = [k for k in _cache if k[0] == tenant_id]
+        for k in gone:
+            _cache.pop(k, None)
+        for k in [k for k in _versions if k[0] == tenant_id]:
+            _versions[k] = _versions[k] + 1  # an answer computed before this moment can never be served again
+        return len(gone)
+
+
 def invalidate_all() -> None:
     """Seeds and tests that write with raw statements call this; normal writes are tracked automatically."""
     with _vlock:

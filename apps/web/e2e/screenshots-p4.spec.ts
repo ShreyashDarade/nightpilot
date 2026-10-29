@@ -150,3 +150,31 @@ test('light theme customer portal', async ({ page }) => {
   await go(page, '/portal/reports', /Reports/);
   await shot(page, 'light/32-portal-reports');
 });
+
+test('gap-closure screens (dark)', async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page, /Platform admin/);
+  await go(page, '/admin/ingestion', /Ingestion/);
+  await shot(page, '34-dead-letters');
+  await page.getByRole('table', { name: 'Dead letters' }).getByRole('row').nth(1).getByRole('button', { name: /^Inspect / }).click();
+  await expect(page.getByTestId('dead-letter-payload')).toBeVisible();
+  await page.waitForTimeout(400);
+  await shot(page, '35-dead-letter-detail');
+  await page.keyboard.press('Escape');
+  await go(page, '/cases', /Cases/);
+  await page.getByRole('table').getByRole('link').first().click();
+  await expect(page.locator('#tasks')).toBeVisible();
+  await page.locator('#tasks').getByRole('button', { name: 'Task' }).click();
+  const dlg = page.getByRole('dialog', { name: 'New task' });
+  await dlg.getByLabel('Title').fill('Collect the EDR triage package');
+  await dlg.getByLabel('Due (optional)').fill('2030-01-01T09:30');
+  await dlg.getByRole('button', { name: 'Create task' }).click();
+  await page.waitForTimeout(4800);
+  await page.locator('#tasks').scrollIntoViewIfNeeded();
+  await shot(page, '36-case-tasks-tickets');
+  await go(page, '/integrations', /Integrations/);
+  await page.getByRole('table', { name: 'Ticket deliveries' }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await shot(page, '37-ticket-deliveries');
+});
+

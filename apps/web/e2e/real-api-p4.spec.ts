@@ -195,3 +195,41 @@ test('retention runs, exports and portal settings render (read-only)', async ({ 
   await page.getByRole('tab', { name: 'Customer portal' }).click();
   await expect(page.getByRole('switch', { name: /Customers may comment on their cases/ })).toBeVisible();
 });
+
+test('dead letters list and inspect (admin, read-only)', async ({ page }) => {
+  const r = await getOrSkip('/v1/admin/dead-letters?limit=5');
+  expect(r.ok(), await r.text()).toBeTruthy();
+  const rows = (await r.json()).data as { id: string }[];
+  await uiLogin(page, 'admin@northstar.test');
+  await page.goto('/admin/ingestion');
+  await expect(page.getByRole('heading', { level: 1, name: 'Ingestion' })).toBeVisible();
+  if (!rows.length) {
+    await expect(page.getByText('No dead letters')).toBeVisible();
+    return;
+  }
+  await page.getByRole('table', { name: 'Dead letters' }).getByRole('button', { name: /^Inspect / }).first().click();
+  await expect(page.getByRole('dialog', { name: /^Dead letter / }).getByText('Untrusted content', { exact: true })).toBeVisible();
+});
+
+test('case tasks: create and complete on an open case (leaves one completed E2E task; tasks cannot be deleted)', async ({ page }) => {
+  const t = await token('l2@acme.test');
+  const cases = await getOrSkip('/v1/cases?limit=50', 'l2@acme.test');
+  const open = ((await cases.json()).data as { id: string; status: string }[]).find((c) => c.status !== 'closed');
+  test.skip(!open, 'no open case in this seed');
+  const probe = await api.get(`${API}/v1/cases/${open!.id}/tasks`, { headers: { Authorization: `Bearer ${t}` } });
+  test.skip(probe.status() === 404, 'backend route not available yet: GET /v1/cases/{id}/tasks');
+  await uiLogin(page, 'l2@acme.test');
+  await page.goto(`/cases/${open!.id}`);
+  const title = `E2E task ${Date.now()}`;
+  await page.locator('#tasks').getByRole('button', { name: 'Task' }).click();
+  const dlg = page.getByRole('dialog', { name: 'New task' });
+  await dlg.getByLabel('Title').fill(title);
+  await dlg.getByRole('button', { name: 'Create task' }).click();
+  const item = page.locator('#tasks').getByRole('listitem', { name: `Task: ${title}` });
+  await expect(item).toBeVisible();
+  await item.getByRole('button', { name: /^Complete task / }).click();
+  await page.getByRole('dialog', { name: 'Complete task' }).getByRole('button', { name: 'Mark done' }).click();
+  await expect(item).toContainText('Done');
+  await expect(page.locator('#timeline').getByText('Task completed').first()).toBeVisible();
+});
+

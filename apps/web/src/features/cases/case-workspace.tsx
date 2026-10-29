@@ -44,7 +44,7 @@ export function taskEventText(e: CaseEvent, me?: string): string | null {
   const title = a.title ?? b.title;
   const parts: string[] = [];
   if (title) parts.push(`“${String(title)}”`);
-  if ('assignee_id' in a && a.assignee_id !== b.assignee_id) parts.push(a.assignee_id ? `assigned to ${actorLabel(String(a.assignee_id), me)}` : 'unassigned');
+  if (e.event_type !== 'task_created' && 'assignee_id' in a && a.assignee_id !== b.assignee_id) parts.push(a.assignee_id ? `assigned to ${actorLabel(String(a.assignee_id), me)}` : 'unassigned');
   if ('due_at' in a && e.event_type !== 'task_created' && a.due_at !== b.due_at) parts.push(a.due_at ? `due ${new Date(String(a.due_at)).toLocaleString()}` : 'no due time');
   if (e.event_type === 'task_created' && a.assignee_id) parts.push(`for ${actorLabel(String(a.assignee_id), me)}`);
   if (e.event_type === 'task_created' && a.due_at) parts.push(`due ${new Date(String(a.due_at)).toLocaleString()}`);

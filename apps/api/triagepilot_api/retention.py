@@ -117,7 +117,7 @@ def _normalized_events(db: Session, tenant_id: str, cutoff: datetime) -> dict[st
         db.execute(delete(NormalizedEventRow).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.id.in_(ids)))
         total += len(ids)
         db.commit()
-        searcher().remove(tenant_id, "event", ids)  # the search backend forgets them too (a failure is retried by the background loop)
+        searcher().remove(tenant_id, "event", ids)  # the search backend forgets them too (a failure is queued and retried by the background loop, never lost)
     return {"deleted": total}
 
 
@@ -175,7 +175,8 @@ def run_classes(db: Session, tenant_id: str, days: dict[str, int], classes: list
         if c == "audit":
             results[c] = {"deleted": 0, "skipped": True, "note": f"append-only: keep >= {days[c]} days by archiving to the audit sink"}
         elif c == "embeddings":
-            results[c] = {"deleted": 0, "skipped": True, "note": "no embeddings are stored for this tenant"}
+            results[c] = {"deleted": 0, "skipped": True, "not_applicable": True,
+                          "note": "N/A: this build stores no embeddings (retrieval embeds on the fly and keeps nothing); a schema test fails the day a vector column appears, so a purge cannot be forgotten"}
         else:
             try:
                 results[c] = HANDLERS[c](db, tenant_id, now - timedelta(days=days[c]))
@@ -187,6 +188,19 @@ def run_classes(db: Session, tenant_id: str, days: dict[str, int], classes: list
                 log.error("retention class %s failed", c, exc_info=True)
                 results[c] = {"error": "unexpected"}
     return results
+
+
+def purge_derived(tenant_id: str, results: dict[str, Any]) -> dict[str, Any]:
+    """FR-016: what was derived from the removed data goes too. Cached reads of this tenant are dropped (so no answer computed from deleted rows is served again) and the search
+    index's pending deletions are reported: a delete the index could not take is queued and retried by the background loop (``searcher().run_due``), never forgotten."""
+    from . import perf
+
+    deleted_any = any(isinstance(v, dict) and (v.get("deleted") or 0) > 0 for v in results.values())
+    out: dict[str, Any] = {"read_cache_entries_dropped": perf.purge_tenant(tenant_id) if deleted_any else 0}
+    s = searcher()
+    if not s.inline:
+        out["search_index"] = {"backend": s.backend.name, "pending_deletes_or_writes": s.detail()["pending_writes"], "state": s.state()}
+    return out
 
 
 def execute(tenant_id: str, run_id: str, now: datetime | None = None) -> str:
@@ -201,6 +215,7 @@ def execute(tenant_id: str, run_id: str, now: datetime | None = None) -> str:
         days = effective_days(db, tenant_id)
     with tenant_session(tenant_id) as db:
         results = run_classes(db, tenant_id, days, classes, now)
+    results["_derived"] = purge_derived(tenant_id, results)
     failed = sorted(c for c, v in results.items() if "error" in v)
     with tenant_session(tenant_id) as db:
         run = db.execute(select(RetentionRunRow).where(RetentionRunRow.tenant_id == tenant_id, RetentionRunRow.id == run_id).with_for_update()).scalar_one()

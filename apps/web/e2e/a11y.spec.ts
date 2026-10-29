@@ -26,6 +26,7 @@ const STAFF: [string, RegExp][] = [
   ['/admin/users', /Users/],
   ['/admin/notifications', /Notifications/],
   ['/admin/compliance', /compliance/],
+  ['/admin/ingestion', /Ingestion/],
   ['/admin/ai', /AI/],
   ['/admin/agent-safety', /safety/i],
 ];

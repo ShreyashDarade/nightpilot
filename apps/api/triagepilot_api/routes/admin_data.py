@@ -51,12 +51,13 @@ class RunOut(BaseModel):
     created_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    derived: dict[str, Any] = {}  # FR-016: what was derived from the removed data (cached reads dropped, search-index deletions pending retry)
 
 
 NOTES = {
     "raw_events": "the original payload is removed; the record keeps its hash and metadata",
     "normalized_events": "events of CLOSED alerts only",
-    "embeddings": "none are stored per tenant today",
+    "embeddings": "not applicable: this build stores no embeddings (a schema test guards that)",
     "model_traces": "step traces of finished investigation runs; verdicts are kept",
     "cases": "CLOSED cases with their timeline",
     "audit": "append-only: not deleted here; keep at least 365 days by archiving to the audit sink",
@@ -73,7 +74,7 @@ def _retention_out(ctx: RequestContext) -> RetentionOut:
 def _run_out(r: RetentionRunRow) -> RunOut:
     results = {k: v for k, v in (r.results or {}).items() if not k.startswith("_")}
     return RunOut(id=r.id, trigger=r.trigger, status=r.status, results=results, error_category=r.error_category, attempts=r.attempts, retry_of=r.retry_of, created_by=r.created_by,
-                  created_at=r.created_at, started_at=r.started_at, finished_at=r.finished_at)
+                  created_at=r.created_at, started_at=r.started_at, finished_at=r.finished_at, derived=(r.results or {}).get("_derived") or {})
 
 
 @router.get("/admin/retention", response_model=Envelope[RetentionOut])
@@ -167,7 +168,7 @@ def create_export(background: BackgroundTasks, ctx: RequestContext = Depends(cur
     ctx.db.add(e)
     ctx.db.flush()
     ctx.audit("admin.export.start", f"export:{e.id}", {})
-    background.add_task(exports.generate, ctx.tenant_id, e.id)
+    background.add_task(exports.start, ctx.tenant_id, e.id)
     return ok(ctx, _export_out(e))
 
 

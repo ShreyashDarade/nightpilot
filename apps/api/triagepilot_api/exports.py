@@ -13,7 +13,11 @@ import hashlib
 import json
 import logging
 import shutil
+import subprocess
+import sys
+import threading
 import zipfile
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +26,7 @@ from sqlalchemy.orm import Session
 from tp_telemetry import iso_z, utcnow
 from tp_telemetry.audit_chain import canonical_json
 
+from .config import get_settings
 from .db.base import tenant_session
 from .db.models import (
     ActionRequestRow,
@@ -63,14 +68,8 @@ TABLES: list[tuple[str, Any]] = [
 ]
 
 
-def _row_dict(row: Any) -> dict[str, Any]:  # noqa: ANN401
-    out: dict[str, Any] = {}
-    for col in row.__table__.columns:
-        if col.name in EXCLUDED_COLUMNS:
-            continue
-        v = getattr(row, col.name)
-        out[col.name] = iso_z(v) if hasattr(v, "isoformat") and hasattr(v, "tzinfo") else v
-    return out
+def _columns(model: Any) -> list[Any]:  # noqa: ANN401
+    return [c for c in model.__table__.columns if c.name not in EXCLUDED_COLUMNS]
 
 
 def _write(path: Path, rows: Any) -> tuple[int, int, str]:
@@ -88,11 +87,13 @@ def _write(path: Path, rows: Any) -> tuple[int, int, str]:
 
 
 def _table_rows(db: Session, tenant_id: str, name: str, model: Any, store: Any):  # noqa: ANN001, ANN202, ANN401
-    stmt = select(model).where(model.tenant_id == tenant_id)
+    # Core rows of just the exported columns, streamed: no ORM entity per row, no per-column getattr loop (that was most of an export's CPU). Datetimes are written as
+    # ISO-8601 Z by ``canonical_json`` itself.
+    stmt = select(*_columns(model)).where(model.tenant_id == tenant_id)
     if hasattr(model, "seq"):
         stmt = stmt.order_by(model.seq)
-    for row in db.execute(stmt.execution_options(yield_per=500)).scalars():
-        d = _row_dict(row)
+    for row in db.execute(stmt.execution_options(yield_per=2000)):
+        d = dict(row._mapping)
         if name == "raw_events":
             ref = d.get("payload_ref") or ""
             try:
@@ -156,5 +157,63 @@ def generate(tenant_id: str, export_id: str) -> str:
     return status
 
 
+def _inline() -> bool:
+    s = get_settings()
+    return s.export_runner == "inline" or (s.export_runner == "auto" and s.env == "test")
+
+
+def start(tenant_id: str, export_id: str) -> None:
+    """Run the export in a CHILD PROCESS (``python -m triagepilot_api.exports``): building a package is CPU-bound Python (JSON, hashing, zip) and, run on a thread of the API
+    process, it holds the GIL against every other request (measured: one export froze the process for 26 s). Falls back to running inline if the process cannot be started."""
+    if _inline():
+        generate(tenant_id, export_id)
+        return
+    try:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        proc = subprocess.Popen([sys.executable, "-m", "triagepilot_api.exports", tenant_id, export_id], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,  # noqa: S603
+                                stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags)
+    except OSError:
+        log.warning("export process could not start; running inline", exc_info=True)
+        generate(tenant_id, export_id)
+        return
+    threading.Thread(target=proc.wait, name=f"export-{export_id}", daemon=True).start()  # reaps the child; the child writes its own result to the database
+
+
+STUCK_AFTER = timedelta(minutes=30)
+
+
+def sweep_stuck(now: Any = None) -> int:  # noqa: ANN401
+    """An export whose process died (host restart, OOM) would stay queued/running for ever: after 30 minutes it is marked failed so the admin can start another."""
+    from .db.base import system_session
+    from .db.models import TenantRow
+
+    now = now or utcnow()
+    n = 0
+    with system_session() as sdb:
+        tenants = list(sdb.execute(select(TenantRow.id).where(TenantRow.status == "active")).scalars())
+    for tid in tenants:
+        with tenant_session(tid) as db:
+            for row in db.execute(select(DataExportRow).where(DataExportRow.tenant_id == tid, DataExportRow.status.in_(["queued", "running"]),
+                                                              DataExportRow.created_at < now - STUCK_AFTER).with_for_update()).scalars():
+                row.status, row.error, row.finished_at = "failed", "export interrupted", now
+                shutil.rmtree(export_dir(tid, row.id), ignore_errors=True)
+                n += 1
+    return n
+
+
 def zip_path(tenant_id: str, export_id: str) -> Path:
     return export_dir(tenant_id, export_id) / "export.zip"
+
+
+def _main(argv: list[str]) -> int:
+    from .db.base import init_engine
+
+    if len(argv) != 2:
+        return 2
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    init_engine(get_settings())
+    return 0 if generate(argv[0], argv[1]) in ("ready", "missing") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main(sys.argv[1:]))

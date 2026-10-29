@@ -1,14 +1,14 @@
 {
   "data": {
     "status": "healthy",
-    "last_success_at": "2026-10-29T05:25:35.465758Z",
+    "last_success_at": "2026-10-29T07:52:26.696762Z",
     "last_error_category": null,
     "lag_seconds": 0,
     "cursor_at": "2026-10-28T03:28:42.934000Z",
     "events_24h": 40
   },
   "meta": {
-    "request_id": "req_01M631XV0XC6T8HZKERJAWVW5H",
+    "request_id": "req_01M63AAQCXYVCSYS6VTS3ZGJKY",
     "next_cursor": null
   }
 }

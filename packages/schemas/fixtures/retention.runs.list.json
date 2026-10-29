@@ -1,13 +1,13 @@
 {
   "data": [
     {
-      "id": "ret_01M631XX4JEAWV9639S7TT42V0",
+      "id": "ret_01M63AARAV66K1642HE780CXEP",
       "trigger": "manual",
       "status": "succeeded",
       "results": {
         "raw_events": {
-          "deleted": 2,
-          "blobs_removed": 2
+          "deleted": 3,
+          "blobs_removed": 3
         },
         "normalized_events": {
           "deleted": 0
@@ -15,7 +15,8 @@
         "embeddings": {
           "deleted": 0,
           "skipped": true,
-          "note": "no embeddings are stored for this tenant"
+          "not_applicable": true,
+          "note": "N/A: this build stores no embeddings (retrieval embeds on the fly and keeps nothing); a schema test fails the day a vector column appears, so a purge cannot be forgotten"
         },
         "model_traces": {
           "deleted": 0,
@@ -37,13 +38,16 @@
       "attempts": 1,
       "retry_of": null,
       "created_by": "usr_admin_northstar",
-      "created_at": "2026-10-29T05:25:38.066415Z",
-      "started_at": "2026-10-29T05:25:38.076662Z",
-      "finished_at": "2026-10-29T05:25:38.104847Z"
+      "created_at": "2026-10-29T07:52:27.739681Z",
+      "started_at": "2026-10-29T07:52:27.744654Z",
+      "finished_at": "2026-10-29T07:52:27.754396Z",
+      "derived": {
+        "read_cache_entries_dropped": 3
+      }
     }
   ],
   "meta": {
-    "request_id": "req_01M631XX67Q0CYZSQ85XCJD5XM",
+    "request_id": "req_01M63AARBKZG96VVYBNSFVZX5B",
     "next_cursor": null
   }
 }

@@ -194,3 +194,64 @@ test('alert risk score can be reproduced from its recorded inputs', async ({ pag
   await expect(page.getByText(/Reproduced: the same score under /)).toBeVisible();
 });
 
+test.describe('case lifecycle (FR-011)', () => {
+  test('severity change needs a reason, previews and then shows the recalculated SLA and a timeline event', async ({ page }) => {
+    await login(page, /Responder L2/);
+    await openFirstCase(page);
+    await page.getByRole('button', { name: 'Change severity' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Change severity' });
+    await dlg.getByLabel('Severity').selectOption('informational');
+    await expect(dlg.getByTestId('sla-preview')).toContainText('168 h');
+    const save = dlg.getByRole('button', { name: 'Change severity' });
+    await expect(save).toBeDisabled(); // no reason yet
+    await dlg.getByLabel('Reason').fill('Confirmed benign after sandbox detonation');
+    await save.click();
+    await expect(page.getByText('Severity set to Informational')).toBeVisible();
+    await expect(page.locator('#timeline').getByText('Severity changed').first()).toBeVisible();
+    await expect(page.locator('#timeline').getByText('Confirmed benign after sandbox detonation').first()).toBeVisible();
+  });
+
+  test('close needs a reason and warns about open tasks; reopen needs why and starts a fresh SLA', async ({ page }) => {
+    await login(page, /Responder L2/);
+    await openFirstCase(page);
+    await page.locator('#tasks').getByRole('button', { name: 'Task' }).click();
+    const t = page.getByRole('dialog', { name: 'New task' });
+    await t.getByLabel('Title').fill('Left open on purpose');
+    await t.getByRole('button', { name: 'Create task' }).click();
+    await expect(page.locator('#tasks').getByRole('listitem', { name: 'Task: Left open on purpose' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Update status' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Update case status' });
+    await dlg.getByLabel('Status').selectOption('closed');
+    await expect(dlg.getByRole('alert')).toContainText(/open task/);
+    const save = dlg.getByRole('button', { name: 'Save' });
+    await expect(save).toBeDisabled();
+    await dlg.getByLabel(/Closure reason/).fill('Duplicate of another case');
+    await save.click();
+    await expect(page.getByText(/Note: closed with \d+ open task/)).toBeVisible();
+
+    await page.getByRole('button', { name: /Reopen/ }).click();
+    const re = page.getByRole('dialog', { name: 'Reopen or close the case' });
+    await expect(re.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await re.getByLabel('Why reopen?').fill('The beacon came back');
+    await re.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Case reopened')).toBeVisible();
+    await expect(page.locator('#timeline').getByText('Case reopened').first()).toBeVisible();
+  });
+
+  test('owner picker assigns and unassigns; the timeline records owner changes', async ({ page }) => {
+    await login(page, /Responder L2/);
+    await openFirstCase(page);
+    await page.getByRole('button', { name: 'Change owner' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Change owner' });
+    await dlg.getByLabel('Owner').selectOption('usr_l2');
+    await dlg.getByRole('button', { name: 'Save owner' }).click();
+    await expect(page.getByRole('region', { name: 'Case summary' })).toContainText('You');
+    await page.getByRole('button', { name: 'Change owner' }).click();
+    await page.getByRole('dialog', { name: 'Change owner' }).getByLabel('Owner').selectOption('');
+    await page.getByRole('dialog', { name: 'Change owner' }).getByRole('button', { name: 'Save owner' }).click();
+    await expect(page.getByText('Owner removed')).toBeVisible();
+    await expect(page.locator('#timeline').getByText('Owner changed').first()).toBeVisible();
+  });
+});
+

@@ -262,25 +262,92 @@ def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
     return changed
 
 
+# ------------------------------------------------------------------ batch support (the intake consumer)
+
+
+@dataclass
+class BatchCtx:
+    """What a batch of events can know up front, read in a handful of queries instead of several per event: the dedup keys already stored, the alerts of the batch's
+    fingerprints, the assets already observed. ``process_raw(batch=ctx)`` then does no per-event SELECT and no per-event flush: the ORM writes the batch's rows in a few
+    multi-row statements at the single flush the caller issues."""
+
+    dedup_known: set[str] = field(default_factory=set)
+    alerts: dict[str, AlertRow] = field(default_factory=dict)
+    assets_have: set[tuple[str, str]] = field(default_factory=set)
+    aliased: set[str] = field(default_factory=set)
+    dirty_alerts: dict[str, AlertRow] = field(default_factory=dict)  # their search_text is recomputed once, after the whole batch
+
+
+def prepare_raw(blobs: BlobStore, ids: IdFactory, raw: RawEventRow) -> tuple[Any, Any] | None:
+    """The part of processing that needs no database: read the stored payload and normalize it. Returns ``(payload, normalize result)`` or None when the payload cannot be
+    read (the caller then lets ``process_raw`` record the failure). Safe to run outside any transaction."""
+    try:
+        payload = json.loads(blobs.get(raw.payload_ref).decode("utf-8"))
+    except (KeyError, BlobIntegrityError, ValueError):
+        return None
+    return payload, normalize(raw.source, payload, tenant_id=raw.tenant_id, raw_event_id=raw.id, event_id=ids.new("evt", raw.tenant_id))
+
+
+def preload_batch(db: Session, tenant_id: str, prepared: list[tuple[Any, Any]]) -> BatchCtx:
+    ctx = BatchCtx()
+    keys: set[str] = set()
+    fps: set[str] = set()
+    values: set[str] = set()
+    for _payload, res in prepared:
+        ev = res.event
+        if ev is None:
+            continue
+        ev.entities = [*ev.entities, *agentic.canonical_aliases(db, tenant_id, ev)]  # registered identity aliases (authoritative), applied once
+        ctx.aliased.add(ev.id)
+        k = event_dedup_key(ev)
+        if k:
+            keys.add(k)
+        fps.add(fingerprint_for(ev, res.native_alert_id).value)
+        values.update(e.value for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300)
+
+    def chunks(items: set[str]) -> Any:  # noqa: ANN401
+        seq = sorted(items)
+        for i in range(0, len(seq), 500):
+            yield seq[i:i + 500]
+
+    for c in chunks(keys):
+        ctx.dedup_known.update(db.execute(select(NormalizedEventRow.dedup_key).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.dedup_key.in_(c))).scalars())
+    for c in chunks(fps):
+        for a in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint.in_(c))).scalars():
+            ctx.alerts[a.fingerprint] = a
+    for c in chunks(values):
+        ctx.assets_have.update((a.kind, a.value) for a in db.execute(select(AssetRow).where(AssetRow.tenant_id == tenant_id, AssetRow.value.in_(c))).scalars())
+    return ctx
+
+
+def finish_batch(db: Session, ctx: BatchCtx) -> None:
+    for alert in ctx.dirty_alerts.values():
+        alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
+    db.flush()
+
+
 # ------------------------------------------------------------------ main entry
 
 
 def process_raw(
     db: Session, blobs: BlobStore, enrich: Enrichment, ids: IdFactory, raw: RawEventRow, *, actor: str = "system:ingest",
-    correlation_id: str = "-", defer_scoring: bool = False,
+    correlation_id: str = "-", defer_scoring: bool = False, prepared: tuple[Any, Any] | None = None, batch: BatchCtx | None = None,
 ) -> ProcessOutcome:
     """``defer_scoring=True`` (batch ingest): the event is stored and attached to its alert, but scoring/correlation/``alert.create`` audit are left to
     :func:`finalize_alerts`, which runs ONCE per touched alert after the whole batch. 25 events of one alert are then scored once, over all of them, instead of 25
     times (each time re-reading up to 200 events): the result is the same, the work is O(alerts) instead of O(events x events)."""
     tenant_id = raw.tenant_id
     now = utcnow()
-    try:
-        payload = json.loads(blobs.get(raw.payload_ref).decode("utf-8"))
-    except (KeyError, BlobIntegrityError, ValueError):
-        return _fail(db, ids, raw, now, "BLOB_UNREADABLE", "stored payload could not be read or verified", [])
+    if prepared is not None:
+        payload, res = prepared
+    else:
+        try:
+            payload = json.loads(blobs.get(raw.payload_ref).decode("utf-8"))
+        except (KeyError, BlobIntegrityError, ValueError):
+            return _fail(db, ids, raw, now, "BLOB_UNREADABLE", "stored payload could not be read or verified", [])
 
-    event_id = ids.new("evt", tenant_id)
-    res = normalize(raw.source, payload, tenant_id=tenant_id, raw_event_id=raw.id, event_id=event_id)
+        event_id = ids.new("evt", tenant_id)
+        res = normalize(raw.source, payload, tenant_id=tenant_id, raw_event_id=raw.id, event_id=event_id)
     raw.parser_version = (res.event.parser_version if res.event else raw.parser_version)
     raw.mapping_status = res.mapping_status
     raw.parse_issues = [i.as_dict() for i in res.issues]
@@ -290,16 +357,17 @@ def process_raw(
                      raw.parse_issues)
 
     ev = res.event
-    ev.entities = [*ev.entities, *agentic.canonical_aliases(db, tenant_id, ev)]  # registered identity aliases (authoritative)
+    if batch is None or ev.id not in batch.aliased:
+        ev.entities = [*ev.entities, *agentic.canonical_aliases(db, tenant_id, ev)]  # registered identity aliases (authoritative)
     dedup = event_dedup_key(ev)
-    if dedup and db.execute(
+    if dedup and ((dedup in batch.dedup_known) if batch is not None else db.execute(
         select(NormalizedEventRow.id).where(NormalizedEventRow.tenant_id == tenant_id, NormalizedEventRow.dedup_key == dedup)
-    ).first():
+    ).first()):
         raw.mapping_status = "duplicate"
         return ProcessOutcome("duplicate", code="DUPLICATE_EVENT", message="source event already ingested")
 
     fp = fingerprint_for(ev, res.native_alert_id)
-    alert = db.execute(
+    alert = batch.alerts.get(fp.value) if batch is not None else db.execute(
         select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)
     ).scalar_one_or_none()
     created = alert is None
@@ -319,6 +387,8 @@ def process_raw(
         ), conflict=["tenant_id", "fingerprint"])
         alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
         created = won and alert.id == new_id_
+        if batch is not None:
+            batch.alerts[fp.value] = alert
     if not created:
         alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
         alert.first_seen = min(alert.first_seen, ev.event_time)
@@ -327,7 +397,12 @@ def process_raw(
         alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
         if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
             alert.status = "triaging"
-    alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
+    if batch is not None:
+        batch.dirty_alerts[alert.id] = alert
+        if dedup:
+            batch.dedup_known.add(dedup)
+    else:
+        alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
 
     db.add(NormalizedEventRow(
         id=ev.id, tenant_id=tenant_id, raw_event_id=raw.id, alert_id=alert.id, source=ev.source,
@@ -343,7 +418,8 @@ def process_raw(
         hash=event_content_hash(ev), raw_event_id=raw.id, alert_id=alert.id, access_label="default",
         provenance="observed", created_at=now,
     ))
-    db.flush()
+    if batch is None:
+        db.flush()
     if not defer_scoring:
         score_alert(db, enrich, alert, now, new_events=[ev])
         correlate_alert(db, alert, now)
@@ -353,7 +429,7 @@ def process_raw(
                 correlation_id=correlation_id,
                 details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
             )
-    _observe_assets(db, tenant_id, ev, now)
+    _observe_assets(db, tenant_id, ev, now, batch)
     touched = {alert.id}
     agentic.check_agent_scope(db, tenant_id, ev, alert.id, correlation_id)
     if raw.source != "decoy":  # a planted marker appearing in ANY ingested payload trips its decoy
@@ -473,7 +549,7 @@ def insert_ignore(db: Session, model: Any, values: dict[str, Any], conflict: lis
         return False
 
 
-def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime) -> None:
+def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime, batch: BatchCtx | None = None) -> None:
     """Entities become asset records (source 'observed', criticality unknown) so the Intelligence view lists them."""
     want = {(e.kind, e.value): e for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300}
     if not want:
@@ -482,12 +558,14 @@ def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datet
     todo = {k: e for k, e in want.items() if (tenant_id, *k) not in seen}
     if not todo:
         return
-    have = {(a.kind, a.value) for a in db.execute(select(AssetRow).where(
+    have = batch.assets_have if batch is not None else {(a.kind, a.value) for a in db.execute(select(AssetRow).where(
         AssetRow.tenant_id == tenant_id, AssetRow.value.in_([v for _, v in todo]))).scalars()}
     for (kind, value), ent in todo.items():
         seen.add((tenant_id, kind, value))
         if (kind, value) in have:
             continue
+        if batch is not None:
+            batch.assets_have.add((kind, value))
         digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode(), usedforsecurity=False).hexdigest()[:16]  # noqa: S324 - an id, not a security use
         # the id is derived from (tenant, kind, value): a concurrent transaction observing the same asset must not fail on the primary key
         insert_ignore(db, AssetRow, dict(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,

@@ -41,7 +41,7 @@ from .db.base import tenant_session
 from .db.models import DeadLetterRow, RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
-from .pipeline import IdFactory, finalize_alerts, process_raw
+from .pipeline import IdFactory, finalize_alerts, finish_batch, preload_batch, prepare_raw, process_raw
 from .services import blobs, enrichment, queue
 
 log = logging.getLogger("triagepilot.intake")
@@ -225,16 +225,35 @@ class IntakeConsumer:
                 self._failed(tenant_id, m, e)
 
     def _transaction(self, tenant_id: str, msgs: list[IntakeMessage]) -> int:
+        """Three phases, so the tenant lock and a database connection are held only while the database is actually being written:
+
+        1. read the queued rows (short read-only transaction), then read the payloads and normalize them (pure Python: no connection held);
+        2. ONE write transaction under the tenant's ingest turn: batch-read what the events need (dedup keys, alerts, assets), attach every event, ONE flush (multi-row
+           INSERTs), then score / correlate once per alert;
+        3. commit (the lock goes with it)."""
         from .ingest_service import take_tenant_turn
 
         store, enrich, ids = blobs(), enrichment(), IdFactory()
         actors = {m.raw_event_id: str(m.extra.get("actor") or "system:intake") for m in msgs}
+        with tenant_session(tenant_id, read_only=True) as db:
+            queued_ids = list(db.execute(select(RawEventRow.id).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(list(actors)), RawEventRow.mapping_status == QUEUED)
+                                         .order_by(RawEventRow.received_at, RawEventRow.id)).scalars())
+            rows = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids))).scalars()) if queued_ids else []
+            snapshot = {r.id: (r.payload_ref, r.source, r.tenant_id) for r in rows}
+        if not queued_ids:
+            return len(msgs)  # redelivery of something already done
+        prepared: dict[str, tuple[Any, Any] | None] = {}
+        for rid in queued_ids:
+            ref, source, tid = snapshot[rid]
+            stub = RawEventRow(id=rid, tenant_id=tid, source=source, payload_ref=ref)  # transient: only prepare_raw reads it
+            prepared[rid] = prepare_raw(store, ids, stub)
         with tenant_session(tenant_id) as db:
             take_tenant_turn(db, tenant_id)
-            raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(list(actors)), RawEventRow.mapping_status == QUEUED)
+            raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids), RawEventRow.mapping_status == QUEUED)
                                    .order_by(RawEventRow.received_at, RawEventRow.id)).scalars())
             if not raws:
-                return len(msgs)  # redelivery of something already done
+                return len(msgs)
+            ctx = preload_batch(db, tenant_id, [prepared[r.id] for r in raws if prepared.get(r.id) is not None])
             accepted = duplicates = rejected = new_alerts = 0
             touched: set[str] = set()
             created: dict[str, dict[str, Any]] = {}
@@ -243,7 +262,7 @@ class IntakeConsumer:
             correlation = raws[0].correlation_id or ""
             for raw in raws:
                 actor = actors[raw.id]
-                out = process_raw(db, store, enrich, ids, raw, actor=actor, correlation_id=raw.correlation_id or "", defer_scoring=True)
+                out = process_raw(db, store, enrich, ids, raw, actor=actor, correlation_id=raw.correlation_id or "", defer_scoring=True, prepared=prepared.get(raw.id), batch=ctx)
                 if out.status == "accepted":
                     accepted += 1
                     new_alerts += int(out.created_alert)
@@ -257,6 +276,7 @@ class IntakeConsumer:
                 else:
                     rejected += 1
                 by_actor[actor] += 1
+            finish_batch(db, ctx)  # search_text once per alert, ONE flush for every row of the batch
             actor = max(by_actor, key=lambda a: by_actor[a])
             finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation, new_events=arrived)
             refresh_incidents(db, tenant_id, touched, correlation_id=correlation)

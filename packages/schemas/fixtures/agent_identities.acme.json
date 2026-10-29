@@ -32,12 +32,12 @@
         "arn:aws:iam::111111111111:role/eval-runner"
       ],
       "last_seen": "2026-10-28T07:44:00Z",
-      "out_of_scope_events_24h": 3,
-      "status": "violating"
+      "out_of_scope_events_24h": 0,
+      "status": "ok"
     }
   ],
   "meta": {
-    "request_id": "req_01M631XM20SGFFJ3F8R8XC338X",
+    "request_id": "req_01M63AAJRWPGD03SFW411G16BT",
     "next_cursor": null
   }
 }

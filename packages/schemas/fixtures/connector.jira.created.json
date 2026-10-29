@@ -1,10 +1,10 @@
 {
   "data": {
-    "id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+    "id": "con_01M63ABM7CXF2XMCTAKP2SYKKY",
     "tenant_id": "tnt_acme",
     "type": "jira",
     "name": "Acme SOC Jira",
-    "secret_ref": "secret://tnt_acme/con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+    "secret_ref": "secret://tnt_acme/con_01M63ABM7CXF2XMCTAKP2SYKKY",
     "config": {
       "base_url": "https://acme-test.atlassian.net",
       "project_key": "SEC",
@@ -22,7 +22,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M631Y059FND0WPKWT3F0391H",
+    "request_id": "req_01M63ABM529KDXCXCGWW24G2FQ",
     "next_cursor": null
   }
 }

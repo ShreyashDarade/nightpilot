@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -18,6 +19,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "packages" / "schemas" / "fixtures"
 ANCHOR = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
+TICKETING_FIXTURES = {
+    "connector_types.ticketing.json", "connector.jira.created.json", "connector.jira.test.ok.json", "connector.servicenow.created.json",
+    "errors.ticketing_connector_reauth_required.json", "action_request.create_ticket.executing.json", "ticket_deliveries.outage_retrying.json",
+    "action_request.create_ticket.executed.json", "ticket_delivery.retried.json", "case_tickets.list.json", "ticket_deliveries.list.json", "ticket_deliveries.dead.json",
+    "case.ticket_timeline.json",
+}
 
 
 def main() -> None:
@@ -33,7 +40,10 @@ def main() -> None:
     from triagepilot_api.seed.samples import PROFILES, build_events
 
     OUT.mkdir(parents=True, exist_ok=True)
+    can_regen_ticketing = (ROOT / "tests" / "backend" / "test_ticketing_engine.py").exists()  # its generator uses the fake Jira/ServiceNow of the ticketing tests
     for old in OUT.glob("*.json"):
+        if old.name in TICKETING_FIXTURES and not can_regen_ticketing:
+            continue  # cannot regenerate them here (tests/ is not published): keep what is there rather than wipe it
         old.unlink()
     shutil.rmtree(OUT / "raw", ignore_errors=True)
     (OUT / "raw").mkdir()
@@ -515,6 +525,8 @@ def main() -> None:
     dump("hf_replay.ingest.json", bundle)
     dump("hf_replay.normalized.json", normalized)
 
+    if can_regen_ticketing:  # Jira / ServiceNow fixtures (FR-017): their own generator, run against a fresh seeded app in a child process
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "export_ticketing_fixtures.py")], cwd=ROOT, check=True)
     index = {
         "generated_at": datetime.now(UTC).isoformat(),
         "anchor_time": ANCHOR.isoformat(),

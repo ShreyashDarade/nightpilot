@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "sch_01M631XPC3WPEGHA8XKN3CP4A9",
+    "id": "sch_01M63AAKZMY482YVCWH8NCF5NX",
     "tenant_id": "tnt_acme",
     "type": "soc_metrics",
     "title": "Daily SOC metrics",
@@ -17,7 +17,7 @@
     "created_by": "usr_mgr_acme"
   },
   "meta": {
-    "request_id": "req_01M631XPBWST1X3MBH5RXY72RG",
+    "request_id": "req_01M63AAKZGWJ46762BE7SNCNC0",
     "next_cursor": null
   }
 }

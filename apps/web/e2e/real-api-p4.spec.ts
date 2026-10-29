@@ -233,3 +233,152 @@ test('case tasks: create and complete on an open case (leaves one completed E2E 
   await expect(page.locator('#timeline').getByText('Task completed').first()).toBeVisible();
 });
 
+test('dead letters stay admin only, reads included (API role gate)', async () => {
+  await getOrSkip('/v1/admin/dead-letters?limit=1'); // skips when the route is not shipped
+  for (const email of ['manager@acme.test', 'l2@acme.test']) {
+    const t = await token(email);
+    const r = await api.get(`${API}/v1/admin/dead-letters?limit=1`, { headers: { Authorization: `Bearer ${t}` } });
+    expect(r.status(), email).toBe(403);
+  }
+});
+
+/** First case in `status` (one of the open states) for `email`, or null. */
+async function caseIn(email: string, statuses: string[]) {
+  const t = await token(email);
+  const r = await api.get(`${API}/v1/cases?limit=50`, { headers: { Authorization: `Bearer ${t}` } });
+  return ((await r.json()).data as { id: string; status: string; severity: string }[]).find((c) => statuses.includes(c.status)) ?? null;
+}
+
+test('case lifecycle: severity needs a reason (422 without), change and revert with reasons, owner assign and unassign', async ({ page }) => {
+  const c = await caseIn('l2@acme.test', ['open', 'in_progress']);
+  test.skip(!c, 'no open case in this seed');
+  const t = await token('l2@acme.test');
+  const next = c!.severity === 'low' ? 'medium' : 'low';
+  const bad = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: { Authorization: `Bearer ${t}` }, data: { severity: next } });
+  test.skip(bad.status() === 404, 'backend route not available yet: PATCH /v1/cases/{id}');
+  expect(bad.status(), 'a severity change without a reason is refused').toBe(422);
+
+  await uiLogin(page, 'l2@acme.test');
+  await page.goto(`/cases/${c!.id}`);
+  const changeSeverity = async (to: string, reason: string) => {
+    await page.getByRole('button', { name: 'Change severity' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Change severity' });
+    await dlg.getByLabel('Severity').selectOption(to);
+    await expect(dlg.getByRole('button', { name: 'Change severity' })).toBeDisabled(); // reason still empty
+    await expect(dlg.getByTestId('sla-preview')).toBeVisible();
+    await dlg.getByLabel('Reason').fill(reason);
+    await dlg.getByRole('button', { name: 'Change severity' }).click();
+    await expect(dlg).toBeHidden();
+  };
+  await changeSeverity(next, 'E2E: severity change with a reason');
+  await expect(page.locator('#timeline').getByText('Severity changed').first()).toBeVisible();
+  await expect(page.locator('#timeline').getByText('E2E: severity change with a reason').first()).toBeVisible();
+  await changeSeverity(c!.severity, 'E2E: restoring the original severity'); // leaves two timeline events; severity is back
+
+  // owner picker: unassign, assign to myself, then restore the original owner
+  const setOwner = async (value: string, toast: RegExp) => {
+    await page.getByRole('button', { name: 'Change owner' }).click();
+    const o = page.getByRole('dialog', { name: 'Change owner' });
+    await o.getByLabel('Owner').selectOption(value);
+    await o.getByRole('button', { name: 'Save owner' }).click();
+    await expect(page.getByText(toast).first()).toBeVisible();
+  };
+  await page.getByRole('button', { name: 'Change owner' }).click();
+  const original = await page.getByRole('dialog', { name: 'Change owner' }).getByLabel('Owner').inputValue();
+  await page.getByRole('dialog', { name: 'Change owner' }).getByRole('button', { name: 'Cancel' }).click();
+  const other = original === 'usr_l2_acme' ? '' : 'usr_l2_acme';
+  await setOwner(other, other ? /Owner set to/ : /Owner removed/);
+  await expect(page.locator('#timeline').getByText('Owner changed').first()).toBeVisible();
+  await setOwner(original, original ? /Owner set to/ : /Owner removed/);
+});
+
+test('case close and reopen both require a reason (API), reopen restarts the SLA', async () => {
+  const c = await caseIn('l2@acme.test', ['in_progress', 'open']);
+  test.skip(!c, 'no open case in this seed');
+  const h = { Authorization: `Bearer ${await token('l2@acme.test')}` };
+  const noReason = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'closed' } });
+  test.skip(noReason.status() === 404, 'backend route not available yet: PATCH /v1/cases/{id}');
+  expect(noReason.status(), 'close without a reason is refused').toBe(422);
+  const closed = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'closed', closure_reason: 'E2E close', reason: 'E2E close' } });
+  expect(closed.ok(), await closed.text()).toBeTruthy();
+  const noWhy = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'in_progress' } });
+  expect(noWhy.status(), 'reopen without a reason is refused').toBe(422);
+  const reopened = await api.patch(`${API}/v1/cases/${c!.id}`, { headers: h, data: { status: 'in_progress', reason: 'E2E reopen' } });
+  expect(reopened.ok(), await reopened.text()).toBeTruthy();
+  const body = (await reopened.json()).data as { status: string; sla_due_at: string; timeline: { event_type: string }[] };
+  expect(body.status).toBe('in_progress');
+  expect(+new Date(body.sla_due_at)).toBeGreaterThan(Date.now());
+  expect(body.timeline.some((e) => e.event_type === 'reopened')).toBe(true);
+});
+
+test('close and reopen from the UI with reasons and the open-task warning', async ({ page }) => {
+  const c = await caseIn('l2@acme.test', ['in_progress', 'open']);
+  test.skip(!c, 'no open case in this seed');
+  const probe = await api.get(`${API}/v1/cases/${c!.id}/tasks`, { headers: { Authorization: `Bearer ${await token('l2@acme.test')}` } });
+  test.skip(probe.status() === 404, 'backend route not available yet: GET /v1/cases/{id}/tasks');
+  await uiLogin(page, 'l2@acme.test');
+  await page.goto(`/cases/${c!.id}`);
+  await page.locator('#tasks').getByRole('button', { name: 'Task' }).click();
+  const title = `E2E open task ${Date.now()}`;
+  const nt = page.getByRole('dialog', { name: 'New task' });
+  await nt.getByLabel('Title').fill(title);
+  await nt.getByRole('button', { name: 'Create task' }).click();
+  const item = page.locator('#tasks').getByRole('listitem', { name: `Task: ${title}` });
+  await expect(item).toBeVisible();
+  await page.getByRole('button', { name: 'Update status' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Update case status' });
+  await dlg.getByLabel('Status').selectOption('closed');
+  await expect(dlg.getByRole('alert')).toContainText(/open task/);
+  await expect(dlg.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await dlg.getByLabel(/Closure reason/).fill('E2E: closing with an open task');
+  await dlg.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/Note: closed with \d+ open task/)).toBeVisible();
+  await page.getByRole('button', { name: /Reopen/ }).click();
+  const re = page.getByRole('dialog', { name: 'Reopen or close the case' });
+  await re.getByLabel('Why reopen?').fill('E2E: reopening');
+  await re.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#timeline').getByText('Case reopened').first()).toBeVisible();
+  await item.getByRole('button', { name: /^Cancel task / }).click(); // leave no open task behind
+  await expect(item).toContainText('Cancelled');
+});
+
+test('audit export: JSONL carries the _chain line; a filtered export says it is a subset; analysts are refused', async ({ page }) => {
+  const mgr = { Authorization: `Bearer ${await token('manager@acme.test')}` };
+  const probe = await api.get(`${API}/v1/audit-events/export?format=jsonl&limit=5`, { headers: mgr });
+  test.skip(probe.status() === 404, 'backend route not available yet: GET /v1/audit-events/export');
+  expect(probe.ok(), await probe.text()).toBeTruthy();
+  const lines = (await probe.text()).trim().split('\n');
+  expect(JSON.parse(lines.at(-1)!)._chain).toMatchObject({ count: 5, event_hashes_valid: true, complete_chain: false });
+  const denied = await api.get(`${API}/v1/audit-events/export?format=csv`, { headers: { Authorization: `Bearer ${await token('l2@acme.test')}` } });
+  expect(denied.status()).toBe(403);
+
+  await uiLogin(page, 'manager@acme.test');
+  await page.goto('/admin/audit');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSONL' }).click();
+  expect((await dl).suggestedFilename()).toMatch(/\.jsonl$/);
+  const panel = page.getByTestId('export-verification');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('Event hashes recompute: Yes');
+  await page.getByLabel('Actor').fill('usr_l2_acme');
+  const dl2 = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  expect((await dl2).suggestedFilename()).toMatch(/\.csv$/);
+  await expect(panel).toContainText(/Filtered subset/);
+  await expect(panel).toContainText('Complete chain: No');
+});
+
+test('alert risk score can be reproduced (read-only)', async ({ page }) => {
+  const t = await token('l2@acme.test');
+  const alerts = await api.get(`${API}/v1/alerts?limit=1`, { headers: { Authorization: `Bearer ${t}` } });
+  const id = ((await alerts.json()).data as { id: string }[])[0]?.id;
+  test.skip(!id, 'no alerts in this seed');
+  const r = await api.get(`${API}/v1/alerts/${id}/score/reproduce`, { headers: { Authorization: `Bearer ${t}` } });
+  test.skip(r.status() === 404, 'backend route not available yet: GET /v1/alerts/{id}/score/reproduce');
+  expect(r.ok(), await r.text()).toBeTruthy();
+  await uiLogin(page, 'l2@acme.test');
+  await page.goto(`/alerts/${id}`);
+  await page.getByRole('button', { name: 'Reproduce score' }).click();
+  await expect(page.getByText(/Reproduced: the same score under |Differs in \d+ fields?|no longer available/)).toBeVisible();
+});
+

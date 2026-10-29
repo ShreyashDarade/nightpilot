@@ -1,10 +1,10 @@
 {
   "data": [
     {
-      "id": "tkd_01M631Y1C39XBPNH48ANQ207X3",
-      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
-      "case_id": "case_01M631Y1BTTH8JR53FWM78X15G",
-      "link_id": "tkl_01M631Y1BXDGA8T1S4XCEF7E7Y",
+      "id": "tkd_01M63ABMS548FJZ1V4S540DXRK",
+      "connector_id": "con_01M63ABM7CXF2XMCTAKP2SYKKY",
+      "case_id": "case_01M63ABMS2Z7DSS9NKG69CY4RE",
+      "link_id": "tkl_01M63ABMS3GFB927TTVHFY7AGG",
       "op": "create",
       "trigger": "case.created",
       "action_request_id": null,
@@ -13,23 +13,23 @@
       "next_attempt_at": null,
       "last_http_status": 401,
       "last_error_category": "auth_failed",
-      "created_at": "2026-10-29T05:25:42.397917Z",
+      "created_at": "2026-10-29T07:52:56.867141Z",
       "delivered_at": null,
       "history": [
         {
           "attempt": 1,
-          "at": "2026-10-29T05:27:41.467480Z",
+          "at": "2026-10-29T07:54:56.504831Z",
           "outcome": "dead",
           "http_status": 401,
           "category": "auth_failed",
           "retry_after_s": null,
-          "duration_ms": 2
+          "duration_ms": 0
         }
       ]
     }
   ],
   "meta": {
-    "request_id": "req_01M631Y1DM3ZFAF4D3XCRSKCVB",
+    "request_id": "req_01M63ABMSPZ2VTNXG9NM9B9883",
     "next_cursor": null
   }
 }

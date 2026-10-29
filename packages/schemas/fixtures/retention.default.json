@@ -23,7 +23,7 @@
     "notes": {
       "raw_events": "the original payload is removed; the record keeps its hash and metadata",
       "normalized_events": "events of CLOSED alerts only",
-      "embeddings": "none are stored per tenant today",
+      "embeddings": "not applicable: this build stores no embeddings (a schema test guards that)",
       "model_traces": "step traces of finished investigation runs; verdicts are kept",
       "cases": "CLOSED cases with their timeline",
       "audit": "append-only: not deleted here; keep at least 365 days by archiving to the audit sink",
@@ -31,7 +31,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M631XX1A38WRN754FADJXQT2",
+    "request_id": "req_01M63AAR9E4KS11FV5PV1HAT5D",
     "next_cursor": null
   }
 }

@@ -18,12 +18,12 @@
       "audit": 2555,
       "exports": 14
     },
-    "updated_at": "2026-10-29T05:25:38.035346Z",
+    "updated_at": "2026-10-29T07:52:27.723443Z",
     "updated_by": "usr_admin_northstar",
     "notes": {
       "raw_events": "the original payload is removed; the record keeps its hash and metadata",
       "normalized_events": "events of CLOSED alerts only",
-      "embeddings": "none are stored per tenant today",
+      "embeddings": "not applicable: this build stores no embeddings (a schema test guards that)",
       "model_traces": "step traces of finished investigation runs; verdicts are kept",
       "cases": "CLOSED cases with their timeline",
       "audit": "append-only: not deleted here; keep at least 365 days by archiving to the audit sink",
@@ -31,7 +31,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M631XX2WTB01YNX27XNCC2KC",
+    "request_id": "req_01M63AARA8283BDKZT29MNQQA9",
     "next_cursor": null
   }
 }

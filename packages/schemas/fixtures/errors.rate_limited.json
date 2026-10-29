@@ -1,14 +1,14 @@
 {
   "error": {
     "code": "RATE_LIMITED",
-    "message": "Too many search requests; try again in 59 seconds",
+    "message": "Too many search requests; try again in 60 seconds",
     "details": []
   },
   "meta": {
-    "request_id": "req_01M631XS0DN3MFPFH4PN4YQNBR"
+    "request_id": "req_01M63AAP04GWXJTDP9GDN595GE"
   },
   "_headers": {
-    "retry-after": "59",
+    "retry-after": "60",
     "x-ratelimit-limit": "1",
     "x-ratelimit-remaining": "0",
     "x-ratelimit-scope": "tenant"

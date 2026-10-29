@@ -1,10 +1,10 @@
 {
   "data": {
     "reauth_token": "<jwt>",
-    "expires_at": "2026-10-29T05:30:29Z"
+    "expires_at": "2026-10-29T07:57:22Z"
   },
   "meta": {
-    "request_id": "req_01M631XM4ZXVSYHCEF6M86V62V",
+    "request_id": "req_01M63AAJTF0214V85V9A8DBYMG",
     "next_cursor": null
   }
 }

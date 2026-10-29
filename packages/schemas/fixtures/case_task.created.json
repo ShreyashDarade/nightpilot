@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
-    "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+    "id": "tsk_01M63AASWR2XKWWJAX49DPVT72",
+    "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
     "title": "Collect the memory image",
     "description": null,
     "assignee_id": "usr_l2_acme",
@@ -9,14 +9,14 @@
     "status": "open",
     "overdue": false,
     "created_by": "usr_mgr_acme",
-    "created_at": "2026-10-29T05:25:39.997102Z",
-    "updated_at": "2026-10-29T05:25:39.997102Z",
+    "created_at": "2026-10-29T07:52:29.336907Z",
+    "updated_at": "2026-10-29T07:52:29.336907Z",
     "completed_by": null,
     "completed_at": null,
     "completion_note": null
   },
   "meta": {
-    "request_id": "req_01M631XZ0F815N17YPD8T66PX2",
+    "request_id": "req_01M63AASWMT847CF12N6M1VQMM",
     "next_cursor": null
   }
 }

@@ -1,23 +1,23 @@
 {
   "data": {
-    "id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+    "id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
     "tenant_id": "tnt_acme",
     "title": "Ransomware precursor on acme-dc-01",
     "severity": "critical",
     "status": "in_progress",
     "owner_id": null,
     "alert_ids": [],
-    "sla_due_at": "2026-10-29T09:25:41.479840Z",
-    "created_at": "2026-10-29T05:25:41.479840Z",
-    "updated_at": "2026-10-29T05:25:41.606862Z",
+    "sla_due_at": "2026-10-29T11:52:56.508695Z",
+    "created_at": "2026-10-29T07:52:56.508695Z",
+    "updated_at": "2026-10-29T07:52:56.540631Z",
     "tags": [],
     "timeline": [
       {
-        "id": "cev_01M631Y0F9G3KJAZF5MDEFYF3T",
-        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "id": "cev_01M63ABMDWHSEFV6NK6GY26G77",
+        "case_id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
         "event_type": "created",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:41.481430Z",
+        "timestamp": "2026-10-29T07:52:56.508695Z",
         "before": null,
         "after": {
           "title": "Ransomware precursor on acme-dc-01",
@@ -29,36 +29,36 @@
         "reason": null
       },
       {
-        "id": "cev_01M631Y0JCAE5D9R9A62HEDF18",
-        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "id": "cev_01M63ABMEP2BVY4AYN76W06ES6",
+        "case_id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
         "event_type": "ticket_created",
         "actor": "system:ticketing",
-        "timestamp": "2026-10-29T05:25:41.580598Z",
+        "timestamp": "2026-10-29T07:52:56.534432Z",
         "before": null,
         "after": {
-          "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+          "connector_id": "con_01M63ABMCYW2M6NWB2BP2YFEBH",
           "system": "servicenow",
           "ticket": {
             "system": "servicenow",
-            "id": "295037c5b2394b58b3198e889d8beca9",
+            "id": "b434c3c264eb4287a1cee59b8645db15",
             "key": "INC0010001",
-            "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3D295037c5b2394b58b3198e889d8beca9"
+            "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3Db434c3c264eb4287a1cee59b8645db15"
           },
           "adopted": false,
-          "delivery_id": "tkd_01M631Y0GAQJ74BJZVWMT6RR5A"
+          "delivery_id": "tkd_01M63ABME5SAHJFSNS2MPQ5RA7"
         },
         "body": null,
         "reason": null
       },
       {
-        "id": "cev_01M631Y12YMXH0JBKN010ZPJJA",
-        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "id": "cev_01M63ABMNBSJCG2WF1WFP9VQBB",
+        "case_id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
         "event_type": "ticket_created",
         "actor": "system:ticketing",
-        "timestamp": "2026-10-29T05:25:42.110684Z",
+        "timestamp": "2026-10-29T07:52:56.747851Z",
         "before": null,
         "after": {
-          "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+          "connector_id": "con_01M63ABM7CXF2XMCTAKP2SYKKY",
           "system": "jira",
           "ticket": {
             "system": "jira",
@@ -67,7 +67,7 @@
             "url": "https://acme-test.atlassian.net/browse/SEC-1"
           },
           "adopted": false,
-          "delivery_id": "tkd_01M631Y0FWQZBY6SQVPZTHPFBM"
+          "delivery_id": "tkd_01M63ABME2F265CK6V1FF4YZGF"
         },
         "body": null,
         "reason": null
@@ -78,7 +78,7 @@
     "closure_reason": null
   },
   "meta": {
-    "request_id": "req_01M631Y1EEQ5PFBHVPX5Z95MQ0",
+    "request_id": "req_01M63ABMT41H6TFYQTD5CD8DA4",
     "next_cursor": null
   }
 }

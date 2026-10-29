@@ -1,9 +1,9 @@
 {
   "data": [
     {
-      "id": "tkl_01M631Y0FC8QWC40GGJ3Q9RXDM",
-      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
-      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "id": "tkl_01M63ABMDYR2PMZAFJGD2ZXTG4",
+      "case_id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
+      "connector_id": "con_01M63ABM7CXF2XMCTAKP2SYKKY",
       "system": "jira",
       "status": "created",
       "external_id": "10001",
@@ -11,26 +11,26 @@
       "url": "https://acme-test.atlassian.net/browse/SEC-1",
       "trigger": "case.created",
       "last_error_category": null,
-      "created_at": "2026-10-29T05:25:41.484276Z",
-      "updated_at": "2026-10-29T05:27:02.467480Z"
+      "created_at": "2026-10-29T07:52:56.510201Z",
+      "updated_at": "2026-10-29T07:54:17.504831Z"
     },
     {
-      "id": "tkl_01M631Y0G6CXX5ZGCBCBEB0HH9",
-      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
-      "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+      "id": "tkl_01M63ABME5C43KSH9R2KQSP7S1",
+      "case_id": "case_01M63ABMDW8CRYK1PHBRBG3BMM",
+      "connector_id": "con_01M63ABMCYW2M6NWB2BP2YFEBH",
       "system": "servicenow",
       "status": "created",
-      "external_id": "295037c5b2394b58b3198e889d8beca9",
+      "external_id": "b434c3c264eb4287a1cee59b8645db15",
       "external_key": "INC0010001",
-      "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3D295037c5b2394b58b3198e889d8beca9",
+      "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3Db434c3c264eb4287a1cee59b8645db15",
       "trigger": "case.created",
       "last_error_category": null,
-      "created_at": "2026-10-29T05:25:41.510917Z",
-      "updated_at": "2026-10-29T05:26:12.467480Z"
+      "created_at": "2026-10-29T07:52:56.517208Z",
+      "updated_at": "2026-10-29T07:53:27.504831Z"
     }
   ],
   "meta": {
-    "request_id": "req_01M631Y1943MRFCPC0PYQ6J1TH",
+    "request_id": "req_01M63ABMQXR1BFXZ5SKEJE8ARK",
     "next_cursor": null
   }
 }

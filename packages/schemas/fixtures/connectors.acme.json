@@ -14,7 +14,7 @@
       "paused": false,
       "health": {
         "status": "healthy",
-        "last_success_at": "2026-10-29T05:25:18.239017Z",
+        "last_success_at": "2026-10-29T07:52:16.684232Z",
         "last_error_category": null,
         "lag_seconds": null,
         "cursor_at": null,
@@ -35,11 +35,11 @@
       "paused": false,
       "health": {
         "status": "healthy",
-        "last_success_at": "2026-10-29T05:25:19.136529Z",
+        "last_success_at": "2026-10-29T07:52:17.435841Z",
         "last_error_category": null,
         "lag_seconds": null,
         "cursor_at": null,
-        "events_24h": 25
+        "events_24h": 24
       }
     },
     {
@@ -80,7 +80,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M631XKVDX307XH35RCZBVNZW",
+    "request_id": "req_01M63AAJM9BZJQSZGRWBYJ0HX1",
     "next_cursor": null
   }
 }

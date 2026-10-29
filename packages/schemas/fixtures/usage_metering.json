@@ -1,11 +1,11 @@
 {
   "data": {
-    "from": "2026-09-29T05:25:39.843310Z",
-    "to": "2026-10-29T05:25:39.843310Z",
+    "from": "2026-09-29T07:52:29.250494Z",
+    "to": "2026-10-29T07:52:29.250494Z",
     "ingest_events": 136,
     "analyzed_alerts": 51,
     "model_tokens": 0,
-    "storage_bytes": 2119999,
+    "storage_bytes": 2148478,
     "connector_count": 5,
     "daily": [
       {
@@ -197,7 +197,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M631XYVW841VYE0R5CY7T6FK",
+    "request_id": "req_01M63AASSZJ8ZPGXTJ53N6Y8XF",
     "next_cursor": null
   }
 }

@@ -10,16 +10,8 @@
     },
     "alerts_trend": [
       {
-        "t": "2026-10-28T05:00:00Z",
-        "value": 2.0
-      },
-      {
-        "t": "2026-10-28T06:00:00Z",
-        "value": 1.0
-      },
-      {
         "t": "2026-10-28T07:00:00Z",
-        "value": 12.0
+        "value": 3.0
       },
       {
         "t": "2026-10-28T08:00:00Z",
@@ -108,11 +100,19 @@
       {
         "t": "2026-10-29T05:00:00Z",
         "value": 0.0
+      },
+      {
+        "t": "2026-10-29T06:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T07:00:00Z",
+        "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.010025333333333332,
+    "mean_time_to_triage_s": 0.005778,
     "investigations_running": 0,
-    "investigations_completed_24h": 3,
+    "investigations_completed_24h": 2,
     "pending_approvals": 1,
     "open_cases": 7,
     "sla_breaches": 5,
@@ -164,33 +164,17 @@
       },
       "ai_verdicts_advisory": true,
       "pseudonymize_entities": true,
-      "p95_latency_ms": 5,
+      "p95_latency_ms": 0,
       "spend_24h_usd": 0.0,
       "unmetered_calls_24h": 0
     },
     "top_techniques": [
       {
-        "technique": "T1110",
-        "count": 4
-      },
-      {
-        "technique": "T1071.004",
-        "count": 2
-      },
-      {
-        "technique": "T1190",
-        "count": 2
-      },
-      {
-        "technique": "T1136.001",
-        "count": 2
-      },
-      {
-        "technique": "T1530",
-        "count": 2
-      },
-      {
         "technique": "T1070",
+        "count": 2
+      },
+      {
+        "technique": "T1110",
         "count": 2
       },
       {
@@ -200,11 +184,27 @@
       {
         "technique": "T1036",
         "count": 2
+      },
+      {
+        "technique": "T1562.008",
+        "count": 1
+      },
+      {
+        "technique": "T1486",
+        "count": 1
+      },
+      {
+        "technique": "T1136.001",
+        "count": 1
+      },
+      {
+        "technique": "T1566.002",
+        "count": 1
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M631XKSWW6JQX2WB71TT56Y1",
+    "request_id": "req_01M63AAJK55NW6YMJBPK1XGK3M",
     "next_cursor": null
   }
 }

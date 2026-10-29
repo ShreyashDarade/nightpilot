@@ -1,10 +1,10 @@
 {
   "data": {
-    "id": "con_01M631XS6QVSBJ78ZSS335BHJR",
+    "id": "con_01M63AAP33XBQ9EEHFR5AD6JNX",
     "tenant_id": "tnt_fixture_poll",
     "type": "wazuh",
     "name": "Wazuh (indexer)",
-    "secret_ref": "secret://tnt_fixture_poll/con_01M631XS6QVSBJ78ZSS335BHJR",
+    "secret_ref": "secret://tnt_fixture_poll/con_01M63AAP33XBQ9EEHFR5AD6JNX",
     "config": {
       "base_url": "https://10.20.30.40:9200",
       "lookback_s": 2592000,
@@ -22,7 +22,7 @@
     }
   },
   "meta": {
-    "request_id": "req_01M631XS6HK73R5TAX6DADNBS2",
+    "request_id": "req_01M63AAP31N27DD54AF3CBQ0TT",
     "next_cursor": null
   }
 }

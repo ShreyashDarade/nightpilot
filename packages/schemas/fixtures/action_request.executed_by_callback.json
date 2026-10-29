@@ -1,8 +1,8 @@
 {
   "data": {
-    "id": "act_01M631XVA16M0STHZC4QS27MY8",
+    "id": "act_01M63AAQGZ8FX4GR1NX2T7M56R",
     "tenant_id": "tnt_acme",
-    "case_id": "case_01M631XFFFY1PVX9RF9608RC9K",
+    "case_id": "case_01M63AAGQANDP44P40DAKEVDC5",
     "action_type": "isolate_host",
     "target": "acme-ws-031",
     "rationale": "fixture",
@@ -22,11 +22,11 @@
         "approver_role": "soc_manager",
         "decision": "approve",
         "reason": "reviewed the evidence",
-        "at": "2026-10-29T05:25:36.223800Z"
+        "at": "2026-10-29T07:52:26.920437Z"
       }
     ],
-    "expires_at": "2026-10-30T05:25:36.193762Z",
-    "executed_at": "2026-10-29T05:25:36.289364Z",
+    "expires_at": "2026-10-30T07:52:26.911667Z",
+    "executed_at": "2026-10-29T07:52:26.950933Z",
     "result": {
       "connector": "webhook_action",
       "awaiting_callback": false,
@@ -36,7 +36,7 @@
         "status": "succeeded",
         "detail": "host isolated",
         "external_id": "edr-4711",
-        "received_at": "2026-10-29T05:25:36.289364Z"
+        "received_at": "2026-10-29T07:52:26.950933Z"
       }
     }
   },

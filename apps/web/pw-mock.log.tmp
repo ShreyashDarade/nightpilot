@@ -1,0 +1,67 @@
+
+Running 77 tests using 2 workers
+
+[1/77] e2e\real-api-p4.spec.ts:50:1 › OIDC config drives the login page
+[2/77] e2e\real-api-p4.spec.ts:63:1 › refresh rotates the access token via the httpOnly cookie
+[3/77] e2e\real-api-p4.spec.ts:77:1 › administration pages render the real data
+[4/77] e2e\real-api-p4.spec.ts:89:1 › notification channels list
+[5/77] e2e\real-api-p4.spec.ts:100:1 › compliance: sink status, retention, metering
+[6/77] e2e\real-api-p4.spec.ts:112:1 › connector setup wizard reads the manifests
+[7/77] e2e\real-api-p4.spec.ts:129:1 › detection rules list
+[8/77] e2e\real-api-p4.spec.ts:137:1 › report export as PDF
+[9/77] e2e\real-api-p4.spec.ts:149:1 › customer portal for a customer_viewer (temporary user, removed afterwards)
+[10/77] e2e\real-api-p4.spec.ts:182:1 › retention runs, exports and portal settings render (read-only)
+[11/77] e2e\real-api-p4.spec.ts:199:1 › dead letters list and inspect (admin, read-only)
+[12/77] e2e\real-api-p4.spec.ts:214:1 › case tasks: create and complete on an open case (leaves one completed E2E task; tasks cannot be deleted)
+[13/77] e2e\real-api.spec.ts:101:1 › L2 investigates, escalates and proposes isolation; a manager approves and executes; the audit log shows it
+[14/77] e2e\real-api.spec.ts:167:1 › AI models against the real API: fake key, test, pick model, enable hosted, save (then restored)
+[15/77] e2e\real-api.spec.ts:211:1 › every screen renders against the real API with no console errors or error states
+[16/77] e2e\real-api.spec.ts:235:1 › Phase 2 pages load against the real API without errors
+[17/77] e2e\ai-models.spec.ts:13:1 › admin sets a Claude key, tests it, picks a model, enables hosted and saves
+[18/77] e2e\a11y.spec.ts:75:3 › staff console pages have no serious/critical axe violations (dark)
+[19/77] e2e\ai-models.spec.ts:77:1 › a stale settings version gets a clear "settings changed, reload" state
+[20/77] e2e\ai-models.spec.ts:100:1 › soc_manager sees AI models read-only and can test; L2 does not see the page
+[21/77] e2e\csp.spec.ts:67:1 › the production build runs under a strict CSP with no violations
+[22/77] e2e\a11y.spec.ts:93:3 › customer portal pages have no serious/critical axe violations (dark)
+[23/77] e2e\demo-flow.spec.ts:39:1 › analyst triages an alert and an AI investigation streams to a verified, cited finding
+[24/77] e2e\a11y.spec.ts:75:3 › staff console pages have no serious/critical axe violations (light)
+[25/77] e2e\demo-flow.spec.ts:52:1 › separation of duties: proposer cannot approve, manager can with hold-to-approve
+[26/77] e2e\demo-flow.spec.ts:73:1 › critical page is persistent and acknowledgeable; forced-critical rule is explained
+[27/77] e2e\demo-flow.spec.ts:82:1 › kill switch needs a reason, a hold and a password, then shows across the app
+[28/77] e2e\a11y.spec.ts:93:3 › customer portal pages have no serious/critical axe violations (light)
+[29/77] e2e\phase2.spec.ts:18:1 › nav has real entries for hunting, intel and reports and nothing marked coming soon
+[30/77] e2e\gap.spec.ts:22:3 › dead letters (admin) › list, filter, inspect untrusted payload, replay one (sync) and bulk replay by reason with confirmation
+[31/77] e2e\phase2.spec.ts:32:1 › hunting: build, run, save, execute, then reopen a stored run from history
+[32/77] e2e\gap.spec.ts:55:3 › dead letters (admin) › async intake mode reports "re-queued"; counts-only records cannot be replayed
+[33/77] e2e\gap.spec.ts:71:3 › dead letters (admin) › non-admins do not see dead letters
+[34/77] e2e\gap.spec.ts:80:3 › case tasks and tickets › create, assign, complete a task; every step lands on the timeline
+[35/77] e2e\gap.spec.ts:114:3 › case tasks and tickets › linked tickets panel and ticket deliveries with retry (manager)
+[36/77] e2e\phase2.spec.ts:96:1 › hunting: AI suggestion loads into the builder and never runs by itself
+[37/77] e2e\phase2.spec.ts:111:1 › intel: IOC lookup with detected type, verdict caveat, observations and sightings
+[38/77] e2e\gap.spec.ts:128:3 › case tasks and tickets › analysts do not see ticket deliveries; the portal never shows tasks or tickets
+[39/77] e2e\gap.spec.ts:143:1 › Jira and ServiceNow come through the manifest-driven wizard with their credential hints
+[40/77] e2e\phase2.spec.ts:152:1 › reports: metrics dashboard, generate, view verified summary with citation chips, export
+[41/77] e2e\gap.spec.ts:166:1 › audit export downloads JSONL and labels the chain honestly
+[42/77] e2e\gap.spec.ts:184:1 › audit export is hidden from analysts (no audit access)
+[43/77] e2e\gap.spec.ts:190:1 › alert risk score can be reproduced from its recorded inputs
+[44/77] e2e\phase4-wiring.spec.ts:22:3 › wired backend routes › connector details: poll now, job history, settings with poll interval, write-only credential rotation
+[45/77] e2e\phase2.spec.ts:193:1 › reports: a SOC manager creates, disables and runs a schedule
+[46/77] e2e\phase4.spec.ts:27:3 › sign-in › OIDC authorization code + PKCE through the mock IdP, then sign out revokes the session
+[47/77] e2e\phase4.spec.ts:54:3 › sign-in › a replayed callback (state already used) is refused
+[48/77] e2e\phase4.spec.ts:59:3 › sign-in › with local login disabled the password form and demo accounts are hidden
+[49/77] e2e\phase4.spec.ts:70:3 › sign-in › 429 RATE_LIMITED on sign-in says when to retry
+[50/77] e2e\phase4-wiring.spec.ts:66:3 › wired backend routes › raw payload: untrusted monospace text with hash and received time, never rendered as HTML
+[51/77] e2e\phase4-wiring.spec.ts:79:3 › wired backend routes › a failed notification delivery can be retried
+[52/77] e2e\phase4.spec.ts:82:3 › sign-in › an expired access token is refreshed once through the httpOnly cookie and the request retried
+[53/77] e2e\phase4.spec.ts:95:3 › administration › users & roles: invite, change role, guard self-demotion, revoke sessions; SCIM token shown once
+[54/77] e2e\phase4-wiring.spec.ts:87:3 › wired backend routes › audit sink changes need re-authentication; verify reports what was checked
+[55/77] e2e\phase4-wiring.spec.ts:99:3 › AI safety controls › turning pseudonymization off needs a confirmation and reauth, and shows the backend warning
+[56/77] e2e\phase4-wiring.spec.ts:114:3 › AI safety controls › AI verdicts read as suggestions with Accept / Amend / Reject always visible
+[57/77] e2e\phase4.spec.ts:143:3 › administration › notification channels: write-only secret, test, delivery log
+[58/77] e2e\phase4-wiring.spec.ts:134:3 › AI safety controls › scoring policy: default risk-policy-1.4a and an opt-in candidate rule pack (admin)
+[59/77] e2e\phase4.spec.ts:172:3 › administration › compliance: audit sink verify, retention validation, export with checksums, metering CSV
+[60/77] e2e\phase4-wiring.spec.ts:147:3 › backend item 12 › retention: Run now, run history with per-class results, retry a partial run
+[61/77] e2e\phase4-wiring.spec.ts:162:3 › backend item 12 › a finished data export downloads as a zip
+[62/77] e2e\phase4.spec.ts:200:3 › administration › analysts do not see administration entries
+[63/77] e2e\phase4.spec.ts:209:1 › connector wizard: manifest review, write-only credential, test, backfill progress
+[64/77] e2e\phase4-wiring.spec.ts:176:3 › backend item 12 › portal settings: an admin turns customer comments off and the customer sees why

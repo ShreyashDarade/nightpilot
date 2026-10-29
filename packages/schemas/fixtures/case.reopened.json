@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "case_01M631XYZGF053E0DZNTHDVFXH",
+    "id": "case_01M63AASW930C1N9Q9XSDSFZA5",
     "tenant_id": "tnt_acme",
     "title": "Lifecycle fixture",
     "severity": "critical",
@@ -9,17 +9,17 @@
     "alert_ids": [
       "al_acme_0001"
     ],
-    "sla_due_at": "2026-10-29T09:25:40.212799Z",
-    "created_at": "2026-10-29T05:25:39.952421Z",
-    "updated_at": "2026-10-29T05:25:40.212799Z",
+    "sla_due_at": "2026-10-29T11:52:29.448892Z",
+    "created_at": "2026-10-29T07:52:29.321358Z",
+    "updated_at": "2026-10-29T07:52:29.448892Z",
     "tags": [],
     "timeline": [
       {
-        "id": "cev_01M631XYZHSBDNTD8T1SVGBA3B",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASWA3FMCX0RGKS7ZJKJR",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "created",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:39.953480Z",
+        "timestamp": "2026-10-29T07:52:29.322349Z",
         "before": null,
         "after": {
           "title": "Lifecycle fixture",
@@ -31,11 +31,11 @@
         "reason": null
       },
       {
-        "id": "cev_01M631XYZJTW9HASY7SSY1N78K",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASWAKRN74MDHAJ89Y9J1",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "alert_linked",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:39.954354Z",
+        "timestamp": "2026-10-29T07:52:29.322349Z",
         "before": {
           "alert_status": "new"
         },
@@ -47,14 +47,14 @@
         "reason": null
       },
       {
-        "id": "cev_01M631XZ0Y5HR4QGVBZCZ6JC11",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASWTDBNKD0DDCWP32KBG",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "task_created",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:39.998972Z",
+        "timestamp": "2026-10-29T07:52:29.338430Z",
         "before": null,
         "after": {
-          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "task_id": "tsk_01M63AASWR2XKWWJAX49DPVT72",
           "title": "Collect the memory image",
           "assignee_id": "usr_l2_acme",
           "due_at": "2026-10-30T09:00:00Z",
@@ -64,17 +64,17 @@
         "reason": null
       },
       {
-        "id": "cev_01M631XZ23N9F0DB9AEE6DDX6F",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASXA0DRJY4MMKATJ63AM",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "task_completed",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:40.035675Z",
+        "timestamp": "2026-10-29T07:52:29.354628Z",
         "before": {
-          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "task_id": "tsk_01M63AASWR2XKWWJAX49DPVT72",
           "status": "open"
         },
         "after": {
-          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "task_id": "tsk_01M63AASWR2XKWWJAX49DPVT72",
           "status": "done",
           "completed_by": "usr_mgr_acme",
           "late": false
@@ -83,28 +83,28 @@
         "reason": null
       },
       {
-        "id": "cev_01M631XZ4JSZPXHYHAMM5HTMF6",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASYPEBKDA2JGJQCQJ7VE",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "severity_changed",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:40.114570Z",
+        "timestamp": "2026-10-29T07:52:29.398535Z",
         "before": {
           "severity": "low",
-          "sla_due_at": "2026-11-01T05:25:39.952421Z"
+          "sla_due_at": "2026-11-01T07:52:29.321358Z"
         },
         "after": {
           "severity": "critical",
-          "sla_due_at": "2026-10-29T09:25:39.952421Z"
+          "sla_due_at": "2026-10-29T11:52:29.321358Z"
         },
         "body": null,
         "reason": "domain admin involved"
       },
       {
-        "id": "cev_01M631XZ5QW6WYARS4ZVSNH91B",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AASZ809CNW7TJTDZSN441",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "status_changed",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:40.151174Z",
+        "timestamp": "2026-10-29T07:52:29.416855Z",
         "before": {
           "status": "open",
           "closure_reason": null
@@ -117,20 +117,20 @@
         "reason": "false positive"
       },
       {
-        "id": "cev_01M631XZ7MAE0Y91ZJK65QQCNG",
-        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "id": "cev_01M63AAT08QTPWPWKW8JQX1MDT",
+        "case_id": "case_01M63AASW930C1N9Q9XSDSFZA5",
         "event_type": "reopened",
         "actor": "usr_mgr_acme",
-        "timestamp": "2026-10-29T05:25:40.212939Z",
+        "timestamp": "2026-10-29T07:52:29.448892Z",
         "before": {
           "status": "closed",
           "closure_reason": "false positive",
-          "sla_due_at": "2026-10-29T09:25:39.952421Z"
+          "sla_due_at": "2026-10-29T11:52:29.321358Z"
         },
         "after": {
           "status": "in_progress",
           "closure_reason": null,
-          "sla_due_at": "2026-10-29T09:25:40.212799Z"
+          "sla_due_at": "2026-10-29T11:52:29.448892Z"
         },
         "body": null,
         "reason": "customer reports it is back"
@@ -145,7 +145,7 @@
     "closure_reason": null
   },
   "meta": {
-    "request_id": "req_01M631XZ7E8JP3W6DPCD2P66MK",
+    "request_id": "req_01M63AAT046B2TNBQXR1Y918QY",
     "next_cursor": null
   }
 }

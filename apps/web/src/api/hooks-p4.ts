@@ -7,7 +7,10 @@ import type {
   AuditSinkVerify,
   Connector,
   ConnectorJob,
+  PortalSettings,
   RawPayload,
+  RetentionRun,
+  ConnectorTypeField,
   ConnectorTypeManifest,
   DataExport,
   DetectionRule,
@@ -179,13 +182,132 @@ export function useOpsMutations() {
     }),
   };
 }
+/* retention runs and the customer portal (backend item 12) */
+const runActive = (r: RetentionRun) => r.status === 'queued' || r.status === 'running';
+export const useRetentionRuns = (enabled = true) =>
+  useQuery({
+    queryKey: ['retention-runs'] as const,
+    queryFn: () => unwrap(http.get<RetentionRun[]>('/v1/admin/retention/runs', { limit: 20 })),
+    enabled,
+    retry,
+    refetchInterval: (q) => ((q.state.data as RetentionRun[] | undefined)?.some(runActive) ? 1_500 : false),
+  });
+export function useRetentionRunMutations() {
+  const qc = useQueryClient();
+  const inv = () => void qc.invalidateQueries({ queryKey: ['retention-runs'] });
+  return {
+    run: useMutation({ mutationFn: (key?: string) => unwrap(http.post<RetentionRun>('/v1/admin/retention/run', undefined, { idempotencyKey: key })), onSuccess: inv }),
+    retry: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<RetentionRun>(`/v1/admin/retention/runs/${id}/retry`, undefined, { idempotencyKey: key })), onSuccess: inv }),
+  };
+}
+export const usePortalSettings = (enabled = true) => useQuery({ queryKey: ['portal-settings'] as const, queryFn: () => unwrap(http.get<PortalSettings>('/v1/admin/portal')), enabled, retry });
+export function useSavePortalSettings() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (b: { comments_enabled: boolean }) => unwrap(http.put<PortalSettings>('/v1/admin/portal', b)), onSuccess: (s) => qc.setQueryData(['portal-settings'], s) });
+}
+/** A finished export is a zip behind auth: fetched with the bearer token, then saved (the API sends X-Manifest-SHA256). */
+export async function downloadExport(x: DataExport) {
+  const { blob, filename } = await fetchFile(`/v1/admin/exports/${x.id}/download`);
+  saveBlob(blob, filename ?? `triagepilot-export-${x.id}.zip`);
+}
+
 export async function downloadMeteringCsv(f: { from: string; to: string }) {
   const { blob, filename } = await fetchFile('/v1/usage/metering', { ...f, format: 'csv' });
   saveBlob(blob, filename ?? `usage-metering-${f.from.slice(0, 10)}-${f.to.slice(0, 10)}.csv`);
 }
 
 /* ------------------------------------------------------------------ connectors */
-export const useConnectorTypes = (enabled = true) => useQuery({ queryKey: qk4.connectorTypes, queryFn: () => unwrap(http.get<ConnectorTypeManifest[]>('/v1/connector-types')), enabled, retry, staleTime: 10 * 60_000 });
+const FIELD_KIND: Record<string, ConnectorTypeField['kind']> = { url: 'url', string: 'text', text: 'text', enum: 'select', select: 'select', boolean: 'boolean', integer: 'number', number: 'number', multi: 'multi' };
+const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+/** The API's manifest (title, egress_destinations, capabilities, secret{label,format}, field `type`) to the UI's shape. */
+export function normalizeManifest(raw: Record<string, unknown>): ConnectorTypeManifest {
+  const rawFields = (Array.isArray(raw.config_fields) ? raw.config_fields : []) as Record<string, unknown>[];
+  const secretFieldRaw = rawFields.find((f) => f.type === 'secret' || f.kind === 'secret');
+  const sec = raw.secret as { label?: string; format?: string } | null | undefined;
+  const capabilities = arr(raw.capabilities);
+  const supported_actions = arr(raw.supported_actions);
+  return {
+    type: String(raw.type),
+    name: String(raw.title ?? raw.name ?? raw.type),
+    direction: raw.direction === 'action' || supported_actions.length > 0 || capabilities.includes('actions') ? 'action' : 'intake',
+    category: raw.category as string | undefined,
+    description: String(raw.description ?? ''),
+    capabilities,
+    required_scopes: arr(raw.required_scopes),
+    fields_collected: arr(raw.fields_collected),
+    egress_hosts: arr(raw.egress_destinations ?? raw.egress_hosts),
+    supported_versions: arr(raw.supported_versions),
+    supported_actions,
+    licensing_note: String(raw.licensing_note ?? ''),
+    rate_limit: (raw.rate_limit as string | null | undefined) ?? null,
+    retry_policy: (raw.retry_policy as string | null | undefined) ?? null,
+    known_limitations: arr(raw.known_limitations),
+    data_classification: (raw.data_classification as string | null | undefined) ?? null,
+    secret: sec?.label
+      ? { label: sec.label, format: sec.format, required: true }
+      : secretFieldRaw
+        ? { label: String(secretFieldRaw.label), format: secretFieldRaw.help as string | undefined, required: !!secretFieldRaw.required }
+        : null,
+    config_fields: rawFields
+      .filter((f) => f !== secretFieldRaw)
+      .map((f) => ({
+        name: String(f.name),
+        label: String(f.label ?? f.name),
+        kind: FIELD_KIND[String(f.type ?? f.kind)] ?? 'text',
+        required: !!f.required,
+        help: f.help as string | undefined,
+        options: Array.isArray(f.options) ? f.options.map(String) : undefined,
+        default: f.default,
+        min: typeof f.min === 'number' ? f.min : undefined,
+        max: typeof f.max === 'number' ? f.max : undefined,
+      })),
+  };
+}
+/** Pull-based types: poll now and backfill apply (from the manifest's capabilities; Wazuh/Elastic when unknown). */
+export const canPoll = (m: ConnectorTypeManifest | undefined, type: string) => (m ? m.capabilities.includes('poll') : type === 'wazuh' || type === 'elastic');
+export const canBackfill = (m: ConnectorTypeManifest | undefined, type: string) => (m ? m.capabilities.includes('backfill') : type === 'wazuh' || type === 'elastic');
+/** Form strings to typed config values for the API (numbers, booleans, lists); blanks are left out so defaults apply. */
+export function typedConfig(fields: ConnectorTypeField[], values: Record<string, string>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (v === '') continue;
+    const f = fields.find((x) => x.name === k);
+    out[k] = f?.kind === 'number' ? Number(v) : f?.kind === 'boolean' ? v === 'true' : f?.kind === 'multi' ? v.split(',').filter(Boolean) : v;
+  }
+  return out;
+}
+/** Range and required checks per field; returns messages keyed by field name. */
+export function configErrors(fields: ConnectorTypeField[], values: Record<string, string>): Record<string, string> {
+  const e: Record<string, string> = {};
+  for (const f of fields) {
+    const v = values[f.name] ?? '';
+    if (f.required && !v.trim()) e[f.name] = 'Required.';
+    else if (f.kind === 'number' && v !== '') {
+      const n = Number(v);
+      if (!Number.isFinite(n) || !Number.isInteger(n)) e[f.name] = 'A whole number.';
+      else if (f.min !== undefined && n < f.min) e[f.name] = `At least ${f.min}.`;
+      else if (f.max !== undefined && n > f.max) e[f.name] = `At most ${f.max}.`;
+    }
+  }
+  return e;
+}
+/** Initial form values: existing config first, else the manifest's defaults. */
+export function configValues(fields: ConnectorTypeField[], current?: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const v = current && f.name in current ? current[f.name] : f.default;
+    out[f.name] = v == null ? '' : Array.isArray(v) ? v.join(',') : String(v);
+  }
+  return out;
+}
+export const useConnectorTypes = (enabled = true) =>
+  useQuery({
+    queryKey: qk4.connectorTypes,
+    queryFn: async () => (await unwrap(http.get<Record<string, unknown>[]>('/v1/connector-types'))).map(normalizeManifest),
+    enabled,
+    retry,
+    staleTime: 10 * 60_000,
+  });
 export const jobFinished = (j?: ConnectorJob) => !!j && (j.status === 'succeeded' || j.status === 'failed' || j.status === 'done');
 /** Percent when the API reports one; 100 when finished; null while running without a known total. */
 export function jobPercent(j: ConnectorJob): number | null {

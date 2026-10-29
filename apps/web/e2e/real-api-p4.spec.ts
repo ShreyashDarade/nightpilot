@@ -43,6 +43,7 @@ async function uiLogin(page: Page, email: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill('demo1234');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 }); // the login page has an h1 too
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
 }
 
@@ -110,14 +111,14 @@ test('compliance: sink status, retention, metering', async ({ page }) => {
 
 test('connector setup wizard reads the manifests', async ({ page }) => {
   const r = await getOrSkip('/v1/connector-types');
-  const types = (await r.json()).data as { type: string; name: string }[];
+  const types = ((await r.json()).data as { type: string; title?: string; name?: string }[]).map((x) => ({ type: x.type, name: x.title ?? x.name ?? x.type }));
   test.skip(!types.some((t) => t.type === 'wazuh' || t.type === 'elastic'), 'no Wazuh/Elastic manifest from the API yet');
   await uiLogin(page, 'admin@northstar.test');
   await page.goto('/integrations');
   await page.getByRole('button', { name: 'Add connector' }).click();
   const w = page.getByRole('dialog', { name: 'Add a connector' });
   const t = types.find((x) => x.type === 'wazuh') ?? types.find((x) => x.type === 'elastic')!;
-  await w.getByRole('radio', { name: new RegExp(t.name) }).click();
+  await w.getByRole('radio', { name: new RegExp(`^${t.name}`) }).click();
   await w.getByRole('button', { name: 'Next' }).click();
   await expect(w.getByRole('heading', { name: 'Required scopes' })).toBeVisible();
   await expect(w.getByText(/Licensing:/)).toBeVisible();
@@ -145,12 +146,52 @@ test('report export as PDF', async () => {
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
-test('customer portal for a customer_viewer', async ({ page }) => {
-  const t = await token(process.env.E2E_CUSTOMER_EMAIL ?? 'customer@acme.test');
-  test.skip(!t, 'no customer_viewer user in this seed (set E2E_CUSTOMER_EMAIL)');
-  await uiLogin(page, process.env.E2E_CUSTOMER_EMAIL ?? 'customer@acme.test');
-  await expect(page).toHaveURL(/\/portal/);
-  await expect(page.getByRole('navigation', { name: 'Portal' })).toBeVisible();
-  await page.goto('/hunting');
-  await expect(page).toHaveURL(/\/portal/);
+test('customer portal for a customer_viewer (temporary user, removed afterwards)', async ({ page }) => {
+  // No customer_viewer is seeded: create one in Acme with a local password, use it, then delete it (shared tenant state is restored).
+  const admin = await token('admin@northstar.test');
+  test.skip(!admin, 'admin login failed');
+  const H = { Authorization: `Bearer ${admin}` };
+  const email = `e2e-customer-${Date.now()}@acme.test`;
+  const password = `E2e-portal-${Date.now()}!`;
+  const created = await api.post(`${API}/v1/admin/users`, { headers: { ...H, 'Idempotency-Key': crypto.randomUUID() }, data: { email, display_name: 'E2E customer', role: 'customer_viewer', password } });
+  test.skip(created.status() === 404, 'backend route not available yet: POST /v1/admin/users');
+  expect(created.status(), await created.text()).toBe(201);
+  const id = ((await created.json()).data as { id: string }).id;
+  try {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('textbox', { name: 'Password' }).fill(password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/portal/, { timeout: 60_000 });
+    const nav = page.getByRole('navigation', { name: 'Portal' });
+    await expect(nav).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Primary' })).toHaveCount(0);
+    for (const [link, h] of [['Incidents', 'Incidents'], ['Cases', 'Cases'], ['Reports', 'Reports'], ['Overview', 'Overview']] as const) {
+      await nav.getByRole('link', { name: link }).click();
+      await expect(page.getByRole('heading', { level: 1, name: h })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: /Something went wrong|Not permitted/ })).toHaveCount(0);
+    }
+    await page.goto('/hunting');
+    await expect(page).toHaveURL(/\/portal/);
+  } finally {
+    const del = await api.delete(`${API}/v1/admin/users/${id}`, { headers: H });
+    expect([200, 204].includes(del.status()), `cleanup DELETE /v1/admin/users/${id} -> ${del.status()}`).toBeTruthy();
+  }
+});
+
+test('retention runs, exports and portal settings render (read-only)', async ({ page }) => {
+  const runs = await getOrSkip('/v1/admin/retention/runs');
+  expect(runs.ok()).toBeTruthy();
+  const portal = await getOrSkip('/v1/admin/portal');
+  expect(typeof ((await portal.json()).data as { comments_enabled: boolean }).comments_enabled).toBe('boolean');
+  await uiLogin(page, 'admin@northstar.test');
+  await page.goto('/admin/compliance');
+  await page.getByRole('tab', { name: 'Retention' }).click();
+  await expect(page.getByRole('table', { name: 'Retention runs' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run now' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Data export' }).click();
+  await expect(page.getByRole('button', { name: 'Start full export' })).toBeVisible();
+  await page.goto('/admin/users');
+  await page.getByRole('tab', { name: 'Customer portal' }).click();
+  await expect(page.getByRole('switch', { name: /Customers may comment on their cases/ })).toBeVisible();
 });

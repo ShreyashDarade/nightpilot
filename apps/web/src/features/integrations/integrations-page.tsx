@@ -1,7 +1,7 @@
 import { CheckCircle2, CircleAlert, DatabaseBackup, Pause, Play, Plug, Plus, RefreshCw, Settings2, TestTube2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isUnavailable } from '@/api/client';
-import { useConnectorTypes } from '@/api/hooks-p4';
+import { canBackfill, useConnectorTypes } from '@/api/hooks-p4';
 import { Sparkline } from '@/components/viz';
 import { ConnectorDetailDialog } from './connector-detail';
 import { BackfillForm, ConnectorWizard } from './connector-wizard';
@@ -80,6 +80,7 @@ function ConnectorCard({ c }: { c: Connector }) {
   const [diag, setDiag] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const [backfill, setBackfill] = useState(false);
   const [detail, setDetail] = useState(false);
+  const manifest = useConnectorTypes(s.can('manageConnectors')).data?.find((t) => t.type === c.type);
   const history = useLagHistory(c);
   const fromApi = !!(c.health as { history?: unknown[] }).history?.length;
   const meta = statusMeta[c.health.status];
@@ -136,7 +137,7 @@ function ConnectorCard({ c }: { c: Connector }) {
           <span><Button size="sm" variant="ghost" onClick={() => void toggle()} disabled={!can}>{c.paused ? <><Play className="h-3.5 w-3.5" aria-hidden /> Resume</> : <><Pause className="h-3.5 w-3.5" aria-hidden /> Pause</>}</Button></span>
         </Tooltip>
         <Button size="sm" variant="ghost" onClick={() => setDetail(true)} aria-label={`Details for ${c.name}`}><Settings2 className="h-3.5 w-3.5" aria-hidden /> Details</Button>
-        {(c.type === 'wazuh' || c.type === 'elastic' || c.type === 'webhook') && (
+        {canBackfill(manifest, c.type) && (
           <Tooltip content={can ? 'Ingest historic events (at most 30 days)' : denyReason.manageConnectors}>
             <span><Button size="sm" variant="ghost" onClick={() => setBackfill(true)} disabled={!can} aria-label={`Backfill ${c.name}`}><DatabaseBackup className="h-3.5 w-3.5" aria-hidden /> Backfill</Button></span>
           </Tooltip>

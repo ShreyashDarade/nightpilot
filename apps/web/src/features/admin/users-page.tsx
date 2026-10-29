@@ -1,4 +1,4 @@
-import { Copy, KeyRound, LogOut, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { Building2, Copy, KeyRound, LogOut, ShieldOff, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useAdminMutations, useAdminUsers, useScimTokens } from '@/api/hooks-p4';
 import type { AdminUser, Role, ScimToken } from '@/api/types';
@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { useIntentKey } from '@/lib/intent';
+import { PortalSettingsPanel } from './portal-settings';
 import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/permissions';
 import { ApiError } from '@/api/client';
 import { API_URL } from '@/lib/env';
@@ -271,9 +272,11 @@ export function UsersAccessPage() {
         <TabsList aria-label="Access views">
           <TabsTrigger value="users"><Users className="h-4 w-4" aria-hidden /> Users & roles</TabsTrigger>
           <TabsTrigger value="scim"><KeyRound className="h-4 w-4" aria-hidden /> SCIM tokens</TabsTrigger>
+          <TabsTrigger value="portal"><Building2 className="h-4 w-4" aria-hidden /> Customer portal</TabsTrigger>
         </TabsList>
         <TabsContent value="users" className="pt-5 outline-none"><UsersTab /></TabsContent>
         <TabsContent value="scim" className="pt-5 outline-none"><ScimTab /></TabsContent>
+        <TabsContent value="portal" className="pt-5 outline-none"><PortalSettingsPanel /></TabsContent>
       </Tabs>
     </>
   );

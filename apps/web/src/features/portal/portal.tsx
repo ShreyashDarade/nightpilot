@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { Briefcase, FileBarChart, Gauge, LogOut, MessageSquare, Siren } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@/api/client';
 import { useApiMutations, useCase, useCases, useOverview } from '@/api/hooks';
 import { useIncidents } from '@/api/hooks-agentic';
 import { useReports } from '@/api/hooks-phase2';
@@ -16,6 +17,22 @@ import { cn } from '@/lib/cn';
 import { PortalMode } from '@/lib/portal-mode';
 import { PRIORITIES, caseStatusLabel, stageLabel } from '@/lib/meta';
 
+
+const REFUSED_KEY = 'tp_portal_comments_refused';
+const readRefused = () => {
+  try {
+    return sessionStorage.getItem(REFUSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeRefused = () => {
+  try {
+    sessionStorage.setItem(REFUSED_KEY, '1');
+  } catch {
+    /* storage unavailable */
+  }
+};
 
 const NAV = [
   { to: '/portal', label: 'Overview', icon: Gauge, exact: true },
@@ -160,7 +177,10 @@ export function PortalCase() {
   const m = useApiMutations();
   const { toast, fromError } = useToast();
   const [body, setBody] = useState('');
-  const canComment = !!s.me?.permissions.includes('cases:comment');
+  // /me may not say whether the tenant allows portal comments: offer the box to customers, and if the API
+  // refuses (403), remember that for this session and show why instead.
+  const [refused, setRefused] = useState(() => readRefused());
+  const canComment = !refused && (!!s.me?.permissions.includes('cases:comment') || s.role === 'customer_viewer');
   const c = q.data;
   async function comment() {
     try {
@@ -168,7 +188,11 @@ export function PortalCase() {
       setBody('');
       toast({ tone: 'success', title: 'Comment added', description: 'Your SOC team is notified.' });
     } catch (e) {
-      fromError(e, 'Comment not added');
+      if (e instanceof ApiError && e.status === 403) {
+        setRefused(true);
+        writeRefused();
+        toast({ tone: 'info', title: 'Comments are turned off', description: 'Your organisation has not enabled portal comments. Contact your SOC team.' });
+      } else fromError(e, 'Comment not added');
     }
   }
   if (q.isLoading) return <LoadingRows rows={5} />;

@@ -70,10 +70,8 @@ test('phase 4 pages (dark)', async ({ page }) => {
   await w.getByRole('checkbox', { name: /I have reviewed/ }).check();
   await w.getByRole('button', { name: 'Next' }).click();
   await w.getByLabel('Name', { exact: true }).fill('Wazuh · production');
-  await w.getByLabel('Manager API URL').fill('https://wazuh.acme.internal:55000');
-  await w.getByLabel('API user').fill('triagepilot');
-  await w.getByLabel('TLS verification').selectOption('verify');
-  await w.getByLabel('API password').fill('screenshot-secret');
+  await w.getByLabel('Wazuh indexer URL').fill('https://wazuh.acme.internal:55000');
+  await w.getByLabel('Indexer credentials').fill('screenshot-secret');
   await w.getByRole('button', { name: 'Create and test' }).click();
   await expect(w.getByText('Connection test passed')).toBeVisible();
   await w.getByRole('button', { name: /Backfill history/ }).click();

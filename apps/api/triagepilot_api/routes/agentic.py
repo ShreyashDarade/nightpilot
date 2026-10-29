@@ -192,7 +192,7 @@ def _page_out(p: PageRow) -> PageRecord:
 
 @router.get("/pages", response_model=Envelope[list[PageRecord]])
 def list_pages(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.INCIDENTS_READ, "pages")
+    ctx.require(Permission.ALERTS_READ, "pages")  # staff only: the customer portal role reads incidents, not paging/decoy/identity internals
     rows = ctx.db.execute(select(PageRow).where(PageRow.tenant_id == ctx.tenant_id)
                           .order_by(PageRow.created_at.desc()).limit(200)).scalars().all()
     return ok(ctx, [_page_out(p) for p in rows])
@@ -247,7 +247,7 @@ def _decoy_out(d: DecoyRow, marker: bool = False) -> DecoyOut:
 
 @router.get("/decoys", response_model=Envelope[list[DecoyOut]])
 def list_decoys(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.INCIDENTS_READ, "decoys")
+    ctx.require(Permission.ALERTS_READ, "decoys")  # staff only: the customer portal role reads incidents, not paging/decoy/identity internals
     rows = ctx.db.execute(select(DecoyRow).where(DecoyRow.tenant_id == ctx.tenant_id).order_by(DecoyRow.created_at.desc())).scalars().all()
     return ok(ctx, [_decoy_out(d) for d in rows])
 
@@ -343,7 +343,7 @@ def _ident_out(ctx: RequestContext, i: AgentIdentityRow) -> AgentIdentityOut:
 
 @router.get("/agent-identities", response_model=Envelope[list[AgentIdentityOut]])
 def list_identities(ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.INCIDENTS_READ, "agent_identities")
+    ctx.require(Permission.ALERTS_READ, "agent_identities")  # staff only: the customer portal role reads incidents, not paging/decoy/identity internals
     rows = ctx.db.execute(select(AgentIdentityRow).where(AgentIdentityRow.tenant_id == ctx.tenant_id)
                           .order_by(AgentIdentityRow.name)).scalars().all()
     return ok(ctx, [_ident_out(ctx, i) for i in rows])
@@ -374,7 +374,7 @@ def create_identity(body: AgentIdentityCreate, request: Request, ctx: RequestCon
 
 @router.get("/agent-identities/{identity_id}/violations", response_model=Envelope[list[ScopeViolation]])
 def list_violations(identity_id: str, ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.INCIDENTS_READ, f"agent_identity:{identity_id}")
+    ctx.require(Permission.ALERTS_READ, f"agent_identity:{identity_id}")  # staff only: the customer portal role reads incidents, not paging/decoy/identity internals
     get_or_404(ctx.db, AgentIdentityRow, ctx, identity_id, "agent identity")
     rows = ctx.db.execute(select(AgentViolationRow).where(
         AgentViolationRow.tenant_id == ctx.tenant_id, AgentViolationRow.identity_id == identity_id)

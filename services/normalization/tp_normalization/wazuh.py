@@ -28,11 +28,12 @@ from .endpoint import (
     path_text,
     put_hashes,
     short_text,
+    valid_dns_name,
     valid_hash,
     valid_port,
 )
 
-PARSER_VERSION = "wazuh-1.1.0"
+PARSER_VERSION = "wazuh-1.2.0"
 
 _LEVEL_LABEL = [(15, "critical"), (12, "high"), (7, "medium"), (4, "low"), (0, "informational")]
 
@@ -131,8 +132,17 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
     data: dict[str, Any] = get_path(raw, "data", {}) or {}
     win_id = _s(get_path(data, "win.system.eventID"))
     entities: list[Entity] = []
-    add_entity(entities, "host", agent_name)
-    add_entity(entities, "ip", agent_ip)
+    predecoder_host = get_path(rest, "predecoder.hostname")  # popped only when it becomes the host; otherwise it stays in extensions with the rest of predecoder
+    if _is_manager_local(agent_id):
+        # agent 000 is the manager itself (manager-local files, syslog forwarded to it): agent.name / agent.ip describe the MANAGER (its container id, its address), never the
+        # machine the event is about, so the host comes from the syslog header instead and the manager's own identity is never a host entity
+        local = _local_host(predecoder_host, agent_name, manager, full_log)
+        add_entity(entities, "host", local)
+        if local and isinstance(predecoder_host, str) and local == predecoder_host.strip():
+            pop_path(rest, "predecoder.hostname")
+    else:
+        add_entity(entities, "host", agent_name)
+        add_entity(entities, "ip", agent_ip)
 
     fields: dict[str, Any] = {
         "rule_id": _s(rule_id),
@@ -295,3 +305,31 @@ def _extract_audit(rest: dict[str, Any], fields: dict[str, Any], entities: list[
                 raw.pop("execve")
     if not raw:
         pop_path(rest, "data.audit")
+
+
+def _is_manager_local(agent_id: Any) -> bool:
+    """Wazuh agent id 000 (also written 0) is the manager's own agent: manager-local logs and agentless / syslog-forwarded sources."""
+    text = _s(agent_id)
+    return bool(text) and text.strip().isdigit() and int(text.strip()) == 0
+
+
+_CONTAINER_ID = re.compile(r"^(?:[0-9a-f]{12}|[0-9a-f]{64})$")  # a Docker container id (short or full): what a containerised manager calls itself
+_SYSLOG_HEADER = re.compile(r"^(?:<\d{1,3}>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+(\S{1,253})\s")
+
+
+def _local_host(predecoder_host: Any, agent_name: Any, manager: Any, full_log: Any) -> str | None:
+    """The machine an agent-000 event is about: `predecoder.hostname`, else the host in a syslog line header, else `agent.name`, never the manager's own name (the platform's
+    Wazuh manager reports its container id there). A value that is not a plausible host name is skipped; no candidate means no host entity (the event still carries its
+    source address and user)."""
+    mgr = str(manager).strip().lower() if isinstance(manager, str) else None
+    candidates: list[Any] = [predecoder_host]
+    if isinstance(full_log, str):
+        m = _SYSLOG_HEADER.match(full_log)
+        if m:
+            candidates.append(m.group(1))
+    candidates.append(agent_name)
+    for cand in candidates:
+        name = valid_dns_name(cand)
+        if name and name.lower() != mgr and not _CONTAINER_ID.match(name):
+            return name
+    return None

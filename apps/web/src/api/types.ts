@@ -1162,13 +1162,40 @@ export const RETENTION_CLASSES = ['raw_events', 'normalized_events', 'embeddings
 export type RetentionClass = (typeof RETENTION_CLASSES)[number];
 export interface RetentionSettings {
   days: Partial<Record<RetentionClass, number>>;
-  updated_at?: string;
-  updated_by?: string;
+  /** server defaults per class (GET only) */
+  defaults?: Partial<Record<RetentionClass, number>>;
+  /** per-class notes, e.g. why audit is archive-only (GET only) */
+  notes?: Partial<Record<RetentionClass, string>>;
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
+/** POST /v1/admin/retention/run, GET .../runs, POST .../runs/{id}/retry */
+export interface RetentionRun {
+  id: string;
+  trigger: 'manual' | 'scheduled' | 'retry' | string;
+  status: 'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | string;
+  /** per data class: {deleted, skipped?, note?} or {error} */
+  results: Record<string, { deleted?: number; skipped?: boolean; note?: string; error?: string }>;
+  error_category?: string | null;
+  attempts: number;
+  retry_of?: string | null;
+  created_by: string;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+/** GET/PUT /v1/admin/portal: MSSP customer portal settings for this tenant. */
+export interface PortalSettings {
+  comments_enabled: boolean;
+  role?: string;
+  can_see?: string[];
 }
 
 export interface DataExport {
   id: string;
-  status: 'queued' | 'running' | 'ready' | 'failed';
+  status: 'queued' | 'running' | 'ready' | 'failed' | 'expired' | string;
   progress: number;
   created_at: string;
   created_by?: string;
@@ -1189,24 +1216,40 @@ export interface UsageMetering {
   daily?: { day: string; ingest_events: number; analyzed_alerts: number; model_tokens: number }[];
 }
 
+/** A config field as the UI renders it (normalised from the API's `type`: url|string|enum|boolean|integer|multi). */
 export interface ConnectorTypeField {
   name: string;
   label: string;
-  kind: 'text' | 'url' | 'secret' | 'number' | 'select';
+  kind: 'text' | 'url' | 'number' | 'select' | 'boolean' | 'multi';
   required: boolean;
   help?: string;
   options?: string[];
+  default?: unknown;
+  min?: number;
+  max?: number;
 }
+/** GET /v1/connector-types, normalised (see normalizeManifest in hooks-p4). */
 export interface ConnectorTypeManifest {
   type: string;
   name: string;
+  /** 'action' when the type executes response actions */
   direction: 'intake' | 'action';
+  category?: string;
   description: string;
+  /** e.g. poll, backfill, push, actions, callback */
+  capabilities: string[];
   required_scopes: string[];
   fields_collected: string[];
   egress_hosts: string[];
   supported_versions: string[];
+  supported_actions: string[];
   licensing_note: string;
+  rate_limit?: string | null;
+  retry_policy?: string | null;
+  known_limitations: string[];
+  data_classification?: string | null;
+  /** the write-only credential, if this type takes one */
+  secret: { label: string; format?: string; required: boolean } | null;
   config_fields: ConnectorTypeField[];
 }
 /** GET /v1/connector-jobs/{id} and GET /v1/connectors/{id}/jobs (backfills and other connector jobs). */

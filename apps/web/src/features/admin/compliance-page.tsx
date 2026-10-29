@@ -1,6 +1,6 @@
-import { Archive, BarChart3, Database, Download, FileArchive, Link2, ShieldCheck, Timer } from 'lucide-react';
+import { Archive, BarChart3, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention } from '@/api/hooks-p4';
+import { downloadExport, downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention, useRetentionRunMutations, useRetentionRuns } from '@/api/hooks-p4';
 import { RETENTION_CLASSES, type AuditSinkKind, type AuditSinkVerify, type RetentionClass } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -143,12 +143,72 @@ function RetentionTab() {
     <Panel title="Retention per data class" icon={Timer} actions={q.data?.updated_at && <span className="text-xs text-subtle">Updated <Time iso={q.data.updated_at} />{q.data.updated_by && <> by {q.data.updated_by}</>}</span>}>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {RETENTION_CLASSES.map((k) => (
-          <Field key={k} label={`${humanize(k)} (days)`} hint={RETENTION_HINT[k]} error={errors.includes(k) ? (k === 'audit' ? 'Audit needs 365–3650 days.' : '1–3650 whole days.') : null}>
+          <Field key={k} label={`${humanize(k)} (days)`} hint={q.data?.notes?.[k] ?? RETENTION_HINT[k]} error={errors.includes(k) ? (k === 'audit' ? 'Audit needs 365–3650 days.' : '1–3650 whole days.') : null}>
             {(p) => <Input {...p} type="number" min={k === 'audit' ? 365 : 1} max={3650} value={days[k] ?? ''} onChange={(e) => setDays({ ...days, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} />}
           </Field>
         ))}
       </div>
       <Button variant="primary" className="mt-4" onClick={() => void save()} loading={m.saveRetention.isPending} disabled={errors.length > 0}>Save retention</Button>
+    </Panel>
+  );
+}
+
+const runTone = (s: string) => (s === 'succeeded' ? 'ok' : s === 'failed' ? 'danger' : s === 'partial' ? 'warn' : 'cyan') as 'ok' | 'danger' | 'warn' | 'cyan';
+function RetentionRuns() {
+  const q = useRetentionRuns();
+  const m = useRetentionRunMutations();
+  const { toast, fromError } = useToast();
+  const runKey = useIntentKey();
+  const retryKey = useIntentKey();
+  const busy = (q.data ?? []).some((r) => r.status === 'queued' || r.status === 'running');
+  async function runNow() {
+    try {
+      await m.run.mutateAsync(runKey.key);
+      runKey.reset();
+      toast({ tone: 'info', title: 'Retention run queued', description: 'Deletes data older than each class’s retention. Audited; failed classes can be retried.' });
+    } catch (e) {
+      fromError(e, 'Could not start a retention run');
+    }
+  }
+  async function retry(id: string) {
+    try {
+      await m.retry.mutateAsync({ id, key: retryKey.key });
+      retryKey.reset();
+      toast({ tone: 'info', title: 'Retry queued' });
+    } catch (e) {
+      fromError(e, 'Could not retry the run');
+    }
+  }
+  return (
+    <Panel title="Retention runs" icon={History} className="mt-4" bodyClassName="p-0"
+      actions={<Button size="sm" onClick={() => void runNow()} loading={m.run.isPending} disabled={busy}><Play className="h-3.5 w-3.5" aria-hidden /> Run now</Button>}>
+      <p className="border-b border-line/15 px-4 py-2 text-xs text-muted">Runs daily on schedule. A manual run applies the saved policy now.</p>
+      {q.isLoading ? <LoadingRows className="p-4" rows={2} /> : q.isError ? <ErrorState error={q.error} compact onRetry={() => void q.refetch()} /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm" aria-label="Retention runs">
+            <thead><tr className="border-b border-line/20 text-left">{['Started', 'Trigger', 'Status', 'Results', 'Attempts', ''].map((h) => <th key={h || 'actions'} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>
+              {(q.data ?? []).map((r) => (
+                <tr key={r.id} className="border-b border-line/10 align-top">
+                  <td className="whitespace-nowrap px-4 py-2 text-xs text-subtle"><Time iso={r.started_at ?? r.created_at} /></td>
+                  <td className="px-4 py-2">{humanize(r.trigger)}{r.retry_of && <span className="block font-mono text-[11px] text-subtle">retry of {r.retry_of}</span>}</td>
+                  <td className="px-4 py-2"><Pill tone={runTone(r.status)}>{humanize(r.status)}</Pill>{r.error_category && <span className="block text-xs text-sev-critical">{humanize(r.error_category)}</span>}</td>
+                  <td className="px-4 py-2 text-xs">
+                    <ul className="space-y-0.5">
+                      {Object.entries(r.results ?? {}).map(([k, v]) => (
+                        <li key={k}><span className="text-muted">{humanize(k)}:</span> {v.error ? <span className="text-sev-critical">error ({humanize(v.error)})</span> : v.skipped ? <span className="text-subtle">skipped{v.note ? ` · ${v.note}` : ''}</span> : <span className="num">{(v.deleted ?? 0).toLocaleString()} deleted</span>}</li>
+                      ))}
+                    </ul>
+                  </td>
+                  <td className="num px-4 py-2">{r.attempts}</td>
+                  <td className="px-4 py-2 text-right">{(r.status === 'failed' || r.status === 'partial') && <Button size="xs" variant="ghost" onClick={() => void retry(r.id)} loading={m.retry.isPending && m.retry.variables?.id === r.id} aria-label={`Retry retention run ${r.id}`}><RotateCcw className="h-3 w-3" aria-hidden /> Retry</Button>}</td>
+                </tr>
+              ))}
+              {!q.data?.length && <tr><td colSpan={6} className="px-4 py-3 text-subtle">No runs yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Panel>
   );
 }
@@ -190,7 +250,7 @@ function ExportTab() {
                 </table>
               )}
               {x.manifest_sha256 && <p className="mt-1 text-[11px] text-subtle">Manifest sha256 <span className="font-mono">{x.manifest_sha256}</span></p>}
-              {x.download_url && <a href={x.download_url} className="mt-1 inline-block text-sm text-cyan-text hover:underline">Download</a>}
+              {x.status === 'ready' && <Button size="sm" className="mt-2" onClick={() => void downloadExport(x).catch((e) => fromError(e, 'Download failed'))} aria-label={`Download export ${x.id}`}><Download className="h-3.5 w-3.5" aria-hidden /> Download (.zip)</Button>}
               {x.error && <p className="mt-1 text-sm text-sev-critical">{x.error}</p>}
             </li>
           ))}
@@ -254,7 +314,7 @@ export function CompliancePage() {
           <TabsTrigger value="metering"><BarChart3 className="h-4 w-4" aria-hidden /> Usage metering</TabsTrigger>
         </TabsList>
         <TabsContent value="sink" className="pt-5 outline-none"><AuditSinkTab /></TabsContent>
-        <TabsContent value="retention" className="pt-5 outline-none"><RetentionTab /></TabsContent>
+        <TabsContent value="retention" className="pt-5 outline-none"><RetentionTab /><RetentionRuns /></TabsContent>
         <TabsContent value="export" className="pt-5 outline-none"><ExportTab /></TabsContent>
         <TabsContent value="metering" className="pt-5 outline-none"><MeteringTab /></TabsContent>
       </Tabs>

@@ -14,6 +14,14 @@ config = context.config
 target_metadata = Base.metadata
 
 
+# Postgres-only objects created by migration 0002 with raw SQL (pg_trgm GIN indexes, only when the extension exists): not declared on the models, not drift.
+_PG_ONLY_INDEXES = {"ix_alerts_search_trgm", "ix_events_search_trgm"}
+
+
+def _include_object(obj, name, type_, reflected, compare_to):  # noqa: ANN001
+    return not (type_ == "index" and name in _PG_ONLY_INDEXES)
+
+
 def _url() -> str:
     url = os.environ.get("TP_MIGRATION_DATABASE_URL") or get_settings().database_url
     if url.startswith("postgresql://"):
@@ -34,7 +42,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     engine = create_engine(_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, render_as_batch=connection.dialect.name == "sqlite")
+        context.configure(connection=connection, target_metadata=target_metadata, render_as_batch=connection.dialect.name == "sqlite", include_object=_include_object)
         with context.begin_transaction():
             context.run_migrations()
 

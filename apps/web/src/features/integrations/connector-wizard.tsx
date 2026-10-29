@@ -1,12 +1,13 @@
 import { CheckCircle2, ChevronLeft, ChevronRight, Globe2, History, Lock, ScrollText, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApiMutations } from '@/api/hooks';
-import { jobEvents, jobPercent, startBackfill, useBackfill, useConnectorTypes } from '@/api/hooks-p4';
+import { canBackfill, configErrors, configValues, jobEvents, jobPercent, startBackfill, typedConfig, useBackfill, useConnectorTypes } from '@/api/hooks-p4';
+import { ConfigFieldInput } from './config-fields';
 import type { Connector, ConnectorType, ConnectorTypeManifest } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { Field, Input, Select } from '@/components/ui/form';
+import { Field, Input } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
 import { useIntentKey } from '@/lib/intent';
@@ -26,9 +27,17 @@ function ManifestReview({ m }: { m: ConnectorTypeManifest }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <L title="Required scopes" icon={Lock} items={m.required_scopes} />
         <L title="Fields collected" icon={ScrollText} items={m.fields_collected} />
-        <L title="Egress hosts" icon={Globe2} items={m.egress_hosts} />
+        <L title="Egress destinations" icon={Globe2} items={m.egress_hosts} />
         <L title="Supported versions" icon={History} items={m.supported_versions} />
+        {m.supported_actions.length > 0 && <L title="Response actions" icon={ScrollText} items={m.supported_actions} />}
+        {m.known_limitations.length > 0 && <L title="Known limitations" icon={XCircle} items={m.known_limitations} />}
       </div>
+      {(m.rate_limit || m.retry_policy) && (
+        <dl className="grid gap-2 text-xs text-muted sm:grid-cols-2">
+          {m.rate_limit && <div><dt className="label-caps">Rate limit</dt><dd className="mt-0.5">{m.rate_limit}</dd></div>}
+          {m.retry_policy && <div><dt className="label-caps">Retry policy</dt><dd className="mt-0.5">{m.retry_policy}</dd></div>}
+        </dl>
+      )}
       <p role="note" className="rounded-lg border border-line/25 bg-raised/40 p-3 text-xs text-muted"><strong className="text-fg">Licensing:</strong> {m.licensing_note}</p>
     </div>
   );
@@ -95,14 +104,16 @@ export function ConnectorWizard({ onClose }: { onClose: () => void }) {
   const [reviewed, setReviewed] = useState(false);
   const [name, setName] = useState('');
   const [config, setConfig] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState(false);
   const secretRef = useRef<HTMLInputElement>(null);
   const [hasSecret, setHasSecret] = useState(false);
   const [created, setCreated] = useState<Connector | null>(null);
   const [diag, setDiag] = useState<{ ok: boolean; lines: string[] } | null>(null);
 
   const man = types.data?.find((t) => t.type === type) ?? null;
-  const secretField = man?.config_fields.find((f) => f.kind === 'secret');
-  const missing = man ? man.config_fields.filter((f) => f.required && f.kind !== 'secret' && !config[f.name]?.trim()).map((f) => f.label) : [];
+  const secretField = man?.secret ?? null;
+  const fieldErrors = man ? configErrors(man.config_fields, config) : {};
+  const missing = man ? man.config_fields.filter((f) => fieldErrors[f.name]).map((f) => f.label) : [];
 
   async function createAndTest() {
     if (!man) return;
@@ -110,7 +121,7 @@ export function ConnectorWizard({ onClose }: { onClose: () => void }) {
     if (secretRef.current) secretRef.current.value = ''; // write-only: cleared before the request, never re-rendered
     setHasSecret(false);
     try {
-      const cfg = Object.fromEntries(Object.entries(config).filter(([, v]) => v.trim()));
+      const cfg = typedConfig(man.config_fields, config);
       const c = await m.createConnector.mutateAsync({ type: man.type as ConnectorType, name: name.trim(), config: cfg, secret: secret || null });
       secret = '';
       setCreated(c);
@@ -156,15 +167,11 @@ export function ConnectorWizard({ onClose }: { onClose: () => void }) {
           {step === 2 && man && (
             <form className="space-y-3" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
               <Field label="Name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder={`${man.name} · production`} />}</Field>
-              {man.config_fields.filter((f) => f.kind !== 'secret').map((f) => (
-                <Field key={f.name} label={`${f.label}${f.required ? '' : ' (optional)'}`} hint={f.help}>
-                  {(p) => f.kind === 'select'
-                    ? <Select {...p} value={config[f.name] ?? ''} onChange={(e) => setConfig({ ...config, [f.name]: e.target.value })}><option value="">Select…</option>{f.options?.map((o) => <option key={o} value={o}>{o}</option>)}</Select>
-                    : <Input {...p} type={f.kind === 'number' ? 'number' : f.kind === 'url' ? 'url' : 'text'} value={config[f.name] ?? ''} onChange={(e) => setConfig({ ...config, [f.name]: e.target.value })} className={f.kind === 'url' ? 'font-mono' : undefined} />}
-                </Field>
+              {man.config_fields.map((f) => (
+                <ConfigFieldInput key={f.name} f={f} value={config[f.name] ?? ''} error={touched ? fieldErrors[f.name] : undefined} onChange={(v) => { setTouched(true); setConfig({ ...config, [f.name]: v }); }} />
               ))}
               {secretField && (
-                <Field label={`${secretField.label}${secretField.required ? '' : ' (optional)'}`} hint={secretField.help ?? 'Write-only: stored in the secrets store, never shown again.'}>
+                <Field label={`${secretField.label}${secretField.required ? '' : ' (optional)'}`} hint={`${secretField.format ? `Format: ${secretField.format}. ` : ''}Write-only: stored in the secrets store, never shown again.`}>
                   {(p) => <Input {...p} ref={secretRef} type="password" autoComplete="new-password" spellCheck={false} defaultValue="" data-1p-ignore data-lpignore="true" onChange={(e) => setHasSecret(e.target.value.length > 0)} className="font-mono" />}
                 </Field>
               )}
@@ -189,9 +196,9 @@ export function ConnectorWizard({ onClose }: { onClose: () => void }) {
         <Button variant="ghost" onClick={() => (step === 0 || step >= 3 ? onClose() : setStep(step - 1))}>
           {step === 0 || step >= 3 ? 'Close' : <><ChevronLeft className="h-4 w-4" aria-hidden /> Back</>}
         </Button>
-        {step < 2 && <Button variant="primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Next <ChevronRight className="h-4 w-4" aria-hidden /></Button>}
+        {step < 2 && <Button variant="primary" disabled={!canNext} onClick={() => { if (step === 1 && man) setConfig((c) => ({ ...configValues(man.config_fields), ...c })); setStep(step + 1); }}>Next <ChevronRight className="h-4 w-4" aria-hidden /></Button>}
         {step === 2 && <Button variant="primary" disabled={!canNext} loading={m.createConnector.isPending} onClick={() => void createAndTest()}>Create and test</Button>}
-        {step === 3 && created && man?.direction === 'intake' && <Button variant="primary" disabled={!diag} onClick={() => setStep(4)}>Backfill history <ChevronRight className="h-4 w-4" aria-hidden /></Button>}
+        {step === 3 && created && canBackfill(man ?? undefined, created.type) && <Button variant="primary" disabled={!diag} onClick={() => setStep(4)}>Backfill history <ChevronRight className="h-4 w-4" aria-hidden /></Button>}
         {step === 4 && <Button variant="primary" onClick={onClose}>Done</Button>}
       </div>
     </Dialog>

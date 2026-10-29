@@ -263,6 +263,12 @@ def run_due(now: datetime | None = None, *, max_connectors: int = 200, tenant_id
 
 def run_jobs(tenant_id: str, now: datetime | None = None) -> list[dict[str, Any]]:
     out = []
+    cutoff = (now or utcnow()) - timedelta(seconds=STUCK_JOB_S)
+    with tenant_session(tenant_id, read_only=True) as db:
+        stuck = list(db.execute(select(ConnectorJobRow.id).where(ConnectorJobRow.tenant_id == tenant_id, ConnectorJobRow.status == "running",
+                                                                 ConnectorJobRow.started_at < cutoff)).scalars())
+    for jid in stuck:  # a process died mid-job: release it so the connector can be backfilled again
+        out.append(_fail_job(tenant_id, jid, "interrupted"))
     with tenant_session(tenant_id, read_only=True) as db:
         ids = list(db.execute(select(ConnectorJobRow.id).where(ConnectorJobRow.tenant_id == tenant_id, ConnectorJobRow.status == "queued")
                               .order_by(ConnectorJobRow.created_at).limit(5)).scalars())
@@ -274,8 +280,43 @@ def run_jobs(tenant_id: str, now: datetime | None = None) -> list[dict[str, Any]
     return out
 
 
+STUCK_JOB_S = 3600  # a job "running" for longer than this was abandoned by a process that died
+
+
+def _failure_category(exc: BaseException) -> str:
+    """A sanitized reason for the job record: a category, never the exception text (which can carry SQL, hosts or document content)."""
+    name = type(exc).__name__
+    if name in ("IntegrityError", "UniqueViolation"):
+        return "write_conflict"
+    if name in ("OperationalError", "TimeoutError", "DBAPIError"):
+        return "database_unavailable"
+    return "internal_error"
+
+
+def _fail_job(tenant_id: str, job_id: str, category: str) -> dict[str, Any]:
+    """Mark a job failed in a FRESH transaction (the one that crashed is rolled back) so it never stays 'running' and blocks later backfills."""
+    rid = new_id("req")
+    with tenant_session(tenant_id) as db:
+        job = db.execute(select(ConnectorJobRow).where(ConnectorJobRow.tenant_id == tenant_id, ConnectorJobRow.id == job_id).with_for_update()).scalar_one_or_none()
+        if job is None or job.status in ("succeeded", "failed"):
+            return {"job_id": job_id, "status": job.status if job else "missing"}
+        job.status, job.error_category, job.finished_at = "failed", category, utcnow()
+        audit.record(db, tenant_id=tenant_id, actor=f"connector:{job.connector_id}", action="connector.backfill_finished", resource=f"connector_job:{job_id}",
+                     correlation_id=rid, result="failure", details={"status": "failed", "error": category})
+    return {"job_id": job_id, "status": "failed", "error": category}
+
+
 def run_backfill(tenant_id: str, job_id: str, *, now: datetime | None = None) -> dict[str, Any]:
-    """Re-read [from, to] from the source. Same engine, explicit window, never moves the live cursor; replay-safe by hash de-duplication."""
+    """Re-read [from, to] from the source. Same engine, explicit window, never moves the live cursor; replay-safe by hash de-duplication.
+    ANY exception ends the job as ``failed`` with a sanitized category (it used to stay 'running' for ever and block every later backfill with 409)."""
+    try:
+        return _run_backfill(tenant_id, job_id, now=now)
+    except Exception as e:  # noqa: BLE001
+        log.error("backfill failed: %s", type(e).__name__, exc_info=True)
+        return _fail_job(tenant_id, job_id, _failure_category(e))
+
+
+def _run_backfill(tenant_id: str, job_id: str, *, now: datetime | None = None) -> dict[str, Any]:
     now = now or utcnow()
     with tenant_session(tenant_id) as db:
         job = db.execute(select(ConnectorJobRow).where(ConnectorJobRow.tenant_id == tenant_id, ConnectorJobRow.id == job_id).with_for_update()).scalar_one_or_none()

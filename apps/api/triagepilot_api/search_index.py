@@ -145,7 +145,8 @@ class ElasticSearchIndex:
     inline = False
 
     def __init__(self, url: str, *, prefix: str = "triagepilot", username: str | None = None, password: str | None = None, api_key: str | None = None,
-                 ca_file: str | None = None, timeout_s: float = 3.0, client: httpx.Client | None = None) -> None:
+                 ca_file: str | None = None, timeout_s: float = 3.0, client: httpx.Client | None = None,
+                 transport: httpx.BaseTransport | None = None) -> None:
         headers = {"Content-Type": "application/json"}
         auth: tuple[str, str] | None = None
         if api_key:
@@ -153,7 +154,8 @@ class ElasticSearchIndex:
         elif username and password:
             auth = (username, password)
         self._prefix = prefix
-        self._c = client or httpx.Client(base_url=url.rstrip("/"), headers=headers, auth=auth, timeout=timeout_s, verify=ca_file or True, follow_redirects=False)
+        self._c = client or httpx.Client(base_url=url.rstrip("/"), headers=headers, auth=auth, timeout=timeout_s, verify=ca_file or True, follow_redirects=False,
+                                      transport=transport)
         self._ready: set[str] = set()
         self._lock = threading.Lock()
         self._literal: bool | None = None

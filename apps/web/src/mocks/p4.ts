@@ -10,7 +10,6 @@ import type {
   AuditSink,
   ConnectorJob,
   ChannelEvent,
-  ConnectorTypeManifest,
   DataExport,
   DetectionRule,
   NotificationChannel,
@@ -21,7 +20,7 @@ import type {
   ScimToken,
 } from '@/api/types';
 import { CHANNEL_EVENTS, RETENTION_CLASSES } from '@/api/types';
-import { REFRESH_KEY, audit, body, db, fail, guarded, hasReauth, invalid, issueReauthToken, mintToken, notFound, ok, reauthRequired, setRefresh } from './handlers';
+import { PORTAL_COMMENTS, REFRESH_KEY, audit, body, db, fail, guarded, hasReauth, invalid, issueReauthToken, mintToken, notFound, ok, reauthRequired, setRefresh } from './handlers';
 import { TENANTS, USERS, ago, fakeSha256 } from './seed';
 
 let seq = 0;
@@ -75,6 +74,7 @@ interface P4 {
   exports: (DataExport & { startedAt: number })[];
   backfills: (ConnectorJob & { startedAt: number })[];
   rules: DetectionRule[];
+  retentionRuns: RunRec[];
 }
 const store: Record<string, P4> = {};
 const SECRET_FIELDS: Record<string, string[]> = { webhook: ['secret'], email: ['smtp_password'], slack: ['webhook_url'] };
@@ -128,6 +128,7 @@ function build(tid: string): P4 {
     retention: { days: { raw_events: 30, normalized_events: 90, embeddings: 90, model_traces: 30, cases: 730, audit: 2555, exports: 14 }, updated_at: ago(60 * 24 * 3), updated_by: 'usr_admin' },
     exports: [],
     backfills: [],
+    retentionRuns: [],
     rules: [
       { id: 'rule_ps_enc', title: sampleParsed.title!, sigma_id: sampleParsed.sigma_id!, status: 'production', version: 3, techniques: sampleParsed.techniques, source: 'SigmaHQ (adapted)', license: 'DRL-1.1', fixtures: [{ name: 'powershell_encoded.json', expect: 'match' }, { name: 'powershell_benign.json', expect: 'no_match' }], last_test: { passed: true, at: ago(60 * 26), results: [{ fixture: 'powershell_encoded.json', passed: true }, { fixture: 'powershell_benign.json', passed: true }] }, yaml: SAMPLE_RULE, created_by: 'usr_l2', promotion: null, promoted_by: 'usr_mgr' },
     ],
@@ -138,40 +139,81 @@ const maskChannel = (c: NotificationChannel): NotificationChannel => c; // store
 const pct = (startedAt: number, ms: number) => Math.min(100, Math.round(((Date.now() - startedAt) / ms) * 100));
 
 /* ------------------------------------------------------------------ connector manifests */
-export const CONNECTOR_TYPES: ConnectorTypeManifest[] = [
+/** Same shape as the API's GET /v1/connector-types (captured from the dev API on 2026-10-29; the UI normalises it). */
+const POLL_FIELDS = [
+  { name: 'verify_tls', label: 'Verify TLS certificate', type: 'boolean', required: false, default: true },
+  { name: 'poll_enabled', label: 'Poll this source', type: 'boolean', required: false, default: true, help: 'Turn off to keep the connector for pushed events only.' },
+  { name: 'poll_interval_s', label: 'Poll interval (seconds)', type: 'integer', required: false, default: 60, min: 15, max: 3600 },
+  { name: 'lookback_s', label: 'First-run look-back (seconds)', type: 'integer', required: false, default: 3600, min: 60, max: 2592000 },
+  { name: 'page_size', label: 'Page size', type: 'integer', required: false, default: 200, min: 1, max: 1000 },
+  { name: 'max_pages', label: 'Pages per poll', type: 'integer', required: false, default: 10, min: 1, max: 200 },
+];
+const RETRY = 'Exponential backoff 30 s, 60 s, 120 s ... capped at 15 min; 429 honours Retry-After; a rejected credential stops polling until it is changed.';
+export const CONNECTOR_TYPES: Record<string, unknown>[] = [
   {
-    type: 'wazuh', name: 'Wazuh', direction: 'intake', description: 'Polls the Wazuh manager API for alerts (rule level ≥ the configured minimum).',
-    required_scopes: ['Wazuh API user with read on alerts (role: readonly)'], fields_collected: ['rule.id', 'rule.level', 'rule.description', 'agent.name', 'agent.ip', 'data.srcip', 'data.dstuser', 'full_log (truncated)', 'mitre.id'],
-    egress_hosts: ['<your Wazuh manager>:55000'], supported_versions: ['4.7', '4.8', '4.9'], licensing_note: 'Wazuh is GPLv2. Alert data stays yours; only the fields listed are stored.',
+    type: 'wazuh', version: '1.1', title: 'Wazuh', category: 'siem',
+    description: 'Reads alerts from the Wazuh indexer (OpenSearch). The Wazuh manager API does not serve alerts, so the connector queries the wazuh-alerts index.',
+    capabilities: ['poll', 'backfill', 'push'],
+    required_scopes: ['read on the wazuh-alerts-* index'],
+    fields_collected: ['rule id/level/description/groups/mitre', 'agent id/name/ip', 'data.* (source IPs, users, process, file)', 'full_log (clipped)', 'timestamps'],
+    egress_destinations: ['customer Wazuh indexer'],
+    supported_versions: ['Wazuh 4.3 - 4.14 (indexer / OpenSearch 2.x)'],
+    supported_actions: [],
+    rate_limit: 'One query per page; at most page_size x max_pages documents per poll (defaults 200 x 10 per 60 s). 429 is honoured.',
+    retry_policy: RETRY,
+    licensing_note: 'Wazuh is GPLv2/Apache-2.0 open source; reading your own indexer needs no licence. No Wazuh code is redistributed.',
+    data_classification: 'internal',
+    known_limitations: ['Alerts are read-only; no response actions', 'Self-signed lab certificates need verify_tls=false (refused in prod)'],
+    secret: { label: 'Indexer credentials', format: 'user:password (a read-only role on wazuh-alerts-*)' },
     config_fields: [
-      { name: 'endpoint', label: 'Manager API URL', kind: 'url', required: true, help: 'e.g. https://wazuh.acme.internal:55000' },
-      { name: 'username', label: 'API user', kind: 'text', required: true },
-      { name: 'password', label: 'API password', kind: 'secret', required: true, help: 'Write-only: stored in the secrets store; never shown again.' },
-      { name: 'min_level', label: 'Minimum rule level', kind: 'number', required: false, help: 'Default 5' },
-      { name: 'verify_tls', label: 'TLS verification', kind: 'select', required: true, options: ['verify', 'custom CA'] },
+      { name: 'base_url', label: 'Wazuh indexer URL', type: 'url', required: true, help: 'e.g. https://wazuh-indexer.corp.internal:9200' },
+      { name: 'index', label: 'Alert index pattern', type: 'string', required: false, default: 'wazuh-alerts-*' },
+      { name: 'auth', label: 'Authentication', type: 'enum', required: false, default: 'basic', options: ['basic', 'bearer', 'api_key'] },
+      ...POLL_FIELDS,
     ],
   },
   {
-    type: 'elastic', name: 'Elastic Security', direction: 'intake', description: 'Polls the Elastic Security detection alerts API (signals index).',
-    required_scopes: ['API key with read on .alerts-security.alerts-*', 'monitor cluster privilege (health checks)'], fields_collected: ['kibana.alert.rule.name', 'kibana.alert.severity', 'host.name', 'user.name', 'source.ip', 'destination.ip', 'process.command_line', 'threat.technique.id'],
-    egress_hosts: ['<your Kibana / Elasticsearch endpoint>'], supported_versions: ['8.12+', '9.x'], licensing_note: 'Requires an Elastic Security subscription that includes the detection engine. No data is sent back to Elastic.',
+    type: 'elastic', version: '1.1', title: 'Elastic Security', category: 'siem',
+    description: 'Reads detection alerts from Elastic Security through Kibana (or directly from Elasticsearch).',
+    capabilities: ['poll', 'backfill', 'push'],
+    required_scopes: ['read on .alerts-security.alerts-* (or the Kibana detection engine privilege)'],
+    fields_collected: ['rule name/severity/risk score/threat', 'host, user, source/destination', 'process and file fields', 'timestamps'],
+    egress_destinations: ['customer Kibana or Elasticsearch'],
+    supported_versions: ['Elastic Stack 8.x'],
+    supported_actions: [],
+    rate_limit: 'One query per page; at most page_size x max_pages documents per poll.',
+    retry_policy: RETRY,
+    licensing_note: 'Reading your own cluster through its API needs no additional licence. No Elastic code is redistributed.',
+    data_classification: 'internal',
+    known_limitations: ['Alerts are read-only; no response actions'],
+    secret: { label: 'API key (or user:password)', format: "the base64 'encoded' API key from Kibana (auth=api_key), or user:password (auth=basic)" },
     config_fields: [
-      { name: 'endpoint', label: 'Kibana URL', kind: 'url', required: true, help: 'e.g. https://acme.kb.eu-west-1.aws.elastic.cloud' },
-      { name: 'space', label: 'Kibana space', kind: 'text', required: false, help: 'Default "default"' },
-      { name: 'api_key', label: 'API key', kind: 'secret', required: true, help: 'Write-only.' },
+      { name: 'base_url', label: 'Kibana (or Elasticsearch) URL', type: 'url', required: true },
+      { name: 'api', label: 'Read through', type: 'enum', required: false, default: 'kibana', options: ['kibana', 'elasticsearch'] },
+      { name: 'space', label: 'Kibana space', type: 'string', required: false, default: 'default' },
+      { name: 'index', label: 'Alerts index (elasticsearch mode)', type: 'string', required: false, default: '.alerts-security.alerts-*' },
+      { name: 'auth', label: 'Authentication', type: 'enum', required: false, default: 'api_key', options: ['api_key', 'basic', 'bearer'] },
+      ...POLL_FIELDS,
     ],
   },
   {
-    type: 'webhook', name: 'Generic webhook intake', direction: 'intake', description: 'Accepts pushed events at /v1/ingest/events (HMAC-signed).',
-    required_scopes: [], fields_collected: ['whatever the sender posts (normalised; unknown fields retained in extensions)'], egress_hosts: [], supported_versions: ['n/a'], licensing_note: 'No third-party licence.',
-    config_fields: [{ name: 'shared_secret', label: 'Signing secret', kind: 'secret', required: true, help: 'Write-only.' }],
+    type: 'webhook', version: '1.0', title: 'Generic webhook intake', category: 'custom',
+    description: 'Accepts pushed events at /v1/ingest/events (HMAC-signed).',
+    capabilities: ['push'], required_scopes: [], fields_collected: ['whatever the sender posts (normalised; unknown fields kept)'], egress_destinations: [], supported_versions: ['n/a'], supported_actions: [],
+    licensing_note: 'No third-party licence.', known_limitations: [], secret: null, config_fields: [],
   },
   {
-    type: 'webhook_action', name: 'SOAR / EDR bridge (webhook action)', direction: 'action', description: 'Posts signed action requests to your SOAR/EDR bridge; success is reported only after its signed callback.',
-    required_scopes: ['Bridge endpoint that can call back POST /v1/action-callbacks/{token}'], fields_collected: ['action request (type, target, rationale, approvals)'], egress_hosts: ['<your bridge URL>'], supported_versions: ['n/a'], licensing_note: 'No third-party licence.',
+    type: 'webhook_action', version: '1.0', title: 'SOAR / EDR bridge (webhook action)', category: 'response',
+    description: 'Posts signed action requests to your SOAR/EDR bridge; success is reported only after its signed callback.',
+    capabilities: ['actions', 'callback'], required_scopes: ['Bridge endpoint that can call back POST /v1/action-callbacks/{token}'],
+    fields_collected: ['action request (type, target, rationale, approvals)'], egress_destinations: ['your bridge URL'], supported_versions: ['n/a'],
+    supported_actions: ['isolate_host', 'disable_account', 'block_ip'], licensing_note: 'No third-party licence.', known_limitations: ['Never reports success without the signed callback'],
+    secret: { label: 'Signing secret', format: 'a long random string shared with the bridge (HMAC-SHA256)' },
     config_fields: [
-      { name: 'endpoint', label: 'Bridge URL', kind: 'url', required: true },
-      { name: 'signing_secret', label: 'Signing secret', kind: 'secret', required: true, help: 'Write-only.' },
+      { name: 'url', label: 'Bridge URL', type: 'url', required: true },
+      { name: 'supported_actions', label: 'Actions this bridge accepts', type: 'multi', required: false, default: ['isolate_host', 'disable_account', 'block_ip'], options: ['isolate_host', 'disable_account', 'block_ip'] },
+      { name: 'callback_ttl_s', label: 'Callback deadline (seconds)', type: 'integer', required: false, default: 900, min: 30, max: 86400 },
+      { name: 'timeout_s', label: 'Request timeout (seconds)', type: 'integer', required: false, default: 10, min: 1, max: 60 },
     ],
   },
 ];
@@ -380,7 +422,41 @@ export const p4Handlers = [
   })),
 
   // retention
-  http.get('*/v1/admin/retention', guarded('manageUsers', ({ c }) => ok(S(c.tid).retention))),
+  http.get('*/v1/admin/retention', guarded('manageUsers', ({ c }) => ok({
+    ...S(c.tid).retention,
+    defaults: { raw_events: 30, normalized_events: 90, embeddings: 90, model_traces: 30, cases: 730, audit: 2555, exports: 14 },
+    notes: { audit: 'Append-only: keep at least 365 days; archive older records to the audit sink', embeddings: 'Vector index for retrieval' },
+  }))),
+  // retention runs: a manual run; failing classes can be retried
+  http.post('*/v1/admin/retention/run', guarded('manageUsers', ({ c, d }) => {
+    const st = S(c.tid);
+    if (st.retentionRuns.some((r) => runStatus(r) === 'queued' || runStatus(r) === 'running')) return fail('CONFLICT', 'a retention run is already queued or running', 409);
+    const r = { id: id('rr'), trigger: 'manual', attempts: 1, retry_of: null, created_by: c.sub, created_at: now(), startedAt: Date.now(), failClass: st.retentionRuns.length === 0 ? 'model_traces' : null };
+    st.retentionRuns.unshift(r);
+    audit(d, c.tid, c.sub, 'retention.run_requested', `retention_run:${r.id}`);
+    return ok(runView(r), 202);
+  })),
+  http.get('*/v1/admin/retention/runs', guarded('manageUsers', ({ c }) => ok(S(c.tid).retentionRuns.map(runView)))),
+  http.post('*/v1/admin/retention/runs/:id/retry', guarded('manageUsers', ({ c, d }, _r, p) => {
+    const st = S(c.tid);
+    const prev = st.retentionRuns.find((x) => x.id === p.id);
+    if (!prev) return notFound('Retention run');
+    if (runStatus(prev) !== 'partial') return fail('CONFLICT', 'only a failed run can be retried', 409);
+    const r = { id: id('rr'), trigger: 'retry', attempts: prev.attempts + 1, retry_of: prev.id, created_by: c.sub, created_at: now(), startedAt: Date.now(), failClass: null };
+    st.retentionRuns.unshift(r);
+    audit(d, c.tid, c.sub, 'retention.run_retry', `retention_run:${r.id}`);
+    return ok(runView(r), 202);
+  })),
+
+  // MSSP customer portal settings (the comment route checks the same flag)
+  http.get('*/v1/admin/portal', guarded('manageUsers', ({ c }) => ok({ comments_enabled: !!PORTAL_COMMENTS[c.tid], role: 'customer_viewer', can_see: ['overview', 'incidents', 'cases', 'reports'] }))),
+  http.put('*/v1/admin/portal', guarded('manageUsers', async ({ c, d }, req) => {
+    const b = await body<{ comments_enabled?: boolean }>(req);
+    if (typeof b.comments_enabled !== 'boolean') return invalid('comments_enabled must be true or false', 'comments_enabled');
+    PORTAL_COMMENTS[c.tid] = b.comments_enabled;
+    audit(d, c.tid, c.sub, 'admin.portal.update', 'portal', 'success', { comments_enabled: b.comments_enabled });
+    return ok({ comments_enabled: b.comments_enabled, role: 'customer_viewer', can_see: ['overview', 'incidents', 'cases', 'reports'] });
+  })),
   http.put('*/v1/admin/retention', guarded('manageUsers', async ({ c, d }, req) => {
     const b = await body<RetentionSettings>(req);
     for (const k of RETENTION_CLASSES) {
@@ -396,6 +472,17 @@ export const p4Handlers = [
 
   // data export (async)
   http.get('*/v1/admin/exports', guarded('manageUsers', ({ c }) => ok(S(c.tid).exports.map(exportView)))),
+  http.get('*/v1/admin/exports/:id/download', guarded('manageUsers', ({ c, d }, _r, p) => {
+    const x = S(c.tid).exports.find((e) => e.id === p.id);
+    if (!x) return notFound('Export');
+    const v = exportView(x);
+    if (v.status !== 'ready') return fail('CONFLICT', `the export is ${v.status}; download is available once it is ready`, 409);
+    audit(d, c.tid, c.sub, 'admin.export.download', `export:${x.id}`);
+    // a tiny stand-in zip (just the "PK" header): real exports stream the archive
+    return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Array(18).fill(0)]), {
+      headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="triagepilot-export-${x.id}.zip"`, 'X-Manifest-SHA256': v.manifest_sha256 ?? '' },
+    });
+  })),
   http.get('*/v1/admin/exports/:id', guarded('manageUsers', ({ c }, _r, p) => {
     const x = S(c.tid).exports.find((e) => e.id === p.id);
     return x ? ok(exportView(x)) : notFound('Export');
@@ -561,6 +648,23 @@ function applyConfig(tid: string, ch: NotificationChannel, cfg: Record<string, u
   return null;
 }
 
+type RunRec = { id: string; trigger: string; attempts: number; retry_of: string | null; created_by: string; created_at: string; startedAt: number; failClass: string | null };
+const RUN_CLASSES = ['raw_events', 'normalized_events', 'embeddings', 'model_traces', 'cases', 'audit', 'exports'] as const;
+function runStatus(r: RunRec) {
+  const p = pct(r.startedAt, 2500);
+  return p < 20 ? 'queued' : p < 100 ? 'running' : r.failClass ? 'partial' : 'succeeded';
+}
+function runView(r: RunRec) {
+  const status = runStatus(r);
+  const done = status === 'succeeded' || status === 'partial';
+  const results = done
+    ? Object.fromEntries(RUN_CLASSES.map((k, i) => [k, k === r.failClass ? { error: 'storage_timeout' } : k === 'audit' ? { deleted: 0, skipped: true, note: 'append-only: archive to the audit sink' } : { deleted: (i + 1) * 1_337 }]))
+    : {};
+  const { startedAt, failClass: _f, ...rest } = r;
+  void _f;
+  return { ...rest, status, results, error_category: status === 'partial' ? 'class_failed' : null, started_at: new Date(startedAt).toISOString(), finished_at: done ? new Date(startedAt + 2500).toISOString() : null };
+}
+
 function exportView(x: DataExport & { startedAt: number }): DataExport {
   const progress = pct(x.startedAt, 3500);
   const done = progress >= 100;
@@ -569,5 +673,5 @@ function exportView(x: DataExport & { startedAt: number }): DataExport {
     : undefined;
   const { startedAt: _s, ...rest } = x;
   void _s;
-  return { ...rest, status: done ? 'ready' : progress > 5 ? 'running' : 'queued', progress, files, manifest_sha256: done ? fakeSha256(x.id + 'manifest') : null, download_url: null };
+  return { ...rest, status: done ? 'ready' : progress > 5 ? 'running' : 'queued', progress, files, manifest_sha256: done ? fakeSha256(x.id + 'manifest') : null, download_url: done ? `/v1/admin/exports/${x.id}/download` : null };
 }

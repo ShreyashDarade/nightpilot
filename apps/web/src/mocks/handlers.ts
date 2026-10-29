@@ -223,9 +223,10 @@ export const invalid = (msg: string, field?: string) => fail('VALIDATION_ERROR',
 
 /** Acme lets its customer stakeholders comment on cases in the portal (contract: "comments allowed if the tenant enables it"). */
 export const PORTAL_COMMENTS: Record<string, boolean> = { tnt_acme: true };
-const permissionList = (role: Role, tid?: string) => [
+const permissionList = (role: Role) => [
   ...(['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'] as Capability[]).filter((c) => can(role, c)).map((c) => `tp:${c}`),
-  ...(role === 'customer_viewer' ? ['portal:read', ...(tid && PORTAL_COMMENTS[tid] ? ['cases:comment'] : [])] : can(role, 'triage') ? ['cases:comment'] : []),
+  // like the API: a customer's /me does not say whether portal comments are on (the comment route decides)
+  ...(role === 'customer_viewer' ? ['portal:read'] : can(role, 'triage') ? ['cases:comment'] : []),
 ];
 
 const hourly = (d: TenantDB) => {
@@ -294,7 +295,7 @@ export const handlers = [
     const u = USERS.find((x) => x.id === c.sub)!;
     const { password: _p, tenant_ids: _t, ...user } = u;
     void _p; void _t;
-    return ok({ user, tenant: TENANTS[c.tid]!, permissions: [...permissionList(c.role, c.tid), ...(u.platform ? ['platform'] : [])] });
+    return ok({ user, tenant: TENANTS[c.tid]!, permissions: [...permissionList(c.role), ...(u.platform ? ['platform'] : [])] });
   })),
 
   http.get('*/v1/system/health', guarded(null, ({ c }) => {

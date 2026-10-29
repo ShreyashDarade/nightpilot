@@ -30,10 +30,8 @@ test.describe('wired backend routes', () => {
     await w.getByRole('checkbox', { name: /I have reviewed/ }).check();
     await w.getByRole('button', { name: 'Next' }).click();
     await w.getByLabel('Name', { exact: true }).fill('Wazuh jobs');
-    await w.getByLabel('Manager API URL').fill('https://wazuh.acme.test:55000');
-    await w.getByLabel('API user').fill('triagepilot');
-    await w.getByLabel('TLS verification').selectOption('verify');
-    await w.getByLabel('API password').fill('first-secret-1');
+    await w.getByLabel('Wazuh indexer URL').fill('https://wazuh.acme.test:55000');
+    await w.getByLabel('Indexer credentials').fill('triagepilot:first-secret-1');
     await w.getByRole('button', { name: 'Create and test' }).click();
     await expect(w.getByText('Connection test passed')).toBeVisible();
     await w.getByRole('button', { name: /Backfill history/ }).click();
@@ -49,7 +47,7 @@ test.describe('wired backend routes', () => {
 
     await d.getByRole('tab', { name: 'Settings' }).click();
     await d.getByLabel('Poll interval (seconds)').fill('5');
-    await expect(d.getByText('At least 15 seconds.')).toBeVisible();
+    await expect(d.getByText('At least 15.')).toBeVisible();
     await d.getByLabel('Poll interval (seconds)').fill('120');
     await d.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Connector updated')).toBeVisible();
@@ -144,3 +142,60 @@ test.describe('AI safety controls', () => {
     await expect(panel.getByText('risk-policy-1.4a+candidate-critical-rules-2026-10')).toBeVisible();
   });
 });
+
+test.describe('backend item 12', () => {
+  test('retention: Run now, run history with per-class results, retry a partial run', async ({ page }) => {
+    await login(page, /Platform admin/);
+    await nav(page, 'Administration · Compliance', 'Data & compliance');
+    await page.getByRole('tab', { name: 'Retention' }).click();
+    await page.getByRole('button', { name: 'Run now' }).click();
+    await expect(page.getByText('Retention run queued')).toBeVisible();
+    const runs = page.getByRole('table', { name: 'Retention runs' });
+    await expect(runs.getByText('Partial')).toBeVisible({ timeout: 20_000 });
+    await expect(runs.getByRole('listitem').filter({ hasText: /Model traces: error \(Storage timeout\)/ })).toBeVisible();
+    await runs.getByRole('button', { name: /^Retry retention run / }).click();
+    await expect(page.getByText('Retry queued')).toBeVisible();
+    await expect(runs.getByText('Succeeded')).toBeVisible({ timeout: 20_000 });
+    await expect(runs.getByText(/retry of rr_/)).toBeVisible();
+  });
+
+  test('a finished data export downloads as a zip', async ({ page }) => {
+    await login(page, /Platform admin/);
+    await nav(page, 'Administration · Compliance', 'Data & compliance');
+    await page.getByRole('tab', { name: 'Data export' }).click();
+    await page.getByRole('button', { name: 'Start full export' }).click();
+    const btn = page.getByRole('button', { name: /^Download export / });
+    await expect(btn).toBeVisible({ timeout: 20_000 });
+    const req = page.waitForRequest((r) => /\/v1\/admin\/exports\/[^/]+\/download$/.test(r.url()));
+    const dl = page.waitForEvent('download');
+    await btn.click();
+    await req;
+    expect((await dl).suggestedFilename()).toMatch(/^triagepilot-export-.*\.zip$/);
+  });
+
+  test('portal settings: an admin turns customer comments off and the customer sees why', async ({ page }) => {
+    await login(page, /Platform admin/);
+    await nav(page, 'Administration · Users', 'Users & access');
+    await page.getByRole('tab', { name: 'Customer portal' }).click();
+    const sw = page.getByRole('switch', { name: /Customers may comment on their cases/ });
+    await expect(sw).toHaveAttribute('aria-checked', 'true');
+    await sw.click();
+    await expect(page.getByText('Portal comments turned off')).toBeVisible();
+    await expect(sw).toHaveAttribute('aria-checked', 'false');
+
+    // same browser (mock state is in memory): sign in as the customer without reloading
+    await page.getByRole('button', { name: /^Account menu for/ }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: /Customer \(portal\)/ }).first().click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/portal$/, { timeout: 60_000 });
+    await page.getByRole('navigation', { name: 'Portal' }).getByRole('link', { name: 'Cases' }).click();
+    await page.getByRole('table', { name: 'Cases' }).getByRole('link').first().click();
+    await page.getByLabel('Add a comment for your SOC team').fill('Is this host ours?');
+    await page.getByRole('button', { name: 'Send comment' }).click();
+    await expect(page.getByText('Comments are turned off', { exact: true })).toBeVisible();
+    await expect(page.getByText('Comments from the portal are turned off for your organisation.')).toBeVisible();
+    await expect(page.getByLabel('Add a comment for your SOC team')).toHaveCount(0);
+  });
+});
+

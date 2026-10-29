@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
 from tp_ingestion import BlobIntegrityError, BlobStore
@@ -296,17 +297,21 @@ def process_raw(
     if alert is None:
         prim = _primary_entity(ev.entities)
         ents = _merge_entities([], ev.entities)
-        alert = AlertRow(
-            id=ids.new("al", tenant_id), tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
+        new_id_ = ids.new("al", tenant_id)
+        # INSERT .. ON CONFLICT DO NOTHING on (tenant, fingerprint): two transactions creating the same alert at once (a poll and a backfill, two ingest calls) never
+        # raise UniqueViolation; the loser waits for the winner's commit, finds the row and simply attaches its event to it.
+        won = insert_ignore(db, AlertRow, dict(
+            id=new_id_, tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
             title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
             primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents,
             first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
             score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
             search_text="", created_at=now, updated_at=now,
-        )
-        db.add(alert)
-    else:
-        alert.occurrence_count += 1
+        ), conflict=["tenant_id", "fingerprint"])
+        alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
+        created = won and alert.id == new_id_
+    if not created:
+        alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
         alert.first_seen = min(alert.first_seen, ev.event_time)
         alert.last_seen = max(alert.last_seen, ev.event_time)
         alert.entities = _merge_entities(alert.entities, ev.entities)
@@ -438,6 +443,27 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     db.flush()
 
 
+def insert_ignore(db: Session, model: Any, values: dict[str, Any], conflict: list[str] | None = None) -> bool:  # noqa: ANN401
+    """``INSERT .. ON CONFLICT DO NOTHING`` (Postgres and SQLite). Returns True when THIS statement inserted the row. On another database it falls back to a savepoint
+    around a plain insert. Core-level, so the row is not in the session: read it back with a query when you need the object."""
+    dialect = db.get_bind().dialect.name
+    table = model.__table__
+    if dialect in ("postgresql", "sqlite"):
+        if dialect == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as dialect_insert
+        else:
+            from sqlalchemy.dialects.sqlite import insert as dialect_insert
+        stmt = dialect_insert(table).values(**values)
+        stmt = stmt.on_conflict_do_nothing(index_elements=conflict) if conflict else stmt.on_conflict_do_nothing()
+        return db.execute(stmt).rowcount == 1
+    try:
+        with db.begin_nested():
+            db.execute(table.insert().values(**values))
+        return True
+    except IntegrityError:
+        return False
+
+
 def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datetime) -> None:
     """Entities become asset records (source 'observed', criticality unknown) so the Intelligence view lists them."""
     want = {(e.kind, e.value): e for e in ev.entities if e.kind in {"host", "user", "cloud_resource"} and len(e.value) <= 300}
@@ -454,8 +480,9 @@ def _observe_assets(db: Session, tenant_id: str, ev: NormalizedEvent, now: datet
         if (kind, value) in have:
             continue
         digest = hashlib.sha1(f"{tenant_id}|{kind}|{value}".encode(), usedforsecurity=False).hexdigest()[:16]  # noqa: S324 - an id, not a security use
-        db.add(AssetRow(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,
-                        labels=list(ent.labels), owner=None, source="observed", updated_at=now))
+        # the id is derived from (tenant, kind, value): a concurrent transaction observing the same asset must not fail on the primary key
+        insert_ignore(db, AssetRow, dict(id=f"as_{digest}", tenant_id=tenant_id, kind=kind, value=value, criticality=ent.criticality,
+                                         labels=list(ent.labels), owner=None, source="observed", updated_at=now))
 
 
 def _fail(db: Session, ids: IdFactory, raw: RawEventRow, now: datetime, code: str, message: str, issues: list[dict]) -> ProcessOutcome:

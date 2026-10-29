@@ -49,7 +49,7 @@ from .db.base import tenant_session
 from .db.models import DeadLetterRow, RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
-from .ingest_service import TenantBusy
+from .ingest_service import TenantBusy, take_tenant_turn
 from .pipeline import IdFactory, finalize_alerts, finish_batch, preload_batch, prepare_raw, process_raw
 from .services import blobs, enrichment, queue
 
@@ -245,6 +245,17 @@ def tenant_mutex(tenant_id: str, wait_s: float) -> Iterator[None]:
         lock.release()
 
 
+@contextlib.contextmanager
+def write_turn(tenant_id: str, wait_s: float) -> Iterator[Any]:
+    """The consumer's write transaction for one tenant: this process's turn, then the database's, then a tenant session. ``tp_intake_write_seconds`` is how long the turn is
+    HELD (first statement to commit): the time other writers of the tenant (the API's row updates included) can be made to wait."""
+    with tenant_mutex(tenant_id, wait_s), tenant_session(tenant_id) as db:
+        take_tenant_turn(db, tenant_id, wait_s=wait_s)
+        held = time.monotonic()
+        yield db
+    metrics.INTAKE_WRITE.observe(time.monotonic() - held)
+
+
 class IntakeConsumer:
     def __init__(self, q: Any = None, *, batch: int | None = None, wait_s: float | None = None, max_attempts: int | None = None) -> None:  # noqa: ANN401
         s = get_settings()
@@ -370,8 +381,6 @@ class IntakeConsumer:
         2. ONE write transaction under the tenant's ingest turn: batch-read what the events need (dedup keys, alerts, assets), attach every event, ONE flush (multi-row
            INSERTs), then score / correlate once per alert;
         3. commit (the lock goes with it)."""
-        from .ingest_service import take_tenant_turn
-
         store, enrich, ids = blobs(), enrichment(), IdFactory()
         actors = {m.raw_event_id: str(m.extra.get("actor") or "system:intake") for m in msgs}
         with tenant_session(tenant_id, read_only=True) as db:
@@ -395,8 +404,7 @@ class IntakeConsumer:
             stub = RawEventRow(id=rid, tenant_id=tid, source=source, payload_ref=snapshot[rid][0])  # transient: only prepare_raw reads it
             data = blobs_by_id[rid]
             prepared[rid] = prepare_raw(store, ids, stub, data) if data is not None else None
-        with tenant_mutex(tenant_id, lock_wait_s), tenant_session(tenant_id) as db:
-            take_tenant_turn(db, tenant_id, wait_s=lock_wait_s)
+        with write_turn(tenant_id, lock_wait_s) as db:
             raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids), RawEventRow.mapping_status == QUEUED)
                                    .order_by(RawEventRow.received_at, RawEventRow.id)).scalars())
             if not raws:

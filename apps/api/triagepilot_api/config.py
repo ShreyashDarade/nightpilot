@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     elastic_ca_file: str | None = None  # PEM bundle to trust for https (self-managed clusters)
     search_index_prefix: str = "triagepilot"  # indices are <prefix>-alerts and <prefix>-events
     search_timeout_s: float = 3.0  # a search that takes longer falls back to the database for that request
+    ingest_mode: str = "auto"  # TP_INGEST_MODE: sync | async | auto (async in prod when the queue is kafka/redis, sync otherwise). async = POST /ingest/events returns 202 after storing + enqueueing
+    intake_consumers: int = 1  # consumer threads per API process (0 = none here: run `python -m triagepilot_api.intake_worker` elsewhere); only used in async mode
+    intake_batch: int = 200  # messages a consumer takes per pass
+    intake_batch_wait_ms: int = 200  # how long a consumer waits for stragglers to fill a batch
+    intake_max_attempts: int = 5  # an event that fails this many times is dead-lettered
+    intake_max_backlog: int = 200_000  # queue depth beyond which ingest answers 503 + Retry-After instead of accepting more
+    intake_sweep_age_s: int = 60  # accepted rows still "queued" after this long are re-published (publish failed / queue lost them)
     queue_backend: str = "auto"  # TP_QUEUE_BACKEND: auto (redis if TP_REDIS_URL answers, else in-process) | memory | redis | kafka (Redpanda / Apache Kafka)
     kafka_bootstrap: str | None = None  # TP_KAFKA_BOOTSTRAP: redpanda:9092[,broker2:9092]
     kafka_topic: str = "triagepilot.intake"

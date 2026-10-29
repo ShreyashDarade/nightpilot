@@ -10,24 +10,48 @@ permissions:
 
 env:
   DC: docker compose -p tp-prod -f deploy/prod/docker-compose.yml
+  # Self-contained CI: every image is built in the job from public base images. On GitHub runners pull bases from Docker Hub
+  # (the ECR Public mirror used on developer machines rate-limits anonymous pulls from shared runner IPs).
+  TP_BASE_REGISTRY: docker.io/library
+  # standard runners have 2 vCPUs: a container CPU limit above that is refused at creation
+  TP_API_CPUS: "2.0"
+  TP_PG_CPUS: "2.0"
+  IMAGES: tp-prod-api:local,tp-prod-worker:local,tp-prod-web:local,tp-prod-egress:local,tp-prod-postgres:local,tp-prod-backup:local,tp-prod-pdf:local
 
 jobs:
   images:
     name: Build prod images + trivy
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space (7 images + build cache + trivy DB do not fit next to the preinstalled SDKs)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - name: Build every image of the prod stack
         run: |
-          mkdir -p deploy/prod/secrets && touch deploy/prod/secrets/placeholder   # build needs no secret; compose wants the dir
+          mkdir -p deploy/prod/secrets   # compose resolves secret paths; building needs no secret value
           $DC build
-      - name: trivy, every HIGH/CRITICAL (the report is the artifact; the gate is the next step)
-        run: SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh || true
+          docker builder prune -af >/dev/null   # keep only the images: trivy needs the space
+          docker image ls 'tp-prod-*'
+          df -h /
+      - name: trivy, every HIGH/CRITICAL (fails here, with trivy's own message, if any image could not be scanned)
+        run: |
+          rc=0
+          TRIVY_IMAGES="$(echo "$IMAGES" | tr ',' ' ')" SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh || rc=$?
+          # findings alone (exit 1) are judged by the next step; a failed scan is fatal here
+          if [ -s deploy/prod/out/security/trivy-failures.txt ]; then
+            echo "::error::trivy could not scan: $(tr '\n' ' ' < deploy/prod/out/security/trivy-failures.txt)"
+            for f in deploy/prod/out/security/*.err; do echo "== $f"; tail -n 20 "$f"; done
+            exit 2
+          fi
+          echo "scan finished (exit $rc: 1 = findings present, judged by the gate)"
       - name: Gate 2 - every finding is fixed or has a documented acceptance (deploy/SECURITY_EXCEPTIONS.json)
-        run: python3 deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify
+        run: python3 deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify --expect "$IMAGES"
       - name: Summary
         if: always()
-        run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -35,20 +59,29 @@ jobs:
           path: deploy/prod/out/security/
 
   compose-smoke:
-    name: Prod compose smoke (TLS /readyz, isolation, migrations round-trip)
+    name: Prod compose smoke (TLS /readyz, isolation, drills, migrations round-trip)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq age
       - name: Secrets (generated per run, never printed)
         run: sh deploy/prod/init-secrets.sh
+      - name: Build our images (nothing of ours is ever pulled; services that reuse them have pull_policy never)
+        run: |
+          $DC build
+          docker builder prune -af >/dev/null
+          docker image ls 'tp-prod-*'
       - name: Boot the core stack
-        run: $DC up -d --build --wait --wait-timeout 600
+        run: $DC up -d --wait --wait-timeout 600
       - name: /readyz over TLS through Caddy (certificate verified against the stack's CA)
         run: |
           mkdir -p deploy/prod/certs

@@ -104,6 +104,38 @@ PACKAGES: dict[str, dict] = {
 }
 
 
+def report_name(image: str) -> str:
+    return "trivy-" + image.replace("/", "_").replace(":", "_") + ".json"
+
+
+def load_reports(directory: str, expect: list[str]) -> list[tuple[str, dict]]:
+    """Every trivy report, parsed. Exits 2 with a clear message (never a JSON traceback) when a report is empty or not JSON,
+    when the scan step recorded a failure, or when an expected image has no report: an unscanned image must never pass."""
+    problems: list[str] = []
+    failures = os.path.join(directory, "trivy-failures.txt")
+    if os.path.exists(failures):
+        problems += [f"scan failed: {ln.strip()}" for ln in open(failures, encoding="utf-8") if ln.strip()]
+    loaded: list[tuple[str, dict]] = []
+    for f in sorted(glob.glob(os.path.join(directory, "trivy-*.json"))):
+        try:
+            text = open(f, encoding="utf-8").read()
+            if not text.strip():
+                raise ValueError("empty file")
+            loaded.append((f, json.loads(text)))
+        except (OSError, ValueError) as exc:
+            problems.append(f"unreadable report {os.path.basename(f)}: {exc} (see {os.path.basename(f)}.err)")
+    have = {os.path.basename(f) for f, _ in loaded}
+    problems += [f"no report for {img} (expected {report_name(img)})" for img in expect if report_name(img) not in have]
+    if not loaded and not problems:
+        problems.append(f"no trivy-*.json reports in {directory}")
+    if problems:
+        for p in problems:
+            print(f"ERROR  {p}", file=sys.stderr)
+        print("security gate cannot decide: fix the scan first (trivy's own messages are in the *.err files)", file=sys.stderr)
+        sys.exit(2)
+    return loaded
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("reports")
@@ -111,12 +143,14 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="exit 1 if a finding is fixable or has no analysis (writes nothing)")
     ap.add_argument("--verify", action="store_true",
                     help="CI gate: exit 1 unless every HIGH/CRITICAL finding in the reports is in the COMMITTED exceptions file")
+    ap.add_argument("--expect", default="", help="comma-separated images that MUST have a valid report (e.g. tp-prod-api:local,...)")
     a = ap.parse_args()
+    reports = load_reports(a.reports, [x.strip() for x in a.expect.split(",") if x.strip()])
     if a.verify:
         accepted = {(e["id"], e["package"]) for e in json.load(open(a.out, encoding="utf-8"))["exceptions"]}
         open_findings = set()
-        for f in sorted(glob.glob(os.path.join(a.reports, "trivy-*.json"))):
-            for res in json.load(open(f, encoding="utf-8")).get("Results", []):
+        for f, data in reports:
+            for res in data.get("Results", []):
                 for v in res.get("Vulnerabilities") or []:
                     if v["Severity"] in ("HIGH", "CRITICAL") and (v["VulnerabilityID"], v["PkgName"]) not in accepted:
                         open_findings.add(f"{os.path.basename(f)}: {v['Severity']} {v['PkgName']} {v['VulnerabilityID']}"
@@ -129,10 +163,10 @@ def main() -> int:
     totals: dict[str, dict[str, int]] = {}
     missing: set[str] = set()
     fixable: list[str] = []
-    for f in sorted(glob.glob(os.path.join(a.reports, "trivy-*.json"))):
+    for f, data in reports:
         image = os.path.basename(f)[len("trivy-"):-len(".json")].replace("_local", ":local").replace("_", "/", 0)
         t = totals.setdefault(image, {"CRITICAL": 0, "HIGH": 0})
-        for res in json.load(open(f, encoding="utf-8")).get("Results", []):
+        for res in data.get("Results", []):
             for v in res.get("Vulnerabilities") or []:
                 sev = v["Severity"]
                 if sev not in ("CRITICAL", "HIGH"):

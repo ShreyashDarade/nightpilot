@@ -455,7 +455,7 @@ def insert_ignore(db: Session, model: Any, values: dict[str, Any], conflict: lis
             from sqlalchemy.dialects.sqlite import insert as dialect_insert
         stmt = dialect_insert(table).values(**values)
         stmt = stmt.on_conflict_do_nothing(index_elements=conflict) if conflict else stmt.on_conflict_do_nothing()
-        return db.execute(stmt).rowcount == 1
+        return db.execute(stmt.returning(table.c.id)).first() is not None  # RETURNING, not rowcount (a driver may report -1 or 0 for the row it did insert)
     try:
         with db.begin_nested():
             db.execute(table.insert().values(**values))

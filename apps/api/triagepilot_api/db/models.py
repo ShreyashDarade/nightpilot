@@ -957,3 +957,6 @@ LEAN_ALERT = (defer(AlertRow.search_text), defer(AlertRow.score), defer(AlertRow
 LEAN_ALERT_KEEP_SCORE = (defer(AlertRow.search_text), defer(AlertRow.score_state), defer(AlertRow.entities), defer(AlertRow.correlation_reasons), defer(AlertRow.priority_override))
 LEAN_RUN = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.result), defer(InvestigationRunRow.error))
 LEAN_RUN_KEEP_RESULT = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.error))  # metrics read result.verifier
+
+# Ticketing connector tables (FR-017) live in their own module; importing them here registers them on Base.metadata.
+from .ticketing_models import TicketAttemptRow, TicketDeliveryRow, TicketLinkRow  # noqa: E402, F401

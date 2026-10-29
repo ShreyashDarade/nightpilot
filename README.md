@@ -333,7 +333,9 @@ The console is at `https://triagepilot.localhost:8443`. What runs:
 | Ops | `backup` (scheduled encrypted pg_dump), `walg-basebackup` (daily WAL-G base backups + retention), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
 | Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`); Redpanda (`streaming`) |
 
-Images are pinned, base images come from the ECR Public mirror of the Docker official images (no Docker Hub rate limit), and
+Images are pinned. Base images come from the ECR Public mirror of the Docker official images by default (no Docker Hub rate
+limit); set `TP_BASE_REGISTRY=docker.io/library` to build from Docker Hub instead, as CI does (ECR rate-limits shared runners). Our
+own images are always built, never pulled (services that reuse one have `pull_policy: never`), and
 containers run non-root with read-only root filesystems, `cap_drop: ALL`, `no-new-privileges`, healthchecks and resource
 limits (exceptions, each commented in the compose file: the egress gateway's nginx master, Elasticsearch, Wazuh and Keycloak).
 Secrets are Docker secret files, read at start by `deploy/prod/bin/with-secrets.sh` or by the image's own `*_FILE` support,

@@ -14,9 +14,11 @@ parameter cases must pass) or a web test (`web:vitest:<path>::<test title>` / `w
 are checked for EXISTENCE only (the Vitest and Playwright runs are their own CI jobs).
 
 LANES. A link may carry `"lane": "postgres"` when its test needs a real Postgres (row-level security, append-only triggers) and SKIPS on the default SQLite run. The default
-run accepts a skip for those links only because every requirement also has at least one DEFAULT-lane test that passes (a link without a lane); `--postgres-url <sqlalchemy url>`
-(an EMPTY, migrated database; the tests seed and reset it) additionally runs the postgres-lane links against Postgres and records them as `postgres_lane` results, and then they must
-pass. Create one with: docker run postgres:16 ..., `createdb tp_trace`, `TP_DATABASE_URL=... alembic upgrade head`.
+run accepts a skip for those links only because every requirement also has at least one DEFAULT-lane test that passes (a link without a lane); `--postgres-admin-url <dsn>`
+additionally runs the postgres-lane links against Postgres and records them as `postgres_lane` results, and then they must
+pass. `--postgres-admin-url postgresql+psycopg://postgres:<pw>@127.0.0.1:<port>/postgres` (a superuser DSN of any Postgres 16 with pg_trgm) makes the script do all of it: it creates a
+throwaway database, runs `alembic upgrade head`, lets the NON-owner role `triagepilot_app` log in (RLS and the audit/case-timeline append-only grants only bind a non-owner), runs the
+postgres-lane nodes as that role, and drops the database. (The tests' fixtures seed with reset, so each run needs a fresh empty database.)
 
 Output: evals/reports/traceability.json (per link: status passed | failed | skipped | missing, tests run), a hash of the inputs so a stale report is detectable, and a
 summary. The contract test tests/contract/test_traceability.py fails when a Must requirement has no passing linked test.
@@ -132,6 +134,35 @@ def _node_from_junit(classname: str, name: str) -> str:
     return f"{classname}::{name}"
 
 
+def postgres_lane(admin_url: str, nodes: list[str]) -> dict[str, str]:
+    """Run `nodes` against a throwaway migrated Postgres database as the non-owner app role; returns the same {node: state} map as run_pytest."""
+    import os
+    import secrets
+    from urllib.parse import urlsplit, urlunsplit
+
+    import psycopg
+
+    split = urlsplit(admin_url.replace("postgresql+psycopg://", "postgresql://"))
+    dbname = f"tp_trace_{secrets.token_hex(4)}"
+    pw = secrets.token_urlsafe(12)
+    dsn = lambda user, password, db: f"postgresql+psycopg://{user}:{password}@{split.hostname}:{split.port or 5432}/{db}"  # noqa: E731
+    admin_dsn = urlunsplit(split)
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute(f'CREATE DATABASE "{dbname}"')
+    try:
+        owner_url = dsn(split.username, split.password, dbname)
+        env = {**os.environ, "TP_ENV": "test", "TP_DATABASE_URL": owner_url, "TP_JWT_SECRET": "trace-jwt-secret-0123456789abcdef0123456789",
+               "TP_RUN_TOKEN_SECRET": "trace-run-secret-0123456789abcdef0123456789", "TP_SECRETS_KEY": "trace-secrets-key-0123456789abcdef0123456789"}
+        subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True)
+        with psycopg.connect(admin_dsn, autocommit=True) as conn:
+            conn.execute(f"ALTER ROLE triagepilot_app LOGIN PASSWORD '{pw}'")
+            conn.execute(f'GRANT CONNECT ON DATABASE "{dbname}" TO triagepilot_app')
+        return run_pytest(nodes, {"TP_TEST_DATABASE_URL": dsn("triagepilot_app", pw, dbname)})
+    finally:
+        with psycopg.connect(admin_dsn, autocommit=True) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{dbname}" WITH (FORCE)')
+
+
 def run_pytest(nodes: list[str], env_extra: dict[str, str] | None = None) -> dict[str, str]:
     """{full test node id: passed|failed|skipped} for every test the linked nodes select (read from a junit xml: -rA output has no node id for a skip)."""
     import os
@@ -165,14 +196,15 @@ def status_for(node: str, results: dict[str, str]) -> tuple[str, int]:
     return "passed", len(hits)
 
 
-def build_report(run: bool, postgres_url: str | None = None) -> dict:
+def build_report(run: bool, postgres_admin_url: str | None = None) -> dict:
     reqs, links = load_inputs()
     problems = validate_links(reqs, links)
     all_links = [lk for e in links.values() for lk in e.get("links", []) if not lk["node"].startswith("web:")]
     pytest_nodes = sorted({lk["node"] for lk in all_links})
     pg_nodes = sorted({lk["node"] for lk in all_links if lk.get("lane") == "postgres"})
     results = run_pytest(pytest_nodes) if run and not problems else {}
-    pg_results = run_pytest(pg_nodes, {"TP_TEST_DATABASE_URL": postgres_url}) if run and not problems and postgres_url and pg_nodes else {}
+    postgres_url = postgres_admin_url
+    pg_results = postgres_lane(postgres_admin_url, pg_nodes) if run and not problems and postgres_admin_url and pg_nodes else {}
     rows = []
     for r in reqs:
         e = links.get(r["id"], {"links": [], "coverage": "none", "gap": "no entry", "owner": ""})
@@ -224,7 +256,7 @@ def print_table(rep: dict) -> None:
     if rep["link_problems"]:
         print("LINK PROBLEMS:", *rep["link_problems"], sep="\n  ")
     pg = s["postgres_lane"]
-    print(f"Postgres lane: {pg['links']} links, {'ran, ' + str(pg['passed']) + ' passed' if pg['ran'] else 'not run on this report (use --postgres-url)'}")
+    print(f"Postgres lane: {pg['links']} links, {'ran, ' + str(pg['passed']) + ' passed' if pg['ran'] else 'not run on this report (use --postgres-admin-url)'}")
     for g in s["must_not_strong"]:
         print(f"  gap {g['id']} ({g['coverage']}, owner {g['owner']}): {g['gap'][:160]}")
 
@@ -233,9 +265,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-run", action="store_true")
     ap.add_argument("--strict", action="store_true")
-    ap.add_argument("--postgres-url", help="run the postgres-lane links against this (empty, migrated) database")
+    ap.add_argument("--postgres-admin-url", help="superuser DSN of a Postgres 16: runs the postgres-lane links on a throwaway migrated database as the non-owner app role")
     a = ap.parse_args(argv)
-    rep = build_report(run=not a.no_run, postgres_url=a.postgres_url)
+    rep = build_report(run=not a.no_run, postgres_admin_url=a.postgres_admin_url)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", "utf-8")
     print_table(rep)

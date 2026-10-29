@@ -89,6 +89,9 @@ def _envelope(delivery_id: str, tenant_id: str, event: str, data: dict[str, Any]
 # ------------------------------------------------------------------ rendering
 
 
+_UNSAFE_HEADER = re.compile(r"[\r\n<>\x00]")
+
+
 def _one_line(s: Any, limit: int = 200) -> str:  # noqa: ANN401
     return re.sub(r"[\r\n\t]+", " ", str(s or "")).strip()[:limit]
 
@@ -96,12 +99,12 @@ def _one_line(s: Any, limit: int = 200) -> str:  # noqa: ANN401
 def headline(event: str, data: dict[str, Any]) -> str:
     d = data
     return {
-        "page.created": f"Page ({d.get('priority')}): {_one_line(d.get('reason'), 160)}",
-        "page.unacked_sla": f"Page NOT acknowledged within its SLA ({d.get('priority')}): {_one_line(d.get('reason'), 140)}",
+        "page.created": f"Page ({_one_line(d.get('priority'), 20)}): {_one_line(d.get('reason'), 160)}",
+        "page.unacked_sla": f"Page NOT acknowledged within its SLA ({_one_line(d.get('priority'), 20)}): {_one_line(d.get('reason'), 140)}",
         "incident.critical": f"Critical incident: {_one_line(d.get('title'), 160)}",
-        "action.pending_approval": f"Action awaiting approval: {d.get('action_type')} on {_one_line(d.get('target'), 80)}",
+        "action.pending_approval": f"Action awaiting approval: {_one_line(d.get('action_type'), 60)} on {_one_line(d.get('target'), 80)}",
         "report.ready": f"Report ready: {_one_line(d.get('title'), 160)}",
-        "connector.failing": f"Connector failing: {_one_line(d.get('name'), 80)} ({d.get('last_error_category') or 'unknown'})",
+        "connector.failing": f"Connector failing: {_one_line(d.get('name'), 80)} ({_one_line(d.get('last_error_category'), 40) or 'unknown'})",
         "test": "Test notification from TriagePilot",
     }.get(event, event)
 
@@ -210,12 +213,17 @@ def send_email(config: dict[str, Any], secret: str | None, payload: dict[str, An
         target = net_guard.check_host(host, port, plain=(tls == "none"))
     except net_guard.OutboundBlocked:
         return SendResult(False, category="outbound_blocked", permanent=True)
+    if any(_UNSAFE_HEADER.search(v) for v in (sender, *recipients)):  # an address with CR/LF/angle brackets could add recipients or headers: refuse, never "clean up"
+        return SendResult(False, category="config_invalid", permanent=True)
     msg = EmailMessage()
     msg["From"] = sender
     msg["To"] = ", ".join(recipients)
+    # every value is one physical line (CR/LF/TAB collapsed) BEFORE it reaches the library: a long Subject is then folded by the library at a space (RFC 5322 folding
+    # = the next line starts with whitespace and belongs to the same header), which can never start a new header. (Python 3.11's parser keeps that fold when reading a
+    # message back, 3.12+ unfolds it: tests compare unfolded values and header NAMES.)
     msg["Subject"] = f"[TriagePilot] {_one_line(headline(payload['event'], payload.get('data', {})), 150)}"
-    msg["X-TP-Event"] = payload["event"]
-    msg["X-TP-Delivery"] = payload["id"]
+    msg["X-TP-Event"] = _one_line(payload["event"], 80)
+    msg["X-TP-Delivery"] = _one_line(payload["id"], 80)
     msg.set_content(body_text(payload))
     try:
         if _smtp_factory is not None:

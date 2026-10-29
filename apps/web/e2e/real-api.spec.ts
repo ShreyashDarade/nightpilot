@@ -1,23 +1,18 @@
-import { execSync } from 'node:child_process';
-import path from 'node:path';
-import { expect, request as pwRequest, test, type APIRequestContext, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect, request as pwRequest, test, type Page } from '@playwright/test';
 
 /**
  * M3: the core flow against the REAL API (no mocks). Skipped unless E2E_REAL_API=1.
  *
- *   # API on :8000 (seeded); a web build with VITE_USE_MOCKS=false on some port:
+ *   # API on :8000; a web build with VITE_USE_MOCKS=false on some port:
  *   VITE_USE_MOCKS=false VITE_API_URL= npx vite --port 5181      # empty URL = same-origin /v1 proxy (vite.config)
  *   E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5181 npx playwright test e2e/real-api.spec.ts
  *
- * The alert is picked at runtime (see candidates()), so the spec works on any seed. Each run escalates one
- * alert to a case, so a seed eventually runs out of usable alerts. Then either:
- *   - reseed yourself from the repo root:  uv run python scripts/dev.py --reseed --no-history   (seconds), or
- *   - add E2E_RESEED=1 and this spec runs that reseed once before its tests.
- * Reseeding DROPS the dev database, so it never happens by default. A running dev API on SQLite serves the
- * fresh data without a restart. (The full reseed with 14 days of history takes minutes: not for loops.)
+ * Repeatable without a reseed: before the core flow, the spec ingests its OWN Wazuh-shaped PowerShell -> LSASS chain
+ * (POST /v1/ingest/events as the SOC manager, who holds ingest:write) on a host, user and agent that are unique to this
+ * run, so the alert fingerprint is new every time. The deterministic investigation scores that chain true-positive
+ * (credential access plus a high rule level) and proposes isolate_host on the run's own host.
  */
-const RESEED_CMD = 'uv run python scripts/dev.py --reseed --no-history';
-const NO_ALERT = `No usable alert left in this seed (needs an un-cased host alert whose investigation proposes an action). Reseed from the repo root with "${RESEED_CMD}", or rerun with E2E_RESEED=1 to have this spec do it (it wipes the dev DB).`;
 const REAL = process.env.E2E_REAL_API === '1';
 const API = (process.env.E2E_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
 test.skip(!REAL, 'set E2E_REAL_API=1 (and E2E_BASE_URL to a VITE_USE_MOCKS=false build) to run against the real API');
@@ -26,40 +21,59 @@ test.setTimeout(240_000);
 // the same test passes with tracing off. Failures still produce the error-context snapshot.
 test.use({ trace: 'off' });
 
-test.beforeAll(() => {
-  if (!REAL || process.env.E2E_RESEED !== '1') return;
-  const root = path.resolve(__dirname, '../../..');
-  execSync(RESEED_CMD, { cwd: root, stdio: 'inherit', timeout: 120_000 });
-});
+interface AlertRow { id: string; title: string; status: string; case_id: string | null; primary_entity: { kind: string; value: string } | null; attack_techniques: string[] }
+interface OwnAlert { alert: AlertRow; host: string; user: string }
 
-interface AlertRow { id: string; status: string; case_id: string | null; latest_run_status: string | null; primary_entity: { kind: string; value: string } | null; attack_techniques: string[] }
-
-/**
- * Candidate alerts for the flow, best first: un-cased host alerts whose latest run already proposed an action
- * (re-running them is deterministic), then fresh host alerts with endpoint-compromise techniques, then any fresh one.
- */
-async function candidates(request: APIRequestContext): Promise<AlertRow[]> {
-  const login = await request.post(`${API}/v1/auth/login`, { data: { email: 'l2@acme.test', password: 'demo1234' } });
-  expect(login.ok()).toBeTruthy();
-  const headers = { Authorization: `Bearer ${(await login.json()).data.token as string}` };
-  const all = (await (await request.get(`${API}/v1/alerts?limit=200`, { headers })).json()).data as AlertRow[];
-  const rows = all.filter((a) => !a.case_id && a.primary_entity?.kind === 'host' && a.status !== 'closed' && a.status !== 'suppressed');
-  // Hosts with ransomware / credential-dumping / lateral-movement alerts: the agent finds a chain there and proposes isolation.
-  const hot = new Set(all.filter((a) => a.primary_entity?.kind === 'host' && a.attack_techniques.some((t) => /^T(1486|1003|1021)/.test(t))).map((a) => a.primary_entity!.value));
-  const runs = ((await (await request.get(`${API}/v1/investigations`, { headers })).json()).data as { id: string; alert_id: string; status: string }[]).slice(0, 25);
-  const proposing = new Set<string>();
-  for (const r of runs) {
-    if (r.status !== 'completed' && r.status !== 'needs_review') continue;
-    const run = (await (await request.get(`${API}/v1/investigations/${r.id}`, { headers })).json()).data as { result?: { proposed_actions?: unknown[] } };
-    if (run.result?.proposed_actions?.length) proposing.add(r.alert_id);
+/** Ingests a fresh two-event chain on a unique host and returns the credential-dumping alert it creates. */
+async function ingestOwnAlert(): Promise<OwnAlert> {
+  const ctx = await pwRequest.newContext();
+  try {
+    const u = randomUUID().replace(/-/g, '').slice(0, 10);
+    const host = `e2e-ws-${u}`;
+    const user = `e2e.user.${u}`;
+    const ip = `10.77.${parseInt(u.slice(0, 2), 16)}.${parseInt(u.slice(2, 4), 16)}`;
+    const ts = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString().replace('Z', '+0000');
+    const event = (n: number, minAgo: number, level: number, ruleId: string, description: string, mitre: string, groups: string[], log: string) => ({
+      timestamp: ts(minAgo),
+      rule: { level, description, id: ruleId, groups, firedtimes: 1, mitre: { id: [mitre], tactic: [], technique: [] } },
+      agent: { id: u.slice(0, 3), name: host, ip },
+      manager: { name: 'wazuh-e2e' },
+      id: `${Date.now()}.e2e-${u}-${n}`,
+      decoder: { name: 'windows_eventchannel' },
+      location: 'EventChannel',
+      full_log: log,
+      data: { srcuser: user, dstuser: user, win: { eventdata: { image: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', targetUserName: user } } },
+    });
+    const events = [
+      event(1, 6, 12, '92057', 'Powershell process spawned with encoded command', 'T1059.001', ['windows', 'powershell'], `powershell.exe -nop -w hidden -enc SQBFAFgA run by ${user} on ${host}`),
+      event(2, 3, 13, '92900', 'LSASS process memory accessed (possible credential dumping)', 'T1003.001', ['windows', 'credential_access'], `Process accessed lsass.exe memory on ${host} as ${user}`),
+    ];
+    const login = await ctx.post(`${API}/v1/auth/login`, { data: { email: 'manager@acme.test', password: 'demo1234' } });
+    expect(login.ok(), await login.text()).toBeTruthy();
+    const headers = { Authorization: `Bearer ${(await login.json()).data.token as string}` };
+    const ing = await ctx.post(`${API}/v1/ingest/events`, { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data: { source: 'wazuh', events } });
+    expect(ing.ok(), await ing.text()).toBeTruthy();
+    const accepted = (await ing.json()).data as { accepted: number; duplicates: number; rejected: unknown[] };
+    expect(accepted, JSON.stringify(accepted)).toMatchObject({ accepted: 2, duplicates: 0, rejected: [] });
+    // Ingest scores and correlates synchronously; poll briefly anyway in case the pipeline goes async.
+    let alert: AlertRow | undefined;
+    for (let i = 0; i < 20 && !alert; i++) {
+      const rows = (await (await ctx.get(`${API}/v1/alerts`, { headers, params: { q: host, limit: 200 } })).json()).data as AlertRow[];
+      alert = rows.find((a) => a.attack_techniques.some((t) => t.startsWith('T1003')) && JSON.stringify(a).includes(host));
+      if (!alert) await new Promise((r) => setTimeout(r, 500));
+    }
+    expect(alert, `no alert appeared for ${host}`).toBeTruthy();
+    return { alert: alert!, host, user };
+  } finally {
+    await ctx.dispose();
   }
-  const likely = (a: AlertRow) => a.attack_techniques.some((t) => /^T(1486|1059|1021|1611|1003|1055|1098|1136)/.test(t));
-  const fresh = rows.filter((a) => a.status === 'new' && !a.latest_run_status);
-  const onHot = (a: AlertRow) => hot.has(a.primary_entity!.value);
-  const order = [...rows.filter((a) => proposing.has(a.id)), ...fresh.filter(likely), ...rows.filter(onHot), ...fresh];
-  if (!order.length) return [];
-  return [...new Map(order.map((a) => [a.id, a])).values()].slice(0, 4);
 }
+
+let own: OwnAlert;
+test.beforeAll(async () => {
+  if (!REAL) return;
+  own = await ingestOwnAlert();
+});
 
 async function signIn(page: Page, email: string) {
   await page.goto('/login');
@@ -84,33 +98,21 @@ async function hold(page: Page, button: ReturnType<Page['getByRole']>, ms: numbe
   await page.keyboard.up(' ');
 }
 
-test('L2 investigates, escalates and proposes isolation; a manager approves and executes; the audit log shows it', async ({ page, request }) => {
+test('L2 investigates, escalates and proposes isolation; a manager approves and executes; the audit log shows it', async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
-  // L2: alert detail -> start investigation -> cited findings. Whether the agent proposes an action depends on
-  // the alert, so try fresh host alerts (likeliest first) until a run yields a proposal.
+  // L2: this run's own alert -> start investigation -> cited findings and an isolate_host proposal on its host.
   await signIn(page, 'l2@acme.test');
   const proposals = page.getByRole('region', { name: 'AI-proposed actions' }).locator('div.glass-ai');
-  let alert: AlertRow | undefined;
-  const cands = await candidates(request);
-  test.skip(cands.length === 0, NO_ALERT);
-  for (const cand of cands) {
-    await page.goto(`/alerts/${cand.id}`);
-    await page.getByRole('button', { name: /Start AI investigation|Re-run investigation/ }).click();
-    await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible(); // opens the live workbench
-    await expect(page.getByText(/Verified|Needs review/).first()).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText('AI · generated').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Evidence \d+/ }).first()).toBeVisible();
-    await page.goto(`/alerts/${cand.id}`);
-    await expect(proposals.first().or(page.getByText('No actions proposed.'))).toBeVisible({ timeout: 20_000 });
-    if ((await proposals.count()) > 0) {
-      alert = cand;
-      break;
-    }
-    console.warn(`[real-api] ${cand.id}: the agent proposed no action; trying the next alert`);
-  }
-  test.skip(!alert, NO_ALERT);
-  if (!alert) return;
+  const alert = own.alert;
+  await page.goto(`/alerts/${alert.id}`);
+  await page.getByRole('button', { name: /Start AI investigation|Re-run investigation/ }).click();
+  await expect(page.getByRole('region', { name: 'Investigation execution graph' })).toBeVisible(); // opens the live workbench
+  await expect(page.getByText(/Verified|Needs review/).first()).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText('AI · generated').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Evidence \d+/ }).first()).toBeVisible();
+  await page.goto(`/alerts/${alert.id}`);
+  await expect(proposals.filter({ hasText: 'Isolate host' }).first()).toBeVisible({ timeout: 30_000 });
 
   // escalate to a case
   await page.getByRole('button', { name: 'Escalate to case' }).click();
@@ -121,13 +123,10 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
 
   // propose isolation from the AI proposal (a request only; nothing executes)
   await expect(proposals.first()).toBeVisible();
-  // the agent may propose isolating a related host, not only the alert's primary entity
-  const isolate = proposals.filter({ hasText: 'Isolate host' });
-  const useIsolate = (await isolate.count()) > 0;
-  if (!useIsolate) console.warn(`[real-api] ${alert.id}: no isolate_host proposal; using the first AI proposal instead`);
-  const proposal = useIsolate ? isolate.first() : proposals.first();
-  const label = useIsolate ? 'Isolate host' : (await proposal.locator('span').first().innerText()).trim();
+  const proposal = proposals.filter({ hasText: 'Isolate host' }).first();
+  const label = 'Isolate host';
   const target = (await proposal.locator('span.font-mono').first().innerText()).trim();
+  expect(target).toBe(own.host);
   await proposal.getByRole('button', { name: 'Request approval' }).click();
   await expect(proposal.getByText('Requested')).toBeVisible();
 

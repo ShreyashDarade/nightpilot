@@ -119,10 +119,30 @@ fi
 if ! skip trivy; then
   note "## trivy (images built by the prod stack; HIGH and CRITICAL)"
   IMAGES=${TRIVY_IMAGES:-"tp-prod-api:local tp-prod-worker:local tp-prod-web:local tp-prod-egress:local tp-prod-postgres:local tp-prod-backup:local tp-prod-pdf:local"}
+  # vulnerability DBs: the ECR mirror first, GHCR as fallback (GHCR rate-limits anonymous DB downloads on shared CI runners,
+  # which makes trivy exit 1 with an EMPTY report)
+  DB_REPO=${TRIVY_DB_REPOSITORY:-public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2}
+  JAVA_DB_REPO=${TRIVY_JAVA_DB_REPOSITORY:-public.ecr.aws/aquasecurity/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1}
+  : > "$OUT/trivy-failures.txt"
   for img in $IMAGES; do
     f="$OUT/trivy-$(echo "$img" | tr '/:' '__').json"
+    rm -f "$f.failed"
+    if ! $D image inspect "$img" >/dev/null 2>&1; then
+      note "- $img: SCAN FAILED: the image does not exist locally (build it first)"
+      echo "$img image-missing" >> "$OUT/trivy-failures.txt"; bad=1; rm -f "$f"; continue
+    fi
     $D run --rm -v /var/run/docker.sock:/var/run/docker.sock -v tp-trivy-cache:/root/.cache/ ghcr.io/aquasecurity/trivy:0.64.1 \
-      image --quiet --scanners vuln --severity HIGH,CRITICAL ${TRIVY_FLAGS:-} --format json "$img" > "$f" 2>"$f.err"
+      image --quiet --scanners vuln --severity HIGH,CRITICAL --db-repository "$DB_REPO" --java-db-repository "$JAVA_DB_REPO" \
+      --timeout 15m ${TRIVY_FLAGS:-} --format json "$img" > "$f" 2>"$f.err"
+    trc=$?
+    if [ $trc != 0 ] || [ ! -s "$f" ] || ! "$PY" -c "import json,sys; json.load(open(sys.argv[1]))" "$f" 2>/dev/null; then
+      note "- $img: SCAN FAILED (trivy exit $trc, report $( [ -s "$f" ] && echo 'not JSON' || echo 'empty' )); trivy said:"
+      tail -n 8 "$f.err" | sed 's/^/    /' | tee -a "$SUMMARY"
+      echo "$img trivy-exit-$trc" >> "$OUT/trivy-failures.txt"
+      mv -f "$f" "$f.failed" 2>/dev/null || true   # never leave a broken report where the exceptions gate would read it
+      bad=1
+      continue
+    fi
     "$PY" - "$f" "$img" <<'PY' > "$OUT/.part"
 import json, sys
 from collections import Counter

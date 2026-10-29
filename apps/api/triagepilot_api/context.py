@@ -4,6 +4,7 @@ permission checks, audit helper and the unit-of-work route class."""
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,6 +36,7 @@ class RequestContext:
     is_platform: bool = False
     session_id: str | None = None  # the server-side session behind this access token (None for legacy/dev tokens)
     deferred_audits: list[dict[str, Any]] = field(default_factory=list)
+    after_commit: list[Callable[[], None]] = field(default_factory=list)  # run once the request transaction has committed (e.g. publish to the intake queue)
 
     @property
     def permissions(self) -> frozenset[Permission]:
@@ -86,7 +88,7 @@ _WRITING_GETS = ("/export", "/raw", "/download", "/usage/metering")  # GETs that
 
 def _is_read_only(request: Request) -> bool:
     path = request.url.path
-    if request.method != "GET" or any(path.endswith(s) for s in _WRITING_GETS):
+    if request.method != "GET" or any(path.endswith(s) for s in _WRITING_GETS) or "/admin/dead-letters/" in path:  # (inspecting a dead letter is audited)
         return False
     return not (path.startswith("/v1/connectors/") and path.endswith("/health"))
 
@@ -185,6 +187,11 @@ class UnitOfWorkRoute(APIRoute):
                 except Exception:
                     await run_in_threadpool(ctx.db.rollback)
                     raise
+                for fn in ctx.after_commit:  # a failure here never fails a request whose data is already committed
+                    try:
+                        await run_in_threadpool(fn)
+                    except Exception:  # noqa: BLE001
+                        logging.getLogger("triagepilot.context").warning("after-commit hook failed", exc_info=True)
             response.headers["X-Request-ID"] = getattr(request.state, "request_id", "")
             return response
 

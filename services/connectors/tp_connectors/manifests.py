@@ -134,7 +134,7 @@ def run_connection_test(connector_type: str, config: dict, has_secret: bool) -> 
         if not config.get(key):
             ok = False
             diag.append(f"Missing required setting '{key}'.")
-    if connector_type in {"wazuh", "elastic", "webhook_action"} and not has_secret:
+    if connector_type in {"wazuh", "elastic", "webhook_action", "jira", "servicenow"} and not has_secret:
         ok = False
         diag.append("No credential configured. Provide a secret (it is stored by reference only).")
     if ok:

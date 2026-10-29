@@ -60,8 +60,12 @@ def validate(s: Settings) -> list[str]:
     p: list[str] = []
     if s.env not in _KNOWN_ENVS:
         p.append(f"TP_ENV must be one of {sorted(_KNOWN_ENVS)}")
+    if s.ingest_mode not in ("auto", "sync", "async"):
+        p.append("TP_INGEST_MODE must be auto, sync or async")
     if s.env != "prod":
         return p  # the strict profile only applies to prod; dev/test keep their conveniences
+    if s.ingest_mode == "async" and s.queue_backend not in ("kafka", "redis"):
+        p.append("TP_INGEST_MODE=async in prod needs a durable queue: set TP_QUEUE_BACKEND=kafka (Redpanda/Kafka) or redis (an in-process queue loses accepted events on restart)")
     secrets = {"TP_JWT_SECRET": s.jwt_secret, "TP_RUN_TOKEN_SECRET": s.run_token_secret}
     if s.secrets_provider == "env":
         secrets["TP_SECRETS_KEY"] = s.secrets_key

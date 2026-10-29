@@ -68,10 +68,15 @@ class SwitchData(BaseModel):
     tenant: Tenant
 
 
+class PortalInfo(BaseModel):
+    comments_enabled: bool
+
+
 class MeData(BaseModel):
     user: User
     tenant: Tenant
     permissions: list[str]
+    portal: PortalInfo | None = None  # only for the customer_viewer role: lets the portal hide the comment box up front instead of learning from a 403
 
 
 def _origin_ok(request: Request) -> bool:
@@ -424,5 +429,11 @@ def me(ctx: RequestContext = Depends(current)) -> dict:
     tenant = ctx.db.get(TenantRow, ctx.tenant_id)
     user = ctx.db.get(UserRow, ctx.user_id)
     assert tenant is not None and user is not None
+    portal = None
+    if ctx.role == "customer_viewer":
+        from ..db.models import TenantPolicyRow
+
+        policy = ctx.db.get(TenantPolicyRow, ctx.tenant_id)
+        portal = PortalInfo(comments_enabled=bool(policy and policy.portal_comments))
     return ok(ctx, MeData(user=user_out(user, ctx.role), tenant=tenant_out(tenant),
-                          permissions=sorted(p.value for p in ctx.permissions)))
+                          permissions=sorted(p.value for p in ctx.permissions), portal=portal))

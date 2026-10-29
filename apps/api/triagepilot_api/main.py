@@ -14,7 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse, Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import metrics, otel, perf, prod_config, readiness, runs
+from . import intake, metrics, otel, perf, prod_config, readiness, runs
 from .config import Settings, get_settings
 from .db.base import init_engine, system_session
 from .errors import install_error_handlers
@@ -31,6 +31,7 @@ from .routes import (
     auth,
     cases,
     connectors,
+    dead_letters,
     hunts,
     ingest,
     intel,
@@ -67,7 +68,7 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
 
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
-    from . import action_callbacks, audit_sink, connector_runtime, leases, retention
+    from . import action_callbacks, audit_sink, connector_runtime, intake, leases, retention
     from . import notifications as notifier
     from .search_index import searcher
 
@@ -79,6 +80,8 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         notifier.run_due()
         audit_sink.run_due()
         retention.sweep_all()
+        if intake.resolve_mode() == "async":
+            intake.sweep()  # accepted-but-unqueued events are re-published
 
     while not stop.wait(interval_s):
         try:
@@ -115,6 +118,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
             logging.getLogger("triagepilot.run_executor").warning("run recovery skipped", exc_info=True)
         stop = threading.Event()
+        if intake.resolve_mode(settings) == "async" and settings.intake_consumers > 0:
+            intake.start_consumers(stop, settings.intake_consumers)  # normalize -> score -> correlate in batches (or run `python -m triagepilot_api.intake_worker` elsewhere)
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
             threading.Thread(target=_connector_loop, args=(stop,), name="connector-poller", daemon=True).start()
@@ -158,7 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data, dead_letters):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

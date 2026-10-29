@@ -253,7 +253,8 @@ def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids
             key = "coalesce(h.v, '(none)')"
             join = "LEFT JOIN LATERAL (SELECT DISTINCT x->>'value' AS v FROM jsonb_array_elements(e.entities) x WHERE x->>'kind' = :gk) h ON true"
             params["gk"] = q.group_by
-        sql = f"SELECT {key} AS k, count(*) AS n, min(e.event_time), max(e.event_time) FROM e {join} WHERE {cond} GROUP BY 1 ORDER BY n DESC, k COLLATE \"C\" LIMIT 200"
+        sql = (f"SELECT g.k, g.n, g.f, g.l FROM (SELECT {key} AS k, count(*) AS n, min(e.event_time) AS f, max(e.event_time) AS l FROM e {join} WHERE {cond} GROUP BY 1) g "
+               f"ORDER BY g.n DESC, g.k COLLATE \"C\" LIMIT 200")
         for k, n, first, last in run(sql):
             groups.append(HuntGroup(key=k, count=n, first_seen=first, last_seen=last))
     matched = _load_rows(db, tenant_id, matched_ids)

@@ -53,6 +53,7 @@ MODEL_UNMETERED = Counter("tp_model_unmetered_calls_total", "Hosted model calls 
 MODEL_TOKENS = Counter("tp_model_tokens_total", "Reported model tokens", ["provider", "purpose", "direction"], registry=REGISTRY)
 
 INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and result", ["source", "result"], registry=REGISTRY)
+INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed)", ["result"], registry=REGISTRY)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)

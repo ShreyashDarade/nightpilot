@@ -5,6 +5,7 @@
 services:
   loadtest-seed:
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built by the api service
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["python", "/opt/tp/seed_loadtest.py"]
     environment:

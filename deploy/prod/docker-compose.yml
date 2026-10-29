@@ -113,6 +113,10 @@ services:
     build:
       context: ../..
       dockerfile: deploy/prod/web/Dockerfile
+      args:
+        NODE_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/node:22.17.0-alpine
+        CADDY_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/caddy:2.11.7-alpine
+        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-alpine
     environment:
       TP_DOMAIN: ${TP_DOMAIN:-triagepilot.localhost}
       TP_ACME_EMAIL: ${TP_ACME_EMAIL:-ops@triagepilot.localhost}
@@ -141,7 +145,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.api
       args:
-        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.18-slim-trixie}
+        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
     environment:
@@ -160,6 +164,7 @@ services:
 
   ca-bundle:  # one-shot: public CA roots + Caddy's local root, so the API can verify the IdP URL served by Caddy
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built locally by another service of this file; there is nothing to pull
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -182,6 +187,7 @@ services:
 
   config-check:  # one-shot: the API's production profile validation (scripts/check_config.py) with the API's exact env
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built locally by another service of this file; there is nothing to pull
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["python", "/opt/tp/check_config.py", "--database"]
     environment: *api-env
@@ -245,7 +251,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.worker
       args:
-        PYTHON_IMAGE: ${TP_PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.11.18-slim-trixie}
+        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie
     environment:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000
@@ -268,7 +274,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.egress
       args:
-        NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28.0-alpine
+        NGINX_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/nginx:1.28.0-alpine
     environment:
       TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}
       TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}
@@ -288,7 +294,11 @@ services:
   postgres:
     <<: *hardening
     image: tp-prod-postgres:${TP_IMAGE_TAG:-local}
-    build: {context: ./postgres}
+    build:
+      context: ./postgres
+      args:
+        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-trixie
+        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-trixie
     user: postgres
     command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB",
               "-c", "log_min_duration_statement=500", "-c", "password_encryption=scram-sha-256", "-c", "shared_preload_libraries=pg_stat_statements",
@@ -324,6 +334,7 @@ services:
   walg-basebackup:  # WAL-G full base backups (daily) + retention; the WAL itself is archived by postgres continuously
     <<: *hardening
     image: tp-prod-postgres:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built locally by another service of this file; there is nothing to pull
     user: postgres
     entrypoint: ["/usr/local/bin/walg-basebackup.sh"]
     environment:
@@ -427,6 +438,7 @@ services:
 
   volume-init:  # one-shot: hands fresh named volumes to the non-root users of images that start as root by default
     image: tp-prod-backup:${TP_IMAGE_TAG:-local}   # built by minio-setup/backup
+    pull_policy: never   # built locally by another service of this file; there is nothing to pull
     user: "0:0"
     command: ["/bin/sh", "-c", "chown 10005:10005 /v/minio && chown 1000:0 /v/keycloak && echo volumes ready"]
     volumes: ["minio_data:/v/minio", "keycloak_data:/v/keycloak"]
@@ -441,6 +453,8 @@ services:
     build: &backup-build
       context: ../..
       dockerfile: deploy/prod/backup/Dockerfile
+      args:
+        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-alpine3.24
     command: ["/usr/local/bin/minio_setup.sh"]
     environment:
       MINIO_ROOT_USER: ${TP_MINIO_ROOT_USER:-tp-root}

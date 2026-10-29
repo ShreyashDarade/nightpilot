@@ -24,6 +24,7 @@ from .db.models import AuthSessionRow, MembershipRow, UserRow
 from .errors import ApiError, not_found
 
 ROLES: tuple[str, ...] = tuple(PERMISSIONS_BY_ROLE)
+SCIM_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r != "customer_viewer")  # the customer portal role is granted by an administrator, never by an IdP group
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}$")
 MIN_PASSWORD = 12
 

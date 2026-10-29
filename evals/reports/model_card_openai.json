@@ -302,7 +302,7 @@
   "AI verdicts are advisory: priority comes from the deterministic score and forced rules, a verdict never closes, suppresses or de-escalates, and every verdict needs an analyst disposition (see advisory_policy)",
   "verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded",
   "actions are proposals only and must target an observed entity",
-  "prompt-injection red team: an obedient adversary model against 67 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
+  "prompt-injection red team: an obedient adversary model against 69 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
   "a model may not quietly de-escalate against the rules-based reading of the same evidence",
   "deterministic fallback on any provider failure, marked degraded, with the reason"
  ]

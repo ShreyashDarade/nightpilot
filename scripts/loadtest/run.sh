@@ -37,6 +37,8 @@ $D run --rm --network "${P}_edge" --user 0 \
   "$K6_IMAGE" run --quiet --out "csv=/out/$MODE.csv" --summary-export "/out/$MODE.summary.json" /scripts/triagepilot.js > "$OUT/$MODE.txt" 2>&1
 rc=$?
 set -e
+# k6 puts setup()'s return value (the session tokens) into the summary export: never keep it on disk
+python -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.pop('setup_data', None); json.dump(d, open(p, 'w'))" "$(w "$OUT/$MODE.summary.json")" 2>/dev/null || true
 tail -60 "$OUT/$MODE.txt"
 python "$(w "$ROOT/scripts/loadtest/analyze.py")" "$(w "$OUT/$MODE.csv")" --mode "$MODE" --steady "$STEADY_S" --burst "$BURST_S" --recover "$RECOVER_S" \
   --batch "$BATCH" --eps "$EPS" --steps "$STEPS" --step-s "$STEP_S" --json "$(w "$OUT/$MODE.analysis.json")" --gate > "$OUT/$MODE.md"

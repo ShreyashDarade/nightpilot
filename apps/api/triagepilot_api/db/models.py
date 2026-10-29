@@ -231,8 +231,81 @@ class TenantPolicyRow(Base):
     __tablename__ = "tenant_policy"
     tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     rule_packs: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    portal_comments: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # may customer_viewer users comment on their cases?
     updated_by: Mapped[str] = mapped_column(String(64), default="system")
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class DetectionRuleRow(Base):
+    """An imported Sigma rule with its attached test fixtures. ``yaml`` is exactly what was imported (and what export returns)."""
+
+    __tablename__ = "detection_rules"
+    __table_args__ = (UniqueConstraint("tenant_id", "sigma_id"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    sigma_id: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(300))
+    level: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft | testing | production | disabled
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    source: Mapped[str] = mapped_column(String(200), default="imported")
+    license: Mapped[str] = mapped_column(String(100), default="unspecified")
+    yaml: Mapped[str] = mapped_column(Text)
+    fixtures: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)  # [{name, source, expect, event}]
+    validation: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # warnings from the validator (errors would have refused the import)
+    last_test: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {passed, at, version, results[]}
+    promotion: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {requested_by, requested_at}
+    promoted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class RetentionPolicyRow(Base):
+    """Days to keep each data class for a tenant (absent row = the defaults in retention.DEFAULTS)."""
+
+    __tablename__ = "retention_policy"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    days: Mapped[dict[str, int]] = mapped_column(JSONType, default=dict)
+    updated_by: Mapped[str] = mapped_column(String(64), default="system")
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class RetentionRunRow(Base):
+    """One execution of the retention policy: audited, with per-class counts, retryable when it failed."""
+
+    __tablename__ = "retention_runs"
+    __table_args__ = (Index("ix_retention_runs_tenant", "tenant_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    trigger: Mapped[str] = mapped_column(String(12), default="schedule")  # schedule | manual | retry
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued | running | succeeded | failed
+    results: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # {class: {deleted, skipped, note?}}
+    error_category: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    retry_of: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64), default="system:retention")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class DataExportRow(Base):
+    """A full tenant export: NDJSON files + a manifest with SHA-256 checksums, built in the background."""
+
+    __tablename__ = "data_exports"
+    __table_args__ = (Index("ix_data_exports_tenant", "tenant_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    status: Mapped[str] = mapped_column(String(12), default="queued")  # queued | running | ready | failed | expired
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    files: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)  # [{name, bytes, sha256, rows}]
+    manifest_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class IdempotencyRow(Base):
@@ -873,7 +946,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow, DetectionRuleRow, RetentionPolicyRow, RetentionRunRow, DataExportRow,
     )
 ]
 

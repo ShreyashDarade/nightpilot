@@ -11,14 +11,14 @@
     },
     "enabled": true,
     "last_shipped_at": null,
-    "lag_events": 35,
+    "lag_events": 34,
     "status": "ok",
     "last_error_category": null,
     "consecutive_failures": 0,
     "shipped_through": null
   },
   "meta": {
-    "request_id": "req_01M621T8CR0B303BV7QKW3D8YV",
+    "request_id": "req_01M629Q03NSGJKP7EN97HT765F",
     "next_cursor": null
   }
 }

@@ -22,7 +22,7 @@ from .common import decode_cursor, idem_lookup, idem_store, idempotency_key, ok,
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["admin"])
 
-Role = Literal["analyst_l1", "responder_l2", "soc_manager", "admin", "auditor"]
+Role = Literal["analyst_l1", "responder_l2", "soc_manager", "admin", "auditor", "customer_viewer"]
 
 
 class AdminUser(BaseModel):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 
 from tp_connectors import MockEDR
-from tp_ingestion import BlobStore, IntakeQueue, LocalBlobStore, make_queue
+from tp_ingestion import BlobStore, IntakeQueue, KafkaSettings, LocalBlobStore, make_queue
 
 from .config import get_settings
 from .pipeline import Enrichment
@@ -29,7 +29,12 @@ def queue() -> IntakeQueue:
     global _queue
     with _lock:
         if _queue is None:
-            _queue = make_queue(get_settings().redis_url)
+            st = get_settings()
+            kafka = KafkaSettings(
+                bootstrap=st.kafka_bootstrap, topic=st.kafka_topic, group=st.kafka_group, partitions=st.kafka_partitions, security_protocol=st.kafka_security_protocol,
+                sasl_mechanism=st.kafka_sasl_mechanism, sasl_username=st.kafka_sasl_username, sasl_password=st.kafka_sasl_password, ssl_cafile=st.kafka_ca_file,
+            ) if st.kafka_bootstrap else None
+            _queue = make_queue(st.redis_url, backend=st.queue_backend, kafka=kafka)
         return _queue
 
 

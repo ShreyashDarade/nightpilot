@@ -8,16 +8,18 @@ Log lines go to analysisd's local queue socket exactly as logcollector delivers 
 the product's own path. Nothing here bypasses the manager.
 """
 
+import os
 import socket
 import time
 
 SOCK = "/var/ossec/queue/sockets/queue"
 HOST = "tp-wazuh-host-07"
+SRC = os.environ.get("TP_INJECT_SRCIP", "100.64.77.77")  # CGNAT range, absent from the seed data: the alert is traceable
 now = time.strftime("%b %e %H:%M:%S", time.localtime())
-lines = [f"{now} {HOST} sshd[{4200 + i}]: Failed password for invalid user admin from 203.0.113.77 port {52200 + i} ssh2" for i in range(10)]
+lines = [f"{now} {HOST} sshd[{4200 + i}]: Failed password for invalid user admin from {SRC} port {52200 + i} ssh2" for i in range(10)]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
 s.connect(SOCK)
 for line in lines:
     s.send(f"1:/var/log/auth.log:{line}".encode())
     time.sleep(0.2)
-print(f"sent {len(lines)} sshd events for {HOST} to analysisd")
+print(f"sent {len(lines)} sshd events for {HOST} from {SRC} to analysisd")

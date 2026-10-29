@@ -106,7 +106,7 @@
         "missing:identity_risk"
       ],
       "policy_version": "risk-policy-1.4",
-      "computed_at": "2026-10-28T20:03:59.552916Z"
+      "computed_at": "2026-10-28T22:22:12.369344Z"
     },
     "entities": [
       {
@@ -192,28 +192,28 @@
             "T1190"
           ],
           "schema_version": "1.0.0",
-          "parser_version": "wazuh-1.0.0"
+          "parser_version": "wazuh-1.1.0"
         },
         "observed_at": "2026-10-28T06:45:00Z",
-        "hash": "0fa7fa4bc4988e97b5d39b881bea956a0003950d4be7e525b9aa7a3bf746533e",
+        "hash": "11e66390a777f026e9e45078532facbf74030a4852ff7f007946e659a2b89186",
         "access_label": "default",
         "provenance": "observed"
       }
     ],
     "related_alert_ids": [
-      "al_acme_0024",
-      "al_acme_0025"
+      "al_acme_0025",
+      "al_acme_0024"
     ],
     "correlation_reasons": [
       "fingerprint fp1:35c17e818334f6ed21c101fa2781f7045c5b54ad (fp1, basis: stable_fields)",
-      "al_acme_0024: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
-      "al_acme_0024: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
       "al_acme_0025: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
-      "al_acme_0025: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]"
+      "al_acme_0025: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0024: shared host acme-web-01 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0024: ordered attack stages (1->2) on a shared entity [R-HOST-1H corr-1.1.0, observed]"
     ]
   },
   "meta": {
-    "request_id": "req_01M621SV14B2RPFYAXE9FV7C5F",
+    "request_id": "req_01M629PRJSA37MF4WVS1HG5M7W",
     "next_cursor": null
   }
 }

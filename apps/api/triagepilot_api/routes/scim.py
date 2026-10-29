@@ -216,8 +216,8 @@ def _scim_user(ctx: ScimCtx, tenant_user: tuple[UserRow, MembershipRow]) -> tupl
 
 
 def _may_grant(ctx: ScimCtx, role: str, current_role: str | None = None) -> None:
-    if role not in ua.ROLES:
-        raise ScimError(400, f"Unknown role '{role}'. Roles: {', '.join(ua.ROLES)}", "invalidValue")
+    if role not in ua.SCIM_ROLES:
+        raise ScimError(400, f"Unknown role '{role}'. Roles: {', '.join(ua.SCIM_ROLES)}", "invalidValue")
     if "admin" in (role, current_role) and not (ctx.token and ctx.token.allow_admin):
         raise ScimError(403, "This SCIM token may not grant or remove the admin role", "mutability")
 
@@ -502,7 +502,7 @@ def delete_user(user_id: str, ctx: ScimCtx = Depends(scim_auth)) -> Response:
 
 
 def _role_of_group(gid: str) -> str:
-    if not gid.startswith("grp_") or gid[4:] not in ua.ROLES:
+    if not gid.startswith("grp_") or gid[4:] not in ua.SCIM_ROLES:
         raise ScimError(404, "Group not found")
     return gid[4:]
 
@@ -510,7 +510,7 @@ def _role_of_group(gid: str) -> str:
 @router.get("/Groups")
 def list_groups(request: Request, ctx: ScimCtx = Depends(scim_auth)) -> Response:
     flt = _filter(request.query_params.get("filter"))
-    roles = list(ua.ROLES)
+    roles = list(ua.SCIM_ROLES)
     if flt:
         attr, val = flt
         if attr == "displayname":
@@ -569,8 +569,8 @@ async def create_group(request: Request, ctx: ScimCtx = Depends(scim_auth)) -> R
 
 def _create_group(request: Request, ctx: ScimCtx, body: dict[str, Any]) -> Response:
     name = body.get("displayName")
-    if not isinstance(name, str) or name not in ua.ROLES:
-        raise ScimError(400, f"Groups are the tenant's roles; displayName must be one of: {', '.join(ua.ROLES)}", "invalidValue")
+    if not isinstance(name, str) or name not in ua.SCIM_ROLES:
+        raise ScimError(400, f"Groups are the tenant's roles; displayName must be one of: {', '.join(ua.SCIM_ROLES)}", "invalidValue")
     for uid in _member_ids(body.get("members")):
         _add_member(ctx, name, uid)
     return _json(_group_res(request, ctx, name), 201, {"Location": f"{_base(request)}/scim/v2/Groups/{group_id(name)}"})

@@ -25,7 +25,7 @@ B = os.environ.get("TP_PUBLIC_URL", "https://triagepilot.localhost:8443")
 PW = open("/run/pw", encoding="utf-8").read().strip()
 ES_PW = open("/run/es_pw", encoding="utf-8").read().strip()
 TENANT = os.environ.get("TP_E2E_TENANT", "tnt_acme")
-c = httpx.Client(timeout=60)
+c = httpx.Client(timeout=180)  # the API ingests synchronously; a big first poll keeps it busy
 fails = 0
 
 
@@ -52,6 +52,14 @@ print(f"signed in as the tenant admin, tenant {TENANT}")
 
 
 def connector(ctype: str, name: str, config: dict, secret: str) -> str:
+    existing = [x for x in (c.get(f"{B}/v1/connectors", headers=h).json().get("data") or []) if x.get("name") == name]
+    if existing:  # re-runs reuse the connector (its cursor), instead of re-reading the whole index
+        cid = existing[0]["id"]
+        print(f"  reusing connector {cid}")
+        t = c.post(f"{B}/v1/connectors/{cid}/test", headers={**h, **idem()})
+        res(t.status_code == 200 and (t.json().get("data") or {}).get("ok") is True, f"{ctype}: POST /test -> {t.status_code}")
+        show("test", t.json().get("data"))
+        return cid
     r = c.post(f"{B}/v1/connectors", json={"type": ctype, "name": name, "config": config, "secret": secret}, headers={**h, **idem()})
     res(r.status_code == 201, f"{ctype}: POST /v1/connectors -> {r.status_code}")
     data = r.json().get("data") or {}
@@ -105,9 +113,10 @@ print("\n== Wazuh manager -> Filebeat -> indexer -> connector -> alert")
 wcid = connector("wazuh", "Wazuh (stand-in indexer)", {
     "base_url": "http://wazuh-indexer:9200", "index": "wazuh-alerts-*", "auth": "basic", "poll_interval_s": 60},
     "triagepilot:lab-indexer-without-auth")
-# Wazuh puts the sending host in predecoder.hostname (agent = the manager itself); the attacker IP from the injected sshd
-# lines (deploy/prod/wazuh/inject_events.py) is unique to this test, so search for it
-alert = wait_alert("wazuh", wcid, "203.0.113.77")
+# Wazuh puts the sending host in predecoder.hostname (agent = the manager itself); the attacker IP of the injected sshd
+# lines (deploy/prod/wazuh/inject_events.py, TP_INJECT_SRCIP) is unique per run, so search for it
+WAZUH_IP = os.environ.get("TP_E2E_WAZUH_SRCIP", "100.64.77.77")
+alert = wait_alert("wazuh", wcid, WAZUH_IP)
 res(alert is not None, "wazuh: the manager's alert became a TriagePilot alert")
 if alert:
     evidence("wazuh", alert)

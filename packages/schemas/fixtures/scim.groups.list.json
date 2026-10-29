@@ -2,9 +2,9 @@
   "schemas": [
     "urn:ietf:params:scim:api:messages:2.0:ListResponse"
   ],
-  "totalResults": 5,
+  "totalResults": 6,
   "startIndex": 1,
-  "itemsPerPage": 5,
+  "itemsPerPage": 6,
   "Resources": [
     {
       "schemas": [
@@ -20,10 +20,10 @@
           "$ref": "http://testserver/scim/v2/Users/usr_l1_acme"
         },
         {
-          "value": "usr_01M621T316ARYRF5P9KE3VQ63R",
+          "value": "usr_01M629PX3AQQSKVGKY4PE1PWZD",
           "display": "scim.user@acme.test",
           "type": "User",
-          "$ref": "http://testserver/scim/v2/Users/usr_01M621T316ARYRF5P9KE3VQ63R"
+          "$ref": "http://testserver/scim/v2/Users/usr_01M629PX3AQQSKVGKY4PE1PWZD"
         }
       ],
       "meta": {
@@ -45,10 +45,10 @@
           "$ref": "http://testserver/scim/v2/Users/usr_l2_acme"
         },
         {
-          "value": "usr_01M621T2P75XQ8M79QEAWE84S5",
+          "value": "usr_01M629PWW5KNW2P5DSG5M9V3XV",
           "display": "new.analyst@acme.test",
           "type": "User",
-          "$ref": "http://testserver/scim/v2/Users/usr_01M621T2P75XQ8M79QEAWE84S5"
+          "$ref": "http://testserver/scim/v2/Users/usr_01M629PWW5KNW2P5DSG5M9V3XV"
         }
       ],
       "meta": {
@@ -104,6 +104,18 @@
       "meta": {
         "resourceType": "Group",
         "location": "http://testserver/scim/v2/Groups/grp_auditor"
+      }
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "grp_customer_viewer",
+      "displayName": "customer_viewer",
+      "members": [],
+      "meta": {
+        "resourceType": "Group",
+        "location": "http://testserver/scim/v2/Groups/grp_customer_viewer"
       }
     }
   ]

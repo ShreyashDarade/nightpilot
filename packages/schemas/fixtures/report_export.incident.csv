@@ -1,29 +1,29 @@
 report,Incident report: 2026-10-21 to 2026-10-28 (UTC)
 type,incident
-content_sha256,9545154d7898898709657c77e6f5b59d1ec7a5ba4f109f0c4233bc8a5d2d0b1a
+content_sha256,b9f6c0a0a7eeeff9b812f87e9109d05bf8122b99530ac4b9f321629905dfc47e
 window,2026-10-21T12:00:00+00:00 .. 2026-10-28T12:00:00+00:00,UTC
 
 # Case overview
 metric,value
-case_id,case_01M621SQ28DEWABH49XFBJSWER
+case_id,case_01M629PP2FP489TVVRYPXA2AJ9
 title,Phishing-led intrusion: bob.smith / acme-ws-014
 severity,critical
 status,open
 owner_id,'
-created_at,2026-10-28T20:04:06.344184Z
-sla_due_at,2026-10-29T00:04:06.344184Z
+created_at,2026-10-28T22:22:15.631911Z
+sla_due_at,2026-10-29T02:22:15.631911Z
 closure_reason,'
 tags,phishing; lateral-movement; seed
 
 # Timeline
 at,type,actor,body,reason
-2026-10-28T20:04:06.345418Z,created,usr_l2_acme,','
-2026-10-28T20:04:06.345906Z,alert_linked,usr_l2_acme,','
-2026-10-28T20:04:06.346814Z,alert_linked,usr_l2_acme,','
-2026-10-28T20:04:06.348124Z,alert_linked,usr_l2_acme,','
-2026-10-28T20:04:06.349286Z,alert_linked,usr_l2_acme,','
-2026-10-28T20:04:06.379761Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
-2026-10-28T20:04:06.409417Z,action_requested,usr_l2_acme,','
+2026-10-28T22:22:15.632952Z,created,usr_l2_acme,','
+2026-10-28T22:22:15.633898Z,alert_linked,usr_l2_acme,','
+2026-10-28T22:22:15.635081Z,alert_linked,usr_l2_acme,','
+2026-10-28T22:22:15.636091Z,alert_linked,usr_l2_acme,','
+2026-10-28T22:22:15.637099Z,alert_linked,usr_l2_acme,','
+2026-10-28T22:22:15.662453Z,comment,usr_l2_acme,Chain looks like credential phishing followed by encoded PowerShell and SMB lateral movement.,'
+2026-10-28T22:22:15.683489Z,action_requested,usr_l2_acme,','
 
 # Linked alerts
 alert_id,title,priority,score,status,occurrences
@@ -34,14 +34,14 @@ al_acme_0049,Lateral Movement: Remote SMB Admin Share Access,high,61.57,escalate
 
 # Response actions
 action_id,type,target,status,proposed_by,approvals,policy_version
-act_01M621SQ48642J22PH7YAPB9JN,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
+act_01M629PP42N8KW4Y7J9QZ9061T,isolate_host,acme-ws-014,pending_approval,usr_l2_acme,'-,action-policy-1.0.0
 
 # Evidence
 id,title,source_type,observed_at,content_sha256,raw_payload_sha256
-ev_acme_0069,Phishing: Email Link Clicked to Credential Harvesting Page,event,2026-10-28T09:50:00Z,064d180dd3702afa7ca67f53822788d3b0790d4956e35655c13130a157df5336,3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236
-ev_acme_0049,Successful login from unusual geolocation,event,2026-10-28T10:12:00Z,16dae02612b68da6e7a691c7d658c962742a47d0cd5b14a119f8555d0b716e41,44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9
-ev_acme_0050,Suspicious PowerShell: encoded command with download cradle,event,2026-10-28T10:28:00Z,564919b8cf12f628fd45e8df8865fe7838be36036144040f0362f6cf12f1760d,f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf
-ev_acme_0071,Lateral Movement: Remote SMB Admin Share Access,event,2026-10-28T10:42:00Z,f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d,532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085
+ev_acme_0069,Phishing: Email Link Clicked to Credential Harvesting Page,event,2026-10-28T09:50:00Z,16acb3ea78445fb3cc9288abf2fae80fa60459d469669d877be3aebd73e6a1a3,3d0d0593f5bb6703073ac9dbe84c0f3000fcf2f08ae86fad54c94b411bddc236
+ev_acme_0049,Successful login from unusual geolocation,event,2026-10-28T10:12:00Z,8637316f861a359d5383b373bd9aa16dc257ba496d67b9cd4941e6f2fd0013b7,44e2c6ad780b6c45752a5b96445f515bf8dfdf6e1217a3def0395762acb7e6c9
+ev_acme_0050,Suspicious PowerShell: encoded command with download cradle,event,2026-10-28T10:28:00Z,1e1cfe92097eec68b6900036c433ab1eb7379470788ac7d553ff4c6704eb4edb,f546ab14f83f290de7571e46f90a44581bb78526c1fac4c301086fe779507cdf
+ev_acme_0071,Lateral Movement: Remote SMB Admin Share Access,event,2026-10-28T10:42:00Z,b82961d00237cfb9f3b377ea6877b2755330ac83310c0c2b70c3ea29d3d35dff,532381bbaa77c4096e84ea16b26bd59afdb276dbbf021063830521d44178a085
 
 # AI investigation findings
 "Reviewed 6 event(s), 0 intel record(s), 2 asset/identity record(s). The evidence supports a likely true positive (confidence 0.90). Techniques observed: T1110, T1566.002, T1078, T1059.001, T1021.002."

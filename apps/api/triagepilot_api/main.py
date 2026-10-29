@@ -22,6 +22,7 @@ from .metrics import MetricsMiddleware
 from .routes import (
     action_callbacks,
     actions,
+    admin_data,
     admin_users,
     agentic,
     ai,
@@ -38,10 +39,11 @@ from .routes import (
     notifications,
     platform,
     reports,
+    rules,
     scim,
     scoring,
 )
-from .security import BodyLimitMiddleware, SecurityHeadersMiddleware
+from .security import BodyLimitMiddleware, InflightLimitMiddleware, SecurityHeadersMiddleware
 
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
@@ -65,8 +67,9 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
 
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
-    from . import action_callbacks, audit_sink, connector_runtime, leases
+    from . import action_callbacks, audit_sink, connector_runtime, leases, retention
     from . import notifications as notifier
+    from .search_index import searcher
 
     log = logging.getLogger("triagepilot.connectors")
 
@@ -75,12 +78,17 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         action_callbacks.sweep()
         notifier.run_due()
         audit_sink.run_due()
+        retention.sweep_all()
 
     while not stop.wait(interval_s):
         try:
             leases.tick_if_leader("connector-poller", tick, ttl_s=interval_s * 4)
         except Exception:  # noqa: BLE001
             log.error("connector tick failed", exc_info=True)
+        try:
+            searcher().run_due()  # every process retries ITS OWN undelivered index writes (not leader-only)
+        except Exception:  # noqa: BLE001
+            log.error("search retry failed", exc_info=True)
     try:
         leases.release("connector-poller")
     except Exception:  # noqa: BLE001
@@ -124,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Phase 1 REST API. Contract: docs/contracts/api.md",
         docs_url="/docs" if expose else None, redoc_url=None, openapi_url="/openapi.json" if expose else None,
     )
+    app.add_middleware(InflightLimitMiddleware)  # requests in flight <= DB pool size: no connection-held-while-waiting-for-a-thread deadlock
     app.add_middleware(MetricsMiddleware)  # RED per route template; sits inside the security headers so it times the real handler work
     app.add_middleware(BodyLimitMiddleware)  # innermost of ours: 413 on the streamed byte count, not only on Content-Length
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)  # responses >= 1 KB; SSE streams are skipped by Starlette
@@ -149,7 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

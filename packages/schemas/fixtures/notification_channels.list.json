@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "chn_01M621T6S51QBC9GCJRYJY2YT0",
+      "id": "chn_01M629PZ9MM04NW5135MA7DYZW",
       "kind": "webhook",
       "name": "SOC webhook",
       "config": {
@@ -15,15 +15,15 @@
       ],
       "has_secret": true,
       "last_delivery": {
-        "at": "2026-10-28T20:04:22.696514Z",
+        "at": "2026-10-28T22:22:25.210511Z",
         "status": "delivered",
         "http_status": 200
       },
-      "created_at": "2026-10-28T20:04:22.440450Z",
-      "updated_at": "2026-10-28T20:04:22.440450Z"
+      "created_at": "2026-10-28T22:22:25.077962Z",
+      "updated_at": "2026-10-28T22:22:25.077962Z"
     },
     {
-      "id": "chn_01M621T6TQZY57WRD56J9Q749Y",
+      "id": "chn_01M629PZA8AZ7BWKHSNT23HDDS",
       "kind": "slack",
       "name": "#soc-alerts",
       "config": {},
@@ -33,11 +33,11 @@
       ],
       "has_secret": true,
       "last_delivery": null,
-      "created_at": "2026-10-28T20:04:22.489391Z",
-      "updated_at": "2026-10-28T20:04:22.489391Z"
+      "created_at": "2026-10-28T22:22:25.097706Z",
+      "updated_at": "2026-10-28T22:22:25.097706Z"
     },
     {
-      "id": "chn_01M621T6VSGHJGK61BK9C3DX35",
+      "id": "chn_01M629PZAYCX6SHM5SG6GK1E0S",
       "kind": "email",
       "name": "SOC mailbox",
       "config": {
@@ -56,12 +56,12 @@
       ],
       "has_secret": false,
       "last_delivery": null,
-      "created_at": "2026-10-28T20:04:22.521514Z",
-      "updated_at": "2026-10-28T20:04:22.521514Z"
+      "created_at": "2026-10-28T22:22:25.118350Z",
+      "updated_at": "2026-10-28T22:22:25.118350Z"
     }
   ],
   "meta": {
-    "request_id": "req_01M621T72NE42SQMJEH71JHA62",
+    "request_id": "req_01M629PZEAR867E6KJX4FDZPMX",
     "next_cursor": null
   }
 }

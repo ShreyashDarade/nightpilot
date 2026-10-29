@@ -18,24 +18,27 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
 SECRETS="$ROOT/deploy/prod/secrets"
 export MSYS_NO_PATHCONV=1
-DC="$D compose -p $P -f $ROOT/deploy/prod/docker-compose.yml"
+dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" "$@"; }   # quoted: the repo path may contain spaces
 HEARTBEAT_S=${TP_PITR_HEARTBEAT_S:-150}
 KILL_AT_S=${TP_PITR_KILL_AT_S:-140}
 now() { python -c 'import time; print(f"{time.time():.3f}")'; }
-src() { $DC exec -T postgres psql -X -qAt -U triagepilot -d triagepilot "$@"; }
+src() { dc exec -T postgres psql -X -qAt -U triagepilot -d triagepilot "$@"; }
 id=$$
-cleanup() { $D rm -f "tp-pitr-a-$id" "tp-pitr-b-$id" >/dev/null 2>&1 || true; }
+cleanup() {
+  $D rm -f "tp-pitr-a-$id" "tp-pitr-b-$id" >/dev/null 2>&1 || true
+  [ -n "${crashed:-}" ] && dc start postgres >/dev/null 2>&1 || true   # never leave the source down
+}
 trap cleanup EXIT INT TERM
 
 echo "== 1. base backup + archiver"
-$DC exec -T walg-basebackup /usr/local/bin/walg-basebackup.sh once 2>&1 | tail -1
-$DC exec -T walg-basebackup /usr/local/bin/walg.sh backup-list 2>/dev/null | tail -2
+dc exec -T walg-basebackup /usr/local/bin/walg-basebackup.sh once 2>&1 | tail -1
+dc exec -T walg-basebackup /usr/local/bin/walg.sh backup-list 2>/dev/null | tail -2
 src -c "select 'archiver: archived='||archived_count||' failed='||failed_count||' last='||coalesce(last_archived_wal,'-') from pg_stat_archiver"
 src -c "show archive_timeout" | sed 's/^/archive_timeout=/'
 
 echo "== 2. heartbeat writer ($HEARTBEAT_S rows, one committed per second)"
 src -c "create schema if not exists tp_ops; drop table if exists tp_ops.pitr_heartbeat; create table tp_ops.pitr_heartbeat (n bigint primary key, ts timestamptz not null default clock_timestamp())"
-$DC exec -d -T postgres psql -X -q -U triagepilot -d triagepilot -c "DO \$\$ BEGIN FOR i IN 1..$HEARTBEAT_S LOOP INSERT INTO tp_ops.pitr_heartbeat(n) VALUES (i); COMMIT; PERFORM pg_sleep(1); END LOOP; END \$\$;"
+dc exec -d -T postgres psql -X -q -U triagepilot -d triagepilot -c "DO \$\$ BEGIN FOR i IN 1..$HEARTBEAT_S LOOP INSERT INTO tp_ops.pitr_heartbeat(n) VALUES (i); COMMIT; PERFORM pg_sleep(1); END LOOP; END \$\$;"
 t_start=$(now)
 python -c "import time; time.sleep(60)"
 T=$(src -c "select to_char((select ts from tp_ops.pitr_heartbeat where n=(select max(n) from tp_ops.pitr_heartbeat)-2) + interval '500 milliseconds', 'YYYY-MM-DD HH24:MI:SS.MS+00')" | tr -d '\r')
@@ -44,10 +47,12 @@ python -c "import time; time.sleep(max(0, $KILL_AT_S - 60 - ($(now) - $t_start -
 
 echo "== 3. crash: SIGKILL the source postgres"
 $D kill -s KILL "${P}-postgres-1" >/dev/null
+crashed=1
 t_crash=$(now)
 echo "   killed at $(python -c "import datetime; print(datetime.datetime.utcfromtimestamp($t_crash).isoformat(timespec='milliseconds'))")Z"
 
 restore() {  # restore NAME [recovery_target_time]
+  # hot-standby-critical settings (max_connections, ...) must be >= the primary's or recovery aborts: match the compose command
   name=$1; target=${2:-}
   extra=""
   [ -n "$target" ] && extra="echo \"recovery_target_time = '$target'\" >> \$PGDATA/postgresql.auto.conf; echo \"recovery_target_action = 'promote'\" >> \$PGDATA/postgresql.auto.conf;"
@@ -57,7 +62,7 @@ restore() {  # restore NAME [recovery_target_time]
       /usr/local/bin/walg.sh backup-fetch \$PGDATA LATEST;
       touch \$PGDATA/recovery.signal;
       echo \"restore_command = '/usr/local/bin/walg.sh wal-fetch %f %p'\" >> \$PGDATA/postgresql.auto.conf; $extra
-      exec postgres -D \$PGDATA -c archive_mode=off -c listen_addresses=''" >/dev/null
+      exec postgres -D \$PGDATA -c archive_mode=off -c listen_addresses='' -c max_connections=${TP_PG_MAX_CONNECTIONS:-200}" >/dev/null
   for _ in $(seq 1 600); do
     r=$($D exec "$name" psql -X -qAt -U triagepilot -d triagepilot -c "select pg_is_in_recovery()" 2>/dev/null | tr -d '\r' || true)
     [ "$r" = f ] && return 0
@@ -78,7 +83,7 @@ rto_a=$(python -c "print(f'{$(now) - $t0:.1f}')")
 echo "   recovered heartbeat rows: $a_n (public tables: $a_tables), RTO_seconds=$rto_a"
 
 echo "== 5. restart the source; what had it committed before the crash?"
-$DC start postgres >/dev/null 2>&1
+dc start postgres >/dev/null 2>&1
 for _ in $(seq 1 120); do src -c "select 1" >/dev/null 2>&1 && break; python -c "import time; time.sleep(1)"; done
 s_n=$(src -c "select max(n) from tp_ops.pitr_heartbeat" | tr -d '\r')
 s_ts=$(src -c "select extract(epoch from max(ts)) from tp_ops.pitr_heartbeat" | tr -d '\r')

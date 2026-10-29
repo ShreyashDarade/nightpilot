@@ -55,6 +55,9 @@ class Permission(StrEnum):
     # Phase 4: administration
     NOTIFICATIONS_READ = "notifications:read"  # channels (never secrets) and the delivery log
     NOTIFICATIONS_MANAGE = "notifications:manage"  # create/change/delete channels, retry deliveries (admin; destination changes need re-authentication)
+    RULES_READ = "rules:read"  # detection rules (Sigma): list, view, export
+    RULES_MANAGE = "rules:manage"  # import, test, request promotion (L2 and up)
+    RULES_PROMOTE = "rules:promote"  # approve a promotion to production (SOC manager / admin; never the requester)
     ADMIN_SETTINGS = "admin:settings"  # audit sink, retention, exports (admin only; destination changes need re-authentication)
     USERS_MANAGE = "users:manage"  # users, roles, sessions, SCIM tokens (admin only; never granted by a group-less role)
     # not role-granted: held only by platform operators (a flag on the user, re-read from the DB each request)
@@ -64,6 +67,7 @@ class Permission(StrEnum):
 P = Permission
 
 _READ = {
+    P.RULES_READ,
     P.INCIDENTS_READ,
     P.HUNTS_READ,
     P.INTEL_READ,
@@ -97,10 +101,15 @@ _L2 = _L1 | {
     P.ACTIONS_EXECUTE,
     P.HUNTS_WRITE,
     P.REPORTS_GENERATE,
+    P.RULES_MANAGE,
 }
-_MANAGER = _L2 | {P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE, P.REPORT_SCHEDULES_MANAGE, P.AI_READ, P.AI_TEST, P.NOTIFICATIONS_READ}
+_MANAGER = _L2 | {P.RULES_PROMOTE, P.ACTIONS_APPROVE, P.AUDIT_READ, P.INGEST_WRITE, P.DECOYS_MANAGE, P.REPORT_SCHEDULES_MANAGE, P.AI_READ, P.AI_TEST, P.NOTIFICATIONS_READ}
 _ADMIN = _MANAGER | {P.CONNECTORS_MANAGE, P.IDENTITIES_MANAGE, P.KILL_SWITCH_TENANT, P.AI_MANAGE, P.USERS_MANAGE, P.NOTIFICATIONS_MANAGE, P.ADMIN_SETTINGS}
 _AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.EVIDENCE_READ_RAW, P.NOTIFICATIONS_READ}
+
+# MSSP customer stakeholder (portal): read-only overview, incidents, cases and reports of ITS OWN tenant. No raw evidence, no alerts queue, no AI settings, no admin.
+# Commenting on a case is NOT a role permission: it is allowed only when the tenant's admin turned portal comments on (see routes/cases.py).
+_VIEWER = {P.OVERVIEW_READ, P.INCIDENTS_READ, P.CASES_READ, P.REPORTS_READ}
 
 PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {
     "analyst_l1": frozenset(_L1),
@@ -108,6 +117,7 @@ PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {
     "soc_manager": frozenset(_MANAGER),
     "admin": frozenset(_ADMIN),
     "auditor": frozenset(_AUDITOR),
+    "customer_viewer": frozenset(_VIEWER),
 }
 
 

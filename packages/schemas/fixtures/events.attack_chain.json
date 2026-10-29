@@ -25,14 +25,14 @@
           "labels": []
         },
         {
-          "kind": "ip",
-          "value": "10.20.0.50",
+          "kind": "domain",
+          "value": "acme-fs-02",
           "criticality": null,
           "labels": []
         },
         {
-          "kind": "domain",
-          "value": "acme-fs-02",
+          "kind": "ip",
+          "value": "10.20.0.50",
           "criticality": null,
           "labels": []
         }
@@ -46,20 +46,21 @@
         ],
         "host": "acme-ws-014",
         "user": "bob.smith",
-        "dst_ip": "10.20.0.50",
         "domain": "acme-fs-02",
-        "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+        "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014",
+        "dest_ip": "10.20.0.50",
+        "dst_ip": "10.20.0.50"
       },
       "extensions": {},
       "attack_techniques": [
         "T1021.002"
       ],
       "schema_version": "1.0.0",
-      "parser_version": "elastic-1.0.0"
+      "parser_version": "elastic-1.1.0"
     }
   ],
   "meta": {
-    "request_id": "req_01M621SV3CWS61XC1Y4MCD45G6",
+    "request_id": "req_01M629PRM33FZ8PD520STP2YXE",
     "next_cursor": null
   }
 }

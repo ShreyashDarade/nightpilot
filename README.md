@@ -285,18 +285,23 @@ in [evals/reports](evals/reports).
 ```bash
 sh deploy/prod/bin/migrations_roundtrip.sh   # upgrade head -> downgrade base -> upgrade head on a throwaway Postgres (gate 6)
 sh scripts/restore_drill.sh                  # backup -> fresh Postgres -> restore -> row-count/hash + migration-head check, RTO (gate 6)
+sh scripts/restore_pitr_drill.sh             # WAL-G: crash the source, restore latest + to a timestamp; prints RPO and RTO
 TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh deploy/docker/verify_worker_isolation.sh
 sh scripts/security_scan.sh                  # pip-audit, npm audit, bandit, trivy, gitleaks, TLS/header check (gate 2)
+python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify   # every open finding is accepted
+sh scripts/loadtest/gate.sh                  # release gate 5 in one command: boot + seed + mixed load + burst -> PASS/FAIL
 sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
-EPS=500 sh scripts/loadtest/run.sh steady    # mixed load + 2x burst + recovery time (gate 5)
+EPS=500 sh scripts/loadtest/run.sh steady    # mixed load + 2x burst + recovery time (gate 5; exit 1 on any SLO miss)
 sh scripts/loadtest/run.sh reads             # hot reads only
+python deploy/prod/bin/connector_e2e.py      # SIEM connectors end to end (run inside the edge network: see its docstring)
 docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \
   quay.io/prometheus/prometheus:v3.4.1 test rules triagepilot_test.yml   # every alert fires on its fault
 ```
 
 CI (`.github/workflows`): `ci.yml` (backend, web, AI gates), `security.yml` (pip-audit, npm audit, bandit, gitleaks; weekly
-too), `deploy.yml` (builds every prod image and runs trivy, boots the core prod stack and checks `/readyz` over TLS, the edge
-behaviour, worker containment, the restore drill and the migration round-trip, and lints/validates the Helm chart).
+too), `deploy.yml` (builds every prod image, runs trivy and fails on any finding not fixed or accepted in
+`deploy/SECURITY_EXCEPTIONS.json`; boots the core prod stack and checks `/readyz` over TLS, the edge behaviour, worker
+containment, the dump restore drill, the WAL-G point-in-time drill and the migration round-trip; lints/validates the Helm chart).
 
 ## Deploying to production
 
@@ -312,7 +317,7 @@ sh deploy/prod/init-secrets.sh                      # random secrets into deploy
                                                     # and deploy/prod/.env from .env.example (non-secret settings)
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml up -d --build --wait            # core stack
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile idp up -d              # + Keycloak (OIDC stand-in)
-#   --profile siem (Elasticsearch 8 + Wazuh manager), --profile streaming (Redpanda), --profile heavy (all of them)
+#   --profile siem (Elasticsearch 8 + Wazuh manager and indexer), --profile streaming (Redpanda), --profile heavy (all)
 docker compose -p tp-prod -f deploy/prod/docker-compose.yml exec -T caddy \
   cat /data/caddy/pki/authorities/local/root.crt > deploy/prod/certs/caddy-root.crt          # trust this CA locally
 curl --cacert deploy/prod/certs/caddy-root.crt https://triagepilot.localhost:8443/readyz      # (Windows curl: add --ssl-no-revoke)
@@ -322,11 +327,11 @@ The console is at `https://triagepilot.localhost:8443`. What runs:
 
 | Layer | Services |
 |---|---|
-| Edge | Caddy 2.10 (TLS: its own CA for `*.localhost`, ACME for a real `TP_DOMAIN`; HSTS, strict CSP with no `unsafe-inline`, Brotli/gzip precompressed assets, `/metrics` and the API docs never exposed) |
-| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist) |
-| Data | Postgres 16 + pgvector, Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
-| Ops | `backup` (scheduled encrypted pg_dump), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
-| Profiles | Keycloak 26 (`idp`), Elasticsearch 8 with security on and Wazuh manager 4.12 with its API (`siem`), Redpanda (`streaming`) |
+| Edge | Caddy 2.11.7, built from source with a current Go (TLS: its own CA for `*.localhost`, ACME for a real `TP_DOMAIN`; HSTS, strict CSP with no `unsafe-inline`, Brotli/gzip precompressed assets, `/metrics` and the API docs never exposed) |
+| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist), `pdf-renderer` (headless Chromium, see below) |
+| Data | Postgres 16.15 + pgvector with continuous WAL archiving (WAL-G), Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
+| Ops | `backup` (scheduled encrypted pg_dump), `walg-basebackup` (daily WAL-G base backups + retention), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
+| Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`); Redpanda (`streaming`) |
 
 Images are pinned, base images come from the ECR Public mirror of the Docker official images (no Docker Hub rate limit), and
 containers run non-root with read-only root filesystems, `cap_drop: ALL`, `no-new-privileges`, healthchecks and resource
@@ -346,7 +351,7 @@ client with redirect URI `<TP_PUBLIC_URL>/auth/callback`, a `groups` claim in th
 | IdP | `TP_OIDC_ISSUER`, `TP_OIDC_CLIENT_ID`, `TP_OIDC_ROLE_MAP`; client secret in `secrets/keycloak_api_client_secret`; keep `TP_LOCAL_LOGIN=0` |
 | SMTP | `TP_SMTP_HOST`, `TP_SMTP_PORT`, `TP_SMTP_FROM`, `TP_SMTP_STARTTLS=1`; alert mail: `observability/alertmanager/alertmanager.yml` |
 | S3 | `TP_S3_ENDPOINT`, `TP_S3_REGION`, `TP_S3_APP_ACCESS_KEY` + `secrets/minio_app_secret_key`; backups: `TP_BACKUP_S3_ENDPOINT`, `TP_BACKUP_S3_ACCESS_KEY`, `secrets/minio_backup_secret_key` |
-| Wazuh / Elastic / Kafka | `TP_WAZUH_API_URL`, `TP_ELASTIC_URL`, `TP_KAFKA_BOOTSTRAP` (connector credentials are entered per tenant in the console) |
+| Wazuh / Elastic / Kafka | Connectors are configured per tenant (`POST /v1/connectors`): Wazuh reads your **indexer** (`wazuh-alerts-*`, a read-only role), Elastic reads Kibana's detection API or `.alerts-security.alerts-*`; add their hosts to `TP_OUTBOUND_ALLOW` when they are private. The lab Wazuh indexer runs without its security plugin (`deploy/prod/wazuh/indexer.yml`), which production must not copy. `TP_KAFKA_BOOTSTRAP` is for a future Kafka intake |
 | Outbound allowlist | `TP_OUTBOUND_ALLOW`: private hosts the SSRF guard may reach (defaults to the local stand-ins) |
 
 **Backups and restore.** The `backup` service runs `pg_dump` daily (`TP_BACKUP_INTERVAL_S`) inside an exported snapshot,
@@ -354,8 +359,40 @@ computes a per-table row-count/hash manifest in the same snapshot, encrypts with
 decrypt), uploads to S3, verifies the upload by hash and deletes objects older than `TP_BACKUP_RETENTION_DAYS`. It exports
 metrics, and `TPBackupFailed`/`TPBackupStale` alert on them. `sh scripts/backup_now.sh` takes one now; `sh scripts/restore_drill.sh`
 proves a restore end to end and prints the RTO. The decryption key is `secrets/backup_age_identity`: in production keep it
-offline or in your KMS, not on the host. A daily dump gives an RPO of up to 24 h; the spec's 15-minute RPO needs WAL archiving
-(pgBackRest/WAL-G) or a managed Postgres with PITR.
+offline or in your KMS, not on the host.
+
+Point-in-time recovery: Postgres archives every WAL segment to S3 through WAL-G (`archive_timeout` 60 s, client-side libsodium
+encryption with `secrets/walg_libsodium_key`, which the database host holds, so keep an offline copy), and `walg-basebackup` takes a
+full base backup daily and keeps 7. `sh scripts/restore_pitr_drill.sh` SIGKILLs the source mid-write, restores the latest state from
+S3 alone into a fresh container, then restores to an exact timestamp. A restore must start Postgres with `max_connections` at
+least the primary's (200), or recovery aborts. `TPWalArchiveFailing`/`TPWalArchiveStale` alert on the archiver.
+
+**Measured on the reference machine (12 CPU / 16 GB, 2026-10-29):**
+
+| Drill | Result |
+|---|---|
+| WAL-G crash restore (latest) | **RPO 26.4 s** (26 of 139 heartbeat rows lost; bounded by `archive_timeout`; spec 15 min), **RTO 13.8 s** |
+| WAL-G point-in-time restore | exact to the timestamp (last row 0.5 s before T, none after), **RTO 24.8 s** |
+| pg_dump restore drill | 51 tables / 22,617 rows hash-identical, at migration head, **RTO 13.4 s** (spec 4 h) |
+
+These are small databases; RTO grows with data size and is dominated by WAL replay and the base-backup download.
+
+**Security exceptions.** `deploy/SECURITY_EXCEPTIONS.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
+each has a reachability analysis, a mitigation and a review date, and CI fails on any finding that is fixable or not listed
+(`build_security_exceptions.py --verify`). As of 2026-10-29 that is 77 entries: **1 CRITICAL** (libxml2 CVE-2026-6653, in the
+postgres and pdf-renderer images; not reachable, since no SQL XML functions are used and Chromium parses HTML without libxml2;
+review by 2026-11-12), 75 HIGH in Debian base packages (util-linux, ncurses, perl, systemd libraries, pgvector's IVFFlat build,
+X11/CUPS/TIFF libraries in the renderer, go-jose v3 in Caddy), and 1 false positive (WAL-G built from source). The edge, backup
+and egress images have none. An owner must sign off by filling `approval.accepted_by`.
+
+**PDF renderer.** `pdf-renderer` (Gotenberg 8.39, Chromium only) sits on its own internal network shared only with the API: no
+internet, no database, non-root, read-only, 1.5 CPU / 1 GB, JavaScript disabled, and a URL deny-list that blocks every fetch
+except the uploaded document (probes against the API, the internet, cloud metadata and `file:///etc/passwd` are all refused;
+`deploy/prod/pdf/pdf_check.py`). Contract for the API: `POST http://pdf-renderer:3000/forms/chromium/convert/html` with basic auth
+(`tp-api` / `secrets/pdf_renderer_password`, exposed to the API as `TP_PDF_RENDERER_URL`, `TP_PDF_RENDERER_USER`,
+`TP_PDF_RENDERER_PASSWORD`), a multipart body with the print HTML as `files=index.html` (plus any CSS/images as more `files`)
+and optional form fields `paperWidth`, `paperHeight`, `marginTop`... (inches), `printBackground`, `preferCssPageSize`;
+the answer is `200 application/pdf`, or 4xx/5xx with a text error and a `Gotenberg-Trace` id. `GET /health` reports Chromium's state.
 
 **Observability** (loopback only): Grafana `http://127.0.0.1:3300` (user `admin`, password in `secrets/grafana_admin_password`;
 dashboards: API RED per route and SLOs, pipeline/queues/connectors/audit sink, AI model latency and cost, Postgres and backups),
@@ -392,6 +429,7 @@ to the API and the gateway, and the gateway only to public 443.
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
 | 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
+| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0024), nothing committed; load target of 500 events/s per tenant not met (about 25 events/s per worker today), see `docs/supervisor/STATUS.md` |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
 
 **Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
@@ -401,11 +439,19 @@ maintained on the write path: at 100k alerts a 92-day window takes 113 ms agains
 results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
 time (a database lease).
 
-Known limits today: reports export as print-ready HTML (no server-side PDF); paging is in-app only (no webhook or
-email yet); there is no external audit sink; the opt-in live tests don't run in CI; Anthropic and Mistral haven't been
-exercised live.
+Known limits today: ingest tops out at about 25 events/s per API worker per tenant (an opt-in asynchronous intake is
+proposed, not built); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
+ingest; a `customer_viewer` user needs the shared `Role` schema updated before it can sign in; the opt-in live tests
+(Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral haven't been exercised live.
 
-Deferred: SSO/SCIM, Kafka, Elasticsearch adapter, Kubernetes/Helm, billing, Sigma import/export, MSSP customer portal.
+Optional backends (all off by default, the laptop runs without them): `TP_SEARCH_BACKEND=elasticsearch` mirrors alert and
+event text into Elasticsearch 7.9+/8 (OpenSearch works, with the database answering terms that contain `*`, `?` or a
+backslash); the database stays the source of truth, a down cluster falls back to it, and
+`python -m triagepilot_api.search_index reindex` rebuilds the index. `TP_QUEUE_BACKEND=kafka` with `TP_KAFKA_BOOTSTRAP`
+puts the intake queue on Redpanda or Apache Kafka (keyed by tenant, at-least-once, a dead-letter topic, SASL/TLS settings).
+An explicitly chosen backend never falls back silently.
+
+Deferred: billing, Kubernetes beyond the shipped Helm chart.
 
 ## Documentation
 

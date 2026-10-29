@@ -18,11 +18,11 @@
       }
     ],
     "updated_by": "usr_admin_northstar",
-    "updated_at": "2026-10-28T20:04:24.430514Z",
+    "updated_at": "2026-10-28T22:22:26.043323Z",
     "note": "Applies to alerts scored from now on; existing scores keep the policy version they were computed with."
   },
   "meta": {
-    "request_id": "req_01M621T8PPZR7PKWH9RKD50E9N",
+    "request_id": "req_01M629Q07PC2PZ0DJHXCNRW4DA",
     "next_cursor": null
   }
 }

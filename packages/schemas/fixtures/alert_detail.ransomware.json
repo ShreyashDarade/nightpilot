@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "al_01M621R9XXJV6AJDD7RRJ83YM7",
+    "id": "al_01M629NYD5GCXNGVMMZWXYWMQC",
     "tenant_id": "tnt_acme",
     "title": "Ransomware Behavior Detected: Mass File Encryption",
     "priority": "critical",
@@ -17,7 +17,7 @@
     "last_seen": "2026-10-22T13:00:00Z",
     "occurrence_count": 1,
     "owner_id": null,
-    "case_id": "case_01M621RAE2EX2Q09B3E8MEM5QR",
+    "case_id": "case_01M629NYMN5ZW1XGBNJ9BCR4TX",
     "attack_techniques": [
       "T1486"
     ],
@@ -36,7 +36,7 @@
             "source_severity:native_critical"
           ],
           "evidence_ids": [
-            "evt_01M621R9XTT890A3FBQ49FY80R"
+            "evt_01M629NYD373JRFABNTNSZVFPT"
           ]
         },
         {
@@ -47,7 +47,7 @@
             "asset_criticality:90"
           ],
           "evidence_ids": [
-            "evt_01M621R9XTT890A3FBQ49FY80R"
+            "evt_01M629NYD373JRFABNTNSZVFPT"
           ]
         },
         {
@@ -72,7 +72,7 @@
             "attack_techniques_mapped:1"
           ],
           "evidence_ids": [
-            "evt_01M621R9XTT890A3FBQ49FY80R"
+            "evt_01M629NYD373JRFABNTNSZVFPT"
           ]
         },
         {
@@ -83,7 +83,7 @@
             "affected_hosts:1"
           ],
           "evidence_ids": [
-            "evt_01M621R9XTT890A3FBQ49FY80R"
+            "evt_01M629NYD373JRFABNTNSZVFPT"
           ]
         },
         {
@@ -107,7 +107,7 @@
         "override:min_priority:critical:ransomware_technique"
       ],
       "policy_version": "risk-policy-1.4",
-      "computed_at": "2026-10-28T20:03:20.136796Z"
+      "computed_at": "2026-10-22T13:00:00Z"
     },
     "entities": [
       {
@@ -124,27 +124,27 @@
       }
     ],
     "event_ids": [
-      "evt_01M621R9XTT890A3FBQ49FY80R"
+      "evt_01M629NYD373JRFABNTNSZVFPT"
     ],
     "evidence": [
       {
-        "id": "ev_01M621R9XYW939A81V11DEEZMH",
+        "id": "ev_01M629NYD58758KNP9NHE5R4DX",
         "tenant_id": "tnt_acme",
         "run_id": null,
         "case_id": null,
         "source_type": "event",
-        "source_ref": "evt_01M621R9XTT890A3FBQ49FY80R",
+        "source_ref": "evt_01M629NYD373JRFABNTNSZVFPT",
         "title": "Ransomware Behavior Detected: Mass File Encryption",
         "snippet": "Ransomware Behavior Detected: Mass File Encryption; host=acme-db-01; user=svc-backup",
         "fields": {
-          "id": "evt_01M621R9XTT890A3FBQ49FY80R",
+          "id": "evt_01M629NYD373JRFABNTNSZVFPT",
           "tenant_id": "tnt_acme",
-          "raw_event_id": "raw_01M621R9XKNF1RN5DPHB7FRJT5",
+          "raw_event_id": "raw_01M629NYD0EF16S2ZPPTMP3KVH",
           "source": "elastic",
           "source_event_id": null,
           "event_time": "2026-10-22T13:00:00Z",
-          "event_type": "malware_detected",
-          "ocsf_class_uid": 2004,
+          "event_type": "file_change",
+          "ocsf_class_uid": 1001,
           "severity_native": "critical",
           "title": "Ransomware Behavior Detected: Mass File Encryption",
           "entities": [
@@ -176,10 +176,10 @@
             "T1486"
           ],
           "schema_version": "1.0.0",
-          "parser_version": "elastic-1.0.0"
+          "parser_version": "elastic-1.1.0"
         },
         "observed_at": "2026-10-22T13:00:00Z",
-        "hash": "6053dd0ac5a887dd587cecba5fa7924c6b3de1cd7899078fcea2aa1f842f794f",
+        "hash": "ce63ca1df6978875ea169bf702e57c15453f7791bca2ee3b41568d1d6b21a6e2",
         "access_label": "default",
         "provenance": "observed"
       }
@@ -190,7 +190,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M621SV296XCFN3QJQHC99JW3",
+    "request_id": "req_01M629PRKE1PDCKABPKDGRNF9E",
     "next_cursor": null
   }
 }

@@ -77,6 +77,19 @@ class LocalBlobStore:
             raise BlobIntegrityError("stored blob does not match its hash")
         return data
 
+    def delete(self, blob_ref: str) -> bool:
+        """Remove the blob file (retention). Returns whether a file was removed. The caller makes sure no live record still points at it."""
+        try:
+            tenant_id, digest = self._parse(blob_ref)
+        except KeyError:
+            return False
+        path = self._path(tenant_id, digest)
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            return False
+        return True
+
     def exists(self, blob_ref: str) -> bool:
         try:
             tenant_id, digest = self._parse(blob_ref)

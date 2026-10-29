@@ -1,19 +1,19 @@
 {
   "data": {
-    "id": "job_01M621T64HT0MP8QXFJV5QE0J0",
-    "connector_id": "con_01M621T49BX4R0S8RQZ25Z2S14",
+    "id": "job_01M629PYXCNBHTPJT04D974VB0",
+    "connector_id": "con_01M629PXS0NEAFA54M5RVQYNCB",
     "kind": "backfill",
     "status": "queued",
     "from": "2026-10-01T00:00:00Z",
     "to": "2026-10-28T12:00:00Z",
     "progress": {},
     "error_category": null,
-    "created_at": "2026-10-28T20:04:21.773670Z",
+    "created_at": "2026-10-28T22:22:24.682591Z",
     "started_at": null,
     "finished_at": null
   },
   "meta": {
-    "request_id": "req_01M621T6440J1QX6KVQ6Q94SVY",
+    "request_id": "req_01M629PYX5WACZ2MFX430RQ596",
     "next_cursor": null
   }
 }

@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "inc_01M621SJARFT51NGW4CZ5RGBGP",
+    "id": "inc_01M629PKJSWC8VJ6STF2YE4S66",
     "title": "Audit log gap: k8s_audit (1800s) (+6 linked alerts)",
     "priority": "critical",
     "score": 100.0,
@@ -242,16 +242,16 @@
         "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; ordered attack stages (5->6) on a shared entity"
       },
       {
+        "from": "al_acme_0053",
+        "to": "al_acme_0054",
+        "kind": "observed",
+        "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; shared public IP 198.51.100.77; same technique T1530 on different assets"
+      },
+      {
         "from": "al_acme_0054",
         "to": "al_acme_0052",
         "kind": "observed",
         "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; ordered attack stages (5->6) on a shared entity"
-      },
-      {
-        "from": "al_acme_0054",
-        "to": "al_acme_0053",
-        "kind": "observed",
-        "reason": "shared identity arn:aws:iam::111111111111:role/eval-runner within 4 hours; shared public IP 198.51.100.77; same technique T1530 on different assets"
       },
       {
         "from": "al_acme_0055",
@@ -268,28 +268,28 @@
     ],
     "score_history": [
       {
-        "at": "2026-10-28T20:04:01.488287Z",
+        "at": "2026-10-28T22:22:13.077673Z",
         "score": 55.9,
         "reason": "incident created"
       },
       {
-        "at": "2026-10-28T20:04:01.556014Z",
+        "at": "2026-10-28T22:22:13.110532Z",
         "score": 65.57,
         "reason": "rescored: 2 alerts, stage escape_attempt"
       },
       {
-        "at": "2026-10-28T20:04:01.629374Z",
+        "at": "2026-10-28T22:22:13.149929Z",
         "score": 87.69,
         "reason": "rescored: 3 alerts, stage privilege_escalation"
       },
       {
-        "at": "2026-10-28T20:04:01.839055Z",
+        "at": "2026-10-28T22:22:13.258396Z",
         "score": 100.0,
         "reason": "rescored: 6 alerts, stage collection"
       }
     ],
     "score_detail": {
-      "incident_id": "inc_01M621SJARFT51NGW4CZ5RGBGP",
+      "incident_id": "inc_01M629PKJSWC8VJ6STF2YE4S66",
       "score": 100.0,
       "priority": "critical",
       "completeness": 0.4686,
@@ -446,11 +446,11 @@
       ],
       "policy_version": "chain-policy-1.0",
       "score_policy_version": "risk-policy-1.4",
-      "computed_at": "2026-10-28T20:04:01.940548Z"
+      "computed_at": "2026-10-28T22:22:13.299919Z"
     }
   },
   "meta": {
-    "request_id": "req_01M621SWMTCKCTNYPF5CP12DRF",
+    "request_id": "req_01M629PSBT2HJQ4Y2DCAHHAPH2",
     "next_cursor": null
   }
 }

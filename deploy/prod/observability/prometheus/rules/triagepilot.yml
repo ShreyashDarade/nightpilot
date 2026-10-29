@@ -150,3 +150,20 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Postgres connections at {{ $value | humanizePercentage }} of max_connections"
+
+      - alert: TPWalArchiveFailing
+        # WAL-G archive_command failures: point-in-time recovery (RPO ~ archive_timeout) is at risk
+        expr: increase(pg_stat_archiver_failed_count[10m]) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "WAL archiving to S3 is failing ({{ $value }} failures in 10 min): RPO is growing"
+          runbook: "docker compose -p tp-prod logs postgres | grep -i archive; check MinIO/S3 and secrets/walg_libsodium_key"
+
+      - alert: TPWalArchiveStale
+        # archive_timeout is 60 s; checkpoints alone produce WAL every few minutes, so 30 min without an archived segment is wrong
+        expr: pg_stat_archiver_last_archive_age > 1800
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "No WAL segment archived for {{ $value | humanizeDuration }}"

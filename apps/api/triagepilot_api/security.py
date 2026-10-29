@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -60,6 +61,50 @@ class SecurityHeadersMiddleware:
 def body_limit_for(path: str) -> int:
     s = get_settings()
     return s.max_ingest_body_bytes if path.startswith(("/v1/ingest", "/v1/rules/import", "/scim/")) else s.max_body_bytes
+
+
+class InflightLimitMiddleware:
+    """At most ``max_inflight`` requests are being served at once; the rest wait (bounded) for a slot, then get 503 + Retry-After.
+
+    Why: a request holds a database connection from authentication until its response is written, but its handler runs on a worker thread that may not be free yet.
+    With more requests in flight than pool connections, every connection ends up held by a request that is still waiting for a thread, while the threads that ARE
+    running wait for a connection: a deadlock that only the pool timeout ends (the "QueuePool limit reached" collapse seen under load). Capping requests in flight at
+    the pool size makes that state unreachable and turns overload into a short queue and an honest 503, not minutes of stalls. Health, readiness and metrics are exempt."""
+
+    EXEMPT = ("/healthz", "/readyz", "/metrics")
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+        self._sem: asyncio.Semaphore | None = None
+        self._size = 0
+
+    def _semaphore(self) -> asyncio.Semaphore:
+        s = get_settings()
+        size = s.max_inflight or s.db_pool_size
+        if self._sem is None or size != self._size:
+            self._sem, self._size = asyncio.Semaphore(max(1, size)), size
+        return self._sem
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] in self.EXEMPT:
+            await self.app(scope, receive, send)
+            return
+        sem = self._semaphore()
+        try:
+            await asyncio.wait_for(sem.acquire(), timeout=get_settings().inflight_wait_s)
+        except TimeoutError:
+            from .metrics import RATE_LIMITED
+
+            RATE_LIMITED.labels("inflight", "server").inc()
+            body = json.dumps({"error": {"code": "SERVICE_BUSY", "message": "The service is busy; retry shortly", "details": []}, "meta": {"request_id": "req_none"}}).encode()
+            await send({"type": "http.response.start", "status": 503, "headers": [(b"content-type", b"application/json"), (b"retry-after", b"2"),
+                                                                                (b"content-length", str(len(body)).encode()), (b"cache-control", b"no-store")]})
+            await send({"type": "http.response.body", "body": body})
+            return
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            sem.release()
 
 
 class BodyLimitMiddleware:

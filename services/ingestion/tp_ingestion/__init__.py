@@ -11,6 +11,7 @@ from .envelope import (
     validate_batch,
     validate_idempotency_key,
 )
+from .kafka_queue import KafkaQueue, KafkaSettings, QueueUnavailable
 from .queue import DeadLetter, InProcessQueue, IntakeMessage, IntakeQueue, QueueFull, RedisQueue, make_queue
 
 __all__ = [
@@ -24,8 +25,11 @@ __all__ = [
     "InProcessQueue",
     "IntakeMessage",
     "IntakeQueue",
+    "KafkaQueue",
+    "KafkaSettings",
     "LocalBlobStore",
     "QueueFull",
+    "QueueUnavailable",
     "RedisQueue",
     "Rejection",
     "make_queue",

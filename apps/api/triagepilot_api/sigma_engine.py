@@ -37,8 +37,11 @@ class Compiled:
     selections: list[str] = field(default_factory=list)
 
 
-def _wild(pattern: str) -> re.Pattern[str]:
-    out, i = [], 0
+def _wild(pattern: str, *, lead: bool = False, trail: bool = False) -> re.Pattern[str]:
+    r"""Case-insensitive full match of a Sigma value: ``*``/``?`` are wildcards, ``\*`` ``\?`` ``\\`` are the literal characters, any other backslash is literal (Windows
+    paths). ``lead``/``trail`` add the wildcard a ``contains``/``startswith``/``endswith`` modifier means, AFTER the value was read: a value that ends in a backslash
+    (``\Temp\``) keeps it as a literal instead of being merged with the added ``*``."""
+    out, i = ([".*"] if lead else []), 0
     while i < len(pattern):
         c = pattern[i]
         if c == "\\" and i + 1 < len(pattern) and pattern[i + 1] in "*?\\":
@@ -47,6 +50,8 @@ def _wild(pattern: str) -> re.Pattern[str]:
             continue
         out.append(".*" if c == "*" else "." if c == "?" else re.escape(c))
         i += 1
+    if trail:
+        out.append(".*")
     return re.compile("^" + "".join(out) + "$", re.I | re.S)
 
 
@@ -111,11 +116,11 @@ def _value_test(mods: list[str], want: Any) -> Callable[[Any], bool]:  # noqa: A
             return lambda v, fn=fn, w=w: (n := _num(v)) is not None and fn(n, w)
     text = _as_text(want)
     if "contains" in mods:
-        rx = _wild("*" + text + "*")
+        rx = _wild(text, lead=True, trail=True)
     elif "startswith" in mods:
-        rx = _wild(text + "*")
+        rx = _wild(text, trail=True)
     elif "endswith" in mods:
-        rx = _wild("*" + text)
+        rx = _wild(text, lead=True)
     else:
         rx = _wild(text)
     return lambda v: bool(rx.match(_as_text(v)))
@@ -155,7 +160,7 @@ def _field_test(key: str, want: Any) -> Callable[[Any], bool]:  # noqa: ANN401
 
 
 def _keyword_test(words: list[Any]) -> Callable[[Any], bool]:
-    rxs = [_wild("*" + _as_text(w) + "*") for w in words]
+    rxs = [_wild(_as_text(w), lead=True, trail=True) for w in words]
     return lambda ev: any(r.match(h) for r in rxs for h in [ev.title, *[_as_text(v) for v in _event_values(ev, "fields.message")]])
 
 

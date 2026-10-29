@@ -1,0 +1,16 @@
+{
+  "data": {
+    "comments_enabled": false,
+    "role": "customer_viewer",
+    "can_see": [
+      "overview",
+      "incidents",
+      "cases",
+      "reports"
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M629Q20T4THDEADS8SR4ZV68",
+    "next_cursor": null
+  }
+}

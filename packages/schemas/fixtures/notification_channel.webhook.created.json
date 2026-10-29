@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "chn_01M621T6S51QBC9GCJRYJY2YT0",
+    "id": "chn_01M629PZ9MM04NW5135MA7DYZW",
     "kind": "webhook",
     "name": "SOC webhook",
     "config": {
@@ -14,12 +14,12 @@
     ],
     "has_secret": true,
     "last_delivery": null,
-    "created_at": "2026-10-28T20:04:22.440450Z",
-    "updated_at": "2026-10-28T20:04:22.440450Z",
+    "created_at": "2026-10-28T22:22:25.077962Z",
+    "updated_at": "2026-10-28T22:22:25.077962Z",
     "signing_secret": "tpwh_FIXTURE-SIGNING-SECRET-SHOWN-ONCE-NOT-REAL"
   },
   "meta": {
-    "request_id": "req_01M621T6RRQRZ8TPDQW52ZZSPV",
+    "request_id": "req_01M629PZ9EKMFDTP144MHE98DX",
     "next_cursor": null
   }
 }

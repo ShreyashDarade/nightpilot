@@ -17,7 +17,7 @@
     "last_seen": "2026-10-28T10:42:00Z",
     "occurrence_count": 1,
     "owner_id": null,
-    "case_id": "case_01M621SQ28DEWABH49XFBJSWER",
+    "case_id": "case_01M629PP2FP489TVVRYPXA2AJ9",
     "attack_techniques": [
       "T1021.002"
     ],
@@ -107,7 +107,7 @@
         "missing:threat_intel_confidence"
       ],
       "policy_version": "risk-policy-1.4",
-      "computed_at": "2026-10-28T20:04:01.156221Z"
+      "computed_at": "2026-10-28T22:22:12.912575Z"
     },
     "entities": [
       {
@@ -123,14 +123,14 @@
         "labels": []
       },
       {
-        "kind": "ip",
-        "value": "10.20.0.50",
+        "kind": "domain",
+        "value": "acme-fs-02",
         "criticality": null,
         "labels": []
       },
       {
-        "kind": "domain",
-        "value": "acme-fs-02",
+        "kind": "ip",
+        "value": "10.20.0.50",
         "criticality": null,
         "labels": []
       }
@@ -173,14 +173,14 @@
               "labels": []
             },
             {
-              "kind": "ip",
-              "value": "10.20.0.50",
+              "kind": "domain",
+              "value": "acme-fs-02",
               "criticality": null,
               "labels": []
             },
             {
-              "kind": "domain",
-              "value": "acme-fs-02",
+              "kind": "ip",
+              "value": "10.20.0.50",
               "criticality": null,
               "labels": []
             }
@@ -194,42 +194,43 @@
             ],
             "host": "acme-ws-014",
             "user": "bob.smith",
-            "dst_ip": "10.20.0.50",
             "domain": "acme-fs-02",
-            "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014"
+            "message": "bob.smith accessed ADMIN$ on acme-fs-02 from acme-ws-014",
+            "dest_ip": "10.20.0.50",
+            "dst_ip": "10.20.0.50"
           },
           "extensions": {},
           "attack_techniques": [
             "T1021.002"
           ],
           "schema_version": "1.0.0",
-          "parser_version": "elastic-1.0.0"
+          "parser_version": "elastic-1.1.0"
         },
         "observed_at": "2026-10-28T10:42:00Z",
-        "hash": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d",
+        "hash": "b82961d00237cfb9f3b377ea6877b2755330ac83310c0c2b70c3ea29d3d35dff",
         "access_label": "default",
         "provenance": "observed"
       }
     ],
     "related_alert_ids": [
       "al_acme_0048",
-      "al_acme_0028",
-      "al_acme_0029"
+      "al_acme_0029",
+      "al_acme_0028"
     ],
     "correlation_reasons": [
       "fingerprint fp1:a85be5858030318ee5827ea03a247efb1a0e916d (fp1, basis: source_alert_id)",
       "al_acme_0048: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
       "al_acme_0048: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.1.0, observed]",
       "al_acme_0048: ordered attack stages (1->5) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
-      "al_acme_0028: shared identity bob.smith within 4 hours [R-USER-4H corr-1.1.0, observed]",
-      "al_acme_0028: ordered attack stages (2->5) on a shared entity [R-USER-4H corr-1.1.0, observed]",
       "al_acme_0029: shared host acme-ws-014 within 60 minutes [R-HOST-1H corr-1.1.0, observed]",
       "al_acme_0029: shared identity bob.smith within 4 hours [R-HOST-1H corr-1.1.0, observed]",
-      "al_acme_0029: ordered attack stages (3->5) on a shared entity [R-HOST-1H corr-1.1.0, observed]"
+      "al_acme_0029: ordered attack stages (3->5) on a shared entity [R-HOST-1H corr-1.1.0, observed]",
+      "al_acme_0028: shared identity bob.smith within 4 hours [R-USER-4H corr-1.1.0, observed]",
+      "al_acme_0028: ordered attack stages (2->5) on a shared entity [R-USER-4H corr-1.1.0, observed]"
     ]
   },
   "meta": {
-    "request_id": "req_01M621STZKV5806HGNFPRCC4EY",
+    "request_id": "req_01M629PRJ3KKF71GNQM5RFXPCZ",
     "next_cursor": null
   }
 }

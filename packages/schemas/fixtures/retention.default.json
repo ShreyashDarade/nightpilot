@@ -1,0 +1,37 @@
+{
+  "data": {
+    "days": {
+      "raw_events": 30,
+      "normalized_events": 90,
+      "embeddings": 90,
+      "model_traces": 30,
+      "cases": 730,
+      "audit": 2555,
+      "exports": 14
+    },
+    "defaults": {
+      "raw_events": 30,
+      "normalized_events": 90,
+      "embeddings": 90,
+      "model_traces": 30,
+      "cases": 730,
+      "audit": 2555,
+      "exports": 14
+    },
+    "updated_at": null,
+    "updated_by": null,
+    "notes": {
+      "raw_events": "the original payload is removed; the record keeps its hash and metadata",
+      "normalized_events": "events of CLOSED alerts only",
+      "embeddings": "none are stored per tenant today",
+      "model_traces": "step traces of finished investigation runs; verdicts are kept",
+      "cases": "CLOSED cases with their timeline",
+      "audit": "append-only: not deleted here; keep at least 365 days by archiving to the audit sink",
+      "exports": "finished export packages"
+    }
+  },
+  "meta": {
+    "request_id": "req_01M629Q089Q456YP13KQHV6MV9",
+    "next_cursor": null
+  }
+}

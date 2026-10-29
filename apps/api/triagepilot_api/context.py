@@ -81,7 +81,7 @@ def _bearer(request: Request) -> str:
     return token.strip()
 
 
-_WRITING_GETS = ("/export", "/raw")  # GETs that append an audit event (exports, raw evidence access) need a writable session
+_WRITING_GETS = ("/export", "/raw", "/download", "/usage/metering")  # GETs that append an audit event (exports, raw evidence access) need a writable session
 
 
 def _is_read_only(request: Request) -> bool:

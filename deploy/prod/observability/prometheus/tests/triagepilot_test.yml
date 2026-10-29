@@ -107,3 +107,25 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical, job: postgres, instance: "postgres-exporter:9187"}
             exp_annotations: {summary: "Postgres is unreachable"}
+
+  - name: WAL archiving failures and staleness
+    interval: 1m
+    input_series:
+      - series: 'pg_stat_archiver_failed_count{job="postgres",instance="postgres-exporter:9187"}'
+        values: '0x5 1+1x15'
+      - series: 'pg_stat_archiver_last_archive_age{job="postgres",instance="postgres-exporter:9187"}'
+        values: '30x5 2000x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TPWalArchiveFailing
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: TPWalArchiveFailing
+        exp_alerts:
+          - exp_labels: {severity: critical, job: postgres, instance: "postgres-exporter:9187"}
+            exp_annotations: {summary: "WAL archiving to S3 is failing (9 failures in 10 min): RPO is growing", runbook: "docker compose -p tp-prod logs postgres | grep -i archive; check MinIO/S3 and secrets/walg_libsodium_key"}
+      - eval_time: 12m
+        alertname: TPWalArchiveStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: postgres, instance: "postgres-exporter:9187"}
+            exp_annotations: {summary: "No WAL segment archived for 33m 20s"}

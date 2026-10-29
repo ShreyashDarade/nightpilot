@@ -11,6 +11,7 @@ from tp_normalization import supported_sources
 from tp_telemetry import utcnow
 
 from . import audit
+from .config import get_settings
 from .db.models import RawEventRow
 from .errors import ApiError
 from .incidents import refresh_incidents
@@ -20,11 +21,27 @@ from .services import blobs, enrichment
 INTERNAL_SOURCES = {"decoy"}  # minted by the backend only (never accepted from outside)
 
 
+def take_tenant_turn(db: Session, tenant_id: str) -> None:
+    """One ingest transaction per tenant at a time (a transaction-scoped advisory lock). Concurrent batches of one tenant touch the same alerts, incidents,
+    assets and rollup rows; letting them interleave only produces row-lock convoys, unique-key races and timeouts. Serialised, each batch runs at full speed, the
+    next one waits its turn for at most ``ingest_queue_wait_ms`` (then a 503 with Retry-After), and different tenants never wait for each other. SQLite already
+    serialises writers."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    from sqlalchemy import text
+
+    s = get_settings()
+    db.execute(text(f"SET LOCAL lock_timeout = {int(s.ingest_queue_wait_ms)}"))  # bounds the wait for the advisory lock
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"ingest:{tenant_id}"})
+    db.execute(text(f"SET LOCAL lock_timeout = {int(s.db_lock_timeout_ms)}"))  # back to the normal row-lock limit for the work itself
+
+
 def ingest_batch(
     db: Session, *, tenant_id: str, actor: str, source: str, events: Any, ingest_key: str | None,
     correlation_id: str, source_ip: str | None, ids: IdFactory | None = None,
 ) -> dict[str, Any]:
     ids = ids or IdFactory()
+    take_tenant_turn(db, tenant_id)
     external = [s for s in supported_sources() if s not in INTERNAL_SOURCES]  # 'decoy' events are minted by the backend only
     if source not in external:
         raise ApiError("VALIDATION_ERROR", f"unsupported source '{source}'", [{"supported": external}])

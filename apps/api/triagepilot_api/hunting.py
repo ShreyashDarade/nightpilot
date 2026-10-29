@@ -29,6 +29,7 @@ from triagepilot_schemas import (
 
 from .db.models import EvidenceRow, HuntExecutionRow, NormalizedEventRow
 from .errors import ApiError
+from .search_index import searcher
 from .serializers import event_out
 
 MAX_WINDOW = timedelta(days=30)
@@ -132,11 +133,13 @@ def execute_query(db: Session, tenant_id: str, q: HuntQuery) -> dict[str, Any]:
         stmt = stmt.where(NormalizedEventRow.event_type == f.event_type)
     if f.source:
         stmt = stmt.where(NormalizedEventRow.source == f.source)
-    if f.technique:
-        stmt = stmt.where(NormalizedEventRow.search_text.like(_like(f.technique), escape="\\"))
-    for narrow in (f.host, f.user, f.ip, f.entity, q.text):
-        if narrow:
-            stmt = stmt.where(NormalizedEventRow.search_text.like(_like(narrow), escape="\\"))
+    terms = [t for t in (f.technique, f.host, f.user, f.ip, f.entity, q.text) if t]
+    ids = searcher().match_ids(tenant_id, "event", terms, since=q.window_from, until=q.window_to, cap=MAX_SCAN) if terms else None
+    if ids is not None:  # the search backend (Elasticsearch) found the candidates; the exact checks below still run on the rows
+        stmt = stmt.where(NormalizedEventRow.id.in_(ids))
+    else:
+        for term in terms:
+            stmt = stmt.where(NormalizedEventRow.search_text.like(_like(term), escape="\\"))
     stmt = stmt.order_by(NormalizedEventRow.event_time.desc(), NormalizedEventRow.id)
 
     matched: list[NormalizedEventRow] = []

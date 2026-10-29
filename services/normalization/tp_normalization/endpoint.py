@@ -41,7 +41,7 @@ PRODUCED_FIELDS = (
     "process_name", "command_line", "parent_process", "parent_command_line", "working_dir", "pid", "parent_pid", "original_file_name", "integrity_level", "target_process",
     "granted_access", "image_loaded", "signed", "signature", "file_path", "hashes", "hash_sha256", "hash_md5", "hash_sha1", "hash_imphash", "dest_ip", "dst_ip", "dest_port",
     "src_ip", "src_port", "dest_host", "protocol", "initiated", "dns_query", "dns_answer", "registry_path", "registry_value", "registry_action", "file_event", "win_provider",
-    "service_name", "task_name", "logon_type",
+    "service_name", "task_name", "logon_type", "sha256",
 )
 
 

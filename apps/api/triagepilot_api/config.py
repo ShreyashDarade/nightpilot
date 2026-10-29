@@ -19,6 +19,26 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(REPO_ROOT / 'data' / 'triagepilot.db').as_posix()}"
     redis_url: str | None = None
     blob_dir: str = str(REPO_ROOT / "data" / "blobs")
+    # ---- optional backends (Phase 4 item 11). The defaults are the laptop ones; naming a URL alone never switches anything on (the prod compose sets URLs for
+    # services that may not run), the selector does. Secrets come as TP_<NAME>_FILE (mounted secret) like every other setting.
+    search_backend: str = "sql"  # TP_SEARCH_BACKEND: sql (the database is the index) | elasticsearch (alerts/events full-text mirrored to Elasticsearch/OpenSearch)
+    elastic_url: str | None = None  # TP_ELASTIC_URL: https://elasticsearch:9200
+    elastic_username: str | None = None
+    elastic_password: str | None = None
+    elastic_api_key: str | None = None  # alternative to username/password ("id:key" base64 form accepted by Elasticsearch)
+    elastic_ca_file: str | None = None  # PEM bundle to trust for https (self-managed clusters)
+    search_index_prefix: str = "triagepilot"  # indices are <prefix>-alerts and <prefix>-events
+    search_timeout_s: float = 3.0  # a search that takes longer falls back to the database for that request
+    queue_backend: str = "auto"  # TP_QUEUE_BACKEND: auto (redis if TP_REDIS_URL answers, else in-process) | memory | redis | kafka (Redpanda / Apache Kafka)
+    kafka_bootstrap: str | None = None  # TP_KAFKA_BOOTSTRAP: redpanda:9092[,broker2:9092]
+    kafka_topic: str = "triagepilot.intake"
+    kafka_group: str = "triagepilot-intake"
+    kafka_partitions: int = 3
+    kafka_security_protocol: str = "PLAINTEXT"  # PLAINTEXT | SSL | SASL_PLAINTEXT | SASL_SSL
+    kafka_sasl_mechanism: str | None = None  # PLAIN | SCRAM-SHA-256 | SCRAM-SHA-512
+    kafka_sasl_username: str | None = None
+    kafka_sasl_password: str | None = None
+    kafka_ca_file: str | None = None
     # Dev JWT signing key. If unset a random per-process key is generated (tokens die on restart);
     # scripts/dev writes a persistent random key into the git-ignored .env.
     jwt_secret: str | None = None
@@ -61,6 +81,9 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = 30_000
     db_lock_timeout_ms: int = 5_000
     db_idle_in_transaction_timeout_ms: int = 60_000
+    max_inflight: int = 0  # TP_MAX_INFLIGHT: requests being served at once per process; 0 = the DB pool size (see InflightLimitMiddleware)
+    inflight_wait_s: float = 5.0  # a request waits at most this long for a free slot, then 503 + Retry-After
+    ingest_queue_wait_ms: int = 3000  # a batch waits at most this long for its tenant's turn (ingest of one tenant is serialized); then 503 + Retry-After
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
     chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces
     pdf_timeout_s: float = 30.0

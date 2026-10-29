@@ -3,9 +3,9 @@
     "bundle_version": "1.0",
     "tenant_id": "tnt_acme",
     "exported_by": "usr_mgr_acme",
-    "exported_at": "2026-10-28T20:04:13.298310Z",
+    "exported_at": "2026-10-28T22:22:19.780948Z",
     "execution": {
-      "id": "hex_01M621SXR5XJ4MSZ501TA1YRYC",
+      "id": "hex_01M629PT1K785455QBC9746P8Y",
       "tenant_id": "tnt_acme",
       "hunt_id": "hunt_acme_02",
       "hunt_version": 1,
@@ -20,17 +20,17 @@
           "entity": null
         },
         "text": null,
-        "window_from": "2026-10-21T20:04:13.185940Z",
-        "window_to": "2026-10-28T20:04:13.185940Z",
+        "window_from": "2026-10-21T22:22:19.697675Z",
+        "window_to": "2026-10-28T22:22:19.697675Z",
         "group_by": "event_type",
         "limit": 200
       },
-      "query_fingerprint": "e48ea9bfcbb87b04ec0fffc3cfd94f353fc1e4c0eef45e6b44307609dbc8ecee",
+      "query_fingerprint": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T20:04:13.189381Z",
+      "executed_at": "2026-10-28T22:22:19.699383Z",
       "total": 7,
       "truncated": false,
-      "duration_ms": 3,
+      "duration_ms": 1,
       "rows_scanned": 7,
       "groups": [
         {
@@ -40,22 +40,16 @@
           "last_seen": "2026-10-28T10:28:00Z"
         },
         {
+          "key": "network_conn",
+          "count": 2,
+          "first_seen": "2026-10-28T09:50:00Z",
+          "last_seen": "2026-10-28T10:42:00Z"
+        },
+        {
           "key": "auth_success",
           "count": 1,
           "first_seen": "2026-10-28T10:12:00Z",
           "last_seen": "2026-10-28T10:12:00Z"
-        },
-        {
-          "key": "email_threat",
-          "count": 1,
-          "first_seen": "2026-10-28T09:50:00Z",
-          "last_seen": "2026-10-28T09:50:00Z"
-        },
-        {
-          "key": "network_conn",
-          "count": 1,
-          "first_seen": "2026-10-28T10:42:00Z",
-          "last_seen": "2026-10-28T10:42:00Z"
         }
       ],
       "event_ids": [
@@ -110,16 +104,16 @@
         "entity": null
       },
       "text": null,
-      "window_from": "2026-10-21T20:04:13.185940Z",
-      "window_to": "2026-10-28T20:04:13.185940Z",
+      "window_from": "2026-10-21T22:22:19.697675Z",
+      "window_to": "2026-10-28T22:22:19.697675Z",
       "group_by": "event_type",
       "limit": 200
     },
     "window": {
-      "from": "2026-10-21T20:04:13.185940+00:00",
-      "to": "2026-10-28T20:04:13.185940+00:00"
+      "from": "2026-10-21T22:22:19.697675+00:00",
+      "to": "2026-10-28T22:22:19.697675+00:00"
     },
-    "query_fingerprint": "e48ea9bfcbb87b04ec0fffc3cfd94f353fc1e4c0eef45e6b44307609dbc8ecee",
+    "query_fingerprint": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93",
     "events": [
       {
         "event_id": "evt_acme_0071",
@@ -127,7 +121,7 @@
         "event_type": "network_conn",
         "source": "elastic",
         "title": "Lateral Movement: Remote SMB Admin Share Access",
-        "content_sha256": "f99e82690295a9f1031890aff3975a05af4c803e44e36c6802997d71046e974d"
+        "content_sha256": "b82961d00237cfb9f3b377ea6877b2755330ac83310c0c2b70c3ea29d3d35dff"
       },
       {
         "event_id": "evt_acme_0050",
@@ -135,7 +129,7 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Suspicious PowerShell: encoded command with download cradle",
-        "content_sha256": "564919b8cf12f628fd45e8df8865fe7838be36036144040f0362f6cf12f1760d"
+        "content_sha256": "1e1cfe92097eec68b6900036c433ab1eb7379470788ac7d553ff4c6704eb4edb"
       },
       {
         "event_id": "evt_acme_0049",
@@ -143,15 +137,15 @@
         "event_type": "auth_success",
         "source": "wazuh",
         "title": "Successful login from unusual geolocation",
-        "content_sha256": "16dae02612b68da6e7a691c7d658c962742a47d0cd5b14a119f8555d0b716e41"
+        "content_sha256": "8637316f861a359d5383b373bd9aa16dc257ba496d67b9cd4941e6f2fd0013b7"
       },
       {
         "event_id": "evt_acme_0069",
         "event_time": "2026-10-28T09:50:00Z",
-        "event_type": "email_threat",
+        "event_type": "network_conn",
         "source": "elastic",
         "title": "Phishing: Email Link Clicked to Credential Harvesting Page",
-        "content_sha256": "064d180dd3702afa7ca67f53822788d3b0790d4956e35655c13130a157df5336"
+        "content_sha256": "16acb3ea78445fb3cc9288abf2fae80fa60459d469669d877be3aebd73e6a1a3"
       },
       {
         "event_id": "evt_acme_0058",
@@ -159,7 +153,7 @@
         "event_type": "process_start",
         "source": "elastic",
         "title": "Scheduled Task Created by Non-Admin",
-        "content_sha256": "f62774827689642f04931eedc7e96ff29a5b82178487e486965affd213281927"
+        "content_sha256": "44986109d179bd2290494db5cf5419ff1ef4a349e9e9dd0ed6d46a67b0fbe36b"
       },
       {
         "event_id": "evt_acme_0018",
@@ -167,7 +161,7 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Scripting interpreter spawned by Office application",
-        "content_sha256": "10b85de5f06e3715074c02eac7c12146d6e754a2fe59e9153482a00ac0e5c5e1"
+        "content_sha256": "cc62eb50c1cdf582fae1e518343e70e6ac212935bbba06843b69db935d3004d8"
       },
       {
         "event_id": "evt_acme_0015",
@@ -175,19 +169,19 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Scripting interpreter spawned by Office application",
-        "content_sha256": "cfb9228c01597a9bd14e2907f6dd74bb98d7f2bca7e12cf6a2cb7f2d82ea126a"
+        "content_sha256": "fa5c4afe42a63f5519e81a65020c2b90a0ce706da3e0da639b94af06850175c1"
       }
     ],
     "manifest": {
-      "events_sha256": "0f0f7894b25563be7d85e4610af9d6457e52a76691625ea4aabf3cda02e6cbbc",
+      "events_sha256": "b6f85d0470a35d047364829690a5bfe69e4591023500f61c5efff8e5fabebe97",
       "event_count": 7,
-      "query_sha256": "e48ea9bfcbb87b04ec0fffc3cfd94f353fc1e4c0eef45e6b44307609dbc8ecee"
+      "query_sha256": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93"
     },
-    "manifest_sha256": "c25cfaa27722b5c2b28bb16d8c4b94aaa04692af1be3edfc9cd442723e580542",
+    "manifest_sha256": "d24960a7872e24106bcab43592487cb83041de155f6e8d591c3c30915839f8dc",
     "note": "Stored result set: event ids re-read from the stored execution; the query was not re-run."
   },
   "meta": {
-    "request_id": "req_01M621SXV2WCJMX6W29EJBSR8G",
+    "request_id": "req_01M629PT3W33VFYGJB74WXX1NX",
     "next_cursor": null
   }
 }

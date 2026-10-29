@@ -26,6 +26,7 @@ from ..db.models import (
 from ..envelope import Envelope
 from ..errors import ApiError
 from ..killswitch import engaged_for, state_dict
+from ..search_index import searcher
 from ..serializers import audit_out
 from ..services import queue
 from .common import MAX_LIMIT, decode_cursor, ok, paginate
@@ -140,7 +141,7 @@ def system_health(ctx: RequestContext = Depends(current)):
     q = queue()
     return ok(ctx, Health(
         api="ok", db=db_ok, queue="ok" if q.ping() else "down",
-        search="ok" if ctx.db.get_bind().dialect.name == "postgresql" else "basic",
+        search=("ok" if ctx.db.get_bind().dialect.name == "postgresql" else "basic") if searcher().inline else searcher().state(),
         model_gateway=tenant_model_gateway(ctx.db, ctx.tenant_id), kill_switch=state_dict(engaged_for(ctx.db, ctx.tenant_id)),
     ))
 

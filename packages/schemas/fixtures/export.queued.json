@@ -1,0 +1,17 @@
+{
+  "data": {
+    "id": "exp_01M629Q0C00C6P8BGT9VWDHH1J",
+    "status": "queued",
+    "progress": 0,
+    "created_at": "2026-10-28T22:22:26.176532Z",
+    "created_by": "usr_admin_northstar",
+    "files": [],
+    "manifest_sha256": null,
+    "download_url": null,
+    "error": null
+  },
+  "meta": {
+    "request_id": "req_01M629Q0BS32DEKHXCFH84BRY0",
+    "next_cursor": null
+  }
+}

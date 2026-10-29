@@ -51,6 +51,8 @@ from .common import (
     require_member,
 )
 
+_PORTAL_EVENTS = {"created", "status_changed", "severity_changed", "comment"}  # what a customer sees on the timeline
+
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["cases"])
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -87,6 +89,7 @@ def list_cases(
     owner: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None,
 ):
     ctx.require(Permission.CASES_READ, "cases")
+    portal = ctx.role == "customer_viewer"
     off = decode_cursor(cursor)
     stmt = select(CaseRow).where(CaseRow.tenant_id == ctx.tenant_id)
     if status:
@@ -97,7 +100,10 @@ def list_cases(
         stmt = stmt.where(CaseRow.owner_id == owner)
     rows = ctx.db.execute(stmt.order_by(CaseRow.updated_at.desc(), CaseRow.id).offset(off).limit(limit + 1)).scalars().all()
     page, nxt = paginate(list(rows), off, limit)
-    return ok(ctx, [case_summary(ctx.db, r) for r in page], nxt)
+    outs = [case_summary(ctx.db, r) for r in page]
+    if portal:
+        outs = [o.model_copy(update={"alert_ids": []}) for o in outs]
+    return ok(ctx, outs, nxt)
 
 
 @router.post("/cases", response_model=Envelope[Case], status_code=201)
@@ -144,7 +150,10 @@ def create_case(body: CaseCreate, request: Request, ctx: RequestContext = Depend
 @router.get("/cases/{case_id}", response_model=Envelope[Case])
 def get_case(case_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CASES_READ, f"case:{case_id}")
-    return ok(ctx, case_out(ctx.db, get_or_404(ctx.db, CaseRow, ctx, case_id, "case")))
+    out = case_out(ctx.db, get_or_404(ctx.db, CaseRow, ctx, case_id, "case"))
+    if ctx.role == "customer_viewer":  # the customer sees the case and what was said on it, not the analysts' evidence or response internals
+        out = out.model_copy(update={"evidence_ids": [], "action_request_ids": [], "alert_ids": [], "timeline": [e for e in out.timeline if e.event_type in _PORTAL_EVENTS]})
+    return ok(ctx, out)
 
 
 @router.patch("/cases/{case_id}", response_model=Envelope[Case])
@@ -194,7 +203,15 @@ def patch_case(case_id: str, body: CasePatch, ctx: RequestContext = Depends(curr
 
 @router.post("/cases/{case_id}/comments", response_model=Envelope[CaseEvent], status_code=201)
 def add_comment(case_id: str, body: CommentBody, ctx: RequestContext = Depends(current)):
-    ctx.require(Permission.CASES_COMMENT, f"case:{case_id}")
+    if ctx.role == "customer_viewer":
+        from ..db.models import TenantPolicyRow
+
+        policy = ctx.db.get(TenantPolicyRow, ctx.tenant_id)
+        if not (policy and policy.portal_comments):  # comments are the tenant's choice; denial is audited like any other
+            ctx.deferred_audits.append(dict(action="authz.denied", resource=f"case:{case_id}", result="denied", details={"permission": "portal_comments"}))
+            raise ApiError("PERMISSION_DENIED", "Commenting is not enabled for your organization's portal")
+    else:
+        ctx.require(Permission.CASES_COMMENT, f"case:{case_id}")
     case = get_or_404(ctx.db, CaseRow, ctx, case_id, "case")
     text = _CTRL.sub("", body.body).strip()
     if not text:

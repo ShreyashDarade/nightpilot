@@ -75,7 +75,7 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
     pop_path(rest, "kibana.alert.rule.type")
     pop_path(rest, "kibana.alert.status")
     event_id_src = pop_path(rest, "event.id")
-    categories = _listify(pop_path(rest, "event.category"))
+    categories = [c for c in _listify(pop_path(rest, "event.category")) if isinstance(c, str)]  # a non-string category is not a category (and must not crash the mapping)
     action = pop_path(rest, "event.action")
     outcome = pop_path(rest, "event.outcome")
     pop_path(rest, "event.kind")

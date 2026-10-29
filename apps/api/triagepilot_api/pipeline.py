@@ -216,24 +216,29 @@ def _facts(a: AlertRow) -> AlertFacts:
 
 def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
     window = timedelta(hours=24)
-    cands = db.execute(
-        select(AlertRow).where(
+    cands = db.execute(  # only the columns the correlation rules read: the candidates' score/score_state/search_text JSON is never decoded
+        select(AlertRow.id, AlertRow.tenant_id, AlertRow.first_seen, AlertRow.last_seen, AlertRow.entities, AlertRow.attack_techniques, AlertRow.fingerprint).where(
             AlertRow.tenant_id == alert.tenant_id,  # never correlate across tenants
             AlertRow.id != alert.id,
             AlertRow.last_seen >= alert.first_seen - window,
             AlertRow.first_seen <= alert.last_seen + window,
         ).limit(300)
-    ).scalars().all()
+    ).all()
     links = correlate(_facts(alert), [_facts(c) for c in cands])
     changed = 0
+    if not links:
+        return 0
+    # ONE query for every link this alert already has (either direction), instead of one lookup per new link: an alert sharing an entity with hundreds of
+    # others used to cost hundreds of round trips on each occurrence
+    others = {ln.other_alert_id for ln in links}
+    have: dict[str, AlertLinkRow] = {}
+    for row in db.execute(select(AlertLinkRow).where(
+        AlertLinkRow.tenant_id == alert.tenant_id,
+        ((AlertLinkRow.alert_id == alert.id) & (AlertLinkRow.other_alert_id.in_(others))) | ((AlertLinkRow.other_alert_id == alert.id) & (AlertLinkRow.alert_id.in_(others))),
+    )).scalars():
+        have.setdefault(row.other_alert_id if row.alert_id == alert.id else row.alert_id, row)
     for ln in links:
-        existing = db.execute(
-            select(AlertLinkRow).where(
-                AlertLinkRow.tenant_id == alert.tenant_id,
-                ((AlertLinkRow.alert_id == alert.id) & (AlertLinkRow.other_alert_id == ln.other_alert_id))
-                | ((AlertLinkRow.alert_id == ln.other_alert_id) & (AlertLinkRow.other_alert_id == alert.id)),
-            )
-        ).scalar_one_or_none()
+        existing = have.get(ln.other_alert_id)
         if existing is None:
             db.add(AlertLinkRow(
                 tenant_id=alert.tenant_id, alert_id=alert.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id,
@@ -356,17 +361,77 @@ def process_raw(
                           created_info={"fingerprint": fp.value, "source": ev.source} if created else None, event=ev)
 
 
+CANDIDATE_CAP = 300  # linked-candidate cap per alert (the same bound the per-alert path had)
+CANDIDATE_POOL = 5000  # alerts read ONCE per batch as correlation candidates
+
+
+def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
+    """Correlate every alert of a batch in one pass. The candidate alerts (everything inside the widest 24 h window around the batch) are read ONCE, with only the
+    columns the rules read, turned into facts ONCE, and indexed by entity/technique in memory; each alert is then compared only with the candidates it shares an
+    observable with (the rules need at least one shared host/user/hash/IP/domain/technique to produce a link at all). Existing links are read with one query.
+    The links produced are the same as the per-alert path's for every pair the rules can link; only the arbitrary 300-row sample is replaced by 'the 300 most
+    recent alerts sharing something'."""
+    if not alerts:
+        return 0
+    window = timedelta(hours=24)
+    tenant = alerts[0].tenant_id
+    lo = min(a.first_seen for a in alerts) - window
+    hi = max(a.last_seen for a in alerts) + window
+    rows = db.execute(select(AlertRow.id, AlertRow.tenant_id, AlertRow.first_seen, AlertRow.last_seen, AlertRow.entities, AlertRow.attack_techniques, AlertRow.fingerprint).where(
+        AlertRow.tenant_id == tenant, AlertRow.last_seen >= lo, AlertRow.first_seen <= hi).order_by(AlertRow.last_seen.desc()).limit(CANDIDATE_POOL)).all()
+    facts: dict[str, AlertFacts] = {r.id: _facts(r) for r in rows}
+    for a in alerts:
+        facts[a.id] = _facts(a)  # the batch's own alerts: current in-memory state
+    index: dict[tuple[str, str], list[str]] = {}
+    for fid, f in facts.items():
+        for kind, vals in (("h", f.hosts), ("u", f.users), ("i", f.ips), ("d", f.domains), ("x", f.hashes), ("t", f.techniques)):
+            for v in vals:
+                index.setdefault((kind, v), []).append(fid)
+    ids = [a.id for a in alerts]
+    have: dict[tuple[str, str], AlertLinkRow] = {}
+    for row in db.execute(select(AlertLinkRow).where(AlertLinkRow.tenant_id == tenant, (AlertLinkRow.alert_id.in_(ids)) | (AlertLinkRow.other_alert_id.in_(ids)))).scalars():
+        have[(row.alert_id, row.other_alert_id)] = row
+        have.setdefault((row.other_alert_id, row.alert_id), row)
+    recency = {r.id: i for i, r in enumerate(rows)}  # rows are newest first
+    changed = 0
+    for a in alerts:
+        f = facts[a.id]
+        cand_ids: set[str] = set()
+        for kind, vals in (("h", f.hosts), ("u", f.users), ("i", f.ips), ("d", f.domains), ("x", f.hashes), ("t", f.techniques)):
+            for v in vals:
+                cand_ids.update(index.get((kind, v), ()))
+        cand_ids.discard(a.id)
+        ranked = sorted(cand_ids, key=lambda i: recency.get(i, -1))[:CANDIDATE_CAP]
+        for ln in correlate(f, [facts[i] for i in ranked]):
+            existing = have.get((a.id, ln.other_alert_id))
+            if existing is None:
+                row = AlertLinkRow(tenant_id=tenant, alert_id=a.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id, rule_version=RULESET_VERSION, link_type=ln.link_type,
+                                   provenance=ln.provenance, reasons=ln.reasons, created_at=now)
+                db.add(row)
+                have[(a.id, ln.other_alert_id)] = have[(ln.other_alert_id, a.id)] = row
+                changed += 1
+            elif existing.unlinked_at is None and existing.reasons != ln.reasons:
+                existing.reasons = ln.reasons
+                existing.rule_version = RULESET_VERSION
+    return changed
+
+
 def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: dict[str, dict[str, Any]], touched: set[str], *, actor: str, correlation_id: str,
                     new_events: dict[str, list[NormalizedEvent]] | None = None) -> None:
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
+    scored: list[AlertRow] = []
     for aid in sorted(touched):
         alert = db.get(AlertRow, aid)
         if alert is None or alert.tenant_id != tenant_id:
             continue
         score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(aid))
-        correlate_alert(db, alert, now)
-        db.flush()  # the next alert's link lookup must see the links this one just created (autoflush is off)
+        scored.append(alert)
+    db.flush()
+    correlate_batch(db, scored, now)  # one pass for the whole batch
+    db.flush()
+    for alert in scored:
+        aid = alert.id
         if aid in created:
             audit.record(db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{aid}", correlation_id=correlation_id,
                          details={**created[aid], "priority": alert.priority, "score": alert.risk_score})

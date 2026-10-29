@@ -1,0 +1,49 @@
+{
+  "data": [
+    {
+      "id": "ret_01M629Q0A473ZZYZ4CMXKNQ32G",
+      "trigger": "manual",
+      "status": "succeeded",
+      "results": {
+        "raw_events": {
+          "deleted": 0,
+          "blobs_removed": 0
+        },
+        "normalized_events": {
+          "deleted": 0
+        },
+        "embeddings": {
+          "deleted": 0,
+          "skipped": true,
+          "note": "no embeddings are stored for this tenant"
+        },
+        "model_traces": {
+          "deleted": 0,
+          "note": "step-by-step traces cleared; verdicts and results are kept"
+        },
+        "cases": {
+          "deleted": 0
+        },
+        "audit": {
+          "deleted": 0,
+          "skipped": true,
+          "note": "append-only: keep >= 2555 days by archiving to the audit sink"
+        },
+        "exports": {
+          "deleted": 0
+        }
+      },
+      "error_category": null,
+      "attempts": 1,
+      "retry_of": null,
+      "created_by": "usr_admin_northstar",
+      "created_at": "2026-10-28T22:22:26.116340Z",
+      "started_at": "2026-10-28T22:22:26.123514Z",
+      "finished_at": "2026-10-28T22:22:26.137821Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M629Q0B56WD1YGG7NC2YQW78",
+    "next_cursor": null
+  }
+}

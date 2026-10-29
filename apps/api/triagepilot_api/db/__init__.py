@@ -9,6 +9,7 @@ def _perf_hooks(engine, factory) -> None:  # noqa: ANN001
     from .. import rollups
 
     rollups.install(factory)
-    from .. import audit
+    from .. import audit, search_index
 
+    search_index.install(factory)  # after commit: mirror alert/event text into the search backend (no-op for the SQL backend)
     audit.install(factory)  # last: chains every audit event queued during the request, then the transaction commits

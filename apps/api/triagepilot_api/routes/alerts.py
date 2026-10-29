@@ -16,6 +16,7 @@ from ..envelope import Envelope
 from ..errors import ApiError, not_found
 from ..incidents import close_resolved_incidents
 from ..ratelimit import limit
+from ..search_index import searcher
 from ..serializers import alert_detail, alert_summary, event_out, evidence_out, latest_run_statuses
 from .common import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
 
@@ -68,12 +69,13 @@ def list_alerts(
         stmt = stmt.where(AlertRow.owner_id == owner)
     if case_id:
         stmt = stmt.where(AlertRow.case_id == case_id)
-    if asset:
-        stmt = stmt.where(AlertRow.search_text.like(_like(asset), escape="\\"))
-    if technique:
-        stmt = stmt.where(AlertRow.search_text.like(_like(technique), escape="\\"))
-    if q:
-        stmt = stmt.where(AlertRow.search_text.like(_like(q), escape="\\"))
+    terms = [t for t in (asset, technique, q) if t]
+    ids = searcher().match_ids(ctx.tenant_id, "alert", terms, since=from_, until=to) if terms else None
+    if ids is not None:  # answered by the search backend (Elasticsearch); the database still orders, pages and filters the rest
+        stmt = stmt.where(AlertRow.id.in_(ids))
+    else:
+        for term in terms:
+            stmt = stmt.where(AlertRow.search_text.like(_like(term), escape="\\"))
     if from_:
         stmt = stmt.where(AlertRow.last_seen >= from_)
     if to:
@@ -189,6 +191,8 @@ def get_evidence_raw(evidence_id: str, ctx: RequestContext = Depends(current)):
     raw = ctx.db.get(RawEventRow, row.raw_event_id) if row.raw_event_id else None
     if raw is None or raw.tenant_id != ctx.tenant_id:
         raise not_found("raw payload")
+    if raw.retention_class == "expired":
+        raise ApiError("RESOURCE_EXPIRED", "the raw payload was removed by the retention policy (its hash and metadata are kept)")
     try:
         payload = json.loads(blobs().get(raw.payload_ref).decode("utf-8"))
     except (KeyError, BlobIntegrityError, ValueError) as exc:

@@ -13,16 +13,16 @@ P=${TP_COMPOSE_PROJECT:-tp-prod}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
 export MSYS_NO_PATHCONV=1
-DC="$D compose -p $P -f $ROOT/deploy/prod/docker-compose.yml -f $ROOT/deploy/prod/docker-compose.loadtest.yml"
+dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" -f "$ROOT/deploy/prod/docker-compose.loadtest.yml" "$@"; }
 [ -s "$ROOT/deploy/prod/secrets/jwt_secret" ] || sh "$ROOT/deploy/prod/init-secrets.sh"
 echo "== boot (build + seed; the first seed takes a few minutes)"
-$DC up -d --build --wait --wait-timeout 900
+dc up -d --build --wait --wait-timeout 900
 echo "== load test: EPS=${EPS:-500} BATCH=${BATCH:-25} steady=${STEADY_S:-300}s burst=${BURST_S:-60}s recovery=${RECOVER_S:-600}s"
 set +e
 DOCKER="$D" TP_COMPOSE_PROJECT="$P" EPS="${EPS:-500}" BATCH="${BATCH:-25}" STEADY_S="${STEADY_S:-300}" BURST_S="${BURST_S:-60}" \
   RECOVER_S="${RECOVER_S:-600}" sh "$ROOT/scripts/loadtest/run.sh" steady
 rc=$?
 set -e
-[ "${KEEP_UP:-0}" = 1 ] || $DC down
+[ "${KEEP_UP:-0}" = 1 ] || dc down
 echo "release gate 5: $([ $rc = 0 ] && echo PASS || echo FAIL) (details: deploy/prod/out/steady.md)"
 exit $rc

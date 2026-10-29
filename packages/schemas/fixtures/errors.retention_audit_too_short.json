@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Audit records must be kept for at least 365 days",
+    "details": [
+      {
+        "field": "days.audit"
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M629Q08T9B5RZ1M919E5R4Y3"
+  }
+}

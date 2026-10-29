@@ -152,6 +152,12 @@ def data() -> Board:
             thresholds=[("green", None), ("red", 26 * 3600)])
     b.panel("Encrypted size", [("tp_backup_size_bytes", "size")], kind="stat", unit="bytes", w=6, h=5)
     b.panel("Duration", [("tp_backup_duration_seconds", "duration")], kind="stat", unit="s", w=6, h=5)
+    b.row("WAL archiving (point-in-time recovery)")
+    b.panel("Since last archived WAL segment (RPO bound)", [("pg_stat_archiver_last_archive_age", "age")], kind="stat", unit="s", w=8, h=5,
+            thresholds=[("green", None), ("orange", 300), ("red", 1800)])
+    b.panel("WAL segments archived / h", [("increase(pg_stat_archiver_archived_count[1h])", "archived")], w=8, h=5)
+    b.panel("Archive failures / h", [("increase(pg_stat_archiver_failed_count[1h])", "failed")], w=8, h=5,
+            thresholds=[("green", None), ("red", 1)])
     return b
 
 

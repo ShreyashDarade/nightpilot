@@ -50,11 +50,14 @@
       "report_schedules:manage",
       "reports:generate",
       "reports:read",
+      "rules:manage",
+      "rules:promote",
+      "rules:read",
       "system:read"
     ]
   },
   "meta": {
-    "request_id": "req_01M621STQTTRENKM90TGGF1HEH",
+    "request_id": "req_01M629PRCY5C7RMB252DD8FQC6",
     "next_cursor": null
   }
 }

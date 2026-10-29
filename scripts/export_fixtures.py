@@ -440,6 +440,23 @@ def main() -> None:
         dump("scoring.acme.json", get("/v1/admin/scoring", ha))
         dump("scoring.pack_enabled.json", c.put("/v1/admin/scoring", headers=hp, json={"rule_packs": ["candidate-critical-rules-2026-10"]}).json())
 
+        # ---- Phase 4 item 12: retention, full tenant export, usage metering, customer portal switch
+        dump("retention.default.json", get("/v1/admin/retention", ha))
+        dump("errors.retention_audit_too_short.json", c.put("/v1/admin/retention", headers=ha, json={"days": {"audit": 30}}).json())
+        dump("retention.updated.json", c.put("/v1/admin/retention", headers=ha, json={"days": {"raw_events": 14}}).json())
+        _rr = c.post("/v1/admin/retention/run", headers=ha)
+        dump("retention.run.queued.json", _rr.json())
+        dump("retention.runs.list.json", get("/v1/admin/retention/runs", ha))
+        _ex = c.post("/v1/admin/exports", headers=ha)
+        dump("export.queued.json", _ex.json())
+        dump("export.ready.json", get(f"/v1/admin/exports/{_ex.json()['data']['id']}", ha))
+        dump("exports.list.json", get("/v1/admin/exports", ha))
+        _mt = get("/v1/usage/metering", ha)
+        dump("usage_metering.json", _mt)
+        _csv = c.get("/v1/usage/metering?format=csv", headers=ha)
+        dump("usage_metering.csv.json", {"content_type": _csv.headers["content-type"], "content_disposition": _csv.headers["content-disposition"], "body": _csv.text})
+        dump("portal.settings.json", c.put("/v1/admin/portal", headers=ha, json={"comments_enabled": False}).json())
+
         dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
         # raw samples (first of each kind + chain + injection)
         ev = build_events(PROFILES["tnt_acme"], ANCHOR)
@@ -529,6 +546,10 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
 * Phase 4 item 8 (audit sink): `audit_sink.{default,configured,pending,shipped}.json` (`config.secret_access_key_set` only, never the secret; `lag_events`, `status`
   ok|degraded|failing|chain_error|disabled, `shipped_through` = last acknowledged audit event id), `audit_sink.verify.json` (`{ok, verified_through, broken_at, checked_events,
   sink_checked, reason}`; ids are audit event ids), `errors.audit_sink_reauth_required.json`. Scoring: `scoring.acme.json`, `scoring.pack_enabled.json` (opt-in rule packs).
+* Phase 4 item 12: `retention.{default,updated}.json` (`{days, defaults, notes, updated_at, updated_by}`; audit >= 365 days: `errors.retention_audit_too_short.json`),
+  `retention.run.queued.json`, `retention.runs.list.json` (`status` queued|running|succeeded|failed, per-class `results`, `error_category`, `retry_of`), `export.{queued,ready}.json`
+  (files with sha256, `manifest_sha256`, `download_url` = `/v1/admin/exports/{id}/download`, a zip), `exports.list.json`, `usage_metering.json`, `usage_metering.csv.json`
+  (content type, filename, body), `portal.settings.json` (`{comments_enabled}`; `customer_viewer` is read-only: overview, incidents, cases (trimmed), reports).
 * `errors.examples.json` - one example per error code family.
 """
 

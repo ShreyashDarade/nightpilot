@@ -133,8 +133,26 @@ class RedisQueue:
             return False
 
 
-def make_queue(redis_url: str | None) -> IntakeQueue:
-    """Redis when a URL is configured *and* reachable; otherwise in-process."""
+def make_queue(redis_url: str | None, *, backend: str = "auto", kafka: Any = None) -> IntakeQueue:  # noqa: ANN401
+    """``auto``: Redis when a URL is configured *and* reachable, otherwise in-process (the laptop default). An EXPLICIT backend never falls back silently: a
+    misconfigured ``redis``/``kafka`` raises, so a deployment cannot believe it is durable while it is running in memory. ``kafka`` takes a ``KafkaSettings``."""
+    if backend == "memory":
+        return InProcessQueue()
+    if backend == "kafka":
+        from .kafka_queue import KafkaQueue
+
+        if kafka is None:
+            raise ValueError("queue backend 'kafka' needs TP_KAFKA_BOOTSTRAP")
+        return KafkaQueue(kafka)
+    if backend == "redis":
+        if not redis_url:
+            raise ValueError("queue backend 'redis' needs TP_REDIS_URL")
+        q = RedisQueue(redis_url)
+        if not q.ping():
+            raise ConnectionError("redis queue is not reachable")
+        return q
+    if backend != "auto":
+        raise ValueError(f"unknown queue backend {backend!r}")
     if redis_url:
         try:
             q = RedisQueue(redis_url)

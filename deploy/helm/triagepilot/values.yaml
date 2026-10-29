@@ -57,7 +57,9 @@ config:
   s3: {endpoint: "", region: "us-east-1", accessKey: "", auditBucket: tp-audit, exportBucket: tp-exports}
   elasticUrl: ""
   wazuhApiUrl: ""
-  kafkaBootstrap: ""
+  kafkaBootstrap: ""          # e.g. kafka-0.kafka:9092,kafka-1.kafka:9092 (any Kafka API cluster; Redpanda works)
+  queueBackend: kafka         # durable intake queue: kafka | redis
+  ingestMode: auto            # auto = async in prod with a durable queue (202 = stored + queued)
   extraEnv: {}
 
 api:
@@ -76,6 +78,23 @@ worker:
   resources:
     requests: {cpu: 250m, memory: 256Mi}
     limits: {cpu: "2", memory: 768Mi}
+
+# Raw payloads + evidence (TP_BLOB_DIR), written by the API and read by the intake workers: ReadWriteMany storage.
+dataVolume:
+  create: true
+  existingClaim: ""
+  storageClassName: ""        # an RWX class (EFS / Azure Files / Filestore / NFS)
+  accessMode: ReadWriteMany
+  size: 50Gi
+
+intakeWorker:
+  replicas: 2
+  consumers: 2                # consumer threads per pod
+  # destinations the consumers need (managed Postgres, Redis, Kafka): egress is limited to these ports (+ DNS)
+  egressPorts: [5432, 6379, 9092, 9093]
+  resources:
+    requests: {cpu: 250m, memory: 384Mi}
+    limits: {cpu: "2", memory: 1Gi}
 
 web:
   replicas: 2

@@ -73,6 +73,10 @@ x-api-env: &api-env
   TP_S3_AUDIT_BUCKET: ${TP_S3_AUDIT_BUCKET:-tp-audit}
   TP_S3_EXPORT_BUCKET: ${TP_S3_EXPORT_BUCKET:-tp-exports}
   TP_KAFKA_BOOTSTRAP: ${TP_KAFKA_BOOTSTRAP:-redpanda:9092}
+  # --- async intake: POST /ingest/events stores + enqueues (202); the intake-worker service normalizes, scores and correlates
+  TP_QUEUE_BACKEND: ${TP_QUEUE_BACKEND:-kafka}     # Redpanda here; any Kafka API cluster for go-live (TP_KAFKA_* for TLS/SASL)
+  TP_INGEST_MODE: ${TP_INGEST_MODE:-auto}          # auto = async in prod with a durable queue
+  TP_INTAKE_CONSUMERS: "0"                          # the API only accepts; consumers run in intake-worker
   TP_ELASTIC_URL: ${TP_ELASTIC_URL:-http://elasticsearch:9200}
   TP_WAZUH_API_URL: ${TP_WAZUH_API_URL:-https://wazuh-manager:55000}
   # --- telemetry
@@ -233,6 +237,7 @@ services:
       migrate: {condition: service_completed_successfully}
       ca-bundle: {condition: service_completed_successfully}
       config-check: {condition: service_completed_successfully}
+      redpanda: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
       interval: 10s
@@ -243,6 +248,41 @@ services:
     deploy:
       resources:
         limits: {cpus: "${TP_API_CPUS:-4.0}", memory: "${TP_API_MEMORY:-2G}"}
+
+  intake-worker:  # async intake consumers (python -m triagepilot_api.intake_worker): queue -> normalize, score, correlate
+    <<: *hardening
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built by the api service
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command: ["python", "-m", "triagepilot_api.intake_worker"]
+    environment:
+      <<: *api-env
+      TP_INTAKE_CONSUMERS: ${TP_INTAKE_CONSUMERS:-2}   # consumer threads per worker container; scale with --scale intake-worker=N
+      TP_OTEL_SERVICE_NAME: triagepilot-intake-worker
+      TP_SCHEDULER_ENABLED: "false"
+    secrets: *api-secrets
+    volumes:
+      - apidata:/app/data   # the raw payloads accepted by the API (hash-addressed blob store)
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    networks: [backend]   # postgres, redis, redpanda only: no edge, no internet, no worker network
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      redpanda: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      config-check: {condition: service_completed_successfully}
+    healthcheck:   # no HTTP port: PID 1 must be the intake worker itself (with-secrets.sh execs into it)
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake_worker' in open('/proc/1/cmdline','rb').read() else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    stop_grace_period: 40s
+    deploy:
+      resources:
+        limits: {cpus: "${TP_INTAKE_CPUS:-2.0}", memory: "${TP_INTAKE_MEMORY:-1G}"}
 
   investigation-worker:
     <<: *hardening
@@ -392,7 +432,7 @@ services:
 
   redis:
     <<: *hardening
-    image: public.ecr.aws/docker/library/redis:7.4.6-alpine
+    image: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/redis:7.4.6-alpine
     user: "999:1000"
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -745,9 +785,8 @@ services:
       resources:
         limits: {cpus: "2.0", memory: 1536M}
 
-  redpanda:  # Kafka API (IntakeQueue backend option)
+  redpanda:  # Kafka API: the durable intake queue (TP_QUEUE_BACKEND=kafka); core since async intake
     <<: *hardening
-    profiles: [streaming, heavy]
     image: docker.redpanda.com/redpandadata/redpanda:v24.3.11
     command:
       - redpanda

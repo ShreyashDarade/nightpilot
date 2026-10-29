@@ -54,10 +54,11 @@
       "rules:promote",
       "rules:read",
       "system:read"
-    ]
+    ],
+    "portal": null
   },
   "meta": {
-    "request_id": "req_01M629PRCY5C7RMB252DD8FQC6",
+    "request_id": "req_01M631XJSDWPFAMXG9TGWRMZVS",
     "next_cursor": null
   }
 }

@@ -4,6 +4,7 @@ import { isUnavailable } from '@/api/client';
 import { canBackfill, useConnectorTypes } from '@/api/hooks-p4';
 import { Sparkline } from '@/components/viz';
 import { ConnectorDetailDialog } from './connector-detail';
+import { TicketDeliveriesPanel } from './ticket-deliveries';
 import { BackfillForm, ConnectorWizard } from './connector-wizard';
 import { useApiMutations, useConnectors } from '@/api/hooks';
 import type { Connector, ConnectorType } from '@/api/types';
@@ -18,7 +19,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { durationShort, humanize } from '@/lib/format';
 import { denyReason } from '@/lib/permissions';
 
-const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge' };
+const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge', jira: 'Jira Cloud', servicenow: 'ServiceNow' };
 
 /** Lag history: the API's `health.history` when present, else samples gathered while this page is open. */
 type LagPoint = { at: string; lag_seconds: number | null };
@@ -166,6 +167,7 @@ export function IntegrationsPage() {
       {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? <div className="glass"><EmptyState icon={Plug} title="No connectors configured">Add Wazuh, Elastic or a webhook to start ingesting events.</EmptyState></div> : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{q.data.map((c) => <ConnectorCard key={c.id} c={c} />)}</div>
       )}
+      <TicketDeliveriesPanel />
       {add && (wizard ? <ConnectorWizard onClose={() => setAdd(false)} /> : <AddDialog open={add} onOpenChange={setAdd} />)}
     </>
   );

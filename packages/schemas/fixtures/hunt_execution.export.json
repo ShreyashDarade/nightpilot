@@ -3,9 +3,9 @@
     "bundle_version": "1.0",
     "tenant_id": "tnt_acme",
     "exported_by": "usr_mgr_acme",
-    "exported_at": "2026-10-28T22:22:19.780948Z",
+    "exported_at": "2026-10-29T05:25:29.593636Z",
     "execution": {
-      "id": "hex_01M629PT1K785455QBC9746P8Y",
+      "id": "hex_01M631XMRS03Y1V6EX9WFJA6RE",
       "tenant_id": "tnt_acme",
       "hunt_id": "hunt_acme_02",
       "hunt_version": 1,
@@ -20,17 +20,17 @@
           "entity": null
         },
         "text": null,
-        "window_from": "2026-10-21T22:22:19.697675Z",
-        "window_to": "2026-10-28T22:22:19.697675Z",
+        "window_from": "2026-10-22T05:25:29.494437Z",
+        "window_to": "2026-10-29T05:25:29.494437Z",
         "group_by": "event_type",
         "limit": 200
       },
-      "query_fingerprint": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93",
+      "query_fingerprint": "1ba4205f9008a2997ff26729cb9ecb814eaf20269cccacb4adc83f47fd73b203",
       "executed_by": "usr_l1_acme",
-      "executed_at": "2026-10-28T22:22:19.699383Z",
+      "executed_at": "2026-10-29T05:25:29.498060Z",
       "total": 7,
       "truncated": false,
-      "duration_ms": 1,
+      "duration_ms": 3,
       "rows_scanned": 7,
       "groups": [
         {
@@ -104,16 +104,16 @@
         "entity": null
       },
       "text": null,
-      "window_from": "2026-10-21T22:22:19.697675Z",
-      "window_to": "2026-10-28T22:22:19.697675Z",
+      "window_from": "2026-10-22T05:25:29.494437Z",
+      "window_to": "2026-10-29T05:25:29.494437Z",
       "group_by": "event_type",
       "limit": 200
     },
     "window": {
-      "from": "2026-10-21T22:22:19.697675+00:00",
-      "to": "2026-10-28T22:22:19.697675+00:00"
+      "from": "2026-10-22T05:25:29.494437+00:00",
+      "to": "2026-10-29T05:25:29.494437+00:00"
     },
-    "query_fingerprint": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93",
+    "query_fingerprint": "1ba4205f9008a2997ff26729cb9ecb814eaf20269cccacb4adc83f47fd73b203",
     "events": [
       {
         "event_id": "evt_acme_0071",
@@ -129,7 +129,7 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Suspicious PowerShell: encoded command with download cradle",
-        "content_sha256": "1e1cfe92097eec68b6900036c433ab1eb7379470788ac7d553ff4c6704eb4edb"
+        "content_sha256": "2439b11c16f65b3559916b3f1803c8eaa0ddfefc689b3fa859f20b03ab913954"
       },
       {
         "event_id": "evt_acme_0049",
@@ -137,7 +137,7 @@
         "event_type": "auth_success",
         "source": "wazuh",
         "title": "Successful login from unusual geolocation",
-        "content_sha256": "8637316f861a359d5383b373bd9aa16dc257ba496d67b9cd4941e6f2fd0013b7"
+        "content_sha256": "9003da8e2e2c03b97cfff7594aa3bee4ecfc767438de16c42db743d7b4259a2a"
       },
       {
         "event_id": "evt_acme_0069",
@@ -161,7 +161,7 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Scripting interpreter spawned by Office application",
-        "content_sha256": "cc62eb50c1cdf582fae1e518343e70e6ac212935bbba06843b69db935d3004d8"
+        "content_sha256": "7f9e0f7e9a812de109c386c656509ed0a4b46c82e7ae96202a01d7a6b7066a64"
       },
       {
         "event_id": "evt_acme_0015",
@@ -169,19 +169,19 @@
         "event_type": "process_start",
         "source": "wazuh",
         "title": "Scripting interpreter spawned by Office application",
-        "content_sha256": "fa5c4afe42a63f5519e81a65020c2b90a0ce706da3e0da639b94af06850175c1"
+        "content_sha256": "0fef7939a4a52f1059d1f4b3388e8d2b1f938bdfc129a90853b2b5eeaff72f83"
       }
     ],
     "manifest": {
-      "events_sha256": "b6f85d0470a35d047364829690a5bfe69e4591023500f61c5efff8e5fabebe97",
+      "events_sha256": "65ac76d5d33d8737437ed9e20f2404f07c6812b56c4cf3925dbb0e602eb22074",
       "event_count": 7,
-      "query_sha256": "c0864403206e4a6330539048bfa3cbc8df424e600c38ef7fc837df1293c8bc93"
+      "query_sha256": "1ba4205f9008a2997ff26729cb9ecb814eaf20269cccacb4adc83f47fd73b203"
     },
-    "manifest_sha256": "d24960a7872e24106bcab43592487cb83041de155f6e8d591c3c30915839f8dc",
+    "manifest_sha256": "e24f2563f007a09939783d536cd22b12481d810500a3f6b9f421eaf99b65a612",
     "note": "Stored result set: event ids re-read from the stored execution; the query was not re-run."
   },
   "meta": {
-    "request_id": "req_01M629PT3W33VFYGJB74WXX1NX",
+    "request_id": "req_01M631XMVGYJA1F5THBDYFGW3D",
     "next_cursor": null
   }
 }

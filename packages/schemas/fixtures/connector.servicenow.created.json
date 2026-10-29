@@ -1,0 +1,28 @@
+{
+  "data": {
+    "id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+    "tenant_id": "tnt_acme",
+    "type": "servicenow",
+    "name": "Acme ServiceNow",
+    "secret_ref": "secret://tnt_acme/con_01M631Y0D44F82NAQ7SKF5E6AQ",
+    "config": {
+      "base_url": "https://acme-test.service-now.com",
+      "min_severity": "critical",
+      "resolve_on_close": true
+    },
+    "config_version": 1,
+    "paused": false,
+    "health": {
+      "status": "healthy",
+      "last_success_at": null,
+      "last_error_category": null,
+      "lag_seconds": null,
+      "cursor_at": null,
+      "events_24h": 0
+    }
+  },
+  "meta": {
+    "request_id": "req_01M631Y0BKCWZCSP5SXD7Q3MM3",
+    "next_cursor": null
+  }
+}

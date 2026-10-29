@@ -29,19 +29,26 @@ export type Capability =
   | 'promoteRules'
   | 'viewNotifications'
   | 'manageNotifications'
-  | 'portal';
+  | 'portal'
+  // gap-closure batch (api.md Phase 4, "Roles for routes added in the gap-closure batch")
+  | 'readTasks'
+  | 'editTasks'
+  | 'readTickets'
+  | 'readTicketDeliveries'
+  | 'retryTicketDeliveries'
+  | 'manageDeadLetters';
 
 const P2_L1: Capability[] = ['runHunt', 'exportReport'];
 const P2_L2: Capability[] = [...P2_L1, 'writeHunt', 'generateReport'];
 const P2_MGR: Capability[] = [...P2_L2, 'manageSchedules', 'viewAi', 'testAi'];
 
 const matrix: Record<Role, Capability[]> = {
-  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage', ...P2_L1],
-  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2, 'manageRules'],
-  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR, 'manageRules', 'promoteRules', 'viewNotifications'],
-  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR, 'manageAi', 'manageUsers', 'manageRules', 'promoteRules', 'viewNotifications', 'manageNotifications'],
+  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage', ...P2_L1, 'readTasks', 'editTasks', 'readTickets'],
+  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2, 'manageRules', 'readTasks', 'editTasks', 'readTickets'],
+  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR, 'manageRules', 'promoteRules', 'viewNotifications', 'readTasks', 'editTasks', 'readTickets', 'readTicketDeliveries', 'retryTicketDeliveries'],
+  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR, 'manageAi', 'manageUsers', 'manageRules', 'promoteRules', 'viewNotifications', 'manageNotifications', 'readTasks', 'editTasks', 'readTickets', 'readTicketDeliveries', 'retryTicketDeliveries', 'manageDeadLetters'],
   // Auditor: read-only everywhere; may read and export reports.
-  auditor: ['readAudit', 'exportReport'],
+  auditor: ['readAudit', 'exportReport', 'readTasks', 'readTickets', 'readTicketDeliveries'],
   // MSSP customer stakeholder: the read-only portal only.
   customer_viewer: ['portal', 'exportReport'],
 };
@@ -83,6 +90,12 @@ export const denyReason: Record<Capability, string> = {
   viewNotifications: 'Notification channels are visible to SOC managers and admins.',
   manageNotifications: 'Changing notification channels needs the admin role.',
   portal: 'The customer portal is for customer accounts.',
+  readTasks: 'Case tasks are for SOC staff and auditors.',
+  editTasks: 'Creating, assigning and completing tasks needs the L1 analyst role or higher.',
+  readTickets: 'Linked tickets are for SOC staff and auditors.',
+  readTicketDeliveries: 'Ticket deliveries are visible to SOC managers, admins and auditors.',
+  retryTicketDeliveries: 'Retrying a ticket delivery needs the SOC manager or admin role.',
+  manageDeadLetters: 'Dead letters hold raw payloads, so only administrators can see or replay them.',
 };
 
 /**

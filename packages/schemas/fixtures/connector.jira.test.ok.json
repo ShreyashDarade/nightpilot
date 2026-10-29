@@ -1,0 +1,14 @@
+{
+  "data": {
+    "ok": true,
+    "diagnostics": [
+      "Authenticated to Jira.",
+      "Project SEC is visible.",
+      "Configuration is valid."
+    ]
+  },
+  "meta": {
+    "request_id": "req_01M631Y0A4Q75WJ9BCMNX3HAZT",
+    "next_cursor": null
+  }
+}

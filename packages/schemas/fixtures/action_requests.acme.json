@@ -1,9 +1,9 @@
 {
   "data": [
     {
-      "id": "act_01M629PP42N8KW4Y7J9QZ9061T",
+      "id": "act_01M631XFJKW79RAQR95099CMDN",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629PP2FP489TVVRYPXA2AJ9",
+      "case_id": "case_01M631XFFFY1PVX9RF9608RC9K",
       "action_type": "isolate_host",
       "target": "acme-ws-014",
       "rationale": "Encoded PowerShell with download cradle followed by SMB admin-share access.",
@@ -20,19 +20,19 @@
       "policy_version": "action-policy-1.0.0",
       "required_approvals": 1,
       "approvals": [],
-      "expires_at": "2026-10-29T22:22:15.682203Z",
+      "expires_at": "2026-10-30T05:25:24.179274Z",
       "executed_at": null,
       "result": null
     },
     {
-      "id": "act_01M629P3SPMA9S58QSXGSCWF2T",
+      "id": "act_01M631WESM8MFQS6T3FH939B2A",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P3NH80AMCHK2F65ACQ0A",
+      "case_id": "case_01M631WEN6YT01BQ15Y9EW28B5",
       "action_type": "isolate_host",
       "target": "acme-pos-07",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629P3F3HQAXESP2GY97S11E"
+        "ev_01M631WEEK24S04GZVVK79JWVS"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-pos-07 is network-isolated except the EDR channel.",
@@ -55,14 +55,14 @@
       "result": null
     },
     {
-      "id": "act_01M629P3C6C0PXTE4X86BEZ8FP",
+      "id": "act_01M631WE0MAME03EP9SEA52R0K",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P39HJZAJ0CSJV9CPQHZ6",
+      "case_id": "case_01M631WDXK3PQB9SJVDGR1Y5MG",
       "action_type": "isolate_host",
       "target": "acme-db-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629P2ZFNJD40S0A38NYH62X"
+        "ev_01M631WDHXCMD38KY1YJNQAY5C"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
@@ -89,19 +89,19 @@
         "target": "acme-db-01",
         "status": "succeeded",
         "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:56.522274Z",
+        "completed_at": "2026-10-29T05:24:49.862926Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629P2F1KK950F4EKGFYMC7J",
+      "id": "act_01M631WD10NCPXPM54J77EA029",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P2CE7Z1S1MMZ0K1RGNTN",
+      "case_id": "case_01M631WCYDJ0SSJD9YQRM8MCDE",
       "action_type": "isolate_host",
       "target": "acme-pos-07",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629P267TPGXVNNBQAZRDGE3"
+        "ev_01M631WCRHKJGQM7NGZCF69GWN"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-pos-07 is network-isolated except the EDR channel.",
@@ -128,19 +128,19 @@
         "target": "acme-pos-07",
         "status": "succeeded",
         "detail": "Host acme-pos-07 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:55.591785Z",
+        "completed_at": "2026-10-29T05:24:48.838595Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629P23NVVN58C1T0H13TB8C",
+      "id": "act_01M631WCNS8Q8KXK5NRHN39P7W",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P1T0FVNMFG17K3GT0PVA",
+      "case_id": "case_01M631WCBW8JSHGCP3EA0DWKB4",
       "action_type": "isolate_host",
       "target": "acme-ws-021",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629P1N5YBHDQ4MSGDE7F6G9"
+        "ev_01M631WC6HFH4G00FF4SN14B0B"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-ws-021 is network-isolated except the EDR channel.",
@@ -155,14 +155,14 @@
       "result": null
     },
     {
-      "id": "act_01M629P1HE4QQC78ECC41PTGST",
+      "id": "act_01M631WC2DYMYD9411EH9NQ2CC",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P1E4T4KJTXWD1AH4NB68",
+      "case_id": "case_01M631WBYN7KB62AG3TSY1MNKN",
       "action_type": "isolate_host",
       "target": "acme-vpn-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629P189FVEBNY8M4QPKZHJX"
+        "ev_01M631WBS7JJBTFQJTR8BCBV9F"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-vpn-01 is network-isolated except the EDR channel.",
@@ -189,19 +189,19 @@
         "target": "acme-vpn-01",
         "status": "succeeded",
         "detail": "Host acme-vpn-01 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:54.643731Z",
+        "completed_at": "2026-10-29T05:24:47.865282Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629P05RQ9YWW5RFXK3926NC",
+      "id": "act_01M631WAE5GNK5GW8AYGRM2BJD",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629P03A3QZ5GY7ZJC7JDBR4",
+      "case_id": "case_01M631WABBBBY7BA58VQGHMSV6",
       "action_type": "isolate_host",
       "target": "acme-ws-033",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NZYGT7KQQS6QX4MX5R34"
+        "ev_01M631WA6MECR7V2JKEQXW1F4X"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
@@ -228,19 +228,19 @@
         "target": "acme-ws-033",
         "status": "succeeded",
         "detail": "Host acme-ws-033 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:53.246214Z",
+        "completed_at": "2026-10-29T05:24:46.193247Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629NYR954EB4RNHK1EBCA2C",
+      "id": "act_01M631W8TPHHKNK4RKWSD021ET",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NYMN5ZW1XGBNJ9BCR4TX",
+      "case_id": "case_01M631W8PZ6KR3M4EJTB68Z6HG",
       "action_type": "isolate_host",
       "target": "acme-db-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NYD58758KNP9NHE5R4DX"
+        "ev_01M631W8F7P4CDKEY9WBW7WWCV"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
@@ -267,19 +267,19 @@
         "target": "acme-db-01",
         "status": "succeeded",
         "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:51.780819Z",
+        "completed_at": "2026-10-29T05:24:44.548967Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629NYAAHG55B08CQBB8YY89",
+      "id": "act_01M631W8AW2ZHG5GHD4AFPPER6",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NXZH3ZD5YZRGEEQS1NED",
+      "case_id": "case_01M631W7X55TZ3YD8PQSMEVNNR",
       "action_type": "isolate_host",
       "target": "acme-mail-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NXJSH338E91ABXPATS1C"
+        "ev_01M631W7ACCER5WBQBQK2AM3QE"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-mail-01 is network-isolated except the EDR channel.",
@@ -294,14 +294,14 @@
       "result": null
     },
     {
-      "id": "act_01M629NX34QCP6TA7EY8QCZX5Z",
+      "id": "act_01M631W6MBMMXMHJXR1WV9T3X1",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NWSCFV1WDQVSM0XSJCKR",
+      "case_id": "case_01M631W67ASXHGN7T2MKYWCCY0",
       "action_type": "isolate_host",
       "target": "acme-db-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NW9HMTK6BZ54QYACTWBY"
+        "ev_01M631W5G64V126QRWC956J00X"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-db-01 is network-isolated except the EDR channel.",
@@ -328,19 +328,19 @@
         "target": "acme-db-01",
         "status": "succeeded",
         "detail": "Host acme-db-01 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:50.111771Z",
+        "completed_at": "2026-10-29T05:24:42.385654Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629NTSXX6FXCXZVERN0Q6E9",
+      "id": "act_01M631W3Y4Y2J9XDK8X8DF5MNK",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NTP2Z744BH64FM09DSKQ",
+      "case_id": "case_01M631W3SBQBBM395M9B5RA1R3",
       "action_type": "isolate_host",
       "target": "acme-vpn-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NTEQJ5AWE1T3N83ZWQSN"
+        "ev_01M631W3HW33TBFS82WQ0KYTSC"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-vpn-01 is network-isolated except the EDR channel.",
@@ -367,19 +367,19 @@
         "target": "acme-vpn-01",
         "status": "succeeded",
         "detail": "Host acme-vpn-01 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:47.764828Z",
+        "completed_at": "2026-10-29T05:24:39.552551Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629NTRS5G5PSRH7VBMX0ZKF",
+      "id": "act_01M631W3WSJABW3ZB9RQ1R3XMH",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NTHA40VVRGHWDBJ5VAMS",
+      "case_id": "case_01M631W3MM5B0B2EPQX3BCMV69",
       "action_type": "isolate_host",
       "target": "acme-web-01",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NT8X7T87M0PGXM1PCRR7"
+        "ev_01M631W37TB9MAPACQ5FX3Q0QW"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-web-01 is network-isolated except the EDR channel.",
@@ -402,14 +402,14 @@
       "result": null
     },
     {
-      "id": "act_01M629NSSE2JEYYWN4JERM5HN1",
+      "id": "act_01M631W2PESEHJR2TK005NX7VM",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NSN99KN5JH1Q3TDA2HHX",
+      "case_id": "case_01M631W2GGTC7VZV1RCQ3DJNRM",
       "action_type": "isolate_host",
       "target": "acme-ws-021",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NSK4PMN2KSHKF6JFS77K"
+        "ev_01M631W2EFGA2ETAZRJ73H4VZ4"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-ws-021 is network-isolated except the EDR channel.",
@@ -436,19 +436,19 @@
         "target": "acme-ws-021",
         "status": "succeeded",
         "detail": "Host acme-ws-021 would be network-isolated; only the EDR management channel stays reachable.",
-        "completed_at": "2026-10-28T22:21:46.802341Z",
+        "completed_at": "2026-10-29T05:24:38.372518Z",
         "replayed": false
       }
     },
     {
-      "id": "act_01M629NRSX6B1GWFJCENMB7TYX",
+      "id": "act_01M631W1MXZFKR5FP025KC9SRM",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NRM3GDCMTMZYRJWZ48HT",
+      "case_id": "case_01M631W1F9TH4MCDPXT2WB963P",
       "action_type": "isolate_host",
       "target": "acme-ws-033",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NRAHX1D3XE8SGJAP2VKM"
+        "ev_01M631W15S77R2PAXM5AA2V47J"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
@@ -463,14 +463,14 @@
       "result": null
     },
     {
-      "id": "act_01M629NQ2T40EYMC6F9AQ2A9ZY",
+      "id": "act_01M631VZHC5G4D1JNH0HTSBH9V",
       "tenant_id": "tnt_acme",
-      "case_id": "case_01M629NPY8ER2BENNH4D1QP4G5",
+      "case_id": "case_01M631VZCR3RXHDK18STGFFX3Y",
       "action_type": "isolate_host",
       "target": "acme-ws-033",
       "rationale": "Investigation confirms malicious activity on this host.",
       "evidence_ids": [
-        "ev_01M629NPQT4FFGA6RW4J6FK7HK"
+        "ev_01M631VZ6KJHJVHJEDNRC4KA8B"
       ],
       "risk_level": "medium",
       "expected_effect": "acme-ws-033 is network-isolated except the EDR channel.",
@@ -494,7 +494,7 @@
     }
   ],
   "meta": {
-    "request_id": "req_01M629PS3WJBB0RWDZ8M53EA67",
+    "request_id": "req_01M631XKN5PX8Y3GNZPYB2P0WY",
     "next_cursor": null
   }
 }

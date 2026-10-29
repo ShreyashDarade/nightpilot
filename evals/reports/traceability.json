@@ -1,6 +1,6 @@
 {
- "created_at": "2026-10-29T04:48:43.800961+00:00",
- "inputs_hash": "291a6273c3b94126",
+ "created_at": "2026-10-29T05:22:01.285349+00:00",
+ "inputs_hash": "58798b83fc0722f3",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -31,7 +31,7 @@
     "id": "FR-005",
     "coverage": "partial",
     "owner": "AI",
-    "gap": "The two acceptance sentences are covered (unknown fields kept in extensions/raw ref; required-field failures give coded issues, API rejected[] entries and a dead-letter row). NOT proven from the requirement: (1) 'versioned internal schema': no test asserts NormalizedEvent.schema_version (=1.0.0) is set/emitted, only that parser_version starts with a prefix for wazuh; (2) 'explicit mapping status': only 'mapped' and 'failed' are asserted; no test ever produces or checks 'partial', and no test reads back raw_events.mapping_status / parse_issues that the pipeline persists, and these are not exposed by any API route; (3) there is no endpoint or UI to inspect dead letters or parse issues after the ingest response, so 'diagnosable error state' is only verifiable by DB read. AI owner for normalizer schema_version/partial-status unit tests; the dead-letter inspection surface and persisted-status assertion belong to backend."
+    "gap": "Normalizer half closed: schema_version on every event, 'partial' produced and tested, coded parse issues for failures (tests/ai/test_normalizer_contract.py, all 8 sources). Residual (backend): no test reads back the persisted raw_events.mapping_status / parse_issues for a partial event after an ingest; dead letters now have admin routes (routes/dead_letters.py) but the traceability has not linked a test of them, and parse issues of non-dead-lettered (partial) events are not exposed by any API route."
    },
    {
     "id": "FR-007",
@@ -55,7 +55,7 @@
     "id": "FR-014",
     "coverage": "partial",
     "owner": "backend",
-    "gap": "There is NO single suite covering every sensitive endpoint. test_role_matrix covers 22 of roughly 125 /v1 operations and only 4 roles (no auditor, no customer_viewer), and its expectations come from the same PERMISSIONS_BY_ROLE table the code enforces (consistency check, not an independent oracle). Many other endpoints are covered ad hoc in feature tests (actions, admin users, audit-sink, retention/exports/metering/portal, AI/BYOK, notification channels, scoring admin, SCIM tokens, rules create/test/promote, connector create/patch/rotate/backfill, hunts, report schedules, decoys create, agent identities, kill-switch/platform, ingest, case export). Endpoints with NO automated role-denial test found: POST /v1/cases and PATCH /v1/cases/{id} and POST /v1/cases/{id}/comments (only customer_viewer path, and that test is skipif-guarded) for the auditor; POST /v1/alerts/{id}/investigations, /investigations/{id}/cancel and /feedback and GET /investigations/{id}/stream (test_unknown_template_rejected_and_auditor_cannot_start never actually calls as an auditor); POST /v1/pages/{id}/ack denial; POST /v1/decoys/{id}/retire; GET /v1/agent-identities/{id}/violations; connector pause/resume/poll/health/jobs and /v1/connector-types denial; GET /v1/alerts/{id}, /alerts/{id}/events and GET /v1/evidence/{id} (non-raw) denial; GET /v1/system/health and /v1/ai/usage denial for L1/L2 beyond customer_viewer; /v1/intel/lookup, /intel/iocs, /intel/techniques/{t}, /assets/{id} (only the three list endpoints are in the matrix); /v1/reports/{id}, /reports/{id}/export and /reports/soc-metrics denial; /v1/hunts/{id}, /hunts/executions/*, /hunts/suggestions denial for non-read roles; /v1/rules/{id}/export and GET /v1/rules denial; GET /v1/me. SCIM (/scim/v2/*) and /v1/action-callbacks use token auth and have their own tests. No test enumerates app.routes to fail when a new route is added without a matrix row. Web: only permissions.test.ts helper tests plus an AI-models e2e check; no UI test that every gated control is hidden per role. Recommended fix: a generated matrix over app.openapi() routes x {l1,l2,manager,admin,auditor,customer_viewer} with an independent expected-permission map and a completeness assertion."
+    "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (143) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 454 of 938 cells (94 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering, dead letters), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role."
    },
    {
     "id": "FR-015",
@@ -76,7 +76,10 @@
     "gap": "The acceptance sentence (temporary destination outage does not drop an accepted action or hide its final delivery status) is well proven for notification webhooks/Slack/email and for the webhook action bridge. What is missing: the requirement names 'tickets' - there is no Jira/ServiceNow (ticket system) connector in apps/api; create_ticket is only an action type run by the simulator or the generic webhook bridge, so retries/idempotency/delivery history for a ticket destination are untested because the integration does not exist; the delivery history for action dispatch is the action's own result/timeline (no unified delivery-history listing for actions); the notification outage tests use an injected scripted sink and the scheduler/worker loop restart (durable queue surviving a process restart) is not tested. Owner: backend."
    }
   ],
-  "failed_links": [],
+  "failed_links": [
+   "FR-003: tests/backend/test_ingest.py::test_replay_with_same_key_creates_no_duplicates",
+   "FR-014: tests/contract/test_rbac_matrix.py::test_every_openapi_operation_has_a_row_and_every_row_an_operation"
+  ],
   "postgres_lane": {
    "ran": true,
    "links": 3,
@@ -258,7 +261,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "Acceptance sentence: POSTing the same body twice with the same Idempotency-Key returns 200 with Idempotent-Replay: true and an identical response, and the alert list still has exactly one alert with occurrence_count 1.",
-     "status": "passed",
+     "status": "failed",
      "tests_run": 1
     },
     {
@@ -318,7 +321,7 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 8,
+   "passing_pytest_links": 7,
    "has_passing_link": true
   },
   {
@@ -394,7 +397,7 @@
    "priority": "Must",
    "capability": "Normalization",
    "coverage": "partial",
-   "gap": "The two acceptance sentences are covered (unknown fields kept in extensions/raw ref; required-field failures give coded issues, API rejected[] entries and a dead-letter row). NOT proven from the requirement: (1) 'versioned internal schema': no test asserts NormalizedEvent.schema_version (=1.0.0) is set/emitted, only that parser_version starts with a prefix for wazuh; (2) 'explicit mapping status': only 'mapped' and 'failed' are asserted; no test ever produces or checks 'partial', and no test reads back raw_events.mapping_status / parse_issues that the pipeline persists, and these are not exposed by any API route; (3) there is no endpoint or UI to inspect dead letters or parse issues after the ingest response, so 'diagnosable error state' is only verifiable by DB read. AI owner for normalizer schema_version/partial-status unit tests; the dead-letter inspection surface and persisted-status assertion belong to backend.",
+   "gap": "Normalizer half closed: schema_version on every event, 'partial' produced and tested, coded parse issues for failures (tests/ai/test_normalizer_contract.py, all 8 sources). Residual (backend): no test reads back the persisted raw_events.mapping_status / parse_issues for a partial event after an ingest; dead letters now have admin routes (routes/dead_letters.py) but the traceability has not linked a test of them, and parse issues of non-dead-lettered (partial) events are not exposed by any API route.",
    "owner": "AI",
    "links": [
     {
@@ -460,9 +463,57 @@
      "reason": "Invalid/hostile values are not promoted to typed fields but the originals (999.999.999.999, 70000, <script> etc.) are all still present in extensions.",
      "status": "passed",
      "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_every_produced_event_carries_the_schema_version_and_its_parser_version[wazuh]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Every source normalizer's event carries schema_version == the schemas package version and its parser family version, and serialises it (versioned internal schema; parametrized over all 8 sources, wazuh shown).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_an_event_with_nothing_to_attribute_is_partial_not_mapped_and_says_why[wazuh]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The 'partial' mapping status is produced: an event with required fields but no entity is kept and returns a single NO_ENTITIES issue (wazuh; elastic, k8s_audit, falco, cloudtrail likewise).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_adding_the_missing_entity_turns_partial_into_mapped_with_no_issues[elastic]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Partial vs mapped is decided by the content: adding the missing host turns partial into mapped with zero issues.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_removing_each_required_field_fails_with_that_field_named[elastic]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Failed status: each required field removed yields coded issues (MISSING_REQUIRED_FIELD/BAD_TIMESTAMP) with the field path and no event; run for all 8 sources.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_parse_issues_serialise_to_plain_json_for_persistence",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Parse issues are plain {code,path,message} dicts that round-trip through JSON (what the pipeline persists).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_normalizer_contract.py::test_the_status_vocabulary_is_exactly_mapped_partial_failed",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "All three mapping statuses are really produced across the normalizers.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 8,
+   "passing_pytest_links": 14,
    "has_passing_link": true
   },
   {
@@ -1111,9 +1162,49 @@
    "priority": "Must",
    "capability": "RBAC/ABAC",
    "coverage": "partial",
-   "gap": "There is NO single suite covering every sensitive endpoint. test_role_matrix covers 22 of roughly 125 /v1 operations and only 4 roles (no auditor, no customer_viewer), and its expectations come from the same PERMISSIONS_BY_ROLE table the code enforces (consistency check, not an independent oracle). Many other endpoints are covered ad hoc in feature tests (actions, admin users, audit-sink, retention/exports/metering/portal, AI/BYOK, notification channels, scoring admin, SCIM tokens, rules create/test/promote, connector create/patch/rotate/backfill, hunts, report schedules, decoys create, agent identities, kill-switch/platform, ingest, case export). Endpoints with NO automated role-denial test found: POST /v1/cases and PATCH /v1/cases/{id} and POST /v1/cases/{id}/comments (only customer_viewer path, and that test is skipif-guarded) for the auditor; POST /v1/alerts/{id}/investigations, /investigations/{id}/cancel and /feedback and GET /investigations/{id}/stream (test_unknown_template_rejected_and_auditor_cannot_start never actually calls as an auditor); POST /v1/pages/{id}/ack denial; POST /v1/decoys/{id}/retire; GET /v1/agent-identities/{id}/violations; connector pause/resume/poll/health/jobs and /v1/connector-types denial; GET /v1/alerts/{id}, /alerts/{id}/events and GET /v1/evidence/{id} (non-raw) denial; GET /v1/system/health and /v1/ai/usage denial for L1/L2 beyond customer_viewer; /v1/intel/lookup, /intel/iocs, /intel/techniques/{t}, /assets/{id} (only the three list endpoints are in the matrix); /v1/reports/{id}, /reports/{id}/export and /reports/soc-metrics denial; /v1/hunts/{id}, /hunts/executions/*, /hunts/suggestions denial for non-read roles; /v1/rules/{id}/export and GET /v1/rules denial; GET /v1/me. SCIM (/scim/v2/*) and /v1/action-callbacks use token auth and have their own tests. No test enumerates app.routes to fail when a new route is added without a matrix row. Web: only permissions.test.ts helper tests plus an AI-models e2e check; no UI test that every gated control is hidden per role. Recommended fix: a generated matrix over app.openapi() routes x {l1,l2,manager,admin,auditor,customer_viewer} with an independent expected-permission map and a completeness assertion.",
+   "gap": "Closed: tests/contract/test_rbac_matrix.py is an independent role matrix over EVERY /v1 OpenAPI operation (143) x analyst_l1/responder_l2/soc_manager/admin/auditor/customer_viewer/unauthenticated, expectations written from docs/contracts/api.md (rbac_expectations.json, each asserted cell cites the contract sentence), failing on an operation without a row and on any mismatch. Residual: the contract is silent on 454 of 938 cells (94 operations: e.g. connectors/rules/intel/assets reads for auditor, retention/exports/metering, dead letters), which are listed with the code's behaviour in evals/reports/rbac_matrix.json for a decision (amend the contract or the code) and are not asserted; web: only permissions.test.ts helper tests, no UI test that every gated control is hidden per role.",
    "owner": "backend",
    "links": [
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_every_openapi_operation_has_a_row_and_every_row_an_operation",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Independent role matrix: every /v1 operation of the live OpenAPI must have a row in rbac_expectations.json (written from docs/contracts/api.md), so a new route cannot ship without a role decision.",
+     "status": "failed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_operation_matches_the_contract_for_every_role[POST /v1/action-requests/{action_id}/approvals]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Example operation of the 143-operation parametrized matrix: calls the endpoint as analyst_l1, responder_l2, soc_manager, admin, auditor, customer_viewer and unauthenticated and compares allow/deny with the contract sentence.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_operation_matches_the_contract_for_every_role[GET /v1/audit-events]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "Audit read is manager/admin/auditor per the contract; L1, L2, customer_viewer and anonymous callers must be refused (observed through the running app).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_operation_matches_the_contract_for_every_role[PUT /v1/ai/settings]",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "AI settings writes are admin only per the contract; every other role and anonymous is refused (observed through the running app).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/contract/test_rbac_matrix.py::test_no_operation_answers_with_a_server_error_for_any_role",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "No operation crashes (5xx) for any role with a minimal valid body, so a 'deny' is never a masked failure.",
+     "status": "passed",
+     "tests_run": 1
+    },
     {
      "node": "tests/backend/test_rbac_errors_auth.py::test_role_matrix",
      "kind": "pytest",
@@ -1211,7 +1302,7 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 10,
+   "passing_pytest_links": 14,
    "has_passing_link": true
   },
   {
@@ -1604,7 +1695,7 @@
    "priority": "Should",
    "capability": "Model evaluation",
    "coverage": "partial",
-   "gap": "Labeled-set execution and metric computation are tested (expanded-v2 run, toy-set metrics, Wilson CIs, committed gate4 comparison view). NOT tested: (1) no test asserts the evaluation report preserves dataset_version, prompt_version, model provider/model id and score/chain policy version (evals/runner.py:build_report writes them, nothing asserts the keys or values); (2) the runner's --compare previous.json flow (prior-vs-current metric diff) has no test; (3) retrieval version and run configuration (e.g. model_policy, redteam sampling) are not recorded in the report or asserted; (4) there is no operator-facing way to run an evaluation other than the evals/runner.py CLI (no API/UI), and no web test touches evaluation. Should add a test that builds a report with a stub gateway and asserts dataset_version/prompt_version/model ids/config keys, plus a compare test.",
+   "gap": "Closed: the report preserves dataset_version, score/chain policy versions, prompt_version, provider/model ids, retrieval version+config and run config (asserted), and the --compare and --out flows are tested (tests/ai/test_eval_report_provenance.py). Residual: evaluations can only be run from the evals/runner.py CLI (no API/UI surface) and no web test touches evaluation.",
    "owner": "AI",
    "links": [
     {
@@ -1654,9 +1745,65 @@
      "reason": "Asserts every investigation run output carries a non-empty prompt_version and retrieval_version (the identifiers an evaluation report would preserve); runtime provenance only, not the evaluation report.",
      "status": "passed",
      "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_the_report_records_dataset_policy_and_prompt_versions",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "A built eval report carries dataset_version, score/chain policy versions, prompt_version and model_policy equal to the code's constants.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_the_model_ids_come_from_the_gateways_primary_provider",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The report's model provider/model id come from the gateway's primary provider; the deterministic policy records the deterministic engine, not a model it never called.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_the_report_records_the_retrieval_version_and_configuration",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The report records the retriever version and configuration (fusion, rrf_k, candidates, dense model) used by the evaluated investigations.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_the_report_records_the_run_configuration",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The report records the run configuration (model policy, red-team sampling, expanded dataset id).",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_compare_prints_the_previous_value_next_to_every_current_metric",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "--compare flow: print_report shows the previous run's value beside each current metric.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_main_compare_reads_the_previous_report_and_out_writes_the_provenance",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "runner.main --compare previous.json --out file: reads the prior report and writes a report preserving all provenance keys.",
+     "status": "passed",
+     "tests_run": 1
+    },
+    {
+     "node": "tests/ai/test_eval_report_provenance.py::test_the_committed_report_records_the_same_provenance_fields",
+     "kind": "pytest",
+     "lane": "default",
+     "reason": "The committed full-matrix eval report has the provenance fields and is current for the dataset, prompt and retrieval versions.",
+     "status": "passed",
+     "tests_run": 1
     }
    ],
-   "passing_pytest_links": 6,
+   "passing_pytest_links": 13,
    "has_passing_link": true
   },
   {

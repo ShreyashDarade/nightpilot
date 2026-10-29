@@ -1,5 +1,6 @@
 import {
   Activity,
+  Inbox,
   Archive,
   FileCode2,
   Megaphone,
@@ -82,6 +83,7 @@ export const NAV: NavGroup[] = [
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
       { to: '/admin/users', label: 'Administration · Users', icon: Users, cap: 'manageUsers', keywords: 'users roles invite disable sessions scim provisioning token sso' },
       { to: '/admin/notifications', label: 'Administration · Notifications', icon: Megaphone, cap: 'viewNotifications', keywords: 'notification channel webhook email slack delivery log' },
+      { to: '/admin/ingestion', label: 'Administration · Ingestion', icon: Inbox, cap: 'manageDeadLetters', keywords: 'dead letters dlq replay rejected events intake failed parse' },
       { to: '/admin/compliance', label: 'Administration · Compliance', icon: Archive, adminOnly: true, keywords: 'audit sink syslog s3 retention data export metering usage csv' },
       { to: '/admin/ai', label: 'Administration · AI models', icon: Bot, cap: 'viewAi', keywords: 'ai model provider llm claude anthropic openai mistral moonshot kimi ollama api key byok budget latency' },
       { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },

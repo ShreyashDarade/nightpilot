@@ -10,34 +10,6 @@
     },
     "alerts_trend": [
       {
-        "t": "2026-10-27T22:00:00Z",
-        "value": 1.0
-      },
-      {
-        "t": "2026-10-27T23:00:00Z",
-        "value": 5.0
-      },
-      {
-        "t": "2026-10-28T00:00:00Z",
-        "value": 1.0
-      },
-      {
-        "t": "2026-10-28T01:00:00Z",
-        "value": 1.0
-      },
-      {
-        "t": "2026-10-28T02:00:00Z",
-        "value": 1.0
-      },
-      {
-        "t": "2026-10-28T03:00:00Z",
-        "value": 3.0
-      },
-      {
-        "t": "2026-10-28T04:00:00Z",
-        "value": 2.0
-      },
-      {
         "t": "2026-10-28T05:00:00Z",
         "value": 2.0
       },
@@ -108,9 +80,37 @@
       {
         "t": "2026-10-28T22:00:00Z",
         "value": 0.0
+      },
+      {
+        "t": "2026-10-28T23:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T00:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T01:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T02:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T03:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T04:00:00Z",
+        "value": 0.0
+      },
+      {
+        "t": "2026-10-29T05:00:00Z",
+        "value": 0.0
       }
     ],
-    "mean_time_to_triage_s": 0.008254666666666667,
+    "mean_time_to_triage_s": 0.010025333333333332,
     "investigations_running": 0,
     "investigations_completed_24h": 3,
     "pending_approvals": 1,
@@ -171,18 +171,10 @@
     "top_techniques": [
       {
         "technique": "T1110",
-        "count": 6
+        "count": 4
       },
       {
         "technique": "T1071.004",
-        "count": 3
-      },
-      {
-        "technique": "T1548.003",
-        "count": 2
-      },
-      {
-        "technique": "T1098",
         "count": 2
       },
       {
@@ -200,11 +192,19 @@
       {
         "technique": "T1070",
         "count": 2
+      },
+      {
+        "technique": "T1046",
+        "count": 2
+      },
+      {
+        "technique": "T1036",
+        "count": 2
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M629PS7RBK0D6JQT6FPCZQ8D",
+    "request_id": "req_01M631XKSWW6JQX2WB71TT56Y1",
     "next_cursor": null
   }
 }

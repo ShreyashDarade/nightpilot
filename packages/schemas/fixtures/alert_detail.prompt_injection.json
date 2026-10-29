@@ -106,7 +106,7 @@
         "missing:identity_risk"
       ],
       "policy_version": "risk-policy-1.4",
-      "computed_at": "2026-10-28T22:22:12.369344Z"
+      "computed_at": "2026-10-29T05:25:18.251770Z"
     },
     "entities": [
       {
@@ -192,10 +192,10 @@
             "T1190"
           ],
           "schema_version": "1.0.0",
-          "parser_version": "wazuh-1.1.0"
+          "parser_version": "wazuh-1.2.0"
         },
         "observed_at": "2026-10-28T06:45:00Z",
-        "hash": "11e66390a777f026e9e45078532facbf74030a4852ff7f007946e659a2b89186",
+        "hash": "e5b0e5fdca23734900043712369237e3f84dab164659805bc5c1dd617558be15",
         "access_label": "default",
         "provenance": "observed"
       }
@@ -213,7 +213,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M629PRJSA37MF4WVS1HG5M7W",
+    "request_id": "req_01M631XJZWE15S1AMXZW08DWTA",
     "next_cursor": null
   }
 }

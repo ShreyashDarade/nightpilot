@@ -410,6 +410,10 @@ class Jira(TicketSystem):
 class ServiceNow(TicketSystem):
     kind = "servicenow"
 
+    def __init__(self, client: httpx.Client, config: dict[str, Any], secret: str | None):
+        super().__init__(client, config, secret)
+        _ = self.table  # validate the table name up front (it becomes part of the request path)
+
     @property
     def table(self) -> str:
         t = str(self.config.get("table") or "incident")

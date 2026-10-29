@@ -1,0 +1,15 @@
+{
+  "data": {
+    "replayed": 1,
+    "queued": false,
+    "outcome": {
+      "accepted": 0,
+      "duplicate": 0,
+      "rejected": 1
+    }
+  },
+  "meta": {
+    "request_id": "req_01M631XZC6VN7NM0PXDBKW9QVS",
+    "next_cursor": null
+  }
+}

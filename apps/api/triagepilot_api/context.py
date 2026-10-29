@@ -93,6 +93,12 @@ def _is_read_only(request: Request) -> bool:
     return not (path.startswith("/v1/connectors/") and path.endswith("/health"))
 
 
+def _client_ip(request: Request) -> str:
+    from .ratelimit import client_ip  # (ratelimit imports this module)
+
+    return client_ip(request)
+
+
 def authenticate(request: Request) -> Iterator[RequestContext]:
     """Resolve the caller. Role and membership are re-read from the DB on every request, so a
     demoted or removed user loses access immediately even with an unexpired token."""
@@ -125,7 +131,7 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
         ctx = RequestContext(
             db=db,
             request_id=getattr(request.state, "request_id", "req_unknown"),
-            source_ip=request.client.host if request.client else None,
+            source_ip=_client_ip(request) if request.client else None,  # the real client: X-Forwarded-For is believed only from a TP_TRUSTED_PROXIES peer
             user_id=claims.sub,
             tenant_id=claims.tid,
             role=row.MembershipRow.role,  # authoritative, not the token's claim

@@ -140,7 +140,7 @@ def publish(messages: list[IntakeMessage]) -> int:
     return sent
 
 
-def sweep(now: Any = None, *, limit: int = 1000) -> int:  # noqa: ANN401
+def sweep(now: Any = None, *, limit: int = 1000, tenant_ids: list[str] | None = None) -> int:  # noqa: ANN401
     """Re-publish rows that were accepted but never reached (or never left) the queue: published-after-commit failures, a queue that lost its data, a consumer that died
     with messages in flight. Idempotent: consumers skip rows that are no longer ``queued``. Called from the background loop (leader only)."""
     from .db.base import system_session
@@ -151,6 +151,8 @@ def sweep(now: Any = None, *, limit: int = 1000) -> int:  # noqa: ANN401
     cutoff = now - timedelta(seconds=s.intake_sweep_age_s)
     with system_session() as sdb:
         tenants = list(sdb.execute(select(TenantRow.id).where(TenantRow.status == "active")).scalars())
+    if tenant_ids is not None:
+        tenants = [t for t in tenants if t in tenant_ids]
     sent = 0
     for tid in tenants:
         with tenant_session(tid, read_only=True) as db:

@@ -1,0 +1,36 @@
+{
+  "data": [
+    {
+      "id": "tkl_01M631Y0FC8QWC40GGJ3Q9RXDM",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "system": "jira",
+      "status": "created",
+      "external_id": "10001",
+      "external_key": "SEC-1",
+      "url": "https://acme-test.atlassian.net/browse/SEC-1",
+      "trigger": "case.created",
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.484276Z",
+      "updated_at": "2026-10-29T05:27:02.467480Z"
+    },
+    {
+      "id": "tkl_01M631Y0G6CXX5ZGCBCBEB0HH9",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+      "system": "servicenow",
+      "status": "created",
+      "external_id": "295037c5b2394b58b3198e889d8beca9",
+      "external_key": "INC0010001",
+      "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3D295037c5b2394b58b3198e889d8beca9",
+      "trigger": "case.created",
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.510917Z",
+      "updated_at": "2026-10-29T05:26:12.467480Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M631Y1943MRFCPC0PYQ6J1TH",
+    "next_cursor": null
+  }
+}

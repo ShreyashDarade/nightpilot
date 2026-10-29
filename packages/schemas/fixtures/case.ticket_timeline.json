@@ -1,0 +1,84 @@
+{
+  "data": {
+    "id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+    "tenant_id": "tnt_acme",
+    "title": "Ransomware precursor on acme-dc-01",
+    "severity": "critical",
+    "status": "in_progress",
+    "owner_id": null,
+    "alert_ids": [],
+    "sla_due_at": "2026-10-29T09:25:41.479840Z",
+    "created_at": "2026-10-29T05:25:41.479840Z",
+    "updated_at": "2026-10-29T05:25:41.606862Z",
+    "tags": [],
+    "timeline": [
+      {
+        "id": "cev_01M631Y0F9G3KJAZF5MDEFYF3T",
+        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "event_type": "created",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:41.481430Z",
+        "before": null,
+        "after": {
+          "title": "Ransomware precursor on acme-dc-01",
+          "severity": "critical",
+          "status": "open",
+          "owner_id": null
+        },
+        "body": null,
+        "reason": null
+      },
+      {
+        "id": "cev_01M631Y0JCAE5D9R9A62HEDF18",
+        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "event_type": "ticket_created",
+        "actor": "system:ticketing",
+        "timestamp": "2026-10-29T05:25:41.580598Z",
+        "before": null,
+        "after": {
+          "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+          "system": "servicenow",
+          "ticket": {
+            "system": "servicenow",
+            "id": "295037c5b2394b58b3198e889d8beca9",
+            "key": "INC0010001",
+            "url": "https://acme-test.service-now.com/nav_to.do?uri=incident.do%3Fsys_id%3D295037c5b2394b58b3198e889d8beca9"
+          },
+          "adopted": false,
+          "delivery_id": "tkd_01M631Y0GAQJ74BJZVWMT6RR5A"
+        },
+        "body": null,
+        "reason": null
+      },
+      {
+        "id": "cev_01M631Y12YMXH0JBKN010ZPJJA",
+        "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+        "event_type": "ticket_created",
+        "actor": "system:ticketing",
+        "timestamp": "2026-10-29T05:25:42.110684Z",
+        "before": null,
+        "after": {
+          "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+          "system": "jira",
+          "ticket": {
+            "system": "jira",
+            "id": "10001",
+            "key": "SEC-1",
+            "url": "https://acme-test.atlassian.net/browse/SEC-1"
+          },
+          "adopted": false,
+          "delivery_id": "tkd_01M631Y0FWQZBY6SQVPZTHPFBM"
+        },
+        "body": null,
+        "reason": null
+      }
+    ],
+    "evidence_ids": [],
+    "action_request_ids": [],
+    "closure_reason": null
+  },
+  "meta": {
+    "request_id": "req_01M631Y1EEQ5PFBHVPX5Z95MQ0",
+    "next_cursor": null
+  }
+}

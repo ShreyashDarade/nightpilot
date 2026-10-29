@@ -457,6 +457,27 @@ def main() -> None:
         dump("usage_metering.csv.json", {"content_type": _csv.headers["content-type"], "content_disposition": _csv.headers["content-disposition"], "body": _csv.text})
         dump("portal.settings.json", c.put("/v1/admin/portal", headers=ha, json={"comments_enabled": False}).json())
 
+        # ---- FR-011 case lifecycle + tasks, FR-003 dead letters
+        _free = next(a for a in reversed(alerts_acme["data"]) if a["status"] in ("new", "triaging"))
+        _case = c.post("/v1/cases", headers={**hm, "Idempotency-Key": "fx-lc-case"}, json={"title": "Lifecycle fixture", "severity": "low", "alert_ids": [_free["id"]]}).json()["data"]
+        _cid = _case["id"]
+        _task = c.post(f"/v1/cases/{_cid}/tasks", headers={**hm, "Idempotency-Key": "fx-lc-task"}, json={"title": "Collect the memory image", "assignee_id": "usr_l2_acme", "due_at": "2026-10-30T09:00:00Z"})
+        dump("case_task.created.json", _task.json())
+        dump("case_task.completed.json", c.post(f"/v1/cases/{_cid}/tasks/{_task.json()['data']['id']}/complete", headers=hm, json={"note": "stored as evidence"}).json())
+        dump("case_tasks.list.json", get(f"/v1/cases/{_cid}/tasks", hm))
+        dump("errors.case_severity_needs_reason.json", c.patch(f"/v1/cases/{_cid}", headers=hm, json={"severity": "critical"}).json())
+        dump("case.severity_changed.json", c.patch(f"/v1/cases/{_cid}", headers=hm, json={"severity": "critical", "reason": "domain admin involved"}).json())
+        c.patch(f"/v1/cases/{_cid}", headers=hm, json={"status": "closed", "closure_reason": "false positive"})
+        dump("errors.case_reopen_needs_reason.json", c.patch(f"/v1/cases/{_cid}", headers=hm, json={"status": "open"}).json())
+        dump("case.reopened.json", c.patch(f"/v1/cases/{_cid}", headers=hm, json={"status": "in_progress", "reason": "customer reports it is back"}).json())
+        c.post("/v1/ingest/events", headers={**ha, "Idempotency-Key": "fx-dl-1"}, json={"source": "wazuh", "events": [{"not": "a wazuh alert"}]})
+        _dl = get("/v1/admin/dead-letters", ha)
+        dump("dead_letters.list.json", _dl)
+        if _dl["data"]:
+            dump("dead_letter.detail.json", get(f"/v1/admin/dead-letters/{_dl['data'][0]['id']}", ha))
+            dump("dead_letter.replayed.json", c.post(f"/v1/admin/dead-letters/{_dl['data'][0]['id']}/replay", headers=ha).json())
+        dump("ingest.schema_version_unsupported.json", c.post("/v1/ingest/events", headers={**ha, "Idempotency-Key": "fx-sv-1"}, json={"source": "wazuh", "events": [], "schema_version": "9.0.0"}).json())
+
         dump("ingest.request.sample.json", {"source": "wazuh", "events": [e for s, e in build_events(PROFILES["tnt_acme"], ANCHOR) if s == "wazuh"][:3]})
         # raw samples (first of each kind + chain + injection)
         ev = build_events(PROFILES["tnt_acme"], ANCHOR)
@@ -535,6 +556,11 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   `errors.admin_user_self_change.json` and `errors.admin_user_email_exists.json` (409 CONFLICT, `details[0].reason` = SELF_CHANGE | LAST_ADMIN |
   IDP_MANAGED | EMAIL_EXISTS), `admin_scim_token.created.json` (token is a sentinel: the real one is shown once), `admin_scim_tokens.list.json`,
   `scim.user.created.json`, `scim.users.list.json`, `scim.groups.list.json` (groups = roles), `scim.error.{unauthorized,mutability}.json`.
+* `connector_types.json` - the connector manifest shape (STABLE; the console's setup wizard is built on it, pinned by `tests/backend/test_connector_manifest_shape.py`): one object
+  per type with `type, version, title, category, description, capabilities[poll|backfill|push|...], required_scopes[], fields_collected[], egress_destinations[],
+  supported_versions[], supported_actions[], rate_limit (text), retry_policy (text), licensing_note, data_classification, known_limitations[],
+  secret {label, format} | null, config_fields[]`; each config field is `{name, label, type: url|string|enum|boolean|integer|multi, required, help?, default?, options? (enum/multi),
+  min? / max? (integer)}`.
 * Phase 4 item 6 (connectors): `connector_types.json` (manifests + config_fields that drive the setup wizard), `connector.wazuh.created.json`,
   `connector.wazuh.test.{ok,auth_failed}.json` (live test diagnostics), `connector.wazuh.health.polled.json` (cursor_at, lag_seconds), `connector_job.backfill.json`,
   `connector_jobs.list.json`, `connector.webhook_action.created.json`, `action_request.executing.json` (status `executing`: NOT done until the callback),
@@ -550,6 +576,10 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   `retention.run.queued.json`, `retention.runs.list.json` (`status` queued|running|succeeded|failed, per-class `results`, `error_category`, `retry_of`), `export.{queued,ready}.json`
   (files with sha256, `manifest_sha256`, `download_url` = `/v1/admin/exports/{id}/download`, a zip), `exports.list.json`, `usage_metering.json`, `usage_metering.csv.json`
   (content type, filename, body), `portal.settings.json` (`{comments_enabled}`; `customer_viewer` is read-only: overview, incidents, cases (trimmed), reports).
+* FR-011 / FR-003 (backend, async-intake batch): `case_task.created.json`, `case_task.completed.json`, `case_tasks.list.json` (task: `{id, case_id, title, description, assignee_id,
+  due_at, status open|done|cancelled, overdue, created_by/at, updated_at, completed_by/at, completion_note}`), `case.severity_changed.json` / `case.reopened.json` (timeline events
+  `severity_changed` / `reopened` carry `before`, `after` incl. `sla_due_at`, `reason`), `errors.case_severity_needs_reason.json`, `errors.case_reopen_needs_reason.json`,
+  `dead_letters.list.json`, `dead_letter.detail.json`, `dead_letter.replayed.json`, `ingest.schema_version_unsupported.json`. Ingest in async mode answers 202 with `queued: true`.
 * `errors.examples.json` - one example per error code family.
 """
 

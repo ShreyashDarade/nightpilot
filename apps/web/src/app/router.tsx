@@ -125,6 +125,7 @@ const reportsRoute = createRoute({
 const UsersAccessPage = lazyRouteComponent(() => import('@/features/admin/users-page'), 'UsersAccessPage');
 const NotificationsPage = lazyRouteComponent(() => import('@/features/admin/notifications-page'), 'NotificationsPage');
 const CompliancePage = lazyRouteComponent(() => import('@/features/admin/compliance-page'), 'CompliancePage');
+const IngestionPage = lazyRouteComponent(() => import('@/features/admin/dead-letters-page'), 'IngestionPage');
 const RulesPage = lazyRouteComponent(() => import('@/features/rules/rules-page'), 'RulesPage');
 const legacyIntelRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -163,6 +164,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/notifications', component: NotificationsPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/compliance', component: CompliancePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/rules', component: RulesPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/ingestion', component: IngestionPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,

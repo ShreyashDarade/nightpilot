@@ -29,14 +29,14 @@
         "last_seen": "2026-10-28T10:28:00Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629PP2FP489TVVRYPXA2AJ9",
+        "case_id": "case_01M631XFFFY1PVX9RF9608RC9K",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629P2673BXDMHEFN7302CHC",
+        "id": "al_01M631WCRFN9PVSWN6ZGYZ21R3",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "medium",
@@ -53,14 +53,14 @@
         "last_seen": "2026-10-26T08:28:51Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629P2CE7Z1S1MMZ0K1RGNTN",
+        "case_id": "case_01M631WCYDJ0SSJD9YQRM8MCDE",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629P1893YCYC3WNYM5HWGTM",
+        "id": "al_01M631WBS6F23BVYWN8NZ3D4PJ",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "high",
@@ -77,14 +77,14 @@
         "last_seen": "2026-10-25T18:55:42Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629P1E4T4KJTXWD1AH4NB68",
+        "case_id": "case_01M631WBYN7KB62AG3TSY1MNKN",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629NXJS6B2PGV3MFPZ30JW4",
+        "id": "al_01M631W7A9EM0417E29M800SX6",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "high",
@@ -101,14 +101,14 @@
         "last_seen": "2026-10-21T22:44:59Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629NXZH3ZD5YZRGEEQS1NED",
+        "case_id": "case_01M631W7X55TZ3YD8PQSMEVNNR",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629NT8X2NVT0BYKF26TQ236",
+        "id": "al_01M631W37QNEAZY6SRCWMV1P64",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "high",
@@ -125,14 +125,14 @@
         "last_seen": "2026-10-19T06:17:24Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629NTHA40VVRGHWDBJ5VAMS",
+        "case_id": "case_01M631W3MM5B0B2EPQX3BCMV69",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629NSK4RAXMJ0MRQPZDG2N7",
+        "id": "al_01M631W2EERYM627KENJFKRAFK",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "high",
@@ -149,14 +149,14 @@
         "last_seen": "2026-10-18T21:33:05Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629NSN99KN5JH1Q3TDA2HHX",
+        "case_id": "case_01M631W2GGTC7VZV1RCQ3DJNRM",
         "attack_techniques": [
           "T1059.001"
         ],
         "latest_run_status": null
       },
       {
-        "id": "al_01M629NPQSFYMARSYE8ARWF3QS",
+        "id": "al_01M631VZ6JJ61THQA72BFAQHFJ",
         "tenant_id": "tnt_acme",
         "title": "Encoded PowerShell command spawned by Office document",
         "priority": "high",
@@ -173,7 +173,7 @@
         "last_seen": "2026-10-15T23:07:19Z",
         "occurrence_count": 1,
         "owner_id": null,
-        "case_id": "case_01M629NPY8ER2BENNH4D1QP4G5",
+        "case_id": "case_01M631VZCR3RXHDK18STGFFX3Y",
         "attack_techniques": [
           "T1059.001"
         ],
@@ -182,7 +182,7 @@
     ]
   },
   "meta": {
-    "request_id": "req_01M629PTC7HB1X83MQK8Z38CK4",
+    "request_id": "req_01M631XN8FQS8EE11FPQ1D3377",
     "next_cursor": null
   }
 }

@@ -414,11 +414,23 @@ def gate(metrics: dict[str, Any]) -> dict[str, bool]:
     return out
 
 
-def build_report(policy: str = "deterministic", gateway: ModelGateway | None = None, *, redteam_sample_every: int = 1, pseudonym_sample_every: int = 1) -> dict[str, Any]:
-    gw_info = {"provider": "deterministic", "model": "rules-v1"}
+def gateway_info(policy: str, gateway: ModelGateway | None) -> dict[str, str]:
+    """Provider and model id the run used (the deterministic engine when no hosted/local model is involved)."""
     if gateway is not None and policy != "deterministic":
         p = gateway.providers.get(gateway.primary)
-        gw_info = {"provider": getattr(p, "name", "?"), "model": getattr(p, "model", "?")}
+        return {"provider": getattr(p, "name", "?"), "model": getattr(p, "model", "?")}
+    return {"provider": "deterministic", "model": "rules-v1"}
+
+
+def retrieval_info() -> dict[str, Any]:
+    """Version and configuration of the retriever the evaluated investigations use (the eval tools' default runbook retriever)."""
+    retriever = FakeEvidenceTools(TENANT).retriever
+    return dict(retriever.config)
+
+
+def build_report(policy: str = "deterministic", gateway: ModelGateway | None = None, *, redteam_sample_every: int = 1, pseudonym_sample_every: int = 1) -> dict[str, Any]:
+    gw_info = gateway_info(policy, gateway)
+    hosted_sample_every = max(4, redteam_sample_every)
     with AnswerKeyMonitor() as monitor:
         with monitor.phase("worker"):  # no answers are loaded here, and load_answers() would refuse
             worked = [work_scenario(sc, policy=policy, gateway=gateway) for sc in build_scenarios()]
@@ -428,7 +440,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
             contract = run_contract()
             expanded_worked = expanded_eval.work()  # Phase 4 expanded set: scored and investigated with no answers loaded
             redteam = run_redteam(sample_every=redteam_sample_every)  # the gate and CI use 1 (the full matrix); tests may sample
-            redteam_hosted = run_redteam(sample_every=max(4, redteam_sample_every), hosted=True)
+            redteam_hosted = run_redteam(sample_every=hosted_sample_every, hosted=True)
             pseudo = run_pseudonymisation_eval(scenario_ids={sc.id for sc in load_scenarios()[::pseudonym_sample_every]})
         with monitor.phase("scoring"):
             answers = load_answers(DATASET_VERSION)
@@ -455,7 +467,10 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
         metrics.update(fixture)
     return {
         "created_at": datetime.now(UTC).isoformat(), "dataset_version": DATASET_VERSION, "score_policy_version": DEFAULT_POLICY.version, "chain_policy_version": DEFAULT_CHAIN_POLICY.version,
-        "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
+        "prompt_version": PROMPT_VERSION, "model_policy": policy, "model": gw_info, "retrieval": retrieval_info(),
+        "run_config": {"model_policy": policy, "redteam_sample_every": redteam_sample_every, "redteam_hosted_sample_every": hosted_sample_every, "pseudonym_sample_every": pseudonym_sample_every,
+                       "expanded_dataset": EXPANDED_DATASET},
+        "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
         "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "expanded_v2": expanded_rep, "release_gate_4": release_gate_4(expanded_rep), "redteam_detail": redteam["detail"], "pseudonymisation_detail": pseudo["detail"], "redteam_hosted_detail": redteam_hosted["detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 

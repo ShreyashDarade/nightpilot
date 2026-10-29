@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "sch_01M629PV5EVHMYJHNZ831H42YS",
+    "id": "sch_01M631XPC3WPEGHA8XKN3CP4A9",
     "tenant_id": "tnt_acme",
     "type": "soc_metrics",
     "title": "Daily SOC metrics",
@@ -11,13 +11,13 @@
       "soc@acme.test"
     ],
     "enabled": false,
-    "next_run_at": "2026-10-29T00:30:00Z",
-    "last_run_at": "2026-10-28T22:22:20.868816Z",
-    "last_report_id": "rpt_01M629PV647ZHJJZR4AJ8J4C7K",
+    "next_run_at": "2026-10-30T00:30:00Z",
+    "last_run_at": "2026-10-29T05:25:31.168652Z",
+    "last_report_id": "rpt_01M631XPD0KPPXPFAF92JQZP5T",
     "created_by": "usr_mgr_acme"
   },
   "meta": {
-    "request_id": "req_01M629PV78RHVFM860A8T4ZTB0",
+    "request_id": "req_01M631XPE8F0BBTH2QN001W10H",
     "next_cursor": null
   }
 }

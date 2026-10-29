@@ -1,0 +1,151 @@
+{
+  "data": {
+    "id": "case_01M631XYZGF053E0DZNTHDVFXH",
+    "tenant_id": "tnt_acme",
+    "title": "Lifecycle fixture",
+    "severity": "critical",
+    "status": "in_progress",
+    "owner_id": null,
+    "alert_ids": [
+      "al_acme_0001"
+    ],
+    "sla_due_at": "2026-10-29T09:25:40.212799Z",
+    "created_at": "2026-10-29T05:25:39.952421Z",
+    "updated_at": "2026-10-29T05:25:40.212799Z",
+    "tags": [],
+    "timeline": [
+      {
+        "id": "cev_01M631XYZHSBDNTD8T1SVGBA3B",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "created",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:39.953480Z",
+        "before": null,
+        "after": {
+          "title": "Lifecycle fixture",
+          "severity": "low",
+          "status": "open",
+          "owner_id": null
+        },
+        "body": null,
+        "reason": null
+      },
+      {
+        "id": "cev_01M631XYZJTW9HASY7SSY1N78K",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "alert_linked",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:39.954354Z",
+        "before": {
+          "alert_status": "new"
+        },
+        "after": {
+          "alert_id": "al_acme_0001",
+          "alert_status": "escalated"
+        },
+        "body": null,
+        "reason": null
+      },
+      {
+        "id": "cev_01M631XZ0Y5HR4QGVBZCZ6JC11",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "task_created",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:39.998972Z",
+        "before": null,
+        "after": {
+          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "title": "Collect the memory image",
+          "assignee_id": "usr_l2_acme",
+          "due_at": "2026-10-30T09:00:00Z",
+          "status": "open"
+        },
+        "body": null,
+        "reason": null
+      },
+      {
+        "id": "cev_01M631XZ23N9F0DB9AEE6DDX6F",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "task_completed",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:40.035675Z",
+        "before": {
+          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "status": "open"
+        },
+        "after": {
+          "task_id": "tsk_01M631XZ0XE6WYMM1EMK6QHY0P",
+          "status": "done",
+          "completed_by": "usr_mgr_acme",
+          "late": false
+        },
+        "body": "stored as evidence",
+        "reason": null
+      },
+      {
+        "id": "cev_01M631XZ4JSZPXHYHAMM5HTMF6",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "severity_changed",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:40.114570Z",
+        "before": {
+          "severity": "low",
+          "sla_due_at": "2026-11-01T05:25:39.952421Z"
+        },
+        "after": {
+          "severity": "critical",
+          "sla_due_at": "2026-10-29T09:25:39.952421Z"
+        },
+        "body": null,
+        "reason": "domain admin involved"
+      },
+      {
+        "id": "cev_01M631XZ5QW6WYARS4ZVSNH91B",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "status_changed",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:40.151174Z",
+        "before": {
+          "status": "open",
+          "closure_reason": null
+        },
+        "after": {
+          "status": "closed",
+          "closure_reason": "false positive"
+        },
+        "body": null,
+        "reason": "false positive"
+      },
+      {
+        "id": "cev_01M631XZ7MAE0Y91ZJK65QQCNG",
+        "case_id": "case_01M631XYZGF053E0DZNTHDVFXH",
+        "event_type": "reopened",
+        "actor": "usr_mgr_acme",
+        "timestamp": "2026-10-29T05:25:40.212939Z",
+        "before": {
+          "status": "closed",
+          "closure_reason": "false positive",
+          "sla_due_at": "2026-10-29T09:25:39.952421Z"
+        },
+        "after": {
+          "status": "in_progress",
+          "closure_reason": null,
+          "sla_due_at": "2026-10-29T09:25:40.212799Z"
+        },
+        "body": null,
+        "reason": "customer reports it is back"
+      }
+    ],
+    "evidence_ids": [
+      "ev_acme_0001",
+      "ev_acme_0002",
+      "ev_acme_0010"
+    ],
+    "action_request_ids": [],
+    "closure_reason": null
+  },
+  "meta": {
+    "request_id": "req_01M631XZ7E8JP3W6DPCD2P66MK",
+    "next_cursor": null
+  }
+}

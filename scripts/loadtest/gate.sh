@@ -6,6 +6,7 @@
 #   sh scripts/loadtest/gate.sh                       # EPS=500 (spec target)
 #   EPS=200 STEADY_S=600 sh scripts/loadtest/gate.sh   # scaled to a smaller machine (state the scale in the report)
 #   KEEP_UP=1 sh scripts/loadtest/gate.sh              # leave the stack running afterwards
+#   BUILD=0 sh scripts/loadtest/gate.sh                # reuse the images already built (no rebuild)
 # Windows/Git Bash: DOCKER="env -u DOCKER_HOST docker --context desktop-linux" sh scripts/loadtest/gate.sh
 set -eu
 D=${DOCKER:-docker}
@@ -15,8 +16,12 @@ command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
 export MSYS_NO_PATHCONV=1
 dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" -f "$ROOT/deploy/prod/docker-compose.loadtest.yml" "$@"; }
 [ -s "$ROOT/deploy/prod/secrets/jwt_secret" ] || sh "$ROOT/deploy/prod/init-secrets.sh"
-echo "== boot (build + seed; the first seed takes a few minutes)"
-dc up -d --build --wait --wait-timeout 900
+if [ "${BUILD:-1}" = 1 ]; then
+  echo "== build our images"
+  dc build
+fi
+echo "== boot (seed; the first seed takes a few minutes)"
+dc up -d --wait --wait-timeout 900
 echo "== load test: EPS=${EPS:-500} BATCH=${BATCH:-25} steady=${STEADY_S:-300}s burst=${BURST_S:-60}s recovery=${RECOVER_S:-600}s"
 set +e
 DOCKER="$D" TP_COMPOSE_PROJECT="$P" EPS="${EPS:-500}" BATCH="${BATCH:-25}" STEADY_S="${STEADY_S:-300}" BURST_S="${BURST_S:-60}" \

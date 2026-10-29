@@ -10,15 +10,15 @@
       "secret_access_key_set": true
     },
     "enabled": true,
-    "last_shipped_at": "2026-10-28T22:22:25.954812Z",
+    "last_shipped_at": "2026-10-29T05:25:37.827192Z",
     "lag_events": 0,
     "status": "ok",
     "last_error_category": null,
     "consecutive_failures": 0,
-    "shipped_through": "aud_01M629Q040KQCGDAMRFPPSHX9E"
+    "shipped_through": "aud_01M631XWVFRMEJ1NS1T429BAQS"
   },
   "meta": {
-    "request_id": "req_01M629Q05FCMCXNDRSXMFQNE5Q",
+    "request_id": "req_01M631XWXKRVRG2X8FYXBTWE9G",
     "next_cursor": null
   }
 }

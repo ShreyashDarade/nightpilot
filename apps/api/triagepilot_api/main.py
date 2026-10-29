@@ -27,8 +27,10 @@ from .routes import (
     agentic,
     ai,
     alerts,
+    audit_export,
     audit_sink,
     auth,
+    case_tasks,
     cases,
     connectors,
     dead_letters,
@@ -43,6 +45,7 @@ from .routes import (
     rules,
     scim,
     scoring,
+    ticketing,
 )
 from .security import BodyLimitMiddleware, InflightLimitMiddleware, SecurityHeadersMiddleware
 
@@ -68,7 +71,15 @@ def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
 
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
-    from . import action_callbacks, audit_sink, connector_runtime, intake, leases, retention
+    from . import (
+        action_callbacks,
+        audit_sink,
+        connector_runtime,
+        intake,
+        leases,
+        retention,
+        ticketing_runtime,
+    )
     from . import notifications as notifier
     from .search_index import searcher
 
@@ -80,6 +91,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         notifier.run_due()
         audit_sink.run_due()
         retention.sweep_all()
+        ticketing_runtime.run_due()  # Jira / ServiceNow ticket outbox (retries with backoff, per-attempt history)
         if intake.resolve_mode() == "async":
             intake.sweep()  # accepted-but-unqueued events are re-published
 
@@ -163,7 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data, dead_letters):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

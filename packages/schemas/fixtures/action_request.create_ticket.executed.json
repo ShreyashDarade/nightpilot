@@ -1,0 +1,48 @@
+{
+  "data": {
+    "id": "act_01M631Y0QDH3P6CJSHWJ10NK8M",
+    "tenant_id": "tnt_acme",
+    "case_id": "case_01M631Y0PDJ8JTP8B6DDSFGZ5V",
+    "action_type": "create_ticket",
+    "target": "SOC triage queue",
+    "rationale": "track remediation with IT",
+    "evidence_ids": [],
+    "risk_level": "low",
+    "expected_effect": "a Jira issue for IT",
+    "rollback": null,
+    "proposed_by": "usr_l2_acme",
+    "status": "executed",
+    "policy_version": "action-policy-1.0.0",
+    "required_approvals": 1,
+    "approvals": [
+      {
+        "approver": "usr_mgr_acme",
+        "approver_role": "soc_manager",
+        "decision": "approve",
+        "reason": "needed for IT follow-up",
+        "at": "2026-10-29T05:25:41.790907Z"
+      }
+    ],
+    "expires_at": "2026-10-30T05:25:41.741975Z",
+    "executed_at": "2026-10-29T05:27:02.467480Z",
+    "result": {
+      "connector": "jira",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "ticket_link_id": "tkl_01M631Y0SY52G0DFK9Y24H5H75",
+      "awaiting_delivery": false,
+      "delivery_id": "tkd_01M631Y0T1DA72P98RKQDSCE2Z",
+      "delivery_status": "delivered",
+      "status": "succeeded",
+      "ticket": {
+        "system": "jira",
+        "id": "10002",
+        "key": "SEC-2",
+        "url": "https://acme-test.atlassian.net/browse/SEC-2"
+      }
+    }
+  },
+  "meta": {
+    "request_id": "req_01M631Y13W82J9C5NACH70GVAN",
+    "next_cursor": null
+  }
+}

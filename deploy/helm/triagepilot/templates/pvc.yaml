@@ -1,0 +1,20 @@
+{{- if and .Values.dataVolume.create (not .Values.dataVolume.existingClaim) }}
+# Raw event payloads and evidence (TP_BLOB_DIR=/app/data/blobs), written by the API at accept time and read by the intake
+# workers: shared by several pods, so it needs ReadWriteMany storage (EFS, Azure Files, Filestore, NFS, CephFS ...).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tp.dataClaim" . }}
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/resource-policy": keep   # evidence must survive `helm uninstall`
+spec:
+  accessModes: [{{ .Values.dataVolume.accessMode }}]
+  {{- with .Values.dataVolume.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.dataVolume.size }}
+{{- end }}

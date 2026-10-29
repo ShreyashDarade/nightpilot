@@ -1,19 +1,13 @@
 {
   "data": {
-    "from": "2026-09-28T22:22:27.811214Z",
-    "to": "2026-10-28T22:22:27.811214Z",
+    "from": "2026-09-29T05:25:39.843310Z",
+    "to": "2026-10-29T05:25:39.843310Z",
     "ingest_events": 136,
     "analyzed_alerts": 51,
     "model_tokens": 0,
-    "storage_bytes": 2118764,
+    "storage_bytes": 2119999,
     "connector_count": 5,
     "daily": [
-      {
-        "day": "2026-09-28",
-        "ingest_events": 0,
-        "analyzed_alerts": 0,
-        "model_tokens": 0
-      },
       {
         "day": "2026-09-29",
         "ingest_events": 0,
@@ -190,14 +184,20 @@
       },
       {
         "day": "2026-10-28",
-        "ingest_events": 83,
-        "analyzed_alerts": 3,
+        "ingest_events": 2,
+        "analyzed_alerts": 1,
+        "model_tokens": 0
+      },
+      {
+        "day": "2026-10-29",
+        "ingest_events": 81,
+        "analyzed_alerts": 2,
         "model_tokens": 0
       }
     ]
   },
   "meta": {
-    "request_id": "req_01M629Q1YYJ728XYY45K6HZ5KD",
+    "request_id": "req_01M631XYVW841VYE0R5CY7T6FK",
     "next_cursor": null
   }
 }

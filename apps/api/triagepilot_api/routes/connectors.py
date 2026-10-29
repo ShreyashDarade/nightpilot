@@ -12,7 +12,7 @@ from tp_connectors import CONNECTOR_MANIFESTS, run_connection_test
 from tp_telemetry import new_id, redact, utcnow
 from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
-from .. import connector_runtime, net_guard, secret_store
+from .. import connector_runtime, net_guard, secret_store, ticketing_runtime
 from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ConnectorJobRow, ConnectorRow, ConnectorStateRow, RawEventRow
 from ..envelope import Envelope
@@ -22,7 +22,7 @@ from .common import get_or_404, ok
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["connectors"])
 
-CONFIGURED_TYPES = ("wazuh", "elastic", "webhook_action")  # connectors whose config is validated field by field
+CONFIGURED_TYPES = ("wazuh", "elastic", "webhook_action", *ticketing_runtime.TYPES)  # connectors whose config is validated field by field
 MAX_BACKFILL_DAYS = 31
 
 
@@ -193,8 +193,10 @@ def list_connectors(ctx: RequestContext = Depends(current)):
 
 
 @router.post("/connectors", response_model=Envelope[Connector], status_code=201)
-def create_connector(body: ConnectorCreate, ctx: RequestContext = Depends(current)):
+def create_connector(body: ConnectorCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_MANAGE, "connectors")
+    if body.type in ticketing_runtime.TYPES and body.secret:  # ticketing: storing a credential that will be sent to a destination is a re-authentication moment
+        check_reauth(ctx, request, required=True, resource="connectors")
     if redact(body.config) != body.config:  # secret-looking keys/values must go through `secret`
         raise ApiError("VALIDATION_ERROR", "config must not contain secrets; pass credentials via the write-only 'secret' field")
     config = validate_config(ctx, body.type, body.config)
@@ -211,11 +213,13 @@ def create_connector(body: ConnectorCreate, ctx: RequestContext = Depends(curren
 
 
 @router.patch("/connectors/{connector_id}", response_model=Envelope[Connector])
-def update_connector(connector_id: str, body: ConnectorUpdate, ctx: RequestContext = Depends(current)):
+def update_connector(connector_id: str, body: ConnectorUpdate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
     if body.name is None and body.config is None:
         raise ApiError("VALIDATION_ERROR", "nothing to change: send name and/or config")
     row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
+    if row.type in ticketing_runtime.TYPES and body.config is not None and any(body.config.get(k) != (row.config or {}).get(k) for k in ("base_url", "auth")):
+        check_reauth(ctx, request, required=True, resource=f"connector:{connector_id}")  # ticketing: the stored credential would go to a new destination
     changed: list[str] = []
     if body.name is not None and body.name.strip() != row.name:
         row.name = body.name.strip()[:200]
@@ -256,6 +260,8 @@ def test_connector(connector_id: str, ctx: RequestContext = Depends(current)):
     good, diag = run_connection_test(row.type, row.config, bool(row.secret_ref))
     if good and row.type in connector_runtime.PULL_TYPES:
         good, diag = connector_runtime.test_live(row.type, dict(row.config or {}), secret_store.get(ctx.db, ctx.tenant_id, row.secret_ref))
+    elif good and row.type in ticketing_runtime.TYPES:
+        good, diag = ticketing_runtime.test_live(row.type, dict(row.config or {}), secret_store.get(ctx.db, ctx.tenant_id, row.secret_ref))
     ctx.audit("connector.test", f"connector:{row.id}", {"ok": good})
     return ok(ctx, TestResult(ok=good, diagnostics=diag))
 

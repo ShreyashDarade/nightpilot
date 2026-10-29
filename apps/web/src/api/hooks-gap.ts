@@ -1,0 +1,204 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http, type Query } from './client';
+
+/* Gap-closure batch: dead letters (admin), case tasks, case tickets and ticket deliveries. Shapes from the API's OpenAPI. */
+
+const unwrap = async <T,>(p: Promise<{ data: T }>) => (await p).data;
+const retry = (n: number, e: unknown) => !(e instanceof Error && 'status' in e && [401, 403, 404, 405, 501].includes((e as { status: number }).status)) && n < 2;
+
+/* ------------------------------------------------------------------ dead letters */
+export interface DeadLetter {
+  id: string;
+  source: string;
+  raw_event_id: string | null;
+  reason_code: string;
+  detail: string;
+  created_at: string;
+  replayed_at: string | null;
+  /** false when the raw payload is gone (a connector's counts-only record, or expired by retention) */
+  replayable: boolean;
+  raw_status?: string | null;
+}
+export interface DeadLetterDetail extends DeadLetter {
+  /** hash, size, received_at, parser_version, parse_issues, retention class */
+  raw?: Record<string, unknown> | null;
+  /** the stored event (JSON), capped at 64 KB by the API; untrusted */
+  payload?: unknown;
+  payload_truncated?: boolean;
+}
+export interface ReplayResult {
+  replayed: number;
+  /** true: re-queued for the intake consumers (async mode); false: processed during the request */
+  queued: boolean;
+  /** sync mode: accepted / duplicate / rejected */
+  outcome: Record<string, number>;
+}
+export interface DeadLetterFilter {
+  status?: 'open' | 'replayed';
+  reason_code?: string;
+  source?: string;
+}
+export const BULK_REPLAY_MAX = 500;
+
+export const useDeadLetters = (f: DeadLetterFilter, enabled = true) =>
+  useQuery({
+    queryKey: ['dead-letters', f] as const,
+    queryFn: async () => {
+      // walk every page (the API pages at <= 200); the console caps the walk so a flood can't hang the screen
+      const rows: DeadLetter[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < 10; page++) {
+        const env: { data: DeadLetter[]; meta: { next_cursor?: string | null } } = await http.get<DeadLetter[]>('/v1/admin/dead-letters', { ...f, limit: 200, cursor: cursor ?? undefined } as Query);
+        rows.push(...env.data);
+        cursor = env.meta.next_cursor ?? null;
+        if (!cursor) break;
+      }
+      return { rows, truncated: !!cursor };
+    },
+    enabled,
+    retry,
+    placeholderData: keepPreviousData,
+  });
+export const useDeadLetter = (id: string | null) =>
+  useQuery({ queryKey: ['dead-letter', id ?? ''] as const, queryFn: () => unwrap(http.get<DeadLetterDetail>(`/v1/admin/dead-letters/${id}`)), enabled: !!id, retry });
+
+export function useDeadLetterReplay() {
+  const qc = useQueryClient();
+  const inv = () => {
+    void qc.invalidateQueries({ queryKey: ['dead-letters'] });
+    void qc.invalidateQueries({ queryKey: ['dead-letter'] });
+  };
+  return {
+    one: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<ReplayResult>(`/v1/admin/dead-letters/${id}/replay`, undefined, { idempotencyKey: key })), onSuccess: inv }),
+    bulk: useMutation({
+      mutationFn: ({ key, ...b }: { ids?: string[]; reason_code?: string; source?: string; limit: number; key?: string }) => unwrap(http.post<ReplayResult>('/v1/admin/dead-letters/replay', b, { idempotencyKey: key })),
+      onSuccess: inv,
+    }),
+  };
+}
+
+/** "Re-queued" (async intake) vs "processed now" (sync), with the sync outcome counts. */
+export function replaySummary(r: ReplayResult): string {
+  if (r.replayed === 0) return 'Nothing to replay: the selection was already replayed or has no stored payload.';
+  const n = `${r.replayed} dead letter${r.replayed === 1 ? '' : 's'}`;
+  if (r.queued) return `${n} re-queued for intake. They are processed in the background; refresh to see the results.`;
+  const o = r.outcome ?? {};
+  const parts = [o.accepted ? `${o.accepted} accepted` : null, o.duplicate ? `${o.duplicate} duplicate` : null, o.rejected ? `${o.rejected} rejected again` : null].filter(Boolean);
+  return `${n} processed now${parts.length ? `: ${parts.join(', ')}` : ''}.`;
+}
+
+/* ------------------------------------------------------------------ case tasks */
+export interface CaseTask {
+  id: string;
+  case_id: string;
+  title: string;
+  description?: string | null;
+  assignee_id?: string | null;
+  due_at?: string | null;
+  status: 'open' | 'done' | 'cancelled';
+  /** open and past its due time */
+  overdue: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  completed_by?: string | null;
+  completed_at?: string | null;
+  completion_note?: string | null;
+}
+export interface TaskInput {
+  title?: string;
+  description?: string | null;
+  assignee_id?: string | null;
+  due_at?: string | null;
+  status?: 'open' | 'cancelled';
+}
+
+export const useCaseTasks = (caseId: string, enabled = true) =>
+  useQuery({ queryKey: ['case-tasks', caseId] as const, queryFn: () => unwrap(http.get<CaseTask[]>(`/v1/cases/${caseId}/tasks`)), enabled, retry });
+
+export function useTaskMutations(caseId: string) {
+  const qc = useQueryClient();
+  const inv = () => {
+    void qc.invalidateQueries({ queryKey: ['case-tasks', caseId] });
+    void qc.invalidateQueries({ queryKey: ['case', caseId] }); // the timeline gains task events
+  };
+  return {
+    create: useMutation({ mutationFn: ({ key, ...b }: TaskInput & { title: string; key?: string }) => unwrap(http.post<CaseTask>(`/v1/cases/${caseId}/tasks`, b, { idempotencyKey: key })), onSuccess: inv }),
+    patch: useMutation({ mutationFn: ({ id, ...b }: TaskInput & { id: string }) => unwrap(http.patch<CaseTask>(`/v1/cases/${caseId}/tasks/${id}`, b)), onSuccess: inv }),
+    complete: useMutation({ mutationFn: ({ id, note, key }: { id: string; note?: string; key?: string }) => unwrap(http.post<CaseTask>(`/v1/cases/${caseId}/tasks/${id}/complete`, note ? { note } : {}, { idempotencyKey: key })), onSuccess: inv }),
+  };
+}
+
+/** Open first (overdue, then soonest due, then newest), then done and cancelled. */
+export function sortTasks(tasks: CaseTask[]): CaseTask[] {
+  const rank = (t: CaseTask) => (t.status === 'open' ? (t.overdue ? 0 : 1) : t.status === 'done' ? 2 : 3);
+  const due = (t: CaseTask) => (t.due_at ? +new Date(t.due_at) : Number.POSITIVE_INFINITY);
+  return [...tasks].sort((a, b) => rank(a) - rank(b) || due(a) - due(b) || +new Date(b.created_at) - +new Date(a.created_at));
+}
+
+/* ------------------------------------------------------------------ tickets */
+export interface ExternalTicket {
+  id: string;
+  case_id: string;
+  connector_id: string;
+  system: 'jira' | 'servicenow' | string;
+  /** pending | created | failed */
+  status: string;
+  external_id?: string | null;
+  external_key?: string | null;
+  url?: string | null;
+  trigger: string;
+  last_error_category?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface TicketAttempt {
+  attempt: number;
+  at: string;
+  /** delivered | adopted | retrying | dead */
+  outcome: string;
+  http_status?: number | null;
+  category?: string | null;
+  retry_after_s?: number | null;
+  duration_ms: number;
+}
+export interface TicketDelivery {
+  id: string;
+  connector_id: string;
+  case_id: string;
+  link_id: string;
+  /** create | comment | close */
+  op: string;
+  trigger: string;
+  action_request_id?: string | null;
+  /** queued | retrying | delivered | dead */
+  status: string;
+  attempts: number;
+  next_attempt_at?: string | null;
+  last_http_status?: number | null;
+  last_error_category?: string | null;
+  created_at: string;
+  delivered_at?: string | null;
+  history: TicketAttempt[];
+}
+
+export const useCaseTickets = (caseId: string, enabled = true) =>
+  useQuery({ queryKey: ['case-tickets', caseId] as const, queryFn: () => unwrap(http.get<ExternalTicket[]>(`/v1/cases/${caseId}/tickets`)), enabled, retry, refetchInterval: 20_000 });
+export const useTicketDeliveries = (f: { status?: string; op?: string; case_id?: string }, enabled = true) =>
+  useQuery({
+    queryKey: ['ticket-deliveries', f] as const,
+    queryFn: () => unwrap(http.get<TicketDelivery[]>('/v1/ticket-deliveries', { ...f, limit: 100 } as Query)),
+    enabled,
+    retry,
+    refetchInterval: (q) => ((q.state.data as TicketDelivery[] | undefined)?.some((d) => d.status === 'queued' || d.status === 'retrying') ? 5_000 : false),
+  });
+export function useRetryTicketDelivery() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<TicketDelivery>(`/v1/ticket-deliveries/${id}/retry`, undefined, { idempotencyKey: key })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['ticket-deliveries'] });
+      void qc.invalidateQueries({ queryKey: ['case-tickets'] });
+    },
+  });
+}

@@ -76,8 +76,9 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 64Mi}
-        - name: data
-          emptyDir: {sizeLimit: 2Gi}
+        - name: data   # shared with the intake workers (raw payloads + evidence): see dataVolume in values.yaml
+          persistentVolumeClaim:
+            claimName: {{ include "tp.dataClaim" . }}
         - name: secrets-key
           secret:
             secretName: {{ .Values.existingSecret }}

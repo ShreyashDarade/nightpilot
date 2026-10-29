@@ -1,24 +1,24 @@
 {
   "headers": {
     "x-tp-event": "action.pending_approval",
-    "x-tp-delivery": "ntf_01M629PZDHXSG2QC0109R7MCTP",
-    "x-tp-timestamp": "1793226145",
-    "x-tp-signature": "sha256=a3e653a5791b0f2e683a3647d7dcd101862243a63188d2df24458a3f368b13ee"
+    "x-tp-delivery": "ntf_01M631XVNXMHSGDG0A1K99VTDV",
+    "x-tp-timestamp": "1793251536",
+    "x-tp-signature": "sha256=2139fe34ef62ed7e6efb7c28417339307ea17b9a3914e550f6d105abc359da4b"
   },
   "body": {
-    "created_at": "2026-10-28T22:22:25.200387Z",
+    "created_at": "2026-10-29T05:25:36.572077Z",
     "data": {
-      "action_request_id": "act_01M629PZDEKBQVA8GNMRFH7VE9",
+      "action_request_id": "act_01M631XVNRC3WEZ73PZ9QBXFPR",
       "action_type": "block_ip",
-      "case_id": "case_01M629PP2FP489TVVRYPXA2AJ9",
-      "expires_at": "2026-10-29T22:22:25.198492Z",
-      "path": "/v1/cases/case_01M629PP2FP489TVVRYPXA2AJ9",
+      "case_id": "case_01M631XFFFY1PVX9RF9608RC9K",
+      "expires_at": "2026-10-30T05:25:36.568518Z",
+      "path": "/v1/cases/case_01M631XFFFY1PVX9RF9608RC9K",
       "proposed_by": "usr_l2_acme",
       "risk_level": "low",
       "target": "198.51.100.200"
     },
     "event": "action.pending_approval",
-    "id": "ntf_01M629PZDHXSG2QC0109R7MCTP",
+    "id": "ntf_01M631XVNXMHSGDG0A1K99VTDV",
     "tenant_id": "tnt_acme"
   }
 }

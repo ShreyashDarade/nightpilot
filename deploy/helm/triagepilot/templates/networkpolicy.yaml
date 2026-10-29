@@ -84,6 +84,33 @@ spec:
     {{- end }}
     {{- end }}
 ---
+# intake workers accept no connections at all, and may only reach DNS and the data stores (Postgres, Redis, Kafka ports)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fn }}-intake-worker
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "intake-worker") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - ports:
+        {{- range .Values.intakeWorker.egressPorts }}
+        - {protocol: TCP, port: {{ . }}}
+        {{- end }}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $dnsNs }}}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

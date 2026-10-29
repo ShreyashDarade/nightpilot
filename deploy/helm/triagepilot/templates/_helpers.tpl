@@ -41,3 +41,6 @@ app.kubernetes.io/component: {{ .component }}
 - name: TP_SECRETS_KEY_FILE
   value: /run/secrets/tp/secrets_key
 {{- end -}}
+{{- define "tp.dataClaim" -}}
+{{- if .Values.dataVolume.existingClaim }}{{ .Values.dataVolume.existingClaim }}{{ else }}{{ printf "%s-data" (include "tp.fullname" .) }}{{ end -}}
+{{- end -}}

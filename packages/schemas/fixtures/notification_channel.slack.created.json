@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "chn_01M629PZA8AZ7BWKHSNT23HDDS",
+    "id": "chn_01M631XVGQZRKXEB47D18RBB0E",
     "kind": "slack",
     "name": "#soc-alerts",
     "config": {},
@@ -10,12 +10,12 @@
     ],
     "has_secret": true,
     "last_delivery": null,
-    "created_at": "2026-10-28T22:22:25.097706Z",
-    "updated_at": "2026-10-28T22:22:25.097706Z",
+    "created_at": "2026-10-29T05:25:36.409286Z",
+    "updated_at": "2026-10-29T05:25:36.409286Z",
     "signing_secret": null
   },
   "meta": {
-    "request_id": "req_01M629PZA3ZQH67YJHFVREH4R9",
+    "request_id": "req_01M631XVGF7WYX8V4SWCDT0GMX",
     "next_cursor": null
   }
 }

@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "job_01M629PYXCNBHTPJT04D974VB0",
-      "connector_id": "con_01M629PXS0NEAFA54M5RVQYNCB",
+      "id": "job_01M631XV244F2GT6PJ1FQ76PRT",
+      "connector_id": "con_01M631XS6QVSBJ78ZSS335BHJR",
       "kind": "backfill",
       "status": "succeeded",
       "from": "2026-10-01T00:00:00Z",
@@ -17,13 +17,13 @@
         "complete": true
       },
       "error_category": null,
-      "created_at": "2026-10-28T22:22:24.682591Z",
-      "started_at": "2026-10-28T22:22:24.691894Z",
-      "finished_at": "2026-10-28T22:22:24.731431Z"
+      "created_at": "2026-10-29T05:25:35.938797Z",
+      "started_at": "2026-10-29T05:25:35.951888Z",
+      "finished_at": "2026-10-29T05:25:35.994054Z"
     }
   ],
   "meta": {
-    "request_id": "req_01M629PYZ797QR3DD7V4DXWF3T",
+    "request_id": "req_01M631XV4B4JC84D4391K6801V",
     "next_cursor": null
   }
 }

@@ -72,6 +72,7 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
         )
         ctx.after_commit.append(lambda: intake.publish(messages))  # only once the rows are durable; a failed publish is repaired by the sweeper
         response.status_code = 202
+        result["schema_version"] = SCHEMA_VERSION  # in the stored answer too, so a replay is byte-for-byte the same
         idem_store(ctx, "ingest", key, h, 202, result)
         metrics.INGEST_EVENTS.labels(body.source, "accepted").inc(int(result.get("accepted", 0)))
         metrics.INGEST_EVENTS.labels(body.source, "duplicate").inc(int(result.get("duplicates", 0)))
@@ -81,6 +82,7 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
         ctx.db, tenant_id=ctx.tenant_id, actor=ctx.user_id, source=body.source, events=body.events, ingest_key=key,
         correlation_id=ctx.request_id, source_ip=ctx.source_ip,
     )
+    result["schema_version"] = SCHEMA_VERSION
     idem_store(ctx, "ingest", key, h, 200, result)
     metrics.INGEST_EVENTS.labels(body.source, "accepted").inc(int(result.get("accepted", 0)))
     metrics.INGEST_EVENTS.labels(body.source, "duplicate").inc(int(result.get("duplicates", 0)))

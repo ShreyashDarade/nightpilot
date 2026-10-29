@@ -22,7 +22,7 @@ from tp_connectors import ConnectorUnavailable, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
 
-from .. import action_bridge, notifications
+from .. import action_bridge, notifications, ticketing_runtime
 from ..config import get_settings
 from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ActionRequestRow, CaseRow, ConnectorRow, EvidenceRow, InvestigationRunRow
@@ -206,6 +206,11 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
         check_executable(_state(row), now)  # re-verify approval, SoD, expiry, policy version from STORED state
     except PolicyViolation as exc:
         raise _violation(ctx, row.id, "action_request.execute", exc) from exc
+    if ticketing_runtime.handles_action(ctx.db, ctx.tenant_id, row.action_type):  # create_ticket -> Jira/ServiceNow (executing until the ticket exists)
+        ticketing_runtime.execute_action(ctx, row)
+        out = action_out(row)
+        idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+        return ok(ctx, out)
     try:
         target = action_bridge.select_connector(ctx.db, ctx.tenant_id, row.action_type)
     except ApiError:

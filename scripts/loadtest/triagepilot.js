@@ -32,6 +32,9 @@ const ingestAccepted = new Counter('tp_ingest_accepted');
 const kickoffConflict = new Counter('tp_kickoff_conflict');
 const reportReady = new Trend('tp_report_ready_ms', true);
 const runComplete = new Trend('tp_investigation_complete_ms', true);
+// end-to-end lag: ingest one uniquely tagged event, poll until its alert is visible (async intake: ack != processed)
+const ingestLag = new Trend('tp_ingest_lag_ms', true);
+const LAG_PER_MIN = Number(__ENV.LAG_PER_MIN || 12);
 const TERMINAL = ['completed', 'degraded', 'needs_review', 'failed', 'cancelled', 'timed_out'];
 
 const ratePerSec = (eps) => Math.max(1, Math.round(eps / BATCH));
@@ -65,6 +68,7 @@ const mixed = MODE === 'step' ? {} : {
   kickoffs: { executor: 'constant-arrival-rate', exec: 'kickoff', rate: Math.max(1, Math.round(KICKOFF_RPS * 10)), timeUnit: '10s', duration: mixedDuration, preAllocatedVUs: 5, maxVUs: 50 },
   hunts: { executor: 'constant-arrival-rate', exec: 'hunt', rate: Math.max(1, Math.round(HUNT_RPS * 10)), timeUnit: '10s', duration: mixedDuration, preAllocatedVUs: 5, maxVUs: 50 },
   reports: { executor: 'constant-arrival-rate', exec: 'report', rate: REPORT_PER_MIN, timeUnit: '1m', duration: mixedDuration, preAllocatedVUs: 2, maxVUs: 20 },
+  lagprobe: { executor: 'constant-arrival-rate', exec: 'lagprobe', rate: LAG_PER_MIN, timeUnit: '1m', duration: mixedDuration, preAllocatedVUs: 5, maxVUs: 80 },
 };
 
 // MODE=reads: hot reads only (READ_RPS for READS_S seconds), to separate read capacity from write contention
@@ -101,7 +105,18 @@ export function setup() {
   const cases = http.get(`${BASE}/v1/cases?limit=20`, h).json('data') || [];
   if (!alerts.length) throw new Error('no alerts visible: is the load-test seed loaded?');
   console.log(`setup: ${alerts.length} alerts, ${detail.length} high/critical, ${fresh.length} kickoff candidates, ${cases.length} cases`);
-  return { mgr, l2, detail: detail.length ? detail : alerts.map((a) => a.id), fresh: fresh.length ? fresh : alerts.map((a) => a.id) };
+  return { mgr, l2, t0: Date.now(), detail: detail.length ? detail : alerts.map((a) => a.id), fresh: fresh.length ? fresh : alerts.map((a) => a.id) };
+}
+
+// Access tokens live 15 min (TP_JWT_TTL_S=900) and a gate run is longer: after 12 min each VU signs in again (once per role).
+const TOKEN_REFRESH_MS = 12 * 60 * 1000;
+const EMAILS = { mgr: 'manager+load@acme.test', l2: 'l2+load@acme.test' };
+const vuTokens = {};
+function tok(d, role) {
+  if (Date.now() - d.t0 < TOKEN_REFRESH_MS) return d[role];
+  const cur = vuTokens[role];
+  if (!cur || Date.now() - cur.t > TOKEN_REFRESH_MS) vuTokens[role] = { v: login(EMAILS[role]), t: Date.now() };
+  return vuTokens[role].v;
 }
 
 const auth = (t, extra = {}) => ({ Authorization: `Bearer ${t}`, 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip', ...extra });
@@ -134,9 +149,11 @@ function wazuhEvent(i) {
 export function ingest(d) {
   const events = Array.from({ length: BATCH }, (_, i) => wazuhEvent(i));
   const r = http.post(`${BASE}/v1/ingest/events`, JSON.stringify({ source: 'wazuh', events }),
-    { headers: auth(d.mgr, { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /ingest/events' }, timeout: '60s' });
+    { headers: auth(tok(d, 'mgr'), { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /ingest/events' }, timeout: '60s',
+      responseCallback: http.expectedStatuses(200, 202) });
   ingestEvents.add(BATCH);
-  const ok = check(r, { 'ingest 200': (x) => x.status === 200 });
+  // sync mode answers 200 (processed), async mode 202 (stored + queued; processed by the intake worker)
+  const ok = check(r, { 'ingest 200/202': (x) => x.status === 200 || x.status === 202 });
   if (ok) ingestAccepted.add(r.json('data.accepted') + r.json('data.duplicates'));
 }
 
@@ -154,14 +171,14 @@ const READS = [
 const WEIGHTED = READS.flatMap((r) => Array(r[2]).fill(r));
 export function reads(d) {
   const [name, path] = WEIGHTED[Math.floor(Math.random() * WEIGHTED.length)];
-  const r = http.get(`${BASE}${path(d)}`, { headers: auth(d.mgr), tags: { name } });
+  const r = http.get(`${BASE}${path(d)}`, { headers: auth(tok(d, 'mgr')), tags: { name } });
   check(r, { 'read 200': (x) => x.status === 200 });
 }
 
 export function kickoff(d) {
   const id = d.fresh[exec.scenario.iterationInTest % d.fresh.length];
   const r = http.post(`${BASE}/v1/alerts/${id}/investigations`, '{}',
-    { headers: auth(d.l2, { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /alerts/{id}/investigations' },
+    { headers: auth(tok(d, 'l2'), { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /alerts/{id}/investigations' },
       responseCallback: http.expectedStatuses(202, 409) });
   if (r.status === 409) kickoffConflict.add(1);   // a run is already active on that alert: not a failure
   check(r, { 'kickoff 202/409': (x) => x.status === 202 || x.status === 409 });
@@ -171,7 +188,7 @@ export function kickoff(d) {
   const runId = r.json('data.run_id');
   for (let i = 0; i < 120; i += 1) {
     sleep(1);
-    const s = http.get(`${BASE}/v1/investigations/${runId}`, { headers: auth(d.l2), tags: { name: 'GET /investigations/{id} (poll)' } });
+    const s = http.get(`${BASE}/v1/investigations/${runId}`, { headers: auth(tok(d, 'l2')), tags: { name: 'GET /investigations/{id} (poll)' } });
     const st = s.status === 200 ? s.json('data.status') : null;
     if (st && TERMINAL.includes(st)) { runComplete.add(Date.now() - t0, { status: st }); return; }
   }
@@ -181,7 +198,7 @@ export function hunt(d) {
   const to = new Date();
   const from = new Date(to.getTime() - 7 * 86400e3);
   const body = { filters: {}, window_from: from.toISOString().replace(/\.\d+Z$/, 'Z'), window_to: to.toISOString().replace(/\.\d+Z$/, 'Z'), group_by: 'host', limit: 200 };
-  const r = http.post(`${BASE}/v1/hunts/run`, JSON.stringify(body), { headers: auth(d.mgr, { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /hunts/run' } });
+  const r = http.post(`${BASE}/v1/hunts/run`, JSON.stringify(body), { headers: auth(tok(d, 'mgr'), { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /hunts/run' } });
   check(r, { 'hunt 200': (x) => x.status === 200 });
 }
 
@@ -190,13 +207,32 @@ export function report(d) {
   const from = new Date(to.getTime() - 7 * 86400e3);
   const body = { type: 'soc_metrics', title: 'load test', params: { window_from: from.toISOString(), window_to: to.toISOString(), timezone: 'UTC', include_ai_summary: true } };
   const t0 = Date.now();
-  const r = http.post(`${BASE}/v1/reports`, JSON.stringify(body), { headers: auth(d.l2, { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /reports' } });
+  const r = http.post(`${BASE}/v1/reports`, JSON.stringify(body), { headers: auth(tok(d, 'l2'), { 'Idempotency-Key': `lt-${uid()}` }), tags: { name: 'POST /reports' } });
   if (!check(r, { 'report 202': (x) => x.status === 202 })) return;
   const id = r.json('data.report_id');
   for (let i = 0; i < 60; i += 1) {
-    const s = http.get(`${BASE}/v1/reports/${id}`, { headers: auth(d.l2), tags: { name: 'GET /reports/{id} (poll)' } });
+    const s = http.get(`${BASE}/v1/reports/${id}`, { headers: auth(tok(d, 'l2')), tags: { name: 'GET /reports/{id} (poll)' } });
     const st = s.status === 200 ? s.json('data.status') : 'error';
     if (st && st !== 'generating' && st !== 'queued') { reportReady.add(Date.now() - t0, { status: st }); return; }
     sleep(0.5);
   }
+}
+
+export function lagprobe(d) {
+  // one event on a host name nobody else uses; lag = from sending it until its alert is listed (ingest + queue + processing)
+  const host = `lagprobe-${uid()}`;
+  const ev = wazuhEvent(0);
+  ev.agent.name = host;
+  ev.id = `lp-${uid()}`;
+  const t0 = Date.now();
+  const r = http.post(`${BASE}/v1/ingest/events`, JSON.stringify({ source: 'wazuh', events: [ev] }),
+    { headers: auth(tok(d, 'mgr'), { 'Idempotency-Key': `lp-${uid()}` }), tags: { name: 'POST /ingest/events (lag probe)' }, timeout: '60s',
+      responseCallback: http.expectedStatuses(200, 202) });
+  if (r.status !== 200 && r.status !== 202) return;
+  for (let i = 0; i < 300; i += 1) {
+    const a = http.get(`${BASE}/v1/alerts?q=${host}&limit=1`, { headers: auth(tok(d, 'mgr')), tags: { name: 'GET /alerts (lag probe)' } });
+    if (a.status === 200 && (a.json('data') || []).length) { ingestLag.add(Date.now() - t0); return; }
+    sleep(0.5);
+  }
+  ingestLag.add(Date.now() - t0, { timeout: 'true' });   // not visible after ~3 min: recorded as a (censored) lag sample
 }

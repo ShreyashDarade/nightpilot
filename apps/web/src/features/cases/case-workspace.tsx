@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, MessageSquare, Send, ShieldAlert, Tag, Workflow, XCircle } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, ListChecks, MessageSquare, Send, ShieldAlert, Tag, Workflow, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useActionRequests, useAlerts, useApiMutations, useCase } from '@/api/hooks';
 import { http } from '@/api/client';
@@ -17,6 +17,7 @@ import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/meta'
 import { actorLabel } from '@/lib/people';
 import { humanize } from '@/lib/format';
 import { denyReason } from '@/lib/permissions';
+import { TasksPanel, TicketsPanel } from './case-tasks';
 
 const eventMeta: Record<string, { icon: typeof Flag; label: string }> = {
   created: { icon: Flag, label: 'Case created' },
@@ -27,12 +28,35 @@ const eventMeta: Record<string, { icon: typeof Flag; label: string }> = {
   action_approved: { icon: CheckCircle2, label: 'Action approved' },
   action_rejected: { icon: XCircle, label: 'Action rejected' },
   action_executed: { icon: CheckCircle2, label: 'Action executed' },
+  task_created: { icon: ListChecks, label: 'Task created' },
+  task_assigned: { icon: ListChecks, label: 'Task assigned' },
+  task_updated: { icon: ListChecks, label: 'Task updated' },
+  task_completed: { icon: CheckCircle2, label: 'Task completed' },
+  task_cancelled: { icon: XCircle, label: 'Task cancelled' },
+  task_reopened: { icon: ListChecks, label: 'Task reopened' },
 };
+
+/** Task events carry {task_id, title?, assignee_id?, due_at?, status?}: show them as words, not ids. */
+export function taskEventText(e: CaseEvent, me?: string): string | null {
+  if (!e.event_type.startsWith('task_')) return null;
+  const a = (e.after ?? {}) as Record<string, unknown>;
+  const b = (e.before ?? {}) as Record<string, unknown>;
+  const title = a.title ?? b.title;
+  const parts: string[] = [];
+  if (title) parts.push(`“${String(title)}”`);
+  if ('assignee_id' in a && a.assignee_id !== b.assignee_id) parts.push(a.assignee_id ? `assigned to ${actorLabel(String(a.assignee_id), me)}` : 'unassigned');
+  if ('due_at' in a && e.event_type !== 'task_created' && a.due_at !== b.due_at) parts.push(a.due_at ? `due ${new Date(String(a.due_at)).toLocaleString()}` : 'no due time');
+  if (e.event_type === 'task_created' && a.assignee_id) parts.push(`for ${actorLabel(String(a.assignee_id), me)}`);
+  if (e.event_type === 'task_created' && a.due_at) parts.push(`due ${new Date(String(a.due_at)).toLocaleString()}`);
+  if (e.event_type === 'task_completed' && a.completion_note) parts.push(`note: ${String(a.completion_note)}`);
+  return parts.join(' · ') || null;
+}
 
 function TimelineItem({ e, me }: { e: CaseEvent; me?: string }) {
   const m = eventMeta[e.event_type] ?? { icon: History, label: humanize(e.event_type) };
   const Icon = m.icon;
-  const change = e.before && e.after ? Object.keys(e.after).map((k) => `${humanize(k)}: ${String(e.before?.[k] ?? '—')} → ${String(e.after?.[k])}`).join(' · ') : null;
+  const taskText = taskEventText(e, me);
+  const change = taskText ? null : e.before && e.after ? Object.keys(e.after).map((k) => `${humanize(k)}: ${String(e.before?.[k] ?? '—')} → ${String(e.after?.[k])}`).join(' · ') : null;
   const isComment = e.event_type === 'comment';
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
@@ -46,6 +70,7 @@ function TimelineItem({ e, me }: { e: CaseEvent; me?: string }) {
           <Time iso={e.timestamp} className="ml-2 text-xs text-subtle" />
         </p>
         {change && <p className="mt-0.5 text-sm text-muted">{change}</p>}
+        {taskText && <p className="mt-0.5 text-sm text-muted">{taskText}</p>}
         {e.after && e.event_type === 'alert_linked' && <p className="mt-0.5 text-sm"><Link to="/alerts/$alertId" params={{ alertId: String(e.after.alert_id) }} className="font-mono text-cyan-text hover:underline">{String(e.after.alert_id)}</Link></p>}
         {e.body && (isComment ? <p className="mt-1 whitespace-pre-wrap rounded-lg border border-line/20 bg-raised/50 p-3 text-sm">{e.body}</p> : <p className="mt-0.5 text-sm text-muted">{e.body}</p>)}
         {e.reason && <p className="mt-0.5 text-xs text-subtle">Reason: {e.reason}</p>}
@@ -155,6 +180,8 @@ export function CaseWorkspacePage() {
         </Panel>
 
         <div className="space-y-4">
+          <TasksPanel caseId={c.id} ownerId={c.owner_id} closed={c.status === 'closed'} />
+          <TicketsPanel caseId={c.id} />
           <Panel title={`Linked alerts (${c.alert_ids.length})`} icon={ShieldAlert} id="alerts">
             {c.alert_ids.length === 0 ? <p className="text-sm text-subtle">No alerts linked.</p> : (
               <ul className="space-y-1.5">

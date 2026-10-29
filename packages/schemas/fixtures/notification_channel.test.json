@@ -1,13 +1,13 @@
 {
   "data": {
     "ok": true,
-    "delivery_id": "ntf_01M629PZBJGWH8BN9DH1SZTEK5",
+    "delivery_id": "ntf_01M631XVJQV7PKW3MXYYG2NKY6",
     "status": "delivered",
     "http_status": 200,
     "error_category": null
   },
   "meta": {
-    "request_id": "req_01M629PZBBV53KZD8CH90QN8V7",
+    "request_id": "req_01M631XVJDB4QBPGKJW17ABJ3V",
     "next_cursor": null
   }
 }

@@ -52,6 +52,9 @@ def load(path: str):
                 dropped[row.get("scenario", "")] += v
             elif m in ("tp_report_ready_ms", "tp_investigation_complete_ms"):
                 trends[m].append(v)
+            elif m == "tp_ingest_lag_ms":
+                # placed at the moment the probe event was SENT (the sample is recorded when its alert became visible)
+                trends["lag"].append((ts - v / 1000.0, v))
     return reqs, trends, dropped
 
 
@@ -151,31 +154,48 @@ def main() -> int:
             lines += table(rows, f"{label} ({secs:.0f} s): achieved ingest {len(ing) * a.batch / secs:.0f} events/s",
                            fails if label == "steady state" else None)
             summary[label] = {"achieved_eps": round(len(ing) * a.batch / secs, 1)}
-        # queue recovery
-        steady_vals = [v for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok and burst_start - 120 <= ts < burst_start]
+        # queue recovery. "Lag" = time from sending an event until its alert is visible: the lag probe measures it end to end
+        # (with async intake the ingest ack only means stored + queued). Without probe samples (old runs), fall back to the ack.
+        lag = sorted(trends.pop("lag", []))
+        if lag:
+            series, label, win, need = lag, "end-to-end lag (lag probe: send -> alert visible)", 30, 2
+        else:
+            series = [(ts, v) for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok]
+            label, win, need = "ingest ack latency (no lag probe samples)", 10, 3
+        steady_vals = [v for ts, v in series if burst_start - 120 <= ts < burst_start]
         base = pct(steady_vals, .95)
-        limit = max(1.5 * base, base + 100)
+        limit = max(1.5 * base, base + (2000 if lag else 100))
         windows = []
         t = burst_end
         while t < end:
-            vals = [v for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok and t <= ts < t + 10]
+            vals = [v for ts, v in series if t <= ts < t + win]
             windows.append((t - burst_end, pct(vals, .95) if vals else float("nan")))
-            t += 10
+            t += win
         rec = None
         for i in range(len(windows)):
-            tail = windows[i:i + 3]
-            if len(tail) == 3 and all(not math.isnan(p) and p <= limit for _, p in tail):
+            tail = windows[i:i + need]
+            if len(tail) == need and all(not math.isnan(p) and p <= limit for _, p in tail):
                 rec = windows[i][0]
                 break
-        burst_vals = [v for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok and burst_start <= ts < burst_end]
-        lines.append("\n### Queue recovery after the 2x burst (spec 14.1: back to normal lag within 30 min)\n")
-        lines.append(f"- steady ingest p95 (last 120 s before the burst): {base:.0f} ms; 'normal lag' threshold: {limit:.0f} ms")
-        lines.append(f"- burst ingest p95 / max: {pct(burst_vals, .95):.0f} ms / {max(burst_vals) if burst_vals else float('nan'):.0f} ms")
+        burst_vals = [v for ts, v in series if burst_start <= ts < burst_end]
+        ack = [v for ts, n, v, st, ok, _ in reqs if n == "POST /ingest/events" and ok and ramp_end <= ts < burst_start]
+        lines.append("\n### Ingest ack and lag (spec 14.1: ack p95 < 10 s; back to normal lag within 30 min after a 2x burst)\n")
+        lines.append(f"- ingest ack (steady): p50 {pct(ack, .5):.0f} ms, p95 {pct(ack, .95):.0f} ms, p99 {pct(ack, .99):.0f} ms")
+        if lag:
+            for ph, (lo, hi) in phases.items():
+                pv = [v for ts, v in lag if lo <= ts < hi]
+                lines.append(f"- end-to-end lag, {ph}: n={len(pv)} p50 {pct(pv, .5):.0f} ms, p95 {pct(pv, .95):.0f} ms, max {max(pv) if pv else float('nan'):.0f} ms")
+                summary.setdefault(ph, {})["lag_p95_ms"] = pct(pv, .95)
+        lines.append(f"- recovery measured on: {label}")
+        lines.append(f"- steady p95 (last 120 s before the burst): {base:.0f} ms; 'normal lag' threshold: {limit:.0f} ms")
+        lines.append(f"- burst p95 / max: {pct(burst_vals, .95):.0f} ms / {max(burst_vals) if burst_vals else float('nan'):.0f} ms")
         lines.append("- recovery time: " + (f"**{rec:.0f} s** after the burst ended" if rec is not None else
                                             f"NOT recovered within the {a.recover} s observation window"))
-        lines.append("- ingest p95 per 10 s window after the burst (s: ms): " +
-                     ", ".join(f"{int(w)}: {p:.0f}" for w, p in windows[:18]))
+        lines.append(f"- p95 per {win} s window after the burst (s: ms): " +
+                     ", ".join(f"{int(w)}: {p:.0f}" for w, p in windows[:20]))
         lines.append(f"- dropped iterations (VUs exhausted): {dict(dropped) or 0}")
+        if ack and pct(ack, .95) > 10_000:
+            fails.append(f"ingest ack p95 {pct(ack, .95):.0f} ms > 10 s (spec 14.1)")
         summary["recovery_seconds"] = rec
         steady_eps = summary["steady state"]["achieved_eps"]
         if steady_eps < 0.95 * a.eps:

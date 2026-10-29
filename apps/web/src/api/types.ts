@@ -348,7 +348,7 @@ export interface ActionRequestCreate {
   from_run_id?: string | null;
 }
 
-export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'mock_edr' | 'threat_intel' | 'webhook_action';
+export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'mock_edr' | 'threat_intel' | 'webhook_action' | 'jira' | 'servicenow';
 
 export interface ConnectorHealth {
   status: 'healthy' | 'degraded' | 'failing' | 'paused';

@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "chn_01M629PZAYCX6SHM5SG6GK1E0S",
+    "id": "chn_01M631XVHMWAWYB7YZD8DWHVZY",
     "kind": "email",
     "name": "SOC mailbox",
     "config": {
@@ -19,12 +19,12 @@
     ],
     "has_secret": false,
     "last_delivery": null,
-    "created_at": "2026-10-28T22:22:25.118350Z",
-    "updated_at": "2026-10-28T22:22:25.118350Z",
+    "created_at": "2026-10-29T05:25:36.436779Z",
+    "updated_at": "2026-10-29T05:25:36.436779Z",
     "signing_secret": null
   },
   "meta": {
-    "request_id": "req_01M629PZAS2P7FQMK3R6KDBFKB",
+    "request_id": "req_01M631XVHDBYKEXZF0T7Y2FQC5",
     "next_cursor": null
   }
 }

@@ -530,6 +530,27 @@ class CaseAlertRow(Base):
     alert_id: Mapped[str] = mapped_column(String(64), index=True)
 
 
+class CaseTaskRow(Base):
+    """A unit of work on a case (FR-011): who has to do what by when, and who finished it. Every change also lands on the case timeline."""
+
+    __tablename__ = "case_tasks"
+    __table_args__ = (Index("ix_case_tasks_case", "tenant_id", "case_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = _tid()
+    case_id: Mapped[str] = mapped_column(String(64), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assignee_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | done | cancelled
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    completed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    completion_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class CaseEventRow(Base):
     """Append-only case timeline (FR-011)."""
 
@@ -946,7 +967,7 @@ TENANT_SCOPED_TABLES = [
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
         ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
-        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow, DetectionRuleRow, RetentionPolicyRow, RetentionRunRow, DataExportRow,
+        ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow, DetectionRuleRow, RetentionPolicyRow, RetentionRunRow, DataExportRow, CaseTaskRow,
     )
 ]
 

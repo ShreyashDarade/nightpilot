@@ -1,13 +1,13 @@
 {
   "data": [
     {
-      "id": "ret_01M629Q0A473ZZYZ4CMXKNQ32G",
+      "id": "ret_01M631XX4JEAWV9639S7TT42V0",
       "trigger": "manual",
       "status": "succeeded",
       "results": {
         "raw_events": {
-          "deleted": 0,
-          "blobs_removed": 0
+          "deleted": 2,
+          "blobs_removed": 2
         },
         "normalized_events": {
           "deleted": 0
@@ -37,13 +37,13 @@
       "attempts": 1,
       "retry_of": null,
       "created_by": "usr_admin_northstar",
-      "created_at": "2026-10-28T22:22:26.116340Z",
-      "started_at": "2026-10-28T22:22:26.123514Z",
-      "finished_at": "2026-10-28T22:22:26.137821Z"
+      "created_at": "2026-10-29T05:25:38.066415Z",
+      "started_at": "2026-10-29T05:25:38.076662Z",
+      "finished_at": "2026-10-29T05:25:38.104847Z"
     }
   ],
   "meta": {
-    "request_id": "req_01M629Q0B56WD1YGG7NC2YQW78",
+    "request_id": "req_01M631XX67Q0CYZSQ85XCJD5XM",
     "next_cursor": null
   }
 }

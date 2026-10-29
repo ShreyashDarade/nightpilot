@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "a reason is required to reopen a case",
+    "details": []
+  },
+  "meta": {
+    "request_id": "req_01M631XZ6QDRKDC6V5ABW079PA"
+  }
+}

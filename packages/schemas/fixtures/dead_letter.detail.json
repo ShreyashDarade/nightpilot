@@ -1,0 +1,42 @@
+{
+  "data": {
+    "id": "dlq_01M631XZ9WHVF20N351B10BSYS",
+    "source": "wazuh",
+    "raw_event_id": "raw_01M631XZ9BN07QNNNZN7RH3RR2",
+    "reason_code": "MISSING_REQUIRED_FIELD",
+    "detail": "timestamp is required",
+    "created_at": "2026-10-29T05:25:40.268632Z",
+    "replayed_at": null,
+    "replayable": true,
+    "raw_status": "failed",
+    "raw": {
+      "payload_hash": "0f45a134bd879586f3aaecbb14049586686ff1fce5a039bafdcd81ecfb279e1a",
+      "size_bytes": 23,
+      "received_at": "2026-10-29T05:25:40.267274Z",
+      "parser_version": null,
+      "mapping_status": "failed",
+      "parse_issues": [
+        {
+          "code": "MISSING_REQUIRED_FIELD",
+          "path": "timestamp",
+          "message": "timestamp is required"
+        },
+        {
+          "code": "MISSING_REQUIRED_FIELD",
+          "path": "rule.description",
+          "message": "rule.description is required"
+        }
+      ],
+      "retention_class": "raw_30d",
+      "ingest_key": "fx-dl-1"
+    },
+    "payload": {
+      "not": "a wazuh alert"
+    },
+    "payload_truncated": false
+  },
+  "meta": {
+    "request_id": "req_01M631XZB9Q204SXC4HK4AC4ES",
+    "next_cursor": null
+  }
+}

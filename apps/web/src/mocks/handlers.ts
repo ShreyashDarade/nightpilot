@@ -124,9 +124,9 @@ function claimsOf(req: Request): Claims | null {
 }
 
 const meta = (request_id: string, next_cursor: string | null = null) => ({ request_id, next_cursor });
-export const ok = <T,>(data: T, status = 200) => {
+export const ok = <T,>(data: T, status = 200, nextCursor: string | null = null) => {
   const id = rid();
-  return HttpResponse.json({ data, meta: meta(id) }, { status, headers: { 'X-Request-ID': id } });
+  return HttpResponse.json({ data, meta: meta(id, nextCursor) }, { status, headers: { 'X-Request-ID': id } });
 };
 export const fail = (code: string, message: string, status: number, details: unknown[] = []) => {
   const id = rid();

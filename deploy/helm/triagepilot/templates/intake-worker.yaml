@@ -1,0 +1,69 @@
+{{- $fn := include "tp.fullname" . -}}
+# Async intake consumers (python -m triagepilot_api.intake_worker): the API stores + enqueues each accepted event (HTTP 202);
+# these pods normalize, score and correlate from the Kafka/Redis queue. Same image and configuration as the API, no Service
+# (nothing connects to them), the shared blob volume (raw payloads), and a NetworkPolicy allowing only DNS + the data stores.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-intake-worker
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: intake-worker
+spec:
+  replicas: {{ .Values.intakeWorker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "intake-worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "intake-worker") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 45   # the batch in hand finishes before exit
+      containers:
+        - name: intake-worker
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["python", "-m", "triagepilot_api.intake_worker"]
+          envFrom:
+            - configMapRef: {name: {{ $fn }}-config}
+          env:
+            {{- include "tp.apiEnv" . | nindent 12 }}
+            - {name: TP_INTAKE_CONSUMERS, value: {{ .Values.intakeWorker.consumers | quote }}}
+            - {name: TP_SCHEDULER_ENABLED, value: "false"}
+            - {name: TP_OTEL_SERVICE_NAME, value: triagepilot-intake-worker}
+          # no HTTP port: the container's main process must be the intake worker
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake_worker' in open('/proc/1/cmdline','rb').read() else 1)"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.intakeWorker.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /app/data}
+            - {name: secrets-key, mountPath: /run/secrets/tp, readOnly: true}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "tp.dataClaim" . }}
+        - name: secrets-key
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            items:
+              - {key: {{ .Values.existingSecretKeys.secretsKey }}, path: secrets_key}

@@ -1,0 +1,251 @@
+{
+  "data": [
+    {
+      "id": "tkd_01M631Y15D201GFFAKEHY4E14R",
+      "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+      "case_id": "case_01M631Y152TM03PH8G0H89M1NZ",
+      "link_id": "tkl_01M631Y15CMG5SZW4MK8TTHCTV",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:42.188040Z",
+      "delivered_at": "2026-10-29T05:27:11.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:27:11.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 3
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y15AZH3CFXW0SZPYZ4C6",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y152TM03PH8G0H89M1NZ",
+      "link_id": "tkl_01M631Y155MJJYJ5GCSDDKANNH",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:42.181157Z",
+      "delivered_at": "2026-10-29T05:27:16.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:27:11.467480Z",
+          "outcome": "dead",
+          "http_status": 401,
+          "category": "auth_failed",
+          "retry_after_s": null,
+          "duration_ms": 1
+        },
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:27:16.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 2
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0T1DA72P98RKQDSCE2Z",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y0PDJ8JTP8B6DDSFGZ5V",
+      "link_id": "tkl_01M631Y0SY52G0DFK9Y24H5H75",
+      "op": "create",
+      "trigger": "action.create_ticket",
+      "action_request_id": "act_01M631Y0QDH3P6CJSHWJ10NK8M",
+      "status": "delivered",
+      "attempts": 2,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.822763Z",
+      "delivered_at": "2026-10-29T05:27:02.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:26:31.467480Z",
+          "outcome": "retrying",
+          "http_status": null,
+          "category": "unavailable",
+          "retry_after_s": null,
+          "duration_ms": 2
+        },
+        {
+          "attempt": 2,
+          "at": "2026-10-29T05:27:02.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 3
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0MZ822VM7Z10525W8GE",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y0MRP49ZAZEAAPRF7QPQ",
+      "link_id": "tkl_01M631Y0MVA0TSEBA5VWMS39MP",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "retrying",
+      "attempts": 1,
+      "next_attempt_at": "2026-10-29T05:28:21.467480Z",
+      "last_http_status": 429,
+      "last_error_category": "rate_limited",
+      "created_at": "2026-10-29T05:25:41.659097Z",
+      "delivered_at": null,
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:26:21.467480Z",
+          "outcome": "retrying",
+          "http_status": 429,
+          "category": "rate_limited",
+          "retry_after_s": 120.0,
+          "duration_ms": 3
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0KDJQC1V789M95Q0WRS",
+      "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "link_id": "tkl_01M631Y0G6CXX5ZGCBCBEB0HH9",
+      "op": "comment",
+      "trigger": "case.updated",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 200,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.613384Z",
+      "delivered_at": "2026-10-29T05:26:13.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:26:13.467480Z",
+          "outcome": "delivered",
+          "http_status": 200,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 2
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0KAAJS4F0S3WGK83ANH",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "link_id": "tkl_01M631Y0FC8QWC40GGJ3Q9RXDM",
+      "op": "comment",
+      "trigger": "case.updated",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.610873Z",
+      "delivered_at": "2026-10-29T05:27:02.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:27:02.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 1
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0GAQJ74BJZVWMT6RR5A",
+      "connector_id": "con_01M631Y0D44F82NAQ7SKF5E6AQ",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "link_id": "tkl_01M631Y0G6CXX5ZGCBCBEB0HH9",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.510917Z",
+      "delivered_at": "2026-10-29T05:26:12.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:26:12.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 3
+        }
+      ]
+    },
+    {
+      "id": "tkd_01M631Y0FWQZBY6SQVPZTHPFBM",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y0F73X2SZC7AVKG4VRH8",
+      "link_id": "tkl_01M631Y0FC8QWC40GGJ3Q9RXDM",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "delivered",
+      "attempts": 2,
+      "next_attempt_at": null,
+      "last_http_status": 201,
+      "last_error_category": null,
+      "created_at": "2026-10-29T05:25:41.484276Z",
+      "delivered_at": "2026-10-29T05:27:02.467480Z",
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:26:12.467480Z",
+          "outcome": "retrying",
+          "http_status": 503,
+          "category": "unavailable",
+          "retry_after_s": null,
+          "duration_ms": 3
+        },
+        {
+          "attempt": 2,
+          "at": "2026-10-29T05:27:02.467480Z",
+          "outcome": "delivered",
+          "http_status": 201,
+          "category": null,
+          "retry_after_s": null,
+          "duration_ms": 3
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M631Y1A0EH84NYPAARGN8WK2",
+    "next_cursor": null
+  }
+}

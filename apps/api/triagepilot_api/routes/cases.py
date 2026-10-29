@@ -7,11 +7,20 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import Permission
-from tp_cases import InvalidTransition, check_transition, diff, event_type_for_changes, sla_due
+from tp_cases import (
+    InvalidTransition,
+    check_transition,
+    diff,
+    event_type_for_changes,
+    is_reopen,
+    needs_reason,
+    sla_due,
+)
 from tp_reporting import build_export_bundle
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import Case, CaseCreate, CaseEvent, CaseStatus, CaseSummary, Priority
 
+from .. import ticketing_runtime
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import (
     ActionRequestRow,
@@ -20,6 +29,7 @@ from ..db.models import (
     CaseAlertRow,
     CaseEventRow,
     CaseRow,
+    CaseTaskRow,
     EvidenceRow,
     InvestigationRunRow,
     RawEventRow,
@@ -76,6 +86,7 @@ class CasePatch(BaseModel):
     severity: Priority | None = None
     owner_id: str | None = None
     closure_reason: str | None = Field(default=None, max_length=2000)
+    reason: str | None = Field(default=None, max_length=2000)  # why: required to close, to reopen and to change the severity; recorded on every change that gives one
 
 
 class CommentBody(BaseModel):
@@ -141,6 +152,7 @@ def create_case(body: CaseCreate, request: Request, ctx: RequestContext = Depend
         add_case_event(ctx, case.id, "alert_linked", before={"alert_status": before_status},
                        after={"alert_id": a.id, "alert_status": "escalated"})
     ctx.audit("case.create", f"case:{case.id}", {"alert_ids": [a.id for a in alerts], "severity": case.severity})
+    ticketing_runtime.on_case_created(ctx.db, ctx.tenant_id, case)  # Jira/ServiceNow: queue the ticket in this transaction (outbox)
     ctx.db.flush()
     data = case_out(ctx.db, case)
     idem_store(ctx, "case.create", key, h, 201, data.model_dump(mode="json"))
@@ -156,43 +168,73 @@ def get_case(case_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, out)
 
 
+def _iso(d: Any) -> str | None:  # noqa: ANN401
+    return d.isoformat().replace("+00:00", "Z") if d is not None else None
+
+
 @router.patch("/cases/{case_id}", response_model=Envelope[Case])
 def patch_case(case_id: str, body: CasePatch, ctx: RequestContext = Depends(current)):
+    """FR-011: every change appends ONE timeline event with actor, timestamp, before, after and the reason given. A reason is mandatory for the moves that change a case's
+    standing (closing, reopening, a severity change); a severity change recalculates the SLA from the case's creation, a reopen starts a fresh SLA clock."""
     ctx.require(Permission.CASES_UPDATE, f"case:{case_id}")
     case = get_or_404(ctx.db, CaseRow, ctx, case_id, "case", for_update=True)
     fields = body.model_fields_set
     if not fields:
         raise ApiError("VALIDATION_ERROR", "no changes supplied")
-    before = {"status": case.status, "severity": case.severity, "owner_id": case.owner_id, "closure_reason": case.closure_reason}
+    reason = (body.reason or "").strip() or None
+    closure = (body.closure_reason or "").strip() or None
+    now = utcnow()
+    before = {"status": case.status, "severity": case.severity, "owner_id": case.owner_id, "closure_reason": case.closure_reason, "sla_due_at": _iso(case.sla_due_at)}
     after = dict(before)
-    if body.status is not None:
+    reopen = False
+    new_status = body.status.value if body.status is not None else case.status
+    if new_status != case.status:
+        reopen = is_reopen(case.status, new_status)
         try:
-            check_transition(case.status, body.status.value, body.closure_reason or case.closure_reason)
+            check_transition(case.status, new_status, (closure or reason or case.closure_reason) if new_status == "closed" else None)
         except InvalidTransition as exc:
             raise ApiError("CONFLICT", exc.message) from exc
-        after["status"] = body.status.value
-    if body.severity is not None:
+        if needs_reason(case.status, new_status) and not (reason or closure):
+            raise ApiError("VALIDATION_ERROR", "a reason is required to reopen a case" if reopen else "a reason is required to close a case")
+        after["status"] = new_status
+        if new_status == "closed":
+            after["closure_reason"] = closure or reason
+        elif reopen:
+            after["closure_reason"] = None  # (the closure stays on the timeline; the case is open again)
+    elif body.closure_reason is not None:
+        after["closure_reason"] = closure
+    if body.severity is not None and body.severity.value != case.severity:
+        if not reason:
+            raise ApiError("VALIDATION_ERROR", "a reason is required to change the severity")
         after["severity"] = body.severity.value
-    if "owner_id" in fields:
+        after["sla_due_at"] = _iso(sla_due(after["severity"], case.created_at))  # the clock is recalculated for the new severity
+    if reopen:
+        after["sla_due_at"] = _iso(sla_due(after["severity"], now))  # reopened: the SLA starts again
+    if "owner_id" in fields and body.owner_id != case.owner_id:
         require_member(ctx.db, ctx, body.owner_id)
         after["owner_id"] = body.owner_id
-    if body.closure_reason is not None:
-        after["closure_reason"] = body.closure_reason.strip() or None
     changed_before, changed_after = diff(before, after)
     if not changed_after:
         return ok(ctx, case_out(ctx.db, case))
-    case.status, case.severity, case.owner_id, case.closure_reason = (
-        after["status"], after["severity"], after["owner_id"], after["closure_reason"])
-    if "severity" in changed_after:
-        case.sla_due_at = sla_due(case.severity, case.created_at)
+    case.status, case.severity, case.owner_id, case.closure_reason = after["status"], after["severity"], after["owner_id"], after["closure_reason"]
+    if "sla_due_at" in changed_after:
+        case.sla_due_at = sla_due(case.severity, now if reopen else case.created_at)
     case.version += 1
-    case.updated_at = utcnow()
-    add_case_event(ctx, case.id, event_type_for_changes(set(changed_after)), before=changed_before, after=changed_after,
-                   reason=after.get("closure_reason") if "closure_reason" in changed_after else None)
+    case.updated_at = now
+    open_tasks = 0
+    if "status" in changed_after and case.status == "closed":
+        open_tasks = len(list(ctx.db.execute(select(CaseTaskRow.id).where(CaseTaskRow.tenant_id == ctx.tenant_id, CaseTaskRow.case_id == case.id, CaseTaskRow.status == "open")).scalars()))
+    ev = add_case_event(ctx, case.id, event_type_for_changes(set(changed_after), reopen=reopen), before=changed_before, after=changed_after,
+                        reason=reason or (after.get("closure_reason") if "closure_reason" in changed_after else None),
+                        body=f"closed with {open_tasks} open task(s)" if open_tasks else None)
+    ticketing_runtime.on_case_updated(ctx.db, ctx.tenant_id, case, changed_before, changed_after, ev.id)  # escalation ticket / update comments / close
     if "status" in changed_after and case.status == "closed":
         for a in ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.case_id == case.id)).scalars():
             a.status, a.updated_at = "closed", case.updated_at
-    ctx.audit("case.update", f"case:{case.id}", {"before": changed_before, "after": changed_after})
+    elif reopen:  # the alerts the closure closed are being worked again
+        for a in ctx.db.execute(select(AlertRow).where(AlertRow.tenant_id == ctx.tenant_id, AlertRow.case_id == case.id, AlertRow.status == "closed")).scalars():
+            a.status, a.updated_at = "triaging", case.updated_at
+    ctx.audit("case.update", f"case:{case.id}", {"before": changed_before, "after": changed_after, "reason": reason, "reopen": reopen})
     if "status" in changed_after and case.status == "closed":
         ctx.db.flush()
         close_resolved_incidents(ctx.db, ctx.tenant_id, list(ctx.db.execute(select(CaseAlertRow.alert_id).where(
@@ -219,6 +261,7 @@ def add_comment(case_id: str, body: CommentBody, ctx: RequestContext = Depends(c
     ev = add_case_event(ctx, case.id, "comment", body=text)
     case.updated_at = ev.timestamp
     ctx.audit("case.comment", f"case:{case.id}", {"length": len(text)})
+    ticketing_runtime.on_case_comment(ctx.db, ctx.tenant_id, case, ev)  # copied to the ticket only when the connector has sync_comments on
     return ok(ctx, case_event_out(ev))
 
 

@@ -1,16 +1,16 @@
 {
   "data": {
-    "id": "usr_01M629PWW5KNW2P5DSG5M9V3XV",
+    "id": "usr_01M631XR2M924NZF4H2RSYENZD",
     "email": "new.analyst@acme.test",
     "display_name": "New Analyst",
     "role": "analyst_l1",
     "status": "active",
     "source": "local",
     "last_login_at": null,
-    "created_at": "2026-10-28T22:22:22.597153Z"
+    "created_at": "2026-10-29T05:25:32.884405Z"
   },
   "meta": {
-    "request_id": "req_01M629PWVYBR449GY5AYPPZEXB",
+    "request_id": "req_01M631XR2C4MQWPDJ116EAKRWF",
     "next_cursor": null
   }
 }

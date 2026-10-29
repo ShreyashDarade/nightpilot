@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "id": "tkd_01M631Y1C39XBPNH48ANQ207X3",
+      "connector_id": "con_01M631Y08KQ8RP1Q3EDKVJA0QA",
+      "case_id": "case_01M631Y1BTTH8JR53FWM78X15G",
+      "link_id": "tkl_01M631Y1BXDGA8T1S4XCEF7E7Y",
+      "op": "create",
+      "trigger": "case.created",
+      "action_request_id": null,
+      "status": "dead",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 401,
+      "last_error_category": "auth_failed",
+      "created_at": "2026-10-29T05:25:42.397917Z",
+      "delivered_at": null,
+      "history": [
+        {
+          "attempt": 1,
+          "at": "2026-10-29T05:27:41.467480Z",
+          "outcome": "dead",
+          "http_status": 401,
+          "category": "auth_failed",
+          "retry_after_s": null,
+          "duration_ms": 2
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "request_id": "req_01M631Y1DM3ZFAF4D3XCRSKCVB",
+    "next_cursor": null
+  }
+}

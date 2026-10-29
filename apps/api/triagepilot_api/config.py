@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
     chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces
     pdf_timeout_s: float = 30.0
+    pdf_renderer_url: str | None = None  # TP_PDF_RENDERER_URL: a Gotenberg-compatible sidecar (http://pdf-renderer:3000); when set it is used INSTEAD of a local Chromium
+    pdf_renderer_user: str | None = None  # TP_PDF_RENDERER_USER / TP_PDF_RENDERER_PASSWORD (or _FILE): HTTP basic auth for the sidecar
+    pdf_renderer_password: str | None = None
     pdf_max_concurrency: int = 2
     otel_endpoint: str | None = None  # TP_OTEL_ENDPOINT: OTLP/HTTP collector base URL (e.g. http://otel-collector:4318); unset = tracing off
     otel_service_name: str = "triagepilot-api"

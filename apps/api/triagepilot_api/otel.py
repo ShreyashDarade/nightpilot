@@ -60,11 +60,20 @@ def setup(app: Any, settings: Settings | None = None, *, span_exporter: Any = No
 
 
 def instrument_engine(engine: Any) -> None:  # noqa: ANN401
+    """DB child spans (statement text + db.system, never bound values) on THIS engine.
+
+    ``SQLAlchemyInstrumentor`` cannot be used on SQLAlchemy 2.1: it declares ``sqlalchemy < 2.1`` (and refuses to instrument), and with the check skipped it still patches
+    ``create_async_engine``, which needs ``greenlet`` (not installed: this app has no async engine). Its ``EngineTracer`` is the part that matters (it only registers the
+    engine's before/after_cursor_execute and handle_error events, unchanged in 2.1), so it is used directly. A test asserts the spans really appear."""
     if not enabled():
         return
-    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+    from opentelemetry.instrumentation.sqlalchemy.engine import EngineTracer
+    from opentelemetry.metrics import get_meter
 
-    SQLAlchemyInstrumentor().instrument(engine=engine, tracer_provider=_state["provider"])
+    usage = get_meter("triagepilot").create_up_down_counter("db.client.connections.usage", unit="connections")
+    tracer = _state["provider"].get_tracer("opentelemetry.instrumentation.sqlalchemy")
+    EngineTracer(tracer, engine, usage)
+    _state["engine_instrumented"] = True
 
 
 def instrument_httpx() -> None:
@@ -86,6 +95,11 @@ def shutdown() -> None:
 
         if app is not None:
             FastAPIInstrumentor.uninstrument_app(app)
+        if _state.get("engine_instrumented"):
+            from opentelemetry.instrumentation.sqlalchemy.engine import EngineTracer
+
+            EngineTracer.remove_all_event_listeners()
+            _state["engine_instrumented"] = False
         if _state["instrumented"]:
             from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 

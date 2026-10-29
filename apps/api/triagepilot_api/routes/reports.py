@@ -127,8 +127,9 @@ def export_report(report_id: str, format: Literal["json", "csv", "html", "pdf"] 
         try:
             body, media, ext = pdf_render.render_pdf(html_text), "application/pdf", "pdf"
         except pdf_render.RendererUnavailable as exc:
-            ctx.deferred_audits.append(dict(action="report.export", resource=f"report:{r.id}", result="failure", details={"format": "pdf", "reason": exc.reason}))
-            err = ApiError("RENDERER_UNAVAILABLE", f"PDF export is not available right now ({exc.reason}); the html, csv and json exports still work")
+            ctx.deferred_audits.append(dict(action="report.export", resource=f"report:{r.id}", result="failure", details={"format": "pdf", "reason": exc.reason, **({"trace": exc.trace} if exc.trace else {})}))
+            where = f"{exc.reason}, renderer trace {exc.trace}" if exc.trace else exc.reason
+            err = ApiError("RENDERER_UNAVAILABLE", f"PDF export is not available right now ({where}); the html, csv and json exports still work")
             err.headers["Retry-After"] = "30"
             raise err from None
         headers["X-Export-SHA256"] = hashlib.sha256(body).hexdigest()

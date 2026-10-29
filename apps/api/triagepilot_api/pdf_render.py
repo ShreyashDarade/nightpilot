@@ -8,6 +8,10 @@ The renderer is treated as an untrusted, resource-hungry subprocess:
   and a concurrency limit so a burst of exports cannot exhaust the host;
 * ``--no-sandbox`` is OFF unless explicitly configured (``TP_CHROMIUM_NO_SANDBOX=1``, needed when the container runs as root without user namespaces);
 * a missing/failed renderer is a 503 ``RENDERER_UNAVAILABLE`` (the other export formats keep working), never a stack trace.
+
+Remote mode: with ``TP_PDF_RENDERER_URL`` the same HTML (same CSP) is posted to a Gotenberg-compatible sidecar (``POST /forms/chromium/convert/html``, multipart ``files``
+= ``index.html``, basic auth) and the returned PDF is checked like a local one. A refusal carries the sidecar's ``Gotenberg-Trace`` id so the operator can find the request in
+the sidecar's log. The sidecar address is operator configuration (not tenant input), so it is not run through the tenant SSRF guard; its credentials are never logged or returned.
 """
 
 from __future__ import annotations
@@ -20,6 +24,8 @@ import subprocess
 import tempfile
 import threading
 from pathlib import Path
+
+import httpx
 
 from .config import get_settings
 
@@ -37,9 +43,10 @@ _sem_lock = threading.Lock()
 class RendererUnavailable(Exception):
     """No usable Chromium, it timed out, crashed or produced nothing. ``reason`` is a sanitized token."""
 
-    def __init__(self, reason: str):
+    def __init__(self, reason: str, trace: str | None = None):
         super().__init__(reason)
         self.reason = reason
+        self.trace = trace  # the remote renderer's request id (Gotenberg-Trace), safe to show: it identifies a request in THEIR log, nothing else
 
 
 def find_chromium() -> str | None:
@@ -57,7 +64,41 @@ def find_chromium() -> str | None:
 
 
 def available() -> bool:
-    return find_chromium() is not None
+    return bool(get_settings().pdf_renderer_url) or find_chromium() is not None
+
+
+_remote_transport: httpx.BaseTransport | None = None
+
+
+def set_remote_transport(transport: httpx.BaseTransport | None) -> None:
+    """Tests inject an in-process sidecar here."""
+    global _remote_transport
+    _remote_transport = transport
+
+
+def _render_remote(html: str) -> bytes:
+    s = get_settings()
+    base = (s.pdf_renderer_url or "").rstrip("/")
+    auth = (s.pdf_renderer_user, s.pdf_renderer_password or "") if s.pdf_renderer_user else None
+    try:
+        with httpx.Client(timeout=s.pdf_timeout_s, auth=auth, transport=_remote_transport, follow_redirects=False) as c:
+            r = c.post(f"{base}/forms/chromium/convert/html", files={"files": ("index.html", _locked_down(html).encode("utf-8"), "text/html")})
+    except httpx.TimeoutException:
+        raise RendererUnavailable("timeout") from None
+    except httpx.HTTPError:
+        raise RendererUnavailable("unreachable") from None  # (the exception text can carry the sidecar's address and credentials in the URL: never passed on)
+    trace = r.headers.get("Gotenberg-Trace")
+    if trace is not None and not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", trace):
+        trace = None
+    if r.status_code != 200:
+        log.warning("pdf sidecar answered %s (trace %s)", r.status_code, trace)
+        raise RendererUnavailable(f"renderer_http_{r.status_code}", trace)
+    data = r.content
+    if len(data) > MAX_PDF_BYTES:
+        raise RendererUnavailable("too_large", trace)
+    if not data.startswith(b"%PDF-"):
+        raise RendererUnavailable("not_a_pdf", trace)
+    return data
 
 
 def _semaphore() -> threading.BoundedSemaphore:
@@ -79,6 +120,14 @@ def _locked_down(html: str) -> str:
 
 def render_pdf(html: str) -> bytes:
     s = get_settings()
+    if s.pdf_renderer_url:
+        sem = _semaphore()
+        if not sem.acquire(timeout=10):
+            raise RendererUnavailable("busy")
+        try:
+            return _render_remote(html)
+        finally:
+            sem.release()
     exe = find_chromium()
     if exe is None:
         raise RendererUnavailable("no_chromium")

@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   python:
-    name: Backend + AI tests, eval gates
+    # The pytest suites (tests/) are kept out of the published repository and run locally
+    # before each push; CI here lints the code and runs the evaluation gates.
+    name: Python lint, eval gates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: uv sync --frozen
-      - run: uv run ruff check apps services packages scripts tests
-      - run: uv run pytest
+      - run: uv run ruff check apps services packages scripts
       - name: Eval gates (deterministic provider, no network)
         run: uv run python -m evals.runner --strict
 
@@ -52,14 +53,12 @@ jobs:
           python-version: "3.11"
       - run: uv sync --frozen
       - name: Lint the AI plane
-        run: uv run ruff check services evals tests/ai
+        run: uv run ruff check services evals
       - name: Evaluation artifacts match their definitions
         run: |
           uv run python -m evals.expanded.build --check
           uv run python -m evals.expanded.calibrate --check
           uv run python -m evals.model_cards --check
-      - name: AI tests
-        run: uv run pytest tests/ai -q
       - name: Strict eval gate (no network)
         run: uv run python -m evals.runner --strict --out evals/reports/ci_report.json
       - name: Red-team gate

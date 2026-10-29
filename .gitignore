@@ -61,3 +61,6 @@ desktop.ini
 deploy/**/secrets/
 *.p12
 *.pfx
+
+# --- Test suites stay local (not published); run them before each push ---
+/tests/

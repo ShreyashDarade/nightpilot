@@ -1,4 +1,4 @@
-import { Archive, BarChart3, Scale, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
+import { Archive, BarChart3, Network, Scale, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadExport, downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention, useRetentionRunMutations, useRetentionRuns } from '@/api/hooks-p4';
 import { RETENTION_CLASSES, type AuditSinkKind, type AuditSinkVerify, type RetentionClass } from '@/api/types';
@@ -18,6 +18,7 @@ import { useReauth } from '@/components/reauth';
 import { READ_ONLY_ADMIN, denyReason } from '@/lib/permissions';
 import { ScoringPanel } from '@/features/ai/scoring-panel';
 import { SecretField } from './notifications-page';
+import { NetworkLabelsTab } from './network-labels-panel';
 import { PortalSettingsPanel } from './portal-settings';
 
 /* ------------------------------------------------------------------ audit sink */
@@ -312,7 +313,7 @@ export function CompliancePage() {
   const readOnly = !edit;
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Data & compliance" subtitle="External audit shipping, retention, tenant export, usage metering and tenant policies."
+      <PageHeader eyebrow="Administration" title="Data & compliance" subtitle="External audit shipping, retention, tenant export, usage metering, network labels and tenant policies."
         actions={readOnly && s.me ? <Pill tone="neutral">Read-only</Pill> : undefined} />
       {readOnly && s.me && <p role="note" className="glass mb-4 p-3 text-sm text-muted">{READ_ONLY_ADMIN} Tenant exports are not available to auditors.</p>}
       <Tabs defaultValue="sink">
@@ -321,12 +322,14 @@ export function CompliancePage() {
           <TabsTrigger value="retention"><Timer className="h-4 w-4" aria-hidden /> Retention</TabsTrigger>
           {edit && <TabsTrigger value="export"><FileArchive className="h-4 w-4" aria-hidden /> Data export</TabsTrigger>}
           <TabsTrigger value="metering"><BarChart3 className="h-4 w-4" aria-hidden /> Usage metering</TabsTrigger>
+          <TabsTrigger value="labels"><Network className="h-4 w-4" aria-hidden /> Network labels</TabsTrigger>
           <TabsTrigger value="policies"><Scale className="h-4 w-4" aria-hidden /> Portal &amp; scoring</TabsTrigger>
         </TabsList>
         <TabsContent value="sink" className="pt-5 outline-none"><AuditSinkTab readOnly={readOnly} /></TabsContent>
         <TabsContent value="retention" className="pt-5 outline-none"><RetentionTab readOnly={readOnly} /><RetentionRuns readOnly={readOnly} /></TabsContent>
         {edit && <TabsContent value="export" className="pt-5 outline-none"><ExportTab /></TabsContent>}
         <TabsContent value="metering" className="pt-5 outline-none"><MeteringTab /></TabsContent>
+        <TabsContent value="labels" className="pt-5 outline-none"><NetworkLabelsTab readOnly={readOnly} /></TabsContent>
         <TabsContent value="policies" className="space-y-4 pt-5 outline-none"><PortalSettingsPanel readOnly={readOnly} /><ScoringPanel readOnly={readOnly} /></TabsContent>
       </Tabs>
     </>

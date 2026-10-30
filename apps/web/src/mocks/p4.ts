@@ -9,6 +9,8 @@ import type {
   AdminUser,
   AuditSink,
   ConnectorJob,
+  NetworkLabelEntry,
+  NetworkLabels,
   ChannelEvent,
   DataExport,
   DetectionRule,
@@ -62,6 +64,30 @@ const localLogin = () => {
 };
 const publicUser = (u: (typeof USERS)[number]) => ({ id: u.id, email: u.email, display_name: u.display_name, role: u.role, ...(u.platform ? { platform: true } : {}) });
 
+/* ------------------------------------------------------------------ network labels (mirrors apps/api network_labels.normalize_entries) */
+const LABELS = ['shared_egress', 'authorized_scanner'];
+function normalizeLabels(raw: NetworkLabelEntry[]): { entries: NetworkLabelEntry[] } | { error: string } {
+  if (raw.length > 200) return { error: 'at most 200 entries' };
+  const seen = new Set<string>();
+  const out: NetworkLabelEntry[] = [];
+  for (const [i, e] of raw.entries()) {
+    const where = `entries[${i}]`;
+    if (!LABELS.includes(e.label)) return { error: `${where}.label must be one of ${LABELS.join(', ')}` };
+    const m = /^(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-fA-F:]*:[0-9a-fA-F:.]*))(?:\/(\d{1,3}))?$/.exec(String(e.cidr ?? '').trim());
+    const v4 = m?.[1]?.split('.').map(Number);
+    if (!m || (v4 && v4.some((n) => n > 255)) || (m[3] !== undefined && Number(m[3]) > (v4 ? 32 : 128))) return { error: `${where}.cidr is not an address or CIDR` };
+    const len = m[3] === undefined ? (v4 ? 32 : 128) : Number(m[3]);
+    if (len < (v4 ? 16 : 48)) return { error: `${where}.cidr is too wide: the widest accepted range is /16 (IPv4) or /48 (IPv6)` };
+    const cidr = `${(m[1] ?? m[2]!).toLowerCase()}/${len}`;
+    const key = `${cidr}|${e.label}`;
+    if (seen.has(key)) return { error: `${where} duplicates ${cidr} / ${e.label}` };
+    seen.add(key);
+    if (e.expires_at && +new Date(e.expires_at) <= Date.now()) return { error: `${where}.expires_at must be in the future` };
+    out.push({ cidr, label: e.label, note: e.note ?? null, expires_at: e.expires_at ?? null });
+  }
+  return { entries: out };
+}
+
 /* ------------------------------------------------------------------ per-tenant admin state */
 interface P4 {
   users: AdminUser[];
@@ -70,6 +96,7 @@ interface P4 {
   secrets: Record<string, Record<string, string>>; // channel id -> secret fields (never returned)
   deliveries: NotificationDelivery[];
   sink: AuditSink;
+  networkLabels: NetworkLabels;
   retention: RetentionSettings;
   exports: (DataExport & { startedAt: number })[];
   backfills: (ConnectorJob & { startedAt: number })[];
@@ -125,6 +152,19 @@ function build(tid: string): P4 {
       { id: 'dl_3', channel_id: 'ch_oncall', event: 'page.unacked_sla', at: ago(300), status: 'failed', attempts: 5, http_status: 503, error: 'upstream returned 503 after 5 attempts' },
     ],
     sink: { kind: 'syslog', config: { host: 'siem.acme.internal', port: 6514, protocol: 'tls' }, enabled: true, last_shipped_at: ago(1), lag_events: 3, status: 'ok' },
+    networkLabels: {
+      tenant_id: tid,
+      // Acme's risk policy has the spray signal; the other tenants do not (so the "no effect yet" note is demoable)
+      pack_enabled: tid === 'tnt_acme',
+      version: tid === 'tnt_acme' ? 3 : 0,
+      updated_by: tid === 'tnt_acme' ? 'usr_admin' : null,
+      updated_at: tid === 'tnt_acme' ? ago(60 * 24 * 2) : null,
+      entries: tid === 'tnt_acme' ? [
+        { cidr: '203.0.113.0/24', label: 'shared_egress', note: 'HQ NAT gateway', expires_at: null },
+        { cidr: '198.51.100.17/32', label: 'authorized_scanner', note: 'Quarterly vulnerability scan', expires_at: new Date(Date.now() + 60 * 24 * 3600_000).toISOString() },
+        { cidr: '2001:db8:10::/48', label: 'shared_egress', note: 'VPN concentrator', expires_at: null },
+      ] : [],
+    },
     retention: { days: { raw_events: 30, normalized_events: 90, embeddings: 90, model_traces: 30, cases: 730, audit: 2555, exports: 14 }, updated_at: ago(60 * 24 * 3), updated_by: 'usr_admin' },
     exports: [],
     backfills: [],
@@ -457,6 +497,21 @@ export const p4Handlers = [
   http.post('*/v1/admin/audit-sink/verify', guarded('manageUsers', ({ c, d }) => {
     audit(d, c.tid, c.sub, 'admin.audit_sink.verify', 'audit_sink');
     return ok({ ok: true, verified_through: d.audit[0]?.id ?? null, broken_at: null, checked_events: d.audit.length, sink_checked: S(c.tid).sink.kind === 's3', reason: S(c.tid).sink.kind === 's3' ? null : 'syslog cannot be read back' });
+  })),
+
+  // network labels: GET admin:settings:read (admin, auditor); PUT admin only, needs re-authentication
+  http.get('*/v1/admin/network-labels', guarded('viewAdminSettings', ({ c }) => ok(S(c.tid).networkLabels))),
+  http.put('*/v1/admin/network-labels', guarded('manageUsers', async ({ c, d }, req) => {
+    if (!hasReauth(req, c.sub)) return reauthRequired();
+    const b = await body<{ entries?: NetworkLabelEntry[] }>(req);
+    const entries = b.entries ?? [];
+    const checked = normalizeLabels(entries);
+    if ('error' in checked) return invalid(checked.error);
+    const nl = S(c.tid).networkLabels;
+    const before = nl.entries;
+    S(c.tid).networkLabels = { ...nl, entries: checked.entries, version: nl.version + 1, updated_by: c.sub, updated_at: now() };
+    audit(d, c.tid, c.sub, 'tenant.network_labels.update', 'network_labels', 'success', { before: before.length, after: checked.entries.length });
+    return ok(S(c.tid).networkLabels);
   })),
 
   // retention

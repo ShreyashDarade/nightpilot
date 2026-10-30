@@ -41,7 +41,7 @@ from tp_ingestion import (
     validate_batch,
 )
 from tp_normalization import supported_sources
-from tp_telemetry import new_id, utcnow
+from tp_telemetry import new_id, new_ids, utcnow
 
 from . import audit, metrics
 from .config import Settings, get_settings
@@ -137,13 +137,17 @@ def accept_batch(db: Any, *, tenant_id: str, actor: str, source: str, events: An
     duplicates = 0
     messages: list[IntakeMessage] = []
     now = utcnow()
+    fresh: list[tuple[bytes, str]] = []
     for _index, data, digest in prepared:
         if digest in known:  # an identical payload is already preserved (or already waiting in the queue): replay, not a new alert occurrence
             duplicates += 1
             continue
         known.add(digest)  # the same payload twice in ONE request counts once
-        ref, _ = store.put(tenant_id, data)
-        raw = RawEventRow(id=ids.new("raw", tenant_id), tenant_id=tenant_id, source=source, received_at=now, payload_ref=ref, payload_hash=digest, size_bytes=len(data),
+        fresh.append((data, digest))
+    refs = store_payloads(store, tenant_id, [d for d, _ in fresh])  # the raw payloads are preserved BEFORE the rows that point at them are written
+    raw_ids = new_ids("raw", len(fresh)) if type(ids) is IdFactory else [ids.new("raw", tenant_id) for _ in fresh]  # in order: the consumer reads a request back by id
+    for (data, digest), ref, raw_id in zip(fresh, refs, raw_ids, strict=True):
+        raw = RawEventRow(id=raw_id, tenant_id=tenant_id, source=source, received_at=now, payload_ref=ref, payload_hash=digest, size_bytes=len(data),
                           mapping_status=QUEUED, parse_issues=[], retention_class="raw_30d", ingest_key=ingest_key, correlation_id=correlation_id)
         db.add(raw)
         messages.append(IntakeMessage(id=new_id("msg"), tenant_id=tenant_id, source=source, raw_event_id=raw.id, correlation_id=correlation_id, extra={"actor": actor}))
@@ -151,6 +155,22 @@ def accept_batch(db: Any, *, tenant_id: str, actor: str, source: str, events: An
     audit.record(db, tenant_id=tenant_id, actor=actor, action="ingest.batch", resource=f"source:{source}", correlation_id=correlation_id, source_ip=source_ip,
                  details={"accepted": len(messages), "duplicates": duplicates, "rejected": len(rejected), "queued": True, "idempotency_key": ingest_key})
     return {"accepted": len(messages), "duplicates": duplicates, "rejected": rejected, "queued": True}, messages
+
+
+_blob_pool: ThreadPoolExecutor | None = None
+_blob_pool_lock = threading.Lock()
+
+
+def store_payloads(store: Any, tenant_id: str, payloads: list[bytes]) -> list[str]:  # noqa: ANN401
+    """Write the request's raw payloads: one file each, written concurrently (file I/O releases the GIL; a request is up to hundreds of small files), order kept."""
+    global _blob_pool
+    if len(payloads) < 4:
+        return [store.put(tenant_id, d)[0] for d in payloads]
+    if _blob_pool is None:
+        with _blob_pool_lock:
+            if _blob_pool is None:
+                _blob_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="blob-put")
+    return list(_blob_pool.map(lambda d: store.put(tenant_id, d)[0], payloads))
 
 
 def publish(messages: list[IntakeMessage]) -> int:

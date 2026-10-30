@@ -84,6 +84,7 @@ class KafkaQueue:
         self._probe_thread: threading.Thread | None = None
         self._depth_cache: tuple[int | None, float] = (None, 0.0)
         self._n_parts: tuple[int, float] = (0, -1e9)
+        self._ping_cache: tuple[bool, float] = (False, -1e9)
         self._stop_probe = threading.Event()
         self._lock = threading.RLock()  # KafkaConsumer is not thread-safe
         lib = None if (producer_factory and consumer_factory and admin_factory and tp) else _lib()
@@ -353,14 +354,27 @@ class KafkaQueue:
                 raise QueueUnavailable(type(e).__name__) from e
 
     def ping(self) -> bool:
+        """Is the broker answering? Read by /readyz and GET /system/health, so it must be cheap: a successful depth probe in the last 10 s is the answer (the probe is a real
+        broker round trip on a long-lived connection). Only without one is the broker asked directly (a new admin connection, metadata, close: tens of ms of CPU), and
+        a healthy answer is itself reused for 5 s."""
+        if self.cfg.depth_refresh_s > 0:
+            self.depth_cached()  # (starts the probe)
+            if self._depth_cache[0] is not None and time.monotonic() - self._depth_cache[1] <= 10.0:
+                return True
+        now = time.monotonic()
+        ok, at = self._ping_cache
+        if ok and now - at < 5.0:  # only a healthy answer is reused: an outage is re-checked every time, so recovery shows at once
+            return True
         try:
             admin = self._admin_f(**self.cfg.client_args())
             try:
-                return bool(admin.list_topics() is not None)
+                ok = bool(admin.list_topics() is not None)
             finally:
                 admin.close()
         except Exception:  # noqa: BLE001
-            return False
+            ok = False
+        self._ping_cache = (ok, now)
+        return ok
 
     def close(self) -> None:
         self._stop_probe.set()

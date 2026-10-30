@@ -13,7 +13,8 @@ from typing import Any
 from triagepilot_schemas import NormalizedEvent, Priority, ScoreInputs
 
 from . import components as C
-from .spray import SprayAgg, validate_config as _validate_spray
+from .spray import SprayAgg
+from .spray import validate_config as _validate_spray
 
 # risk-policy-1.4 additions (older policies use none of them, so their scores reproduce unchanged): `field_ticket_id` (the named field holds a
 # well-formed change-ticket id), `field_in_ci` (like field_in, case-insensitive strings), `entity_in` ({kind: [values]}, case-insensitive) and,

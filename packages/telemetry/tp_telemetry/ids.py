@@ -23,6 +23,14 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{ts}{rand}"
 
 
+def new_ids(prefix: str, n: int) -> list[str]:
+    """``n`` ids that sort in the order they are returned: one timestamp and one random base for the whole call, then base + 0, + 1, ... (``new_id`` called ``n`` times
+    within one millisecond gives ``n`` ids in a random order, so anything that reads rows back by id, in arrival order, would shuffle a fast request)."""
+    ts = _b32(int(time.time() * 1000), 10)
+    base = int.from_bytes(os.urandom(10), "big") >> 24  # 56 random bits: room for the counter below without wrapping the 80-bit field
+    return [f"{prefix}_{ts}{_b32(base << 24 | i, 16)}" for i in range(n)]
+
+
 def new_request_id() -> str:
     return new_id("req")
 

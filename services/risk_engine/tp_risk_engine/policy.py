@@ -277,6 +277,7 @@ def priority_rank(p: Priority) -> int:
 # Procedure and results: evals/spray_feed (labels written before this pack existed, dev-only tuning, one test evaluation), report evals/reports/spray_feed_v1.json.
 SPRAY_SIGNAL_PACK = "spray-signal-1.5"
 from .spray import SOURCE_LABELS as SPRAY_SOURCE_LABELS  # noqa: E402 - the one list of labels a tenant may put on a source address
+
 RULE_PACKS[SPRAY_SIGNAL_PACK] = {
     "status": "candidate: tuned on the spray-feed-v1 DEV split only; one author wrote the data, the labels and the rule; no human review",
     "why": ("A spray (many accounts from one address) or distributed guessing (one account from many addresses) is invisible to an event-level rule when each failure is its own event. "

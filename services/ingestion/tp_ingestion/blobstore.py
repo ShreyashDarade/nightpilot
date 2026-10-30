@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import tempfile
+import threading
 from pathlib import Path
 from typing import Protocol
 
@@ -47,18 +47,30 @@ class LocalBlobStore:
         return self.root / tenant_id / digest[:2] / digest
 
     def put(self, tenant_id: str, data: bytes) -> tuple[str, str]:
+        """Write-once, hash-addressed. A handful of system calls (this is on the ingest request path, once per event): an ``os.stat`` instead of the ``Path`` object
+        machinery, the directory created only when it is missing, a temporary name made from the digest instead of ``tempfile.mkstemp``'s random search, and the
+        atomic ``os.replace``. The temporary name is unique per writer, so two writers of the same content never share a half-written file."""
         digest = sha256_hex(data)
         path = self._path(tenant_id, digest)
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=path.parent)
+        target = os.fspath(path)
+        if not os.path.exists(target):
+            folder = os.path.dirname(target)
+            tmp = f"{target}.{os.getpid()}.{threading.get_ident()}.tmp"
             try:
+                try:
+                    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
+                except FileNotFoundError:
+                    os.makedirs(folder, exist_ok=True)
+                    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
                 with os.fdopen(fd, "wb") as fh:
                     fh.write(data)
-                os.replace(tmp, path)
-            finally:
-                if os.path.exists(tmp):
+                os.replace(tmp, target)
+            except BaseException:
+                try:
                     os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
         return f"blob://{tenant_id}/{digest}", digest
 
     def _parse(self, blob_ref: str) -> tuple[str, str]:

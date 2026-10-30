@@ -25,7 +25,6 @@ from .chain_policy import (
 )
 from .engine import is_reproducible, needs_human_review, score
 from .incremental import AlertScoreState, PolicyMismatch
-from .spray import SOURCE_LABELS
 from .policy import (
     CANDIDATE_CRITICAL_PACK,
     DEFAULT_POLICY,
@@ -43,6 +42,7 @@ from .policy import (
     with_rule_pack,
 )
 from .rules import validate_dampening, validate_rule
+from .spray import SOURCE_LABELS
 
 __all__ = [
     "AlertScoreState",

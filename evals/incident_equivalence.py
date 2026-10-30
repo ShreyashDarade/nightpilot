@@ -85,6 +85,29 @@ def gen_stream(name: str, n: int, seed: int = 1, eps_per_tenant: float = 75.0) -
 # ------------------------------------------------------------------------------------------------------------- recording (runs inside the tree under test)
 
 
+def _deterministic_ids() -> None:
+    """Counter ids per prefix (al_000..001) instead of random ULIDs. The pipeline walks a chunk's alerts in id order (`sorted(touched)`) and the size bound refuses links in that
+    order, so with random ids two identical runs can build different incidents; with counters the order is the creation order, the same in every run. (`--random-ids` turns this
+    off, to see the raw behaviour.)"""
+    import tp_telemetry  # noqa: PLC0415
+
+    counters: Counter[str] = Counter()
+
+    def new_id(prefix: str) -> str:
+        counters[prefix] += 1
+        return f"{prefix}_{counters[prefix]:026d}"
+
+    def new_ids(prefix: str, n: int) -> list[str]:
+        return [new_id(prefix) for _ in range(n)]
+
+    originals = {tp_telemetry.new_id: new_id, tp_telemetry.new_ids: new_ids}
+    for mod in list(sys.modules.values()):
+        if (getattr(mod, "__name__", "") or "").startswith(("triagepilot_api", "tp_")):
+            for attr, fn in list(vars(mod).items()):
+                if callable(fn) and fn in originals:
+                    setattr(mod, attr, originals[fn])
+
+
 def record(args: argparse.Namespace) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="tp-equiv-"))
     os.environ.update({"TP_ENV": "test", "TP_DATABASE_URL": args.database_url or f"sqlite:///{(tmp / 'eq.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
@@ -125,6 +148,8 @@ def record(args: argparse.Namespace) -> int:
     from triagepilot_api.pipeline import IdFactory  # noqa: PLC0415
     from triagepilot_api.seed.seed import seed  # noqa: PLC0415
 
+    if not args.random_ids:
+        _deterministic_ids()
     seed(anchor=datetime(2026, 10, 28, 12, 0, tzinfo=UTC), reset=True, history=False)
     stmts = [0]
     event.listen(get_engine(), "before_cursor_execute", lambda *a: stmts.__setitem__(0, stmts[0] + 1))
@@ -155,12 +180,16 @@ def _iso(x: Any) -> str | None:  # noqa: ANN401
     return None if x is None else x.astimezone(UTC).isoformat() if hasattr(x, "astimezone") else str(x)
 
 
-_ID = re.compile(r"[a-z]{2,4}_[0-9A-Z]{20,}")  # the random ids (al_01M66T..., inc_..., ev_...)
+_ID = re.compile(r"(?<![A-Za-z0-9])[a-z]{2,4}_[0-9A-Z]{20,}(?![A-Za-z0-9])")  # the random ids (al_01M66T..., inc_..., ev_...)
 
 
 def _canon_str(s: str | None, idmap: dict[str, str]) -> str | None:
     """A string with every KNOWN id in it (whole, or embedded like `alert_priority:al_01M66...`) replaced by its stable key."""
-    return s if s is None else _ID.sub(lambda m: idmap.get(m.group(0), m.group(0)), s)
+    if s is None:
+        return None
+    if s in idmap:
+        return idmap[s]
+    return _ID.sub(lambda m: idmap.get(m.group(0)) or m.group(0).split("_", 1)[0] + "_<id>", s)  # an id no row owns (a stale incident_id in a score) is noise: it never carries meaning
 
 
 def _canon_value(v: Any, idmap: dict[str, str]) -> Any:  # noqa: ANN401
@@ -296,6 +325,8 @@ def _record_in(tree: Path, out: Path, a: argparse.Namespace) -> None:
     cmd = [sys.executable, "-W", "ignore", str(HERE), "record", "--out", str(out), "--stream", a.stream, "--events", str(a.events), "--chunk", str(a.chunk), "--seed", str(a.seed)]
     if a.database_url:
         cmd += ["--database-url", a.database_url]
+    if a.random_ids:
+        cmd.append("--random-ids")
     r = subprocess.run(cmd, cwd=tree, check=False)  # noqa: S603
     if r.returncode:
         raise SystemExit(f"recording failed in {tree} (exit {r.returncode})")
@@ -328,6 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--events", type=int, default=2000)
         p.add_argument("--chunk", type=int, default=100)
         p.add_argument("--seed", type=int, default=1)
+        p.add_argument("--random-ids", action="store_true", help="keep the random ULIDs (two identical runs can then differ: see _deterministic_ids)")
         p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at an empty, migrated database")
         if name == "record":
             p.add_argument("--out", required=True)

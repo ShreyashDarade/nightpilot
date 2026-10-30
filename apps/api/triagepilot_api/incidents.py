@@ -196,29 +196,19 @@ def _chain_policy_version() -> str:
     return _policy_tag
 
 
-def _canon(v: Any) -> Any:  # noqa: ANN401
-    """A JSON-able value with the parts that differ between two otherwise identical scorings removed (``computed_at``) and floats rounded, so a stored score and a freshly
-    computed one hash the same."""
-    if isinstance(v, dict):
-        return {k: _canon(x) for k, x in sorted(v.items()) if k != "computed_at"}
-    if isinstance(v, (list, tuple)):
-        return [_canon(x) for x in v]
-    if isinstance(v, float):
-        return round(v, 9)
-    return v
-
-
 def edge_tuple(from_id: str, to_id: str, provenance: str, reasons: list[str]) -> tuple[str, str, str, str]:
     return (from_id, to_id, "observed" if provenance == "observed" else "inferred", "; ".join(reasons)[:300])
 
 
 def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: list[str]) -> str:
-    """Everything the chain scorer reads about ONE member: its stored score, its first_seen, the ids of its first events and the links it has. It deliberately leaves out what the
-    scorer never reads (last_seen, title, entities, occurrence count): a repeat occurrence that changes none of this does not change the incident's score."""
+    """Everything the chain scorer reads about ONE member: its score (score, priority, reason codes, completeness: not the rest of the stored score, e.g. evidence ids, which change
+    on events 2-5 and the scorer never reads), its first_seen, the ids of its first events and the links it has. It deliberately leaves out what the scorer never reads (last_seen,
+    title, entities, occurrence count): a repeat occurrence that changes none of this does not change the incident's score."""
     import hashlib
     import json
 
-    body = [_canon(a.score or {}), a.first_seen.isoformat(), event_ids, sorted(edges)]
+    sc = a.score or {}
+    body = [[round(float(sc.get("score", 0.0)), 9), sc.get("priority"), sc.get("reason_codes"), sc.get("completeness")], a.first_seen.isoformat(), event_ids, sorted(edges)]
     return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()[:20]  # noqa: S324 - a change detector, not a security use
 
 

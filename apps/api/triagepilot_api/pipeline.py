@@ -515,7 +515,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: in
                     hubs.setdefault(kind, set()).add(v)
                 cand_ids.update(index.get((kind, v), ()) if via is None else via)
         cand_ids.discard(a.id)
-        ranked = sorted(cand_ids, key=lambda i: recency.get(i, -1))[:CANDIDATE_CAP]
+        ranked = sorted(cand_ids, key=lambda i: (recency.get(i, -1), min(facts[i].rule_keys)))[:CANDIDATE_CAP]  # (ties by fingerprint: set order and ids are random)
         for ln in correlate(without_hubs(f, hubs) if hubs else f, [facts[i] for i in ranked]):
             existing = have.get((a.id, ln.other_alert_id))
             if existing is None:
@@ -544,7 +544,9 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     now = utcnow()
     scored: list[AlertRow] = []
     found = {a.id: a for a in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(sorted(touched)))).scalars()} if touched else {}  # one query, not one per alert
-    alerts = [found[aid] for aid in sorted(touched) if aid in found]
+    # a DETERMINISTIC order: the size cap refuses links in the order the alerts are correlated, so an order that follows the random ids made two identical streams build different
+    # incidents. First seen, then the fingerprint (what the data says), never the id.
+    alerts = sorted(found.values(), key=lambda a: (a.first_seen, a.fingerprint))
     policy = tenant_policy.resolve(db, tenant_id, enrich.policy)  # the tenant's rules, resolved ONCE for the batch
     values = sorted({e["value"] for a in alerts for e in a.entities if e["kind"] in {"host", "user"}})
     assets_by: dict[tuple[str, str], Any] = {}

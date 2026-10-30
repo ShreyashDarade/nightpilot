@@ -66,6 +66,7 @@ for _t in ("host", "user", "ip"):
 for _r in ("soft", "hard"):
     CORR_SIZE.labels(_r)
 ENTITY_OVERFLOW = Counter("tp_alert_entity_overflow_total", "Entity occurrences refused because the alert already held its maximum of 64 distinct entities, by entity kind", ["kind"], registry=REGISTRY)
+INTAKE_CHUNK = Gauge("tp_intake_write_chunk", "Events per write transaction the intake consumer currently uses (adaptive: shrinks while write turns run long, never below the floor)", registry=REGISTRY)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)

@@ -403,13 +403,18 @@ class IntakeConsumer:
         return False
 
     def _adapt(self) -> None:
+        """Chunk size follows the write turn's lock hold, with two guards against the r7 spiral. Part of a turn is FIXED per chunk (the candidate pool read, the open-incident
+        scan, the component walk: ~0.14 s at 100 events and 0.46 s at 10, growing with state), so a smaller chunk does not make a turn proportionally shorter, it makes every event
+        dearer (CPU per event x20 in r7). Hence: the floor is ``intake_write_chunk_min`` (50), a long turn shrinks the chunk by a quarter (not a half), and a turn under the
+        target grows it back at once (it used to need a quarter of the target, so the shrink was one-way)."""
         held = getattr(_last, "held", None)
         if held is None:
             return
         if held > self.target_s:
-            self.chunk = max(self.chunk_min, self.chunk // 2)
-        elif held < self.target_s / 4:
+            self.chunk = max(self.chunk_min, self.chunk * 3 // 4)
+        elif held < self.target_s:
             self.chunk = min(self.chunk_max, int(self.chunk * 1.5) + 1)
+        metrics.INTAKE_CHUNK.set(self.chunk)
 
     def _process(self, tenant_id: str, msgs: list[IntakeMessage], deadline: float | None = None) -> None:
         """A tenant's messages are written in CHUNKS, one transaction each. A write turn holds the tenant's alert row locks until it commits, and an API writer (an analyst

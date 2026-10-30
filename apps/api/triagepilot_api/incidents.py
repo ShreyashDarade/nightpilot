@@ -333,7 +333,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         alerts = [alerts_by_id[a] for a in sorted(comp) if a in alerts_by_id]
         if not alerts:
             continue
-        top = max(alerts, key=lambda a: a.risk_score)
+        top = max(alerts, key=lambda a: (a.risk_score, a.fingerprint))  # (ties broken by data, not by the random id order)
         existing = sorted((i for i in open_incidents if set(i.alert_ids) & comp), key=lambda i: i.created_at)
         if len(alerts) >= 2 or top.priority in {"critical", "high"} or existing:
             work.append((comp, alerts, existing))
@@ -347,7 +347,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         if a in comp_of and comp_of.get(b) == comp_of[a]:  # (a link out of a truncated component belongs to no component)
             links_of.setdefault(comp_of[a], []).append(ln)
     for n, (comp, alerts, existing) in enumerate(work):
-        top = max(alerts, key=lambda a: a.risk_score)
+        top = max(alerts, key=lambda a: (a.risk_score, a.fingerprint))  # (ties broken by data, not by the random id order)
         edges = [ChainEdge(from_alert_id=ln.alert_id, to_alert_id=ln.other_alert_id,
                            kind="observed" if ln.provenance == "observed" else "inferred", reason="; ".join(ln.reasons)[:300])
                  for ln in links_of.get(n, [])]

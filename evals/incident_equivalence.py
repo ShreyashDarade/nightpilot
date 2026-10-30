@@ -23,10 +23,12 @@ import argparse
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -52,7 +54,8 @@ def _doc(i: int, t: datetime, rule: tuple, host: str, user: str, ip: str, mitre:
     r: dict[str, Any] = {"level": level, "id": rid, "description": desc, "groups": groups}
     if mitre:
         r["mitre"] = {"id": mitre}
-    return {"timestamp": t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "+0000", "id": f"eq-{i}", "rule": r, "agent": {"id": "012", "name": host, "ip": "10.0.0.5"},
+    agent_ip = f"10.20.{zlib.crc32(host.encode()) % 250}.{i % 250}"  # (the gate's agents have their own address; one shared agent address would make every alert hold the same ip entity)
+    return {"timestamp": t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "+0000", "id": f"eq-{i}", "rule": r, "agent": {"id": str(100 + zlib.crc32(host.encode()) % 400), "name": host, "ip": agent_ip},
             "data": {"srcip": ip, "srcuser": user}, "full_log": f"{desc} {user} {ip} #{i}"}
 
 
@@ -152,8 +155,16 @@ def _iso(x: Any) -> str | None:  # noqa: ANN401
     return None if x is None else x.astimezone(UTC).isoformat() if hasattr(x, "astimezone") else str(x)
 
 
+_ID = re.compile(r"[a-z]{2,4}_[0-9A-Z]{20,}")  # the random ids (al_01M66T..., inc_..., ev_...)
+
+
+def _canon_str(s: str | None, idmap: dict[str, str]) -> str | None:
+    """A string with every KNOWN id in it (whole, or embedded like `alert_priority:al_01M66...`) replaced by its stable key."""
+    return s if s is None else _ID.sub(lambda m: idmap.get(m.group(0), m.group(0)), s)
+
+
 def _canon_value(v: Any, idmap: dict[str, str]) -> Any:  # noqa: ANN401
-    """Replace every string that is a known alert / event / incident id by its stable key, drop computed_at, round floats."""
+    """Replace every known alert / event / incident id in any string by its stable key, drop computed_at, round floats."""
     if isinstance(v, dict):
         return {k: _canon_value(x, idmap) for k, x in v.items() if k not in {"computed_at", "at", "recorded_at"}}
     if isinstance(v, list):
@@ -161,8 +172,16 @@ def _canon_value(v: Any, idmap: dict[str, str]) -> Any:  # noqa: ANN401
     if isinstance(v, float):
         return round(v, 6)
     if isinstance(v, str):
-        return idmap.get(v, v)
+        return _canon_str(v, idmap)
     return v
+
+
+def _canon_edge(e: dict[str, Any], idmap: dict[str, str]) -> Any:  # noqa: ANN401
+    """An edge's from/to side is the alert of the pair that the chunk processed first, and a chunk processes its alerts in random-id order: the pair is the fact, not the side."""
+    c = _canon_value(e, idmap)
+    if isinstance(c, dict) and "from_alert_id" in c and "to_alert_id" in c:
+        c["from_alert_id"], c["to_alert_id"] = sorted((c["from_alert_id"], c["to_alert_id"]))
+    return c
 
 
 def snapshot(tenant_session: Any, select: Any, M: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -184,14 +203,14 @@ def snapshot(tenant_session: Any, select: Any, M: Any) -> dict[str, Any]:  # noq
             "alerts": {idmap[a.id]: {"priority": a.priority, "risk_score": round(a.risk_score, 6), "status": a.status, "occurrence_count": a.occurrence_count, "first_seen": _iso(a.first_seen),
                                      "last_seen": _iso(a.last_seen), "entities": sorted(f"{e['kind']}:{e['value']}" for e in a.entities), "techniques": sorted(a.attack_techniques),
                                      "needs_review": a.needs_review} for a in alerts},
-            "links": sorted(([sorted([idmap.get(x.alert_id, x.alert_id), idmap.get(x.other_alert_id, x.other_alert_id)]), x.rule_id, x.link_type, x.provenance, sorted(x.reasons),
+            "links": sorted(([sorted([idmap.get(x.alert_id, x.alert_id), idmap.get(x.other_alert_id, x.other_alert_id)]), x.rule_id, x.link_type, x.provenance, sorted(_canon_str(r, idmap) for r in x.reasons),
                               x.unlinked_at is not None] for x in links), key=lambda row: json.dumps(row, default=str)),
             "incidents": {idmap[i.id]: {
-                "status": i.status, "merged_into": idmap.get(i.merged_into, i.merged_into), "title": i.title, "priority": i.priority, "score": round(i.score, 6), "stage_reached": i.stage_reached,
+                "status": i.status, "merged_into": idmap.get(i.merged_into, i.merged_into), "title": _canon_str(i.title, idmap), "priority": i.priority, "score": round(i.score, 6), "stage_reached": i.stage_reached,
                 "stages_seen": sorted(i.stages_seen), "alert_ids": sorted(idmap.get(a, a) for a in i.alert_ids), "entities": [f"{e['kind']}:{e['value']}" for e in i.entities],
-                "edges": sorted(json.dumps(_canon_value(e, idmap), sort_keys=True) for e in i.edges), "first_seen": _iso(i.first_seen), "last_seen": _iso(i.last_seen), "paged": i.paged,
-                "forced_by_rule": i.forced_by_rule, "score_detail": _canon_value(i.score_detail, idmap),
-                "score_history": [[round(h.get("score", 0.0), 6), h.get("reason")] for h in i.score_history]} for i in incs},
+                "edges": sorted(json.dumps(_canon_edge(e, idmap), sort_keys=True) for e in i.edges), "first_seen": _iso(i.first_seen), "last_seen": _iso(i.last_seen), "paged": i.paged,
+                "forced_by_rule": _canon_str(i.forced_by_rule, idmap), "score_detail": _canon_value(i.score_detail, idmap),
+                "score_history": [[round(h.get("score", 0.0), 6), _canon_str(h.get("reason"), idmap)] for h in i.score_history]} for i in incs},
             "pages": sorted(([idmap.get(p.incident_id, p.incident_id), p.priority] for p in pages), key=lambda row: json.dumps(row, default=str)),
             "notifications": dict(sorted(Counter(deliveries).items())),
             "audit": dict(sorted(Counter(a for a in audits if a != "ingest.processed").items())),

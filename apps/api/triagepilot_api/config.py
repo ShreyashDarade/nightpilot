@@ -42,8 +42,8 @@ class Settings(BaseSettings):
     intake_lock_wait_s: int = 30  # a consumer waits at most this long for its tenant's write turn (then the WHOLE batch is retried after a backoff)
     intake_retry_attempts: int = 6  # whole-batch retries on a transient database error (lock wait, deadlock, connection) before the batch is handed back to the queue
     intake_write_chunk: int = 100  # most events one write transaction (one tenant turn, one set of alert row locks) covers; a larger batch is committed in chunks of this size
-    intake_write_chunk_min: int = 10  # the adaptive chunk never shrinks below this
-    intake_write_target_s: float = 2.0  # a write turn held longer than this halves the next chunk (and a quick one lets it grow back): API writers wait at most about this long, under their 5 s lock timeout
+    intake_write_chunk_min: int = 50  # the adaptive chunk never shrinks below this (a smaller chunk only multiplies the fixed per-chunk work: CPU per event x20 in gate r7)
+    intake_write_target_s: float = 3.0  # a write turn held longer than this shrinks the next chunk by a quarter (a quicker one grows it back): API writers wait at most about this long, under their 5 s lock timeout
     correlation_fanout_cap: int = 100  # TP_CORRELATION_FANOUT_CAP: an entity (user / IP / host) held by more alerts than this inside its rule window is a hub and no longer links routine alerts
     correlation_hub_sources: int = 50  # a technique-bearing alert still sees this many of a hub's most recent technique-bearing holders
     correlation_size_cap: int = 200  # a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium)

@@ -478,6 +478,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: in
     would grow a component past the size cap is refused when the alert being added is routine. Existing links are never touched."""
     if not alerts:
         return 0
+    alerts = sorted(alerts, key=lambda a: (a.first_seen, a.fingerprint))  # whatever order the caller has: links (and the size cap that refuses some) follow the data, not random ids
     window = timedelta(hours=24)
     tenant = alerts[0].tenant_id
     lo = min(a.first_seen for a in alerts) - window

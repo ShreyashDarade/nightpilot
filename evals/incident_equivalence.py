@@ -150,7 +150,9 @@ def record(args: argparse.Namespace) -> int:
 
     if not args.random_ids:
         _deterministic_ids()
-    seed(anchor=datetime(2026, 10, 28, 12, 0, tzinfo=UTC), reset=True, history=False)
+    if not args.database_url or args.database_url.startswith("sqlite"):
+        seed(anchor=datetime(2026, 10, 28, 12, 0, tzinfo=UTC), reset=True, history=False)
+    # (a Postgres database is used as given: it must be migrated and seeded already (seed(history=False)); `audit_events` is append-only there, so it cannot be reset)
     stmts = [0]
     event.listen(get_engine(), "before_cursor_execute", lambda *a: stmts.__setitem__(0, stmts[0] + 1))
     stream = gen_stream(args.stream, args.events, args.seed)
@@ -365,10 +367,10 @@ def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics:
 # ------------------------------------------------------------------------------------------------------------- the driver
 
 
-def _record_in(tree: Path, out: Path, a: argparse.Namespace) -> None:
+def _record_in(tree: Path, out: Path, a: argparse.Namespace, database_url: str | None) -> None:
     cmd = [sys.executable, "-W", "ignore", str(HERE), "record", "--out", str(out), "--stream", a.stream, "--events", str(a.events), "--chunk", str(a.chunk), "--seed", str(a.seed)]
-    if a.database_url:
-        cmd += ["--database-url", a.database_url]
+    if database_url:
+        cmd += ["--database-url", database_url]
     if a.random_ids:
         cmd.append("--random-ids")
     r = subprocess.run(cmd, cwd=tree, check=False)  # noqa: S603
@@ -384,8 +386,10 @@ def run(a: argparse.Namespace) -> int:
         base_tree = tmp / "baseline"
         subprocess.run(["git", "worktree", "add", "--detach", str(base_tree), a.baseline_ref], cwd=root, check=True)  # noqa: S603, S607
     try:
-        _record_in(base_tree, tmp / "a.jsonl", a)
-        _record_in(root, tmp / "b.jsonl", a)
+        if a.database_url and a.database_url == (a.baseline_database_url or a.database_url):
+            raise SystemExit("on a shared database the second run would see the first run's data: give the baseline its own empty, migrated database with --baseline-database-url")
+        _record_in(base_tree, tmp / "a.jsonl", a, a.baseline_database_url or a.database_url)
+        _record_in(root, tmp / "b.jsonl", a, a.database_url)
         problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows)
     finally:
         if a.baseline_ref:
@@ -404,10 +408,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--chunk", type=int, default=100)
         p.add_argument("--seed", type=int, default=1)
         p.add_argument("--random-ids", action="store_true", help="keep the random ULIDs (two identical runs can then differ: see _deterministic_ids)")
-        p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at an empty, migrated database")
+        p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at a migrated, seeded database (a fresh copy of the same template for each tree)")
         if name == "record":
             p.add_argument("--out", required=True)
         else:
+            p.add_argument("--baseline-database-url", default=None, help="with --database-url (Postgres): the BASELINE tree's own empty, migrated database; --database-url is then the candidate's")
             p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
             p.add_argument("--strict-order", action="store_true")
             p.add_argument("--presentation", choices=("exact", "fresher"), default="exact", help="fresher: mid-stream, the candidate may be AHEAD on incident entities / last_seen / first_seen; the final chunk is exact")

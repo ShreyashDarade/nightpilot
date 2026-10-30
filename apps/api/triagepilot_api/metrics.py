@@ -54,7 +54,7 @@ MODEL_UNMETERED = Counter("tp_model_unmetered_calls_total", "Hosted model calls 
 MODEL_TOKENS = Counter("tp_model_tokens_total", "Reported model tokens", ["provider", "purpose", "direction"], registry=REGISTRY)
 
 INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and result", ["source", "result"], registry=REGISTRY)
-INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated)", ["result"], registry=REGISTRY)
+INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated, skipped)", ["result"], registry=REGISTRY)
 INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer holds a tenant's write turn (first statement to commit): what a concurrent writer of that tenant can wait",
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
 CORR_FANOUT = Counter("tp_correlation_fanout_capped_total", "Hub entities (held by more alerts than TP_CORRELATION_FANOUT_CAP inside their rule window) met while correlating, once per hub per batch",
@@ -132,12 +132,13 @@ class AppCollector:
             g.add_metric([], float(value))
             yield g
         try:
-            from .services import queue
-
-            g = GaugeMetricFamily("tp_intake_queue_depth", "Ingest messages published and not yet processed (the intake queue's backlog)")
-            g.add_metric([], float(queue().depth()))
-            yield g
             from . import intake
+
+            g = GaugeMetricFamily("tp_intake_queue_depth", "Ingest messages published and not yet processed (the intake queue's backlog; read from the queue's background probe, never a broker round trip at scrape time)")
+            depth = intake.queue_depth()
+            if depth is not None:
+                g.add_metric([], float(depth))
+                yield g
 
             age = intake.heartbeat_age_s()
             if age is not None:

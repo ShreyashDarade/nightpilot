@@ -1,0 +1,333 @@
+"""Replay equivalence for incident building: the acceptance gate for any change to `refresh_incidents`, `correlate_batch` or the incident signature.
+
+The SAME deterministic event stream goes through two source trees (a baseline checkout and the working tree), each in a fresh database, through the real intake path (accept ->
+queue -> IntakeConsumer: normalize, fingerprint, score, correlate, build incidents, page, notify). After every chunk each run writes a CANONICAL snapshot (ids replaced by what the
+data says, not by random ids): alerts, links, incidents (members, entities, edges, scores, score detail), pages, notification and audit counts. The comparator then reports the first
+chunk and field where the two differ. It also records phase timings and statement counts per tree, so a gain is measured, not estimated.
+
+    python evals/incident_equivalence.py run --baseline-ref d1311dc --stream gate --events 3000        # baseline worktree vs this tree
+    python evals/incident_equivalence.py record --out a.jsonl --stream chains_in_noise --events 2000   # in the tree you want to record (cwd = its root)
+    python evals/incident_equivalence.py compare a.jsonl b.jsonl
+
+Streams: `gate` (the load generator: percolates into a giant component without the bound), `repeat_heavy` (few alerts, many repeat occurrences that carry new IPs: the fp2 shape),
+`chains_in_noise` (gate noise plus four-stage chains, so the chain scorer, paging and notifications run). Both trees must chunk intake the same way (this harness pins the write
+chunk to the stream chunk through TP_INTAKE_WRITE_*), so a baseline older than the write-chunking commit is not comparable.
+
+IGNORED on purpose (they differ between any two runs): ids, created/updated/computed timestamps, score_history timestamps, `ingest.processed` audit rows (per batch). Entity LISTS
+compare as sets unless --strict-order. Everything else compares exactly (floats rounded to 6 places).
+The recorder runs inside the tree under test, so this file must not import anything from the repo at module level."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve()
+T_START = datetime(2026, 10, 28, 6, 0, tzinfo=UTC)
+TENANTS = ("tnt_acme", "tnt_globex")
+STREAMS = ("gate", "repeat_heavy", "chains_in_noise")
+_GATE_RULES = [("5710", "sshd: Attempt to login using a non-existent user", 5, ["authentication_failed"]), ("5503", "PAM: User login failed.", 5, ["authentication_failed"]),
+               ("92057", "Powershell process spawned with encoded command", 12, ["windows", "powershell"]), ("60106", "Windows logon success: possible lateral movement", 9, ["windows", "authentication_success"]),
+               ("31103", "SQL injection attempt", 7, ["web", "attack"]), ("87105", "VirusTotal: malicious file detected", 12, ["virustotal"]),
+               ("550", "Integrity checksum changed", 7, ["ossec", "syscheck"]), ("18152", "Multiple Windows logon failures", 10, ["windows", "authentication_failures"])]
+_CHAIN = [("90001", "Phishing link clicked from a mail", 10, ["web"], ["T1566.002"]), ("90002", "Successful sign-in from a new location", 9, ["windows", "authentication_success"], ["T1078"]),
+          ("90003", "Encoded PowerShell download cradle", 12, ["windows", "powershell"], ["T1059.001"]), ("90004", "Remote service creation over an admin share", 12, ["windows"], ["T1021.002"])]
+
+
+# ------------------------------------------------------------------------------------------------------------- the streams (pure Python)
+
+
+def _doc(i: int, t: datetime, rule: tuple, host: str, user: str, ip: str, mitre: list[str] | None = None) -> dict[str, Any]:
+    rid, desc, level, groups = rule[:4]
+    r: dict[str, Any] = {"level": level, "id": rid, "description": desc, "groups": groups}
+    if mitre:
+        r["mitre"] = {"id": mitre}
+    return {"timestamp": t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "+0000", "id": f"eq-{i}", "rule": r, "agent": {"id": "012", "name": host, "ip": "10.0.0.5"},
+            "data": {"srcip": ip, "srcuser": user}, "full_log": f"{desc} {user} {ip} #{i}"}
+
+
+def gen_stream(name: str, n: int, seed: int = 1, eps_per_tenant: float = 75.0) -> list[tuple[str, dict[str, Any]]]:
+    """[(tenant, raw Wazuh doc)] in arrival order, event time advancing 1/eps per tenant."""
+    assert name in STREAMS, name
+    rng = random.Random(f"{name}:{seed}")
+    out: list[tuple[str, dict[str, Any]]] = []
+    chain_k = 0
+    for i in range(n):
+        tenant = TENANTS[i % 2]
+        t = T_START + timedelta(seconds=(i // 2) / eps_per_tenant)
+        if name == "repeat_heavy":
+            rule = _GATE_RULES[rng.randrange(4)]
+            doc = _doc(i, t, rule, f"rh-host-{rng.randrange(40)}", f"user{rng.randrange(20)}", f"203.0.113.{rng.randrange(60)}")
+        else:
+            doc = _doc(i, t, _GATE_RULES[rng.randrange(8)], f"lt-host-{rng.randrange(400)}", f"user{rng.randrange(50)}", f"203.0.113.{rng.randrange(250)}")
+        out.append((tenant, doc))
+        if name == "chains_in_noise" and i % 100 == 50:  # a four-stage chain on its own user and host, stages three minutes apart (each event is a separate alert)
+            chain_k += 1
+            for s, step in enumerate(_CHAIN):
+                ts = t + timedelta(minutes=3 * s)
+                out.append((tenant, _doc(n + chain_k * 10 + s, ts, step, f"ws-ch{chain_k}", f"victim{chain_k}", f"45.33.{chain_k // 250}.{chain_k % 250 + 1}", step[4])))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------- recording (runs inside the tree under test)
+
+
+def record(args: argparse.Namespace) -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="tp-equiv-"))
+    os.environ.update({"TP_ENV": "test", "TP_DATABASE_URL": args.database_url or f"sqlite:///{(tmp / 'eq.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
+                       "TP_JWT_SECRET": "equiv-jwt-secret-0123456789abcdef0123456789", "TP_RUN_TOKEN_SECRET": "equiv-run-secret-0123456789abcdef0123456789",
+                       "TP_SECRETS_KEY": "equiv-secrets-key-0123456789abcdef0123456789", "TP_SCHEDULER_ENABLED": "false", "TP_LOGIN_RATE_LIMIT_PER_MIN": "100000",
+                       "TP_INTAKE_WRITE_CHUNK": str(args.chunk), "TP_INTAKE_WRITE_CHUNK_MIN": str(args.chunk), "TP_INTAKE_WRITE_TARGET_S": "100000"})
+    root = Path.cwd()
+    sys.path[:0] = [str(root), str(root / "packages" / "schemas"), str(root / "apps" / "api"), *sorted(str(p) for p in (root / "services").glob("*"))]
+    from sqlalchemy import event, select  # noqa: PLC0415
+
+    # phase timers go in BEFORE intake binds the functions by name
+    phases: dict[str, list[float]] = {}
+
+    def timed(label: str, fn: Any) -> Any:  # noqa: ANN401
+        def wrapper(*a: Any, **k: Any) -> Any:  # noqa: ANN401
+            t0 = time.process_time()
+            try:
+                return fn(*a, **k)
+            finally:
+                rec = phases.setdefault(label, [0, 0.0])
+                rec[0] += 1
+                rec[1] += time.process_time() - t0
+        wrapper.__name__ = getattr(fn, "__name__", label)
+        return wrapper
+
+    from triagepilot_api import incidents, pipeline  # noqa: PLC0415
+
+    for mod, names in ((incidents, ("refresh_incidents", "_components", "_member_event_ids", "_signature", "_score_incident", "_load_events", "open_member_sets")),
+                       (pipeline, ("correlate_batch", "finalize_alerts", "score_alert", "process_raw", "finish_batch", "preload_batch"))):
+        for nme in names:
+            fn = getattr(mod, nme, None)
+            if fn is not None:
+                setattr(mod, nme, timed(f"{mod.__name__.rsplit('.', 1)[-1]}.{nme}", fn))
+    from tp_ingestion import InProcessQueue  # noqa: PLC0415
+    from triagepilot_api import intake  # noqa: PLC0415
+    from triagepilot_api.db import models as M  # noqa: PLC0415
+    from triagepilot_api.db.base import get_engine, tenant_session  # noqa: PLC0415
+    from triagepilot_api.pipeline import IdFactory  # noqa: PLC0415
+    from triagepilot_api.seed.seed import seed  # noqa: PLC0415
+
+    seed(anchor=datetime(2026, 10, 28, 12, 0, tzinfo=UTC), reset=True, history=False)
+    stmts = [0]
+    event.listen(get_engine(), "before_cursor_execute", lambda *a: stmts.__setitem__(0, stmts[0] + 1))
+    stream = gen_stream(args.stream, args.events, args.seed)
+    q = InProcessQueue()
+    consumer = intake.IntakeConsumer(q, batch=max(args.chunk * 2, 2), wait_s=0.0)
+    out = open(args.out, "w", encoding="utf-8")
+    wall0, cpu0 = time.perf_counter(), time.process_time()
+    consumed = 0
+    for ci, start in enumerate(range(0, len(stream), args.chunk * 2)):
+        per: dict[str, list[dict[str, Any]]] = {}
+        for tenant, doc in stream[start:start + args.chunk * 2]:
+            per.setdefault(tenant, []).append(doc)
+        for tenant, docs in per.items():
+            with tenant_session(tenant) as db:
+                _, msgs = intake.accept_batch(db, tenant_id=tenant, actor="usr_equiv", source="wazuh", events=docs, ingest_key=None, correlation_id="corr_equiv", source_ip=None, ids=IdFactory())
+            for m in msgs:
+                q.publish(m)
+        consumed += consumer.drain()
+        out.write(json.dumps({"chunk": ci, "consumed": consumed, "snapshot": snapshot(tenant_session, select, M)}, sort_keys=True, default=str) + "\n")
+    out.write(json.dumps({"metrics": {"events": consumed, "statements": stmts[0], "wall_s": round(time.perf_counter() - wall0, 3), "cpu_s": round(time.process_time() - cpu0, 3),
+                                      "phases": {k: {"calls": int(v[0]), "cpu_s": round(v[1], 4)} for k, v in sorted(phases.items())}, "stream": args.stream, "chunk": args.chunk}}) + "\n")
+    out.close()
+    return 0
+
+
+def _iso(x: Any) -> str | None:  # noqa: ANN401
+    return None if x is None else x.astimezone(UTC).isoformat() if hasattr(x, "astimezone") else str(x)
+
+
+def _canon_value(v: Any, idmap: dict[str, str]) -> Any:  # noqa: ANN401
+    """Replace every string that is a known alert / event / incident id by its stable key, drop computed_at, round floats."""
+    if isinstance(v, dict):
+        return {k: _canon_value(x, idmap) for k, x in v.items() if k not in {"computed_at", "at", "recorded_at"}}
+    if isinstance(v, list):
+        return [_canon_value(x, idmap) for x in v]
+    if isinstance(v, float):
+        return round(v, 6)
+    if isinstance(v, str):
+        return idmap.get(v, v)
+    return v
+
+
+def snapshot(tenant_session: Any, select: Any, M: Any) -> dict[str, Any]:  # noqa: ANN401
+    snap: dict[str, Any] = {}
+    for tenant in TENANTS:
+        with tenant_session(tenant, read_only=True) as db:
+            alerts = db.execute(select(M.AlertRow)).scalars().all()
+            idmap = {a.id: f"al:{a.fingerprint}" for a in alerts}
+            for eid, native, raw in db.execute(select(M.NormalizedEventRow.id, M.NormalizedEventRow.source_event_id, M.NormalizedEventRow.raw_event_id)):
+                idmap[eid] = f"ev:{native or raw}"
+            incs = db.execute(select(M.IncidentRow)).scalars().all()
+            for i in incs:
+                idmap[i.id] = "inc:" + "|".join(sorted(idmap.get(a, a) for a in i.alert_ids))[:200]
+            links = db.execute(select(M.AlertLinkRow)).scalars().all()
+            pages = db.execute(select(M.PageRow)).scalars().all()
+            deliveries = db.execute(select(M.NotificationDeliveryRow.event)).scalars().all()
+            audits = db.execute(select(M.AuditEventRow.action)).scalars().all()
+        snap[tenant] = {
+            "alerts": {idmap[a.id]: {"priority": a.priority, "risk_score": round(a.risk_score, 6), "status": a.status, "occurrence_count": a.occurrence_count, "first_seen": _iso(a.first_seen),
+                                     "last_seen": _iso(a.last_seen), "entities": sorted(f"{e['kind']}:{e['value']}" for e in a.entities), "techniques": sorted(a.attack_techniques),
+                                     "needs_review": a.needs_review} for a in alerts},
+            "links": sorted([sorted([idmap.get(x.alert_id, x.alert_id), idmap.get(x.other_alert_id, x.other_alert_id)]), x.rule_id, x.link_type, x.provenance, sorted(x.reasons),
+                             x.unlinked_at is not None] for x in links),
+            "incidents": {idmap[i.id]: {
+                "status": i.status, "merged_into": idmap.get(i.merged_into, i.merged_into), "title": i.title, "priority": i.priority, "score": round(i.score, 6), "stage_reached": i.stage_reached,
+                "stages_seen": sorted(i.stages_seen), "alert_ids": sorted(idmap.get(a, a) for a in i.alert_ids), "entities": [f"{e['kind']}:{e['value']}" for e in i.entities],
+                "edges": sorted(json.dumps(_canon_value(e, idmap), sort_keys=True) for e in i.edges), "first_seen": _iso(i.first_seen), "last_seen": _iso(i.last_seen), "paged": i.paged,
+                "forced_by_rule": i.forced_by_rule, "score_detail": _canon_value(i.score_detail, idmap),
+                "score_history": [[round(h.get("score", 0.0), 6), h.get("reason")] for h in i.score_history]} for i in incs},
+            "pages": sorted([idmap.get(p.incident_id, p.incident_id), p.priority] for p in pages),
+            "notifications": dict(sorted(Counter(deliveries).items())),
+            "audit": dict(sorted(Counter(a for a in audits if a != "ingest.processed").items())),
+        }
+    return snap
+
+
+# ------------------------------------------------------------------------------------------------------------- comparing (pure Python)
+
+
+def _normalise(snap: dict[str, Any], strict_order: bool) -> dict[str, Any]:
+    out = json.loads(json.dumps(snap))
+    if not strict_order:
+        for t in out.values():
+            for inc in t["incidents"].values():
+                inc["entities"] = sorted(inc["entities"])
+    return out
+
+
+def diff(a: Any, b: Any, path: str = "", limit: int = 12) -> list[str]:  # noqa: ANN401
+    """Field-level differences between two canonical snapshots (at most `limit`)."""
+    out: list[str] = []
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            if len(out) >= limit:
+                break
+            if k not in a:
+                out.append(f"{path}/{k}: only in B")
+            elif k not in b:
+                out.append(f"{path}/{k}: only in A")
+            else:
+                out.extend(diff(a[k], b[k], f"{path}/{k}", limit - len(out)))
+    elif isinstance(a, list) and isinstance(b, list) and a != b:
+        if len(a) != len(b):
+            out.append(f"{path}: length {len(a)} != {len(b)}")
+        for i, (x, y) in enumerate(zip(a, b, strict=False)):
+            if x != y and len(out) < limit:
+                out.extend(diff(x, y, f"{path}[{i}]", limit - len(out)))
+    elif a != b:
+        out.append(f"{path}: {json.dumps(a, default=str)[:120]} != {json.dumps(b, default=str)[:120]}")
+    return out[:limit]
+
+
+def load(path: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    chunks, metrics = [], {}
+    for ln in Path(path).read_text("utf-8").splitlines():
+        row = json.loads(ln)
+        if "metrics" in row:
+            metrics = row["metrics"]
+        else:
+            chunks.append(row)
+    return chunks, metrics
+
+
+def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True) -> list[str]:
+    """Differences between two recordings ([] = equivalent); prints the phase table when asked."""
+    ca, ma = load(pa)
+    cb, mb = load(pb)
+    problems: list[str] = []
+    if len(ca) != len(cb):
+        problems.append(f"chunk count {len(ca)} != {len(cb)}")
+    for x, y in zip(ca, cb, strict=False):
+        d = diff(_normalise(x["snapshot"], strict_order), _normalise(y["snapshot"], strict_order))
+        if x["consumed"] != y["consumed"]:
+            d.insert(0, f"consumed {x['consumed']} != {y['consumed']}")
+        if d:
+            problems.append(f"first difference at chunk {x['chunk']}: " + "; ".join(d))
+            break
+    if show_metrics and ma and mb:
+        print(f"{'':34}{'A (baseline)':>14}{'B (candidate)':>16}")
+        for k in ("events", "statements", "wall_s", "cpu_s"):
+            print(f"{k:34}{ma.get(k, '-'):>14}{mb.get(k, '-'):>16}")
+        for k in sorted(set(ma.get("phases", {})) | set(mb.get("phases", {}))):
+            pa_, pb_ = ma.get("phases", {}).get(k, {}), mb.get("phases", {}).get(k, {})
+            print(f"{k:34}{pa_.get('cpu_s', '-'):>10} s x{pa_.get('calls', 0):<4}{pb_.get('cpu_s', '-'):>11} s x{pb_.get('calls', 0):<4}")
+    return problems
+
+
+# ------------------------------------------------------------------------------------------------------------- the driver
+
+
+def _record_in(tree: Path, out: Path, a: argparse.Namespace) -> None:
+    cmd = [sys.executable, "-W", "ignore", str(HERE), "record", "--out", str(out), "--stream", a.stream, "--events", str(a.events), "--chunk", str(a.chunk), "--seed", str(a.seed)]
+    if a.database_url:
+        cmd += ["--database-url", a.database_url]
+    r = subprocess.run(cmd, cwd=tree, check=False)  # noqa: S603
+    if r.returncode:
+        raise SystemExit(f"recording failed in {tree} (exit {r.returncode})")
+
+
+def run(a: argparse.Namespace) -> int:
+    root = HERE.parents[1]
+    tmp = Path(tempfile.mkdtemp(prefix="tp-equiv-run-"))
+    base_tree = root
+    if a.baseline_ref:
+        base_tree = tmp / "baseline"
+        subprocess.run(["git", "worktree", "add", "--detach", str(base_tree), a.baseline_ref], cwd=root, check=True)  # noqa: S603, S607
+    try:
+        _record_in(base_tree, tmp / "a.jsonl", a)
+        _record_in(root, tmp / "b.jsonl", a)
+        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order)
+    finally:
+        if a.baseline_ref:
+            subprocess.run(["git", "worktree", "remove", "--force", str(base_tree)], cwd=root, check=False)  # noqa: S603, S607
+    print("EQUIVALENT" if not problems else "DIFFERENT: " + " | ".join(problems))
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("record", "run"):
+        p = sub.add_parser(name)
+        p.add_argument("--stream", choices=STREAMS, default="gate")
+        p.add_argument("--events", type=int, default=2000)
+        p.add_argument("--chunk", type=int, default=100)
+        p.add_argument("--seed", type=int, default=1)
+        p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at an empty, migrated database")
+        if name == "record":
+            p.add_argument("--out", required=True)
+        else:
+            p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
+            p.add_argument("--strict-order", action="store_true")
+    c = sub.add_parser("compare")
+    c.add_argument("a")
+    c.add_argument("b")
+    c.add_argument("--strict-order", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "record":
+        return record(a)
+    if a.cmd == "run":
+        return run(a)
+    problems = compare_files(a.a, a.b, strict_order=a.strict_order)
+    print("EQUIVALENT" if not problems else "DIFFERENT: " + " | ".join(problems))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

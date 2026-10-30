@@ -133,7 +133,7 @@ class RedisQueue:
             return False
 
 
-def make_queue(redis_url: str | None, *, backend: str = "auto", kafka: Any = None) -> IntakeQueue:  # noqa: ANN401
+def make_queue(redis_url: str | None, *, backend: str = "auto", kafka: Any = None, partition_of: Any = None) -> IntakeQueue:  # noqa: ANN401
     """``auto``: Redis when a URL is configured *and* reachable, otherwise in-process (the laptop default). An EXPLICIT backend never falls back silently: a
     misconfigured ``redis``/``kafka`` raises, so a deployment cannot believe it is durable while it is running in memory. ``kafka`` takes a ``KafkaSettings``."""
     if backend == "memory":
@@ -143,7 +143,7 @@ def make_queue(redis_url: str | None, *, backend: str = "auto", kafka: Any = Non
 
         if kafka is None:
             raise ValueError("queue backend 'kafka' needs TP_KAFKA_BOOTSTRAP")
-        return KafkaQueue(kafka)
+        return KafkaQueue(kafka, partition_of=partition_of)  # tenant id -> its assigned partition (None: the broker's key hash)
     if backend == "redis":
         if not redis_url:
             raise ValueError("queue backend 'redis' needs TP_REDIS_URL")

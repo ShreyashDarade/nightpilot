@@ -73,6 +73,7 @@ x-api-env: &api-env
   TP_S3_AUDIT_BUCKET: ${TP_S3_AUDIT_BUCKET:-tp-audit}
   TP_S3_EXPORT_BUCKET: ${TP_S3_EXPORT_BUCKET:-tp-exports}
   TP_KAFKA_BOOTSTRAP: ${TP_KAFKA_BOOTSTRAP:-redpanda:9092}
+  TP_KAFKA_PARTITIONS: ${TP_KAFKA_PARTITIONS:-12}  # one tenant = one partition = one writer; the topic grows at boot, never shrinks
   # --- async intake: POST /ingest/events stores + enqueues (202); the intake-worker service normalizes, scores and correlates
   TP_QUEUE_BACKEND: ${TP_QUEUE_BACKEND:-kafka}     # Redpanda here; any Kafka API cluster for go-live (TP_KAFKA_* for TLS/SASL)
   TP_INGEST_MODE: ${TP_INGEST_MODE:-auto}          # auto = async in prod with a durable queue

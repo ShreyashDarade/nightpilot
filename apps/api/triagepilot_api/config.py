@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     intake_batch_wait_ms: int = 400  # how long a consumer waits for stragglers to fill a batch (adds at most this much to the end-to-end lag)
     intake_max_attempts: int = 5  # an event that fails this many times is dead-lettered
     intake_max_backlog: int = 200_000  # queue depth beyond which ingest answers 503 + Retry-After instead of accepting more
-    intake_sweep_age_s: int = 300  # accepted rows still "queued" after this long are candidates for re-publishing (publish failed / queue lost them)
+    intake_sweep_age_s: int = 900  # accepted rows still "queued" after this long are candidates for re-publishing (publish failed / queue lost them)
     intake_sweep_idle_depth: int = 1000  # ...but only while the queue is nearly empty: a deep queue means the rows are simply waiting their turn, not lost
     intake_sweep_per_cycle: int = 2000  # at most this many rows are re-published per sweep (all tenants together)
     intake_sweep_cooldown_s: int = 900  # a row this process re-published is left alone for this long (the queue is given time to deliver it)
@@ -56,7 +56,8 @@ class Settings(BaseSettings):
     kafka_bootstrap: str | None = None  # TP_KAFKA_BOOTSTRAP: redpanda:9092[,broker2:9092]
     kafka_topic: str = "triagepilot.intake"
     kafka_group: str = "triagepilot-intake"
-    kafka_partitions: int = 3
+    kafka_partitions: int = 12  # an existing topic with fewer is extended at boot; tenants are pinned to partitions (tenant_partitions), so scale out = more partitions + more consumers
+    kafka_depth_refresh_s: float = 1.5  # the queue-depth probe's interval; the request path and /metrics read its cached value
     kafka_max_poll_interval_ms: int = 300_000  # a consumer that does not poll again within this is evicted from the group (rebalance); intake_poll_budget_s keeps a pass far below it
     kafka_session_timeout_ms: int = 30_000
     kafka_security_protocol: str = "PLAINTEXT"  # PLAINTEXT | SSL | SASL_PLAINTEXT | SASL_SSL

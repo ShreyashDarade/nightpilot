@@ -33,9 +33,11 @@ def queue() -> IntakeQueue:
             kafka = KafkaSettings(
                 bootstrap=st.kafka_bootstrap, topic=st.kafka_topic, group=st.kafka_group, partitions=st.kafka_partitions, security_protocol=st.kafka_security_protocol,
                 sasl_mechanism=st.kafka_sasl_mechanism, sasl_username=st.kafka_sasl_username, sasl_password=st.kafka_sasl_password, ssl_cafile=st.kafka_ca_file,
-                max_poll_interval_ms=st.kafka_max_poll_interval_ms, session_timeout_ms=st.kafka_session_timeout_ms,
+                max_poll_interval_ms=st.kafka_max_poll_interval_ms, session_timeout_ms=st.kafka_session_timeout_ms, depth_refresh_s=st.kafka_depth_refresh_s,
             ) if st.kafka_bootstrap else None
-            _queue = make_queue(st.redis_url, backend=st.queue_backend, kafka=kafka)
+            from .tenant_partitions import partition_of
+
+            _queue = make_queue(st.redis_url, backend=st.queue_backend, kafka=kafka, partition_of=partition_of)
         return _queue
 
 

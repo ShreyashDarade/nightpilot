@@ -932,6 +932,15 @@ class MetricRollupRow(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
 
 
+class TenantPartitionRow(Base):
+    """The intake-queue partition a tenant is pinned to (global table, no tenant RLS: it is routing metadata, written once per tenant). See triagepilot_api.tenant_partitions."""
+
+    __tablename__ = "tenant_partitions"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    partition: Mapped[int] = mapped_column(Integer)
+    assigned_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class MetricRollupDirtyRow(Base):
     """A write that changed source rows of one rollup bucket: an append-only mark (never updated, so concurrent writers never wait on each other). The rollup flusher
     recomputes the bucket and deletes the marks it covered; a read computes marked buckets live (see triagepilot_api.rollups)."""

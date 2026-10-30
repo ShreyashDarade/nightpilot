@@ -32,6 +32,7 @@ data:
   TP_ELASTIC_URL: {{ .Values.config.elasticUrl | quote }}
   TP_WAZUH_API_URL: {{ .Values.config.wazuhApiUrl | quote }}
   TP_KAFKA_BOOTSTRAP: {{ .Values.config.kafkaBootstrap | quote }}
+  TP_KAFKA_PARTITIONS: {{ .Values.config.kafkaPartitions | quote }}
   TP_QUEUE_BACKEND: {{ .Values.config.queueBackend | quote }}
   TP_INGEST_MODE: {{ .Values.config.ingestMode | quote }}
   TP_INTAKE_CONSUMERS: "0"   # the API only accepts; the intake-worker Deployment consumes

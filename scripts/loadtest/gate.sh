@@ -7,6 +7,7 @@
 #   EPS=200 STEADY_S=600 sh scripts/loadtest/gate.sh   # scaled to a smaller machine (state the scale in the report)
 #   KEEP_UP=1 sh scripts/loadtest/gate.sh              # leave the stack running afterwards
 #   BUILD=0 sh scripts/loadtest/gate.sh                # reuse the images already built (no rebuild)
+#   RESET=0 sh scripts/loadtest/gate.sh                # keep the previous run's volumes (default: start from empty volumes)
 #   TP_API_WORKERS=6 TP_API_CPUS=6.0 INTAKE_WORKERS=2 TP_INTAKE_CONSUMERS=4 sh scripts/loadtest/gate.sh   # size to the machine
 # Windows/Git Bash: DOCKER="env -u DOCKER_HOST docker --context desktop-linux" sh scripts/loadtest/gate.sh
 set -eu
@@ -20,6 +21,11 @@ dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" -f "$ROOT/de
 if [ "${BUILD:-1}" = 1 ]; then
   echo "== build our images"
   dc build
+fi
+if [ "${RESET:-1}" = 1 ]; then
+  # a gate measures a fresh stack: earlier runs leave a Kafka backlog and correlated history in the volumes
+  echo "== reset: remove the ${P} load-test volumes (RESET=0 keeps them)"
+  dc down -v --remove-orphans
 fi
 echo "== boot (seed; the first seed takes a few minutes)"
 dc up -d --wait --wait-timeout 900 --scale intake-worker="${INTAKE_WORKERS:-1}"

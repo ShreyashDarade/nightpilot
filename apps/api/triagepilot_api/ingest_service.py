@@ -25,7 +25,7 @@ class TenantBusy(Exception):
     """A consumer waited ``intake_lock_wait_s`` for its tenant's write turn. Transient: the whole batch is retried after a backoff (never event by event)."""
 
 
-def take_tenant_turn(db: Session, tenant_id: str, *, wait_s: float | None = None) -> None:
+def take_tenant_turn(db: Session, tenant_id: str, *, wait_s: float | None = None, on_wait: Any = None) -> None:  # noqa: ANN401
     """One ingest transaction per tenant at a time (a transaction-scoped advisory lock). Concurrent batches of one tenant touch the same alerts, incidents,
     assets and rollup rows; letting them interleave only produces row-lock convoys, unique-key races and timeouts. Serialised, each batch runs at full speed, the
     next one waits its turn for at most ``ingest_queue_wait_ms`` (then a 503 with Retry-After), and different tenants never wait for each other. SQLite already
@@ -46,6 +46,8 @@ def take_tenant_turn(db: Session, tenant_id: str, *, wait_s: float | None = None
         while not db.execute(text("SELECT pg_try_advisory_xact_lock(hashtext(:k))"), {"k": f"ingest:{tenant_id}"}).scalar():
             if time.monotonic() >= end:
                 raise TenantBusy(tenant_id)
+            if on_wait is not None:
+                on_wait()  # (the caller's heartbeat: waiting for the turn is alive)
             time.sleep(pause)
             pause = min(pause * 2, 0.25)
         return

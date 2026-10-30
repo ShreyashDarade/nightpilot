@@ -58,6 +58,7 @@ config:
   elasticUrl: ""
   wazuhApiUrl: ""
   kafkaBootstrap: ""          # e.g. kafka-0.kafka:9092,kafka-1.kafka:9092 (any Kafka API cluster; Redpanda works)
+  kafkaPartitions: 12         # intake topic partitions: each tenant gets its own (up to this many); raise it, redeploy, add intake workers
   queueBackend: kafka         # durable intake queue: kafka | redis
   ingestMode: auto            # auto = async in prod with a durable queue (202 = stored + queued)
   extraEnv: {}

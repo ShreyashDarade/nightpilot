@@ -72,12 +72,23 @@ def resolve_mode(s: Settings | None = None) -> str:
 # ------------------------------------------------------------------ request side
 
 
-def check_capacity() -> None:
-    """Backpressure BEFORE anything is stored: a queue that is far behind answers 503 + Retry-After instead of growing without bound."""
-    s = get_settings()
+def queue_depth() -> int | None:
+    """The backlog without a broker round trip: a queue that keeps a background probe (Kafka) answers from its cache (None = not known yet / stale); the in-process and
+    Redis queues are cheap to ask directly. Used by the request path, ``/metrics`` and the sweeper; ``queue().depth()`` stays the exact, blocking read."""
+    q = queue()
+    cached = getattr(q, "depth_cached", None)
     try:
-        depth = queue().depth()
-    except Exception:  # noqa: BLE001 - an unreadable depth is not a reason to refuse (the publish decides)
+        return cached() if cached is not None else q.depth()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def check_capacity() -> None:
+    """Backpressure BEFORE anything is stored: a queue that is far behind answers 503 + Retry-After instead of growing without bound. Reads the cached depth: the accept
+    path makes no broker round trip for it (an unknown depth is not a reason to refuse; the publish decides)."""
+    s = get_settings()
+    depth = queue_depth()
+    if depth is None:
         return
     if s.intake_max_backlog and depth >= s.intake_max_backlog:
         err = ApiError("SERVICE_BUSY", "intake is behind; retry shortly")
@@ -145,6 +156,18 @@ def accept_batch(db: Any, *, tenant_id: str, actor: str, source: str, events: An
 def publish(messages: list[IntakeMessage]) -> int:
     """After the commit. A failure is never raised to the client (the rows are durable and ``queued``; the sweeper republishes); it is counted and logged."""
     q = queue()
+    many = getattr(q, "publish_many", None)
+    if many is not None:  # one flush for the whole request (Kafka): not one acknowledged round trip per event
+        try:
+            return many(messages)
+        except (QueueFull, QueueUnavailable) as e:
+            metrics.INTAKE.labels("publish_failed").inc()
+            log.warning("intake publish deferred to the sweeper: %s", type(e).__name__)
+            return 0
+        except Exception as e:  # noqa: BLE001
+            metrics.INTAKE.labels("publish_failed").inc()
+            log.warning("intake publish failed: %s", type(e).__name__)
+            return 0
     sent = 0
     for m in messages:
         try:
@@ -183,10 +206,8 @@ def sweep(now: Any = None, *, limit: int = 1000, tenant_ids: list[str] | None = 
     s = get_settings()
     if leader and not leases.try_acquire("intake-sweeper", ttl_s=max(60.0, s.intake_sweep_age_s / 2)):
         return 0
-    try:
-        if queue().depth() > s.intake_sweep_idle_depth:
-            return 0
-    except Exception:  # noqa: BLE001 - a broker that cannot even report its depth cannot take a re-publish either; try again next cycle
+    depth = queue_depth()
+    if depth is None or depth > s.intake_sweep_idle_depth:  # (an unknown depth: a broker that cannot report it cannot take a re-publish either; try next cycle)
         return 0
     now = now or utcnow()
     cutoff = now - timedelta(seconds=s.intake_sweep_age_s)
@@ -237,8 +258,11 @@ def tenant_mutex(tenant_id: str, wait_s: float) -> Iterator[None]:
     (holding nothing) instead of each holding a pooled connection while waiting on the database's advisory lock. Across processes the advisory lock does the same job."""
     with _tenant_locks_guard:
         lock = _tenant_locks.setdefault(tenant_id, threading.Lock())
-    if not lock.acquire(timeout=max(0.0, wait_s)):
-        raise TenantBusy(tenant_id)
+    end = time.monotonic() + max(0.0, wait_s)
+    while not lock.acquire(timeout=max(0.0, min(1.0, end - time.monotonic()))):
+        beat()  # waiting for the tenant's turn is alive, not stuck
+        if time.monotonic() >= end:
+            raise TenantBusy(tenant_id)
     try:
         yield
     finally:
@@ -253,7 +277,7 @@ def write_turn(tenant_id: str, wait_s: float) -> Iterator[Any]:
     """The consumer's write transaction for one tenant: this process's turn, then the database's, then a tenant session. ``tp_intake_write_seconds`` is how long the turn is
     HELD (first statement to commit): the time other writers of the tenant (the API's row updates included) can be made to wait."""
     with tenant_mutex(tenant_id, wait_s), tenant_session(tenant_id) as db:
-        take_tenant_turn(db, tenant_id, wait_s=wait_s)
+        take_tenant_turn(db, tenant_id, wait_s=wait_s, on_wait=beat)
         held = time.monotonic()
         yield db
     _last.held = time.monotonic() - held
@@ -339,6 +363,7 @@ class IntakeConsumer:
         ``intake_retry_attempts`` or out of poll budget (the caller hands the batch back); anything else (a poison event) is raised."""
         delay = 0.25
         for n in range(self.retry_attempts):
+            beat()
             try:
                 metrics.INTAKE.labels("processed").inc(self._transaction(tenant_id, msgs, min(float(self.lock_wait_s), max(1.0, deadline - time.monotonic()))))
                 return True
@@ -350,7 +375,10 @@ class IntakeConsumer:
                 pause = delay * (0.5 + random.random())  # noqa: S311 - jitter, not security
                 if n + 1 >= self.retry_attempts or time.monotonic() + pause >= deadline:
                     return False
-                time.sleep(pause)
+                end = time.monotonic() + pause
+                while time.monotonic() < end:  # (in slices, so the heartbeat keeps going through a long backoff)
+                    time.sleep(min(1.0, max(0.0, end - time.monotonic())))
+                    beat()
                 delay = min(delay * 2, 5.0)
         return False
 
@@ -373,6 +401,7 @@ class IntakeConsumer:
             if time.monotonic() >= deadline:
                 self._hand_back(remaining)
                 return
+            beat()  # one per write chunk: a long batch is alive
             part = remaining[:self.chunk]
             _last.held = None
             try:
@@ -417,7 +446,8 @@ class IntakeConsumer:
             rows = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids))).scalars()) if queued_ids else []
             snapshot = {r.id: (r.payload_ref, r.source, r.tenant_id) for r in rows}
         if not queued_ids:
-            return len(msgs)  # redelivery of something already done
+            metrics.INTAKE.labels("skipped").inc(len(msgs))  # a redelivery (or a sweeper re-publish) of rows that are already done: no work, not "processed"
+            return 0
         def read(rid: str) -> bytes | None:  # blob reads are I/O (a volume, possibly a network one): done concurrently, they release the GIL
             try:
                 return store.get(snapshot[rid][0])
@@ -436,7 +466,8 @@ class IntakeConsumer:
             raws = list(db.execute(select(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.id.in_(queued_ids), RawEventRow.mapping_status == QUEUED)
                                    .order_by(RawEventRow.received_at, RawEventRow.id)).scalars())
             if not raws:
-                return len(msgs)
+                metrics.INTAKE.labels("skipped").inc(len(msgs))
+                return 0
             ctx = preload_batch(db, tenant_id, [prepared[r.id] for r in raws if prepared.get(r.id) is not None])
             accepted = duplicates = rejected = new_alerts = 0
             touched: set[str] = set()
@@ -498,10 +529,18 @@ class IntakeConsumer:
 _last_beat: float | None = None
 
 
+_last_file_beat = 0.0
+
+
 def beat() -> None:
-    """Called by every consumer loop pass: a process-local timestamp (the metric) and, for a stand-alone worker, a heartbeat file (the container health check)."""
-    global _last_beat
-    _last_beat = time.monotonic()
+    """Proof of life: a process-local timestamp (the metric) and, for a stand-alone worker, a heartbeat file (the container health check). Called by every consumer loop pass,
+    by every write chunk and retry of a long batch, and while waiting for a tenant's turn: so a consumer that is busy is never mistaken for a stuck one, and one that really
+    hangs inside a single statement or a single chunk (nothing calls this) is still caught."""
+    global _last_beat, _last_file_beat
+    _last_beat = now = time.monotonic()
+    if now - _last_file_beat < 1.0:  # the file is rewritten at most once a second
+        return
+    _last_file_beat = now
     path = os.environ.get("TP_INTAKE_HEARTBEAT_FILE")
     if path:
         try:

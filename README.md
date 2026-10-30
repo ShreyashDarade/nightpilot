@@ -261,6 +261,12 @@ precision is 1.00 and High recall 0.78, Critical recall 0.70, so release gate 4 
 Medium and in the review queue. 1.0-1.3 stay frozen and retrievable. Two further forced rules (web shell, Kubernetes-secret-theft-to-cloud) were written after
 the held-out misses were known, so they are an opt-in rule pack (`candidate-critical-rules-2026-10`, `tp_risk_engine.with_rule_pack`), labelled not yet validated on
 held-out data. The red team also runs behind a hosted-flagged adversary that only sees pseudonymised text. The evaluation label set was accepted by the product owner on 2026-10-29; no per-label human analyst review was performed (labels were reviewed by independent AI reviewers). That does not change the numbers or the advisory policy.
+A password-spray / credential-stuffing signal is a second opt-in pack (`spray-signal-1.5`, policy `risk-policy-1.4+spray-signal-1.5`): a Medium floor, never High, when one source
+address tries 10 or more accounts (or one account is tried from 10 or more addresses with 20 or more failures) inside four 15-minute buckets, across the events of ONE alert,
+with a tenant label (`shared_egress`, `authorized_scanner`) exempting an address. It needs the users rolled up into one alert, so it cannot fire under today's per-user alert
+fingerprint. It is measured on `spray-feed-v1` (26 feed-shaped scenarios, labels written before the rule existed, dev/test split by family, test scored once;
+`evals/reports/spray_feed_v1.json`): hostile alerts called Medium+ 4/5 against 1/5 for 1.4, none of the 8 held-out benign ones escalated. One author wrote data, labels and rule,
+there is no human review, the samples are tiny, and a benign crowd behind an unlabelled shared address still fires (the allowlist exists for that). Not in any default.
 
 ## Testing & evaluation
 

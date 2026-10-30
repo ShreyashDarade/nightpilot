@@ -13,6 +13,7 @@ from typing import Any
 from triagepilot_schemas import NormalizedEvent, Priority, ScoreInputs
 
 from . import components as C
+from .spray import SprayAgg, validate_config as _validate_spray
 
 # risk-policy-1.4 additions (older policies use none of them, so their scores reproduce unchanged): `field_ticket_id` (the named field holds a
 # well-formed change-ticket id), `field_in_ci` (like field_in, case-insensitive strings), `entity_in` ({kind: [values]}, case-insensitive) and,
@@ -22,7 +23,7 @@ _EVENT_KEYS = {
     "entity_label", "entity_label_in", "unless_any_field", "any_of",
     "field_ticket_id", "field_in_ci", "entity_in",
 }
-_ALERT_KEYS = {"known_exploited", "asset_criticality_gte", "intel_confidence_gte", "privileged_identity", "all_of"}
+_ALERT_KEYS = {"known_exploited", "asset_criticality_gte", "intel_confidence_gte", "privileged_identity", "all_of", "auth_spray"}
 _META_KEYS = {"id", "min", "description"}
 _FALSEY_STRINGS = {"", "false", "no", "0", "none", "null"}
 TICKET_ID = re.compile(r"^[A-Za-z]{2,10}-\d{1,8}$")  # a structured change-ticket id (CHG-2201); a sentence in a log field is not one
@@ -59,6 +60,8 @@ def validate_rule(rule: dict[str, Any], *, nested: bool = False) -> list[str]:
                     problems.append("all_of entries must be objects")
                 else:
                     problems.extend(validate_rule(sub, nested=True))
+    if "auth_spray" in rule:  # an alert-level aggregate over the failed-authentication events (tp_risk_engine.spray); only the opt-in pack spray-signal-1.5 uses it
+        problems.extend(_validate_spray(rule["auth_spray"]))
     if "field_ticket_id" in rule and not isinstance(rule["field_ticket_id"], str):
         problems.append("'field_ticket_id' must name a field")
     for key in ("field_in_ci", "entity_in"):
@@ -123,6 +126,12 @@ def rule_matches(rule: dict[str, Any], inputs: ScoreInputs) -> bool:
         return False
     if "all_of" in rule and not all(any(_event_matches(sub, ev) for ev in inputs.events) for sub in rule["all_of"]):
         return False
+    if "auth_spray" in rule:
+        agg = SprayAgg(rule["auth_spray"])
+        for ev in inputs.events:
+            agg.add(ev)
+        if not agg.matches({e.value: {x.lower() for x in e.labels} for e in inputs.asset_context if e.kind == "ip"}):
+            return False
     if rule.get("known_exploited") and not C.known_exploited(inputs):
         return False
     if "asset_criticality_gte" in rule:

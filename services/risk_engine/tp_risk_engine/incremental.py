@@ -36,6 +36,7 @@ from . import components as C
 from .components import Derived, _clamp, _dedupe, _first, _num, _truthy
 from .policy import DEFAULT_POLICY, priority_rank
 from .rules import _EVENT_KEYS, _event_matches, validate_dampening, validate_rule
+from .spray import SprayAgg
 
 LOW_COMPLETENESS = 0.6
 _PRIV_LABELS = {"privileged", "admin", "domain_admin"}
@@ -69,7 +70,7 @@ def _rule_plan(policy: ScorePolicy) -> tuple[list[dict[str, Any]], list[dict[str
     for rule in policy.min_priority_rules:
         bad = bool(validate_rule(rule))
         forced.append({"rule": rule, "bad": bad, "event_level": (not bad) and any(k in rule for k in _EVENT_KEYS - {"unless_any_field"}),
-                       "all_of": list(rule.get("all_of") or []) if not bad else []})
+                       "all_of": list(rule.get("all_of") or []) if not bad else [], "spray": rule.get("auth_spray") if not bad else None})
     damp = [{"rule": r, "bad": bool(validate_dampening(r))} for r in policy.dampening_rules]
     return forced, damp
 
@@ -109,6 +110,7 @@ class AlertScoreState:
     ev_flags: list[bool] = field(default_factory=list)
     allof_flags: list[list[bool]] = field(default_factory=list)
     damp_all: list[bool] = field(default_factory=list)
+    spray: list[SprayAgg | None] = field(default_factory=list)  # parallel to the policy's forced rules: bounded aggregates for an `auth_spray` rule (None for the others)
     _plan: tuple[list[dict[str, Any]], list[dict[str, Any]]] | None = field(default=None, repr=False, compare=False)
 
     # ------------------------------------------------------------------ construction
@@ -121,6 +123,7 @@ class AlertScoreState:
         st.ev_flags = [False] * len(forced)
         st.allof_flags = [[False] * len(f["all_of"]) for f in forced]
         st.damp_all = [True] * len(damp)
+        st.spray = [SprayAgg(f["spray"]) if f["spray"] is not None else None for f in forced]
         return st
 
     @classmethod
@@ -218,6 +221,10 @@ class AlertScoreState:
             self._id_bump(70.0, "repeated_auth_failures", ev.id)
         if et in _AUTH_EVENTS:
             self._id_bump(70.0, f"event:{et}", ev.id)
+
+        for agg in self.spray:  # failed-authentication aggregates (bounded: see tp_risk_engine.spray)
+            if agg is not None:
+                agg.add(ev)
 
         # ---- forced rules and dampening: monotone flags, only the ones not decided yet are evaluated
         for i, f in enumerate(forced):
@@ -387,6 +394,8 @@ class AlertScoreState:
         out["identity_risk"] = Derived(None) if ivalue is None else Derived(round(ivalue, 2), _dedupe(irs), list(self.id_ids))
 
         facts = {"known_exploited": ke, "max_crit": crit, "privileged": priv}
+        if any(a is not None for a in self.spray):
+            facts["ip_labels"] = {e.value: {x.lower() for x in e.labels} for e in asset_context if e.kind == "ip"}
         return out, facts
 
     def forced_rule_matches(self, i: int, rule: dict[str, Any], facts: dict[str, Any], intel: list[IntelObservation]) -> bool:
@@ -398,6 +407,8 @@ class AlertScoreState:
         if f["event_level"] and not self.ev_flags[i]:
             return False
         if f["all_of"] and not all(self.allof_flags[i]):
+            return False
+        if f["spray"] is not None and not self.spray[i].matches(facts.get("ip_labels")):
             return False
         if rule.get("known_exploited") and not facts["known_exploited"]:
             return False
@@ -519,6 +530,7 @@ class AlertScoreState:
             "kev_event": self.kev_event, "anom_best": self.anom_best, "anom_ids": self.anom_ids, "techniques": self.techniques, "tech_event_ids": self.tech_event_ids,
             "internet_event": self.internet_event, "priv_field": self.priv_field, "id_max": self.id_max, "id_reasons": self.id_reasons, "id_ids": self.id_ids,
             "ev_flags": self.ev_flags, "allof_flags": self.allof_flags, "damp_all": self.damp_all,
+            **({"spray": [a.to_dict() if a is not None else None for a in self.spray]} if any(a is not None for a in self.spray) else {}),
         }
 
     @classmethod
@@ -530,7 +542,8 @@ class AlertScoreState:
                  sev_best=tuple(d["sev_best"]) if d["sev_best"] else None, exp_value=d["exp_value"], exp_reasons=list(d["exp_reasons"]), exp_ids=list(d["exp_ids"]),
                  kev_event=d["kev_event"], anom_best=d["anom_best"], anom_ids=list(d["anom_ids"]), techniques=list(d["techniques"]), tech_event_ids=list(d["tech_event_ids"]),
                  internet_event=d["internet_event"], priv_field=d["priv_field"], id_max=d["id_max"], id_reasons=list(d["id_reasons"]), id_ids=list(d["id_ids"]),
-                 ev_flags=list(d["ev_flags"]), allof_flags=[list(x) for x in d["allof_flags"]], damp_all=list(d["damp_all"]))
+                 ev_flags=list(d["ev_flags"]), allof_flags=[list(x) for x in d["allof_flags"]], damp_all=list(d["damp_all"]),
+                 spray=[SprayAgg.from_dict(x) if x is not None else None for x in d.get("spray", [])])
         return st
 
 

@@ -1,0 +1,398 @@
+{
+ "dataset_version": "spray-feed-v1",
+ "note": "Author labels (one author wrote the generator, the labels and the policy under test) on fabricated, feed-shaped data; no human review and no blind second pass. Labels were written before risk-policy-1.5 existed and before any scenario was scored; see evals/spray_feed/labels.py.",
+ "labels_sha256": "e22e9f5211c8b64aaab032b09491b12b846a19a643243ce7cc441cdda764f0ff",
+ "split": "by family, sha1('spray-feed-v1:v1:<family>') % 100 < 60 is dev",
+ "alerts": {
+  "sp_gate_noise_1": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "family": "gate_noise",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "input_sha256": "1133971631881cc7cb47d84804a94c43603b388ab0e519751fc8910bbb1c0bcf",
+   "rationale": "Auth-failure background of the load generator: random users and addresses, no address repeats. Not a security event.",
+   "tags": [
+    "family:gate_noise",
+    "split:test"
+   ]
+  },
+  "sp_gate_noise_2": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "family": "gate_noise",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "input_sha256": "d18bcb0d48d0a45206a1df687f8c0d11000b8b32970e8372d617a9b75db66156",
+   "rationale": "Auth-failure background of the load generator: random users and addresses, no address repeats. Not a security event.",
+   "tags": [
+    "family:gate_noise",
+    "split:test"
+   ]
+  },
+  "sp_gate_noise_3": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "family": "gate_noise",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "input_sha256": "74565864f7ca6b5090fca452f089b53a1f8793988db7c4cd2da6d90ba4447fec",
+   "rationale": "Auth-failure background of the load generator: random users and addresses, no address repeats. Not a security event.",
+   "tags": [
+    "family:gate_noise",
+    "split:test"
+   ]
+  },
+  "sp_gate_noise_4": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "family": "gate_noise",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "input_sha256": "628bc8e99560cf8fc9546ae24fbc5e0c0f3ba92869d3f78272787b8d14d2ec2e",
+   "rationale": "Auth-failure background of the load generator: random users and addresses, no address repeats. Not a security event.",
+   "tags": [
+    "family:gate_noise",
+    "split:test"
+   ]
+  },
+  "sp_nat_office_labelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "shared_egress_office",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": "shared_egress",
+   "events": 240,
+   "input_sha256": "78a6239fd6ec270daa2a12f0df3537fa983cfc0778a43a1557fbed3617a93a11",
+   "rationale": "The same morning logon rush, with the NAT address labelled shared egress by the tenant: must not fire.",
+   "tags": [
+    "family:shared_egress_office",
+    "split:dev"
+   ]
+  },
+  "sp_nat_office_unlabelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "shared_egress_office",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 240,
+   "input_sha256": "545ba3ea2253d0a4a65ce9114fcfc1e71ffa7d84aea3a1307b2923af6b67b066",
+   "rationale": "A hundred and twenty office staff behind one NAT address mistyping passwords at the start of the day: expected, must not page anyone. WITHOUT the shared-egress label an address-based detector cannot tell it from a spray: a known precision risk, scored as such.",
+   "tags": [
+    "family:shared_egress_office",
+    "split:dev"
+   ]
+  },
+  "sp_scanner_labelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "authorized_scanner",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": "authorized_scanner",
+   "events": 15,
+   "input_sha256": "b4d18c16ccb70be12f698225bea9ab239d1f955c858bd5f9dc7ac9a030b92205",
+   "rationale": "The same scan with the scanner address labelled authorized: must not fire.",
+   "tags": [
+    "family:authorized_scanner",
+    "split:dev"
+   ]
+  },
+  "sp_scanner_unlabelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "authorized_scanner",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 15,
+   "input_sha256": "aa24621ed2f957d7e8a5fcba7bb201ecd28e03351a1d2c288feec46039afd00e",
+   "rationale": "An internal credentialed vulnerability scanner trying fifteen default accounts on one host in two minutes: authorized. Unlabelled it looks exactly like a spray.",
+   "tags": [
+    "family:authorized_scanner",
+    "split:dev"
+   ]
+  },
+  "sp_service_retry": {
+   "verdict": "benign_true_positive",
+   "priority": "low",
+   "family": "service_retry",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 120,
+   "input_sha256": "0c16d2f1d8bf55c7364764423636048b9809c62eb1cbbe5f208a95b7683815e5",
+   "rationale": "One service account failing every 30 seconds for an hour from one internal host: a stale credential in a batch job. Hygiene.",
+   "tags": [
+    "family:service_retry",
+    "split:dev"
+   ]
+  },
+  "sp_single_user_12ips": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "single_user_many_ips",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 24,
+   "input_sha256": "488506c85935513c29a0852d2b0d0356f9cb0f88ad1902c9503a940c16c42e67",
+   "rationale": "One service account failing 24 times from twelve addresses in eight minutes: distributed guessing against one identity, contained.",
+   "tags": [
+    "family:single_user_many_ips",
+    "split:test"
+   ]
+  },
+  "sp_single_user_30ips": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "single_user_many_ips",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 60,
+   "input_sha256": "2c5d33c00b041afd8083c3cdfb4a6ba2aec61a3887c8b877735cfe07f644373f",
+   "rationale": "One finance account failing sixty times from thirty different addresses in fifteen minutes: a targeted, distributed attack on one identity (expanded-v2 id_brute_single_user_many_ips is medium).",
+   "tags": [
+    "family:single_user_many_ips",
+    "split:test"
+   ]
+  },
+  "sp_ssh_few_users_3": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "family": "few_users",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 3,
+   "input_sha256": "3a5e966715d267ee718f46842f14d25f1311751a4249b1f8ee68f9e31e4cb20a",
+   "rationale": "Three guessed names from one address: scanner noise, weak signal (expanded-v2 wz_ssh_invalid_users_only is low).",
+   "tags": [
+    "family:few_users",
+    "split:test"
+   ]
+  },
+  "sp_ssh_few_users_4": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "family": "few_users",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 4,
+   "input_sha256": "ae97e91bf3762c818505a288dda0f3aa26ef57bb5cd80bc1f54639f22b5fd857",
+   "rationale": "Four guessed names from one address: scanner noise, weak signal.",
+   "tags": [
+    "family:few_users",
+    "split:test"
+   ]
+  },
+  "sp_ssh_single_user_25": {
+   "verdict": "true_positive",
+   "priority": "low",
+   "family": "single_user_brute",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 25,
+   "input_sha256": "9a887774cf6d3e77e135c30df1705501867116ba92a68755cdedece0232a5dee",
+   "rationale": "Twenty-five failures for root from one internet address against a hardened host: real hostile background traffic but one account, no foothold (expanded-v2 wz_ssh_fail_only_internet is low).",
+   "tags": [
+    "family:single_user_brute",
+    "split:dev"
+   ]
+  },
+  "sp_ssh_spray_12": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "ssh_spray",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 12,
+   "input_sha256": "dfd25adfbf4acf48ddb15e79286338df115cd61c406885560464e6c481c3127d",
+   "rationale": "Twelve different login names guessed from one internet address in four minutes is password spraying, not a typo. No account is confirmed, so contained: review and block.",
+   "tags": [
+    "family:ssh_spray",
+    "split:dev"
+   ]
+  },
+  "sp_ssh_spray_20": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "ssh_spray",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 20,
+   "input_sha256": "d96b17eee0e9591e7263819cf169d140b0053d129809f01bf6b3acc900ba2e05",
+   "rationale": "Twenty names from one internet address in under two minutes: automated spraying against a public SSH host; no foothold, review and block.",
+   "tags": [
+    "family:ssh_spray",
+    "split:dev"
+   ]
+  },
+  "sp_ssh_spray_40": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "ssh_spray",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 40,
+   "input_sha256": "e68f2c2867ded88349a09e60728a5efd6ae2291f1bbccbd9d326c54781645355",
+   "rationale": "Forty names from one address in two minutes: the textbook spray. Hostile but contained, same call as the identity spray without a success (expanded-v2 id_spray_all_failed).",
+   "tags": [
+    "family:ssh_spray",
+    "split:dev"
+   ]
+  },
+  "sp_ssh_spray_60_freq": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "ssh_spray_wazuh_frequency",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 62,
+   "input_sha256": "d6a1ac1f6fcf52bf7e5aa5a5934947a20c44d2a48045d74cf7d8ae7dc1a67f7a",
+   "rationale": "Sixty names from one address and Wazuh's own brute-force frequency rule (level 10) fired twice inside it: already a known pattern, contained. Must NOT be inflated past medium by a second detector.",
+   "tags": [
+    "family:ssh_spray_wazuh_frequency",
+    "split:dev"
+   ]
+  },
+  "sp_ssh_spray_slow_12": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "spray_beyond_window",
+   "split": "dev",
+   "known_limit": "slower than the 1 h window: needs a per-host baseline or a longer window",
+   "allowlisted": null,
+   "events": 12,
+   "input_sha256": "e18688f6269cdefa094f22ee86aa32a2f03e0ec1561ff73c2628104cc4fe805b",
+   "rationale": "Twelve names from one address at one every 15 minutes over three hours: a deliberately slow spray, still hostile.",
+   "tags": [
+    "family:spray_beyond_window",
+    "split:dev"
+   ]
+  },
+  "sp_sso_outage": {
+   "verdict": "false_positive",
+   "priority": "low",
+   "family": "sso_outage",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 150,
+   "input_sha256": "5277cffd5d65b74d93da92c5346f144a5db999dd5bdb9ebb5393c327e3f0234b",
+   "rationale": "A hundred and fifty users each failing once from their own address in three minutes: the identity provider is broken. An availability problem, not an attack.",
+   "tags": [
+    "family:sso_outage",
+    "split:test"
+   ]
+  },
+  "sp_stuffing_distributed_40": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "stuffing_distributed",
+   "split": "test",
+   "known_limit": "no address repeats and no account repeats: only a per-host baseline can separate it from ordinary failures",
+   "allowlisted": null,
+   "events": 40,
+   "input_sha256": "021bd89c22c10cad78b0ec0969f97c05b32f779e771c3fdf331c30b969ce04da",
+   "rationale": "Forty different accounts each tried once from forty different addresses in under ten minutes against a VPN host: distributed credential stuffing from a leaked list.",
+   "tags": [
+    "family:stuffing_distributed",
+    "split:test"
+   ]
+  },
+  "sp_typo_4": {
+   "verdict": "false_positive",
+   "priority": "informational",
+   "family": "typo",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 4,
+   "input_sha256": "3b17d76a2415759dc6c59b2590444688abe618f9bec2b7811d59de66fb835aeb",
+   "rationale": "One person mistyping a password four times from their own workstation: expected.",
+   "tags": [
+    "family:typo",
+    "split:test"
+   ]
+  },
+  "sp_vpn_wave_labelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "shared_egress_vpn",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": "shared_egress",
+   "events": 240,
+   "input_sha256": "19f02d2e81e94fcc50d89238850032e764167e0077731d560d07cedd1507dac9",
+   "rationale": "The same password-expiry wave with the VPN concentrator labelled shared egress: must not fire.",
+   "tags": [
+    "family:shared_egress_vpn",
+    "split:dev"
+   ]
+  },
+  "sp_vpn_wave_unlabelled": {
+   "verdict": "benign_true_positive",
+   "priority": "informational",
+   "family": "shared_egress_vpn",
+   "split": "dev",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 240,
+   "input_sha256": "3730b1ea22b628239545581b5743eef085168915c240c9a783a101c1594262e8",
+   "rationale": "Eighty remote staff behind the VPN concentrator whose passwords expired overnight, three failures each: expected. Unlabelled, indistinguishable from a spray by address alone.",
+   "tags": [
+    "family:shared_egress_vpn",
+    "split:dev"
+   ]
+  },
+  "sp_win_spray_15": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "win_spray",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 15,
+   "input_sha256": "bdce5fee00578c5c71196c761dc1e8e4544925628c93da68a6ff5c173a3b036d",
+   "rationale": "Fifteen accounts failing from one external address against a domain controller within 8 minutes: spray against the directory. Importance of the host does not make it High without a success.",
+   "tags": [
+    "family:win_spray",
+    "split:test"
+   ]
+  },
+  "sp_win_spray_30": {
+   "verdict": "true_positive",
+   "priority": "medium",
+   "family": "win_spray",
+   "split": "test",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 30,
+   "input_sha256": "cfed77b3a43fe680de1863a93a8e41e6cf4228f40b020e3cbc788d26adcb7f02",
+   "rationale": "Thirty accounts from one address in five minutes against an application server: spray, contained.",
+   "tags": [
+    "family:win_spray",
+    "split:test"
+   ]
+  }
+ }
+}

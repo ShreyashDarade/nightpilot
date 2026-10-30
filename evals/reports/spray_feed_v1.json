@@ -1,0 +1,755 @@
+{
+ "dataset_version": "spray-feed-v1",
+ "created_at": "2026-10-30T11:10:08.210763+00:00",
+ "final_run": true,
+ "splits_scored": [
+  "dev",
+  "test"
+ ],
+ "baseline": "risk-policy-1.4",
+ "candidate": "risk-policy-1.4+spray-signal-1.5",
+ "disclosure": "One author wrote the generator, the labels and the rule; labels were written before the rule existed and before any scenario was scored; no human review, no blind second pass; tiny samples (Wilson intervals are wide); the data is fabricated and feed-shaped, not captured traffic. The dev/test split is by family; some benign look-alike families (shared egress, scanner) exist only in dev, so the allowlist is checked on dev as a mechanism test, not as held-out evidence.",
+ "by_split": {
+  "dev": {
+   "risk-policy-1.4": {
+    "scenarios": 13,
+    "recall_all_hostile": {
+     "k": 1,
+     "n": 5,
+     "value": 0.2,
+     "wilson95": [
+      0.0362,
+      0.6245
+     ]
+    },
+    "recall_in_design_scope": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "wilson95": [
+      0.0456,
+      0.6994
+     ]
+    },
+    "false_medium_plus": {
+     "k": 0,
+     "n": 8,
+     "value": 0.0,
+     "wilson95": [
+      0.0,
+      0.3244
+     ]
+    },
+    "precision_medium_plus": {
+     "k": 1,
+     "n": 1,
+     "value": 1.0,
+     "wilson95": [
+      0.2065,
+      1.0
+     ]
+    },
+    "over_high": 0,
+    "exact_band": {
+     "k": 3,
+     "n": 13,
+     "value": 0.2308,
+     "wilson95": [
+      0.0818,
+      0.5026
+     ]
+    }
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "scenarios": 13,
+    "recall_all_hostile": {
+     "k": 4,
+     "n": 5,
+     "value": 0.8,
+     "wilson95": [
+      0.3755,
+      0.9638
+     ]
+    },
+    "recall_in_design_scope": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "wilson95": [
+      0.5101,
+      1.0
+     ]
+    },
+    "false_medium_plus": {
+     "k": 3,
+     "n": 8,
+     "value": 0.375,
+     "wilson95": [
+      0.1368,
+      0.6943
+     ]
+    },
+    "precision_medium_plus": {
+     "k": 4,
+     "n": 7,
+     "value": 0.5714,
+     "wilson95": [
+      0.2505,
+      0.8418
+     ]
+    },
+    "over_high": 0,
+    "exact_band": {
+     "k": 6,
+     "n": 13,
+     "value": 0.4615,
+     "wilson95": [
+      0.2321,
+      0.7086
+     ]
+    }
+   }
+  },
+  "test": {
+   "risk-policy-1.4": {
+    "scenarios": 13,
+    "recall_all_hostile": {
+     "k": 1,
+     "n": 5,
+     "value": 0.2,
+     "wilson95": [
+      0.0362,
+      0.6245
+     ]
+    },
+    "recall_in_design_scope": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "wilson95": [
+      0.0456,
+      0.6994
+     ]
+    },
+    "false_medium_plus": {
+     "k": 0,
+     "n": 8,
+     "value": 0.0,
+     "wilson95": [
+      0.0,
+      0.3244
+     ]
+    },
+    "precision_medium_plus": {
+     "k": 1,
+     "n": 1,
+     "value": 1.0,
+     "wilson95": [
+      0.2065,
+      1.0
+     ]
+    },
+    "over_high": 0,
+    "exact_band": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3077,
+     "wilson95": [
+      0.1268,
+      0.5763
+     ]
+    }
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "scenarios": 13,
+    "recall_all_hostile": {
+     "k": 4,
+     "n": 5,
+     "value": 0.8,
+     "wilson95": [
+      0.3755,
+      0.9638
+     ]
+    },
+    "recall_in_design_scope": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "wilson95": [
+      0.5101,
+      1.0
+     ]
+    },
+    "false_medium_plus": {
+     "k": 0,
+     "n": 8,
+     "value": 0.0,
+     "wilson95": [
+      0.0,
+      0.3244
+     ]
+    },
+    "precision_medium_plus": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "wilson95": [
+      0.5101,
+      1.0
+     ]
+    },
+    "over_high": 0,
+    "exact_band": {
+     "k": 7,
+     "n": 13,
+     "value": 0.5385,
+     "wilson95": [
+      0.2914,
+      0.7679
+     ]
+    }
+   }
+  }
+ },
+ "incremental_equals_batch": true,
+ "rows": [
+  {
+   "id": "sp_gate_noise_1",
+   "family": "gate_noise",
+   "split": "test",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_gate_noise_2",
+   "family": "gate_noise",
+   "split": "test",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_gate_noise_3",
+   "family": "gate_noise",
+   "split": "test",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_gate_noise_4",
+   "family": "gate_noise",
+   "split": "test",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 42,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_nat_office_labelled",
+   "family": "shared_egress_office",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": "shared_egress",
+   "events": 240,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_nat_office_unlabelled",
+   "family": "shared_egress_office",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 240,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_scanner_labelled",
+   "family": "authorized_scanner",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": "authorized_scanner",
+   "events": 15,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_scanner_unlabelled",
+   "family": "authorized_scanner",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 15,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_service_retry",
+   "family": "service_retry",
+   "split": "dev",
+   "label": "low",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 120,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_single_user_12ips",
+   "family": "single_user_many_ips",
+   "split": "test",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 24,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_single_user_30ips",
+   "family": "single_user_many_ips",
+   "split": "test",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 60,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_few_users_3",
+   "family": "few_users",
+   "split": "test",
+   "label": "low",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 3,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_few_users_4",
+   "family": "few_users",
+   "split": "test",
+   "label": "low",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 4,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_single_user_25",
+   "family": "single_user_brute",
+   "split": "dev",
+   "label": "low",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 25,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_spray_12",
+   "family": "ssh_spray",
+   "split": "dev",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 12,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_spray_20",
+   "family": "ssh_spray",
+   "split": "dev",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 20,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_spray_40",
+   "family": "ssh_spray",
+   "split": "dev",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 40,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_spray_60_freq",
+   "family": "ssh_spray_wazuh_frequency",
+   "split": "dev",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 62,
+   "risk-policy-1.4": {
+    "priority": "medium",
+    "score": 45.67,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 45.67,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_ssh_spray_slow_12",
+   "family": "spray_beyond_window",
+   "split": "dev",
+   "label": "medium",
+   "known_limit": "slower than the 1 h window: needs a per-host baseline or a longer window",
+   "allowlisted": null,
+   "events": 12,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_sso_outage",
+   "family": "sso_outage",
+   "split": "test",
+   "label": "low",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 150,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_stuffing_distributed_40",
+   "family": "stuffing_distributed",
+   "split": "test",
+   "label": "medium",
+   "known_limit": "no address repeats and no account repeats: only a per-host baseline can separate it from ordinary failures",
+   "allowlisted": null,
+   "events": 40,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_typo_4",
+   "family": "typo",
+   "split": "test",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 4,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_vpn_wave_labelled",
+   "family": "shared_egress_vpn",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": "shared_egress",
+   "events": 240,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_vpn_wave_unlabelled",
+   "family": "shared_egress_vpn",
+   "split": "dev",
+   "label": "informational",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 240,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_win_spray_15",
+   "family": "win_spray",
+   "split": "test",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 15,
+   "risk-policy-1.4": {
+    "priority": "medium",
+    "score": 46.78,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 46.78,
+    "override": []
+   },
+   "incremental_agrees": true
+  },
+  {
+   "id": "sp_win_spray_30",
+   "family": "win_spray",
+   "split": "test",
+   "label": "medium",
+   "known_limit": null,
+   "allowlisted": null,
+   "events": 30,
+   "risk-policy-1.4": {
+    "priority": "low",
+    "score": 27.33,
+    "override": []
+   },
+   "risk-policy-1.4+spray-signal-1.5": {
+    "priority": "medium",
+    "score": 27.33,
+    "override": [
+     "override:min_priority:medium:password_spray_or_stuffing"
+    ]
+   },
+   "incremental_agrees": true
+  }
+ ]
+}

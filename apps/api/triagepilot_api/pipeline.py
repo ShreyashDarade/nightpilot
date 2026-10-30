@@ -577,6 +577,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
     link_changed: set[str] = db.info.setdefault(("tp_link_changed", tenant), set())  # read by refresh_incidents: these alerts' incidents cannot take the repeat-occurrence fast path
     fanout = FanoutBound(tenant, facts, index, overrides)
     sizes = SizeBound(open_component_lookup(db, tenant))
+    refused = correlation_bound.REFUSED
     for a in alerts:
         f = facts[a.id]
         cand_ids: set[str] = set()
@@ -590,10 +591,17 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
                 cand_ids.update(index.get((kind, v), ()) if via is None else via)
         cand_ids.discard(a.id)
         ranked = sorted(cand_ids, key=lambda i: (recency.get(i, -1), min(facts[i].rule_keys)))[:CANDIDATE_CAP]  # (ties by fingerprint: set order and ids are random)
+        if len(refused):  # pairs a size cap refused before and still refuses (same persisted components and caps): no rule evaluation for them. AFTER the cap above, so which
+            # candidates are considered is exactly what it was; a pair that has a link by now, or that this batch has already put into one component, is evaluated as usual
+            ranked = [i for i in ranked if not ((why := refused.known(tenant, a.id, i, sizes.state(a.id, i))) and (why == "hard" or routine)
+                                                and (a.id, i) not in have and not sizes.same_component(a.id, i))]
         for ln in correlate(without_hubs(f, hubs) if hubs else f, [facts[i] for i in ranked]):
             existing = have.get((a.id, ln.other_alert_id))
             if existing is None:
                 if not sizes.allow(a.id, ln.other_alert_id, routine):
+                    why = sizes.persisted_refusal(a.id, ln.other_alert_id, routine)
+                    if why:  # (only a refusal the persisted sizes alone cause is remembered)
+                        refused.add(tenant, a.id, ln.other_alert_id, sizes.state(a.id, ln.other_alert_id), why)
                     continue  # it would merge components past the size cap
                 new_links.append(dict(tenant_id=tenant, alert_id=a.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id, rule_version=RULESET_VERSION, link_type=ln.link_type,
                                       provenance=ln.provenance, reasons=ln.reasons, created_at=now))

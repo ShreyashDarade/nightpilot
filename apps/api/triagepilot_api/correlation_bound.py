@@ -21,8 +21,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 import time
 from bisect import bisect_left, bisect_right
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -133,6 +135,24 @@ class SizeBound:
             k = self._parent[k]
         return k
 
+    def state(self, alert_id: str, other_id: str) -> tuple[Any, ...]:
+        """The PERSISTED components of the two alerts (incident id and member count, None when in no open incident) and the caps: what a refusal depends on besides ``routine``."""
+        return (self._incident_of(alert_id), self._incident_of(other_id), self.soft, self.hard)
+
+    def persisted_refusal(self, alert_id: str, other_id: str, routine: bool) -> str | None:
+        """'hard' or 'soft' when the persisted sizes alone refuse a link between the two (what ``allow`` decides before any link of this batch grew a component), else None."""
+        ia, ib = self._incident_of(alert_id), self._incident_of(other_id)
+        if ia and ib and ia[0] == ib[0]:
+            return None
+        merged = (ia[1] if ia else 1) + (ib[1] if ib else 1)
+        if merged > self.hard:
+            return "hard"
+        return "soft" if merged > self.soft and routine else None
+
+    def same_component(self, alert_id: str, other_id: str) -> bool:
+        """Already one component, counting the links this batch made?"""
+        return self._find(self._node(alert_id)) == self._find(self._node(other_id))
+
     def allow(self, alert_id: str, other_id: str, routine: bool) -> bool:
         """May a link between these two alerts be created? ``routine``: the alert being added has no technique and priority <= medium."""
         a, b = self._find(self._node(alert_id)), self._find(self._node(other_id))
@@ -150,6 +170,49 @@ class SizeBound:
         self._parent[b] = a
         self._size[a] = merged
         return True
+
+
+class RefusedPairs:
+    """Pairs a size cap refused, remembered so the next chunk that touches the same alert does not evaluate the rules for them again (gate r8: a component at its cap refused the same
+    routine pairs on every chunk, 535k size refusals, and each one cost a rule evaluation first).
+
+    An entry is (tenant, subject, other) -> (reason, state) where ``state`` is both alerts' PERSISTED component (incident id and member count) and the two caps. It is recorded only
+    when the persisted sizes ALONE refuse the pair (never a refusal that the batch's own earlier links caused), so it is a pure function of its state: it holds for as long as the
+    state is the same, and it cannot be poisoned by a rolled-back transaction. ``known`` returns the reason only for an identical state. A soft refusal also needs the subject to be
+    routine again (a technique or a higher priority lifts it); that, an existing link between the two and the pair meeting in one component INSIDE the batch are the caller's checks.
+    Per process, LRU bounded (``correlation_refused_cache_size``, 0 = off)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._data: OrderedDict[tuple[str, str, str], tuple[str, Any]] = OrderedDict()
+
+    def known(self, tenant: str, subject: str, other: str, state: Any) -> str | None:  # noqa: ANN401
+        with self._lock:
+            hit = self._data.get((tenant, subject, other))
+            if hit is None or hit[1] != state:
+                return None
+            self._data.move_to_end((tenant, subject, other))
+            return hit[0]
+
+    def add(self, tenant: str, subject: str, other: str, state: Any, reason: str) -> None:  # noqa: ANN401
+        cap = max(0, get_settings().correlation_refused_cache_size)
+        if not cap:
+            return
+        with self._lock:
+            self._data[(tenant, subject, other)] = (reason, state)
+            self._data.move_to_end((tenant, subject, other))
+            while len(self._data) > cap:
+                self._data.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+REFUSED = RefusedPairs()
 
 
 def open_component_lookup(db: Any, tenant_id: str) -> Callable[[str], tuple[str, int] | None]:  # noqa: ANN401
@@ -172,4 +235,4 @@ def is_routine(facts: AlertFacts, priority: str) -> bool:
     return not facts.techniques and priority in ROUTINE_PRIORITIES
 
 
-__all__: list[Any] = ["FanoutBound", "SizeBound", "is_routine", "open_component_lookup", "short_hash", "without_hubs"]
+__all__: list[Any] = ["REFUSED", "FanoutBound", "RefusedPairs", "SizeBound","is_routine", "open_component_lookup", "short_hash", "without_hubs"]

@@ -59,7 +59,7 @@ INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
 CORR_FANOUT = Counter("tp_correlation_fanout_capped_total", "Hub entities (held by more alerts than TP_CORRELATION_FANOUT_CAP inside their rule window) met while correlating, once per hub per batch",
                       ["entity_type"], registry=REGISTRY)
-CORR_SIZE = Counter("tp_correlation_size_capped_total", "Links refused because they would grow a component past the size cap (soft: routine alerts past 200; hard: any alert past 1000)",
+CORR_SIZE = Counter("tp_correlation_size_capped_total", "Links refused because they would grow a component past the size cap (soft: routine alerts past 200; hard: any alert past 1000). A pair already refused for the same components and caps is skipped before the rules run, so this counts the FIRST refusal of a pair (and again after either component changes), not every chunk that meets it",
                     ["reason"], registry=REGISTRY)
 for _t in ("host", "user", "ip"):
     CORR_FANOUT.labels(_t)  # visible at zero from the first scrape

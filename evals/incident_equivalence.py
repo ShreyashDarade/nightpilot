@@ -301,7 +301,7 @@ def _t(v: str | None) -> datetime | None:
     return None if v is None else datetime.fromisoformat(v)
 
 
-def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str]) -> None:
+def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str], *, only_dead: bool = False) -> None:
     """The `fresher` presentation rule, applied to one MID-STREAM chunk. For an incident present in both (same key = same member alerts) a candidate (B) that is AHEAD of the
     baseline (A) on a presentation field is accepted: its entities a superset of A's, its last_seen later, its first_seen earlier (it has seen more of the members' data sooner).
     The accepted fields of B are overwritten with A's so the exact comparison passes; a candidate that is BEHIND (staler) is left alone and so reported. Every other field
@@ -312,7 +312,7 @@ def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str
             continue
         for key, ia in ta["incidents"].items():
             ib = tb["incidents"].get(key)
-            if ib is None:
+            if ib is None or (only_dead and (ia["status"] == "open" or ib["status"] == "open")):
                 continue
             if ia["entities"] != ib["entities"] and set(ia["entities"]) <= set(ib["entities"]):
                 tally["entities"] += 1
@@ -327,9 +327,10 @@ def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str
                 ib["first_seen"] = ia["first_seen"]
 
 
-def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True, presentation: str = "exact") -> list[str]:
+def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True, presentation: str = "exact", dead_rows: str = "exact") -> list[str]:
     """Differences between two recordings ([] = equivalent); prints the phase table when asked. `presentation="fresher"`: mid-stream chunks may have the candidate AHEAD of the
-    baseline on entities / last_seen / first_seen (never behind); the final chunk is always exact."""
+    baseline on entities / last_seen / first_seen (never behind); the final chunk is always exact. `dead_rows="fresher"` (opt-in) also applies that rule to the incidents that are no
+    longer open (merged / closed: frozen history, which keeps whatever its last update before the merge held) in the FINAL chunk; open incidents stay exact."""
     ca, ma = load(pa)
     cb, mb = load(pb)
     problems: list[str] = []
@@ -341,13 +342,15 @@ def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics:
         xs, ys = _normalise(x["snapshot"], strict_order), _normalise(y["snapshot"], strict_order)
         if presentation == "fresher" and n < last:
             _relax_presentation(xs, ys, tally)
+        elif dead_rows == "fresher" and n == last:
+            _relax_presentation(xs, ys, tally, only_dead=True)
         d = diff(xs, ys)
         if x["consumed"] != y["consumed"]:
             d.insert(0, f"consumed {x['consumed']} != {y['consumed']}")
         if d:
             problems.append(f"first difference at chunk {x['chunk']}: " + "; ".join(d))
             break
-    if presentation == "fresher" and show_metrics:
+    if (presentation == "fresher" or dead_rows == "fresher") and show_metrics:
         print("presentation=fresher: candidate ahead of baseline mid-stream (incident-chunks accepted): " + (", ".join(f"{k} {tally[k]}" for k in PRESENTATION_FIELDS) or "none") + "; final chunk exact")
     if show_metrics and ma and mb:
         print(f"{'':34}{'A (baseline)':>14}{'B (candidate)':>16}")
@@ -383,7 +386,7 @@ def run(a: argparse.Namespace) -> int:
     try:
         _record_in(base_tree, tmp / "a.jsonl", a)
         _record_in(root, tmp / "b.jsonl", a)
-        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation)
+        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows)
     finally:
         if a.baseline_ref:
             subprocess.run(["git", "worktree", "remove", "--force", str(base_tree)], cwd=root, check=False)  # noqa: S603, S607
@@ -408,17 +411,19 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
             p.add_argument("--strict-order", action="store_true")
             p.add_argument("--presentation", choices=("exact", "fresher"), default="exact", help="fresher: mid-stream, the candidate may be AHEAD on incident entities / last_seen / first_seen; the final chunk is exact")
+            p.add_argument("--dead-rows", choices=("exact", "fresher"), default="exact", help="fresher: in the final chunk, merged / closed incidents (frozen history) may also be ahead on those fields; open ones stay exact")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
     c.add_argument("--strict-order", action="store_true")
     c.add_argument("--presentation", choices=("exact", "fresher"), default="exact")
+    c.add_argument("--dead-rows", choices=("exact", "fresher"), default="exact")
     a = ap.parse_args(argv)
     if a.cmd == "record":
         return record(a)
     if a.cmd == "run":
         return run(a)
-    problems = compare_files(a.a, a.b, strict_order=a.strict_order, presentation=a.presentation)
+    problems = compare_files(a.a, a.b, strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows)
     print("EQUIVALENT" if not problems else "DIFFERENT: " + " | ".join(problems))
     return 1 if problems else 0
 

@@ -6,6 +6,8 @@ import type {
   AuditSink,
   AuditSinkVerify,
   Connector,
+  NetworkLabelEntry,
+  NetworkLabels,
   ConnectorJob,
   PortalSettings,
   RawPayload,
@@ -36,6 +38,7 @@ export const qk4 = {
   channels: ['notification-channels'] as const,
   deliveries: (c?: string) => ['notification-deliveries', c ?? 'all'] as const,
   sink: ['audit-sink'] as const,
+  networkLabels: ['network-labels'] as const,
   retention: ['retention'] as const,
   exports: ['data-exports'] as const,
   exp: (id: string) => ['data-export', id] as const,
@@ -122,6 +125,15 @@ export function useChannelMutations() {
 
 /* ------------------------------------------------------------------ audit sink, retention, export, metering */
 export const useAuditSink = (enabled = true) => useQuery({ queryKey: qk4.sink, queryFn: () => unwrap(http.get<AuditSink>('/v1/admin/audit-sink')), enabled, retry, refetchInterval: 20_000 });
+export const useNetworkLabels = (enabled = true) => useQuery({ queryKey: qk4.networkLabels, queryFn: () => unwrap(http.get<NetworkLabels>('/v1/admin/network-labels')), enabled, retry });
+/** Replaces the whole list. Which addresses detection ignores is a re-authentication moment (X-Reauth-Token). */
+export function useSaveNetworkLabels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entries, reauthToken }: { entries: NetworkLabelEntry[]; reauthToken?: string }) => unwrap(http.put<NetworkLabels>('/v1/admin/network-labels', { entries }, { reauthToken })),
+    onSuccess: (n) => qc.setQueryData(qk4.networkLabels, n),
+  });
+}
 export const useRetention = (enabled = true) => useQuery({ queryKey: qk4.retention, queryFn: () => unwrap(http.get<RetentionSettings>('/v1/admin/retention')), enabled, retry });
 /** Exports started in this browser session: the contract only guarantees GET /v1/admin/exports/{id}, not a list. */
 const EXPORTS_KEY = 'tp_export_ids';

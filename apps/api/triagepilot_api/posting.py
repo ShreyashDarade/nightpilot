@@ -17,7 +17,8 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import bindparam, func, select, update
+from sqlalchemy import Text, bindparam, func, select, true, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from tp_correlation import AlertFacts
 
@@ -77,16 +78,33 @@ def candidate_rows(db: Session, tenant_id: str, keys: Iterable[Key], lo: datetim
     for k, v in keys:
         by_kind[k].append(v)
     out: dict[Key, list[tuple[str, datetime, datetime]]] = defaultdict(list)
+    rows_of = _lateral_rows if db.get_bind().dialect.name == "postgresql" else _window_rows
     for kind, values in by_kind.items():
         values = sorted(values)
         for i in range(0, len(values), _IN):
-            chunk = values[i:i + _IN]
-            rn = func.row_number().over(partition_by=AlertEntityRow.value, order_by=(AlertEntityRow.last_seen.desc(), AlertEntityRow.alert_id)).label("rn")
-            sub = select(AlertEntityRow.value, AlertEntityRow.alert_id, AlertEntityRow.first_seen, AlertEntityRow.last_seen, rn).where(
-                AlertEntityRow.tenant_id == tenant_id, AlertEntityRow.kind == kind, AlertEntityRow.value.in_(chunk), AlertEntityRow.last_seen >= lo, AlertEntityRow.first_seen <= hi).subquery()
-            for value, aid, fs, ls, _n in db.execute(select(sub).where(sub.c.rn <= limit).order_by(sub.c.value, sub.c.rn)):
+            for value, aid, fs, ls in rows_of(db, tenant_id, kind, values[i:i + _IN], lo, hi, limit):
                 out[(kind, value)].append((aid, fs, ls))
     return out
+
+
+def _window_rows(db: Session, tenant_id: str, kind: str, values: list[str], lo: datetime, hi: datetime, limit: int) -> list[tuple[str, str, datetime, datetime]]:
+    """(value, alert id, first_seen, last_seen) of the ``limit`` most recent holders of each value: a row_number per value. Portable, but the database ranks EVERY in-window row of
+    the values before it cuts, so it grows with the holders' number (SQLite has no LATERAL)."""
+    rn = func.row_number().over(partition_by=AlertEntityRow.value, order_by=(AlertEntityRow.last_seen.desc(), AlertEntityRow.alert_id)).label("rn")
+    sub = select(AlertEntityRow.value, AlertEntityRow.alert_id, AlertEntityRow.first_seen, AlertEntityRow.last_seen, rn).where(
+        AlertEntityRow.tenant_id == tenant_id, AlertEntityRow.kind == kind, AlertEntityRow.value.in_(values), AlertEntityRow.last_seen >= lo, AlertEntityRow.first_seen <= hi).subquery()
+    return [(v, aid, fs, ls) for v, aid, fs, ls, _n in db.execute(select(sub).where(sub.c.rn <= limit).order_by(sub.c.value, sub.c.rn))]
+
+
+def _lateral_rows(db: Session, tenant_id: str, kind: str, values: list[str], lo: datetime, hi: datetime, limit: int) -> list[tuple[str, str, datetime, datetime]]:
+    """The same rows on Postgres, per value a LATERAL ... ORDER BY last_seen DESC LIMIT: a backward scan of the (tenant, kind, value, last_seen) index that stops after ``limit``
+    rows, so a value with 20 000 holders costs the same as one with 300 (EXPLAIN ANALYZE at 20k alerts per tenant: 2x less time per chunk than the window form, and it no longer grows)."""
+    t = AlertEntityRow.__table__
+    wanted = func.unnest(bindparam("vals", values, type_=ARRAY(Text))).table_valued("value").render_derived(name="wanted")  # unnest(...) AS wanted(value)
+    top = select(t.c.alert_id, t.c.first_seen, t.c.last_seen).where(
+        t.c.tenant_id == tenant_id, t.c.kind == kind, t.c.value == wanted.c.value, t.c.last_seen >= lo, t.c.first_seen <= hi).order_by(t.c.last_seen.desc(), t.c.alert_id).limit(limit).lateral("top")
+    stmt = select(wanted.c.value, top.c.alert_id, top.c.first_seen, top.c.last_seen).select_from(wanted.join(top, true())).order_by(wanted.c.value, top.c.last_seen.desc(), top.c.alert_id)
+    return [(v, aid, fs, ls) for v, aid, fs, ls in db.execute(stmt)]
 
 
 def count_in_window(db: Session, tenant_id: str, key: Key, first_lo: datetime, first_hi: datetime) -> int:

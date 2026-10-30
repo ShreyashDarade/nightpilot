@@ -1136,6 +1136,26 @@ export interface NotificationDelivery {
   error?: string | null;
 }
 
+/** Tenant source-address labels (api.md "Network labels"): addresses the password-spray signal does not count. */
+export const NETWORK_LABELS = ['shared_egress', 'authorized_scanner'] as const;
+export type NetworkLabelName = (typeof NETWORK_LABELS)[number];
+export interface NetworkLabelEntry {
+  cidr: string;
+  /** a NetworkLabelName; kept a string because the server is the authority and may add labels */
+  label: string;
+  note?: string | null;
+  expires_at?: string | null;
+}
+export interface NetworkLabels {
+  tenant_id: string;
+  entries: NetworkLabelEntry[];
+  /** false: the tenant's risk policy has no spray signal, so the labels have no effect yet */
+  pack_enabled: boolean;
+  version: number;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+
 export type AuditSinkKind = 'none' | 'syslog' | 's3';
 export interface AuditSink {
   kind: AuditSinkKind;

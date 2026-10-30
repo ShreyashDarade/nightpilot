@@ -12,7 +12,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import (
@@ -113,6 +113,19 @@ def open_member_sets(db: Session, tenant_id: str) -> dict[str, set[str]]:
     return got
 
 
+def open_owner(db: Session, tenant_id: str) -> dict[str, tuple[str, int]]:
+    """alert id -> (open incident id, its member count), built once per transaction from ``open_member_sets``."""
+    key = ("tp_open_owner", tenant_id)
+    got = db.info.get(key)
+    if got is None:
+        got = {}
+        for iid, members in open_member_sets(db, tenant_id).items():
+            for m in members:
+                got[m] = (iid, len(members))
+        db.info[key] = got
+    return got
+
+
 _IN = 400  # ids per IN (...) list
 
 
@@ -168,27 +181,126 @@ def _components(db: Session, tenant_id: str, seeds: set[str]) -> tuple[list[set[
     return [c for c in comps if c & seeds], links
 
 
-def _signature(alerts: list[AlertRow], edges: list[Any], ids: dict[str, list[str]]) -> str:
-    """Everything an incident's score is computed from: its alerts (score, priority, times, entities, title, the first events the chain scorer reads) and its links."""
+_policy_tag: str | None = None
+
+
+def _chain_policy_version() -> str:
+    global _policy_tag
+    if _policy_tag is None:
+        try:
+            from tp_risk_engine.chain_policy import DEFAULT_CHAIN_POLICY
+
+            _policy_tag = str(DEFAULT_CHAIN_POLICY.version)
+        except Exception:  # noqa: BLE001
+            _policy_tag = ""
+    return _policy_tag
+
+
+def _canon(v: Any) -> Any:  # noqa: ANN401
+    """A JSON-able value with the parts that differ between two otherwise identical scorings removed (``computed_at``) and floats rounded, so a stored score and a freshly
+    computed one hash the same."""
+    if isinstance(v, dict):
+        return {k: _canon(x) for k, x in sorted(v.items()) if k != "computed_at"}
+    if isinstance(v, (list, tuple)):
+        return [_canon(x) for x in v]
+    if isinstance(v, float):
+        return round(v, 9)
+    return v
+
+
+def edge_tuple(from_id: str, to_id: str, provenance: str, reasons: list[str]) -> tuple[str, str, str, str]:
+    return (from_id, to_id, "observed" if provenance == "observed" else "inferred", "; ".join(reasons)[:300])
+
+
+def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: list[str]) -> str:
+    """Everything the chain scorer reads about ONE member: its stored score, its first_seen, the ids of its first events and the links it has. It deliberately leaves out what the
+    scorer never reads (last_seen, title, entities, occurrence count): a repeat occurrence that changes none of this does not change the incident's score."""
     import hashlib
     import json
 
-    try:
-        from tp_risk_engine.chain_policy import DEFAULT_CHAIN_POLICY
+    body = [_canon(a.score or {}), a.first_seen.isoformat(), event_ids, sorted(edges)]
+    return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()[:20]  # noqa: S324 - a change detector, not a security use
 
-        policy = str(DEFAULT_CHAIN_POLICY.version)
-    except Exception:  # noqa: BLE001
-        policy = ""
-    body = [policy, sorted((e.from_alert_id, e.to_alert_id, e.kind, e.reason) for e in edges),
-            [(a.id, a.title, round(float(a.risk_score), 9), a.priority, a.first_seen.isoformat(), a.last_seen.isoformat(),
-              json.dumps(a.entities, sort_keys=True, default=str), (a.score or {}).get("policy_version"), ids.get(a.id, [])) for a in sorted(alerts, key=lambda x: x.id)]]
-    return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()  # noqa: S324 - a change detector, not a security use
+
+def chain_signature(sigs: dict[str, str]) -> str:
+    """The whole component's chain signature: the chain policy and every member's signature (membership included)."""
+    import hashlib
+    import json
+
+    return hashlib.sha1(json.dumps([_chain_policy_version(), sorted(sigs.items())]).encode()).hexdigest()  # noqa: S324
+
+
+def _merge_incident_entities(existing: list[dict[str, Any]], alerts: list[AlertRow]) -> list[dict[str, Any]]:
+    have = {(e["kind"], e["value"].lower()) for e in existing}
+    out = list(existing)
+    for a in alerts:
+        for e in a.entities:
+            k = (e["kind"], e["value"].lower())
+            if k not in have:
+                have.add(k)
+                out.append(e)
+    return out
+
+
+def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict[str, tuple[str, int]], flagged: set[str], now: datetime) -> tuple[set[str], list[str]]:
+    """The repeat-occurrence fast path. An alert already in an open incident, with no link created or changed in this batch, belongs to the same component as before. When what
+    the chain scorer reads about it (``member_sig``) equals what the incident was last scored with, the incident's score, stages, edges and title are exactly what they were:
+    only its presentation moves (last_seen, the entities it lists), which is ONE UPDATE, without reading the component, its events or its links, and without scoring.
+    Returns (the touched alerts that still need the full path, the incidents patched). Every touched alert of an incident takes the same route: one changed member sends the
+    incident to the full path."""
+    by_inc: dict[str, list[str]] = {}
+    rest: set[str] = set()
+    for aid in sorted(touched):
+        got = owner.get(aid)
+        if got is None or aid in flagged:
+            rest.add(aid)
+        else:
+            by_inc.setdefault(got[0], []).append(aid)
+    if not by_inc:
+        return rest, []
+    rows = {r.id: r for r in db.execute(select(IncidentRow.id, IncidentRow.member_sigs, IncidentRow.entities, IncidentRow.first_seen, IncidentRow.last_seen).where(
+        IncidentRow.tenant_id == tenant_id, IncidentRow.id.in_(sorted(by_inc))))}
+    eligible = {iid: ids for iid, ids in by_inc.items() if iid in rows and rows[iid].member_sigs is not None and all(a in rows[iid].member_sigs for a in ids)}
+    for iid, ids in by_inc.items():
+        if iid not in eligible:
+            rest.update(ids)
+    cand = sorted({a for ids in eligible.values() for a in ids})
+    if not cand:
+        return rest, []
+    alerts: dict[str, AlertRow] = {}
+    edges: dict[str, list[tuple[str, str, str, str]]] = {a: [] for a in cand}
+    ids_of: dict[str, list[str]] = {}
+    for i in range(0, len(cand), _IN):
+        chunk = cand[i:i + _IN]
+        for row in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(chunk))).scalars():
+            alerts[row.id] = row
+        ids_of.update(_member_event_ids(db, tenant_id, chunk))
+        for ln in db.execute(select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id, AlertLinkRow.provenance, AlertLinkRow.reasons).where(
+                AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None), AlertLinkRow.alert_id.in_(chunk) | AlertLinkRow.other_alert_id.in_(chunk))):
+            t = edge_tuple(ln.alert_id, ln.other_alert_id, ln.provenance, ln.reasons)
+            for end in (ln.alert_id, ln.other_alert_id):
+                if end in edges:
+                    edges[end].append(t)
+    patched: list[str] = []
+    for iid, ids in eligible.items():
+        stored = rows[iid].member_sigs
+        if any(a not in alerts or member_sig(alerts[a], edges[a], ids_of.get(a, [])) != stored[a] for a in ids):
+            rest.update(ids)  # something the chain scorer reads changed: the full path rescoring this incident
+            continue
+        members = [alerts[a] for a in ids]
+        entities = _merge_incident_entities(rows[iid].entities, members)
+        last = max([rows[iid].last_seen, *[m.last_seen for m in members]])
+        first = min([rows[iid].first_seen, *[m.first_seen for m in members]])
+        if entities != rows[iid].entities or last != rows[iid].last_seen or first != rows[iid].first_seen:
+            db.execute(update(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.id == iid).values(entities=entities, last_seen=last, first_seen=first, updated_at=now))
+            patched.append(iid)
+    return rest, patched
 
 
 def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-", batch_events: dict[str, list[Any]] | None = None) -> list[str]:
     """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents.
 
-    A component whose inputs (see ``_signature``) are the same as at its last scoring is left alone: same inputs give the same incident, so re-writing it (and its audit,
+    A component whose inputs (see ``chain_signature`` and ``member_sig``) are the same as at its last scoring is left alone: same inputs give the same incident, so re-writing it (and its audit,
     page and notification checks) is pure cost. ``batch_events`` are the events a batch just stored: for an alert ALL of whose events are in it (created in the batch)
     they are used instead of reading them back."""
     if not touched:
@@ -197,6 +309,13 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     changed: list[str] = []
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
     open_members = open_member_sets(db, tenant_id)
+    flagged: set[str] = db.info.pop(("tp_link_changed", tenant_id), set())  # alerts that gained a link or whose link changed in this batch (correlate_batch)
+    touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now)
+    changed.extend(patched)
+    if not touched:
+        db.info.pop(("tp_open_members", tenant_id), None)
+        db.info.pop(("tp_open_owner", tenant_id), None)
+        return changed
     open_incidents: list[IncidentRow] = []
     comps, link_rows = _components(db, tenant_id, touched)
     wanted = [iid for iid, members in open_members.items() if any(members & comp for comp in comps)]
@@ -236,9 +355,23 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         was_critical = bool(inc and inc.priority == "critical")
         inc_id = inc.id if inc else new_id("inc")
         ids = {a.id: ids_all.get(a.id, []) for a in alerts}
-        sig = _signature(alerts, edges, ids)
-        if inc is not None and inc.input_sig == sig:
-            continue  # nothing this incident is computed from has changed
+        by_member: dict[str, list[tuple[str, str, str, str]]] = {a.id: [] for a in alerts}
+        for e in edges:
+            t = (e.from_alert_id, e.to_alert_id, e.kind, e.reason)
+            for end in (e.from_alert_id, e.to_alert_id):
+                if end in by_member:
+                    by_member[end].append(t)
+        member_sigs = {a.id: member_sig(a, by_member[a.id], ids[a.id]) for a in alerts}
+        sig = chain_signature(member_sigs)
+        ents_now = _merge_incident_entities([], alerts)
+        if inc is not None and inc.input_sig == sig and inc.member_sigs == member_sigs and sorted(inc.alert_ids) == sorted(comp):
+            # what the chain scorer reads is unchanged: the score, stages, edges and title stand; only the presentation (entities, times) can have moved
+            title0 = top.title if len(alerts) == 1 else f"{top.title} (+{len(alerts) - 1} linked alerts)"
+            if inc.entities != ents_now or inc.last_seen != max(a.last_seen for a in alerts) or inc.first_seen != min(a.first_seen for a in alerts) or inc.title != title0[:400]:
+                inc.entities, inc.title = ents_now, title0[:400]
+                inc.first_seen, inc.last_seen, inc.updated_at = min(a.first_seen for a in alerts), max(a.last_seen for a in alerts), now
+                changed.append(inc.id)
+            continue
         in_batch = {a.id: sorted(batch_events[a.id], key=lambda e: (e.event_time, e.id))[:EVENTS_PER_ALERT] for a in alerts
                     if batch_events and a.id in batch_events and a.occurrence_count == len(batch_events[a.id])}
 
@@ -254,14 +387,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
                                                    first_seen=a.first_seen, last_seen=a.last_seen))
         inputs = IncidentInputs(tenant_id=tenant_id, incident_id=inc_id, alerts=alert_inputs, edges=edges)
         score = _score_incident(inputs, event_ids=ids if cache is not None else None, load_events=events_of if cache is not None else None)
-        ents: list[dict[str, Any]] = []
-        have: set[tuple[str, str]] = set()
-        for a in alerts:
-            for e in a.entities:
-                k = (e["kind"], e["value"].lower())
-                if k not in have:
-                    have.add(k)
-                    ents.append(e)
+        ents = ents_now
         title = top.title if len(alerts) == 1 else f"{top.title} (+{len(alerts) - 1} linked alerts)"
         first = min(a.first_seen for a in alerts)
         last = max(a.last_seen for a in alerts)
@@ -269,7 +395,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             title=title[:400], priority=score.priority.value, score=score.score, stage_reached=score.stage_reached,
             stages_seen=list(score.stages_seen), alert_ids=sorted(comp), entities=ents,
             edges=[e.model_dump(mode="json") for e in edges], first_seen=first, last_seen=last,
-            forced_by_rule=score.forced_by_rule, score_detail=score.model_dump(mode="json"), updated_at=now, input_sig=sig,
+            forced_by_rule=score.forced_by_rule, score_detail=score.model_dump(mode="json"), updated_at=now, input_sig=sig, member_sigs=member_sigs,
         )
         if inc is None:
             inc = IncidentRow(id=inc_id, tenant_id=tenant_id, status="open", paged=False, created_at=now,
@@ -299,6 +425,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         _maybe_page(db, inc, score, now, correlation_id)
         changed.append(inc.id)
     db.info.pop(("tp_open_members", tenant_id), None)  # the member lists changed: the next reader re-reads them
+    db.info.pop(("tp_open_owner", tenant_id), None)
     return changed
 
 

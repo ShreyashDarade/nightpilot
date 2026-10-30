@@ -1,18 +1,73 @@
 # TriagePilot AI
 
-**AI-assisted security alert triage, investigation, case management and approval-gated response.**
-
-TriagePilot sits on top of the tools a SOC already runs (Wazuh, Elastic, EDR, identity and cloud logs).
-It normalises their alerts, scores them with an explainable deterministic risk model, runs constrained
-AI investigations whose every claim cites stored evidence, and turns verified findings into cases and
-response actions that a human must approve. It is an investigation and workflow layer, not a SIEM.
-
-> Status: **Phases 1, 1.5, 2 and 3 built and running end to end.** Hosted investigations are live-verified on
-> OpenAI and Moonshot with real keys. Working name, pending trademark clearance. See [Roadmap](#roadmap).
+**An AI assistant for security teams: it sorts the flood of security alerts, works out which ones are real threats,
+gathers the evidence, and helps people respond, with a human approving every action.**
 
 ![Command Deck overview](assets/screenshots/overview.png)
 
-## Highlights
+## In plain English
+
+**The problem.** Every company's computers, networks and cloud accounts produce a constant stream of security
+warnings ("alerts"): a strange login, a suspicious file, a password typed wrong fifty times. A typical security team
+gets thousands a day. Most are harmless, but a few are the start of a real attack, and finding those few by hand is
+slow, tiring and easy to get wrong. Real attacks get missed because people are buried in noise.
+
+**What TriagePilot does.** It works like a tireless junior analyst who sits next to the security team:
+
+1. **Collects** the alerts from the security tools the company already uses, and puts them all in one place, in one format.
+2. **Sorts them by danger.** Each alert gets a risk score from 0 to 100, with a plain explanation of *why*
+   (for example "this server is critical" or "this login came from a new country"). The score comes from fixed,
+   checkable rules, not from AI guesswork, so the same alert always gets the same score.
+3. **Connects the dots.** Several small, harmless-looking alerts can be steps of one attack (a phishing email, then a
+   stolen login, then data being copied out). TriagePilot links them into a single "incident" and raises the alarm,
+   paging a person when it is serious.
+4. **Investigates.** On request, an AI investigator gathers the facts and writes up what probably happened. Every
+   statement it makes points to the evidence it came from, and a checker throws out anything it can't back up.
+5. **Helps respond, with a human in charge.** It can suggest actions such as "lock this account" or "isolate this
+   laptop", but nothing happens until a person approves it, and a second person must sign off on risky actions.
+6. **Keeps a record.** Every decision, approval and action is logged in a tamper-evident audit trail, and the team
+   gets reports on how fast threats are handled.
+
+**Who it's for.** Security operations teams (often called a *SOC*, "security operations centre") inside a company,
+and service providers who watch the security of many client companies at once. Each client's data stays fully
+separate from every other client's.
+
+**Why it's useful.**
+- Analysts spend their time on the alerts that matter, instead of wading through noise.
+- Real attacks surface faster, because related alerts are joined up and scored together.
+- AI does the legwork, but people stay in control: it never takes action on its own, and it always shows its evidence.
+- It works with or without outside AI services. Companies can plug in their own AI provider (Claude, OpenAI,
+  Mistral or Moonshot) with their own key, or run with no external AI at all.
+
+**What it is not.** It doesn't replace the tools that collect security logs (such as Wazuh or Elastic); it sits on
+top of them. And it doesn't replace security analysts; it makes them faster and more accurate.
+
+**Words you'll see below:** an *alert* is one warning from a security tool; an *incident* is a group of related
+alerts that look like one attack; a *case* is the team's working file for handling an incident; a *tenant* is one
+customer organisation, whose data is kept separate from everyone else's.
+
+> **Status:** Phases 1, 1.5, 2, 3 and the Phase 4 production features are built and running end to end; hosted AI
+> investigations are live-verified on OpenAI and Moonshot with real keys. Not yet released: the production load test
+> (release gate 5) is still being worked through. Working name, pending trademark clearance. See [Roadmap](#roadmap).
+
+## What's in the console
+
+| Area | What you can do |
+|---|---|
+| Overview | Command Deck: threat radar, open alerts by priority, alert trend, SLA queue, connector and model health |
+| Alerts | Keyboard-first queue; alert detail with explainable risk ring (missing inputs shown, never counted as zero), evidence vs AI panels, audit timeline |
+| Investigations | Start an AI investigation, watch its execution graph stream live, read claim-level cited findings and the verifier result, give feedback |
+| Incidents & paging | Attack-chain incidents with kill-chain timeline and score history; persistent Critical paging banner with SLA countdown and acknowledge |
+| Review queue | Low-score, low-context alerts routed to a human; never auto-suppressed |
+| Cases & approvals | Case workspace and timeline; propose response actions; hold-to-approve with separation of duties and re-authentication; evidence export with hashes |
+| Threat hunting | Structured query builder (filters are the scope, text only narrows), saved and versioned hunts with parameters, stored reproducible runs, evidence export, AI-suggested hunts you load but never auto-run |
+| Intelligence | Offline IOC lookup with sources, confidence, freshness, TLP and sightings in your tenant; ATT&CK matrix with alert-count heat; assets; vulnerabilities with known-exploited flags |
+| Reports | Live SOC metrics (time to triage/close, SLA breaches, pages, actions, AI usage) in your timezone; SOC, incident and executive reports with a cited, verified AI summary; JSON, CSV and print-ready HTML export; schedules |
+| Agent safety | Decoys (honeytokens), registered agent identities with out-of-scope detection, platform agent health, kill switch |
+| AI models | Pick Claude, OpenAI, Mistral or Moonshot (Kimi) per purpose with your own API key (write-only, encrypted, re-auth to change), test the connection, choose a model from the provider's live list, set hosted-use, fallback, redaction and budgets, and see usage, cost and latency per provider |
+| Administration | Connectors and their health, hash-chained audit log |
+
+## Why it can be trusted (design principles)
 
 - **Evidence before narrative.** AI findings are claim-by-claim citations to stored evidence. A verifier
   rejects citations outside the run's evidence set and downgrades unsupported claims.
@@ -33,23 +88,6 @@ response actions that a human must approve. It is an investigation and workflow 
 - **Attack-chain scoring.** Linked low alerts that progress through kill-chain stages escalate to an incident
   that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
   sandbox egress.
-
-## What's in the console
-
-| Area | What you can do |
-|---|---|
-| Overview | Command Deck: threat radar, open alerts by priority, alert trend, SLA queue, connector and model health |
-| Alerts | Keyboard-first queue; alert detail with explainable risk ring (missing inputs shown, never counted as zero), evidence vs AI panels, audit timeline |
-| Investigations | Start an AI investigation, watch its execution graph stream live, read claim-level cited findings and the verifier result, give feedback |
-| Incidents & paging | Attack-chain incidents with kill-chain timeline and score history; persistent Critical paging banner with SLA countdown and acknowledge |
-| Review queue | Low-score, low-context alerts routed to a human; never auto-suppressed |
-| Cases & approvals | Case workspace and timeline; propose response actions; hold-to-approve with separation of duties and re-authentication; evidence export with hashes |
-| Threat hunting | Structured query builder (filters are the scope, text only narrows), saved and versioned hunts with parameters, stored reproducible runs, evidence export, AI-suggested hunts you load but never auto-run |
-| Intelligence | Offline IOC lookup with sources, confidence, freshness, TLP and sightings in your tenant; ATT&CK matrix with alert-count heat; assets; vulnerabilities with known-exploited flags |
-| Reports | Live SOC metrics (time to triage/close, SLA breaches, pages, actions, AI usage) in your timezone; SOC, incident and executive reports with a cited, verified AI summary; JSON, CSV and print-ready HTML export; schedules |
-| Agent safety | Decoys (honeytokens), registered agent identities with out-of-scope detection, platform agent health, kill switch |
-| AI models | Pick Claude, OpenAI, Mistral or Moonshot (Kimi) per purpose with your own API key (write-only, encrypted, re-auth to change), test the connection, choose a model from the provider's live list, set hosted-use, fallback, redaction and budgets, and see usage, cost and latency per provider |
-| Administration | Connectors and their health, hash-chained audit log |
 
 ## UI
 
@@ -171,6 +209,8 @@ under 30 ms on both. Use Postgres (`make dev` with Docker) for anything that res
 | `l2@acme.test` | Responder L2 |
 | `manager@acme.test` | SOC manager (can approve actions) |
 | `admin@northstar.test` | MSSP platform admin (all tenants) |
+| `auditor@acme.test` | Auditor (read-only compliance views) |
+| `customer@acme.test` | Customer viewer (MSSP customer portal) |
 | `analyst@globex.test` | Analyst in a second tenant (isolation demo) |
 | `l2@globex.test` · `manager@globex.test` | Responder and SOC manager in the second tenant |
 
@@ -439,7 +479,7 @@ to the API and the gateway, and the gateway only to public 443.
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
 | 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
-| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0031); async intake built (stored + queued, consumed in batches); the load gate at 120 events/s failed (r5) and its fixes (one writer per tenant, rollups off the request path, single-leader recovery, sweeper, worker metrics) are in, gate r6 pending, see `docs/supervisor/STATUS.md` |
+| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0033); async intake built (stored + queued, consumed in batches); the load gate at 120 events/s failed (r5) and its fixes (one writer per tenant, rollups off the request path, single-leader recovery, sweeper, worker metrics) are in; gate r6 failed on API CPU and partition placement, those fixes are in and gate r7 is running |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
 
 **Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
@@ -449,8 +489,8 @@ that a background flusher keeps current (a write only appends a dirty-bucket mar
 results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
 time (a database lease).
 
-Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: about 50 events/s per consumer process on mixed traffic measured locally, gate r6 on the prod stack pending); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
-ingest; a `customer_viewer` user needs the shared `Role` schema updated before it can sign in; the opt-in live tests
+Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: about 50 events/s per consumer process on mixed traffic measured locally, the prod-stack load gate is not yet passing); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
+ingest; the opt-in live tests
 (Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral are supported but not live-verified (not required for this release).
 
 Optional backends (all off by default, the laptop runs without them): `TP_SEARCH_BACKEND=elasticsearch` mirrors alert and

@@ -663,7 +663,8 @@ class IncidentRow(Base):
     """Connected component of correlated alerts, scored by the deterministic chain scorer (Phase 1.5)."""
 
     __tablename__ = "incidents"
-    input_sig: Mapped[str | None] = mapped_column(String(40), nullable=True)  # hash of everything the last scoring read: an unchanged component is not rescored
+    input_sig: Mapped[str | None] = mapped_column(String(40), nullable=True)  # hash of everything the chain scorer read at the last scoring (see incidents.chain_signature): an unchanged component is not rescored
+    member_sigs: Mapped[dict[str, str] | None] = mapped_column(JSONType, nullable=True)  # alert id -> that member's chain signature: which members changed, without loading the component
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | merged | closed

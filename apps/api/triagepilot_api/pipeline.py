@@ -500,6 +500,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: in
     recency = {r.id: i for i, r in enumerate(rows)}  # rows are newest first
     changed = 0
     new_links: list[dict[str, Any]] = []
+    link_changed: set[str] = db.info.setdefault(("tp_link_changed", tenant), set())  # read by refresh_incidents: these alerts' incidents cannot take the repeat-occurrence fast path
     fanout = FanoutBound(tenant, facts, index)
     sizes = SizeBound(open_component_lookup(db, tenant))
     for a in alerts:
@@ -525,9 +526,11 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: in
                 pending = SimpleNamespace(unlinked_at=None, reasons=ln.reasons)  # (a later alert of this batch may meet the same pair)
                 have[(a.id, ln.other_alert_id)] = have[(ln.other_alert_id, a.id)] = pending
                 changed += 1
+                link_changed.update((a.id, ln.other_alert_id))
             elif existing.unlinked_at is None and existing.reasons != ln.reasons:
                 existing.reasons = ln.reasons
                 existing.rule_version = RULESET_VERSION
+                link_changed.update((a.id, ln.other_alert_id))
     if new_links:  # ONE multi-row INSERT .. ON CONFLICT DO NOTHING per chunk (an ORM add per link was one statement each: 24 of them, 170 ms apiece, in a profiled batch)
         db.flush()
         insert_links(db, new_links)

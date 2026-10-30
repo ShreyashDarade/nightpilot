@@ -425,6 +425,20 @@ class NormalizedEventRow(Base):
     search_text: Mapped[str] = mapped_column(Text, default="")
 
 
+class AlertEntityRow(Base):
+    """One row per (alert, entity or technique): the posting table correlation reads candidates from (see triagepilot_api.posting). kind is a letter (h host, u user, i ip, d domain,
+    x file hash, t technique); the value is normalized like the correlation facts (lowercase, except ip and technique)."""
+
+    __tablename__ = "alert_entities"
+    __table_args__ = (Index("ix_alert_entities_lookup", "tenant_id", "kind", "value", "last_seen", postgresql_with={"fillfactor": 70}), {"postgresql_with": {"fillfactor": 70}})  # every repeat updates last_seen
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    alert_id: Mapped[str] = mapped_column(String(64), ForeignKey("alerts.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(1), primary_key=True)
+    value: Mapped[str] = mapped_column(String(300), primary_key=True)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class AlertLinkRow(Base):
     __tablename__ = "alert_links"
     __table_args__ = (UniqueConstraint("tenant_id", "alert_id", "other_alert_id"),)

@@ -8,6 +8,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.orm import defer
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import AlertSummary, Entity, IncidentScore, Priority
@@ -30,6 +31,7 @@ from ..db.models import (
 )
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
+from ..incidents import _RANK as INCIDENT_PRIORITIES
 from ..incidents import min_priority_ok
 from ..killswitch import engaged_for, state_dict
 from ..runs import request_cancel
@@ -115,9 +117,13 @@ def list_incidents(ctx: RequestContext = Depends(current), status: str | None = 
     stmt = select(IncidentRow).where(IncidentRow.tenant_id == ctx.tenant_id, IncidentRow.status != "merged")
     if status:
         stmt = stmt.where(IncidentRow.status == status)
-    rows = ctx.db.execute(stmt.order_by(IncidentRow.score.desc(), IncidentRow.last_seen.desc(), IncidentRow.id)).scalars().all()
-    rows = [r for r in rows if min_priority_ok(r.priority, min_priority.value if min_priority else None)]
-    page, nxt = paginate(rows[off: off + limit + 1], off, limit)
+    if min_priority:  # in SQL: every incident of the tenant used to be loaded, JSON and all, and filtered in Python (cost proportional to the tenant's whole history)
+        stmt = stmt.where(IncidentRow.priority.in_([p for p in INCIDENT_PRIORITIES if min_priority_ok(p, min_priority.value)]))
+    rows = ctx.db.execute(  # the page only, without the heavy columns the summary never shows (score detail, edges, score history)
+        stmt.options(defer(IncidentRow.score_detail), defer(IncidentRow.edges), defer(IncidentRow.score_history))
+        .order_by(IncidentRow.score.desc(), IncidentRow.last_seen.desc(), IncidentRow.id).offset(off).limit(limit + 1)
+    ).scalars().all()
+    page, nxt = paginate(list(rows), off, limit)
     return ok(ctx, [_inc_summary(r) for r in page], nxt)
 
 

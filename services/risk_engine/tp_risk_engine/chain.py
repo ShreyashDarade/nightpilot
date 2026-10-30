@@ -14,10 +14,12 @@ least one observed/analyst-confirmed link (heuristic-only links cannot page).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from triagepilot_schemas import (
     ChainEntry,
@@ -205,6 +207,40 @@ def is_incident_reproducible(
 # ------------------------------------------------------------------ helpers
 
 
+Candidates = list[tuple[str, str | None, datetime, Entity | None]]  # (stage, technique, time of the first event that shows it, that event's entity)
+
+
+def candidates_digest(items: Candidates, exempt: int) -> str:
+    """A stable hash of EXACTLY what `score_incident` reads from one alert's events: its stage candidates and its count of exempt events. Two event lists with the same digest score
+    the same, whatever their ids: so a repeat occurrence that shows no new stage leaves it, and the incident signature built on it, unchanged."""
+    body = [[stage, tech, t.isoformat(), ent.model_dump(mode="json") if ent is not None else None] for stage, tech, t, ent in items]
+    return hashlib.sha1(json.dumps([body, exempt], sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest()[:20]
+
+
+class Absorbed(NamedTuple):
+    """The result of `StageCache.absorb`: the alert's event ids after the new events (the new cache key), its candidates, exempt count and `candidates_digest`."""
+
+    event_ids: tuple[str, ...]
+    items: Candidates
+    exempt: int
+    digest: str
+
+
+def _scan(ordered: Sequence[NormalizedEvent], cp: ChainPolicy, seen: set[tuple[str, str | None]], items: Candidates) -> int:
+    """Append the candidates of `ordered` (in scan order) to `items`, extending `seen`; returns how many of the events were exempt."""
+    exempt = 0
+    for ev in ordered:
+        if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
+            exempt += 1  # sanctioned activity (e.g. a matched change ticket) does not build a chain
+            continue
+        for stage, tech in _event_stages(ev, cp):
+            if (stage, tech) in seen or stage not in cp.stages:
+                continue
+            seen.add((stage, tech))
+            items.append((stage, tech, ev.event_time, _pick_entity(ev)))
+    return exempt
+
+
 class StageCache:
     """Per-alert stage candidates for `score_incident`, bounded (LRU). Key: (alert id, the ids of its events in time order, chain policy version, exempt fields).
 
@@ -215,6 +251,7 @@ class StageCache:
     def __init__(self, max_alerts: int = 20000) -> None:
         self.max_alerts = max_alerts
         self._d: OrderedDict[tuple[Any, ...], tuple[list[tuple[str, str | None, datetime, Entity | None]], int]] = OrderedDict()
+        self._tail: dict[tuple[Any, ...], tuple[datetime, str]] = {}  # key -> (event_time, id) of the LAST event the entry covers: what `absorb` checks new events against
         self.hits = 0
         self.misses = 0
 
@@ -227,11 +264,16 @@ class StageCache:
         self.hits += 1
         return v
 
-    def put(self, key: tuple[Any, ...], value: tuple[list[tuple[str, str | None, datetime, Entity | None]], int]) -> None:
+    def put(self, key: tuple[Any, ...], value: tuple[list[tuple[str, str | None, datetime, Entity | None]], int], tail: tuple[datetime, str] | None = None) -> None:
         self._d[key] = value
         self._d.move_to_end(key)
+        if tail is not None:
+            self._tail[key] = tail
+        else:
+            self._tail.pop(key, None)  # (an entry without a tail can be served, but never absorbed into: its order cannot be checked)
         while len(self._d) > self.max_alerts:
-            self._d.popitem(last=False)
+            old, _ = self._d.popitem(last=False)
+            self._tail.pop(old, None)
 
     @staticmethod
     def key(alert_id: str, event_ids: Sequence[str], cp: ChainPolicy | None = None) -> tuple[Any, ...]:
@@ -245,9 +287,58 @@ class StageCache:
     def invalidate(self, alert_id: str) -> None:
         for k in [k for k in self._d if k[0] == alert_id]:
             del self._d[k]
+            self._tail.pop(k, None)
 
     def clear(self) -> None:
         self._d.clear()
+        self._tail.clear()
+
+    def digest_for(self, alert_id: str, event_ids: Sequence[str], chain_policy: ChainPolicy | None = None) -> str | None:
+        """`candidates_digest` of a cached entry, or None when it is not cached (does not touch hit/miss counters or LRU order)."""
+        v = self._d.get(self.key(alert_id, event_ids, chain_policy))
+        return None if v is None else candidates_digest(v[0], v[1])
+
+    def absorb(self, alert_id: str, old_event_ids: Sequence[str], new_events: Sequence[NormalizedEvent], chain_policy: ChainPolicy | None = None, *,
+               limit: int | None = None) -> Absorbed | None:
+        """Extend a cached entry with events that arrived after it, scanning only those: the result is EXACTLY what the full scan of (old + new events) in (event_time, id) order
+        gives (the order `_member_event_ids` / `_load_events` use), so a repeat does not have to reload and rescan the alert.
+
+        Returns None, and the caller falls back to the normal path, whenever exactness cannot be shown: the old entry is not cached (or has no recorded tail), a new event sorts
+        BEFORE the entry's last event (a late arrival would change which event shows a stage), a new event is already covered, or the times cannot be compared.
+        `limit` is the alert's event window (the first N events in order): an entry already at the window absorbs nothing (its candidates cannot change); otherwise only the
+        first `limit - len(old)` new events count. The new entry is stored under the new key and the old one is dropped (it is superseded)."""
+        cp = chain_policy or DEFAULT_CHAIN_POLICY
+        old = tuple(old_event_ids)
+        old_key = self.key(alert_id, old, cp)
+        entry = self._d.get(old_key)
+        if entry is None:
+            return None
+        tail = self._tail.get(old_key)
+        if tail is None and old:
+            return None
+        try:
+            new = sorted(new_events, key=lambda e: (e.event_time, e.id))
+            ids = [e.id for e in new]
+            if len(set(ids)) != len(ids) or not set(ids).isdisjoint(old):
+                return None
+            if new and tail is not None and (new[0].event_time, new[0].id) < tail:
+                return None
+        except TypeError:  # naive against aware times, or any other incomparable pair
+            return None
+        take = new if limit is None else new[: max(0, limit - len(old))]
+        items, exempt = list(entry[0]), entry[1]
+        if take:
+            seen = {(stage, tech) for stage, tech, _t, _e in items}
+            exempt += _scan(take, cp, seen, items)
+            new_ids = old + tuple(e.id for e in take)
+            new_key = self.key(alert_id, new_ids, cp)
+            del self._d[old_key]
+            self._tail.pop(old_key, None)
+            self.put(new_key, (items, exempt), (take[-1].event_time, take[-1].id))
+        else:
+            new_ids = old
+            self._d.move_to_end(old_key)
+        return Absorbed(new_ids, items, exempt, candidates_digest(items, exempt))
 
     def __len__(self) -> int:
         return len(self._d)
@@ -278,21 +369,11 @@ def _alert_candidates(
         raise ValueError(f"stage candidates for alert {al.alert_id} are not cached and no events were supplied (pass them or a load_events callback)")
     if ordered is None or events is not al.events:
         ordered = sorted(events, key=lambda e: e.event_time)
-    items: list[tuple[str, str | None, datetime, Entity | None]] = []
-    exempt = 0
-    seen: set[tuple[str, str | None]] = set()
-    for ev in ordered:
-        if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
-            exempt += 1  # sanctioned activity (e.g. a matched change ticket) does not build a chain
-            continue
-        for stage, tech in _event_stages(ev, cp):
-            if (stage, tech) in seen or stage not in cp.stages:
-                continue
-            seen.add((stage, tech))
-            items.append((stage, tech, ev.event_time, _pick_entity(ev)))
+    items: Candidates = []
+    exempt = _scan(ordered, cp, set(), items)
     result = (items, exempt)
     if cache is not None and key is not None:
-        cache.put(key, result)
+        cache.put(key, result, max(((e.event_time, e.id) for e in ordered), default=None))
     return result
 
 

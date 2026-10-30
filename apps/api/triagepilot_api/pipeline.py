@@ -22,7 +22,8 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit, network_labels, tenant_policy
+from . import agentic, ai_plane, audit, correlation_bound, network_labels, posting, tenant_policy
+from .config import get_settings
 from .correlation_bound import FanoutBound, SizeBound, is_routine, open_component_lookup, without_hubs
 from .db.models import (
     AlertLinkRow,
@@ -258,8 +259,8 @@ def _facts(a: AlertRow) -> AlertFacts:
 
 
 def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
-    """One alert (the synchronous path): the batch path with a batch of one and a small candidate pool, so the same bounds apply."""
-    return correlate_batch(db, [alert], now, pool=300)
+    """One alert (the synchronous path): the batch path with a batch of one, so the same bounds apply."""
+    return correlate_batch(db, [alert], now)
 
 
 # ------------------------------------------------------------------ batch support (the intake consumer)
@@ -329,6 +330,7 @@ def finish_batch(db: Session, ctx: BatchCtx) -> None:
     if ctx.pending_assets:
         db.info.setdefault("tp_touched", set()).add((ctx.pending_assets[0]["tenant_id"], "assets"))
     db.flush()
+    posting.flush(db)  # the entity posting rows of the batch's alerts (correlation reads its candidates from them)
 
 
 # ------------------------------------------------------------------ main entry
@@ -401,7 +403,10 @@ def process_raw(
             won = insert_ignore(db, AlertRow, values, conflict=["tenant_id", "fingerprint"])
             alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
             created = won and alert.id == new_id_
-    if not created:
+    if created:
+        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques))
+    else:
+        known_keys = posting.keys_for(alert.entities, alert.attack_techniques)
         alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
         alert.first_seen = min(alert.first_seen, ev.event_time)
         alert.last_seen = max(alert.last_seen, ev.event_time)
@@ -409,6 +414,8 @@ def process_raw(
         alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
         if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
             alert.status = "triaging"
+        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques) - known_keys)  # only what this occurrence adds
+        posting.note_touched(db, alert)  # first_seen / last_seen of its rows
     if batch is not None:
         batch.dirty_alerts[alert.id] = alert
         if dedup:
@@ -432,6 +439,7 @@ def process_raw(
     ))
     if batch is None:
         db.flush()
+        posting.flush(db)
     if not defer_scoring:
         score_alert(db, enrich, alert, now, new_events=[ev])
         correlate_alert(db, alert, now)
@@ -464,15 +472,68 @@ def process_raw(
 
 
 CANDIDATE_CAP = 300  # linked-candidate cap per alert (the same bound the per-alert path had)
-CANDIDATE_POOL = 5000  # alerts read ONCE per batch as correlation candidates
 
 
-def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: int = CANDIDATE_POOL) -> int:
-    """Correlate every alert of a batch in one pass. The candidate alerts (everything inside the widest 24 h window around the batch) are read ONCE, with only the
-    columns the rules read, turned into facts ONCE, and indexed by entity/technique in memory; each alert is then compared only with the candidates it shares an
-    observable with (the rules need at least one shared host/user/hash/IP/domain/technique to produce a link at all). Existing links are read with one query.
-    The links produced are the same as the per-alert path's for every pair the rules can link; only the arbitrary 300-row sample is replaced by 'the 300 most
-    recent alerts sharing something'.
+_KINDS = (("h", "hosts"), ("u", "users"), ("i", "ips"), ("d", "domains"), ("x", "hashes"), ("t", "techniques"))
+
+
+def _candidate_index(db: Session, tenant: str, own: dict[str, AlertFacts], facts: dict[str, AlertFacts], lo: datetime, hi: datetime
+                     ) -> tuple[dict[tuple[str, str], list[str]], dict[tuple[str, str, str], bool]]:
+    """The entity index correlation works from, for the batch's alerts ``own`` (``facts`` is extended in place with the candidates' facts), read from the posting table.
+
+    Host / user / ip keys are read in TWO steps: the K+1 most recent holders first (<= K holders = the list is complete and the key is no hub for anybody), and 301 only for a key
+    some subject does not already know to be a hub. A capped list (ordered by last_seen) cannot always decide a subject's hub count (the holders inside ITS window, by first_seen): it
+    can when it is complete, when 101 of its rows are inside the window, or when its oldest row ended before the window began; otherwise one exact COUNT decides (and is
+    reported as a refetch). Domains, hashes and techniques are not capped by hubs: 301 rows."""
+    from . import metrics
+
+    k = get_settings().correlation_fanout_cap
+    holders_of: dict[tuple[str, str], list[AlertFacts]] = {}
+    for f in own.values():
+        for kind, attr in _KINDS:
+            for v in getattr(f, attr):
+                holders_of.setdefault((kind, v), []).append(f)
+    hubby = {key for key in holders_of if key[0] in correlation_bound.HUB_KINDS}
+    held = posting.candidate_rows(db, tenant, set(holders_of) - hubby, lo, hi, posting.ROWS_PER_KEY)
+    held.update(posting.candidate_rows(db, tenant, hubby, lo, hi, k + 1))
+
+    def inside(rows: list[tuple[str, datetime, datetime]], s: AlertFacts, kind: str) -> int:
+        w = correlation_bound.window_of(kind)
+        return sum(1 for _aid, fs, _ls in rows if s.first_seen - w <= fs <= s.last_seen + w)
+
+    widen = [key for key in hubby if len(held.get(key, ())) > k and any(inside(held[key], s, key[0]) <= k for s in holders_of[key])]
+    if widen:  # not a certain hub for everybody: the 301 most recent
+        for key in widen:
+            metrics.CORR_REFETCH.labels(correlation_bound.type_of(key[0])).inc()
+        held.update(posting.candidate_rows(db, tenant, set(widen), lo, hi, posting.ROWS_PER_KEY))
+    overrides: dict[tuple[str, str, str], bool] = {}
+    for key in widen:
+        rows = held[key]
+        if len(rows) < posting.ROWS_PER_KEY:
+            continue  # complete
+        w = correlation_bound.window_of(key[0])
+        for s in holders_of[key]:
+            if inside(rows, s, key[0]) > k or rows[-1][2] < s.first_seen - w:
+                continue  # a hub for sure, or the list reaches back past the window: the list decides
+            overrides[(key[0], key[1], s.id)] = posting.count_in_window(db, tenant, key, s.first_seen - w, s.last_seen + w) > k
+            metrics.CORR_REFETCH.labels(correlation_bound.type_of(key[0])).inc()
+    metrics.CORR_POSTING_ROWS.inc(sum(len(r) for r in held.values()))
+    facts.update(posting.load_facts(db, tenant, {aid for rows in held.values() for aid, _fs, _ls in rows} - set(own), _facts))
+    index: dict[tuple[str, str], list[str]] = {key: [aid for aid, _fs, _ls in rows if aid in facts] for key, rows in held.items()}
+    for key, subjects in holders_of.items():  # (the batch's own alerts are always holders of their own entities, whatever the posting rows say)
+        holders = index.setdefault(key, [])
+        for sf in subjects:
+            if sf.id not in holders:
+                holders.append(sf.id)
+    return index, overrides
+
+
+def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
+    """Correlate every alert of a batch in one pass. The candidates are found through the entity posting table (``posting``): per entity of the batch, an indexed lookup of its
+    most recent holders inside the widest 24 h window around the batch (the rules need at least one shared host/user/hash/IP/domain/technique to produce a link at all). Only the
+    candidates' facts (the columns the rules read) are loaded, once. Existing links are read with one query. No read of the tenant's recent alerts, however many there are.
+    The links produced are the same as the old pool read's for every pair the rules can link while no entity has more than 301 holders in the window (then: the 300 most recent
+    holders sharing something, as before).
 
     Bounded (see ``correlation_bound``): a hub entity (held by more than K alerts inside its rule window) is not a candidate source for a routine alert, and a link that
     would grow a component past the size cap is refused when the alert being added is routine. Existing links are never touched."""
@@ -483,26 +544,19 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: in
     tenant = alerts[0].tenant_id
     lo = min(a.first_seen for a in alerts) - window
     hi = max(a.last_seen for a in alerts) + window
-    rows = db.execute(select(AlertRow.id, AlertRow.tenant_id, AlertRow.first_seen, AlertRow.last_seen, AlertRow.entities, AlertRow.attack_techniques, AlertRow.fingerprint).where(
-        AlertRow.tenant_id == tenant, AlertRow.last_seen >= lo, AlertRow.first_seen <= hi).order_by(AlertRow.last_seen.desc()).limit(pool)).all()
-    facts: dict[str, AlertFacts] = {r.id: _facts(r) for r in rows}
-    for a in alerts:
-        facts[a.id] = _facts(a)  # the batch's own alerts: current in-memory state
-    index: dict[tuple[str, str], list[str]] = {}
-    for fid, f in facts.items():
-        for kind, vals in (("h", f.hosts), ("u", f.users), ("i", f.ips), ("d", f.domains), ("x", f.hashes), ("t", f.techniques)):
-            for v in vals:
-                index.setdefault((kind, v), []).append(fid)
+    facts: dict[str, AlertFacts] = {a.id: _facts(a) for a in alerts}  # the batch's own alerts: current in-memory state
+    own = dict(facts)
+    index, overrides = _candidate_index(db, tenant, own, facts, lo, hi)
     ids = [a.id for a in alerts]
     have: dict[tuple[str, str], AlertLinkRow] = {}
     for row in db.execute(select(AlertLinkRow).where(AlertLinkRow.tenant_id == tenant, (AlertLinkRow.alert_id.in_(ids)) | (AlertLinkRow.other_alert_id.in_(ids)))).scalars():
         have[(row.alert_id, row.other_alert_id)] = row
         have.setdefault((row.other_alert_id, row.alert_id), row)
-    recency = {r.id: i for i, r in enumerate(rows)}  # rows are newest first
+    recency = {i: n for n, i in enumerate(sorted(facts, key=lambda i: (-facts[i].last_seen.timestamp(), min(facts[i].rule_keys))))}  # newest first, ties by fingerprint
     changed = 0
     new_links: list[dict[str, Any]] = []
     link_changed: set[str] = db.info.setdefault(("tp_link_changed", tenant), set())  # read by refresh_incidents: these alerts' incidents cannot take the repeat-occurrence fast path
-    fanout = FanoutBound(tenant, facts, index)
+    fanout = FanoutBound(tenant, facts, index, overrides)
     sizes = SizeBound(open_component_lookup(db, tenant))
     for a in alerts:
         f = facts[a.id]

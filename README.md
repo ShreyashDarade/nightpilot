@@ -307,6 +307,9 @@ with a tenant label (`shared_egress`, `authorized_scanner`) exempting an address
 fingerprint. It is measured on `spray-feed-v1` (26 feed-shaped scenarios, labels written before the rule existed, dev/test split by family, test scored once;
 `evals/reports/spray_feed_v1.json`): hostile alerts called Medium+ 4/5 against 1/5 for 1.4, none of the 8 held-out benign ones escalated. One author wrote data, labels and rule,
 there is no human review, the samples are tiny, and a benign crowd behind an unlabelled shared address still fires (the allowlist exists for that). Not in any default.
+Changes to how incidents are built are gated by a replay equivalence harness (`evals/incident_equivalence.py`): the same deterministic event stream goes through a baseline tree and the
+candidate tree, and every chunk's alerts, links, incidents, pages and notification counts must match (ids, timestamps and edge sides excluded); it also records per-phase CPU and statement
+counts. The chain scorer's stage cache can now absorb a repeat occurrence without rescanning the alert (`StageCache.absorb`, `candidates_digest`); the backend does not use it yet.
 
 ## Testing & evaluation
 

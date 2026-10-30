@@ -37,6 +37,17 @@ log = logging.getLogger("triagepilot.correlation")
 # the fact attribute, the index kind letter used by the pipeline, and the rule window for each capped entity type
 CAPPED = {"host": ("h", "hosts", timedelta(minutes=60)), "user": ("u", "users", timedelta(hours=4)), "ip": ("i", "ips", timedelta(hours=24))}
 _KIND_TYPE = {v[0]: k for k, v in CAPPED.items()}
+HUB_KINDS = {"h", "u", "i"}
+
+
+def window_of(kind: str) -> timedelta:
+    return CAPPED[_KIND_TYPE[kind]][2]
+
+
+def type_of(kind: str) -> str:
+    return _KIND_TYPE[kind]
+
+
 ROUTINE_PRIORITIES = {"informational", "low", "medium"}
 _last_log: dict[tuple[str, str], float] = {}
 
@@ -48,10 +59,11 @@ def short_hash(value: str) -> str:
 class FanoutBound:
     """Per-batch hub detection over the in-memory index the pipeline builds. ``index`` maps (kind letter, value) -> alert ids; ``facts`` maps id -> AlertFacts."""
 
-    def __init__(self, tenant_id: str, facts: dict[str, AlertFacts], index: dict[tuple[str, str], list[str]]) -> None:
+    def __init__(self, tenant_id: str, facts: dict[str, AlertFacts], index: dict[tuple[str, str], list[str]], overrides: dict[tuple[str, str, str], bool] | None = None) -> None:
         s = get_settings()
         self.tenant_id, self.facts, self.cap, self.hub_sources = tenant_id, facts, max(1, s.correlation_fanout_cap), max(1, s.correlation_hub_sources)
         self.index = index
+        self.overrides = overrides or {}  # (kind, value, subject id) -> hub?, where the capped holder list could not decide it and an exact count did
         self._sorted: dict[tuple[str, str], list[tuple[datetime, str]]] = {}
         self.reported: set[tuple[str, str]] = set()  # (entity type, value) hubs seen in this batch
 
@@ -65,16 +77,19 @@ class FanoutBound:
         """Candidate alert ids for ``subject`` through this entity, or None when the whole index list applies (not a hub, or a kind that is not capped)."""
         etype = _KIND_TYPE.get(kind)
         holders = self.index.get((kind, value), ())
-        if etype is None or len(holders) <= self.cap:  # fewer than K+1 holders anywhere: cannot be a hub inside any window
+        if etype is None:
+            return None
+        forced = self.overrides.get((kind, value, subject.id))
+        if forced is False or (forced is None and len(holders) <= self.cap):  # fewer than K+1 holders anywhere: cannot be a hub inside any window
             return None
         window = CAPPED[etype][2]
         arr = self._times((kind, value))
         lo = bisect_left(arr, (subject.first_seen - window, ""))
         hi = bisect_right(arr, (subject.last_seen + window, "\U0010ffff"))
         inside = arr[lo:hi]
-        if len(inside) <= self.cap:
+        if forced is None and len(inside) <= self.cap:
             return None
-        self._report(etype, value, len(inside))
+        self._report(etype, value, max(len(inside), self.cap + 1))
         if not subject.techniques:
             return []  # a routine alert does not link through a hub
         tech = [i for _t, i in reversed(inside) if i != subject.id and self.facts[i].techniques]

@@ -54,6 +54,10 @@ USERS = [
     # additive demo accounts so Globex can run the propose/approve flow with separation of duties
     ("usr_l2_globex", "l2@globex.test", "Joon Park (L2)", {"tnt_globex": "responder_l2"}, "tnt_globex"),
     ("usr_mgr_globex", "manager@globex.test", "Ines Moreau (SOC Manager)", {"tnt_globex": "soc_manager"}, "tnt_globex"),
+    # read-only roles, so the console's role gating and the customer portal can be exercised against the real API. The portal has no per-user scope: a customer_viewer
+    # sees their tenant's cases (comments are the tenant policy `portal_comments`, off by default).
+    ("usr_auditor_acme", "auditor@acme.test", "Kim Aalto (Auditor)", {"tnt_acme": "auditor"}, "tnt_acme"),
+    ("usr_customer_acme", "customer@acme.test", "Riya Shah (Acme customer)", {"tnt_acme": "customer_viewer"}, "tnt_acme"),
 ]
 _FALLBACK_RUNBOOKS = [
     ("rb_phishing", "Phishing and credential harvesting response", "Verify the clicked URL and recipient, reset credentials for "

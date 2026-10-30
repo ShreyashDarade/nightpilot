@@ -474,8 +474,8 @@ async function rulesGate(page: Page, email: string, canManage: boolean) {
   const imp = page.getByRole('button', { name: /Import Sigma/ });
   if (canManage) await expect(imp).toBeEnabled();
   else await expect(imp).toBeDisabled();
+  await expect(page.getByRole('table', { name: 'Detection rules' })).toBeVisible(); // ensureRule() guarantees one row
   const first = page.getByRole('table', { name: 'Detection rules' }).getByRole('button').first();
-  test.skip((await first.count()) === 0, 'no rules in this tenant to open');
   await first.click();
   const dlg = page.getByRole('dialog');
   await expect(dlg.getByRole('button', { name: /Request promotion|Approve promotion/ })).toBeDisabled();

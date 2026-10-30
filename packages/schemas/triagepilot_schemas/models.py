@@ -706,6 +706,34 @@ class AISettings(Model):
     updated_at: datetime
 
 
+class NetworkLabelEntry(Model):
+    """One labelled address range. ``label`` must be one of tp_risk_engine.SOURCE_LABELS (today ``shared_egress`` for
+    NAT/VPN/SSO/proxy egress and ``authorized_scanner`` for sanctioned scanners); an unknown label is a 422, not a no-op.
+    ``cidr`` is an address or CIDR no wider than /16 (IPv4) or /48 (IPv6); an expired entry is ignored."""
+
+    cidr: str
+    label: str
+    note: str | None = Field(default=None, max_length=200)
+    expires_at: datetime | None = None
+
+
+class NetworkLabels(Model):
+    """Per-tenant address labels. The risk engine sees each alert ip entity that matches an entry as a labelled ip entity
+    in the score context: it does not count toward the auth-spray per-address condition (risk-policy-1.5), and the alert
+    is routed to a human instead of escalating."""
+
+    tenant_id: str
+    entries: list[NetworkLabelEntry] = Field(default_factory=list, max_length=200)
+    pack_enabled: bool  # whether the tenant's risk policy includes the spray signal (labels have no effect otherwise)
+    version: int
+    updated_by: str | None = None
+    updated_at: datetime | None = None
+
+
+class NetworkLabelsUpdate(Model):
+    entries: list[NetworkLabelEntry] = Field(default_factory=list, max_length=200)
+
+
 class AIUsageSummary(Model):
     window_from: datetime
     window_to: datetime

@@ -276,6 +276,7 @@ def priority_rank(p: Priority) -> int:
 # event per failed logon, so no single event carries the count). Needs the alerts to hold the users rolled up (fp2 grouping); under today's per-user fingerprint it can never fire.
 # Procedure and results: evals/spray_feed (labels written before this pack existed, dev-only tuning, one test evaluation), report evals/reports/spray_feed_v1.json.
 SPRAY_SIGNAL_PACK = "spray-signal-1.5"
+from .spray import SOURCE_LABELS as SPRAY_SOURCE_LABELS  # noqa: E402 - the one list of labels a tenant may put on a source address
 RULE_PACKS[SPRAY_SIGNAL_PACK] = {
     "status": "candidate: tuned on the spray-feed-v1 DEV split only; one author wrote the data, the labels and the rule; no human review",
     "why": ("A spray (many accounts from one address) or distributed guessing (one account from many addresses) is invisible to an event-level rule when each failure is its own event. "
@@ -283,7 +284,7 @@ RULE_PACKS[SPRAY_SIGNAL_PACK] = {
             "Addresses a tenant labels shared_egress / authorized_scanner are exempt for the per-address condition."),
     "rules": [
         {"id": "password_spray_or_stuffing", "min": "medium",
-         "auth_spray": {"users_per_ip": 10, "ips_per_user": 10, "failures_per_user": 20, "suppress_labels": ["shared_egress", "authorized_scanner"]}},
+         "auth_spray": {"users_per_ip": 10, "ips_per_user": 10, "failures_per_user": 20, "suppress_labels": list(SPRAY_SOURCE_LABELS)}},
     ],
 }
 POLICIES[f"{POLICY_V1_4_VERSION}+{SPRAY_SIGNAL_PACK}"] = with_rule_pack(policy_v1_4(), SPRAY_SIGNAL_PACK)

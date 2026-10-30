@@ -30,6 +30,7 @@ MAX_KEYS = 8
 MAX_HASHES = 32
 MAX_LABELS = 4
 FAIL_TYPES = {"auth_failed", "auth_failure"}
+SOURCE_LABELS = ("shared_egress", "authorized_scanner")  # the labels a tenant may put on a source address (cidr); the API validates against THIS list, never its own copy
 CONFIG_KEYS = {"users_per_ip", "ips_per_user", "failures_per_user", "suppress_labels"}
 DEFAULTS: dict[str, Any] = {"users_per_ip": 10, "ips_per_user": 10, "failures_per_user": 20, "suppress_labels": []}
 

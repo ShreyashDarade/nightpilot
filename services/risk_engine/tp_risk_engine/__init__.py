@@ -25,6 +25,7 @@ from .chain_policy import (
 )
 from .engine import is_reproducible, needs_human_review, score
 from .incremental import AlertScoreState, PolicyMismatch
+from .spray import SOURCE_LABELS
 from .policy import (
     CANDIDATE_CRITICAL_PACK,
     DEFAULT_POLICY,
@@ -69,6 +70,7 @@ __all__ = [
     "CANDIDATE_CRITICAL_PACK",
     "DEFAULT_POLICY",
     "RULE_PACKS",
+    "SOURCE_LABELS",
     "SPRAY_SIGNAL_PACK",
     "POLICIES",
     "POLICY_V1_1_VERSION",

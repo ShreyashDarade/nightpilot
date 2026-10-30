@@ -23,6 +23,7 @@ from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
 from . import agentic, ai_plane, audit, tenant_policy
+from .correlation_bound import FanoutBound, SizeBound, is_routine, open_component_lookup, without_hubs
 from .db.models import (
     AlertLinkRow,
     AlertRow,
@@ -229,41 +230,8 @@ def _facts(a: AlertRow) -> AlertFacts:
 
 
 def correlate_alert(db: Session, alert: AlertRow, now: datetime) -> int:
-    window = timedelta(hours=24)
-    cands = db.execute(  # only the columns the correlation rules read: the candidates' score/score_state/search_text JSON is never decoded
-        select(AlertRow.id, AlertRow.tenant_id, AlertRow.first_seen, AlertRow.last_seen, AlertRow.entities, AlertRow.attack_techniques, AlertRow.fingerprint).where(
-            AlertRow.tenant_id == alert.tenant_id,  # never correlate across tenants
-            AlertRow.id != alert.id,
-            AlertRow.last_seen >= alert.first_seen - window,
-            AlertRow.first_seen <= alert.last_seen + window,
-        ).limit(300)
-    ).all()
-    links = correlate(_facts(alert), [_facts(c) for c in cands])
-    changed = 0
-    if not links:
-        return 0
-    # ONE query for every link this alert already has (either direction), instead of one lookup per new link: an alert sharing an entity with hundreds of
-    # others used to cost hundreds of round trips on each occurrence
-    others = {ln.other_alert_id for ln in links}
-    have: dict[str, AlertLinkRow] = {}
-    for row in db.execute(select(AlertLinkRow).where(
-        AlertLinkRow.tenant_id == alert.tenant_id,
-        ((AlertLinkRow.alert_id == alert.id) & (AlertLinkRow.other_alert_id.in_(others))) | ((AlertLinkRow.other_alert_id == alert.id) & (AlertLinkRow.alert_id.in_(others))),
-    )).scalars():
-        have.setdefault(row.other_alert_id if row.alert_id == alert.id else row.alert_id, row)
-    for ln in links:
-        existing = have.get(ln.other_alert_id)
-        if existing is None:
-            db.add(AlertLinkRow(
-                tenant_id=alert.tenant_id, alert_id=alert.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id,
-                rule_version=RULESET_VERSION, link_type=ln.link_type, provenance=ln.provenance, reasons=ln.reasons,
-                created_at=now,
-            ))
-            changed += 1
-        elif existing.unlinked_at is None and existing.reasons != ln.reasons:
-            existing.reasons = ln.reasons
-            existing.rule_version = RULESET_VERSION
-    return changed
+    """One alert (the synchronous path): the batch path with a batch of one and a small candidate pool, so the same bounds apply."""
+    return correlate_batch(db, [alert], now, pool=300)
 
 
 # ------------------------------------------------------------------ batch support (the intake consumer)
@@ -471,12 +439,15 @@ CANDIDATE_CAP = 300  # linked-candidate cap per alert (the same bound the per-al
 CANDIDATE_POOL = 5000  # alerts read ONCE per batch as correlation candidates
 
 
-def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
+def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime, pool: int = CANDIDATE_POOL) -> int:
     """Correlate every alert of a batch in one pass. The candidate alerts (everything inside the widest 24 h window around the batch) are read ONCE, with only the
     columns the rules read, turned into facts ONCE, and indexed by entity/technique in memory; each alert is then compared only with the candidates it shares an
     observable with (the rules need at least one shared host/user/hash/IP/domain/technique to produce a link at all). Existing links are read with one query.
     The links produced are the same as the per-alert path's for every pair the rules can link; only the arbitrary 300-row sample is replaced by 'the 300 most
-    recent alerts sharing something'."""
+    recent alerts sharing something'.
+
+    Bounded (see ``correlation_bound``): a hub entity (held by more than K alerts inside its rule window) is not a candidate source for a routine alert, and a link that
+    would grow a component past the size cap is refused when the alert being added is routine. Existing links are never touched."""
     if not alerts:
         return 0
     window = timedelta(hours=24)
@@ -484,7 +455,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
     lo = min(a.first_seen for a in alerts) - window
     hi = max(a.last_seen for a in alerts) + window
     rows = db.execute(select(AlertRow.id, AlertRow.tenant_id, AlertRow.first_seen, AlertRow.last_seen, AlertRow.entities, AlertRow.attack_techniques, AlertRow.fingerprint).where(
-        AlertRow.tenant_id == tenant, AlertRow.last_seen >= lo, AlertRow.first_seen <= hi).order_by(AlertRow.last_seen.desc()).limit(CANDIDATE_POOL)).all()
+        AlertRow.tenant_id == tenant, AlertRow.last_seen >= lo, AlertRow.first_seen <= hi).order_by(AlertRow.last_seen.desc()).limit(pool)).all()
     facts: dict[str, AlertFacts] = {r.id: _facts(r) for r in rows}
     for a in alerts:
         facts[a.id] = _facts(a)  # the batch's own alerts: current in-memory state
@@ -501,17 +472,26 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
     recency = {r.id: i for i, r in enumerate(rows)}  # rows are newest first
     changed = 0
     new_links: list[dict[str, Any]] = []
+    fanout = FanoutBound(tenant, facts, index)
+    sizes = SizeBound(open_component_lookup(db, tenant))
     for a in alerts:
         f = facts[a.id]
         cand_ids: set[str] = set()
+        routine = is_routine(f, a.priority)
+        hubs: dict[str, set[str]] = {}  # the hub entities this ROUTINE alert holds: they do not count as a signal for it
         for kind, vals in (("h", f.hosts), ("u", f.users), ("i", f.ips), ("d", f.domains), ("x", f.hashes), ("t", f.techniques)):
             for v in vals:
-                cand_ids.update(index.get((kind, v), ()))
+                via = fanout.sources(f, kind, v)  # None: not a hub, every holder; a list: the hub's technique-bearing sources (none for a routine alert)
+                if via is not None and routine:
+                    hubs.setdefault(kind, set()).add(v)
+                cand_ids.update(index.get((kind, v), ()) if via is None else via)
         cand_ids.discard(a.id)
         ranked = sorted(cand_ids, key=lambda i: recency.get(i, -1))[:CANDIDATE_CAP]
-        for ln in correlate(f, [facts[i] for i in ranked]):
+        for ln in correlate(without_hubs(f, hubs) if hubs else f, [facts[i] for i in ranked]):
             existing = have.get((a.id, ln.other_alert_id))
             if existing is None:
+                if not sizes.allow(a.id, ln.other_alert_id, routine):
+                    continue  # it would merge components past the size cap
                 new_links.append(dict(tenant_id=tenant, alert_id=a.id, other_alert_id=ln.other_alert_id, rule_id=ln.rule_id, rule_version=RULESET_VERSION, link_type=ln.link_type,
                                       provenance=ln.provenance, reasons=ln.reasons, created_at=now))
                 pending = SimpleNamespace(unlinked_at=None, reasons=ln.reasons)  # (a later alert of this batch may meet the same pair)

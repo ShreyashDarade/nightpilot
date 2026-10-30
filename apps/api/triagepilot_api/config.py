@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     intake_write_chunk: int = 100  # most events one write transaction (one tenant turn, one set of alert row locks) covers; a larger batch is committed in chunks of this size
     intake_write_chunk_min: int = 10  # the adaptive chunk never shrinks below this
     intake_write_target_s: float = 2.0  # a write turn held longer than this halves the next chunk (and a quick one lets it grow back): API writers wait at most about this long, under their 5 s lock timeout
+    correlation_fanout_cap: int = 100  # TP_CORRELATION_FANOUT_CAP: an entity (user / IP / host) held by more alerts than this inside its rule window is a hub and no longer links routine alerts
+    correlation_hub_sources: int = 50  # a technique-bearing alert still sees this many of a hub's most recent technique-bearing holders
+    correlation_size_cap: int = 200  # a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium)
+    correlation_size_hard_cap: int = 1000  # ...and past this for every alert (bounded work per chunk)
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded
     intake_poll_budget_s: int = 120  # poll-to-commit: one consumer pass (waits, retries, writes) never runs longer than this, well under kafka_max_poll_interval_ms

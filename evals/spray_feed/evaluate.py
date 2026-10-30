@@ -93,7 +93,8 @@ def run(final: bool) -> dict[str, Any]:
         "dataset_version": DATASET, "created_at": datetime.now(UTC).isoformat(), "final_run": final, "splits_scored": list(splits), "baseline": BASE, "candidate": CAND,
         "disclosure": ("One author wrote the generator, the labels and the rule; labels were written before the rule existed and before any scenario was scored; no human review, no blind second "
                        "pass; tiny samples (Wilson intervals are wide); the data is fabricated and feed-shaped, not captured traffic. The dev/test split is by family; some benign look-alike "
-                       "families (shared egress, scanner) exist only in dev, so the allowlist is checked on dev as a mechanism test, not as held-out evidence."),
+                       "families (shared egress, scanner) exist only in dev, so the allowlist is checked on dev as a mechanism test, not as held-out evidence. "
+                       "The dev false-escalation count (3 of 8) is exactly the three UNLABELLED benign look-alikes (shared-egress office, VPN password-expiry wave, internal scanner); their labelled twins stay quiet. Those three are counted in every number above, not excluded. The test split has no such look-alike, so its 0 of 8 does not show the precision risk is gone: a benign crowd behind an unlabelled shared address WILL fire."),
         "by_split": {sp: {pol: summarize([r for r in rows if r["split"] == sp], pol) for pol in (BASE, CAND)} for sp in splits},
         "incremental_equals_batch": all(r["incremental_agrees"] for r in rows),
         "rows": rows,

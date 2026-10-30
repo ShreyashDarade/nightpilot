@@ -25,6 +25,7 @@ from triagepilot_schemas import (
 )
 
 from . import audit, notifications
+from .config import get_settings
 from .db.models import AlertLinkRow, AlertRow, IncidentRow, NormalizedEventRow, PageRow
 from .serializers import event_out
 
@@ -101,8 +102,21 @@ def _score_incident(inputs: IncidentInputs, event_ids: dict[str, list[str]] | No
         )
 
 
+def open_member_sets(db: Session, tenant_id: str) -> dict[str, set[str]]:
+    """The open incidents' member lists only (ids, no score detail / edges / entities), read once per transaction and shared by correlation (component sizes) and
+    ``refresh_incidents``; ``refresh_incidents`` drops the cache when it is done because it changes the lists."""
+    key = ("tp_open_members", tenant_id)
+    got = db.info.get(key)
+    if got is None:
+        got = db.info[key] = {iid: set(members) for iid, members in db.execute(
+            select(IncidentRow.id, IncidentRow.alert_ids).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open"))}
+    return got
+
+
 def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
-    """Connected components (through active links) containing any seed alert."""
+    """Connected components (through active links) containing any seed alert. Correlation keeps a component within ``correlation_size_cap`` (``correlation_size_hard_cap``
+    for alerts with techniques / priority high+), so the bound here is only a backstop for components that were linked before the bounds existed."""
+    backstop = max(200, get_settings().correlation_size_hard_cap)
     seen: set[str] = set()
     comps: list[set[str]] = []
     for seed in sorted(seeds):
@@ -123,8 +137,8 @@ def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
                         comp.add(a)
                         nxt.add(a)
             frontier = nxt
-            if len(comp) > 200:  # safety bound: pathological hairball
-                log.warning("incident component of %s alerts truncated at the 200-alert bound (tenant %s)", len(comp), tenant_id)
+            if len(comp) > backstop:  # safety bound: a hairball linked before the correlation bounds existed
+                log.warning("incident component of %s alerts truncated at the %s-alert bound (tenant %s)", len(comp), backstop, tenant_id)
                 break
         seen |= comp
         comps.append(comp)
@@ -159,8 +173,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     now = utcnow()
     changed: list[str] = []
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
-    open_members: dict[str, set[str]] = {iid: set(members) for iid, members in db.execute(
-        select(IncidentRow.id, IncidentRow.alert_ids).where(IncidentRow.tenant_id == tenant_id, IncidentRow.status == "open"))}
+    open_members = open_member_sets(db, tenant_id)
     open_incidents: list[IncidentRow] = []
     comps = _components(db, tenant_id, touched)
     wanted = [iid for iid, members in open_members.items() if any(members & comp for comp in comps)]
@@ -250,6 +263,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             notify_critical(db, tenant_id, inc)
         _maybe_page(db, inc, score, now, correlation_id)
         changed.append(inc.id)
+    db.info.pop(("tp_open_members", tenant_id), None)  # the member lists changed: the next reader re-reads them
     return changed
 
 

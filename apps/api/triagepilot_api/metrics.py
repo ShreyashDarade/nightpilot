@@ -57,6 +57,14 @@ INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and
 INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated)", ["result"], registry=REGISTRY)
 INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer holds a tenant's write turn (first statement to commit): what a concurrent writer of that tenant can wait",
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
+CORR_FANOUT = Counter("tp_correlation_fanout_capped_total", "Hub entities (held by more alerts than TP_CORRELATION_FANOUT_CAP inside their rule window) met while correlating, once per hub per batch",
+                      ["entity_type"], registry=REGISTRY)
+CORR_SIZE = Counter("tp_correlation_size_capped_total", "Links refused because they would grow a component past the size cap (soft: routine alerts past 200; hard: any alert past 1000)",
+                    ["reason"], registry=REGISTRY)
+for _t in ("host", "user", "ip"):
+    CORR_FANOUT.labels(_t)  # visible at zero from the first scrape
+for _r in ("soft", "hard"):
+    CORR_SIZE.labels(_r)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)

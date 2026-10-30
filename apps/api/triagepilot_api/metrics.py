@@ -69,6 +69,9 @@ ENTITY_OVERFLOW = Counter("tp_alert_entity_overflow_total", "Entity occurrences 
 INTAKE_CHUNK = Gauge("tp_intake_write_chunk", "Events per write transaction the intake consumer currently uses (adaptive: shrinks while write turns run long, never below the floor)", registry=REGISTRY)
 CORR_REFETCH = Counter("tp_correlation_index_refetch_total", "Correlation entity lookups that needed more than the first capped read to decide a hub or complete the candidates, by entity kind", ["kind"], registry=REGISTRY)
 CORR_POSTING_ROWS = Counter("tp_correlation_posting_rows_total", "Entity posting rows read by correlation (the old way read the tenant's 5000 most recent alerts per write chunk)", registry=REGISTRY)
+CORR_FACTS = Counter("tp_correlation_facts_total", "Correlation candidate facts, by result: hit = served from the per-process cache (version checked in the database), parsed = read and parsed from the alert row", ["result"], registry=REGISTRY)
+for _r in ("hit", "parsed"):
+    CORR_FACTS.labels(_r)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)

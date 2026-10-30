@@ -22,7 +22,7 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit, correlation_bound, network_labels, posting, tenant_policy
+from . import agentic, ai_plane, audit, correlation_bound, facts_cache, network_labels, posting, tenant_policy
 from .config import get_settings
 from .correlation_bound import FanoutBound, SizeBound, is_routine, open_component_lookup, without_hubs
 from .db.models import (
@@ -416,6 +416,7 @@ def process_raw(
             alert.status = "triaging"
         posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques) - known_keys)  # only what this occurrence adds
         posting.note_touched(db, alert)  # first_seen / last_seen of its rows
+    db.info.setdefault("tp_alerts_written", set()).add(alert.id)  # (facts_cache never caches the in-flight state of an alert this transaction wrote)
     if batch is not None:
         batch.dirty_alerts[alert.id] = alert
         if dedup:
@@ -518,7 +519,7 @@ def _candidate_index(db: Session, tenant: str, own: dict[str, AlertFacts], facts
             overrides[(key[0], key[1], s.id)] = posting.count_in_window(db, tenant, key, s.first_seen - w, s.last_seen + w) > k
             metrics.CORR_REFETCH.labels(correlation_bound.type_of(key[0])).inc()
     metrics.CORR_POSTING_ROWS.inc(sum(len(r) for r in held.values()))
-    facts.update(posting.load_facts(db, tenant, {aid for rows in held.values() for aid, _fs, _ls in rows} - set(own), _facts))
+    facts.update(facts_cache.load(db, tenant, {aid for rows in held.values() for aid, _fs, _ls in rows} - set(own), _facts))
     index: dict[tuple[str, str], list[str]] = {key: [aid for aid, _fs, _ls in rows if aid in facts] for key, rows in held.items()}
     for key, subjects in holders_of.items():  # (the batch's own alerts are always holders of their own entities, whatever the posting rows say)
         holders = index.setdefault(key, [])

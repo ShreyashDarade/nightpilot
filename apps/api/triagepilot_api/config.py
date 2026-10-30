@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     correlation_hub_sources: int = 50  # a technique-bearing alert still sees this many of a hub's most recent technique-bearing holders
     correlation_size_cap: int = 200  # a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium)
     correlation_size_hard_cap: int = 1000  # ...and past this for every alert (bounded work per chunk)
+    correlation_facts_cache_size: int = 50000  # TP_CORRELATION_FACTS_CACHE_SIZE: alerts whose correlation facts a process keeps parsed (0 = off; the version is checked in the database on every use)
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded
     intake_poll_budget_s: int = 120  # poll-to-commit: one consumer pass (waits, retries, writes) never runs longer than this, well under kafka_max_poll_interval_ms

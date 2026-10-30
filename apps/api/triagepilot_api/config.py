@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     intake_sweep_cooldown_s: int = 900  # a row this process re-published is left alone for this long (the queue is given time to deliver it)
     intake_lock_wait_s: int = 30  # a consumer waits at most this long for its tenant's write turn (then the WHOLE batch is retried after a backoff)
     intake_retry_attempts: int = 6  # whole-batch retries on a transient database error (lock wait, deadlock, connection) before the batch is handed back to the queue
+    intake_write_chunk: int = 100  # most events one write transaction (one tenant turn, one set of alert row locks) covers; a larger batch is committed in chunks of this size
+    intake_write_chunk_min: int = 10  # the adaptive chunk never shrinks below this
+    intake_write_target_s: float = 2.0  # a write turn held longer than this halves the next chunk (and a quick one lets it grow back): API writers wait at most about this long, under their 5 s lock timeout
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded
     intake_poll_budget_s: int = 120  # poll-to-commit: one consumer pass (waits, retries, writes) never runs longer than this, well under kafka_max_poll_interval_ms

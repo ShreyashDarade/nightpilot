@@ -382,3 +382,105 @@ test('alert risk score can be reproduced (read-only)', async ({ page }) => {
   await expect(page.getByText(/Reproduced: the same score under |Differs in \d+ fields?|no longer available/)).toBeVisible();
 });
 
+
+/* ------------------------------------------------------------------ role-permission update (auditor, customer_viewer, rules) */
+/** Creates a temporary Acme user with `role`, runs `fn(email, password, bearer)`, then deletes it (shared tenant state is restored). */
+async function withTempUser(role: string, fn: (email: string, password: string, bearer: string) => Promise<void>) {
+  const admin = await token('admin@northstar.test');
+  test.skip(!admin, 'admin login failed');
+  const H = { Authorization: `Bearer ${admin}` };
+  const email = `e2e-${role}-${Date.now()}@acme.test`;
+  const password = `E2e-${role}-${Date.now()}!`;
+  const created = await api.post(`${API}/v1/admin/users`, { headers: { ...H, 'Idempotency-Key': crypto.randomUUID() }, data: { email, display_name: `E2E ${role}`, role, password } });
+  test.skip(created.status() === 404, 'backend route not available yet: POST /v1/admin/users');
+  expect(created.status(), await created.text()).toBe(201);
+  const id = ((await created.json()).data as { id: string }).id;
+  try {
+    const login = await api.post(`${API}/v1/auth/login`, { data: { email, password } });
+    expect(login.ok(), await login.text()).toBeTruthy();
+    await fn(email, password, (await login.json()).data.token as string);
+  } finally {
+    const del = await api.delete(`${API}/v1/admin/users/${id}`, { headers: H });
+    expect([200, 204].includes(del.status()), `cleanup DELETE /v1/admin/users/${id} -> ${del.status()}`).toBeTruthy();
+  }
+}
+async function uiLoginPassword(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+}
+
+test('auditor: admin settings are visible read-only; exports, SCIM, dead letters and raw evidence stay hidden', async ({ page }) => {
+  await withTempUser('auditor', async (email, password, bearer) => {
+    const H = { Authorization: `Bearer ${bearer}` };
+    for (const p of ['/v1/admin/audit-sink', '/v1/admin/retention', '/v1/admin/retention/runs', '/v1/admin/portal', '/v1/admin/scoring', '/v1/usage/metering']) {
+      expect((await api.get(`${API}${p}`, { headers: H })).status(), `auditor GET ${p}`).toBe(200);
+    }
+    for (const p of ['/v1/admin/exports', '/v1/admin/scim/tokens', '/v1/admin/dead-letters', '/v1/admin/users']) {
+      expect((await api.get(`${API}${p}`, { headers: H })).status(), `auditor GET ${p}`).toBe(403);
+    }
+    await uiLoginPassword(page, email, password);
+    const nav = page.getByRole('complementary', { name: 'Primary' });
+    await expect(nav.getByRole('link', { name: 'Administration · Compliance' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Administration · Users' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Administration · Ingestion' })).toHaveCount(0);
+    await page.goto('/admin/compliance');
+    await expect(page.getByRole('heading', { level: 1, name: /compliance/ })).toBeVisible();
+    await expect(page.getByText(/Read-only for your role/).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Data export' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save destination' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Verify hash chain/ })).toBeDisabled();
+    await page.getByRole('tab', { name: 'Retention' }).click();
+    await expect(page.getByLabel('Audit (days)')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save retention' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Run now' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Usage metering' }).click();
+    await expect(page.getByText('Ingested events', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: /Portal/ }).click();
+    await expect(page.getByRole('switch', { name: /Customers may comment on their cases/ })).toBeDisabled();
+    await expect(page.getByRole('alert').filter({ hasText: /Something went wrong|Not permitted/ })).toHaveCount(0);
+    await page.goto('/admin/users');
+    await expect(page.getByText('Restricted')).toBeVisible();
+    await page.goto('/admin/ingestion');
+    await expect(page.getByRole('table', { name: 'Dead letters' })).toHaveCount(0);
+  });
+});
+
+test('customer_viewer: report schedules are refused by the API; the portal metrics read stays allowed', async () => {
+  await withTempUser('customer_viewer', async (_e, _p, bearer) => {
+    const H = { Authorization: `Bearer ${bearer}` };
+    expect((await api.get(`${API}/v1/report-schedules`, { headers: H })).status()).toBe(403);
+    expect((await api.get(`${API}/v1/reports/soc-metrics`, { headers: H })).status()).toBe(200);
+  });
+});
+
+/** Makes sure the tenant has a rule to open: imports one as l2 (the author) when the list is empty. A draft rule stays behind (rules cannot be deleted). */
+async function ensureRule() {
+  const r = await getOrSkip('/v1/rules', 'l2@acme.test');
+  if (((await r.json()).data as unknown[]).length > 0) return;
+  const t = await token('l2@acme.test');
+  const doc = { title: 'E2E gating rule', id: crypto.randomUUID(), status: 'experimental', author: 'e2e', license: 'DRL-1.1', logsource: { product: 'linux', service: 'auth' }, detection: { selection: { 'SourceIP|cidr': '203.0.113.0/24' }, condition: 'selection' }, level: 'low', tags: ['attack.t1110'] };
+  const c = await api.post(`${API}/v1/rules`, { headers: { Authorization: `Bearer ${t}`, 'Idempotency-Key': crypto.randomUUID() }, data: { yaml: JSON.stringify(doc) } });
+  expect(c.status(), await c.text()).toBe(201);
+}
+async function rulesGate(page: Page, email: string, canManage: boolean) {
+  await ensureRule();
+  await uiLogin(page, email);
+  await page.goto('/rules');
+  await expect(page.getByRole('heading', { level: 1, name: 'Detection rules' })).toBeVisible();
+  const imp = page.getByRole('button', { name: /Import Sigma/ });
+  if (canManage) await expect(imp).toBeEnabled();
+  else await expect(imp).toBeDisabled();
+  const first = page.getByRole('table', { name: 'Detection rules' }).getByRole('button').first();
+  test.skip((await first.count()) === 0, 'no rules in this tenant to open');
+  await first.click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg.getByRole('button', { name: /Request promotion|Approve promotion/ })).toBeDisabled();
+  if (canManage) await expect(dlg.getByRole('button', { name: /Run tests/ })).toBeEnabled();
+  else await expect(dlg.getByRole('button', { name: /Run tests/ })).toBeDisabled();
+}
+test('rules: l1 is read-only (import, test and promote disabled)', async ({ page }) => rulesGate(page, 'l1@acme.test', false));
+test('rules: l2 creates and tests but cannot promote', async ({ page }) => rulesGate(page, 'l2@acme.test', true));

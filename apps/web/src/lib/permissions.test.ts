@@ -123,3 +123,22 @@ describe('Phase 4 guards', () => {
     expect(can('customer_viewer', 'manageUsers')).toBe(false);
   });
 });
+
+describe('role-permission update: promotion gate', () => {
+  const rule = { status: 'testing', last_test: { passed: true }, promotion: null, created_by: 'usr_author' };
+  it('l1/l2 can never promote (create and test only)', () => {
+    expect(promotionBlock(rule, 'usr_x', 'analyst_l1')).toBe(denyReason.promoteRules);
+    expect(promotionBlock(rule, 'usr_x', 'responder_l2')).toBe(denyReason.promoteRules);
+    expect(promotionBlock(rule, 'usr_x', 'auditor')).toBe(denyReason.promoteRules);
+  });
+  it('the author is blocked even as manager or admin', () => {
+    expect(promotionBlock(rule, 'usr_author', 'soc_manager')).toMatch(/author/);
+    expect(promotionBlock(rule, 'usr_author', 'admin')).toMatch(/author/);
+  });
+  it('a different manager may request, tests must pass, the requester cannot approve', () => {
+    expect(promotionBlock(rule, 'usr_m', 'soc_manager')).toBeNull();
+    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'usr_m', 'soc_manager')).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_m', 'admin')).toMatch(/Two-person/);
+    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_n', 'admin')).toBeNull();
+  });
+});

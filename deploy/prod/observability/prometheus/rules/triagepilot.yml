@@ -167,3 +167,42 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "No WAL segment archived for {{ $value | humanizeDuration }}"
+
+  - name: triagepilot-intake
+    rules:
+      - alert: TPIntakeWorkerDown
+        expr: up{job="triagepilot-intake-worker"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Intake worker {{ $labels.instance }} is not answering /metrics"
+      - alert: TPIntakeConsumerStalled
+        # a consumer loop that has not polled for 2 minutes (hung batch, lost DB, broker down)
+        expr: tp_intake_consumer_heartbeat_age_seconds{job="triagepilot-intake-worker"} > 120
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Intake consumer on {{ $labels.instance }} has not polled for {{ $value | humanizeDuration }}"
+      - alert: TPIntakeBacklogGrowing
+        expr: max(tp_intake_queue_depth{job="triagepilot-intake-worker"}) > 20000 and deriv(max(tp_intake_queue_depth{job="triagepilot-intake-worker"})[10m:1m]) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Intake backlog {{ $value }} and still growing: add intake workers"
+      - alert: TPIntakeLockRetries
+        expr: sum(rate(tp_intake_total{result="lock_retry"}[5m])) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Intake batches keep hitting database lock waits"
+      - alert: TPIntakeDeadLetters
+        expr: increase(tp_intake_total{result="dead"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Events were dead-lettered by the intake (see the dead-letter admin API)"
+      - alert: TPIntakeWriteTurnLong
+        expr: histogram_quantile(0.95, sum by (le) (rate(tp_intake_write_seconds_bucket[5m]))) > 4
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Intake write turns exceed 4 s at p95: API writers can be made to wait"

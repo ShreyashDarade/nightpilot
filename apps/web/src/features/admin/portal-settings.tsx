@@ -4,9 +4,10 @@ import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { cn } from '@/lib/cn';
+import { READ_ONLY_ADMIN } from '@/lib/permissions';
 
 /** GET/PUT /v1/admin/portal: what this tenant's customer_viewer users can do in /portal. */
-export function PortalSettingsPanel() {
+export function PortalSettingsPanel({ readOnly = false }: { readOnly?: boolean } = {}) {
   const q = usePortalSettings();
   const save = useSavePortalSettings();
   const { toast, fromError } = useToast();
@@ -34,13 +35,15 @@ export function PortalSettingsPanel() {
               role="switch"
               aria-checked={s.comments_enabled}
               aria-labelledby="portal-comments-label"
-              disabled={save.isPending}
+              disabled={save.isPending || readOnly}
+              title={readOnly ? READ_ONLY_ADMIN : undefined}
               onClick={() => void toggle(!s.comments_enabled)}
               className={cn('relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50', s.comments_enabled ? 'border-cyan bg-cyan' : 'border-line/40 bg-fg/10')}
             >
               <span className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', s.comments_enabled ? 'translate-x-6' : 'translate-x-1')} />
             </button>
           </div>
+          {readOnly && <p role="note" className="text-xs text-muted">{READ_ONLY_ADMIN}</p>}
           {s.can_see && <p className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">Customers can see: {s.can_see.map((c) => <Pill key={c}>{c}</Pill>)}</p>}
         </div>
       )}

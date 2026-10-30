@@ -129,3 +129,43 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: postgres, instance: "postgres-exporter:9187"}
             exp_annotations: {summary: "No WAL segment archived for 33m 20s"}
+
+  - name: a stalled intake consumer and a down intake worker fire, healthy ones do not
+    interval: 1m
+    input_series:
+      - series: 'tp_intake_consumer_heartbeat_age_seconds{job="triagepilot-intake-worker",instance="intake-worker:9102"}'
+        values: '2x5 200x10'
+      - series: 'up{job="triagepilot-intake-worker",instance="intake-worker:9102"}'
+        values: '1x5 0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TPIntakeConsumerStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TPIntakeConsumerStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, job: triagepilot-intake-worker, instance: "intake-worker:9102"}
+            exp_annotations: {summary: "Intake consumer on intake-worker:9102 has not polled for 3m 20s"}
+      - eval_time: 4m
+        alertname: TPIntakeWorkerDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TPIntakeWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: triagepilot-intake-worker, instance: "intake-worker:9102"}
+            exp_annotations: {summary: "Intake worker intake-worker:9102 is not answering /metrics"}
+
+  - name: dead-lettered intake events fire a warning
+    interval: 1m
+    input_series:
+      - series: 'tp_intake_total{job="triagepilot-intake-worker",result="dead"}'
+        values: '0x10 3x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TPIntakeDeadLetters
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TPIntakeDeadLetters
+        exp_alerts:
+          - exp_labels: {severity: warning, job: triagepilot-intake-worker, result: dead}
+            exp_annotations: {summary: "Events were dead-lettered by the intake (see the dead-letter admin API)"}

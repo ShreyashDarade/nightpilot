@@ -89,9 +89,9 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
       fromError(e, 'Promotion refused');
     }
   }
+  // one gate for both steps (request, then a different person approves): role, author, tests, two-person
   const block = r ? promotionBlock(r, s.userId, s.role) : null;
-  const requestOnly = r && !r.promotion; // first step of two-person promotion: anyone who can manage rules may request
-  const canRequest = s.can('manageRules') && r?.last_test?.passed && r.status !== 'production';
+  const requestStep = !!r && !r.promotion; // first step of two-person promotion
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={r?.title ?? 'Rule'} description={r ? `${r.sigma_id} · v${r.version} · ${r.source} · licence ${r.license}` : 'Loading'} width="max-w-3xl">
       {q.isLoading ? <LoadingRows rows={4} /> : q.isError || !r ? <ErrorState error={q.error} compact /> : (
@@ -127,9 +127,9 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Tooltip content={s.can('manageRules') ? 'Run the attached fixtures' : denyReason.manageRules}>
               <span><Button onClick={() => void test()} loading={m.test.isPending} disabled={!s.can('manageRules')}><FlaskConical className="h-4 w-4" aria-hidden /> Run tests</Button></span>
             </Tooltip>
-            {requestOnly ? (
-              <Tooltip content={canRequest ? 'Ask a second reviewer to approve production' : r.last_test?.passed ? denyReason.manageRules : 'Tests must pass first.'}>
-                <span><Button variant="primary" onClick={() => void promote()} loading={m.promote.isPending} disabled={!canRequest}><Users2 className="h-4 w-4" aria-hidden /> Request promotion</Button></span>
+            {requestStep ? (
+              <Tooltip content={block ?? 'Ask a second reviewer to approve production'}>
+                <span><Button variant="primary" onClick={() => void promote()} loading={m.promote.isPending} disabled={!!block}><Users2 className="h-4 w-4" aria-hidden /> Request promotion</Button></span>
               </Tooltip>
             ) : r.status !== 'production' ? (
               <Tooltip content={block ?? 'Approve and promote to production'}>
@@ -137,7 +137,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
               </Tooltip>
             ) : null}
             <Button variant="ghost" onClick={() => void exportRule(r.id).catch((e) => fromError(e, 'Export failed'))}><Download className="h-4 w-4" aria-hidden /> Export YAML</Button>
-            {block && r.promotion && <p role="note" className="w-full text-xs text-warn">{block}</p>}
+            {block && r.status !== 'production' && <p role="note" className="w-full text-xs text-warn">{block}</p>}
           </div>
         </div>
       )}
@@ -154,6 +154,7 @@ export function RulesPage() {
     <>
       <PageHeader eyebrow="Detection content" title="Detection rules" subtitle="Sigma rules with test fixtures. Promotion to production needs passing tests and a second reviewer."
         actions={<Tooltip content={s.can('manageRules') ? 'Import a Sigma YAML rule' : denyReason.manageRules}><span><Button variant="primary" onClick={() => setImp(true)} disabled={!s.can('manageRules')}><Upload className="h-4 w-4" aria-hidden /> Import Sigma</Button></span></Tooltip>} />
+      {!s.can('manageRules') && <p role="note" className="glass mb-4 p-3 text-sm text-muted">Read-only for your role. {denyReason.manageRules}</p>}
       <Panel title="Rules" icon={ScrollText} bodyClassName="p-0">
         {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? <EmptyState icon={ScrollText} title="No rules yet">Import a Sigma rule to get started.</EmptyState> : (
           <div className="overflow-x-auto">

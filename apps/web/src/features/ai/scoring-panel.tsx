@@ -7,6 +7,7 @@ import { Panel } from '@/components/panel';
 import { Time } from '@/components/time';
 import { LoadingRows, useToast } from '@/components/ui/feedback';
 import { actorLabel } from '@/lib/people';
+import { READ_ONLY_ADMIN } from '@/lib/permissions';
 import { Switch } from './ai-models-page';
 
 /** GET/PUT /v1/admin/scoring: the default scoring policy and opt-in rule packs (admin). */
@@ -31,11 +32,12 @@ export interface ScoringSettings {
 const KEY = ['admin-scoring'] as const;
 const packStatus = (s: string) => (s === 'validated' ? { tone: 'ok' as const, label: 'validated' } : { tone: 'warn' as const, label: 'not yet validated on held-out data' });
 
-export function ScoringPanel() {
+export function ScoringPanel({ readOnly = false }: { readOnly?: boolean } = {}) {
   const s = useSession();
   const qc = useQueryClient();
   const { toast, fromError } = useToast();
-  const admin = s.can('killSwitch'); // ADMIN_SETTINGS: admins only
+  const admin = s.can('viewAdminSettings'); // admin:settings:read (admin, auditor); editing is admin:settings (admin only)
+  const ro = readOnly || !s.can('manageUsers');
   const q = useQuery({
     queryKey: KEY,
     queryFn: async () => (await http.get<ScoringSettings>('/v1/admin/scoring')).data,
@@ -71,7 +73,7 @@ export function ScoringPanel() {
             const st = packStatus(p.status);
             return (
               <div key={p.id} className="rounded-lg border border-line/20 p-3">
-                <Switch checked={p.enabled} disabled={save.isPending} onChange={(v) => void toggle(p, v)} label={`Rule pack ${p.id}`}>
+                <Switch checked={p.enabled} disabled={save.isPending || ro} onChange={(v) => void toggle(p, v)} label={`Rule pack ${p.id}`}>
                   <span className="mb-1 flex flex-wrap items-center gap-1.5"><Pill tone={st.tone}>{st.label}</Pill><span className="text-xs text-subtle">opt-in</span></span>
                   {p.why}
                   {p.rules.length > 0 && <span className="mt-1 block font-mono text-[11px] text-subtle">{p.rules.join(' · ')}</span>}
@@ -79,6 +81,7 @@ export function ScoringPanel() {
               </div>
             );
           })}
+          {ro && <p role="note" className="text-xs text-muted">{READ_ONLY_ADMIN}</p>}
           {d.note && <p className="text-xs text-subtle">{d.note}</p>}
         </div>
       )}

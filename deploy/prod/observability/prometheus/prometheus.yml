@@ -28,6 +28,19 @@ scrape_configs:
       type: Bearer
       credentials_file: /run/secrets/metrics_token
 
+  - job_name: triagepilot-intake-worker
+    metrics_path: /metrics
+    # one target per intake-worker replica; the worker serves /metrics on TP_INTAKE_METRICS_PORT (backend network only)
+    dns_sd_configs:
+      - names: ["intake-worker"]
+        type: A
+        port: 9102
+        refresh_interval: 15s
+    fallback_scrape_protocol: PrometheusText0.0.4
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/metrics_token
+
   # the investigation worker is NOT scraped: Prometheus must never join the worker's internal network
 
   - job_name: caddy

@@ -100,3 +100,17 @@ describe('score reproduction (FR-007)', () => {
   });
 });
 
+
+describe('ingest results never imply processing finished in async mode', () => {
+  it('async (202, queued=true) says queued and that processing follows', async () => {
+    const { ingestSummary } = await import('./hooks-gap');
+    const t = ingestSummary({ accepted: 3, duplicates: 1, rejected: [], queued: true });
+    expect(t).toMatch(/3 queued/);
+    expect(t).toMatch(/Processing follows/);
+    expect(t).not.toMatch(/processed now|accepted/);
+  });
+  it('sync (200) says accepted', async () => {
+    const { ingestSummary } = await import('./hooks-gap');
+    expect(ingestSummary({ accepted: 2, duplicates: 0, rejected: [{ index: 1, code: 'X', message: 'm' }], queued: false })).toBe('2 accepted, 1 rejected.');
+  });
+});

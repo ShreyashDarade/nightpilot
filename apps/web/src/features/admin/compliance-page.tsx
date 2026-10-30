@@ -1,4 +1,4 @@
-import { Archive, BarChart3, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
+import { Archive, BarChart3, Scale, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadExport, downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention, useRetentionRunMutations, useRetentionRuns } from '@/api/hooks-p4';
 import { RETENTION_CLASSES, type AuditSinkKind, type AuditSinkVerify, type RetentionClass } from '@/api/types';
@@ -9,17 +9,19 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
+import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { Sparkline } from '@/components/viz';
 import { cn } from '@/lib/cn';
 import { humanize, shortHash } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
 import { useReauth } from '@/components/reauth';
-import { denyReason } from '@/lib/permissions';
+import { READ_ONLY_ADMIN, denyReason } from '@/lib/permissions';
+import { ScoringPanel } from '@/features/ai/scoring-panel';
 import { SecretField } from './notifications-page';
+import { PortalSettingsPanel } from './portal-settings';
 
 /* ------------------------------------------------------------------ audit sink */
-function AuditSinkTab() {
+function AuditSinkTab({ readOnly }: { readOnly: boolean }) {
   const q = useAuditSink();
   const m = useOpsMutations();
   const { toast, fromError } = useToast();
@@ -64,7 +66,7 @@ function AuditSinkTab() {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <Panel title="External audit sink" icon={Archive}>
-        <div className="space-y-3">
+        <fieldset disabled={readOnly} className="min-w-0 space-y-3 border-0 p-0">
           <Field label="Destination">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as AuditSinkKind)}><option value="none">None (keep in-app only)</option><option value="syslog">Syslog (RFC 5424 over TLS)</option><option value="s3">S3-compatible bucket (object lock)</option></Select>}</Field>
           {kind === 'syslog' && (
             <div className="grid gap-3 sm:grid-cols-3">
@@ -82,9 +84,9 @@ function AuditSinkTab() {
               <div className="sm:col-span-2"><SecretField label="Secret access key" hint="Write-only." isSet={!!sink?.config.secret_access_key_set} inputRef={secretRef} name="tp-sink-secret" /></div>
             </div>
           )}
-          <Button variant="primary" onClick={() => void save()} loading={m.saveSink.isPending}>Save destination</Button>
+          {readOnly ? <p role="note" className="text-xs text-muted">{READ_ONLY_ADMIN}</p> : <Button variant="primary" onClick={() => void save()} loading={m.saveSink.isPending}>Save destination</Button>}
           {dialog}
-        </div>
+        </fieldset>
       </Panel>
       <Panel title="Status" icon={ShieldCheck}>
         <dl className="grid grid-cols-2 gap-3">
@@ -94,7 +96,9 @@ function AuditSinkTab() {
           <Stat label="Destination">{humanize(sink?.kind ?? 'none')}</Stat>
         </dl>
         <div className="mt-4 border-t border-line/15 pt-3">
-          <Button onClick={() => void doVerify()} loading={m.verifySink.isPending}><Link2 className="h-4 w-4" aria-hidden /> Verify hash chain</Button>
+          <Tooltip content={readOnly ? READ_ONLY_ADMIN : 'Re-check the audit hash chain'}>
+            <span><Button onClick={() => void doVerify()} loading={m.verifySink.isPending} disabled={readOnly}><Link2 className="h-4 w-4" aria-hidden /> Verify hash chain</Button></span>
+          </Tooltip>
           {verify && (
             <p role="status" className={cn('mt-2 text-sm', verify.ok ? 'text-ok' : 'text-sev-critical')}>
               {verify.ok ? <>Chain intact through <span className="font-mono">{verify.verified_through ?? '—'}</span>.</> : <>Chain broken at <span className="font-mono">{verify.broken_at}</span>. Treat records after it as untrusted.</>}
@@ -117,7 +121,7 @@ const RETENTION_HINT: Record<RetentionClass, string> = {
   audit: 'Audit log (minimum 365 days)',
   exports: 'Generated exports and reports',
 };
-function RetentionTab() {
+function RetentionTab({ readOnly }: { readOnly: boolean }) {
   const q = useRetention();
   const m = useOpsMutations();
   const { toast, fromError } = useToast();
@@ -141,20 +145,20 @@ function RetentionTab() {
   if (q.isError) return <div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>;
   return (
     <Panel title="Retention per data class" icon={Timer} actions={q.data?.updated_at && <span className="text-xs text-subtle">Updated <Time iso={q.data.updated_at} />{q.data.updated_by && <> by {q.data.updated_by}</>}</span>}>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <fieldset disabled={readOnly} className="grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2 xl:grid-cols-3">
         {RETENTION_CLASSES.map((k) => (
           <Field key={k} label={`${humanize(k)} (days)`} hint={q.data?.notes?.[k] ?? RETENTION_HINT[k]} error={errors.includes(k) ? (k === 'audit' ? 'Audit needs 365–3650 days.' : '1–3650 whole days.') : null}>
             {(p) => <Input {...p} type="number" min={k === 'audit' ? 365 : 1} max={3650} value={days[k] ?? ''} onChange={(e) => setDays({ ...days, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} />}
           </Field>
         ))}
-      </div>
-      <Button variant="primary" className="mt-4" onClick={() => void save()} loading={m.saveRetention.isPending} disabled={errors.length > 0}>Save retention</Button>
+      </fieldset>
+      {readOnly ? <p role="note" className="mt-4 text-xs text-muted">{READ_ONLY_ADMIN}</p> : <Button variant="primary" className="mt-4" onClick={() => void save()} loading={m.saveRetention.isPending} disabled={errors.length > 0}>Save retention</Button>}
     </Panel>
   );
 }
 
 const runTone = (s: string) => (s === 'succeeded' ? 'ok' : s === 'failed' ? 'danger' : s === 'partial' ? 'warn' : 'cyan') as 'ok' | 'danger' | 'warn' | 'cyan';
-function RetentionRuns() {
+function RetentionRuns({ readOnly }: { readOnly: boolean }) {
   const q = useRetentionRuns();
   const m = useRetentionRunMutations();
   const { toast, fromError } = useToast();
@@ -181,7 +185,7 @@ function RetentionRuns() {
   }
   return (
     <Panel title="Retention runs" icon={History} className="mt-4" bodyClassName="p-0"
-      actions={<Button size="sm" onClick={() => void runNow()} loading={m.run.isPending} disabled={busy}><Play className="h-3.5 w-3.5" aria-hidden /> Run now</Button>}>
+      actions={readOnly ? <span className="text-xs text-subtle">Read-only</span> : <Button size="sm" onClick={() => void runNow()} loading={m.run.isPending} disabled={busy}><Play className="h-3.5 w-3.5" aria-hidden /> Run now</Button>}>
       <p className="border-b border-line/15 px-4 py-2 text-xs text-muted">Runs daily on schedule. A manual run applies the saved policy now.</p>
       {q.isLoading ? <LoadingRows className="p-4" rows={2} /> : q.isError ? <ErrorState error={q.error} compact onRetry={() => void q.refetch()} /> : (
         <div className="overflow-x-auto">
@@ -201,7 +205,7 @@ function RetentionRuns() {
                     </ul>
                   </td>
                   <td className="num px-4 py-2">{r.attempts}</td>
-                  <td className="px-4 py-2 text-right">{(r.status === 'failed' || r.status === 'partial') && <Button size="xs" variant="ghost" onClick={() => void retry(r.id)} loading={m.retry.isPending && m.retry.variables?.id === r.id} aria-label={`Retry retention run ${r.id}`}><RotateCcw className="h-3 w-3" aria-hidden /> Retry</Button>}</td>
+                  <td className="px-4 py-2 text-right">{!readOnly && (r.status === 'failed' || r.status === 'partial') && <Button size="xs" variant="ghost" onClick={() => void retry(r.id)} loading={m.retry.isPending && m.retry.variables?.id === r.id} aria-label={`Retry retention run ${r.id}`}><RotateCcw className="h-3 w-3" aria-hidden /> Retry</Button>}</td>
                 </tr>
               ))}
               {!q.data?.length && <tr><td colSpan={6} className="px-4 py-3 text-subtle">No runs yet.</td></tr>}
@@ -302,21 +306,28 @@ function MeteringTab() {
 
 export function CompliancePage() {
   const s = useSession();
-  if (s.me && !s.can('manageUsers')) return <><PageHeader eyebrow="Administration" title="Data & compliance" /><div className="glass"><EmptyState icon={Archive} title="Restricted">{denyReason.manageUsers}</EmptyState></div></>;
+  // admin:settings:read (admin, auditor) opens the page; admin:settings (admin) edits. Exports (tenant data) are admin only.
+  const edit = s.can('manageUsers');
+  if (s.me && !s.can('viewAdminSettings')) return <><PageHeader eyebrow="Administration" title="Data & compliance" /><div className="glass"><EmptyState icon={Archive} title="Restricted">{denyReason.viewAdminSettings}</EmptyState></div></>;
+  const readOnly = !edit;
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Data & compliance" subtitle="External audit shipping, retention, tenant export and usage metering." />
+      <PageHeader eyebrow="Administration" title="Data & compliance" subtitle="External audit shipping, retention, tenant export, usage metering and tenant policies."
+        actions={readOnly && s.me ? <Pill tone="neutral">Read-only</Pill> : undefined} />
+      {readOnly && s.me && <p role="note" className="glass mb-4 p-3 text-sm text-muted">{READ_ONLY_ADMIN} Tenant exports are not available to auditors.</p>}
       <Tabs defaultValue="sink">
         <TabsList aria-label="Compliance views" className="overflow-x-auto">
           <TabsTrigger value="sink"><Archive className="h-4 w-4" aria-hidden /> Audit sink</TabsTrigger>
           <TabsTrigger value="retention"><Timer className="h-4 w-4" aria-hidden /> Retention</TabsTrigger>
-          <TabsTrigger value="export"><FileArchive className="h-4 w-4" aria-hidden /> Data export</TabsTrigger>
+          {edit && <TabsTrigger value="export"><FileArchive className="h-4 w-4" aria-hidden /> Data export</TabsTrigger>}
           <TabsTrigger value="metering"><BarChart3 className="h-4 w-4" aria-hidden /> Usage metering</TabsTrigger>
+          <TabsTrigger value="policies"><Scale className="h-4 w-4" aria-hidden /> Portal &amp; scoring</TabsTrigger>
         </TabsList>
-        <TabsContent value="sink" className="pt-5 outline-none"><AuditSinkTab /></TabsContent>
-        <TabsContent value="retention" className="pt-5 outline-none"><RetentionTab /><RetentionRuns /></TabsContent>
-        <TabsContent value="export" className="pt-5 outline-none"><ExportTab /></TabsContent>
+        <TabsContent value="sink" className="pt-5 outline-none"><AuditSinkTab readOnly={readOnly} /></TabsContent>
+        <TabsContent value="retention" className="pt-5 outline-none"><RetentionTab readOnly={readOnly} /><RetentionRuns readOnly={readOnly} /></TabsContent>
+        {edit && <TabsContent value="export" className="pt-5 outline-none"><ExportTab /></TabsContent>}
         <TabsContent value="metering" className="pt-5 outline-none"><MeteringTab /></TabsContent>
+        <TabsContent value="policies" className="space-y-4 pt-5 outline-none"><PortalSettingsPanel readOnly={readOnly} /><ScoringPanel readOnly={readOnly} /></TabsContent>
       </Tabs>
     </>
   );

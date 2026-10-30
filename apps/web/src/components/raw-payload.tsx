@@ -1,10 +1,12 @@
 import { Copy, FileWarning, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { ApiError } from '@/api/client';
 import { useEvidenceRaw } from '@/api/hooks-p4';
 import { useSession } from '@/app/session';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/feedback';
+import { denyReason } from '@/lib/permissions';
 import { usePortalMode } from '@/lib/portal-mode';
 
 /**
@@ -15,7 +17,8 @@ export function RawPayloadButton({ evidenceId }: { evidenceId: string }) {
   const s = useSession();
   const portal = usePortalMode();
   const [open, setOpen] = useState(false);
-  if (portal || s.role === 'customer_viewer' || s.role === 'auditor') return null;
+  // evidence:read_raw is L2+: l1, auditor and the customer portal never get the control
+  if (portal || !s.can('readRawEvidence')) return null;
   return (
     <div className="mt-2">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 text-xs text-subtle hover:text-fg">
@@ -30,6 +33,7 @@ export function RawPayloadView({ evidenceId }: { evidenceId: string }) {
   const q = useEvidenceRaw(evidenceId);
   const [copied, setCopied] = useState(false);
   if (q.isLoading) return <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading raw payload…</p>;
+  if (q.error instanceof ApiError && q.error.status === 403) return <p role="note" className="mt-2 text-xs text-warn">{q.error.message || denyReason.readRawEvidence} Raw payloads are not available for your role.</p>;
   if (q.isError || !q.data) return <div className="mt-2"><ErrorState error={q.error} compact /></div>;
   const r = q.data;
   const text = typeof r.payload === 'string' ? r.payload : JSON.stringify(r.payload, null, 2);

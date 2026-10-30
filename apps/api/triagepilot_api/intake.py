@@ -245,6 +245,9 @@ def tenant_mutex(tenant_id: str, wait_s: float) -> Iterator[None]:
         lock.release()
 
 
+_last = threading.local()  # .held: how long this thread's last write turn was held (drives the adaptive chunk size)
+
+
 @contextlib.contextmanager
 def write_turn(tenant_id: str, wait_s: float) -> Iterator[Any]:
     """The consumer's write transaction for one tenant: this process's turn, then the database's, then a tenant session. ``tp_intake_write_seconds`` is how long the turn is
@@ -253,7 +256,8 @@ def write_turn(tenant_id: str, wait_s: float) -> Iterator[Any]:
         take_tenant_turn(db, tenant_id, wait_s=wait_s)
         held = time.monotonic()
         yield db
-    metrics.INTAKE_WRITE.observe(time.monotonic() - held)
+    _last.held = time.monotonic() - held
+    metrics.INTAKE_WRITE.observe(_last.held)
 
 
 class IntakeConsumer:
@@ -264,6 +268,8 @@ class IntakeConsumer:
         self.wait_s = wait_s if wait_s is not None else s.intake_batch_wait_ms / 1000
         self.max_attempts = max_attempts or s.intake_max_attempts
         self.lock_wait_s, self.retry_attempts, self.poll_budget_s = s.intake_lock_wait_s, s.intake_retry_attempts, s.intake_poll_budget_s
+        self.chunk_max, self.chunk_min, self.target_s = max(1, s.intake_write_chunk), max(1, s.intake_write_chunk_min), s.intake_write_target_s
+        self.chunk = self.chunk_max  # adaptive: shrinks while write turns run long, grows back while they are quick
 
     # -- one pass
     def _take(self, n: int, timeout: float) -> list[IntakeMessage]:
@@ -348,21 +354,43 @@ class IntakeConsumer:
                 delay = min(delay * 2, 5.0)
         return False
 
-    def _process(self, tenant_id: str, msgs: list[IntakeMessage], deadline: float | None = None) -> None:
-        deadline = deadline if deadline is not None else time.monotonic() + self.poll_budget_s
-        try:
-            if not self._attempt(tenant_id, msgs, deadline):
-                self._hand_back(msgs)
+    def _adapt(self) -> None:
+        held = getattr(_last, "held", None)
+        if held is None:
             return
-        except Exception as e:  # noqa: BLE001
-            metrics.INTAKE.labels("isolated").inc()
-            log.warning("intake batch failed (%s): isolating the poison event one by one", type(e).__name__)
-        for m in msgs:  # not transient: one bad event. Each message in its own transaction (a transient failure there is again retried, never counted against the event)
+        if held > self.target_s:
+            self.chunk = max(self.chunk_min, self.chunk // 2)
+        elif held < self.target_s / 4:
+            self.chunk = min(self.chunk_max, int(self.chunk * 1.5) + 1)
+
+    def _process(self, tenant_id: str, msgs: list[IntakeMessage], deadline: float | None = None) -> None:
+        """A tenant's messages are written in CHUNKS, one transaction each. A write turn holds the tenant's alert row locks until it commits, and an API writer (an analyst
+        changing an alert's status) waits for them at most ``db_lock_timeout_ms`` before it gets a 503: so a turn must stay short whatever the batch size. The chunk size
+        adapts to how long turns actually take (``intake_write_target_s``); the rest of a pass that runs out of poll budget or meets a lock that will not free is handed back."""
+        deadline = deadline if deadline is not None else time.monotonic() + self.poll_budget_s
+        remaining = list(msgs)
+        while remaining:
+            if time.monotonic() >= deadline:
+                self._hand_back(remaining)
+                return
+            part = remaining[:self.chunk]
+            _last.held = None
             try:
-                if not self._attempt(tenant_id, [m], deadline):
-                    self._hand_back([m])
+                if not self._attempt(tenant_id, part, deadline):
+                    self._hand_back(remaining)
+                    return
             except Exception as e:  # noqa: BLE001
-                self._failed(tenant_id, m, e)
+                metrics.INTAKE.labels("isolated").inc()
+                log.warning("intake batch failed (%s): isolating the poison event one by one", type(e).__name__)
+                for m in part:  # not transient: one bad event. Each message in its own transaction (a transient failure there is again retried, never counted against the event)
+                    try:
+                        if not self._attempt(tenant_id, [m], deadline):
+                            self._hand_back([m])
+                    except Exception as e2:  # noqa: BLE001
+                        self._failed(tenant_id, m, e2)
+            else:
+                self._adapt()
+            remaining = remaining[len(part):]
 
     def _hand_back(self, msgs: list[IntakeMessage]) -> None:
         """Put messages back on the queue untouched (no attempt is counted: nothing is wrong with them). If even that fails the rows are still ``queued``: the sweeper has them."""

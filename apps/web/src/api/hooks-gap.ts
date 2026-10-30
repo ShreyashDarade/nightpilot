@@ -87,6 +87,22 @@ export function replaySummary(r: ReplayResult): string {
   return `${n} processed now${parts.length ? `: ${parts.join(', ')}` : ''}.`;
 }
 
+/** POST /v1/ingest/events: 200 in sync mode, 202 with `queued: true` in async mode (stored and queued, not yet processed). */
+export interface IngestResult {
+  accepted: number;
+  duplicates: number;
+  rejected: { index: number; code: string; message: string }[];
+  schema_version?: string;
+  queued?: boolean;
+}
+
+/** In async mode "accepted" means stored and queued; normalization, scoring and correlation follow. Never say "processed" then. */
+export function ingestSummary(r: IngestResult): string {
+  const rej = r.rejected?.length ?? 0;
+  const parts = [`${r.accepted} ${r.queued ? 'queued' : 'accepted'}`, r.duplicates ? `${r.duplicates} duplicate` : null, rej ? `${rej} rejected` : null].filter(Boolean).join(', ');
+  return r.queued ? `${parts}. Processing follows in the background; alerts appear within seconds.` : `${parts}.`;
+}
+
 /* ------------------------------------------------------------------ case tasks */
 export interface CaseTask {
   id: string;

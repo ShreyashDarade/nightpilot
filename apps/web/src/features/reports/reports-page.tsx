@@ -415,7 +415,7 @@ export function ScheduleCard({ sc, manage }: { sc: ReportSchedule; manage: boole
 function SchedulesTab() {
   const s = useSession();
   const access = scheduleAccess(s.role);
-  const q = useSchedules();
+  const q = useSchedules(s.can('viewSchedules'));
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-4">
@@ -441,7 +441,8 @@ export function ReportsPage() {
   const navigate = useNavigate();
   const s = useSession();
   const [gen, setGen] = useState(false);
-  const tab = search.tab ?? 'dashboard';
+  const showSchedules = s.can('viewSchedules') || !s.me; // report-schedules is internal operations: customer_viewer gets 403, so the tab is not offered
+  const tab = search.tab === 'schedules' && !showSchedules ? 'dashboard' : (search.tab ?? 'dashboard');
   return (
     <>
       <PageHeader
@@ -458,11 +459,11 @@ export function ReportsPage() {
         <TabsList aria-label="Report views">
           <TabsTrigger value="dashboard"><Gauge className="h-4 w-4" aria-hidden /> SOC metrics</TabsTrigger>
           <TabsTrigger value="reports"><FileBarChart className="h-4 w-4" aria-hidden /> Reports</TabsTrigger>
-          <TabsTrigger value="schedules"><CalendarClock className="h-4 w-4" aria-hidden /> Schedules</TabsTrigger>
+          {showSchedules && <TabsTrigger value="schedules"><CalendarClock className="h-4 w-4" aria-hidden /> Schedules</TabsTrigger>}
         </TabsList>
         <TabsContent value="dashboard" className="pt-5 outline-none"><MetricsDashboard /></TabsContent>
         <TabsContent value="reports" className="pt-5 outline-none"><ReportsList /></TabsContent>
-        <TabsContent value="schedules" className="pt-5 outline-none"><SchedulesTab /></TabsContent>
+        {showSchedules && <TabsContent value="schedules" className="pt-5 outline-none"><SchedulesTab /></TabsContent>}
       </Tabs>
       {gen && <GenerateDialog open={gen} onOpenChange={setGen} />}
     </>

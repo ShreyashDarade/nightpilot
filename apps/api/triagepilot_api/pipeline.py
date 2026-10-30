@@ -495,8 +495,26 @@ def _candidate_index(db: Session, tenant: str, own: dict[str, AlertFacts], facts
             for v in getattr(f, attr):
                 holders_of.setdefault((kind, v), []).append(f)
     hubby = {key for key in holders_of if key[0] in correlation_bound.HUB_KINDS}
+    # a hub key none of whose batch holders carries a technique needs no holder rows at all when it IS a hub for all of them: such a subject gets no candidates through a hub.
+    # One bounded count over the holders whose first_seen lies in the INTERSECTION of the subjects' windows (a subset of each subject's own window) decides it: more than K there
+    # is more than K in every window. A count that does not reach K + 1 decides nothing and the key takes the row path below, exactly as before.
+    sure_hub: set[tuple[str, str]] = set()
+    probes: dict[str, list[tuple[str, datetime, datetime]]] = {}
+    for key in hubby:
+        subjects = holders_of[key]
+        if any(s.techniques for s in subjects):
+            continue
+        w = correlation_bound.window_of(key[0])
+        first_lo, first_hi = max(s.first_seen for s in subjects) - w, min(s.last_seen for s in subjects) + w
+        if first_lo <= first_hi:
+            probes.setdefault(key[0], []).append((key[1], first_lo, first_hi))
+    for kind, items in probes.items():
+        counts = posting.hub_counts(db, tenant, kind, items, k + 1)
+        sure_hub.update((kind, v) for v, n in counts.items() if n > k)
+    metrics.CORR_HUB_PROBE.labels("hub").inc(len(sure_hub))
+    metrics.CORR_HUB_PROBE.labels("rows").inc(len(hubby) - len(sure_hub))
     held = posting.candidate_rows(db, tenant, set(holders_of) - hubby, lo, hi, posting.ROWS_PER_KEY)
-    held.update(posting.candidate_rows(db, tenant, hubby, lo, hi, k + 1))
+    held.update(posting.candidate_rows(db, tenant, hubby - sure_hub, lo, hi, k + 1))
 
     def inside(rows: list[tuple[str, datetime, datetime]], s: AlertFacts, kind: str) -> int:
         w = correlation_bound.window_of(kind)
@@ -507,7 +525,7 @@ def _candidate_index(db: Session, tenant: str, own: dict[str, AlertFacts], facts
         for key in widen:
             metrics.CORR_REFETCH.labels(correlation_bound.type_of(key[0])).inc()
         held.update(posting.candidate_rows(db, tenant, set(widen), lo, hi, posting.ROWS_PER_KEY))
-    overrides: dict[tuple[str, str, str], bool] = {}
+    overrides: dict[tuple[str, str, str], bool] = {(key[0], key[1], s.id): True for key in sure_hub for s in holders_of[key]}  # (no holder rows to count: the probe decided)
     for key in widen:
         rows = held[key]
         if len(rows) < posting.ROWS_PER_KEY:

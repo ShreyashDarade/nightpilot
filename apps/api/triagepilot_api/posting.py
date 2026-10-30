@@ -107,6 +107,31 @@ def _lateral_rows(db: Session, tenant_id: str, kind: str, values: list[str], lo:
     return [(v, aid, fs, ls) for v, aid, fs, ls in db.execute(stmt)]
 
 
+def hub_counts(db: Session, tenant_id: str, kind: str, probes: list[tuple[str, datetime, datetime]], limit: int) -> dict[str, int]:
+    """For each (value, first_lo, first_hi): how many holders of the entity have a first_seen inside [first_lo, first_hi], counted only up to ``limit``. One integer per value comes
+    back, however many holders there are: the hub question ("more than K?") without fetching a single holder row. Postgres: one ``unnest`` + LATERAL ... LIMIT query; elsewhere
+    one bounded count per value."""
+    out: dict[str, int] = {}
+    if not probes:
+        return out
+    t = AlertEntityRow.__table__
+    if db.get_bind().dialect.name == "postgresql":
+        from sqlalchemy import text
+
+        for i in range(0, len(probes), 2000):
+            part = probes[i:i + 2000]
+            rows = db.execute(text(
+                "SELECT w.v, (SELECT count(*) FROM (SELECT 1 FROM alert_entities e WHERE e.tenant_id = :t AND e.kind = :k AND e.value = w.v AND e.last_seen >= w.lo "
+                "AND e.first_seen >= w.lo AND e.first_seen <= w.hi LIMIT :lim) c) FROM unnest(CAST(:vals AS text[]), CAST(:los AS timestamptz[]), CAST(:his AS timestamptz[])) AS w(v, lo, hi)"),
+                dict(t=tenant_id, k=kind, lim=limit, vals=[p[0] for p in part], los=[p[1] for p in part], his=[p[2] for p in part]))
+            out.update({v: int(n) for v, n in rows})
+        return out
+    for value, lo, hi in probes:
+        sub = select(1).select_from(t).where(t.c.tenant_id == tenant_id, t.c.kind == kind, t.c.value == value, t.c.last_seen >= lo, t.c.first_seen >= lo, t.c.first_seen <= hi).limit(limit).subquery()
+        out[value] = int(db.execute(select(func.count()).select_from(sub)).scalar_one())
+    return out
+
+
 def count_in_window(db: Session, tenant_id: str, key: Key, first_lo: datetime, first_hi: datetime) -> int:
     """Exact number of holders of one entity whose alert first_seen lies in [first_lo, first_hi]: the hub definition, asked when the capped list cannot answer."""
     kind, value = key

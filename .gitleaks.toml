@@ -19,4 +19,8 @@ regexes = [
   '''sk-rotate-me-0123456789abcdef''',
   '''sk-test-0123456789abcdef''',
   '''wh-signing-secret-0123456789abcdef''',
+  # Replay-equivalence harness (evals/incident_equivalence.py): settings for its throwaway test database
+  '''equiv-jwt-secret-0123456789abcdef0123456789''',
+  '''equiv-run-secret-0123456789abcdef0123456789''',
+  '''equiv-secrets-key-0123456789abcdef0123456789''',
 ]

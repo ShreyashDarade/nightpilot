@@ -184,15 +184,15 @@ def snapshot(tenant_session: Any, select: Any, M: Any) -> dict[str, Any]:  # noq
             "alerts": {idmap[a.id]: {"priority": a.priority, "risk_score": round(a.risk_score, 6), "status": a.status, "occurrence_count": a.occurrence_count, "first_seen": _iso(a.first_seen),
                                      "last_seen": _iso(a.last_seen), "entities": sorted(f"{e['kind']}:{e['value']}" for e in a.entities), "techniques": sorted(a.attack_techniques),
                                      "needs_review": a.needs_review} for a in alerts},
-            "links": sorted([sorted([idmap.get(x.alert_id, x.alert_id), idmap.get(x.other_alert_id, x.other_alert_id)]), x.rule_id, x.link_type, x.provenance, sorted(x.reasons),
-                             x.unlinked_at is not None] for x in links),
+            "links": sorted(([sorted([idmap.get(x.alert_id, x.alert_id), idmap.get(x.other_alert_id, x.other_alert_id)]), x.rule_id, x.link_type, x.provenance, sorted(x.reasons),
+                              x.unlinked_at is not None] for x in links), key=lambda row: json.dumps(row, default=str)),
             "incidents": {idmap[i.id]: {
                 "status": i.status, "merged_into": idmap.get(i.merged_into, i.merged_into), "title": i.title, "priority": i.priority, "score": round(i.score, 6), "stage_reached": i.stage_reached,
                 "stages_seen": sorted(i.stages_seen), "alert_ids": sorted(idmap.get(a, a) for a in i.alert_ids), "entities": [f"{e['kind']}:{e['value']}" for e in i.entities],
                 "edges": sorted(json.dumps(_canon_value(e, idmap), sort_keys=True) for e in i.edges), "first_seen": _iso(i.first_seen), "last_seen": _iso(i.last_seen), "paged": i.paged,
                 "forced_by_rule": i.forced_by_rule, "score_detail": _canon_value(i.score_detail, idmap),
                 "score_history": [[round(h.get("score", 0.0), 6), h.get("reason")] for h in i.score_history]} for i in incs},
-            "pages": sorted([idmap.get(p.incident_id, p.incident_id), p.priority] for p in pages),
+            "pages": sorted(([idmap.get(p.incident_id, p.incident_id), p.priority] for p in pages), key=lambda row: json.dumps(row, default=str)),
             "notifications": dict(sorted(Counter(deliveries).items())),
             "audit": dict(sorted(Counter(a for a in audits if a != "ingest.processed").items())),
         }

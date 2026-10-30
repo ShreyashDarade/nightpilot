@@ -140,7 +140,7 @@ def reproduce_score(alert_id: str, ctx: RequestContext = Depends(current)):
         if at_scoring is not None and at_scoring != alert.occurrence_count:
             notes.append(f"the alert had {at_scoring} occurrence(s) when it was scored and has {alert.occurrence_count} now")
     else:
-        assets, intel = score_context(ctx.db, enrichment(), alert)
+        assets, intel = score_context(ctx.db, enrichment(), alert)  # (the reproduce endpoint replays the STORED inputs; this is the live-context comparison)
         source, at_scoring = "reconstructed", None
         notes.append("this score predates stored inputs: asset criticality and intel were looked up again, so a difference may come from those changing, not from the engine")
     if len(events) >= MAX_REBUILD_EVENTS:

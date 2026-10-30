@@ -39,6 +39,7 @@ from .routes import (
     intel,
     internal,
     investigations,
+    network_labels,
     notifications,
     platform,
     reports,
@@ -210,7 +211,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

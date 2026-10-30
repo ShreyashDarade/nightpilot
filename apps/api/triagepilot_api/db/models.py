@@ -234,6 +234,10 @@ class TenantPolicyRow(Base):
     tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     rule_packs: Mapped[list[str]] = mapped_column(JSONType, default=list)
     portal_comments: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # may customer_viewer users comment on their cases?
+    network_labels: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONType, nullable=True)  # [{cidr, label, note?, expires_at?}]: source addresses the spray signal must not count (see network_labels.py)
+    network_labels_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    network_labels_updated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    network_labels_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     updated_by: Mapped[str] = mapped_column(String(64), default="system")
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
@@ -380,6 +384,7 @@ class AlertRow(Base):
     owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     case_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     attack_techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    entity_overflow: Mapped[dict[str, int] | None] = mapped_column(JSONType, nullable=True)  # {kind: n}: entity occurrences refused because the alert already holds ENTITY_CAP distinct ones
     score: Mapped[dict[str, Any]] = mapped_column(JSONType)
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # score carries route:human_review (the review queue is a SQL filter on this)
     score_inputs: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # asset context + intel matches the CURRENT score used (FR-007: reproduce it later)

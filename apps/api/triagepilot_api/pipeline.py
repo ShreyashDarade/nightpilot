@@ -22,7 +22,7 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit, tenant_policy
+from . import agentic, ai_plane, audit, network_labels, tenant_policy
 from .correlation_bound import FanoutBound, SizeBound, is_routine, open_component_lookup, without_hubs
 from .db.models import (
     AlertLinkRow,
@@ -92,14 +92,34 @@ def _primary_entity(entities: list[Entity]) -> Entity | None:
     return entities[0] if entities else None
 
 
-def _merge_entities(existing: list[dict[str, Any]], new: list[Entity]) -> list[dict[str, Any]]:
+ENTITY_CAP = 64  # distinct entities one alert keeps (an alert grouping many users of one host / rule would otherwise grow without bound)
+
+
+def _merge_entities(existing: list[dict[str, Any]], new: list[Entity], overflow: dict[str, int] | None = None) -> tuple[list[dict[str, Any]], dict[str, int] | None]:
+    """The alert's entities plus the new ones, each (kind, value) once, at most ``ENTITY_CAP`` distinct (the first seen win). A new entity that does not fit is refused and
+    counted per kind in the returned overflow (``alerts.entity_overflow``, also ``tp_alert_entity_overflow_total``), once per occurrence: a lower bound of the distinct
+    ones refused, not a distinct count. Nothing else reads the cap as a limit: scoring state and the spray signal count from the EVENTS."""
     have = {(e["kind"], e["value"].lower()) for e in existing}
     out = list(existing)
+    refused: dict[str, int] = {}
     for e in new:
-        if (e.kind, e.value.lower()) not in have:
-            out.append(e.model_dump(mode="json"))
-            have.add((e.kind, e.value.lower()))
-    return out
+        key = (e.kind, e.value.lower())
+        if key in have:
+            continue
+        if len(out) >= ENTITY_CAP:
+            refused[e.kind] = refused.get(e.kind, 0) + 1
+            continue
+        out.append(e.model_dump(mode="json"))
+        have.add(key)
+    if not refused:
+        return out, overflow
+    from . import metrics  # (lazy: metrics registers a collector that imports this module)
+
+    merged = dict(overflow or {})
+    for kind, n in refused.items():
+        merged[kind] = merged.get(kind, 0) + n
+        metrics.ENTITY_OVERFLOW.labels(kind).inc(n)
+    return out, merged
 
 
 def _search_text(title: str, entities: list[dict[str, Any]], techniques: list[str]) -> str:
@@ -148,13 +168,19 @@ def _is_public(value: str) -> bool:
 MAX_REBUILD_EVENTS = 1000  # when the state has to be rebuilt from stored events: the first N (in arrival order)
 
 
-def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: dict[tuple[str, str], Any] | None = None) -> tuple[list[Entity], list[Any]]:
-    """The asset criticality and threat-intel matches a score of this alert uses (observed-only assets have no criticality: a missing input, never 0)."""
+def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: dict[tuple[str, str], Any] | None = None,
+                  net_labels: list[tuple[Any, str]] | None = None) -> tuple[list[Entity], list[Any]]:
+    """The asset criticality and threat-intel matches a score of this alert uses (observed-only assets have no criticality: a missing input, never 0). ``net_labels``: the
+    tenant's labelled address ranges in force (``network_labels.compile_labels``); every ip entity of the alert inside one is added as a labelled ip entity (no criticality)."""
     assets: list[Entity] = []
     intel = []
     seen_ind: set[str] = set()
     for e in alert.entities:
         ent = Entity(**e)
+        if net_labels and ent.kind == "ip":
+            labels = network_labels.labels_for(ent.value, net_labels)
+            if labels:
+                assets.append(Entity(kind="ip", value=ent.value, labels=labels))
         if ent.kind in {"host", "user"}:
             a = assets_by.get((ent.kind, ent.value)) if assets_by is not None else db.execute(
                 select(AssetRow).where(
@@ -170,7 +196,7 @@ def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: d
 
 
 def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime, new_events: list[NormalizedEvent] | None = None,
-                assets_by: dict[tuple[str, str], Any] | None = None, policy: Any = None) -> None:  # noqa: ANN401
+                assets_by: dict[tuple[str, str], Any] | None = None, policy: Any = None, net_labels: list[tuple[Any, str]] | None = None) -> None:  # noqa: ANN401
     """Score the alert. With the AI plane's incremental ``AlertScoreState`` the cost of a new occurrence is flat: the stored state absorbs ONLY ``new_events``
     (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
     ``new_events`` not known) is rebuilt once from the stored events. Results equal scoring all events from scratch."""
@@ -199,7 +225,9 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
             .limit(MAX_REBUILD_EVENTS if incremental else 200)
         ).scalars().all()
         events = [event_out(r) for r in rows]
-    assets, intel = score_context(db, enrich, alert, assets_by)
+    if net_labels is None:  # only a tenant whose policy has the spray rule has any use for the labels: nobody else pays for the lookup
+        net_labels = network_labels.load_compiled(db, alert.tenant_id, now) if network_labels.policy_has_spray(policy) else []
+    assets, intel = score_context(db, enrich, alert, assets_by, net_labels)
     if incremental:
         if state is None:
             from tp_risk_engine import AlertScoreState
@@ -350,14 +378,14 @@ def process_raw(
     created = alert is None
     if alert is None:
         prim = _primary_entity(ev.entities)
-        ents = _merge_entities([], ev.entities)
+        ents, overflow = _merge_entities([], ev.entities)
         new_id_ = ids.new("al", tenant_id)
         # INSERT .. ON CONFLICT DO NOTHING on (tenant, fingerprint): two transactions creating the same alert at once (a poll and a backfill, two ingest calls) never
         # raise UniqueViolation; the loser waits for the winner's commit, finds the row and simply attaches its event to it.
         values = dict(
             id=new_id_, tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
             title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
-            primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents,
+            primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents, entity_overflow=overflow,
             first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
             score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
             search_text="", created_at=now, updated_at=now,
@@ -377,7 +405,7 @@ def process_raw(
         alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
         alert.first_seen = min(alert.first_seen, ev.event_time)
         alert.last_seen = max(alert.last_seen, ev.event_time)
-        alert.entities = _merge_entities(alert.entities, ev.entities)
+        alert.entities, alert.entity_overflow = _merge_entities(alert.entities, ev.entities, alert.entity_overflow)
         alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
         if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
             alert.status = "triaging"
@@ -520,8 +548,9 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     for i in range(0, len(values), 500):  # the asset criticality every touched alert needs, in a few queries instead of one per entity per alert
         for row in db.execute(select(AssetRow).where(AssetRow.tenant_id == tenant_id, AssetRow.value.in_(values[i:i + 500]))).scalars():
             assets_by[(row.kind, row.value)] = row
+    net_labels = network_labels.load_compiled(db, tenant_id, now) if network_labels.policy_has_spray(policy) else []  # the tenant's labelled ranges, read once for the batch
     for alert in alerts:
-        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(alert.id), assets_by=assets_by, policy=policy)
+        score_alert(db, enrich, alert, now, new_events=None if new_events is None else new_events.get(alert.id), assets_by=assets_by, policy=policy, net_labels=net_labels)
         scored.append(alert)
     db.flush()
     correlate_batch(db, scored, now)  # one pass for the whole batch

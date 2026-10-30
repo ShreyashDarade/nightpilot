@@ -9,11 +9,12 @@ once a page row exists (page_required is only the decision).
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import (
     ChainEdge,
@@ -57,6 +58,25 @@ def _stage_cache() -> Any:  # noqa: ANN401
 
         _STAGES = StageCache()
     return _STAGES
+
+
+# the columns of a member alert the incident build never reads (big JSON the row-to-object step would decode for every member of every touched component)
+MEMBER_COLUMNS = (defer(AlertRow.score_state), defer(AlertRow.score_inputs), defer(AlertRow.search_text), defer(AlertRow.correlation_reasons), defer(AlertRow.priority_override))
+_SCORES: OrderedDict[tuple[str, Any], Any] = OrderedDict()  # (alert id, its updated_at) -> the parsed ScoreResult: a member that did not change is not re-validated every chunk
+_SCORES_MAX = 50_000
+
+
+def _score_result(a: AlertRow) -> ScoreResult:
+    key = (a.id, a.updated_at)
+    got = _SCORES.get(key)
+    if got is None:
+        got = ScoreResult(**a.score)
+        _SCORES[key] = got
+        while len(_SCORES) > _SCORES_MAX:
+            _SCORES.popitem(last=False)
+    else:
+        _SCORES.move_to_end(key)
+    return got
 
 
 EVENTS_PER_ALERT = 100  # events of one member alert that feed the chain scorer (first N in time order)
@@ -200,7 +220,29 @@ def edge_tuple(from_id: str, to_id: str, provenance: str, reasons: list[str]) ->
     return (from_id, to_id, "observed" if provenance == "observed" else "inferred", "; ".join(reasons)[:300])
 
 
-def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: list[str]) -> str:
+def member_digest(a: AlertRow, event_ids: list[str], batch_events: dict[str, list[Any]] | None) -> str | None:
+    """``candidates_digest`` of what the chain scorer reads from this member's events: its stage candidates and exempt count, a hash of EXACTLY what ``score_incident`` uses, so two
+    event lists with the same digest score the same whatever their ids. From the stage cache when it holds the member's current events; otherwise by ABSORBING the events this
+    batch added into the entry the cache holds for the earlier ones (scanning only the new events, exact by construction); None when that cannot be shown (no cached entry, a late
+    event, ...): the caller then falls back to the event ids."""
+    if not _has_event_free_scoring():
+        return None
+    cache = _stage_cache()
+    d = cache.digest_for(a.id, event_ids)
+    if d is not None:
+        return d
+    new = (batch_events or {}).get(a.id)
+    if not new:
+        return None
+    new_ids = {e.id for e in new}
+    old = [x for x in event_ids if x not in new_ids]
+    if len(old) + len(new_ids) != len(event_ids):
+        return None  # some of the batch's events are beyond the scorer's window: the ids list decides
+    got = cache.absorb(a.id, old, new, limit=EVENTS_PER_ALERT)
+    return got.digest if got is not None and tuple(event_ids) == tuple(got.event_ids) else None
+
+
+def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: list[str], digest: str | None = None) -> str:
     """Everything the chain scorer reads about ONE member: its score (score, priority, reason codes, completeness: not the rest of the stored score, e.g. evidence ids, which change
     on events 2-5 and the scorer never reads), its first_seen, the ids of its first events and the links it has. It deliberately leaves out what the scorer never reads (last_seen,
     title, entities, occurrence count): a repeat occurrence that changes none of this does not change the incident's score."""
@@ -208,7 +250,8 @@ def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: l
     import json
 
     sc = a.score or {}
-    body = [[round(float(sc.get("score", 0.0)), 9), sc.get("priority"), sc.get("reason_codes"), sc.get("completeness")], a.first_seen.isoformat(), event_ids, sorted(edges)]
+    # the events enter as the digest of their stage candidates when known (a repeat that shows no new stage then leaves the signature unchanged), else as their ids
+    body = [[round(float(sc.get("score", 0.0)), 9), sc.get("priority"), sc.get("reason_codes"), sc.get("completeness")], a.first_seen.isoformat(), ["d", digest] if digest else ["i", event_ids], sorted(edges)]
     return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()[:20]  # noqa: S324 - a change detector, not a security use
 
 
@@ -232,7 +275,8 @@ def _merge_incident_entities(existing: list[dict[str, Any]], alerts: list[AlertR
     return out
 
 
-def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict[str, tuple[str, int]], flagged: set[str], now: datetime) -> tuple[set[str], list[str]]:
+def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict[str, tuple[str, int]], flagged: set[str], now: datetime,
+                     batch_events: dict[str, list[Any]] | None = None) -> tuple[set[str], list[str]]:
     """The repeat-occurrence fast path. An alert already in an open incident, with no link created or changed in this batch, belongs to the same component as before. When what
     the chain scorer reads about it (``member_sig``) equals what the incident was last scored with, the incident's score, stages, edges and title are exactly what they were:
     only its presentation moves (last_seen, the entities it lists), which is ONE UPDATE, without reading the component, its events or its links, and without scoring.
@@ -274,7 +318,7 @@ def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict
     patched: list[str] = []
     for iid, ids in eligible.items():
         stored = rows[iid].member_sigs
-        if any(a not in alerts or member_sig(alerts[a], edges[a], ids_of.get(a, [])) != stored[a] for a in ids):
+        if any(a not in alerts or member_sig(alerts[a], edges[a], ids_of.get(a, []), member_digest(alerts[a], ids_of.get(a, []), batch_events)) != stored[a] for a in ids):
             rest.update(ids)  # something the chain scorer reads changed: the full path rescoring this incident
             continue
         members = [alerts[a] for a in ids]
@@ -300,7 +344,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
     open_members = open_member_sets(db, tenant_id)
     flagged: set[str] = db.info.pop(("tp_link_changed", tenant_id), set())  # alerts that gained a link or whose link changed in this batch (correlate_batch)
-    touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now)
+    touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now, batch_events)
     changed.extend(patched)
     if not touched:
         db.info.pop(("tp_open_members", tenant_id), None)
@@ -316,8 +360,8 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     member_ids = sorted({a for comp in comps for a in comp})
     alerts_by_id: dict[str, AlertRow] = {}
     for i in range(0, len(member_ids), _IN):
-        for row in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(member_ids[i:i + _IN]))).scalars():
-            alerts_by_id[row.id] = row
+        for row in db.execute(select(AlertRow).options(*MEMBER_COLUMNS).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(member_ids[i:i + _IN]))).scalars():
+            alerts_by_id[row.id] = row  # (an alert the session already holds keeps what it has)
     work: list[tuple[set[str], list[AlertRow], list[IncidentRow]]] = []
     for comp in comps:
         alerts = [alerts_by_id[a] for a in sorted(comp) if a in alerts_by_id]
@@ -351,7 +395,8 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             for end in (e.from_alert_id, e.to_alert_id):
                 if end in by_member:
                     by_member[end].append(t)
-        member_sigs = {a.id: member_sig(a, by_member[a.id], ids[a.id]) for a in alerts}
+        digests = {a.id: member_digest(a, ids[a.id], batch_events) for a in alerts}
+        member_sigs = {a.id: member_sig(a, by_member[a.id], ids[a.id], digests[a.id]) for a in alerts}
         sig = chain_signature(member_sigs)
         ents_now = _merge_incident_entities([], alerts)
         if inc is not None and inc.input_sig == sig and inc.member_sigs == member_sigs and sorted(inc.alert_ids) == sorted(comp):
@@ -373,10 +418,15 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         for a in alerts:
             # an alert whose stage candidates are cached for exactly these event ids is scored WITHOUT loading its events (a new occurrence changes the ids: that alert, only, is loaded)
             lean = cache is not None and cache.is_cached(a.id, ids[a.id])
-            alert_inputs.append(IncidentAlertInput(alert_id=a.id, score=ScoreResult(**a.score), events=[] if lean else events_of(a.id),
+            alert_inputs.append(IncidentAlertInput(alert_id=a.id, score=_score_result(a), events=[] if lean else events_of(a.id),
                                                    first_seen=a.first_seen, last_seen=a.last_seen))
         inputs = IncidentInputs(tenant_id=tenant_id, incident_id=inc_id, alerts=alert_inputs, edges=edges)
         score = _score_incident(inputs, event_ids=ids if cache is not None else None, load_events=events_of if cache is not None else None)
+        if _has_event_free_scoring() and any(d is None for d in digests.values()):
+            cache_ = _stage_cache()
+            post = {a.id: cache_.digest_for(a.id, ids[a.id]) for a in alerts}
+            member_sigs = {a.id: member_sig(a, by_member[a.id], ids[a.id], post[a.id] or digests[a.id]) for a in alerts}  # (what the NEXT repeat will compare against)
+            sig = chain_signature(member_sigs)
         ents = ents_now
         title = top.title if len(alerts) == 1 else f"{top.title} (+{len(alerts) - 1} linked alerts)"
         first = min(a.first_seen for a in alerts)

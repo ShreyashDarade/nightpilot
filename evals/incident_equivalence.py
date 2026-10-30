@@ -294,20 +294,61 @@ def load(path: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return chunks, metrics
 
 
-def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True) -> list[str]:
-    """Differences between two recordings ([] = equivalent); prints the phase table when asked."""
+PRESENTATION_FIELDS = ("entities", "last_seen", "first_seen")  # what `--presentation fresher` may relax mid-stream, and in which direction (see _relax_presentation)
+
+
+def _t(v: str | None) -> datetime | None:
+    return None if v is None else datetime.fromisoformat(v)
+
+
+def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str]) -> None:
+    """The `fresher` presentation rule, applied to one MID-STREAM chunk. For an incident present in both (same key = same member alerts) a candidate (B) that is AHEAD of the
+    baseline (A) on a presentation field is accepted: its entities a superset of A's, its last_seen later, its first_seen earlier (it has seen more of the members' data sooner).
+    The accepted fields of B are overwritten with A's so the exact comparison passes; a candidate that is BEHIND (staler) is left alone and so reported. Every other field
+    (membership, scores, stages, edges, title, priority, paging, ...) still compares exactly, and the FINAL chunk is always compared exactly."""
+    for tenant, ta in a.items():
+        tb = b.get(tenant)
+        if tb is None:
+            continue
+        for key, ia in ta["incidents"].items():
+            ib = tb["incidents"].get(key)
+            if ib is None:
+                continue
+            if ia["entities"] != ib["entities"] and set(ia["entities"]) <= set(ib["entities"]):
+                tally["entities"] += 1
+                ib["entities"] = ia["entities"]
+            la, lb = _t(ia["last_seen"]), _t(ib["last_seen"])
+            if la is not None and lb is not None and lb > la:
+                tally["last_seen"] += 1
+                ib["last_seen"] = ia["last_seen"]
+            fa, fb = _t(ia["first_seen"]), _t(ib["first_seen"])
+            if fa is not None and fb is not None and fb < fa:
+                tally["first_seen"] += 1
+                ib["first_seen"] = ia["first_seen"]
+
+
+def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True, presentation: str = "exact") -> list[str]:
+    """Differences between two recordings ([] = equivalent); prints the phase table when asked. `presentation="fresher"`: mid-stream chunks may have the candidate AHEAD of the
+    baseline on entities / last_seen / first_seen (never behind); the final chunk is always exact."""
     ca, ma = load(pa)
     cb, mb = load(pb)
     problems: list[str] = []
+    tally: Counter[str] = Counter()
     if len(ca) != len(cb):
         problems.append(f"chunk count {len(ca)} != {len(cb)}")
-    for x, y in zip(ca, cb, strict=False):
-        d = diff(_normalise(x["snapshot"], strict_order), _normalise(y["snapshot"], strict_order))
+    last = min(len(ca), len(cb)) - 1
+    for n, (x, y) in enumerate(zip(ca, cb, strict=False)):
+        xs, ys = _normalise(x["snapshot"], strict_order), _normalise(y["snapshot"], strict_order)
+        if presentation == "fresher" and n < last:
+            _relax_presentation(xs, ys, tally)
+        d = diff(xs, ys)
         if x["consumed"] != y["consumed"]:
             d.insert(0, f"consumed {x['consumed']} != {y['consumed']}")
         if d:
             problems.append(f"first difference at chunk {x['chunk']}: " + "; ".join(d))
             break
+    if presentation == "fresher" and show_metrics:
+        print("presentation=fresher: candidate ahead of baseline mid-stream (incident-chunks accepted): " + (", ".join(f"{k} {tally[k]}" for k in PRESENTATION_FIELDS) or "none") + "; final chunk exact")
     if show_metrics and ma and mb:
         print(f"{'':34}{'A (baseline)':>14}{'B (candidate)':>16}")
         for k in ("events", "statements", "wall_s", "cpu_s"):
@@ -342,7 +383,7 @@ def run(a: argparse.Namespace) -> int:
     try:
         _record_in(base_tree, tmp / "a.jsonl", a)
         _record_in(root, tmp / "b.jsonl", a)
-        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order)
+        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation)
     finally:
         if a.baseline_ref:
             subprocess.run(["git", "worktree", "remove", "--force", str(base_tree)], cwd=root, check=False)  # noqa: S603, S607
@@ -366,16 +407,18 @@ def main(argv: list[str] | None = None) -> int:
         else:
             p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
             p.add_argument("--strict-order", action="store_true")
+            p.add_argument("--presentation", choices=("exact", "fresher"), default="exact", help="fresher: mid-stream, the candidate may be AHEAD on incident entities / last_seen / first_seen; the final chunk is exact")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
     c.add_argument("--strict-order", action="store_true")
+    c.add_argument("--presentation", choices=("exact", "fresher"), default="exact")
     a = ap.parse_args(argv)
     if a.cmd == "record":
         return record(a)
     if a.cmd == "run":
         return run(a)
-    problems = compare_files(a.a, a.b, strict_order=a.strict_order)
+    problems = compare_files(a.a, a.b, strict_order=a.strict_order, presentation=a.presentation)
     print("EQUIVALENT" if not problems else "DIFFERENT: " + " | ".join(problems))
     return 1 if problems else 0
 

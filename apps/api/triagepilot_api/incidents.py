@@ -113,36 +113,59 @@ def open_member_sets(db: Session, tenant_id: str) -> dict[str, set[str]]:
     return got
 
 
-def _components(db: Session, tenant_id: str, seeds: set[str]) -> list[set[str]]:
-    """Connected components (through active links) containing any seed alert. Correlation keeps a component within ``correlation_size_cap`` (``correlation_size_hard_cap``
-    for alerts with techniques / priority high+), so the bound here is only a backstop for components that were linked before the bounds existed."""
+_IN = 400  # ids per IN (...) list
+
+
+def _components(db: Session, tenant_id: str, seeds: set[str]) -> tuple[list[set[str]], dict[tuple[str, str], Any]]:
+    """Connected components (through active links) containing any seed alert, and the link rows seen on the way (so nobody has to read them again).
+
+    ONE breadth-first search from all seeds together: a query per round for the whole frontier (not per seed per round), a union-find to know which seeds meet. Correlation
+    keeps a component within ``correlation_size_cap`` (``correlation_size_hard_cap`` for alerts with techniques / priority high+), so the bound here is only a backstop for
+    components linked before the bounds existed: a component past it stops growing."""
     backstop = max(200, get_settings().correlation_size_hard_cap)
-    seen: set[str] = set()
-    comps: list[set[str]] = []
-    for seed in sorted(seeds):
-        if seed in seen:
-            continue
-        comp, frontier = {seed}, {seed}
-        while frontier:
-            rows = db.execute(  # two id columns, not an ORM entity per link (components reach thousands of links)
-                select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id).where(
+    parent: dict[str, str] = {}
+    size: dict[str, int] = {}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for sd in seeds:
+        parent[sd], size[sd] = sd, 1
+    links: dict[tuple[str, str], Any] = {}
+    frontier = sorted(seeds)
+    warned: set[str] = set()
+    while frontier:
+        nxt: list[str] = []
+        for i in range(0, len(frontier), _IN):
+            chunk = frontier[i:i + _IN]
+            for r in db.execute(  # the four columns the edges need, not an ORM entity per link
+                select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id, AlertLinkRow.provenance, AlertLinkRow.reasons).where(
                     AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
-                    AlertLinkRow.alert_id.in_(list(frontier)) | AlertLinkRow.other_alert_id.in_(list(frontier)),
-                )
-            ).all()
-            nxt: set[str] = set()
-            for r in rows:
-                for a in (r.alert_id, r.other_alert_id):
-                    if a not in comp:
-                        comp.add(a)
-                        nxt.add(a)
-            frontier = nxt
-            if len(comp) > backstop:  # safety bound: a hairball linked before the correlation bounds existed
-                log.warning("incident component of %s alerts truncated at the %s-alert bound (tenant %s)", len(comp), backstop, tenant_id)
-                break
-        seen |= comp
-        comps.append(comp)
-    return comps
+                    AlertLinkRow.alert_id.in_(chunk) | AlertLinkRow.other_alert_id.in_(chunk))):
+                if (r.alert_id, r.other_alert_id) in links:
+                    continue
+                links[(r.alert_id, r.other_alert_id)] = r
+                for x in (r.alert_id, r.other_alert_id):
+                    if x not in parent:
+                        parent[x], size[x] = x, 1
+                        nxt.append(x)
+                ra, rb = find(r.alert_id), find(r.other_alert_id)
+                if ra != rb:
+                    parent[rb] = ra
+                    size[ra] += size[rb]
+        full = {find(x) for x in nxt if size[find(x)] > backstop}  # a component past the bound stops growing
+        for root in full - warned:
+            warned.add(root)
+            log.warning("incident component of %s alerts truncated at the %s-alert bound (tenant %s)", size[root], backstop, tenant_id)
+        frontier = sorted(x for x in nxt if find(x) not in full)
+    groups: dict[str, set[str]] = {}
+    for x in parent:
+        groups.setdefault(find(x), set()).add(x)
+    comps = sorted(groups.values(), key=lambda c: min(c & seeds) if c & seeds else "~")
+    return [c for c in comps if c & seeds], links
 
 
 def _signature(alerts: list[AlertRow], edges: list[Any], ids: dict[str, list[str]]) -> str:
@@ -175,32 +198,44 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
     open_members = open_member_sets(db, tenant_id)
     open_incidents: list[IncidentRow] = []
-    comps = _components(db, tenant_id, touched)
+    comps, link_rows = _components(db, tenant_id, touched)
     wanted = [iid for iid, members in open_members.items() if any(members & comp for comp in comps)]
     if wanted:
         open_incidents = list(db.execute(select(IncidentRow).where(IncidentRow.tenant_id == tenant_id, IncidentRow.id.in_(wanted))).scalars())
+    # Every component is walked ONCE and its members loaded ONCE for the whole chunk: one read of all the member alerts, the links found by the walk, one read of the member
+    # events' ids. The work of a chunk is (components touched x their size), however many of the chunk's alerts fall in the same component.
+    member_ids = sorted({a for comp in comps for a in comp})
+    alerts_by_id: dict[str, AlertRow] = {}
+    for i in range(0, len(member_ids), _IN):
+        for row in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(member_ids[i:i + _IN]))).scalars():
+            alerts_by_id[row.id] = row
+    work: list[tuple[set[str], list[AlertRow], list[IncidentRow]]] = []
     for comp in comps:
-        alerts = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(list(comp)))).scalars().all()
+        alerts = [alerts_by_id[a] for a in sorted(comp) if a in alerts_by_id]
         if not alerts:
             continue
         top = max(alerts, key=lambda a: a.risk_score)
-        worth = len(alerts) >= 2 or top.priority in {"critical", "high"}
         existing = sorted((i for i in open_incidents if set(i.alert_ids) & comp), key=lambda i: i.created_at)
-        if not worth and not existing:
-            continue
-        links = db.execute(
-            select(AlertLinkRow.alert_id, AlertLinkRow.other_alert_id, AlertLinkRow.provenance, AlertLinkRow.reasons).where(
-                AlertLinkRow.tenant_id == tenant_id, AlertLinkRow.unlinked_at.is_(None),
-                AlertLinkRow.alert_id.in_(list(comp)), AlertLinkRow.other_alert_id.in_(list(comp)),
-            )
-        ).all()
+        if len(alerts) >= 2 or top.priority in {"critical", "high"} or existing:
+            work.append((comp, alerts, existing))
+    ids_all: dict[str, list[str]] = {}
+    need = sorted({a.id for _c, als, _e in work for a in als})
+    for i in range(0, len(need), _IN):
+        ids_all.update(_member_event_ids(db, tenant_id, need[i:i + _IN]))
+    comp_of = {a: n for n, (comp, _als, _ex) in enumerate(work) for a in comp}
+    links_of: dict[int, list[Any]] = {}
+    for (a, b), ln in link_rows.items():
+        if a in comp_of and comp_of.get(b) == comp_of[a]:  # (a link out of a truncated component belongs to no component)
+            links_of.setdefault(comp_of[a], []).append(ln)
+    for n, (comp, alerts, existing) in enumerate(work):
+        top = max(alerts, key=lambda a: a.risk_score)
         edges = [ChainEdge(from_alert_id=ln.alert_id, to_alert_id=ln.other_alert_id,
                            kind="observed" if ln.provenance == "observed" else "inferred", reason="; ".join(ln.reasons)[:300])
-                 for ln in links]
+                 for ln in links_of.get(n, [])]
         inc = existing[0] if existing else None
         was_critical = bool(inc and inc.priority == "critical")
         inc_id = inc.id if inc else new_id("inc")
-        ids = _member_event_ids(db, tenant_id, [a.id for a in alerts])
+        ids = {a.id: ids_all.get(a.id, []) for a in alerts}
         sig = _signature(alerts, edges, ids)
         if inc is not None and inc.input_sig == sig:
             continue  # nothing this incident is computed from has changed

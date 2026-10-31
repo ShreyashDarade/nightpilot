@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
+from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .admission import Gate, Shed, tier_of
 from .config import get_settings
 
 _JSON_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -65,58 +66,78 @@ def body_limit_for(path: str) -> int:
 
 
 class InflightLimitMiddleware:
-    """At most ``max_inflight`` requests are being served at once; the rest wait (bounded) for a slot, then get 503 + Retry-After.
+    """Admission control in front of the whole app (the logic is in ``admission``): an adaptive concurrency limit per pool, a short wait cap, and tiers that decide who is refused first.
 
-    Why: a request holds a database connection from authentication until its response is written, but its handler runs on a worker thread that may not be free yet.
-    With more requests in flight than pool connections, every connection ends up held by a request that is still waiting for a thread, while the threads that ARE
-    running wait for a connection: a deadlock that only the pool timeout ends (the "QueuePool limit reached" collapse seen under load). Capping requests in flight at
-    the pool size makes that state unreachable and turns overload into a short queue and an honest 503, not minutes of stalls. Health, readiness and metrics are exempt."""
+    Why a cap at all: a request holds a database connection from authentication until its response is written, but its handler runs on a worker thread that may not be free yet. With more
+    requests in flight than pool connections, every connection ends up held by a request that is still waiting for a thread, while the threads that ARE running wait for a connection: a
+    deadlock that only the pool timeout ends (the "QueuePool limit reached" collapse seen under load). Capping requests in flight at the pool size makes that state unreachable. Why the
+    cap ADAPTS and the wait is SHORT: see ``admission`` (gate r10: a fixed 14 slots and a 5 s queue let a saturated host stay saturated). Pools: ``console`` (the rest), ``ingest``
+    (``/v1/ingest/``: a flood of ingest calls can only ever 503 other ingest calls, never the console) and ``internal`` (``/internal/v1/``: the investigation worker's tool calls keep
+    their own few slots). Health, readiness and metrics are exempt. A refused request gets 503 + ``Retry-After`` (computed from the queue and the recent throughput) + ``X-Shed``
+    (the reason) + ``X-Shed-Tier``."""
 
     EXEMPT = ("/healthz", "/readyz", "/metrics")
 
     def __init__(self, app: ASGIApp):
         self.app = app
-        self._sem: dict[str, asyncio.Semaphore] = {}
-        self._size: tuple[int, int] = (0, 0)
+        self._gates: dict[str, Gate] = {}
+        self._key: tuple[Any, ...] | None = None
 
-    def _semaphore(self, ingest: bool) -> asyncio.Semaphore:
-        """Two budgets out of the pool: /v1/ingest requests have their own, so a flood of ingest calls can only ever 503 other ingest calls, never the console."""
+    def _gates_for(self) -> dict[str, Gate]:
+        """Budgets out of the pool, rebuilt when a setting changes (tests change them at run time)."""
         s = get_settings()
         size = max(2, s.max_inflight or s.db_pool_size)
         ing = min(size - 1, s.ingest_inflight or max(2, size // 3))
-        if not self._sem or (size, ing) != self._size:
-            self._sem = {"ingest": asyncio.Semaphore(max(1, ing)), "console": asyncio.Semaphore(max(1, size - ing))}
-            self._size = (size, ing)
-        return self._sem["ingest" if ingest else "console"]
+        key = (size, ing, s.inflight_min, s.inflight_wait_s, s.ingest_inflight_wait_s, s.internal_inflight, s.internal_inflight_wait_s, s.adaptive_inflight, s.inflight_tier0_reserve)
+        if key != self._key:
+            internal = max(1, s.internal_inflight)
+            self._gates = {
+                "console": Gate("console", min_limit=s.inflight_min, max_limit=max(1, size - ing), wait_cap_s=s.inflight_wait_s, reserve=max(0, s.inflight_tier0_reserve), adaptive=s.adaptive_inflight),
+                "ingest": Gate("ingest", min_limit=2, max_limit=max(1, ing), wait_cap_s=s.ingest_inflight_wait_s, adaptive=s.adaptive_inflight),
+                "internal": Gate("internal", min_limit=internal, max_limit=internal, wait_cap_s=s.internal_inflight_wait_s, adaptive=False),
+            }
+            self._key = key
+        return self._gates
+
+    @staticmethod
+    def _pool_and_tier(path: str) -> tuple[str, int]:
+        if path.startswith("/internal/v1/"):
+            return "internal", 0
+        if path.startswith("/v1/ingest/"):
+            return "ingest", 1
+        return "console", tier_of(path)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in self.EXEMPT:
             await self.app(scope, receive, send)
             return
-        pool = "ingest" if scope["path"].startswith("/v1/ingest/") else "console"
-        sem = self._semaphore(pool == "ingest")
         from . import metrics
 
+        pool, tier = self._pool_and_tier(scope["path"])
+        gate = self._gates_for()[pool]
         waited = time.monotonic()
         try:
-            await asyncio.wait_for(sem.acquire(), timeout=get_settings().inflight_wait_s)
+            ticket = await gate.acquire(tier)
+        except Shed as shed:
             metrics.INFLIGHT_WAIT.labels(pool).observe(time.monotonic() - waited)
-        except TimeoutError:
-            metrics.INFLIGHT_WAIT.labels(pool).observe(time.monotonic() - waited)
-            from .metrics import RATE_LIMITED
-
-            RATE_LIMITED.labels("inflight", "server").inc()
+            metrics.SHED.labels(pool, str(shed.tier), shed.reason).inc()
+            metrics.RATE_LIMITED.labels("inflight", "server").inc()
+            metrics.INFLIGHT_LIMIT.labels(pool).set(gate.limit)
             body = json.dumps({"error": {"code": "SERVICE_BUSY", "message": "The service is busy; retry shortly", "details": []}, "meta": {"request_id": "req_none"}}).encode()
-            await send({"type": "http.response.start", "status": 503, "headers": [(b"content-type", b"application/json"), (b"retry-after", b"2"),
+            await send({"type": "http.response.start", "status": 503, "headers": [(b"content-type", b"application/json"), (b"retry-after", str(shed.retry_after_s).encode()),
+                                                                                (b"x-shed", shed.reason.encode()), (b"x-shed-tier", str(shed.tier).encode()),
                                                                                 (b"content-length", str(len(body)).encode()), (b"cache-control", b"no-store")]})
             await send({"type": "http.response.body", "body": body})
             return
+        metrics.INFLIGHT_WAIT.labels(pool).observe(ticket.waited_s)
         metrics.INFLIGHT_USED.labels(pool).inc()
         try:
             await self.app(scope, receive, send)
         finally:
             metrics.INFLIGHT_USED.labels(pool).dec()
-            sem.release()
+            gate.release(ticket)
+            metrics.INFLIGHT_LIMIT.labels(pool).set(gate.limit)
+            metrics.INFLIGHT_QUEUE.labels(pool).set(gate.queue_depth)
 
 
 class BodyLimitMiddleware:

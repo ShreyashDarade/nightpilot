@@ -219,3 +219,28 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical}
             exp_annotations: {summary: "The audit hash chainer has stalled: new audit events are not being chained (check the API leader lease 'audit-chainer' and its log)"}
+
+  - name: admission control shedding warns, a replica stuck at its minimum concurrency is critical, a healthy API stays quiet
+    interval: 1m
+    input_series:
+      - series: 'tp_http_shed_total{job="triagepilot-api",pool="console",tier="1",reason="wait_cap"}'
+        values: '0+60x20'
+      - series: 'tp_http_inflight_limit{job="triagepilot-api",pool="console"}'
+        values: '14 14 14 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TPApiShedding
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TPApiShedding
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "The API is refusing 1.0 requests/s to protect itself (admission control)"}
+      - eval_time: 8m
+        alertname: TPApiOverloadSustained
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TPApiOverloadSustained
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "An API replica has been at its minimum concurrency for 10 minutes: it cannot keep up with its load"}

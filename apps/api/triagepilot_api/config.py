@@ -132,7 +132,13 @@ class Settings(BaseSettings):
     db_idle_in_transaction_timeout_ms: int = 60_000
     max_inflight: int = 0  # TP_MAX_INFLIGHT: requests being served at once per process; 0 = the DB pool size (see InflightLimitMiddleware)
     ingest_inflight: int = 0  # TP_INGEST_INFLIGHT: of those slots, how many /v1/ingest requests may use (0 = a third, at least 2); the console keeps the rest
-    inflight_wait_s: float = 5.0  # a request waits at most this long for a free slot, then 503 + Retry-After
+    inflight_wait_s: float = 1.0  # TP_INFLIGHT_WAIT_S: a CONSOLE request waits at most this long for a free slot, then 503 + a computed Retry-After (was 5 s: a request served late costs a full request of CPU and answers nobody)
+    ingest_inflight_wait_s: float = 2.0  # TP_INGEST_INFLIGHT_WAIT_S: the same for /v1/ingest
+    internal_inflight: int = 4  # TP_INTERNAL_INFLIGHT: slots for /internal/v1 (the investigation worker's tool calls), outside the console's adaptive limit
+    internal_inflight_wait_s: float = 5.0
+    adaptive_inflight: bool = True  # TP_ADAPTIVE_INFLIGHT=0 freezes the console/ingest limits at their maximum (the tiers and the wait cap still apply); see admission.py
+    inflight_min: int = 4  # TP_INFLIGHT_MIN: the lowest the adaptive console limit goes
+    inflight_tier0_reserve: int = 2  # slots beyond the console limit that only never-shed requests (auth, /me) may use
     ingest_queue_wait_ms: int = 3000  # a batch waits at most this long for its tenant's turn (ingest of one tenant is serialized); then 503 + Retry-After
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
     chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces

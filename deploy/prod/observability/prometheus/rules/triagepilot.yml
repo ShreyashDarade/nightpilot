@@ -206,6 +206,21 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Intake write turns exceed 4 s at p95: API writers can be made to wait"
+      - alert: TPApiShedding
+        # admission control is refusing requests (503 + Retry-After + X-Shed): wait_cap = no slot within the cap, tier2_* = deferrable reads/hunts/reports refused first. Brief shedding in a burst
+        # is the design; sustained shedding means arrival is above what the replicas can serve (add replicas / lower the load), see docs/contracts/api.md
+        expr: sum(rate(tp_http_shed_total[5m])) > 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "The API is refusing {{ $value | printf \"%.1f\" }} requests/s to protect itself (admission control)"
+      - alert: TPApiOverloadSustained
+        # the adaptive console limit sits at its floor (TP_INFLIGHT_MIN, default 4): the process is serving at its minimum concurrency and still cannot keep up
+        expr: min(tp_http_inflight_limit{pool="console"}) <= 4
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "An API replica has been at its minimum concurrency for 10 minutes: it cannot keep up with its load"
       - alert: TPAuditChainLagging
         # audit events are hash-chained by one leader within ~1-2 s of their commit; until then an event is append-only for the app role but not hash-covered
         expr: max(tp_audit_chain_lag_seconds) > 30

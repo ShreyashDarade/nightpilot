@@ -11,8 +11,10 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import random
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import httpx
@@ -39,18 +41,51 @@ class RunRequest(BaseModel):
 
 
 class HttpEvidenceTools:
-    """EvidenceTools over the API's internal endpoints. Raises PermissionError when the API refuses."""
+    """EvidenceTools over the API's internal endpoints. Raises PermissionError when the API refuses.
 
-    def __init__(self, api_base: str, token: str, timeout: float = 15.0):
+    A busy API answers 429/502/503 (admission control: ``Retry-After`` says when to come back): that is not a refusal and must not fail the investigation step, so those answers and
+    connection errors are retried a few times, waiting what the API asked (or 0.25 s, doubling) plus jitter, within ``RETRY_BUDGET_S`` per call. After that the error is raised as before."""
+
+    RETRY_STATUS = frozenset({429, 502, 503, 504})
+    RETRY_BUDGET_S = 3.0
+    MAX_RETRIES = 3
+
+    def __init__(self, api_base: str, token: str, timeout: float = 15.0, *, transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         self._base = api_base.rstrip("/") + "/internal/v1/tools"
-        self._client = httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=timeout)
+        self._client = httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=timeout, transport=transport)
+        self._sleep = sleep
 
-    def _post(self, op: str, body: dict[str, Any]) -> Any:
-        r = self._client.post(f"{self._base}/{op}", json=body)
-        if r.status_code in (401, 403):
-            raise PermissionError("tool call denied")
-        r.raise_for_status()
-        return r.json()
+    def _post(self, op: str, body: dict[str, Any]) -> Any:  # noqa: ANN401
+        spent, delay = 0.0, 0.25
+        for attempt in range(self.MAX_RETRIES + 1):
+            wait: float | None = None
+            try:
+                r = self._client.post(f"{self._base}/{op}", json=body)
+            except httpx.ConnectError:
+                if attempt >= self.MAX_RETRIES:
+                    raise
+                wait = delay
+            else:
+                if r.status_code in (401, 403):
+                    raise PermissionError("tool call denied")
+                if r.status_code not in self.RETRY_STATUS or attempt >= self.MAX_RETRIES:
+                    r.raise_for_status()
+                    return r.json()
+                try:
+                    wait = float(r.headers.get("retry-after", "")) if r.headers.get("retry-after") else delay
+                except ValueError:
+                    wait = delay
+            wait = min(max(0.05, wait), 2.0) * random.uniform(0.8, 1.2)
+            if spent + wait > self.RETRY_BUDGET_S:  # out of budget: one last try without waiting would only repeat the refusal
+                r2 = self._client.post(f"{self._base}/{op}", json=body)
+                if r2.status_code in (401, 403):
+                    raise PermissionError("tool call denied")
+                r2.raise_for_status()
+                return r2.json()
+            self._sleep(wait)
+            spent += wait
+            delay = min(delay * 2, 1.0)
+        raise RuntimeError("unreachable")  # pragma: no cover
 
     def active(self) -> bool:
         try:

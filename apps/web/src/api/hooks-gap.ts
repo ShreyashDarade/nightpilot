@@ -230,11 +230,23 @@ export interface AuditExportInfo {
   linked: boolean | null;
   lastHash: string | null;
   headHash: string | null;
+  /** Events stored but not yet in the hash chain: NOT in this export (X-Audit-Unchained / _chain.unchained_tail). null when the server did not say. */
+  unchained: number | null;
+  oldestUnchainedAgeS: number | null;
+  /** The oldest unchained event is over the stall threshold: nobody is chaining the tail. */
+  chainerStalled: boolean;
 }
+export interface AuditChainTrailer { linked?: boolean | null; unchained_tail?: { events?: number; oldest_age_seconds?: number; chainer_stalled?: boolean } | null }
 const bool = (v: string | null) => (v === 'true' ? true : v === 'false' ? false : null);
 /** Reads the chain-verification headers the API sends with an audit export. */
-export function auditExportInfo(h: Headers, trailer?: { linked?: boolean | null } | null): AuditExportInfo {
+export function auditExportInfo(h: Headers, trailer?: AuditChainTrailer | null): AuditExportInfo {
+  const hdr = h.get('X-Audit-Unchained');
+  const tail = trailer?.unchained_tail;
+  const fromHeader = hdr !== null && hdr !== '' && Number.isFinite(Number(hdr)) ? Number(hdr) : null;
   return {
+    unchained: fromHeader ?? (typeof tail?.events === 'number' ? tail.events : null),
+    oldestUnchainedAgeS: typeof tail?.oldest_age_seconds === 'number' ? tail.oldest_age_seconds : null,
+    chainerStalled: tail?.chainer_stalled === true,
     count: Number(h.get('X-Audit-Count') ?? 0),
     sha256: h.get('X-Export-SHA256'),
     truncated: h.get('X-Audit-Truncated') === 'true',
@@ -247,10 +259,10 @@ export function auditExportInfo(h: Headers, trailer?: { linked?: boolean | null 
 }
 const readText = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(b); });
 /** The JSONL export ends with one `{"_chain": {...}}` line; read it from the tail of the file without parsing every event. */
-export async function readChainTrailer(blob: Blob): Promise<{ linked?: boolean | null } | null> {
+export async function readChainTrailer(blob: Blob): Promise<AuditChainTrailer | null> {
   const lines = (await readText(blob.slice(Math.max(0, blob.size - 8192)))).trimEnd().split('\n');
   try {
-    const parsed = JSON.parse(lines.at(-1) ?? '') as { _chain?: { linked?: boolean | null } };
+    const parsed = JSON.parse(lines.at(-1) ?? '') as { _chain?: AuditChainTrailer };
     return parsed._chain ?? null;
   } catch {
     return null;

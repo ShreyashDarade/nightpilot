@@ -57,6 +57,11 @@ INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and
 INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated, skipped)", ["result"], registry=REGISTRY)
 INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer holds a tenant's write turn (first statement to commit): what a concurrent writer of that tenant can wait",
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
+_TURN_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30)
+INTAKE_TURN_WAIT = Histogram("tp_intake_turn_wait_seconds", "Waiting for a tenant's write turn (this process's mutex, then the database advisory lock), before the work starts. kind: ingest | drain", ["kind"], buckets=_TURN_BUCKETS, registry=REGISTRY)
+INTAKE_TURN_CPU = Histogram("tp_intake_turn_cpu_seconds", "CPU time of the consumer THREAD from the start of the turn's work to the end of its commit (not the process: other threads and the database server are not in it). Wall time well above cpu + db = the host or the GIL is the bottleneck", ["kind"], buckets=_TURN_BUCKETS, registry=REGISTRY)
+INTAKE_TURN_DB = Histogram("tp_intake_turn_db_seconds", "Time this turn's statements spent in the database driver (statement execution, not the COMMIT)", ["kind"], buckets=_TURN_BUCKETS, registry=REGISTRY)
+INTAKE_TURN_COMMIT = Histogram("tp_intake_turn_commit_seconds", "The turn's COMMIT, including the before-commit audit insert (and the chain lock wait with TP_AUDIT_CHAIN_MODE=inline)", ["kind"], buckets=_TURN_BUCKETS, registry=REGISTRY)
 INC_BACKLOG = Gauge("tp_incident_refresh_backlog", "Alerts whose incident has not been recomputed yet (dirty marks), as of the last check of the tenant this process drains", registry=REGISTRY)
 INC_OLDEST = Gauge("tp_incident_refresh_oldest_age_seconds", "Age of the earliest unrefreshed mark, as of the last check (the lag cap TP_INCIDENT_LAG_CAP_S is the budget)", registry=REGISTRY)
 INC_LAG = Histogram("tp_incident_refresh_lag_seconds", "Earliest mark of a refreshed seed to the commit of the refresh that covered it: how stale an incident was allowed to get. lane: immediate (refreshed in its own turn), ordinary (a technique or priority above medium: debounce 2 s), routine (debounce 4 s)",

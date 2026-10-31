@@ -309,7 +309,10 @@ fingerprint. It is measured on `spray-feed-v1` (26 feed-shaped scenarios, labels
 there is no human review, the samples are tiny, and a benign crowd behind an unlabelled shared address still fires (the allowlist exists for that). Not in any default.
 Changes to how incidents are built are gated by a replay equivalence harness (`evals/incident_equivalence.py`): the same deterministic event stream goes through a baseline tree and the
 candidate tree, and every chunk's alerts, links, incidents, pages and notification counts must match (ids, timestamps and edge sides excluded); it also records per-phase CPU and statement
-counts. The chain scorer's stage cache can now absorb a repeat occurrence without rescanning the alert (`StageCache.absorb`, `candidates_digest`); the backend does not use it yet.
+counts. For the deferred incident refresh it also runs the candidate drained (refresh run to idle after every chunk: exact, apart from collapsed score history) and lagged (refresh left
+to its own due rule: each open incident must equal some earlier baseline state, and merged / closed rows, creation scores and the number of transient incidents are allowed to differ, because
+they depend on when a drain happens). The chain scorer's stage cache can absorb new events or per-event stage hits without rescanning the alert (`StageCache.absorb`, `absorb_hits`,
+`candidates_digest`), which the deferred refresh builds on.
 
 ## Testing & evaluation
 
@@ -516,6 +519,7 @@ Deferred: billing, Kubernetes beyond the shipped Helm chart.
 - No secrets are committed. `.env` is git-ignored, and `scripts/dev.py` generates local secrets on first run.
 - Report vulnerabilities privately to the repository owner, not in public issues.
 - Compliance mappings (NIST CSF 2.0, SP 800-61r3, OWASP LLM Top 10, OCSF) are design references, not certifications.
+- The audit log is hash-chained per tenant, but the chain is written off the request path: an event is hash-covered about 1-2 s after it commits (alerted if it takes longer), not at its own commit. In that window it is append-only for the application role but a database owner could alter it undetected; the external audit sink ships only chained events and is the control that holds against an owner.
 
 ## License
 

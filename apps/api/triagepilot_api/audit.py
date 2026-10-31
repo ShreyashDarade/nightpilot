@@ -85,8 +85,11 @@ def link_pending(session: Session, tenant_id: str, limit: int | None = None) -> 
     read, so a second linker (a misconfigured inline process next to the chainer) waits, then sees the first one's deletions and links only what is left. Returns the events linked."""
     limit = limit or max(1, get_settings().audit_chain_batch)
     head = _lock_head(session, tenant_id)
+    # the application role can INSERT into audit_pending, so a marker for an event that is ALREADY chained (a replayed or forged one) must not wedge the chainer: it is dropped, never linked twice
+    session.execute(delete(AuditPendingRow).where(AuditPendingRow.tenant_id == tenant_id, exists().where(AuditChainRow.event_id == AuditPendingRow.event_id)))
     rows = list(session.execute(select(AuditEventRow).join(AuditPendingRow, AuditPendingRow.event_id == AuditEventRow.id)
-                                .where(AuditPendingRow.tenant_id == tenant_id).order_by(AuditEventRow.seq).limit(limit)).scalars())
+                                .where(AuditPendingRow.tenant_id == tenant_id, AuditEventRow.tenant_id == tenant_id,
+                                       ~exists().where(AuditChainRow.event_id == AuditEventRow.id)).order_by(AuditEventRow.seq).limit(limit)).scalars())
     if not rows:
         return 0
     prev, pos = head.last_hash, head.count or 0
@@ -156,7 +159,8 @@ def record_independent(**kwargs: Any) -> None:
 def pending_stats(db: Session, tenant_id: str, now: datetime | None = None) -> tuple[int, float]:
     """(events not yet in the chain, age in seconds of the oldest of them) for one tenant."""
     n, oldest = db.execute(select(func.count(), func.min(AuditEventRow.timestamp)).select_from(AuditPendingRow)
-                           .join(AuditEventRow, AuditEventRow.id == AuditPendingRow.event_id).where(AuditPendingRow.tenant_id == tenant_id)).one()
+                           .join(AuditEventRow, AuditEventRow.id == AuditPendingRow.event_id)
+                           .where(AuditPendingRow.tenant_id == tenant_id, AuditEventRow.tenant_id == tenant_id, ~exists().where(AuditChainRow.event_id == AuditEventRow.id))).one()
     if not n or oldest is None:
         return 0, 0.0
     now = now or utcnow()
@@ -231,8 +235,12 @@ def verify_tenant_chain(db: Session, tenant_id: str) -> tuple[bool, str | None, 
     head = db.get(AuditHeadRow, tenant_id)
     if (head.count if head is not None else 0) != n or (n and head is not None and head.last_hash != prev):
         return False, "head_mismatch", n
-    lost = db.execute(select(AuditEventRow.id).where(AuditEventRow.tenant_id == tenant_id, ~exists().where(AuditChainRow.event_id == AuditEventRow.id),
-                                                      ~exists().where(AuditPendingRow.event_id == AuditEventRow.id)).limit(1)).scalar_one_or_none()
-    if lost is not None:
+    lost = db.execute(select(AuditEventRow.id).where(AuditEventRow.tenant_id == tenant_id,
+                                                      ~exists().where(AuditChainRow.tenant_id == tenant_id, AuditChainRow.event_id == AuditEventRow.id),
+                                                      ~exists().where(AuditPendingRow.tenant_id == tenant_id, AuditPendingRow.event_id == AuditEventRow.id)).limit(1)).scalar_one_or_none()
+    if lost is not None:  # stored, but neither linked nor waiting to be: its marker was deleted (the application role may DELETE markers)
         return False, lost, n
+    stray = db.execute(select(AuditPendingRow.event_id).where(AuditPendingRow.tenant_id == tenant_id, ~exists().where(AuditEventRow.id == AuditPendingRow.event_id)).limit(1)).scalar_one_or_none()
+    if stray is not None:  # a pending marker for an event that does not exist (forged)
+        return False, f"orphan_pending:{stray}", n
     return True, None, n

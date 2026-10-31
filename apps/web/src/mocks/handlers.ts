@@ -188,10 +188,15 @@ export function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, par
 }
 const replays = new Map<string, { status: number; body: string; headers: [string, string][] }>();
 
+/** Events the mock chainer has not linked yet sit at the front of d.audit (newest first), like the API lists them. */
+export const pendingCount = (d: TenantDB) => d.audit.filter((e) => e.chain_status === 'pending').length;
+
 export function audit(d: TenantDB, tid: string, actor: string, action: string, resource: string, result: AuditEvent['result'] = 'success', details: Record<string, unknown> = {}) {
-  const prev = d.audit[0]?.hash ?? null;
+  // New mock events are chained at once (the real chainer takes 1-2 s); they go after any pending ones so chain order holds.
+  const at = pendingCount(d);
+  const prev = d.audit[at]?.hash ?? null;
   const id = `aud_${tid.slice(4, 6)}${Date.now().toString(36)}${(seq++).toString(36)}`;
-  d.audit.unshift({ id, tenant_id: tid, actor, action, resource, result, timestamp: new Date().toISOString(), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: '10.20.4.77', details, prev_hash: prev, hash: fakeSha256(id + action + (prev ?? '')) });
+  d.audit.splice(at, 0, { id, tenant_id: tid, actor, action, resource, result, timestamp: new Date().toISOString(), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: '10.20.4.77', details, chain_status: 'chained', prev_hash: prev, hash: fakeSha256(id + action + (prev ?? '')) });
 }
 
 const latestRun = (tid: string, alertId: string) =>

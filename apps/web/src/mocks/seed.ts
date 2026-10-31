@@ -606,11 +606,22 @@ function seedAudit(tid: string, db: TenantDB) {
     .map(([actor, action, resource, result, min, details], i) => {
       const id = `aud_${tid.slice(4, 6)}${String(i + 1).padStart(3, '0')}`;
       const hash = fakeSha256(id + action + (prev ?? ''));
-      const ev: AuditEvent = { id, tenant_id: tid, actor, action, resource, result, timestamp: ago(min), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: actor === 'system' ? null : `10.20.${i + 3}.${20 + i}`, details, prev_hash: prev, hash };
+      const ev: AuditEvent = { id, tenant_id: tid, actor, action, resource, result, timestamp: ago(min), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: actor === 'system' ? null : `10.20.${i + 3}.${20 + i}`, details, chain_status: 'chained', prev_hash: prev, hash };
       prev = hash;
       return ev;
     })
     .reverse();
   // newest first for display
   db.audit.sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp));
+  // The newest events are still pending: stored, but the background chainer has not linked them yet (null hashes).
+  // Like the API, pending events come first. The mock never chains these, so the pending UI stays demonstrable.
+  const pending: [string, string, string, number][] = [
+    ['usr_l2', 'alert.update', 'alert:al_chain_2', 0.05],
+    ['usr_mgr', 'action_request.approve', 'action_request:ar_001', 0.02],
+  ];
+  const pend = pending.map(([actor, action, resource, min], i): AuditEvent => {
+    const id = `aud_${tid.slice(4, 6)}p${String(i + 1).padStart(2, '0')}`;
+    return { id, tenant_id: tid, actor, action, resource, result: 'success', timestamp: ago(min), correlation_id: `corr_${fakeSha256(id).slice(0, 12)}`, source_ip: `10.20.9.${40 + i}`, details: {}, chain_status: 'pending', prev_hash: null, hash: null };
+  });
+  db.audit.unshift(...pend.sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp)));
 }

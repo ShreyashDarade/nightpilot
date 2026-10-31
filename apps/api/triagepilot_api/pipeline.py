@@ -22,7 +22,17 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit, correlation_bound, facts_cache, incident_refresh, network_labels, posting, tenant_policy
+from . import (
+    agentic,
+    ai_plane,
+    audit,
+    correlation_bound,
+    facts_cache,
+    incident_refresh,
+    network_labels,
+    posting,
+    tenant_policy,
+)
 from .config import get_settings
 from .correlation_bound import FanoutBound, is_routine, without_hubs
 from .db.models import (

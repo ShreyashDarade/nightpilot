@@ -33,6 +33,7 @@ from tp_telemetry import GENESIS_HASH, compute_audit_hash, new_id, utcnow
 from tp_telemetry.audit_chain import canonical_json
 
 from . import audit, metrics, net_guard, secret_store
+from .config import get_settings
 from .db.base import system_session, tenant_session
 from .db.models import AuditChainRow, AuditEventRow, AuditSinkRow, TenantRow
 
@@ -479,11 +480,18 @@ class VerifyResult:
     reason: str | None = None
     sink_checked: bool = False
     unchained: int = 0  # events stored but not yet in the chain (the tail the verification does not cover; ~1 s of writes when the chainer is healthy)
+    chained_through_pos: int = 0  # the verification covers chain positions 1..this
+    oldest_unchained_age_s: float = 0.0
 
 
 def verify(db: Session, tenant_id: str) -> VerifyResult:
+    """The chain check plus the honest statement of what it did not cover. Never ok=true over a tail nobody is chaining: an unchained event older than ``audit_chain_stall_s`` fails
+    the verification (``chainer_stalled``)."""
     res = _verify(db, tenant_id)
-    res.unchained = audit.pending_stats(db, tenant_id)[0]
+    res.unchained, res.oldest_unchained_age_s = audit.pending_stats(db, tenant_id)
+    res.chained_through_pos = int(db.execute(select(func.max(AuditChainRow.pos)).where(AuditChainRow.tenant_id == tenant_id)).scalar_one() or 0)
+    if res.ok and res.unchained and res.oldest_unchained_age_s > get_settings().audit_chain_stall_s:
+        res.ok, res.reason = False, "chainer_stalled"
     return res
 
 

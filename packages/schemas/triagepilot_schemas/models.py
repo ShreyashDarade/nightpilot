@@ -1009,6 +1009,7 @@ class AuditEvent(Model):
     details: dict[str, Any] = {}
     prev_hash: str | None = None  # hash chain for integrity (FR-013); None while the event waits for the chainer (about a second)
     hash: str | None = None  # None until the chainer has linked the event
+    chain_status: Literal["chained", "pending"] = "chained"  # pending: stored, waiting for the chainer (about a second); prev_hash and hash are null. A client verifying links must skip pending events
 
 
 ScoreInputs.model_rebuild()

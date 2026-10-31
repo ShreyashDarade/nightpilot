@@ -154,23 +154,27 @@ export const gapHandlers = [
     const q = new URL(req.url).searchParams;
     const format = q.get('format') === 'csv' ? 'csv' : 'jsonl';
     const actor = q.get('actor'), resource = q.get('resource'), from = q.get('from'), to = q.get('to');
-    const events = [...d.audit].reverse().filter((e) => (!actor || e.actor === actor) && (!resource || e.resource === resource) && (!from || +new Date(e.timestamp) >= +new Date(from)) && (!to || +new Date(e.timestamp) <= +new Date(to)));
+    // Only chained events are exported (oldest first, with pos); the pending tail is reported in the metadata.
+    const chainedAll = [...d.audit].filter((e) => e.chain_status !== 'pending').reverse();
+    const unchained = d.audit.length - chainedAll.length;
+    const pos = new Map(chainedAll.map((e, i) => [e.id, i + 1]));
+    const events = chainedAll.filter((e) => (!actor || e.actor === actor) && (!resource || e.resource === resource) && (!from || +new Date(e.timestamp) >= +new Date(from)) && (!to || +new Date(e.timestamp) <= +new Date(to)));
     const subset = !!(actor || resource);
     const complete = !subset && !from && !to;
     const linked = events.every((e, i) => i === 0 || e.prev_hash === events[i - 1]!.hash);
     const cols = ['id', 'timestamp', 'actor', 'action', 'resource', 'result', 'prev_hash', 'hash'] as const;
     const text = format === 'csv'
       ? [cols.join(','), ...events.map((e) => cols.map((k) => JSON.stringify(String((e as unknown as Record<string, unknown>)[k] ?? ''))).join(','))].join(NL)
-      : events.map((e) => JSON.stringify(e)).join(NL);
+      : events.map((e) => JSON.stringify({ ...e, pos: pos.get(e.id) })).join(NL);
     const sha = fakeSha256(text);
-    const trailer = format === 'jsonl' ? `${NL}${JSON.stringify({ _chain: { count: events.length, linked: subset ? null : linked, event_hashes_valid: true, complete_chain: complete && linked, last_hash: events.at(-1)?.hash ?? null } })}` : '';
+    const trailer = format === 'jsonl' ? `${NL}${JSON.stringify({ _chain: { count: events.length, linked: subset ? null : linked, event_hashes_valid: true, complete_chain: complete && linked, last_hash: events.at(-1)?.hash ?? null, unchained_tail: { events: unchained, oldest_age_seconds: unchained ? 1.4 : 0, chainer_stalled: false } } })}` : '';
     audit(d, c.tid, c.sub, 'audit.export', `audit:${c.tid}`, 'success', { format, count: events.length, sha256: sha });
     return new HttpResponse(text + trailer, {
       headers: {
         'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson',
         'Content-Disposition': `attachment; filename="audit-${c.tid}.${format}"`,
         'X-Export-SHA256': sha, 'X-Audit-Count': String(events.length), 'X-Audit-Truncated': 'false',
-        'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': String(complete && linked), 'X-Audit-Last-Hash': events.at(-1)?.hash ?? '', 'X-Audit-Head-Hash': d.audit[0]?.hash ?? '',
+        'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': String(complete && linked), 'X-Audit-Last-Hash': events.at(-1)?.hash ?? '', 'X-Audit-Head-Hash': chainedAll.at(-1)?.hash ?? '', 'X-Audit-Unchained': String(unchained),
       },
     });
   })),

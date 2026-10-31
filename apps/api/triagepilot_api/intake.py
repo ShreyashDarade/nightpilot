@@ -43,12 +43,11 @@ from tp_ingestion import (
 from tp_normalization import supported_sources
 from tp_telemetry import new_id, new_ids, utcnow
 
-from . import audit, metrics
+from . import audit, incident_refresh, metrics, perf
 from .config import Settings, get_settings
 from .db.base import tenant_session
 from .db.models import DeadLetterRow, RawEventRow
 from .errors import ApiError
-from . import incident_refresh
 from .ingest_service import TenantBusy, take_tenant_turn
 from .pipeline import IdFactory, finalize_alerts, finish_batch, preload_batch, prepare_raw, process_raw
 from .services import blobs, enrichment, queue
@@ -297,13 +296,23 @@ def write_turn(tenant_id: str, wait_s: float, *, ingest: bool = True) -> Iterato
     """The consumer's write transaction for one tenant: this process's turn, then the database's, then a tenant session. ``tp_intake_write_seconds`` is how long the turn is
     HELD (first statement to commit): the time other writers of the tenant (the API's row updates included) can be made to wait. ``ingest=False`` (a drain turn of the debounced
     incident refresh, which has its own ``tp_incident_refresh_seconds``) leaves that histogram and the adaptive chunk size alone."""
+    kind = "ingest" if ingest else "drain"
+    entered = time.monotonic()
     with tenant_mutex(tenant_id, wait_s), tenant_session(tenant_id) as db:
         take_tenant_turn(db, tenant_id, wait_s=wait_s, on_wait=beat)
-        held = time.monotonic()
+        held, cpu0, timing = time.monotonic(), time.thread_time(), perf.start_request()  # (the engine's timing hook accumulates this thread's database time into ``timing``)
         yield db
+        worked = time.monotonic()
+    done = time.monotonic()
+    # what a turn costs, split so a slow stack can be told from slow code: waiting for the turn, this thread's CPU, time in the database driver, and the COMMIT (which includes the
+    # before-commit audit insert and, with TP_AUDIT_CHAIN_MODE=inline, the chain lock wait)
+    metrics.INTAKE_TURN_WAIT.labels(kind).observe(held - entered)
+    metrics.INTAKE_TURN_CPU.labels(kind).observe(max(0.0, time.thread_time() - cpu0))
+    metrics.INTAKE_TURN_DB.labels(kind).observe(timing["db_ms"] / 1000)
+    metrics.INTAKE_TURN_COMMIT.labels(kind).observe(done - worked)
     incident_refresh.commit_carry(db.info)  # (only a COMMITTED turn gets here: what the size guard carries to the next turn)
     if ingest:
-        _last.held = time.monotonic() - held
+        _last.held = done - held
         metrics.INTAKE_WRITE.observe(_last.held)
 
 

@@ -206,6 +206,20 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Intake write turns exceed 4 s at p95: API writers can be made to wait"
+      - alert: TPAuditChainLagging
+        # audit events are hash-chained by one leader within ~1-2 s of their commit; until then an event is append-only for the app role but not hash-covered
+        expr: max(tp_audit_chain_lag_seconds) > 30
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Audit events wait {{ $value | humanizeDuration }} for the hash chain (normal: 1-2 s)"
+      - alert: TPAuditChainStalled
+        # nobody is chaining: the unchained tail only grows, and audit verification fails (chainer_stalled) after 120 s
+        expr: max(tp_audit_chain_lag_seconds) > 300 or (max(tp_audit_chain_last_run_timestamp_seconds) > 0 and time() - max(tp_audit_chain_last_run_timestamp_seconds) > 60)
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "The audit hash chainer has stalled: new audit events are not being chained (check the API leader lease 'audit-chainer' and its log)"
       - alert: TPIncidentRefreshQuarantined
         # alerts whose incident could not be recomputed (the refresh failed repeatedly): their incidents are stale until the cool-down ends and the seed is retried
         expr: max(tp_incident_refresh_quarantined) > 0

@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Link2, ScrollText, ShieldX, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Download, Link2, ScrollText, ShieldX, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useAuditEvents } from '@/api/hooks';
 import type { AuditEvent } from '@/api/types';
@@ -19,9 +19,41 @@ const resultMeta = {
   failure: { tone: 'danger', icon: XCircle, label: 'Failure' },
 } as const;
 
-/** Client-side check that each event's prev_hash matches the next-older event's hash (newest first). */
+/** An event the background chainer has not linked yet: no hash, nothing to check. */
+export const isPending = (e: AuditEvent): boolean => e.chain_status === 'pending' || e.hash == null;
+
+/** Client-side check that each chained event's prev_hash matches the next-older chained event's hash (newest first).
+ *  Pending rows are skipped (they have no hash yet); only consecutive chained rows are compared. */
 export function chainLinksConsistent(events: AuditEvent[]): boolean {
-  return events.slice(0, -1).every((e, i) => e.prev_hash === events[i + 1]!.hash);
+  const chained = events.filter((e) => !isPending(e));
+  return chained.slice(0, -1).every((e, i) => e.prev_hash === chained[i + 1]!.hash);
+}
+
+export const PENDING_TIP = 'Linked into the tamper-evident chain within a few seconds';
+
+/** Text + icon (never colour alone) for an event that is stored but not chained yet. */
+export function PendingChainBadge() {
+  return (
+    <span tabIndex={0} className="inline-flex" title={PENDING_TIP} data-testid="pending-chain-badge">
+      <Pill tone="warn" icon={Clock}>Pending chain</Pill>
+      <span className="sr-only">. {PENDING_TIP}</span>
+    </span>
+  );
+}
+
+/** Result of the in-browser link check. Pending events are counted separately; with none pending no pending text is shown. */
+export function ChainIndicator({ intact, chainedCount, pendingCount }: { intact: boolean; chainedCount: number; pendingCount: number }) {
+  return (
+    <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted" title="prev_hash of each chained event matches the hash of the chained event before it (checked in your browser). Pending events are not yet chained and are skipped.">
+      {intact ? <CheckCircle2 className="h-3.5 w-3.5 text-ok" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-sev-critical" aria-hidden />}
+      <span data-testid="chain-indicator">
+        {intact
+          ? chainedCount > 0 ? <><span className="font-medium text-ok">Chain verified</span> for {chainedCount.toLocaleString()} event{chainedCount === 1 ? '' : 's'}</> : 'No chained events yet'
+          : <>Hash-chain links <span className="font-medium text-sev-critical">broken</span></>}
+        {pendingCount > 0 && <span className="text-warn"> {'·'} {pendingCount.toLocaleString()} pending</span>}
+      </span>
+    </span>
+  );
 }
 
 type ExportFilters = AuditExportFilters;
@@ -70,11 +102,18 @@ export function ExportVerification({ last }: { last: LastExport }) {
         <span>{info.count.toLocaleString()} event{info.count === 1 ? '' : 's'} exported as {format.toUpperCase()}{scope ? ` (${scope})` : ' (no filters)'}.</span>
       </p>
       <p className="text-muted">{v.text}</p>
+      {info.chainerStalled && (
+        <p role="alert" className="flex items-start gap-1.5 rounded-md border border-warn/40 bg-warn/10 p-2 font-medium text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Audit chaining stalled: newest events are not yet covered by the tamper-evident chain.</p>
+      )}
+      {!info.chainerStalled && !!info.unchained && (
+        <p role="note" className="flex items-start gap-1.5 text-xs text-muted"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{info.unchained.toLocaleString()} newest event{info.unchained === 1 ? ' is' : 's are'} pending chain and not in this export. They are linked within a few seconds.</p>
+      )}
       <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
         <div><dt className="inline text-subtle">Event hashes recompute: </dt><dd className="inline font-medium">{yesNo(info.eventHashesValid)}</dd></div>
         <div><dt className="inline text-subtle">Events link to each other: </dt><dd className="inline font-medium">{format === 'csv' ? 'Only in a JSONL export' : yesNo(info.linked, 'No')}</dd></div>
         <div><dt className="inline text-subtle">Complete chain: </dt><dd className="inline font-medium">{yesNo(info.completeChain)}</dd></div>
         <div><dt className="inline text-subtle">Truncated: </dt><dd className="inline font-medium">{info.truncated ? 'Yes' : 'No'}</dd></div>
+        {!!info.unchained && <div><dt className="inline text-subtle">Pending chain (not exported): </dt><dd className="inline font-medium" data-testid="export-unchained">{info.unchained.toLocaleString()}{info.oldestUnchainedAgeS ? ` · oldest ${Math.round(info.oldestUnchainedAgeS)} s` : ''}</dd></div>}
         <div className="sm:col-span-2 lg:col-span-1"><dt className="inline text-subtle">sha256 (events): </dt><dd className="inline font-mono" title={info.sha256 ?? ''}>{info.sha256 ? shortHash(info.sha256, 16) : '—'}</dd></div>
         <div><dt className="inline text-subtle">Last exported hash: </dt><dd className="inline font-mono" title={info.lastHash ?? ''}>{info.lastHash ? shortHash(info.lastHash, 16) : '—'}</dd></div>
         <div><dt className="inline text-subtle">Live chain head: </dt><dd className="inline font-mono" title={info.headHash ?? ''}>{info.headHash ? shortHash(info.headHash, 16) : '—'}</dd></div>
@@ -93,6 +132,8 @@ export function AuditPage() {
   const filters = { actor: actor || undefined, resource: resource || undefined, from: isoFromLocal(from), to: isoFromLocal(to) };
   const q = useAuditEvents(filters, s.can('readAudit'));
   const intact = useMemo(() => (q.data && !actor && !resource && !filters.from && !filters.to ? chainLinksConsistent(q.data) : null), [q.data, actor, resource, filters.from, filters.to]);
+  const pendingCount = useMemo(() => (q.data ?? []).filter(isPending).length, [q.data]);
+  const chainedCount = (q.data?.length ?? 0) - pendingCount;
 
   return (
     <>
@@ -108,9 +149,7 @@ export function AuditPage() {
             <label className="flex items-center gap-1.5 text-xs text-subtle">To <Input type="datetime-local" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} className="w-48" /></label>
             <AuditExportButtons filters={filters} onDone={setLast} />
             {intact !== null && (
-              <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted" title="prev_hash of each event matches the hash of the event before it (checked in your browser)">
-                <Link2 className="h-3.5 w-3.5" aria-hidden /> Hash-chain links {intact ? <span className="font-medium text-ok">consistent</span> : <span className="font-medium text-sev-critical">broken</span>}
-              </span>
+              <ChainIndicator intact={intact} chainedCount={chainedCount} pendingCount={pendingCount} />
             )}
           </div>
           {last && <ExportVerification last={last} />}
@@ -130,7 +169,8 @@ export function AuditPage() {
                           <td className="px-4 py-2.5 font-mono text-xs text-cyan-text">{e.resource}</td>
                           <td className="px-4 py-2.5"><Pill tone={r.tone} icon={r.icon}>{r.label}</Pill></td>
                           <td className="px-4 py-2.5 font-mono text-xs text-subtle">{e.correlation_id}</td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-subtle" title={`${e.hash}\nprev: ${e.prev_hash ?? '—'}`}>{shortHash(e.hash, 10)}</td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-subtle" title={isPending(e) ? undefined : `${e.hash}
+prev: ${e.prev_hash ?? '—'}`}>{isPending(e) ? <PendingChainBadge /> : shortHash(e.hash ?? '', 10)}</td>
                         </tr>
                       );
                     })}

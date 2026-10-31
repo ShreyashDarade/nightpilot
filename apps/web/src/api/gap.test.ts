@@ -73,8 +73,13 @@ describe('tickets and audit export', () => {
   });
   it('reads the chain-verification headers of an audit export', () => {
     const h = new Headers({ 'X-Audit-Count': '42', 'X-Export-SHA256': 'abc', 'X-Audit-Truncated': 'false', 'X-Audit-Event-Hashes-Valid': 'true', 'X-Audit-Complete-Chain': 'false', 'X-Audit-Last-Hash': 'h1', 'X-Audit-Head-Hash': '' });
-    expect(auditExportInfo(h)).toEqual({ count: 42, sha256: 'abc', truncated: false, eventHashesValid: true, completeChain: false, linked: null, lastHash: 'h1', headHash: null });
+    expect(auditExportInfo(h)).toEqual({ count: 42, sha256: 'abc', truncated: false, eventHashesValid: true, completeChain: false, linked: null, lastHash: 'h1', headHash: null, unchained: null, oldestUnchainedAgeS: null, chainerStalled: false });
     expect(auditExportInfo(h, { linked: true }).linked).toBe(true);
+  });
+  it('reads the unchained tail from X-Audit-Unchained and the _chain trailer', () => {
+    const h = new Headers({ 'X-Audit-Count': '3', 'X-Audit-Unchained': '2' });
+    expect(auditExportInfo(h)).toMatchObject({ unchained: 2, oldestUnchainedAgeS: null, chainerStalled: false });
+    expect(auditExportInfo(new Headers(), { unchained_tail: { events: 4, oldest_age_seconds: 150.5, chainer_stalled: true } })).toMatchObject({ unchained: 4, oldestUnchainedAgeS: 150.5, chainerStalled: true });
   });
   it('reads the linked flag from the JSONL _chain trailer', async () => {
     const body = ['{"id":"a"}', '{"id":"b"}', JSON.stringify({ _chain: { count: 2, linked: true, complete_chain: false } }), ''].join('\n');
@@ -82,7 +87,7 @@ describe('tickets and audit export', () => {
     expect(await readChainTrailer(new Blob(['id,hash\n1,abc\n']))).toBeNull();
   });
   it('never calls a filtered or time-limited export the complete chain', () => {
-    const info = (o: object) => ({ count: 5, sha256: 'x', truncated: false, eventHashesValid: true, completeChain: false, linked: null, lastHash: 'h', headHash: 'h', ...o });
+    const info = (o: object) => ({ count: 5, sha256: 'x', truncated: false, eventHashesValid: true, completeChain: false, linked: null, lastHash: 'h', headHash: 'h', unchained: null, oldestUnchainedAgeS: null, chainerStalled: false, ...o });
     expect(chainVerdict(info({ completeChain: true, linked: true }), {}).tone).toBe('ok');
     expect(chainVerdict(info({}), { actor: 'usr_l1' }).text).toMatch(/Filtered subset.*not proof of a complete chain/);
     expect(chainVerdict(info({ linked: true }), { from: '2026-10-01T00:00:00Z' }).text).toMatch(/Time-limited export.*link to one another.*not cover the whole chain/);

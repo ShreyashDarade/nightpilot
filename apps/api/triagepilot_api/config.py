@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     audit_chain_mode: str = "deferred"  # TP_AUDIT_CHAIN_MODE: deferred = a request only INSERTS its audit events (no lock) and the leader chainer links them within audit_chain_interval_s; inline = chained inside the request's own transaction (tests, single-process dev)
     audit_chain_interval_s: float = 1.0  # TP_AUDIT_CHAIN_INTERVAL_S: how often the chainer leader looks for unchained events (the chain lag is about this)
     audit_chain_batch: int = 2000  # TP_AUDIT_CHAIN_BATCH: events one chainer transaction links per tenant
+    audit_chain_stall_s: float = 120.0  # TP_AUDIT_CHAIN_STALL_S: a tenant whose oldest unchained event is older than this fails verification (chainer_stalled): a verification never reports ok over a tail nobody is chaining
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded
     intake_poll_budget_s: int = 120  # poll-to-commit: one consumer pass (waits, retries, writes) never runs longer than this, well under kafka_max_poll_interval_ms

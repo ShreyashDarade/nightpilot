@@ -496,7 +496,11 @@ export const p4Handlers = [
   })),
   http.post('*/v1/admin/audit-sink/verify', guarded('manageUsers', ({ c, d }) => {
     audit(d, c.tid, c.sub, 'admin.audit_sink.verify', 'audit_sink');
-    return ok({ ok: true, verified_through: d.audit[0]?.id ?? null, broken_at: null, checked_events: d.audit.length, sink_checked: S(c.tid).sink.kind === 's3', reason: S(c.tid).sink.kind === 's3' ? null : 'syslog cannot be read back' });
+    // Covers the chained prefix only; pending events are reported, not verified.
+    const chained = d.audit.filter((e) => e.chain_status !== 'pending');
+    const pending = d.audit.length - chained.length;
+    // The mock chainer is idle and its pending events are always fresh (1.4 s): the stalled state is covered by unit tests.
+    return ok({ ok: true, verified_through: chained[0]?.id ?? null, broken_at: null, checked_events: chained.length, sink_checked: S(c.tid).sink.kind === 's3', reason: S(c.tid).sink.kind === 's3' ? null : 'syslog cannot be read back', unchained_events: pending, chained_through_pos: chained.length, oldest_unchained_age_s: pending ? 1.4 : 0 });
   })),
 
   // network labels: GET admin:settings:read (admin, auditor); PUT admin only, needs re-authentication

@@ -22,6 +22,7 @@ from tp_telemetry import iso_z, utcnow
 from tp_telemetry.audit_chain import GENESIS_HASH, canonical_json, compute_audit_hash, verify_chain
 
 from ..audit import pending_stats
+from ..config import get_settings
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import AuditChainRow, AuditEventRow, AuditHeadRow
 from ..ratelimit import limit
@@ -83,7 +84,7 @@ def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl"
         "first_prev_hash": (events[0]["prev_hash"] or GENESIS_HASH) if events else None, "last_hash": events[-1]["hash"] if events else None,
         "event_hashes_valid": hashes_ok, "linked": linked, "complete_chain": complete,
         "chain_head": {"count": head.count, "last_hash": head.last_hash} if head else None,
-        "unchained_tail": {"events": unchained[0], "oldest_age_seconds": round(unchained[1], 3)},  # stored but not yet hash-chained: NOT in this export
+        "unchained_tail": {"events": unchained[0], "oldest_age_seconds": round(unchained[1], 3), "chainer_stalled": bool(unchained[0] and unchained[1] > get_settings().audit_chain_stall_s)},  # stored but not yet hash-chained: NOT in this export
         "algorithm": "hash = sha256(prev_hash + canonical_json({id, tenant_id, actor, action, resource, result, timestamp, correlation_id, source_ip, details})); genesis prev_hash = 64 zeros",
     }
     if format == "jsonl":

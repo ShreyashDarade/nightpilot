@@ -415,8 +415,12 @@ export interface AuditEvent {
   correlation_id: string;
   source_ip?: string | null;
   details: Record<string, unknown>;
+  /** "pending": stored but not yet linked into the tamper-evident chain (a background chainer links it within a few seconds). */
+  chain_status: 'chained' | 'pending';
+  /** null while pending */
   prev_hash?: string | null;
-  hash: string;
+  /** null while pending */
+  hash: string | null;
 }
 
 export interface SystemHealth {
@@ -1175,7 +1179,13 @@ export interface AuditSinkVerify {
   checked_events?: number;
   /** false: only the in-app chain could be checked (no sink, or syslog cannot be read back) */
   sink_checked?: boolean;
+  /** "chainer_stalled": the oldest unchained event is over 120 s old, so the tail is not covered; ok is false */
   reason?: string | null;
+  /** events stored but not yet in the chain (not covered by this check) */
+  unchained_events?: number;
+  /** the check covers chain positions 1..this */
+  chained_through_pos?: number;
+  oldest_unchained_age_s?: number;
 }
 
 export const RETENTION_CLASSES = ['raw_events', 'normalized_events', 'embeddings', 'model_traces', 'cases', 'audit', 'exports'] as const;

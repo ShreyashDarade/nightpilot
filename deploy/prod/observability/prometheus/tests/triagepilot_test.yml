@@ -194,3 +194,28 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: "Incident refresh is 12s behind (cap 8 s, paging SLO 10 s)"}
+
+  - name: audit chain lag warns, a stalled chainer is critical, a healthy chainer stays quiet
+    interval: 1m
+    input_series:
+      - series: 'tp_audit_chain_lag_seconds{job="triagepilot-api"}'
+        values: '1 1 1 45 45 45 45 45 45 45 45 45'
+      - series: 'tp_audit_chain_last_run_timestamp_seconds{job="triagepilot-api"}'
+        values: '0 60 120 180 180 180 180 180 180 180 180 180'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TPAuditChainLagging
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TPAuditChainLagging
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Audit events wait 45s for the hash chain (normal: 1-2 s)"}
+      - eval_time: 3m
+        alertname: TPAuditChainStalled
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TPAuditChainStalled
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "The audit hash chainer has stalled: new audit events are not being chained (check the API leader lease 'audit-chainer' and its log)"}

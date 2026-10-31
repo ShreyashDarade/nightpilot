@@ -54,6 +54,8 @@ class VerifyOut(BaseModel):
     sink_checked: bool = False  # False: only the in-app chain could be checked (no sink / syslog cannot be read back)
     reason: str | None = None
     unchained_events: int = 0  # stored but not yet in the chain (not covered by this check; about a second of writes when the chainer is healthy)
+    chained_through_pos: int = 0  # the check covers chain positions 1..this
+    oldest_unchained_age_s: float = 0.0  # ok is false with reason chainer_stalled when this passes TP_AUDIT_CHAIN_STALL_S (120 s)
 
 
 def _out(ctx: RequestContext, row: AuditSinkRow | None) -> SinkOut:
@@ -131,4 +133,5 @@ def verify_sink(ctx: RequestContext = Depends(current)):
     ctx.audit("admin.audit_sink.verify", "audit_sink", {"ok": res.ok, "checked_events": res.checked_events, "sink_checked": res.sink_checked, "broken_at": res.broken_at},
               result="success" if res.ok else "failure")
     return ok(ctx, VerifyOut(ok=res.ok, verified_through=res.verified_through, broken_at=res.broken_at, checked_events=res.checked_events, sink_checked=res.sink_checked,
-                             reason=res.reason, unchained_events=res.unchained))
+                             reason=res.reason, unchained_events=res.unchained, chained_through_pos=res.chained_through_pos,
+                             oldest_unchained_age_s=round(res.oldest_unchained_age_s, 3)))

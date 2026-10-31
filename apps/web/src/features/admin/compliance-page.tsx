@@ -11,12 +11,12 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { Sparkline } from '@/components/viz';
-import { cn } from '@/lib/cn';
 import { humanize, shortHash } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
 import { useReauth } from '@/components/reauth';
 import { READ_ONLY_ADMIN, denyReason } from '@/lib/permissions';
 import { ScoringPanel } from '@/features/ai/scoring-panel';
+import { ChainVerifyResult } from './chain-verify-result';
 import { SecretField } from './notifications-page';
 import { NetworkLabelsTab } from './network-labels-panel';
 import { PortalSettingsPanel } from './portal-settings';
@@ -100,12 +100,7 @@ function AuditSinkTab({ readOnly }: { readOnly: boolean }) {
           <Tooltip content={readOnly ? READ_ONLY_ADMIN : 'Re-check the audit hash chain'}>
             <span><Button onClick={() => void doVerify()} loading={m.verifySink.isPending} disabled={readOnly}><Link2 className="h-4 w-4" aria-hidden /> Verify hash chain</Button></span>
           </Tooltip>
-          {verify && (
-            <p role="status" className={cn('mt-2 text-sm', verify.ok ? 'text-ok' : 'text-sev-critical')}>
-              {verify.ok ? <>Chain intact through <span className="font-mono">{verify.verified_through ?? '—'}</span>.</> : <>Chain broken at <span className="font-mono">{verify.broken_at}</span>. Treat records after it as untrusted.</>}
-              {verify.checked_events != null && <span className="block text-xs text-subtle">{verify.checked_events.toLocaleString()} events checked{verify.sink_checked === false ? ' · in-app chain only (the sink copy could not be read back)' : verify.sink_checked ? ' · sink copy compared' : ''}{verify.reason ? ` · ${verify.reason}` : ''}</span>}
-            </p>
-          )}
+          {verify && <ChainVerifyResult verify={verify} />}
         </div>
       </Panel>
     </div>

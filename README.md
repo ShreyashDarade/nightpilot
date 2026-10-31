@@ -313,6 +313,34 @@ counts. For the deferred incident refresh it also runs the candidate drained (re
 to its own due rule: each open incident must equal some earlier baseline state, and merged / closed rows, creation scores and the number of transient incidents are allowed to differ, because
 they depend on when a drain happens). The chain scorer's stage cache can absorb new events or per-event stage hits without rescanning the alert (`StageCache.absorb`, `absorb_hits`,
 `candidates_digest`), which the deferred refresh builds on.
+### Sizing
+
+A planning model for how many cores N ingest events/s and R reads/s need, from measurements on one laptop (12 logical / 6 physical cores, Docker Desktop). **Measured on a 12-logical-core
+laptop; validate on your hardware.** "Core" is a physical core whose hyper-thread sibling is not busy with another hot thread.
+
+* **Formula.** Intake: one consumer per tenant (a tenant's events are processed in order by one thread), `cpu_ms = (4 + 0.00045 * S) * 1.4` per event, where `S` is the events accumulated per
+  tenant in the correlation window (1.4 is an allowance, derived from one full-stack gate run, for the Kafka thread, metrics and tracing; it was not measured separately); API: `(R + N/25) * 0.028` cores; Postgres: `0.0032 * (N + R + N/25)`; fixed
+  services 0.3; headroom 1.3. `R` is the total over all API replicas.
+* **Results** (2 tenants, `S` = 25,000 events per tenant, cores with headroom):
+
+  | N events/s | R reads/s | physical cores |
+  |---|---|---|
+  | 25 | 6 | 1.5 |
+  | 50 | 13 | 2.6 |
+  | 50 | 30 | 3.3 |
+  | 100 | 30 | 5.0 |
+  | 100 | 60 | 6.2 |
+
+  A tenant's ceiling is one core: about 114 events/s at `S` = 5k, 84 at 10k and 47 at 25k, so beyond that more cores do not help and the per-event cost (or the tenant split) has to change.
+  With `S` = 10k the consumers need about 45% less.
+* **Shared host: x2.4.** When the API, Postgres, the consumers and the load generator share cores (the laptop runs everything on 6 physical cores), every CPU-second costs about 2.4x more
+  (six busy cores measured: CPU per event x2.3-2.5). Give the consumers and Postgres their own physical cores (Compose `cpuset`) to avoid it.
+* **Limits.** (1) The intake curve was measured only up to ~26k events per tenant (about 9 minutes at 50 events/s per tenant); above that the formula is a linear extrapolation, not a
+  measurement. (2) The event mix is a synthetic uniform generator (400 hosts, 250 IPs, 50 users per tenant), a hard case for the per-chunk reads; real data with locality should be cheaper.
+  (3) The 1.4 allowance, the Postgres term and the 2.4 factor are single-machine, few-point calibrations (treat as +-50%). (4) Not covered: investigation / hunt / report workloads at high rates,
+  backups and retention jobs.
+* **Reproduce.** `evals/perf/` holds the harness: `python -m evals.perf.pg_driver` builds a Postgres template and runs the curve (real intake path, load-test events, 50 events/s per tenant),
+  `evals.perf.burn` adds busy-loop contention, `evals.perf.summarise` prints the tables; each module's docstring has the commands.
 
 ## Testing & evaluation
 

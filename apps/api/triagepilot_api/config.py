@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     incident_drain_budget_s: float = 1.0  # TP_INCIDENT_DRAIN_BUDGET_S: a drain turn aims to hold the tenant's write turn no longer than this (its seed count adapts); due seeds that remain are drained by the next turn at once
     incident_drain_max_seeds: int = 2000  # TP_INCIDENT_DRAIN_MAX_SEEDS: dirty marks one drain turn takes at most
     incident_immediate_priorities: str = "high,critical"  # TP_INCIDENT_IMMEDIATE_PRIORITIES: a touched alert at one of these priorities is refreshed inline in the ingest turn, as before (fastest paging)
+    incident_hits_per_tenant: int = 20000  # TP_INCIDENT_HITS_PER_TENANT: stage hits (a few dozen bytes each) the deferred refresh buffers per tenant between a turn and its drain (0 = off: a drain then reloads the events of changed alerts)
+    incident_hits_per_process: int = 100000  # TP_INCIDENT_HITS_PER_PROCESS: the same, over every tenant of the process
     incident_quarantine_attempts: int = 5  # TP_INCIDENT_QUARANTINE_ATTEMPTS: refresh failures of one seed before it is set aside
     incident_quarantine_cooldown_s: float = 600.0  # TP_INCIDENT_QUARANTINE_COOLDOWN_S: a quarantined seed is put back in the queue after this long
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)

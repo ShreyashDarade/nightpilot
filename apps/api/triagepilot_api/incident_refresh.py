@@ -100,7 +100,11 @@ def sizes_for(db: Session, tenant_id: str) -> SizeBound:
 
 
 def commit_carry(info: dict[Any, Any]) -> None:
-    """After the turn COMMITTED: what the size guard carries to the next turn. (A failed turn never gets here, so a rolled-back link never reaches the carried state.)"""
+    """After the turn COMMITTED: what the size guard carries to the next turn, and the stage hits it buffered. (A failed turn never gets here, so a rolled-back link or event never
+    reaches either.)"""
+    pending, drop = info.pop("tp_hits_pending", None), info.pop("tp_hits_drop", None)
+    if pending is not None or drop is not None:
+        _apply_hits(pending, drop)
     got = info.pop("tp_carry_final", None)
     if got is None:
         return
@@ -112,8 +116,84 @@ def commit_carry(info: dict[Any, Any]) -> None:
             _carried[tenant_id] = carry
 
 
+# ------------------------------------------------------------------ stage hits buffered between a turn and its drain
+
+_hits: dict[str, dict[str, list[Any]]] = {}  # tenant -> alert id -> the ``chain.EventHit`` of the events it gained since its last refresh (accept order)
+_hit_count: dict[str, int] = {}
+_hits_total = 0
+_hits_lock = threading.Lock()
+
+
+def _record_hits(db: Session, tenant_id: str, arrived: dict[str, list[Any]] | None) -> None:
+    """Compute each accepted event's stage hit once, in the turn (pure and cheap: the per-event work a full scan does), and stage it; ``commit_carry`` buffers it once the turn
+    COMMITTED. A drain then absorbs the hits into the stage cache without reading a single event (``StageCache.absorb_hits``)."""
+    s = get_settings()
+    if not arrived or s.incident_hits_per_process <= 0 or s.incident_hits_per_tenant <= 0:
+        return
+    from tp_risk_engine.chain import event_hit  # type: ignore[import-not-found]
+
+    db.info["tp_hits_pending"] = (tenant_id, {a: [event_hit(e) for e in evs] for a, evs in arrived.items() if evs})
+
+
+def _stash_drop(db: Session, tenant_id: str, alert_ids: set[str]) -> None:
+    """Alerts whose incident was just recomputed in this turn: their buffered hits are covered by the stage cache now and must not be applied again."""
+    cur = db.info.get("tp_hits_drop")
+    if cur is None:
+        db.info["tp_hits_drop"] = (tenant_id, set(alert_ids))
+    else:
+        cur[1].update(alert_ids)
+
+
+def _apply_hits(pending: tuple[str, dict[str, list[Any]]] | None, drop: tuple[str, set[str]] | None) -> None:
+    from . import metrics
+
+    global _hits_total
+    s = get_settings()
+    per_tenant, per_process = s.incident_hits_per_tenant, s.incident_hits_per_process
+    dropped = 0
+    with _hits_lock:
+        if pending is not None:
+            tenant_id, adds = pending
+            tmap = _hits.setdefault(tenant_id, {})
+            for a, hs in adds.items():
+                tmap.setdefault(a, []).extend(hs)
+                _hit_count[tenant_id] = _hit_count.get(tenant_id, 0) + len(hs)
+                _hits_total += len(hs)
+        if drop is not None:
+            tenant_id, ids = drop
+            tmap = _hits.get(tenant_id, {})
+            for a in ids:
+                gone = tmap.pop(a, None)
+                if gone:
+                    _hit_count[tenant_id] -= len(gone)
+                    _hits_total -= len(gone)
+        # bounds: an alert's buffer is trusted whole or not at all (a gap makes the digest fall back to the id list), so the OLDEST alerts' buffers go whole
+        for tenant_id, tmap in list(_hits.items()):
+            while tmap and _hit_count.get(tenant_id, 0) > per_tenant:
+                gone = tmap.pop(next(iter(tmap)))
+                _hit_count[tenant_id] -= len(gone)
+                _hits_total -= len(gone)
+                dropped += 1
+        for tenant_id, tmap in list(_hits.items()):
+            while tmap and _hits_total > per_process:
+                gone = tmap.pop(next(iter(tmap)))
+                _hit_count[tenant_id] -= len(gone)
+                _hits_total -= len(gone)
+                dropped += 1
+        total = _hits_total
+    metrics.INC_HITS.set(total)
+    if dropped:
+        metrics.INC_HITS_DROPPED.inc(dropped)
+
+
+def _hits_snapshot(tenant_id: str) -> dict[str, list[Any]]:
+    with _hits_lock:
+        return {a: list(h) for a, h in _hits.get(tenant_id, {}).items()}
+
+
 def reset(tenant_id: str | None = None) -> None:
     """Forget carried state (tests; a process that wants to start clean)."""
+    global _hits_total
     with _carried_lock:
         if tenant_id is None:
             _carried.clear()
@@ -121,6 +201,14 @@ def reset(tenant_id: str | None = None) -> None:
         else:
             _carried.pop(tenant_id, None)
             _limit.pop(tenant_id, None)
+    with _hits_lock:
+        if tenant_id is None:
+            _hits.clear()
+            _hit_count.clear()
+            _hits_total = 0
+        else:
+            _hits_total -= _hit_count.pop(tenant_id, 0)
+            _hits.pop(tenant_id, None)
 
 
 # ------------------------------------------------------------------ marking (the ingest turn)
@@ -165,6 +253,7 @@ def after_turn(db: Session, tenant_id: str, touched: set[str], *, correlation_id
     rows = [(a, a in flagged, row is not None and not row.attack_techniques and row.priority in ROUTINE_PRIORITIES) for a, row in alerts.items()]
     rows += [(a, True, False) for a in sorted(flagged - set(alerts))]  # a linked alert the batch did not touch: its component changed too (ordinary tier)
     mark(db, tenant_id, rows, correlation_id)
+    _record_hits(db, tenant_id, arrived)
     metrics.INC_SEEDS.labels("immediate").inc(len(immediate))
     metrics.INC_SEEDS.labels("deferred").inc(len(rows) - len(immediate))
     changed: list[str] = []
@@ -173,6 +262,7 @@ def after_turn(db: Session, tenant_id: str, touched: set[str], *, correlation_id
         covered: set[str] = set()
         changed = refresh_incidents(db, tenant_id, immediate, correlation_id=correlation_id, batch_events=arrived, covered=covered)
         _delete_marks(db, tenant_id, covered)  # (the marks of every alert whose component was just recomputed)
+        _stash_drop(db, tenant_id, covered)  # (and their buffered hits: the stage cache holds those events now)
         cleared = covered
     carry = db.info.get("tp_carry")
     if carry is not None and carry[0] == tenant_id:
@@ -331,8 +421,9 @@ def _drain_in(db: Session, tenant_id: str, *, force: bool, limit: int, only: lis
     flags = {r.alert_id for r in rows if r.link_changed}
     first = min(rows, key=lambda r: _aware(r.marked_at))
     covered: set[str] = set()
-    refresh_incidents(db, tenant_id, seeds, correlation_id=first.correlation_id or "-", batch_events=None, link_flags=flags, covered=covered)
+    refresh_incidents(db, tenant_id, seeds, correlation_id=first.correlation_id or "-", batch_events=None, link_flags=flags, covered=covered, batch_hits=_hits_snapshot(tenant_id) or None)
     _delete_marks(db, tenant_id, covered | seeds)
+    _stash_drop(db, tenant_id, covered | seeds)
     db.flush()
     metrics.INC_TOTAL.labels("drained").inc(len(seeds))
     metrics.INC_LAG.observe(max(0.0, (now - _aware(first.marked_at)).total_seconds()))

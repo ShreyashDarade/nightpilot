@@ -220,7 +220,7 @@ def edge_tuple(from_id: str, to_id: str, provenance: str, reasons: list[str]) ->
     return (from_id, to_id, "observed" if provenance == "observed" else "inferred", "; ".join(reasons)[:300])
 
 
-def member_digest(a: AlertRow, event_ids: list[str], batch_events: dict[str, list[Any]] | None) -> str | None:
+def member_digest(a: AlertRow, event_ids: list[str], batch_events: dict[str, list[Any]] | None, batch_hits: dict[str, list[Any]] | None = None) -> str | None:
     """``candidates_digest`` of what the chain scorer reads from this member's events: its stage candidates and exempt count, a hash of EXACTLY what ``score_incident`` uses, so two
     event lists with the same digest score the same whatever their ids. From the stage cache when it holds the member's current events; otherwise by ABSORBING the events this
     batch added into the entry the cache holds for the earlier ones (scanning only the new events, exact by construction); None when that cannot be shown (no cached entry, a late
@@ -232,13 +232,16 @@ def member_digest(a: AlertRow, event_ids: list[str], batch_events: dict[str, lis
     if d is not None:
         return d
     new = (batch_events or {}).get(a.id)
-    if not new:
+    hits = (batch_hits or {}).get(a.id)  # what the deferred refresh buffered at accept time for this alert (``chain.EventHit``): the stage hits of its new events, no events needed
+    if not new and not hits:
         return None
-    new_ids = {e.id for e in new}
+    if not new and not hasattr(cache, "absorb_hits"):
+        return None
+    new_ids = {e.id for e in new} if new else {h.event_id for h in hits}
     old = [x for x in event_ids if x not in new_ids]
     if len(old) + len(new_ids) != len(event_ids):
-        return None  # some of the batch's events are beyond the scorer's window: the ids list decides
-    got = cache.absorb(a.id, old, new, limit=EVENTS_PER_ALERT)
+        return None  # some of the batch's events are beyond the scorer's window (or the buffer has a gap): the ids list decides
+    got = cache.absorb(a.id, old, new, limit=EVENTS_PER_ALERT) if new else cache.absorb_hits(a.id, old, hits, limit=EVENTS_PER_ALERT)
     return got.digest if got is not None and tuple(event_ids) == tuple(got.event_ids) else None
 
 
@@ -276,7 +279,7 @@ def _merge_incident_entities(existing: list[dict[str, Any]], alerts: list[AlertR
 
 
 def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict[str, tuple[str, int]], flagged: set[str], now: datetime,
-                     batch_events: dict[str, list[Any]] | None = None) -> tuple[set[str], list[str]]:
+                     batch_events: dict[str, list[Any]] | None = None, batch_hits: dict[str, list[Any]] | None = None) -> tuple[set[str], list[str]]:
     """The repeat-occurrence fast path. An alert already in an open incident, with no link created or changed in this batch, belongs to the same component as before. When what
     the chain scorer reads about it (``member_sig``) equals what the incident was last scored with, the incident's score, stages, edges and title are exactly what they were:
     only its presentation moves (last_seen, the entities it lists), which is ONE UPDATE, without reading the component, its events or its links, and without scoring.
@@ -318,7 +321,7 @@ def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict
     patched: list[str] = []
     for iid, ids in eligible.items():
         stored = rows[iid].member_sigs
-        if any(a not in alerts or member_sig(alerts[a], edges[a], ids_of.get(a, []), member_digest(alerts[a], ids_of.get(a, []), batch_events)) != stored[a] for a in ids):
+        if any(a not in alerts or member_sig(alerts[a], edges[a], ids_of.get(a, []), member_digest(alerts[a], ids_of.get(a, []), batch_events, batch_hits)) != stored[a] for a in ids):
             rest.update(ids)  # something the chain scorer reads changed: the full path rescoring this incident
             continue
         members = [alerts[a] for a in ids]
@@ -332,12 +335,13 @@ def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict
 
 
 def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-", batch_events: dict[str, list[Any]] | None = None,
-                      link_flags: set[str] | None = None, covered: set[str] | None = None) -> list[str]:
+                      link_flags: set[str] | None = None, covered: set[str] | None = None, batch_hits: dict[str, list[Any]] | None = None) -> list[str]:
     """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents.
 
     ``link_flags``: alerts that gained a link or whose link changed, when the refresh runs in another transaction than the correlation that made them (the debounced drain reads them
     from its dirty marks; the intake turn passes nothing and they come from the session). ``covered`` (an out-parameter): filled with every alert whose component this call handled
-    (the seeds and the members of every component it recomputed), so the caller can clear their dirty marks.
+    (the seeds and the members of every component it recomputed), so the caller can clear their dirty marks. ``batch_hits``: alert id -> the stage hits (``chain.EventHit``) of the
+    events it gained since its last refresh, for a refresh that runs after the turn that stored them (the digest then absorbs them without reading any event).
 
     A component whose inputs (see ``chain_signature`` and ``member_sig``) are the same as at its last scoring is left alone: same inputs give the same incident, so re-writing it (and its audit,
     page and notification checks) is pure cost. ``batch_events`` are the events a batch just stored: for an alert ALL of whose events are in it (created in the batch)
@@ -351,7 +355,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
     open_members = open_member_sets(db, tenant_id)
     flagged: set[str] = db.info.pop(("tp_link_changed", tenant_id), set()) | (link_flags or set())  # alerts that gained a link or whose link changed in this batch (correlate_batch)
-    touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now, batch_events)
+    touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now, batch_events, batch_hits)
     changed.extend(patched)
     if not touched:
         db.info.pop(("tp_open_members", tenant_id), None)
@@ -377,7 +381,10 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         if not alerts:
             continue
         top = max(alerts, key=lambda a: (a.risk_score, a.fingerprint))  # (ties broken by data, not by the random id order)
-        existing = sorted((i for i in open_incidents if set(i.alert_ids) & comp), key=lambda i: i.created_at)
+        # the oldest open incident survives a merge. Incidents created in ONE refresh call share a created_at (``now`` is taken once), so the tie is broken by DATA (the smallest fingerprint
+        # among the incident's members in this component), never by query or processing order, which a deferred drain changes (one pass covers several chunks' components)
+        existing = sorted((i for i in open_incidents if set(i.alert_ids) & comp),
+                          key=lambda i: (i.created_at, min((alerts_by_id[a].fingerprint for a in i.alert_ids if a in comp and a in alerts_by_id), default=""), i.id))
         if len(alerts) >= 2 or top.priority in {"critical", "high"} or existing:
             work.append((comp, alerts, existing))
     ids_all: dict[str, list[str]] = {}
@@ -404,7 +411,7 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
             for end in (e.from_alert_id, e.to_alert_id):
                 if end in by_member:
                     by_member[end].append(t)
-        digests = {a.id: member_digest(a, ids[a.id], batch_events) for a in alerts}
+        digests = {a.id: member_digest(a, ids[a.id], batch_events, batch_hits) for a in alerts}
         member_sigs = {a.id: member_sig(a, by_member[a.id], ids[a.id], digests[a.id]) for a in alerts}
         sig = chain_signature(member_sigs)
         ents_now = _merge_incident_entities([], alerts)

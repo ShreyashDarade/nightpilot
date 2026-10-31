@@ -67,6 +67,8 @@ INC_TOTAL = Counter("tp_incident_refresh_total", "Seeds by outcome of the deboun
 INC_QUARANTINED = Gauge("tp_incident_refresh_quarantined", "Seeds currently quarantined after repeated refresh failures: their incidents are stale (alert: > 0)", registry=REGISTRY)
 INC_SEEDS = Counter("tp_incident_refresh_seeds_total", "Touched alerts by path: immediate (priority high or critical: refreshed inside the ingest turn) or deferred (marked and drained later)", ["path"], registry=REGISTRY)
 INC_BACKPRESSURE = Counter("tp_incident_refresh_backpressure_total", "Ingest chunks held back to drain first because the oldest mark was past the lag cap (intake slows instead of incidents going stale)", registry=REGISTRY)
+INC_HITS = Gauge("tp_incident_refresh_hits_buffered", "Stage hits this process holds for alerts whose incident has not been refreshed yet (bounded by TP_INCIDENT_HITS_PER_PROCESS)", registry=REGISTRY)
+INC_HITS_DROPPED = Counter("tp_incident_refresh_hits_dropped_total", "Buffered alerts whose hits were dropped because a bound was reached (their drain reloads the events once)", registry=REGISTRY)
 for _p in ("immediate", "deferred"):
     INC_SEEDS.labels(_p)
 for _r in ("drained", "failed", "quarantined", "requeued"):

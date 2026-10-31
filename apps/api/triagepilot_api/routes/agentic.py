@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import defer
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -101,10 +101,12 @@ class IncidentDetail(IncidentSummary):
     score_detail: IncidentScore | None = None
 
 
-def _inc_summary(r: IncidentRow) -> IncidentSummary:
+def _inc_summary(r: IncidentRow, entity_count: int | None = None) -> IncidentSummary:
+    """``entity_count`` from the list query (counted in SQL) lets the list skip loading and parsing every incident's entity list: that JSON was 4 KB per incident and about 20 ms of CPU
+    per 50-incident page (gate r9), only to be reduced to its length."""
     return IncidentSummary(
         id=r.id, title=r.title, priority=r.priority, score=r.score, stage_reached=r.stage_reached,  # type: ignore[arg-type]
-        stages_seen=list(r.stages_seen), alert_ids=list(r.alert_ids), entity_count=len(r.entities), first_seen=r.first_seen,
+        stages_seen=list(r.stages_seen), alert_ids=list(r.alert_ids), entity_count=len(r.entities) if entity_count is None else entity_count, first_seen=r.first_seen,
         last_seen=r.last_seen, paged=r.paged, forced_by_rule=r.forced_by_rule,
     )
 
@@ -119,12 +121,15 @@ def list_incidents(ctx: RequestContext = Depends(current), status: str | None = 
         stmt = stmt.where(IncidentRow.status == status)
     if min_priority:  # in SQL: every incident of the tenant used to be loaded, JSON and all, and filtered in Python (cost proportional to the tenant's whole history)
         stmt = stmt.where(IncidentRow.priority.in_([p for p in INCIDENT_PRIORITIES if min_priority_ok(p, min_priority.value)]))
-    rows = ctx.db.execute(  # the page only, without the heavy columns the summary never shows (score detail, edges, score history)
-        stmt.options(defer(IncidentRow.score_detail), defer(IncidentRow.edges), defer(IncidentRow.score_history))
+    rows = ctx.db.execute(  # the page only, without the heavy columns the summary never shows (score detail, edges, score history, member signatures, the entity list)
+        stmt.options(defer(IncidentRow.score_detail), defer(IncidentRow.edges), defer(IncidentRow.score_history), defer(IncidentRow.entities), defer(IncidentRow.member_sigs))
         .order_by(IncidentRow.score.desc(), IncidentRow.last_seen.desc(), IncidentRow.id).offset(off).limit(limit + 1)
     ).scalars().all()
     page, nxt = paginate(list(rows), off, limit)
-    return ok(ctx, [_inc_summary(r) for r in page], nxt)
+    # the entity COUNT of just the page's rows, taken in SQL: the entity list is ~4 KB of JSON per incident and parsing it for its length cost ~20 ms of CPU per page (gate r9)
+    length = func.jsonb_array_length if ctx.db.get_bind().dialect.name == "postgresql" else func.json_array_length
+    counts = dict(ctx.db.execute(select(IncidentRow.id, length(IncidentRow.entities)).where(IncidentRow.tenant_id == ctx.tenant_id, IncidentRow.id.in_([r.id for r in page]))).all()) if page else {}
+    return ok(ctx, [_inc_summary(r, counts.get(r.id, 0)) for r in page], nxt)
 
 
 @router.get("/incidents/{incident_id}", response_model=Envelope[IncidentDetail])

@@ -222,13 +222,19 @@ def _region(settings: AISettings, provider: str) -> str | None:
     return settings.provider_regions.get(provider)  # type: ignore[call-overload]
 
 
-def selection_for(db: Session, tenant_id: str, purpose: str) -> dict[str, Any]:
+def selection_context(db: Session, tenant_id: str) -> tuple[AISettings, set[str], bool]:
+    """What every purpose's selection reads (settings, the providers that have a key, over budget?), read ONCE: ``/system/health`` resolves every purpose and used to repeat these
+    queries for each (gate r9: that route cost twice a plain read in CPU)."""
+    s = load_settings(db, tenant_id)
+    return s, set(key_rows(db, tenant_id)), _over_budget(db, tenant_id, s)
+
+
+def selection_for(db: Session, tenant_id: str, purpose: str, context: tuple[AISettings, set[str], bool] | None = None) -> dict[str, Any]:
     """What a run of this purpose WILL use, without decrypting anything (key presence only). Safe on the request path."""
     g = _gw()
-    s = load_settings(db, tenant_id)
+    s, keys, over = context or selection_context(db, tenant_id)
     cfg = s.purposes.get(purpose)  # type: ignore[call-overload]
-    present = bool(cfg and cfg.provider in key_rows(db, tenant_id))
-    over = _over_budget(db, tenant_id, s)
+    present = bool(cfg and cfg.provider in keys)
     sel = g.resolve_selection(s.model_copy(update={"allow_hosted": False}) if over else s, purpose, "present" if present else None,
                               region=_region(s, cfg.provider) if cfg else None, ollama_url=get_settings().ollama_url)
     d = _sel_dict(sel)
@@ -330,8 +336,9 @@ def health_for_tenant(db: Session, tenant_id: str) -> dict[str, Any]:
     per: dict[str, Any] = {}
     degraded = False
     outages: dict[str, dict[str, Any]] = {}
+    context = selection_context(db, tenant_id)
     for p in PURPOSES:
-        sel = selection_for(db, tenant_id, p)
+        sel = selection_for(db, tenant_id, p, context)
         per[p] = {"provider": sel["provider"], "model": sel["model"], "requested": sel["requested_provider"], "reason": sel["reason"] or None}
         if sel["requested_provider"] not in ("deterministic",) and sel["provider"] == "deterministic":
             degraded = True

@@ -700,6 +700,8 @@ class IncidentRow(Base):
     """Connected component of correlated alerts, scored by the deterministic chain scorer (Phase 1.5)."""
 
     __tablename__ = "incidents"
+    # the console list (open + closed, never merged) in its sort order, so a page is read from the index and not from a scan of every incident the tenant ever had (merged ones accumulate: 85% of the rows after 25 minutes of the gate)
+    __table_args__ = (Index("ix_incidents_listing", "tenant_id", text("score DESC"), text("last_seen DESC"), "id", postgresql_where=text("status <> 'merged'"), sqlite_where=text("status <> 'merged'")),)
     input_sig: Mapped[str | None] = mapped_column(String(40), nullable=True)  # hash of everything the chain scorer read at the last scoring (see incidents.chain_signature): an unchanged component is not rescored
     member_sigs: Mapped[dict[str, str] | None] = mapped_column(JSONType, nullable=True)  # alert id -> that member's chain signature: which members changed, without loading the component
     id: Mapped[str] = mapped_column(String(64), primary_key=True)

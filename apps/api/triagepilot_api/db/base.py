@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -15,6 +17,24 @@ from sqlalchemy.types import TypeDecorator
 from ..config import Settings, get_settings
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+
+_WIDE_INT = re.compile(rb"[0-9]{19,}")  # a run this long may be an integer past 64 bits: orjson would turn it into a float without a word, the stdlib keeps it exact
+
+
+def _json_loads(raw: str | bytes | memoryview) -> Any:  # noqa: ANN401
+    """orjson parses 4-8x faster than ``json.loads``. Same values for everything Postgres stores EXCEPT very wide integers, so any document with a 19-digit run goes to the stdlib."""
+    data = raw.encode() if isinstance(raw, str) else bytes(raw)
+    if _WIDE_INT.search(data):
+        return json.loads(data)
+    try:
+        import orjson
+    except ImportError:
+        return json.loads(data)
+    try:
+        return orjson.loads(data)
+    except ValueError:
+        return json.loads(data)
 
 
 class UTCDateTime(TypeDecorator):
@@ -80,7 +100,8 @@ def make_engine(settings: Settings) -> Engine:
 
         return engine
     return create_engine(
-        url, pool_pre_ping=True, pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow, pool_recycle=settings.db_pool_recycle_s,
+        url, json_deserializer=_json_loads,  # JSON/JSONB columns are parsed by orjson, not the stdlib: parsing was a fifth of a list request's CPU (gate r9: incident and alert lists carry KBs of JSON per row)
+        pool_pre_ping=True, pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow, pool_recycle=settings.db_pool_recycle_s,
         pool_timeout=settings.db_pool_timeout_s,
         connect_args={"options": f"-c statement_timeout={int(settings.db_statement_timeout_ms)} -c lock_timeout={int(settings.db_lock_timeout_ms)} "
                                  f"-c idle_in_transaction_session_timeout={int(settings.db_idle_in_transaction_timeout_ms)}"},

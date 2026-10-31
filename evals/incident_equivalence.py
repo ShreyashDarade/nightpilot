@@ -22,7 +22,8 @@ DEFERRED INCIDENT REFRESH (`--refresh drained|lagged`, the candidate only; the b
  b. at a drained boundary (every chunk when `drained`, the final chunk always): incidents, pages, notifications and audit are exact, except two collapse-tolerant history fields: an
     incident's `score_history` (the candidate's scores are a subsequence of the baseline's and end on the same score) and the `incident.update` audit count (<= the baseline's);
     merged / closed rows keep the `--dead-rows fresher` opt-in;
- c. `lagged` mid-stream chunks: each candidate incident equals the baseline's state of the SAME incident (same member set) at some chunk m <= n, m never going back; it may be missing
+ c. `lagged` mid-stream chunks: each candidate incident equals the baseline's state of the SAME incident (same member set) at some chunk m <= n (with `--presentation fresher`: or is ahead of it
+    on entities / last_seen / first_seen only), m never going back; it may be missing
     (not refreshed yet), never ahead and never an invented state; pages, notifications and `incident.*` / `page.*` audit counts are subsets of the baseline's;
  d. page latency: each baseline page must appear in the candidate's snapshots no more than `--lag-chunks` chunks later (0 when drained); a page the candidate never creates is a difference."""
 
@@ -396,7 +397,21 @@ def _drained_problems(xs: dict[str, Any], ys: dict[str, Any]) -> list[str]:
     return out + diff(xs, ys)
 
 
-def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], last_m: dict[tuple[str, str], int]) -> list[str]:
+def _modulo_ahead(a: dict[str, Any], c: dict[str, Any]) -> dict[str, Any]:
+    """The candidate state `c` with its presentation fields set to the baseline's `a` where the candidate is AHEAD (entities a superset, last_seen later, first_seen earlier): the `fresher`
+    presentation rule, for matching a lagged candidate state against an earlier baseline state."""
+    out = dict(c)
+    if set(a["entities"]) <= set(c["entities"]):
+        out["entities"] = a["entities"]
+    la, lc, fa, fc = _t(a["last_seen"]), _t(c["last_seen"]), _t(a["first_seen"]), _t(c["first_seen"])
+    if la is not None and lc is not None and lc >= la:
+        out["last_seen"] = a["last_seen"]
+    if fa is not None and fc is not None and fc <= fa:
+        out["first_seen"] = a["first_seen"]
+    return out
+
+
+def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], last_m: dict[tuple[str, str], int], fresher: bool = False) -> list[str]:
     """Rule a and c (and the subset part of d) for a MID-STREAM chunk n of a lagged candidate: alerts and links exact; every candidate incident equals the baseline's state of the SAME
     incident at some chunk m <= n (m never going back for that incident), so it is never ahead and never an invented state; pages, notifications and audit are subsets."""
     out: list[str] = []
@@ -418,7 +433,8 @@ def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], las
                 seen_ever = True
                 if m < start:
                     continue
-                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in ic.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(ib)):  # (against the baseline's state at the matched chunk m: a key is a member set, and the incident grows out of it)
+                cmp_c = _modulo_ahead(ib, ic) if fresher else ic
+                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in cmp_c.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(ib)):  # (against the baseline's state at the matched chunk m: a key is a member set, and the incident grows out of it)
                     last_m[(tenant, key)] = m
                     break
             else:
@@ -463,7 +479,7 @@ def _compare_refreshed(ca: list[dict[str, Any]], cb: list[dict[str, Any]], mode:
         if ca[n]["consumed"] != cb[n]["consumed"]:
             return [f"first difference at chunk {n}: consumed {ca[n]['consumed']} != {cb[n]['consumed']}"]
         if mode == "lagged" and n < last:
-            d = _lagged_problems(n, base, cand[n], last_m)
+            d = _lagged_problems(n, base, cand[n], last_m, fresher=presentation == "fresher")
         else:
             if presentation == "fresher" and n < last:
                 _relax_presentation(base[n], cand[n], tally)

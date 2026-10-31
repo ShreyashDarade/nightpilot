@@ -8,7 +8,7 @@ Two bounds, both applied where links are CREATED (existing links stay; nothing h
   technique-bearing holders and uses the hub as a signal, so a staged chain keeps the link it needs.
   Domains and file hashes are never capped (the rules already treat popular domains as shared infrastructure; a hash is specific by design). K holders is still a signal;
   K + 1 is a hub (the count includes the alert itself).
-* Component size cap. A link that would merge components beyond ``correlation_size_cap`` (200) members is refused when the alert being added is routine: no technique and
+* Component size cap. A link that would merge components beyond ``correlation_size_cap`` (50) members is refused when the alert being added is routine: no technique and
   priority at most medium. An alert with techniques, or priority high or above, is never refused for size (a late critical alert must not be lost to noise), up to the
   hard ceiling ``correlation_size_hard_cap`` (1000) that keeps the work per chunk bounded.
 

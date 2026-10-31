@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     intake_write_target_s: float = 3.0  # a write turn held longer than this shrinks the next chunk by a quarter (a quicker one grows it back): API writers wait at most about this long, under their 5 s lock timeout
     correlation_fanout_cap: int = 100  # TP_CORRELATION_FANOUT_CAP: an entity (user / IP / host) held by more alerts than this inside its rule window is a hub and no longer links routine alerts
     correlation_hub_sources: int = 50  # a technique-bearing alert still sees this many of a hub's most recent technique-bearing holders
-    correlation_size_cap: int = 200  # a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium)
+    correlation_size_cap: int = 50  # TP_CORRELATION_SIZE_CAP: a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium); alerts with a technique or priority high+ are bounded only by the hard cap. 50 (not 200) because a routine component's incident is recomputed whole: b3's pinned comparison on 8d7eba6 showed cap 50 beats 200 on wall and drain time through the link-forming stretch and ties at the ends
     correlation_size_hard_cap: int = 1000  # ...and past this for every alert (bounded work per chunk)
     # The facts cache holds parsed entity / technique sets: about 7 KB for an entity-rich fp2 alert (about 70 set members), so 20 000 alerts is about 140 MB per process (the intake
     # container's limit is 1 GB). It is bounded twice, whichever bites first: this many alerts, and this many set members in total (400 000 members is about 20 000 such alerts).

@@ -431,9 +431,19 @@ def _drain_turn(tenant_id: str, force: bool, only: list[str] | None = None) -> i
     if n > 0:
         note_drain(tenant_id, took)
         metrics.INC_SECONDS.observe(took)
-        cur = _limit.get(tenant_id, s.incident_drain_max_seeds)  # a turn over the budget shrinks the next one by a quarter; a quick one grows it back
-        _limit[tenant_id] = max(50, cur * 3 // 4) if took > s.incident_drain_budget_s else min(s.incident_drain_max_seeds, int(cur * 1.5) + 1)
+        _limit[tenant_id] = next_limit(_limit.get(tenant_id, s.incident_drain_max_seeds), n, took, s.incident_drain_budget_s, s.incident_drain_max_seeds)
     return n
+
+
+def next_limit(cur: int, n: int, took: float, budget_s: float, max_seeds: int) -> int:
+    """How many marks the next drain turn takes. A turn that ran over the budget is scaled by what it actually did (n seeds in ``took`` s), a little under (a part of every turn is
+    fixed and does not shrink with the seed count), so it converges in a few turns however far the limit started from; the old step (a quarter off ``cur``) did not bind at all while
+    ``cur`` was above the seeds actually pending. A turn that used the whole limit and was well under the budget grows it back."""
+    if took > budget_s:
+        return max(50, min(cur, int(n * budget_s / took * 0.9)))
+    if n >= cur and took < 0.6 * budget_s:
+        return min(max_seeds, int(cur * 1.5) + 1)
+    return cur
 
 
 def _drain_in(db: Session, tenant_id: str, *, force: bool, limit: int, only: list[str] | None = None, chosen: list[str] | None = None) -> int:

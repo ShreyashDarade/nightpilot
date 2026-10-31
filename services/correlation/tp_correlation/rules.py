@@ -15,6 +15,7 @@ from __future__ import annotations
 import ipaddress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 RULESET_VERSION = "corr-1.1.0"
 
@@ -74,6 +75,7 @@ _NON_ROUTABLE = [ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")]
 
 
+@lru_cache(maxsize=65536)  # a pure function of the string, called per shared address per candidate pair (230k calls per 1,000 events at 26k events/tenant, r9): the same few thousand addresses repeat
 def is_public_ip(value: str) -> bool:
     """Routable address. RFC 5737 documentation ranges (192.0.2/24, 198.51.100/24, 203.0.113/24) count as public here:
     they stand in for internet addresses in samples and fixtures."""

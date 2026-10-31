@@ -519,7 +519,7 @@ Deferred: billing, Kubernetes beyond the shipped Helm chart.
 - No secrets are committed. `.env` is git-ignored, and `scripts/dev.py` generates local secrets on first run.
 - Report vulnerabilities privately to the repository owner, not in public issues.
 - Compliance mappings (NIST CSF 2.0, SP 800-61r3, OWASP LLM Top 10, OCSF) are design references, not certifications.
-- The audit log is hash-chained per tenant, but the chain is written off the request path: an event is hash-covered about 1-2 s after it commits (alerted if it takes longer), not at its own commit. In that window it is append-only for the application role but a database owner could alter it undetected; the external audit sink ships only chained events and is the control that holds against an owner.
+- The audit log is hash-chained per tenant, but the chain is written off the request path: an event is hash-covered about 1-2 s after it commits (alerted if it takes longer), not at its own commit. In that window it is append-only for the application role but a database owner could alter it undetected; the external audit sink ships only chained events and is the control that holds against an owner. For high-assurance deployments configure the sink and page on `TPAuditChainLagging` / `TPAuditChainStalled`; the newest 1-2 s of events are not hash-covered until chained.
 
 ## License
 

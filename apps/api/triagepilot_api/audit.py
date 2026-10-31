@@ -86,7 +86,14 @@ def link_pending(session: Session, tenant_id: str, limit: int | None = None) -> 
     limit = limit or max(1, get_settings().audit_chain_batch)
     head = _lock_head(session, tenant_id)
     # the application role can INSERT into audit_pending, so a marker for an event that is ALREADY chained (a replayed or forged one) must not wedge the chainer: it is dropped, never linked twice
-    session.execute(delete(AuditPendingRow).where(AuditPendingRow.tenant_id == tenant_id, exists().where(AuditChainRow.event_id == AuditPendingRow.event_id)))
+    stale = list(session.execute(select(AuditPendingRow.event_id).where(AuditPendingRow.tenant_id == tenant_id, exists().where(AuditChainRow.event_id == AuditPendingRow.event_id))).scalars())
+    if stale:
+        from . import metrics
+
+        for i in range(0, len(stale), _DELETE_CHUNK):
+            session.execute(delete(AuditPendingRow).where(AuditPendingRow.tenant_id == tenant_id, AuditPendingRow.event_id.in_(stale[i:i + _DELETE_CHUNK])))
+        metrics.AUDIT_CHAIN_STALE_MARKERS.inc(len(stale))  # a forensic signal: the chainer never produces such a marker itself
+        log.warning("audit chain: dropped %d pending marker(s) of events that are already chained in tenant %s (event ids: %s)", len(stale), tenant_id, ", ".join(stale[:5]))
     rows = list(session.execute(select(AuditEventRow).join(AuditPendingRow, AuditPendingRow.event_id == AuditEventRow.id)
                                 .where(AuditPendingRow.tenant_id == tenant_id, AuditEventRow.tenant_id == tenant_id,
                                        ~exists().where(AuditChainRow.event_id == AuditEventRow.id)).order_by(AuditEventRow.seq).limit(limit)).scalars())

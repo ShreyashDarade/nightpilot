@@ -57,6 +57,20 @@ INGEST_EVENTS = Counter("tp_ingest_events_total", "Ingested events by source and
 INTAKE = Counter("tp_intake_total", "Async intake outcomes (processed, retried, dead, recovered, publish_failed, lock_retry, requeued, isolated, skipped)", ["result"], registry=REGISTRY)
 INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer holds a tenant's write turn (first statement to commit): what a concurrent writer of that tenant can wait",
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
+INC_BACKLOG = Gauge("tp_incident_refresh_backlog", "Alerts whose incident has not been recomputed yet (dirty marks), as of the last check of the tenant this process drains", registry=REGISTRY)
+INC_OLDEST = Gauge("tp_incident_refresh_oldest_age_seconds", "Age of the earliest unrefreshed mark, as of the last check (the lag cap TP_INCIDENT_LAG_CAP_S is the budget)", registry=REGISTRY)
+INC_LAG = Histogram("tp_incident_refresh_lag_seconds", "Earliest mark of a refreshed seed to the commit of the refresh that covered it: how stale an incident was allowed to get",
+                    buckets=(0.5, 1, 2, 4, 6, 8, 12, 20, 60), registry=REGISTRY)
+INC_SECONDS = Histogram("tp_incident_refresh_seconds", "How long a drain turn holds the tenant's write turn (the ingest turns are tp_intake_write_seconds)", buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10), registry=REGISTRY)
+INC_TOTAL = Counter("tp_incident_refresh_total", "Seeds by outcome of the debounced incident refresh: drained, failed (the drain turn failed and will retry), quarantined (failed repeatedly: stale until the cool-down ends), requeued",
+                    ["result"], registry=REGISTRY)
+INC_QUARANTINED = Gauge("tp_incident_refresh_quarantined", "Seeds currently quarantined after repeated refresh failures: their incidents are stale (alert: > 0)", registry=REGISTRY)
+INC_SEEDS = Counter("tp_incident_refresh_seeds_total", "Touched alerts by path: immediate (priority high or critical: refreshed inside the ingest turn) or deferred (marked and drained later)", ["path"], registry=REGISTRY)
+INC_BACKPRESSURE = Counter("tp_incident_refresh_backpressure_total", "Ingest chunks held back to drain first because the oldest mark was past the lag cap (intake slows instead of incidents going stale)", registry=REGISTRY)
+for _p in ("immediate", "deferred"):
+    INC_SEEDS.labels(_p)
+for _r in ("drained", "failed", "quarantined", "requeued"):
+    INC_TOTAL.labels(_r)
 CORR_FANOUT = Counter("tp_correlation_fanout_capped_total", "Hub entities (held by more alerts than TP_CORRELATION_FANOUT_CAP inside their rule window) met while correlating, once per hub per batch",
                       ["entity_type"], registry=REGISTRY)
 CORR_SIZE = Counter("tp_correlation_size_capped_total", "Links refused because they would grow a component past the size cap (soft: routine alerts past 200; hard: any alert past 1000). A pair already refused for the same components and caps is skipped before the rules run, so this counts the FIRST refusal of a pair (and again after either component changes), not every chunk that meets it",

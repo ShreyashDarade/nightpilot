@@ -974,6 +974,24 @@ class MetricRollupDirtyRow(Base):
     __table_args__ = (Index("ix_metric_rollup_dirty_tenant_bucket", "tenant_id", "bucket_start"),)
 
 
+class IncidentDirtyRow(Base):
+    """An alert whose incident has not been recomputed since the alert (or one of its links) changed: the intake write turn marks it in the SAME transaction as the alert writes,
+    the debounced refresh (triagepilot_api.incident_refresh) drains the marks and recomputes each component once. ``marked_at`` is the EARLIEST unrefreshed touch (an upsert never moves
+    it: the debounce and the lag cap run from it); ``link_changed`` is OR-ed (a link was added or changed: the unchanged-component fast path must not be taken); ``routine`` is AND-ed
+    (a technique-bearing or high-priority touch makes the seed ordinary for good); ``attempts`` / ``quarantined_at`` isolate a seed whose refresh keeps failing."""
+
+    __tablename__ = "incident_dirty"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    alert_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    marked_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    link_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+    routine: Mapped[bool] = mapped_column(Boolean, default=False)
+    correlation_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    quarantined_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    __table_args__ = (Index("ix_incident_dirty_tenant_marked", "tenant_id", "marked_at"),)
+
+
 class RollupStateRow(Base):
     """Per tenant: have the rollups been built (complete)? Until then metrics are computed live and the first read builds them."""
 

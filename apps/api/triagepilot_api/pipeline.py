@@ -22,9 +22,9 @@ from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
-from . import agentic, ai_plane, audit, correlation_bound, facts_cache, network_labels, posting, tenant_policy
+from . import agentic, ai_plane, audit, correlation_bound, facts_cache, incident_refresh, network_labels, posting, tenant_policy
 from .config import get_settings
-from .correlation_bound import FanoutBound, SizeBound, is_routine, open_component_lookup, without_hubs
+from .correlation_bound import FanoutBound, is_routine, without_hubs
 from .db.models import (
     AlertLinkRow,
     AlertRow,
@@ -576,7 +576,7 @@ def correlate_batch(db: Session, alerts: list[AlertRow], now: datetime) -> int:
     new_links: list[dict[str, Any]] = []
     link_changed: set[str] = db.info.setdefault(("tp_link_changed", tenant), set())  # read by refresh_incidents: these alerts' incidents cannot take the repeat-occurrence fast path
     fanout = FanoutBound(tenant, facts, index, overrides)
-    sizes = SizeBound(open_component_lookup(db, tenant))
+    sizes = incident_refresh.sizes_for(db, tenant)  # (the persisted open incidents, plus what an unrefreshed deferred turn has linked since: see incident_refresh)
     refused = correlation_bound.REFUSED
     for a in alerts:
         f = facts[a.id]

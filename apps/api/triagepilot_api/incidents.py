@@ -331,8 +331,13 @@ def _patch_unchanged(db: Session, tenant_id: str, touched: set[str], owner: dict
     return rest, patched
 
 
-def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-", batch_events: dict[str, list[Any]] | None = None) -> list[str]:
+def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str = "-", batch_events: dict[str, list[Any]] | None = None,
+                      link_flags: set[str] | None = None, covered: set[str] | None = None) -> list[str]:
     """Recompute incidents for components touching ``touched`` alerts. Returns ids of created/updated incidents.
+
+    ``link_flags``: alerts that gained a link or whose link changed, when the refresh runs in another transaction than the correlation that made them (the debounced drain reads them
+    from its dirty marks; the intake turn passes nothing and they come from the session). ``covered`` (an out-parameter): filled with every alert whose component this call handled
+    (the seeds and the members of every component it recomputed), so the caller can clear their dirty marks.
 
     A component whose inputs (see ``chain_signature`` and ``member_sig``) are the same as at its last scoring is left alone: same inputs give the same incident, so re-writing it (and its audit,
     page and notification checks) is pure cost. ``batch_events`` are the events a batch just stored: for an alert ALL of whose events are in it (created in the batch)
@@ -341,9 +346,11 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
         return []
     now = utcnow()
     changed: list[str] = []
+    if covered is not None:
+        covered.update(touched)
     # the open incidents' member lists only (ids, no score detail / edges / entities); full rows are loaded below for the few that overlap a touched component
     open_members = open_member_sets(db, tenant_id)
-    flagged: set[str] = db.info.pop(("tp_link_changed", tenant_id), set())  # alerts that gained a link or whose link changed in this batch (correlate_batch)
+    flagged: set[str] = db.info.pop(("tp_link_changed", tenant_id), set()) | (link_flags or set())  # alerts that gained a link or whose link changed in this batch (correlate_batch)
     touched, patched = _patch_unchanged(db, tenant_id, touched, open_owner(db, tenant_id), flagged, now, batch_events)
     changed.extend(patched)
     if not touched:
@@ -358,6 +365,8 @@ def refresh_incidents(db: Session, tenant_id: str, touched: set[str], *, correla
     # Every component is walked ONCE and its members loaded ONCE for the whole chunk: one read of all the member alerts, the links found by the walk, one read of the member
     # events' ids. The work of a chunk is (components touched x their size), however many of the chunk's alerts fall in the same component.
     member_ids = sorted({a for comp in comps for a in comp})
+    if covered is not None:
+        covered.update(member_ids)
     alerts_by_id: dict[str, AlertRow] = {}
     for i in range(0, len(member_ids), _IN):
         for row in db.execute(select(AlertRow).options(*MEMBER_COLUMNS).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(member_ids[i:i + _IN]))).scalars():

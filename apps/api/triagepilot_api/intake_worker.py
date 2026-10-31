@@ -12,7 +12,7 @@ import sys
 import threading
 from typing import Any
 
-from . import intake
+from . import incident_refresh, intake
 from .config import get_settings
 from .db.base import init_engine
 
@@ -79,6 +79,7 @@ def main() -> int:
     while not stop.wait(15.0):
         try:
             intake.sweep()
+            incident_refresh.sweep_stale()
         except Exception:  # noqa: BLE001
             logging.getLogger("triagepilot.intake").error("intake sweep failed", exc_info=True)
     for t in threads:

@@ -135,6 +135,18 @@ class SizeBound:
             k = self._parent[k]
         return k
 
+    def rebind(self, incident_of: Callable[[str], tuple[str, int] | None]) -> None:
+        """Point the persisted-component lookup at a fresh read (the union-find built so far stays)."""
+        self._incident_of = incident_of
+
+    def fork(self) -> SizeBound:
+        """A copy whose changes do not reach this one: the carried size guard is forked at the start of a turn and only the committed turn's fork replaces it."""
+        s = get_settings()
+        other = SizeBound(self._incident_of)
+        other.soft, other.hard = max(2, s.correlation_size_cap), max(s.correlation_size_cap, s.correlation_size_hard_cap)
+        other._parent, other._size = dict(self._parent), dict(self._size)
+        return other
+
     def state(self, alert_id: str, other_id: str) -> tuple[Any, ...]:
         """The PERSISTED components of the two alerts (incident id and member count, None when in no open incident) and the caps: what a refusal depends on besides ``routine``."""
         return (self._incident_of(alert_id), self._incident_of(other_id), self.soft, self.hard)

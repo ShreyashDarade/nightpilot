@@ -109,6 +109,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         audit_sink,
         connector_runtime,
         exports,
+        incident_refresh,
         intake,
         leases,
         retention,
@@ -129,6 +130,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         ticketing_runtime.run_due()  # Jira / ServiceNow ticket outbox (retries with backoff, per-attempt history)
         if intake.resolve_mode() == "async":
             intake.sweep()  # accepted-but-unqueued events are re-published
+            incident_refresh.sweep_stale()  # a tenant whose incident marks nobody is draining (leader only)
 
     while not stop.wait(interval_s):
         try:

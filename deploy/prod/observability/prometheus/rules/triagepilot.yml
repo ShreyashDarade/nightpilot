@@ -206,3 +206,24 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Intake write turns exceed 4 s at p95: API writers can be made to wait"
+      - alert: TPIncidentRefreshQuarantined
+        # alerts whose incident could not be recomputed (the refresh failed repeatedly): their incidents are stale until the cool-down ends and the seed is retried
+        expr: max(tp_incident_refresh_quarantined) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} alert(s) could not be refreshed into incidents and are quarantined: their incidents are stale (see the intake worker log)"
+      - alert: TPIncidentRefreshLagging
+        # the lag cap is 8 s (paging SLO 10 s): the oldest unrefreshed mark is past it, so the drain is not keeping up with arrival
+        expr: max(tp_incident_refresh_oldest_age_seconds) > 8
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Incident refresh is {{ $value | humanizeDuration }} behind (cap 8 s, paging SLO 10 s)"
+      - alert: TPIncidentRefreshBackpressure
+        # intake is being held back to drain incidents first: sustained means arrival is above what the incident refresh can absorb (add workers / API replicas, or lower the size cap)
+        expr: sum(rate(tp_incident_refresh_backpressure_total[10m])) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Intake is being slowed to keep incidents fresh ({{ $value | printf \"%.2f\" }} chunks/s held back)"

@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     correlation_facts_cache_size: int = 20000  # TP_CORRELATION_FACTS_CACHE_SIZE: alerts whose correlation facts a process keeps parsed (0 = off; the version is checked in the database on every use)
     correlation_facts_cache_elements: int = 400000  # TP_CORRELATION_FACTS_CACHE_ELEMENTS: total set members (plus one per alert) the facts cache may hold
     correlation_refused_cache_size: int = 200000  # TP_CORRELATION_REFUSED_CACHE_SIZE: size-refused (alert, alert) pairs a process remembers so the next chunk skips their rule evaluation (0 = off)
+    incident_refresh: str = "deferred"  # TP_INCIDENT_REFRESH inline|deferred: the async consumer recomputes incidents inside the ingest turn (inline) or marks the touched alerts and drains them later (deferred). The synchronous API path is always inline.
+    incident_debounce_s: float = 2.0  # TP_INCIDENT_DEBOUNCE_S: a dirty mark is due this long after its EARLIEST unrefreshed touch (any due mark makes the drain take every dirty mark of the tenant)
+    incident_debounce_routine_s: float = 6.0  # ...and this long for a seed that is routine (no technique, priority <= medium)
+    incident_lag_cap_s: float = 8.0  # TP_INCIDENT_LAG_CAP_S: no mark waits longer (from its earliest touch): past it the consumer drains BEFORE taking the next chunk (backpressure). Keep under the 10 s paging-lag SLO with the drain turn's own length
+    incident_drain_budget_s: float = 1.0  # TP_INCIDENT_DRAIN_BUDGET_S: a drain turn aims to hold the tenant's write turn no longer than this (its seed count adapts); due seeds that remain are drained by the next turn at once
+    incident_drain_max_seeds: int = 2000  # TP_INCIDENT_DRAIN_MAX_SEEDS: dirty marks one drain turn takes at most
+    incident_immediate_priorities: str = "high,critical"  # TP_INCIDENT_IMMEDIATE_PRIORITIES: a touched alert at one of these priorities is refreshed inline in the ingest turn, as before (fastest paging)
+    incident_quarantine_attempts: int = 5  # TP_INCIDENT_QUARANTINE_ATTEMPTS: refresh failures of one seed before it is set aside
+    incident_quarantine_cooldown_s: float = 600.0  # TP_INCIDENT_QUARANTINE_COOLDOWN_S: a quarantined seed is put back in the queue after this long
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded
     intake_poll_budget_s: int = 120  # poll-to-commit: one consumer pass (waits, retries, writes) never runs longer than this, well under kafka_max_poll_interval_ms

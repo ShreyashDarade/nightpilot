@@ -169,3 +169,28 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: triagepilot-intake-worker, result: dead}
             exp_annotations: {summary: "Events were dead-lettered by the intake (see the dead-letter admin API)"}
+
+  - name: incident refresh quarantine and lag alert, healthy refresh stays quiet
+    interval: 1m
+    input_series:
+      - series: 'tp_incident_refresh_quarantined{job="triagepilot-intake-worker"}'
+        values: '0 0 0 2 2 2 2 2 2 2 2'
+      - series: 'tp_incident_refresh_oldest_age_seconds{job="triagepilot-intake-worker"}'
+        values: '1 2 3 12 12 12 12 12 12 12 12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TPIncidentRefreshQuarantined
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TPIncidentRefreshQuarantined
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "2 alert(s) could not be refreshed into incidents and are quarantined: their incidents are stale (see the intake worker log)"}
+      - eval_time: 3m
+        alertname: TPIncidentRefreshLagging
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TPIncidentRefreshLagging
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Incident refresh is 12s behind (cap 8 s, paging SLO 10 s)"}

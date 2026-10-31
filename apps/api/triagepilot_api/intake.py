@@ -48,7 +48,7 @@ from .config import Settings, get_settings
 from .db.base import tenant_session
 from .db.models import DeadLetterRow, RawEventRow
 from .errors import ApiError
-from .incidents import refresh_incidents
+from . import incident_refresh
 from .ingest_service import TenantBusy, take_tenant_turn
 from .pipeline import IdFactory, finalize_alerts, finish_batch, preload_batch, prepare_raw, process_raw
 from .services import blobs, enrichment, queue
@@ -293,15 +293,18 @@ _last = threading.local()  # .held: how long this thread's last write turn was h
 
 
 @contextlib.contextmanager
-def write_turn(tenant_id: str, wait_s: float) -> Iterator[Any]:
+def write_turn(tenant_id: str, wait_s: float, *, ingest: bool = True) -> Iterator[Any]:
     """The consumer's write transaction for one tenant: this process's turn, then the database's, then a tenant session. ``tp_intake_write_seconds`` is how long the turn is
-    HELD (first statement to commit): the time other writers of the tenant (the API's row updates included) can be made to wait."""
+    HELD (first statement to commit): the time other writers of the tenant (the API's row updates included) can be made to wait. ``ingest=False`` (a drain turn of the debounced
+    incident refresh, which has its own ``tp_incident_refresh_seconds``) leaves that histogram and the adaptive chunk size alone."""
     with tenant_mutex(tenant_id, wait_s), tenant_session(tenant_id) as db:
         take_tenant_turn(db, tenant_id, wait_s=wait_s, on_wait=beat)
         held = time.monotonic()
         yield db
-    _last.held = time.monotonic() - held
-    metrics.INTAKE_WRITE.observe(_last.held)
+    incident_refresh.commit_carry(db.info)  # (only a COMMITTED turn gets here: what the size guard carries to the next turn)
+    if ingest:
+        _last.held = time.monotonic() - held
+        metrics.INTAKE_WRITE.observe(_last.held)
 
 
 class IntakeConsumer:
@@ -314,6 +317,7 @@ class IntakeConsumer:
         self.lock_wait_s, self.retry_attempts, self.poll_budget_s = s.intake_lock_wait_s, s.intake_retry_attempts, s.intake_poll_budget_s
         self.chunk_max, self.chunk_min, self.target_s = max(1, s.intake_write_chunk), max(1, s.intake_write_chunk_min), s.intake_write_target_s
         self.chunk = self.chunk_max  # adaptive: shrinks while write turns run long, grows back while they are quick
+        self._recent: set[str] = set()  # tenants this consumer wrote and whose incident marks it still has to drain (deferred refresh)
 
     # -- one pass
     def _take(self, n: int, timeout: float) -> list[IntakeMessage]:
@@ -337,6 +341,7 @@ class IntakeConsumer:
         for is handed back to the queue untouched, so the consumer polls again (and stays in its Kafka group) in time."""
         msgs = self._take(self.batch, timeout)
         if not msgs:
+            self._tick(())
             return 0
         deadline = time.monotonic() + self.poll_budget_s
         end = time.monotonic() + self.wait_s
@@ -354,7 +359,19 @@ class IntakeConsumer:
                 self._hand_back(group)
                 continue
             self._process(tid, group, deadline)
+        self._tick(by_tenant)
         return len(msgs)
+
+    def _tick(self, busy: Any) -> None:  # noqa: ANN401
+        """Drain the incident marks of the tenants this consumer wrote that were NOT just handled in this pass (a consumer busy with one tenant must not starve another's lag cap)."""
+        for tid in [t for t in self._recent if t not in busy]:
+            try:
+                if incident_refresh.tick(tid):
+                    continue
+            except Exception:  # noqa: BLE001
+                log.warning("incident refresh tick for %s failed", tid, exc_info=True)
+                continue
+            self._recent.discard(tid)
 
     def drain(self, max_rounds: int = 1000) -> int:
         """Process until the queue is empty (tests, shutdown, the sync-compat helper)."""
@@ -427,6 +444,7 @@ class IntakeConsumer:
                 self._hand_back(remaining)
                 return
             beat()  # one per write chunk: a long batch is alive
+            self._drain(tenant_id, backpressure=True)  # (a mark past the lag cap is drained BEFORE this chunk: intake slows, incidents do not go stale)
             part = remaining[:self.chunk]
             _last.held = None
             try:
@@ -444,7 +462,19 @@ class IntakeConsumer:
                         self._failed(tenant_id, m, e2)
             else:
                 self._adapt()
+                self._recent.add(tenant_id)
+                self._drain(tenant_id)
             remaining = remaining[len(part):]
+
+    def _drain(self, tenant_id: str, *, backpressure: bool = False) -> None:
+        """The debounced incident refresh's hook: never lets a failed drain fail or lose ingest (the marks are durable, the next tick or the sweeper retries)."""
+        try:
+            if backpressure:
+                incident_refresh.before_chunk(tenant_id)
+            else:
+                incident_refresh.maybe_drain(tenant_id)
+        except Exception:  # noqa: BLE001
+            log.warning("incident drain for %s failed", tenant_id, exc_info=True)
 
     def _hand_back(self, msgs: list[IntakeMessage]) -> None:
         """Put messages back on the queue untouched (no attempt is counted: nothing is wrong with them). If even that fails the rows are still ``queued``: the sweeper has them."""
@@ -519,7 +549,7 @@ class IntakeConsumer:
             finish_batch(db, ctx)  # search_text once per alert, ONE flush for every row of the batch
             actor = max(by_actor, key=lambda a: by_actor[a])
             finalize_alerts(db, enrich, tenant_id, created, touched, actor=actor, correlation_id=correlation, new_events=arrived)
-            refresh_incidents(db, tenant_id, touched, correlation_id=correlation, batch_events=arrived)
+            incident_refresh.after_turn(db, tenant_id, touched, correlation_id=correlation, arrived=arrived)  # inline: the refresh itself; deferred: immediate-priority components now, the rest marked
             audit.record(db, tenant_id=tenant_id, actor=actor, action="ingest.processed", resource=f"source:{raws[0].source}", correlation_id=correlation,
                          details={"accepted": accepted, "duplicates": duplicates, "rejected": rejected, "new_alerts": new_alerts, "batch": len(raws)})
         return len(msgs)

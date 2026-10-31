@@ -241,6 +241,47 @@ def _scan(ordered: Sequence[NormalizedEvent], cp: ChainPolicy, seen: set[tuple[s
     return exempt
 
 
+class EventHit(NamedTuple):
+    """What ONE event contributes to its alert's stage candidates, computed when the event is accepted (`event_hit`) so the event itself need not be kept: its id and time (the order and
+    the cache key), whether it is exempt, the (stage, technique) pairs it shows (only stages of the policy) and the entity that would represent it. An event that shows no stage and is
+    not exempt is just (id, time): a few bytes. `policy` ties the hit to the chain policy it was computed under (`absorb_hits` refuses another)."""
+
+    event_id: str
+    event_time: datetime
+    exempt: bool
+    stages: tuple[tuple[str, str | None], ...]
+    entity: Entity | None
+    policy: tuple[Any, ...]
+
+
+def _policy_key(cp: ChainPolicy) -> tuple[Any, ...]:
+    return (cp.version, tuple(cp.exempt_fields))
+
+
+def event_hit(ev: NormalizedEvent, chain_policy: ChainPolicy | None = None) -> EventHit:
+    """The hit of one event under `chain_policy` (default: the default policy). Pure and cheap: the same per-event work the full scan does, done once at accept time."""
+    cp = chain_policy or DEFAULT_CHAIN_POLICY
+    if any(_present(_lookup(ev, f)) for f in cp.exempt_fields):
+        return EventHit(ev.id, ev.event_time, True, (), None, _policy_key(cp))
+    stages = tuple((stage, tech) for stage, tech in _event_stages(ev, cp) if stage in cp.stages)
+    return EventHit(ev.id, ev.event_time, False, stages, _pick_entity(ev) if stages else None, _policy_key(cp))
+
+
+def _scan_hits(ordered: Sequence[EventHit], seen: set[tuple[str, str | None]], items: Candidates) -> int:
+    """`_scan` over hits: append the candidates of `ordered` (in scan order) to `items`, extending `seen`; returns how many of the events were exempt."""
+    exempt = 0
+    for h in ordered:
+        if h.exempt:
+            exempt += 1
+            continue
+        for stage, tech in h.stages:
+            if (stage, tech) in seen:
+                continue
+            seen.add((stage, tech))
+            items.append((stage, tech, h.event_time, h.entity))
+    return exempt
+
+
 class StageCache:
     """Per-alert stage candidates for `score_incident`, bounded (LRU). Key: (alert id, the ids of its events in time order, chain policy version, exempt fields).
 
@@ -300,11 +341,18 @@ class StageCache:
 
     def absorb(self, alert_id: str, old_event_ids: Sequence[str], new_events: Sequence[NormalizedEvent], chain_policy: ChainPolicy | None = None, *,
                limit: int | None = None) -> Absorbed | None:
-        """Extend a cached entry with events that arrived after it, scanning only those: the result is EXACTLY what the full scan of (old + new events) in (event_time, id) order
+        """`absorb_hits` for events (their hits are computed here, under `chain_policy`)."""
+        cp = chain_policy or DEFAULT_CHAIN_POLICY
+        return self.absorb_hits(alert_id, old_event_ids, [event_hit(e, cp) for e in new_events], cp, limit=limit)
+
+    def absorb_hits(self, alert_id: str, old_event_ids: Sequence[str], hits: Sequence[EventHit], chain_policy: ChainPolicy | None = None, *,
+                    limit: int | None = None) -> Absorbed | None:
+        """Extend a cached entry with events that arrived after it, from their `EventHit`s (so the events need not be kept): the result is EXACTLY what the full scan of (old + new events) in (event_time, id) order
         gives (the order `_member_event_ids` / `_load_events` use), so a repeat does not have to reload and rescan the alert.
 
         Returns None, and the caller falls back to the normal path, whenever exactness cannot be shown: the old entry is not cached (or has no recorded tail), a new event sorts
-        BEFORE the entry's last event (a late arrival would change which event shows a stage), a new event is already covered, or the times cannot be compared.
+        BEFORE the entry's last event (a late arrival would change which event shows a stage), a new event is already covered, a hit was computed under another chain policy, or the times
+        cannot be compared.
         `limit` is the alert's event window (the first N events in order): an entry already at the window absorbs nothing (its candidates cannot change); otherwise only the
         first `limit - len(old)` new events count. The new entry is stored under the new key and the old one is dropped (it is superseded)."""
         cp = chain_policy or DEFAULT_CHAIN_POLICY
@@ -316,12 +364,14 @@ class StageCache:
         tail = self._tail.get(old_key)
         if tail is None and old:
             return None
+        if any(h.policy != _policy_key(cp) for h in hits):
+            return None
         try:
-            new = sorted(new_events, key=lambda e: (e.event_time, e.id))
-            ids = [e.id for e in new]
+            new = sorted(hits, key=lambda h: (h.event_time, h.event_id))
+            ids = [h.event_id for h in new]
             if len(set(ids)) != len(ids) or not set(ids).isdisjoint(old):
                 return None
-            if new and tail is not None and (new[0].event_time, new[0].id) < tail:
+            if new and tail is not None and (new[0].event_time, new[0].event_id) < tail:
                 return None
         except TypeError:  # naive against aware times, or any other incomparable pair
             return None
@@ -329,12 +379,12 @@ class StageCache:
         items, exempt = list(entry[0]), entry[1]
         if take:
             seen = {(stage, tech) for stage, tech, _t, _e in items}
-            exempt += _scan(take, cp, seen, items)
-            new_ids = old + tuple(e.id for e in take)
+            exempt += _scan_hits(take, seen, items)
+            new_ids = old + tuple(h.event_id for h in take)
             new_key = self.key(alert_id, new_ids, cp)
             del self._d[old_key]
             self._tail.pop(old_key, None)
-            self.put(new_key, (items, exempt), (take[-1].event_time, take[-1].id))
+            self.put(new_key, (items, exempt), (take[-1].event_time, take[-1].event_id))
         else:
             new_ids = old
             self._d.move_to_end(old_key)

@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Construction, Copy, Info, RefreshCw, ShieldX, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Construction, Copy, Hourglass, Info, Loader2, RefreshCw, ShieldX, X, type LucideIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, isUnavailable } from '@/api/client';
+import { busyMessage, isBusy, isShed, type BusyQuery } from '@/api/shed';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 
@@ -34,9 +35,13 @@ export function EmptyState({ icon: Icon = Info, title, children, action }: { ico
 /** 429 RATE_LIMITED: say when to retry (Retry-After seconds) instead of the raw message. */
 export const rateLimitMessage = (retryAfter?: number) => (retryAfter ? `Too many attempts, retry in ${retryAfter}s.` : 'Too many attempts, retry in a moment.');
 
-export function errorInfo(error: unknown): { title: string; message: string; code?: string; requestId?: string; forbidden: boolean } {
+export function errorInfo(error: unknown): { title: string; message: string; code?: string; requestId?: string; forbidden: boolean; busy?: boolean } {
   if (error instanceof ApiError) {
     const forbidden = error.status === 403;
+    // Overload shedding: not a fault, just "come back in a moment" (Retry-After seconds).
+    if (error.status === 503) {
+      return { title: 'The system is busy', message: busyMessage(error.retryAfter), code: error.code, requestId: error.requestId, forbidden: false, busy: true };
+    }
     if (error.status === 429 || error.code === 'RATE_LIMITED') {
       return { title: 'Too many attempts', message: rateLimitMessage(error.retryAfter), code: error.code, requestId: error.requestId, forbidden: false };
     }
@@ -86,8 +91,55 @@ export function NotAvailableState({ error, compact, what = 'This area' }: { erro
   );
 }
 
+/** Calm state for a shed (503/429 + Retry-After) response that outlasted the automatic retries. Not an error screen. */
+export function BusyState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
+  const e = errorInfo(error);
+  return (
+    <div role="status" className={cn('flex flex-col items-center gap-2 text-center', compact ? 'px-4 py-6' : 'px-6 py-14')}>
+      <span className="grid h-11 w-11 place-items-center rounded-full border border-warn/40 bg-warn/10 text-warn">
+        <Hourglass className="h-5 w-5" aria-hidden />
+      </span>
+      <h3 className="font-display text-base font-medium">The system is busy</h3>
+      <p className="max-w-md text-sm text-muted">{e.message}</p>
+      {onRetry && (
+        <Button size="sm" variant="outline" className="mt-2" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Retry now
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Subtle "Busy, retrying…" note for pages whose data is stale because the API shed a request (503). The polite live
+ * region is always mounted so assistive tech announces the text when it appears. Pass one query or several.
+ */
+export function BusyIndicator({ queries, className }: { queries: BusyQuery | BusyQuery[]; className?: string }) {
+  const list = Array.isArray(queries) ? queries : [queries];
+  const busy = list.some(isBusy);
+  const loadedAt = Math.max(0, ...list.map((q) => (q.data !== undefined && q.dataUpdatedAt ? q.dataUpdatedAt : 0)));
+  const at = loadedAt ? new Date(loadedAt) : null;
+  return (
+    <div role="status" aria-live="polite" className={className}>
+      {busy && (
+        <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1 text-xs text-warn" data-testid="busy-indicator">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> Busy, retrying…
+          </span>
+          {at && (
+            <span className="text-muted">
+              Showing data from <time dateTime={at.toISOString()}>{at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
   if (isUnavailable(error)) return <NotAvailableState error={error} compact={compact} />;
+  if (isShed(error)) return <BusyState error={error} onRetry={onRetry} compact={compact} />;
   const e = errorInfo(error);
   const Icon = e.forbidden ? ShieldX : AlertTriangle;
   return (
@@ -134,7 +186,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const fromError = useCallback(
     (e: unknown, title = 'Action failed') => {
       const i = errorInfo(e);
-      toast({ tone: 'error', title, description: i.message, requestId: i.requestId });
+      // a busy API is not a failure: keep the caller's title, say how long to wait, and don't alarm (info, not error)
+      toast({ tone: i.busy ? 'info' : 'error', title, description: i.message, requestId: i.requestId });
     },
     [toast],
   );

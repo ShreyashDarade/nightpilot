@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, http, isUnavailable } from './client';
+import { withShedRetry } from './shed';
 import type { AIModelInfo, AIProviderId, AIProviderInfo, AIProviderTestResult, AIRecommended, AISettings, AISettingsUpdate, AIUsageSummary } from './types';
 
 /** Phase 3: AI model selection with the tenant's own keys (docs/contracts/api.md "Phase 3"). */
 
 const unwrap = async <T,>(p: Promise<{ data: T }>) => (await p).data;
-const retry = (n: number, err: unknown) => !isUnavailable(err) && ![403, 404].includes((err as { status?: number }).status ?? 0) && n < 2;
+const retry = withShedRetry((n: number, err: unknown) => !isUnavailable(err) && ![403, 404].includes((err as { status?: number }).status ?? 0) && n < 2);
 
 export const qkAi = {
   providers: ['ai-providers'] as const,

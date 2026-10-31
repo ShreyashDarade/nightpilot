@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
+import { withShedRetry } from './shed';
 import type {
   AgentIdentity,
   AgentIdentityKind,
@@ -57,7 +58,7 @@ export const usePlatformAgents = (enabled: boolean) =>
     queryFn: () => unwrap(http.get<PlatformAgents>('/v1/platform/agents')),
     enabled,
     refetchInterval: 10_000,
-    retry: (n, err) => (err as { status?: number }).status !== 403 && n < 2,
+    retry: withShedRetry((n, err) => (err as { status?: number }).status !== 403 && n < 2),
   });
 
 export function useAgenticMutations() {

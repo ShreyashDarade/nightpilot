@@ -9,7 +9,8 @@ import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, LoadingRows, Skeleton, useToast } from '@/components/ui/feedback';
+import { BusyIndicator, EmptyState, ErrorState, LoadingRows, Skeleton, useToast } from '@/components/ui/feedback';
+import { isShed } from '@/api/shed';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
@@ -174,7 +175,8 @@ function MetricsDashboard() {
         <Field label="Timezone (day buckets)" className="w-56">{(p) => <Select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>{timezones().map((z) => <option key={z} value={z}>{z}</option>)}</Select>}</Field>
         <p className="ml-auto text-xs text-subtle">Live figures, computed on request and not stored. {q.isFetching && <span className="text-cyan-text">Refreshing…</span>}</p>
       </div>
-      {q.isError ? <div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : !m ? (
+      <BusyIndicator queries={q} />
+      {q.isError && !m && !isShed(q.error) ? <div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div> : !m ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       ) : (
         <>
@@ -297,7 +299,8 @@ function ReportsList() {
         {(Object.keys(reportTypeLabel) as ReportType[]).map((t) => <option key={t} value={t}>{reportTypeLabel[t]}</option>)}
       </Select>
     }>
-      {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? (
+      <BusyIndicator queries={q} className="px-4 pt-3 empty:hidden" />
+      {q.isLoading || (q.isError && !q.data && isShed(q.error)) ? <LoadingRows className="p-4" /> : q.isError && !q.data ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? (
         <EmptyState icon={FileBarChart} title="No reports yet">Generate one, or create a schedule.</EmptyState>
       ) : (
         <div className="overflow-x-auto">

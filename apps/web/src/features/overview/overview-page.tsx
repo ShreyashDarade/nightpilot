@@ -2,10 +2,11 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Briefcase, Cpu, Hourglass, ShieldAlert, Timer, TrendingUp, Workflow } from 'lucide-react';
 import { useMemo } from 'react';
 import { useAlerts, useOverview } from '@/api/hooks';
+import { isShed } from '@/api/shed';
 import type { AlertSummary, Priority } from '@/api/types';
 import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
-import { ErrorState, Skeleton } from '@/components/ui/feedback';
+import { BusyIndicator, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { AnimatedNumber, Sparkline } from '@/components/viz';
 import { cn } from '@/lib/cn';
 import { durationShort, usd } from '@/lib/format';
@@ -117,14 +118,17 @@ export function OverviewPage() {
   const open = useMemo(() => (alertsQ.data ?? []).filter((a) => a.status !== 'closed' && a.status !== 'suppressed'), [alertsQ.data]);
   const top = useMemo(() => [...open].sort((a, b) => b.risk_score - a.risk_score).slice(0, 6), [open]);
 
-  if (ov.isError) return <ErrorState error={ov.error} onRetry={() => void ov.refetch()} />;
   const o = ov.data;
+  // A shed (503) response is never a full error screen: keep the last data (or skeletons) and show "Busy, retrying…".
+  // Only a real failure with nothing to show replaces the page.
+  if (ov.isError && !o && !isShed(ov.error)) return <ErrorState error={ov.error} onRetry={() => void ov.refetch()} />;
   const total = o ? Object.values(o.open_alerts_by_priority).reduce((s, n) => s + (n ?? 0), 0) : 0;
   const maxBar = Math.max(1, ...PRIORITIES.map((p) => o?.open_alerts_by_priority[p] ?? 0));
 
   return (
     <>
       <PageHeader eyebrow="Command deck" title="Overview" subtitle="Live posture for this tenant · last 24 hours" />
+      <BusyIndicator queries={[ov, alertsQ]} className="-mt-3 mb-3 empty:hidden" />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)]">
         <Panel title="Threat radar" icon={ShieldAlert} delay={0.02} bodyClassName="p-3">
           {alertsQ.isLoading ? <Skeleton className="mx-auto aspect-square w-full max-w-[460px] rounded-full" /> : <ThreatRadar alerts={open} />}

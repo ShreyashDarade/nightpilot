@@ -11,7 +11,8 @@ import { PageHeader, Panel } from '@/components/panel';
 import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
+import { BusyIndicator, EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
+import { isShed } from '@/api/shed';
 import { Textarea } from '@/components/ui/form';
 import { cn } from '@/lib/cn';
 import { PortalMode } from '@/lib/portal-mode';
@@ -90,7 +91,8 @@ export function PortalOverview() {
   return (
     <>
       <PageHeader eyebrow="Security service" title="Overview" subtitle="What your managed SOC is seeing and working on for you. Read-only." />
-      {ov.isError ? <div className="glass"><ErrorState error={ov.error} /></div> : (
+      <BusyIndicator queries={ov} className="-mt-3 mb-3 empty:hidden" />
+      {ov.isError && !o && !isShed(ov.error) ? <div className="glass"><ErrorState error={ov.error} /></div> : (
         <div className="grid gap-4 md:grid-cols-3">
           <Panel title="Open alerts by priority" icon={Gauge}>
             {!o ? <LoadingRows rows={3} /> : (

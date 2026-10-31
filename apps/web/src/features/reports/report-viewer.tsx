@@ -11,7 +11,7 @@ import { AIBadge, Pill } from '@/components/badges';
 import { PageHeader, Panel, Stat } from '@/components/panel';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
-import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
+import { BusyIndicator, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Tooltip } from '@/components/ui/overlay';
 import { pct, utc } from '@/lib/format';
 import { actorLabel } from '@/lib/people';
@@ -109,7 +109,7 @@ export function ReportViewerPage() {
     <Link to="/portal/reports" className="inline-flex items-center gap-1 text-sm text-cyan-text hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All reports</Link>
   ) : <Link to="/reports" search={{ tab: 'reports' } as never} className="inline-flex items-center gap-1 text-sm text-cyan-text hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All reports</Link>;
   if (q.isLoading) return <><PageHeader eyebrow="Reports" title="Report" actions={back} /><LoadingRows rows={8} /></>;
-  if (q.isError || !q.data) return <><PageHeader eyebrow="Reports" title="Report" actions={back} /><div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div></>;
+  if (!q.data) return <><PageHeader eyebrow="Reports" title="Report" actions={back} /><div className="glass"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div></>;
   const r = q.data;
   const summary = r.ai_summary?.trim() ?? '';
   // The generated summary is often also stored as a narrative section; show it once.
@@ -133,6 +133,7 @@ export function ReportViewerPage() {
         subtitle={<>Window {utc(r.params.window_from)} → {utc(r.params.window_to)} · displayed in <span className="font-mono">{r.params.timezone}</span></>}
         actions={portal ? <>{back}{exportBtn('pdf', FileDown, 'PDF')}</> : <>{back}{exportBtn('pdf', FileDown, 'PDF')}{exportBtn('json', Braces, 'JSON')}{exportBtn('csv', FileSpreadsheet, 'CSV')}{exportBtn('html', FileCode2, 'HTML / print')}</>}
       />
+      <BusyIndicator queries={q} className="-mt-3 mb-3 empty:hidden" />
       <div className="glass mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Status"><ReportStatusPill status={r.status} /></Stat>
         <Stat label="Created">{actorLabel(r.created_by, s.userId)} · <Time iso={r.created_at} /></Stat>

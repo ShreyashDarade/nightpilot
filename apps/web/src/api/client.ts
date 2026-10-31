@@ -9,7 +9,9 @@ export class ApiError extends Error {
   readonly details: unknown[];
   /** seconds, from Retry-After on 429 RATE_LIMITED */
   readonly retryAfter?: number;
-  constructor(opts: { code: string; message: string; status: number; requestId?: string; details?: unknown[]; retryAfter?: number }) {
+  /** X-Shed reason when the API shed this request under overload (503) */
+  readonly shed?: string;
+  constructor(opts: { code: string; message: string; status: number; requestId?: string; details?: unknown[]; retryAfter?: number; shed?: string }) {
     super(opts.message);
     this.name = 'ApiError';
     this.code = opts.code;
@@ -17,6 +19,7 @@ export class ApiError extends Error {
     this.requestId = opts.requestId;
     this.details = opts.details ?? [];
     this.retryAfter = opts.retryAfter;
+    this.shed = opts.shed;
   }
 }
 
@@ -65,6 +68,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
   const headerId = res.headers.get('X-Request-ID') ?? undefined;
   const ra = Number(res.headers.get('Retry-After'));
   const retryAfter = Number.isFinite(ra) && ra > 0 ? Math.ceil(ra) : undefined;
+  const shed = res.headers.get('X-Shed') ?? undefined;
   try {
     const body = await res.json();
     return new ApiError({
@@ -74,6 +78,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
       requestId: body?.meta?.request_id ?? headerId,
       details: body?.error?.details,
       retryAfter,
+      shed,
     });
   } catch {
     return new ApiError({
@@ -82,6 +87,7 @@ export async function toApiError(res: Response): Promise<ApiError> {
       status: res.status,
       requestId: headerId,
       retryAfter,
+      shed,
     });
   }
 }

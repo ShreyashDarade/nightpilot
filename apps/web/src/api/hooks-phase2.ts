@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchFile, http, isUnavailable, saveBlob, type Query } from './client';
+import { withShedRetry } from './shed';
 import type {
   AssetDetail,
   AssetRecord,
@@ -27,7 +28,7 @@ import type {
 
 const unwrap = async <T,>(p: Promise<{ data: T }>) => (await p).data;
 /** Don't retry permission errors or routes the backend doesn't serve yet. */
-const retry = (n: number, err: unknown) => !isUnavailable(err) && ![403, 404, 422].includes((err as { status?: number }).status ?? 0) && n < 2;
+const retry = withShedRetry((n: number, err: unknown) => !isUnavailable(err) && ![403, 404, 422].includes((err as { status?: number }).status ?? 0) && n < 2);
 
 export const qk2 = {
   hunts: ['hunts'] as const,

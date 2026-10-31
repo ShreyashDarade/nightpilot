@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchFile, http, saveBlob, type Query } from './client';
+import { withShedRetry } from './shed';
 
 /* Gap-closure batch: dead letters (admin), case tasks, case tickets and ticket deliveries. Shapes from the API's OpenAPI. */
 
 const unwrap = async <T,>(p: Promise<{ data: T }>) => (await p).data;
-const retry = (n: number, e: unknown) => !(e instanceof Error && 'status' in e && [401, 403, 404, 405, 501].includes((e as { status: number }).status)) && n < 2;
+const retry = withShedRetry((n: number, e: unknown) => !(e instanceof Error && 'status' in e && [401, 403, 404, 405, 501].includes((e as { status: number }).status)) && n < 2);
 
 /* ------------------------------------------------------------------ dead letters */
 export interface DeadLetter {

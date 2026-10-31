@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
-import { ApiError } from '@/api/client';
+import { queryRetryDelay, withShedRetry } from '@/api/shed';
 import { ToastProvider } from '@/components/ui/feedback';
 import { TooltipProvider } from '@/components/ui/overlay';
 
@@ -12,7 +12,9 @@ export function makeQueryClient() {
       queries: {
         staleTime: 8_000,
         refetchOnWindowFocus: false,
-        retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+        // 503/429 + Retry-After (overload shedding) retry quietly with the previous data kept; see api/shed.ts
+        retry: withShedRetry(),
+        retryDelay: queryRetryDelay,
       },
     },
   });

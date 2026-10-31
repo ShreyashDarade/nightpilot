@@ -65,6 +65,7 @@ export const useOverview = (window = '24h') =>
   useQuery({
     queryKey: qk.overview(window),
     queryFn: () => unwrap(http.get<Overview>('/v1/overview', { window })),
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
 

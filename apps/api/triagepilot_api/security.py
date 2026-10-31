@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -92,10 +93,16 @@ class InflightLimitMiddleware:
         if scope["type"] != "http" or scope["path"] in self.EXEMPT:
             await self.app(scope, receive, send)
             return
-        sem = self._semaphore(scope["path"].startswith("/v1/ingest/"))
+        pool = "ingest" if scope["path"].startswith("/v1/ingest/") else "console"
+        sem = self._semaphore(pool == "ingest")
+        from . import metrics
+
+        waited = time.monotonic()
         try:
             await asyncio.wait_for(sem.acquire(), timeout=get_settings().inflight_wait_s)
+            metrics.INFLIGHT_WAIT.labels(pool).observe(time.monotonic() - waited)
         except TimeoutError:
+            metrics.INFLIGHT_WAIT.labels(pool).observe(time.monotonic() - waited)
             from .metrics import RATE_LIMITED
 
             RATE_LIMITED.labels("inflight", "server").inc()
@@ -104,9 +111,11 @@ class InflightLimitMiddleware:
                                                                                 (b"content-length", str(len(body)).encode()), (b"cache-control", b"no-store")]})
             await send({"type": "http.response.body", "body": body})
             return
+        metrics.INFLIGHT_USED.labels(pool).inc()
         try:
             await self.app(scope, receive, send)
         finally:
+            metrics.INFLIGHT_USED.labels(pool).dec()
             sem.release()
 
 

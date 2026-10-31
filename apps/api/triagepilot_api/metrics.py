@@ -105,6 +105,8 @@ AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)
 NOTIFICATIONS = Counter("tp_notifications_total", "Notification deliveries by channel kind and result", ["kind", "result"], registry=REGISTRY)
 
+INFLIGHT_WAIT = Histogram("tp_http_inflight_wait_seconds", "How long a request waited for one of the process's in-flight slots (pool: console | ingest); over TP_INFLIGHT_WAIT_S it is answered 503. A slot is held for a request's whole life, so waits here mean requests are living long (database waits, lock queues), not that the CPU is busy", ["pool"], buckets=(0.001, 0.01, 0.05, 0.25, 1, 2, 5), registry=REGISTRY)
+INFLIGHT_USED = Gauge("tp_http_inflight_slots_used", "In-flight slots in use right now (pool: console | ingest); the budgets are TP_MAX_INFLIGHT (default the DB pool size) split a third to ingest", ["pool"], registry=REGISTRY, multiprocess_mode="livesum")
 AUDIT_CHAIN_PENDING = Gauge("tp_audit_chain_pending_events", "Audit events stored but not yet linked into the hash chain (the unchained tail, summed over tenants, as the chainer last saw it)", registry=REGISTRY, multiprocess_mode="max")
 AUDIT_CHAIN_LAG = Gauge("tp_audit_chain_lag_seconds", "Age of the oldest audit event that is not yet in the hash chain (max across tenants): how long an event can be altered undetected by a database owner. 0 = nothing pending", registry=REGISTRY, multiprocess_mode="max")
 AUDIT_CHAIN_LAST_RUN = Gauge("tp_audit_chain_last_run_timestamp_seconds", "Unix time of the last completed chainer pass (any process): a stalled chainer stops moving this", registry=REGISTRY, multiprocess_mode="max")

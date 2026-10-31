@@ -75,6 +75,8 @@ for _r in ("hub", "rows"):
 CORR_FACTS = Counter("tp_correlation_facts_total", "Correlation candidate facts, by result: hit = served from the per-process cache (version checked in the database), parsed = read and parsed from the alert row", ["result"], registry=REGISTRY)
 for _r in ("hit", "parsed"):
     CORR_FACTS.labels(_r)
+CORR_FACTS_ENTRIES = Gauge("tp_correlation_facts_cache_entries", "Alerts whose parsed correlation facts this process holds (bounded by TP_CORRELATION_FACTS_CACHE_SIZE)", registry=REGISTRY)
+CORR_FACTS_ELEMENTS = Gauge("tp_correlation_facts_cache_elements", "Total set members (entities, techniques) plus one per alert held by the facts cache: its memory, at about 7 KB per 70 members (bounded by TP_CORRELATION_FACTS_CACHE_ELEMENTS)", registry=REGISTRY)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)

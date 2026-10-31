@@ -30,12 +30,20 @@ _IN = {"postgresql": 4000}
 _IN_DEFAULT = 400  # SQLite's bound-variable limit is 999
 
 
+def weight_of(f: AlertFacts) -> int:
+    """What an entry costs: one plus every member of its entity / technique sets. An entity-rich fp2 alert (up to 64 entities and several techniques) is about 7 KB parsed, so memory
+    follows the total set members, not the number of alerts: a few huge alerts cannot use what thousands of ordinary ones would."""
+    return 1 + len(f.hosts) + len(f.users) + len(f.ips) + len(f.domains) + len(f.hashes) + len(f.techniques) + len(f.rule_keys)
+
+
 class FactsCache:
-    """(tenant, alert id) -> (version, facts), least recently used first out. Thread-safe (consumer threads of several tenants, API threads)."""
+    """(tenant, alert id) -> (version, facts), least recently used first out, bounded by entries (``correlation_facts_cache_size``) AND by the total ``weight_of`` of what it holds
+    (``correlation_facts_cache_elements``). Thread-safe (consumer threads of several tenants, API threads)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._data: OrderedDict[tuple[str, str], tuple[Version, AlertFacts]] = OrderedDict()
+        self._data: OrderedDict[tuple[str, str], tuple[Version, AlertFacts, int]] = OrderedDict()
+        self._elements = 0
 
     def get(self, tenant: str, alert_id: str, version: Version) -> AlertFacts | None:
         with self._lock:
@@ -46,17 +54,34 @@ class FactsCache:
             return hit[1]
 
     def put_many(self, tenant: str, items: Iterable[tuple[str, Version, AlertFacts]]) -> None:
-        cap = max(0, get_settings().correlation_facts_cache_size)
+        s = get_settings()
+        cap, budget = max(0, s.correlation_facts_cache_size), max(0, s.correlation_facts_cache_elements)
         with self._lock:
             for alert_id, version, facts in items:
-                self._data[(tenant, alert_id)] = (version, facts)
-                self._data.move_to_end((tenant, alert_id))
-            while len(self._data) > cap:
-                self._data.popitem(last=False)
+                old = self._data.pop((tenant, alert_id), None)
+                if old is not None:
+                    self._elements -= old[2]
+                w = weight_of(facts)
+                self._data[(tenant, alert_id)] = (version, facts, w)
+                self._elements += w
+            while self._data and (len(self._data) > cap or self._elements > budget):
+                self._elements -= self._data.popitem(last=False)[1][2]
+            self._publish()
 
     def clear(self) -> None:
         with self._lock:
             self._data.clear()
+            self._elements = 0
+            self._publish()
+
+    def _publish(self) -> None:
+        from . import metrics  # (lazy: metrics registers a collector that imports the pipeline)
+
+        metrics.CORR_FACTS_ENTRIES.set(len(self._data))
+        metrics.CORR_FACTS_ELEMENTS.set(self._elements)
+
+    def elements(self) -> int:
+        return self._elements
 
     def __len__(self) -> int:
         return len(self._data)

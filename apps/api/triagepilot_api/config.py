@@ -48,7 +48,10 @@ class Settings(BaseSettings):
     correlation_hub_sources: int = 50  # a technique-bearing alert still sees this many of a hub's most recent technique-bearing holders
     correlation_size_cap: int = 200  # a link that would grow a component past this is refused when the alert being added is routine (no technique, priority <= medium)
     correlation_size_hard_cap: int = 1000  # ...and past this for every alert (bounded work per chunk)
-    correlation_facts_cache_size: int = 50000  # TP_CORRELATION_FACTS_CACHE_SIZE: alerts whose correlation facts a process keeps parsed (0 = off; the version is checked in the database on every use)
+    # The facts cache holds parsed entity / technique sets: about 7 KB for an entity-rich fp2 alert (about 70 set members), so 20 000 alerts is about 140 MB per process (the intake
+    # container's limit is 1 GB). It is bounded twice, whichever bites first: this many alerts, and this many set members in total (400 000 members is about 20 000 such alerts).
+    correlation_facts_cache_size: int = 20000  # TP_CORRELATION_FACTS_CACHE_SIZE: alerts whose correlation facts a process keeps parsed (0 = off; the version is checked in the database on every use)
+    correlation_facts_cache_elements: int = 400000  # TP_CORRELATION_FACTS_CACHE_ELEMENTS: total set members (plus one per alert) the facts cache may hold
     correlation_refused_cache_size: int = 200000  # TP_CORRELATION_REFUSED_CACHE_SIZE: size-refused (alert, alert) pairs a process remembers so the next chunk skips their rule evaluation (0 = off)
     intake_metrics_port: int = 9102  # the stand-alone intake worker serves /metrics here (0 = off); same access rule as the API's /metrics (TP_METRICS_TOKEN or a private peer)
     intake_metrics_host: str = "0.0.0.0"  # noqa: S104 - a worker pod/container listens on its network interface so Prometheus can scrape it; the endpoint is token/peer guarded

@@ -15,7 +15,16 @@ chunk to the stream chunk through TP_INTAKE_WRITE_*), so a baseline older than t
 
 IGNORED on purpose (they differ between any two runs): ids, created/updated/computed timestamps, score_history timestamps, `ingest.processed` audit rows (per batch). Entity LISTS
 compare as sets unless --strict-order. Everything else compares exactly (floats rounded to 6 places).
-The recorder runs inside the tree under test, so this file must not import anything from the repo at module level."""
+The recorder runs inside the tree under test, so this file must not import anything from the repo at module level.
+
+DEFERRED INCIDENT REFRESH (`--refresh drained|lagged`, the candidate only; the baseline is inline). The candidate's refresher is stepped by `--drain-hook pkg.mod:callable`.
+ a. alerts and links (what the write turn still writes) are exact at EVERY chunk;
+ b. at a drained boundary (every chunk when `drained`, the final chunk always): incidents, pages, notifications and audit are exact, except two collapse-tolerant history fields: an
+    incident's `score_history` (the candidate's scores are a subsequence of the baseline's and end on the same score) and the `incident.update` audit count (<= the baseline's);
+    merged / closed rows keep the `--dead-rows fresher` opt-in;
+ c. `lagged` mid-stream chunks: each candidate incident equals the baseline's state of the SAME incident (same member set) at some chunk m <= n, m never going back; it may be missing
+    (not refreshed yet), never ahead and never an invented state; pages, notifications and `incident.*` / `page.*` audit counts are subsets of the baseline's;
+ d. page latency: each baseline page must appear in the candidate's snapshots no more than `--lag-chunks` chunks later (0 when drained); a page the candidate never creates is a difference."""
 
 from __future__ import annotations
 
@@ -108,12 +117,29 @@ def _deterministic_ids() -> None:
                     setattr(mod, attr, originals[fn])
 
 
+def _load_hook(spec: str | None) -> tuple[Any, Any]:  # noqa: ANN401
+    """`--drain-hook builtin` (the candidate's `triagepilot_api.incident_refresh`: `maybe_drain(tenant_id)` after each chunk like the consumer does, `drain(tenant_id, force=True)` to run
+    to idle) or `--drain-hook package.module:callable` (a zero-argument callable that returns once the refresher has nothing pending, for every tenant; it serves both purposes).
+    Returns (maybe, force): `maybe` is what the consumer would do after a chunk, `force` runs the refresher to idle."""
+    import importlib  # noqa: PLC0415
+
+    if spec == "builtin":
+        ir = importlib.import_module("triagepilot_api.incident_refresh")
+        return (lambda: [ir.maybe_drain(t) for t in TENANTS]), (lambda: [ir.drain(t, force=True) for t in TENANTS])
+    if not spec or ":" not in spec:
+        raise SystemExit("--refresh drained|lagged needs --drain-hook builtin, or package.module:callable (a zero-argument callable that runs the incident refresher to idle)")
+    mod, attr = spec.split(":", 1)
+    fn = getattr(importlib.import_module(mod), attr)
+    return fn, fn
+
+
 def record(args: argparse.Namespace) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="tp-equiv-"))
     os.environ.update({"TP_ENV": "test", "TP_DATABASE_URL": args.database_url or f"sqlite:///{(tmp / 'eq.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
                        "TP_JWT_SECRET": "equiv-jwt-secret-0123456789abcdef0123456789", "TP_RUN_TOKEN_SECRET": "equiv-run-secret-0123456789abcdef0123456789",
                        "TP_SECRETS_KEY": "equiv-secrets-key-0123456789abcdef0123456789", "TP_SCHEDULER_ENABLED": "false", "TP_LOGIN_RATE_LIMIT_PER_MIN": "100000",
-                       "TP_INTAKE_WRITE_CHUNK": str(args.chunk), "TP_INTAKE_WRITE_CHUNK_MIN": str(args.chunk), "TP_INTAKE_WRITE_TARGET_S": "100000"})
+                       "TP_INTAKE_WRITE_CHUNK": str(args.chunk), "TP_INTAKE_WRITE_CHUNK_MIN": str(args.chunk), "TP_INTAKE_WRITE_TARGET_S": "100000",
+                       "TP_INCIDENT_REFRESH": "inline" if args.refresh == "inline" else "deferred"})
     root = Path.cwd()
     sys.path[:0] = [str(root), str(root / "packages" / "schemas"), str(root / "apps" / "api"), *sorted(str(p) for p in (root / "services").glob("*"))]
     from sqlalchemy import event, select  # noqa: PLC0415
@@ -158,6 +184,7 @@ def record(args: argparse.Namespace) -> int:
     stream = gen_stream(args.stream, args.events, args.seed)
     q = InProcessQueue()
     consumer = intake.IntakeConsumer(q, batch=max(args.chunk * 2, 2), wait_s=0.0)
+    maybe_drain, force_drain = _load_hook(args.drain_hook) if args.refresh != "inline" else (None, None)
     out = open(args.out, "w", encoding="utf-8")
     wall0, cpu0 = time.perf_counter(), time.process_time()
     consumed = 0
@@ -171,6 +198,11 @@ def record(args: argparse.Namespace) -> int:
             for m in msgs:
                 q.publish(m)
         consumed += consumer.drain()
+        if maybe_drain is not None:
+            if args.refresh == "drained" or start + args.chunk * 2 >= len(stream):
+                force_drain()  # drained: the refresher is run to idle at every chunk boundary; lagged: only before the FINAL snapshot
+            else:
+                maybe_drain()  # lagged mid-stream: what the consumer does after a chunk (a drain only when something is due), so the lag is the design's own
         out.write(json.dumps({"chunk": ci, "consumed": consumed, "snapshot": snapshot(tenant_session, select, M)}, sort_keys=True, default=str) + "\n")
     out.write(json.dumps({"metrics": {"events": consumed, "statements": stmts[0], "wall_s": round(time.perf_counter() - wall0, 3), "cpu_s": round(time.process_time() - cpu0, 3),
                                       "phases": {k: {"calls": int(v[0]), "cpu_s": round(v[1], 4)} for k, v in sorted(phases.items())}, "stream": args.stream, "chunk": args.chunk}}) + "\n")
@@ -329,10 +361,133 @@ def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str
                 ib["first_seen"] = ia["first_seen"]
 
 
-def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True, presentation: str = "exact", dead_rows: str = "exact") -> list[str]:
+BOUNDED_AUDIT = ("incident.", "page.")  # audit actions the candidate may have FEWER of (a collapsed refresh writes fewer updates); every other action must match exactly
+
+
+def _is_subsequence(small: list[Any], big: list[Any]) -> bool:
+    it = iter(big)
+    return all(any(x == y for y in it) for x in small)
+
+
+def _history_scores(inc: dict[str, Any]) -> list[Any]:
+    return [h[0] for h in inc.get("score_history", [])]
+
+
+def _drained_problems(xs: dict[str, Any], ys: dict[str, Any]) -> list[str]:
+    """Rule b. A = baseline (xs), B = candidate (ys); both are modified. Everything exact except two collapse-tolerant history fields: an incident's `score_history` (the candidate's
+    SCORES must be a subsequence of the baseline's, ending on the same score: several chunk-level rescorings collapse into one) and the `incident.update` audit count (<= baseline)."""
+    out: list[str] = []
+    for tenant, ta in xs.items():
+        tb = ys.get(tenant)
+        if tb is None:
+            continue
+        for key, ia in ta["incidents"].items():
+            ib = tb["incidents"].get(key)
+            if ib is None:
+                continue
+            ha, hb = _history_scores(ia), _history_scores(ib)
+            if not _is_subsequence(hb, ha) or (ha and hb and ha[-1] != hb[-1]):
+                out.append(f"/{tenant}/incidents/{key[:40]}/score_history: candidate scores {hb[-6:]} are not a subsequence of the baseline's {ha[-6:]} ending on the same score")
+            ia.pop("score_history", None)
+            ib.pop("score_history", None)
+        ua, ub = ta["audit"].pop("incident.update", 0), tb["audit"].pop("incident.update", 0)
+        if ub > ua:
+            out.append(f"/{tenant}/audit/incident.update: candidate {ub} > baseline {ua}")
+    return out + diff(xs, ys)
+
+
+def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], last_m: dict[tuple[str, str], int]) -> list[str]:
+    """Rule a and c (and the subset part of d) for a MID-STREAM chunk n of a lagged candidate: alerts and links exact; every candidate incident equals the baseline's state of the SAME
+    incident at some chunk m <= n (m never going back for that incident), so it is never ahead and never an invented state; pages, notifications and audit are subsets."""
+    out: list[str] = []
+    xs = base[n]
+    for tenant, tb in ys.items():
+        ta = xs.get(tenant)
+        if ta is None:
+            out.append(f"/{tenant}: only in B")
+            continue
+        out += diff(ta["alerts"], tb["alerts"], f"/{tenant}/alerts", 4)
+        out += diff(ta["links"], tb["links"], f"/{tenant}/links", 4)
+        for key, ic in tb["incidents"].items():
+            start = last_m.get((tenant, key), 0)
+            seen_ever = False
+            for m in range(0, n + 1):
+                ib = base[m][tenant]["incidents"].get(key)
+                if ib is None:
+                    continue
+                seen_ever = True
+                if m < start:
+                    continue
+                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in ic.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(xs[tenant]["incidents"][key])):
+                    last_m[(tenant, key)] = m
+                    break
+            else:
+                if not seen_ever:
+                    out.append(f"/{tenant}/incidents/{key[:40]}: the candidate has an incident the baseline has not built by chunk {n} (ahead)")
+                else:
+                    now = ta["incidents"].get(key)
+                    out.append(f"/{tenant}/incidents/{key[:40]}: matches no baseline state of that incident at chunks {start}..{n}" + (": " + "; ".join(diff(now, ic, "", 2)) if now else ""))
+        pa, pb = Counter(json.dumps(x) for x in ta["pages"]), Counter(json.dumps(x) for x in tb["pages"])
+        out += [f"/{tenant}/pages: candidate has {pb[k] - pa[k]} page(s) {k} the baseline does not have yet" for k in pb if pb[k] > pa[k]]
+        out += [f"/{tenant}/notifications/{k}: candidate {v} > baseline {ta['notifications'].get(k, 0)}" for k, v in tb["notifications"].items() if v > ta["notifications"].get(k, 0)]
+        for k in set(ta["audit"]) | set(tb["audit"]):
+            ca_, cb_ = ta["audit"].get(k, 0), tb["audit"].get(k, 0)
+            if (cb_ > ca_) if k.startswith(BOUNDED_AUDIT) else (cb_ != ca_):
+                out.append(f"/{tenant}/audit/{k}: candidate {cb_} against baseline {ca_}")
+    return out[:12]
+
+
+def _page_lag(base: list[dict[str, Any]], cand: list[dict[str, Any]]) -> tuple[int, int, list[str]]:
+    """Rule d: for every page the baseline creates, how many chunks later does the candidate's snapshot first hold it? (max lag, pages, pages the candidate never creates)"""
+    first_a: dict[tuple[str, str], int] = {}
+    first_b: dict[tuple[str, str], int] = {}
+    for n, (xs, ys) in enumerate(zip(base, cand, strict=False)):
+        for tenant in xs:
+            for page in xs[tenant]["pages"]:
+                first_a.setdefault((tenant, json.dumps(page)), n)
+            for page in ys.get(tenant, {"pages": []})["pages"]:
+                first_b.setdefault((tenant, json.dumps(page)), n)
+    missing = [f"{k[0]} {k[1]}" for k in first_a if k not in first_b]
+    lags = [first_b[k] - first_a[k] for k in first_a if k in first_b]
+    return (max(lags, default=0), len(first_a), missing)
+
+
+def _compare_refreshed(ca: list[dict[str, Any]], cb: list[dict[str, Any]], mode: str, strict_order: bool, presentation: str, dead_rows: str, lag_chunks: int,
+                       tally: Counter[str], show_metrics: bool) -> list[str]:
+    """A candidate whose incident refresh is deferred (`mode` drained or lagged), against an inline baseline. See the module docstring for the rules."""
+    base = [_normalise(x["snapshot"], strict_order) for x in ca]
+    cand = [_normalise(y["snapshot"], strict_order) for y in cb]
+    last = min(len(base), len(cand)) - 1
+    last_m: dict[tuple[str, str], int] = {}
+    for n in range(last + 1):
+        if ca[n]["consumed"] != cb[n]["consumed"]:
+            return [f"first difference at chunk {n}: consumed {ca[n]['consumed']} != {cb[n]['consumed']}"]
+        if mode == "lagged" and n < last:
+            d = _lagged_problems(n, base, cand[n], last_m)
+        else:
+            if presentation == "fresher" and n < last:
+                _relax_presentation(base[n], cand[n], tally)
+            elif dead_rows == "fresher" and n == last:
+                _relax_presentation(base[n], cand[n], tally, only_dead=True)
+            d = _drained_problems(base[n], cand[n])
+        if d:
+            return [f"first difference at chunk {n} ({mode}{', final' if n == last else ''}): " + "; ".join(d[:12])]
+    lag, pages, missing = _page_lag(base, cand)
+    bound = lag_chunks if mode == "lagged" else 0
+    if show_metrics:
+        print(f"refresh={mode}: page latency, chunks after the baseline's: max {lag} over {pages} page(s) (bound {bound}); incident states matched mid-stream as lagged or exact")
+    problems = [f"page latency: {len(missing)} page(s) never created by the candidate: {missing[:3]}"] if missing else []
+    if lag > bound:
+        problems.append(f"page latency: a page appeared {lag} chunk(s) after the baseline's, more than the bound {bound}")
+    return problems
+
+
+def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics: bool = True, presentation: str = "exact", dead_rows: str = "exact", refresh: str = "inline",
+                  lag_chunks: int = 2) -> list[str]:
     """Differences between two recordings ([] = equivalent); prints the phase table when asked. `presentation="fresher"`: mid-stream chunks may have the candidate AHEAD of the
     baseline on entities / last_seen / first_seen (never behind); the final chunk is always exact. `dead_rows="fresher"` (opt-in) also applies that rule to the incidents that are no
-    longer open (merged / closed: frozen history, which keeps whatever its last update before the merge held) in the FINAL chunk; open incidents stay exact."""
+    longer open (merged / closed: frozen history, which keeps whatever its last update before the merge held) in the FINAL chunk; open incidents stay exact.
+    `refresh="drained"|"lagged"`: the candidate defers its incident refresh (see the module docstring); A is still an inline baseline."""
     ca, ma = load(pa)
     cb, mb = load(pb)
     problems: list[str] = []
@@ -340,7 +495,7 @@ def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics:
     if len(ca) != len(cb):
         problems.append(f"chunk count {len(ca)} != {len(cb)}")
     last = min(len(ca), len(cb)) - 1
-    for n, (x, y) in enumerate(zip(ca, cb, strict=False)):
+    for n, (x, y) in enumerate(zip(ca, cb, strict=False)) if refresh == "inline" else ():
         xs, ys = _normalise(x["snapshot"], strict_order), _normalise(y["snapshot"], strict_order)
         if presentation == "fresher" and n < last:
             _relax_presentation(xs, ys, tally)
@@ -352,6 +507,8 @@ def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics:
         if d:
             problems.append(f"first difference at chunk {x['chunk']}: " + "; ".join(d))
             break
+    if refresh != "inline":
+        problems += _compare_refreshed(ca, cb, refresh, strict_order, presentation, dead_rows, lag_chunks, tally, show_metrics)
     if (presentation == "fresher" or dead_rows == "fresher") and show_metrics:
         print("presentation=fresher: candidate ahead of baseline mid-stream (incident-chunks accepted): " + (", ".join(f"{k} {tally[k]}" for k in PRESENTATION_FIELDS) or "none") + "; final chunk exact")
     if show_metrics and ma and mb:
@@ -367,8 +524,10 @@ def compare_files(pa: str, pb: str, *, strict_order: bool = False, show_metrics:
 # ------------------------------------------------------------------------------------------------------------- the driver
 
 
-def _record_in(tree: Path, out: Path, a: argparse.Namespace, database_url: str | None) -> None:
+def _record_in(tree: Path, out: Path, a: argparse.Namespace, database_url: str | None, refresh: str = "inline") -> None:
     cmd = [sys.executable, "-W", "ignore", str(HERE), "record", "--out", str(out), "--stream", a.stream, "--events", str(a.events), "--chunk", str(a.chunk), "--seed", str(a.seed)]
+    if refresh != "inline":
+        cmd += ["--refresh", refresh, "--drain-hook", a.drain_hook or ""]
     if database_url:
         cmd += ["--database-url", database_url]
     if a.random_ids:
@@ -389,8 +548,9 @@ def run(a: argparse.Namespace) -> int:
         if a.database_url and a.database_url == (a.baseline_database_url or a.database_url):
             raise SystemExit("on a shared database the second run would see the first run's data: give the baseline its own empty, migrated database with --baseline-database-url")
         _record_in(base_tree, tmp / "a.jsonl", a, a.baseline_database_url or a.database_url)
-        _record_in(root, tmp / "b.jsonl", a, a.database_url)
-        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows)
+        _record_in(root, tmp / "b.jsonl", a, a.database_url, a.refresh)  # (the baseline is always inline: only the candidate defers its refresh)
+        problems = compare_files(str(tmp / "a.jsonl"), str(tmp / "b.jsonl"), strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows, refresh=a.refresh,
+                                 lag_chunks=a.lag_chunks)
     finally:
         if a.baseline_ref:
             subprocess.run(["git", "worktree", "remove", "--force", str(base_tree)], cwd=root, check=False)  # noqa: S603, S607
@@ -409,9 +569,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--seed", type=int, default=1)
         p.add_argument("--random-ids", action="store_true", help="keep the random ULIDs (two identical runs can then differ: see _deterministic_ids)")
         p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at a migrated, seeded database (a fresh copy of the same template for each tree)")
+        p.add_argument("--refresh", choices=("inline", "drained", "lagged"), default="inline", help="how the CANDIDATE's incident refresh runs: inline (today), drained (a deferred refresher run to idle at every chunk "
+                       "boundary: the correctness test), lagged (not drained mid-stream, drained before the final snapshot)")
+        p.add_argument("--drain-hook", default=None, help="builtin (the candidate's triagepilot_api.incident_refresh: maybe_drain / drain(force=True)), or package.module:callable, zero arguments, returns when the incident refresher has nothing pending "
+                       "(needed by --refresh drained|lagged)")
         if name == "record":
             p.add_argument("--out", required=True)
         else:
+            p.add_argument("--lag-chunks", type=int, default=2, help="lagged: the most chunks a page may appear after the baseline's (a chunk is about 2 s at 50 eps per tenant)")
             p.add_argument("--baseline-database-url", default=None, help="with --database-url (Postgres): the BASELINE tree's own empty, migrated database; --database-url is then the candidate's")
             p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
             p.add_argument("--strict-order", action="store_true")
@@ -423,12 +588,14 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--strict-order", action="store_true")
     c.add_argument("--presentation", choices=("exact", "fresher"), default="exact")
     c.add_argument("--dead-rows", choices=("exact", "fresher"), default="exact")
+    c.add_argument("--refresh", choices=("inline", "drained", "lagged"), default="inline")
+    c.add_argument("--lag-chunks", type=int, default=2)
     a = ap.parse_args(argv)
     if a.cmd == "record":
         return record(a)
     if a.cmd == "run":
         return run(a)
-    problems = compare_files(a.a, a.b, strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows)
+    problems = compare_files(a.a, a.b, strict_order=a.strict_order, presentation=a.presentation, dead_rows=a.dead_rows, refresh=a.refresh, lag_chunks=a.lag_chunks)
     print("EQUIVALENT" if not problems else "DIFFERENT: " + " | ".join(problems))
     return 1 if problems else 0
 

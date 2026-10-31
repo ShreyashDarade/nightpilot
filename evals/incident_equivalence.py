@@ -418,7 +418,7 @@ def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], las
                 seen_ever = True
                 if m < start:
                     continue
-                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in ic.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(xs[tenant]["incidents"][key])):
+                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in ic.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(ib)):  # (against the baseline's state at the matched chunk m: a key is a member set, and the incident grows out of it)
                     last_m[(tenant, key)] = m
                     break
             else:

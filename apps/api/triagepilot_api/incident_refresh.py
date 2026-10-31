@@ -5,9 +5,10 @@ large components again for every 100-event chunk. A turn now writes alerts, link
 transaction, so a mark exists exactly when its alerts do and a crash loses nothing). The consumer then drains the marks between chunks, under the same tenant turn, recomputing each
 component once however many chunks touched it.
 
-* Debounce: a mark is due ``incident_debounce_s`` (2 s) after its EARLIEST unrefreshed touch, ``incident_debounce_routine_s`` (6 s) for a routine seed (no technique, priority <= medium).
-  When anything is due the drain takes every dirty mark of the tenant. Nothing waits longer than ``incident_lag_cap_s`` (8 s) from its earliest touch: past it the consumer drains
-  BEFORE taking the next chunk (backpressure: intake slows, incidents do not go stale).
+* Debounce: a mark is due ``incident_debounce_s`` (2 s) after its EARLIEST unrefreshed touch, ``incident_debounce_routine_s`` (4 s) for a routine seed (no technique, priority <= medium),
+  counting the time until the consumer can next look (an EWMA of a chunk plus a drain: checks happen at chunk boundaries). When anything is due the drain takes every dirty mark of the
+  tenant. Nothing waits longer than ``incident_lag_cap_s`` (8 s) from its earliest touch: when age + the expected next look would reach it, the consumer drains now (at the end of a chunk)
+  or before the next chunk (backpressure: intake slows, incidents do not go stale).
 * Paging: a touched alert at high or critical priority (``incident_immediate_priorities``) is refreshed inline in its turn, exactly as before. Everything else is bounded by the lag
   cap, inside the 10 s paging SLO; the drain pages with the same code, so an incident that tips to critical there pages once.
 * The size caps must not see stale incident sizes. ``sizes_for`` carries the size guard's union-find from turn to turn until the next full drain (incident rows as of the last drain plus
@@ -198,9 +199,11 @@ def reset(tenant_id: str | None = None) -> None:
         if tenant_id is None:
             _carried.clear()
             _limit.clear()
+            _ewma.clear()
         else:
             _carried.pop(tenant_id, None)
             _limit.pop(tenant_id, None)
+            _ewma.pop(tenant_id, None)
     with _hits_lock:
         if tenant_id is None:
             _hits.clear()
@@ -222,12 +225,12 @@ def _insert(db: Session) -> Any:  # noqa: ANN401
     return insert
 
 
-def mark(db: Session, tenant_id: str, rows: list[tuple[str, bool, bool]], correlation_id: str) -> None:
+def mark(db: Session, tenant_id: str, rows: list[tuple[str, bool, bool]], correlation_id: str) -> datetime:
     """Upsert one dirty mark per (alert id, link_changed, routine). An existing mark keeps its ``marked_at`` and ``correlation_id`` (the debounce and the lag cap run from the EARLIEST
     touch), ORs ``link_changed`` and ANDs ``routine``."""
-    if not rows:
-        return
     now = utcnow()
+    if not rows:
+        return now
     table = IncidentDirtyRow.__table__
     insert = _insert(db)
     for i in range(0, len(rows), _MARK_CHUNK):
@@ -236,6 +239,7 @@ def mark(db: Session, tenant_id: str, rows: list[tuple[str, bool, bool]], correl
         stmt = insert(table).values(values)
         db.execute(stmt.on_conflict_do_update(index_elements=["tenant_id", "alert_id"], set_={
             "link_changed": or_(table.c.link_changed, stmt.excluded.link_changed), "routine": and_(table.c.routine, stmt.excluded.routine)}))
+    return now
 
 
 def after_turn(db: Session, tenant_id: str, touched: set[str], *, correlation_id: str, arrived: dict[str, list[Any]] | None = None) -> list[str]:
@@ -252,7 +256,7 @@ def after_turn(db: Session, tenant_id: str, touched: set[str], *, correlation_id
     immediate = {a for a, row in alerts.items() if row is not None and row.priority in immediate_prios}
     rows = [(a, a in flagged, row is not None and not row.attack_techniques and row.priority in ROUTINE_PRIORITIES) for a, row in alerts.items()]
     rows += [(a, True, False) for a in sorted(flagged - set(alerts))]  # a linked alert the batch did not touch: its component changed too (ordinary tier)
-    mark(db, tenant_id, rows, correlation_id)
+    marked_at = mark(db, tenant_id, rows, correlation_id)
     _record_hits(db, tenant_id, arrived)
     metrics.INC_SEEDS.labels("immediate").inc(len(immediate))
     metrics.INC_SEEDS.labels("deferred").inc(len(rows) - len(immediate))
@@ -264,6 +268,9 @@ def after_turn(db: Session, tenant_id: str, touched: set[str], *, correlation_id
         _delete_marks(db, tenant_id, covered)  # (the marks of every alert whose component was just recomputed)
         _stash_drop(db, tenant_id, covered)  # (and their buffered hits: the stage cache holds those events now)
         cleared = covered
+        done = utcnow()  # the immediate lane: marked and refreshed in the same turn
+        for _ in immediate:
+            metrics.INC_LAG.labels("immediate").observe(max(0.0, (done - marked_at).total_seconds()))
     carry = db.info.get("tp_carry")
     if carry is not None and carry[0] == tenant_id:
         state: _Carry = carry[1]
@@ -286,12 +293,44 @@ def _delete_marks(db: Session, tenant_id: str, alert_ids: set[str]) -> None:
 _limit: dict[str, int] = {}  # per tenant: how many marks the next drain turn takes (adapts to the turn's length)
 
 
+# What the consumer can expect between two looks at a tenant: a chunk's wall time plus a drain turn's, as exponentially weighted averages (per tenant). A mark that is not drained NOW
+# is only looked at again after that long, so "due" and "past the cap" are judged by age + that, not by age alone (checks happen at chunk boundaries: judging by age alone made a 6 s
+# debounce a 7-9 s lag, and the lag budget does not allow that).
+_ewma: dict[str, list[float]] = {}  # tenant -> [chunk wall, drain wall]
+_ALPHA = 0.3
+
+
+def _note(tenant_id: str, i: int, seconds: float) -> None:
+    e = _ewma.setdefault(tenant_id, [0.0, 0.0])
+    e[i] = seconds if e[i] == 0.0 else e[i] + _ALPHA * (seconds - e[i])
+
+
+def note_chunk(tenant_id: str, seconds: float) -> None:
+    """The consumer: one ingest chunk (read, normalize, write turn) took this long."""
+    _note(tenant_id, 0, seconds)
+
+
+def note_drain(tenant_id: str, seconds: float) -> None:
+    _note(tenant_id, 1, seconds)
+
+
+def expected_next_s(tenant_id: str) -> float:
+    e = _ewma.get(tenant_id)
+    return (e[0] + e[1]) if e else 0.0
+
+
+def _is_due(ordinary_age: float | None, routine_age: float | None, ahead: float) -> bool:
+    s = get_settings()
+    return (ordinary_age is not None and ordinary_age + ahead >= s.incident_debounce_s) or (routine_age is not None and routine_age + ahead >= s.incident_debounce_routine_s)
+
+
 @dataclass
 class Status:
     backlog: int = 0
     oldest_age_s: float = 0.0
     due: bool = False
     quarantined: int = 0
+    over_cap: bool = False  # the oldest mark would pass the lag cap before the next look (age + expected next look >= cap)
 
 
 def _active(now: datetime) -> Any:  # noqa: ANN401
@@ -312,11 +351,14 @@ def check(tenant_id: str, now: datetime | None = None) -> Status:
                                                    func.min(case((t.routine.is_(True), t.marked_at)))).where(t.tenant_id == tenant_id, _active(now))).one()
         quarantined = db.execute(select(func.count()).where(t.tenant_id == tenant_id, t.attempts >= s.incident_quarantine_attempts, ~_active(now))).scalar_one()
     age = max(0.0, (now - _aware(oldest)).total_seconds()) if oldest is not None else 0.0
-    due = (ordinary is not None and _aware(ordinary) <= now - timedelta(seconds=s.incident_debounce_s)) or (routine is not None and _aware(routine) <= now - timedelta(seconds=s.incident_debounce_routine_s))
+    ahead = expected_next_s(tenant_id)
+    ages = lambda t: None if t is None else max(0.0, (now - _aware(t)).total_seconds())  # noqa: E731
+    due = _is_due(ages(ordinary), ages(routine), ahead)
+    over_cap = oldest is not None and age + ahead >= s.incident_lag_cap_s
     metrics.INC_BACKLOG.set(int(n))
     metrics.INC_OLDEST.set(age)
     metrics.INC_QUARANTINED.set(int(quarantined))
-    return Status(int(n), age, bool(due), int(quarantined))
+    return Status(int(n), age, bool(due or over_cap), int(quarantined), bool(over_cap))
 
 
 def _aware(t: datetime) -> datetime:
@@ -328,7 +370,7 @@ def maybe_drain(tenant_id: str) -> int:
     if not deferred():
         return 0
     st = check(tenant_id)
-    return drain(tenant_id) if st.due else 0
+    return drain(tenant_id, force=st.over_cap) if st.due else 0  # (the cap is judged at the END of a chunk too: past it everything is drained now)
 
 
 def tick(tenant_id: str) -> bool:
@@ -337,7 +379,7 @@ def tick(tenant_id: str) -> bool:
         return False
     st = check(tenant_id)
     if st.due:
-        drain(tenant_id)
+        drain(tenant_id, force=st.over_cap)
         st = check(tenant_id)
     return st.backlog > 0
 
@@ -349,7 +391,7 @@ def before_chunk(tenant_id: str) -> int:
     if not deferred():
         return 0
     st = check(tenant_id)
-    if st.oldest_age_s <= get_settings().incident_lag_cap_s:
+    if not st.over_cap:
         return 0
     metrics.INC_BACKPRESSURE.inc()
     return drain(tenant_id, force=True)
@@ -387,6 +429,7 @@ def _drain_turn(tenant_id: str, force: bool, only: list[str] | None = None) -> i
         return 0
     took = time.monotonic() - t0
     if n > 0:
+        note_drain(tenant_id, took)
         metrics.INC_SECONDS.observe(took)
         cur = _limit.get(tenant_id, s.incident_drain_max_seeds)  # a turn over the budget shrinks the next one by a quarter; a quick one grows it back
         _limit[tenant_id] = max(50, cur * 3 // 4) if took > s.incident_drain_budget_s else min(s.incident_drain_max_seeds, int(cur * 1.5) + 1)
@@ -412,8 +455,10 @@ def _drain_in(db: Session, tenant_id: str, *, force: bool, limit: int, only: lis
     if not rows:
         return 0
     if not force and only is None:
-        debounce, routine_debounce = timedelta(seconds=s.incident_debounce_s), timedelta(seconds=s.incident_debounce_routine_s)
-        if not any(_aware(r.marked_at) <= now - (routine_debounce if r.routine else debounce) for r in rows):
+        age = lambda r: max(0.0, (now - _aware(r.marked_at)).total_seconds())  # noqa: E731
+        ord_ages = [age(r) for r in rows if not r.routine]
+        rou_ages = [age(r) for r in rows if r.routine]
+        if not _is_due(max(ord_ages) if ord_ages else None, max(rou_ages) if rou_ages else None, expected_next_s(tenant_id)):
             return 0
     seeds = {r.alert_id for r in rows}
     if chosen is not None:
@@ -426,7 +471,9 @@ def _drain_in(db: Session, tenant_id: str, *, force: bool, limit: int, only: lis
     _stash_drop(db, tenant_id, covered | seeds)
     db.flush()
     metrics.INC_TOTAL.labels("drained").inc(len(seeds))
-    metrics.INC_LAG.observe(max(0.0, (now - _aware(first.marked_at)).total_seconds()))
+    done = utcnow()  # (about the commit: what is left after the refresh is the delete and the commit)
+    for r in rows:
+        metrics.INC_LAG.labels("routine" if r.routine else "ordinary").observe(max(0.0, (done - _aware(r.marked_at)).total_seconds()))
     remaining = _dirty_ids(db, tenant_id)
     carry = db.info.get("tp_carry")  # (a drain inside a correlating turn: that turn's own carried state)
     if carry is not None and carry[0] == tenant_id:

@@ -447,6 +447,7 @@ class IntakeConsumer:
             self._drain(tenant_id, backpressure=True)  # (a mark past the lag cap is drained BEFORE this chunk: intake slows, incidents do not go stale)
             part = remaining[:self.chunk]
             _last.held = None
+            wall = time.monotonic()
             try:
                 if not self._attempt(tenant_id, part, deadline):
                     self._hand_back(remaining)
@@ -462,6 +463,7 @@ class IntakeConsumer:
                         self._failed(tenant_id, m, e2)
             else:
                 self._adapt()
+                incident_refresh.note_chunk(tenant_id, time.monotonic() - wall)  # (what the next look at this tenant will have to wait for)
                 self._recent.add(tenant_id)
                 self._drain(tenant_id)
             remaining = remaining[len(part):]

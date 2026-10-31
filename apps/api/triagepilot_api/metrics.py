@@ -59,8 +59,10 @@ INTAKE_WRITE = Histogram("tp_intake_write_seconds", "How long an intake consumer
                          buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60), registry=REGISTRY)
 INC_BACKLOG = Gauge("tp_incident_refresh_backlog", "Alerts whose incident has not been recomputed yet (dirty marks), as of the last check of the tenant this process drains", registry=REGISTRY)
 INC_OLDEST = Gauge("tp_incident_refresh_oldest_age_seconds", "Age of the earliest unrefreshed mark, as of the last check (the lag cap TP_INCIDENT_LAG_CAP_S is the budget)", registry=REGISTRY)
-INC_LAG = Histogram("tp_incident_refresh_lag_seconds", "Earliest mark of a refreshed seed to the commit of the refresh that covered it: how stale an incident was allowed to get",
-                    buckets=(0.5, 1, 2, 4, 6, 8, 12, 20, 60), registry=REGISTRY)
+INC_LAG = Histogram("tp_incident_refresh_lag_seconds", "Earliest mark of a refreshed seed to the commit of the refresh that covered it: how stale an incident was allowed to get. lane: immediate (refreshed in its own turn), ordinary (a technique or priority above medium: debounce 2 s), routine (debounce 4 s)",
+                    ["lane"], buckets=(0.5, 1, 2, 3, 4, 6, 8, 10, 12, 20, 60), registry=REGISTRY)
+for _l in ("immediate", "ordinary", "routine"):
+    INC_LAG.labels(_l)
 INC_SECONDS = Histogram("tp_incident_refresh_seconds", "How long a drain turn holds the tenant's write turn (the ingest turns are tp_intake_write_seconds)", buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10), registry=REGISTRY)
 INC_TOTAL = Counter("tp_incident_refresh_total", "Seeds by outcome of the debounced incident refresh: drained, failed (the drain turn failed and will retry), quarantined (failed repeatedly: stale until the cool-down ends), requeued",
                     ["result"], registry=REGISTRY)

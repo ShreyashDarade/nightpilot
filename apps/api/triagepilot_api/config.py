@@ -54,8 +54,8 @@ class Settings(BaseSettings):
     correlation_facts_cache_elements: int = 400000  # TP_CORRELATION_FACTS_CACHE_ELEMENTS: total set members (plus one per alert) the facts cache may hold
     correlation_refused_cache_size: int = 200000  # TP_CORRELATION_REFUSED_CACHE_SIZE: size-refused (alert, alert) pairs a process remembers so the next chunk skips their rule evaluation (0 = off)
     incident_refresh: str = "deferred"  # TP_INCIDENT_REFRESH inline|deferred: the async consumer recomputes incidents inside the ingest turn (inline) or marks the touched alerts and drains them later (deferred). The synchronous API path is always inline.
-    incident_debounce_s: float = 2.0  # TP_INCIDENT_DEBOUNCE_S: a dirty mark is due this long after its EARLIEST unrefreshed touch (any due mark makes the drain take every dirty mark of the tenant)
-    incident_debounce_routine_s: float = 6.0  # ...and this long for a seed that is routine (no technique, priority <= medium)
+    incident_debounce_s: float = 2.0  # TP_INCIDENT_DEBOUNCE_S: a dirty mark is due this long after its EARLIEST unrefreshed touch, counting the time until the consumer can next look (the EWMA of a chunk plus a drain): due when age + that >= this. Any due mark makes the drain take every dirty mark of the tenant
+    incident_debounce_routine_s: float = 4.0  # ...and this long for a seed that is routine (no technique, priority <= medium)
     incident_lag_cap_s: float = 8.0  # TP_INCIDENT_LAG_CAP_S: no mark waits longer (from its earliest touch): past it the consumer drains BEFORE taking the next chunk (backpressure). Keep under the 10 s paging-lag SLO with the drain turn's own length
     incident_drain_budget_s: float = 1.0  # TP_INCIDENT_DRAIN_BUDGET_S: a drain turn aims to hold the tenant's write turn no longer than this (its seed count adapts); due seeds that remain are drained by the next turn at once
     incident_drain_max_seeds: int = 2000  # TP_INCIDENT_DRAIN_MAX_SEEDS: dirty marks one drain turn takes at most

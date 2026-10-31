@@ -2,7 +2,7 @@
 
 * WHAT is shipped: every audit event exactly as hashed (``id, tenant_id, actor, action, resource, result, timestamp, correlation_id, source_ip, details, prev_hash,
   hash`` + ``seq``). Because ``prev_hash``/``hash`` travel with each event, the sink alone is enough to re-verify the chain offline.
-* HOW: in order, in batches, from the sink's acknowledged watermark (``shipped_seq``/``shipped_hash``). A batch must chain from the previous batch's last hash;
+* HOW: in order, in batches, from the sink's acknowledged watermark (``shipped_pos``, a CHAIN position, and ``shipped_hash``; ``seq`` is informational). Only events that are already in the chain are shipped. A batch must chain from the previous batch's last hash;
   if the local chain does not continue from what was already shipped, shipping STOPS (``chain_error``) rather than shipping a log with a hole.
   The watermark only moves after the destination acknowledged the batch, so a failure never skips events (at-least-once; replays are idempotent).
 * S3 objects are named by sequence range (``<prefix>/<tenant>/<first_seq>-<last_seq>.jsonl``) and written with ``If-None-Match: *``: an object is never overwritten
@@ -34,7 +34,7 @@ from tp_telemetry.audit_chain import canonical_json
 
 from . import audit, metrics, net_guard, secret_store
 from .db.base import system_session, tenant_session
-from .db.models import AuditEventRow, AuditSinkRow, TenantRow
+from .db.models import AuditChainRow, AuditEventRow, AuditSinkRow, TenantRow
 
 log = logging.getLogger("triagepilot.audit_sink")
 
@@ -67,11 +67,13 @@ class SinkError(Exception):
 # ------------------------------------------------------------------ events and batches
 
 
-def event_dict(r: AuditEventRow) -> dict[str, Any]:
+def event_dict(r: AuditEventRow, pos: int, prev_hash: str, hash_: str) -> dict[str, Any]:
+    """One chained event as shipped: its fields exactly as hashed, its place in the chain (``pos``) and the link (``prev_hash``/``hash``). ``seq`` is the event's identity;
+    the chain order is ``pos`` (a late-committing transaction can hold a lower seq than an event chained before it)."""
     from tp_telemetry import iso_z
 
-    return {"seq": r.seq, "id": r.id, "tenant_id": r.tenant_id, "actor": r.actor, "action": r.action, "resource": r.resource, "result": r.result,
-            "timestamp": iso_z(r.timestamp), "correlation_id": r.correlation_id, "source_ip": r.source_ip, "details": r.details, "prev_hash": r.prev_hash, "hash": r.hash}
+    return {"seq": r.seq, "pos": pos, "id": r.id, "tenant_id": r.tenant_id, "actor": r.actor, "action": r.action, "resource": r.resource, "result": r.result,
+            "timestamp": iso_z(r.timestamp), "correlation_id": r.correlation_id, "source_ip": r.source_ip, "details": r.details, "prev_hash": prev_hash, "hash": hash_}
 
 
 def to_jsonl(events: list[dict[str, Any]]) -> bytes:
@@ -87,8 +89,10 @@ def from_jsonl(data: bytes) -> list[dict[str, Any]]:
 
 
 def object_key(config: dict[str, Any], tenant_id: str, first: int, last: int) -> str:
+    """``p<first pos>-<last pos>``: named by CHAIN position. Objects shipped before the chain moved off the transaction path are named by seq range (digits only), which sorts before
+    every ``p…`` name, and for them seq order equals chain order, so a listing in name order is the chain in order."""
     prefix = str(config.get("prefix") or "audit").strip("/")
-    return f"{prefix}/{tenant_id}/{first:012d}-{last:012d}.jsonl"
+    return f"{prefix}/{tenant_id}/p{first:012d}-{last:012d}.jsonl"
 
 
 def object_prefix(config: dict[str, Any], tenant_id: str) -> str:
@@ -338,8 +342,9 @@ def validate_config(kind: str, cfg: dict[str, Any], *, ctx_audit=None) -> dict[s
 # ------------------------------------------------------------------ shipping
 
 
-def lag_events(db: Session, tenant_id: str, shipped_seq: int) -> int:
-    return int(db.execute(select(func.count()).select_from(AuditEventRow).where(AuditEventRow.tenant_id == tenant_id, AuditEventRow.seq > shipped_seq)).scalar_one())
+def lag_events(db: Session, tenant_id: str, shipped_pos: int) -> int:
+    """Chained events the sink has not acknowledged yet (the unchained tail is the chain lag's business, not the sink's)."""
+    return int(db.execute(select(func.count()).select_from(AuditChainRow).where(AuditChainRow.tenant_id == tenant_id, AuditChainRow.pos > shipped_pos)).scalar_one())
 
 
 def status_of(row: AuditSinkRow | None) -> str:
@@ -362,7 +367,7 @@ def _send(kind: str, config: dict[str, Any], secret: str | None, tenant_id: str,
     elif kind == "s3":
         if not secret or not config.get("access_key_id"):
             raise SinkError("config_invalid", permanent=True)
-        S3(config, str(config["access_key_id"]), secret).put_new(object_key(config, tenant_id, events[0]["seq"], events[-1]["seq"]), to_jsonl(events))
+        S3(config, str(config["access_key_id"]), secret).put_new(object_key(config, tenant_id, events[0]["pos"], events[-1]["pos"]), to_jsonl(events))
     else:
         raise SinkError("config_invalid", permanent=True)
 
@@ -382,24 +387,24 @@ def ship_tenant(tenant_id: str, now: datetime | None = None, *, force: bool = Fa
                 return {"skipped": "backoff", "shipped": shipped_total}
             kind, config = sink.kind, dict(sink.config or {})
             secret = secret_store.get(db, tenant_id, sink.secret_ref)
-            wm_seq, wm_hash = int(sink.shipped_seq or 0), sink.shipped_hash
+            wm_pos, wm_hash = int(sink.shipped_pos or 0), sink.shipped_hash
             size = int(config.get("batch_size") or BATCH_DEFAULT)
-            rows = list(db.execute(select(AuditEventRow).where(AuditEventRow.tenant_id == tenant_id, AuditEventRow.seq > wm_seq)
-                                   .order_by(AuditEventRow.seq).limit(size)).scalars())
-            events = [event_dict(r) for r in rows]
+            rows = list(db.execute(select(AuditEventRow, AuditChainRow.pos, AuditChainRow.prev_hash, AuditChainRow.hash).join(AuditChainRow, AuditChainRow.event_id == AuditEventRow.id)
+                                   .where(AuditChainRow.tenant_id == tenant_id, AuditChainRow.pos > wm_pos).order_by(AuditChainRow.pos).limit(size)).all())  # chained events only
+            events = [event_dict(r, pos, link_prev, link_hash) for r, pos, link_prev, link_hash in rows]
         if not events:
-            _record(tenant_id, now, None, None, None, ok=True)
+            _record(tenant_id, now, None, None, None, None, ok=True)
             return {"shipped": shipped_total, "caught_up": True}
         expected_prev = wm_hash or GENESIS_HASH
-        if (events[0]["prev_hash"] or GENESIS_HASH) != expected_prev:  # the local log does not continue from what the sink holds: do NOT ship around the hole
-            _record(tenant_id, now, None, None, SinkError("chain_mismatch", permanent=True), ok=False, chain_error=f"seq {events[0]['seq']}")
+        if (events[0]["prev_hash"] or GENESIS_HASH) != expected_prev or events[0]["pos"] != wm_pos + 1:  # the local log does not continue from what the sink holds: do NOT ship around the hole
+            _record(tenant_id, now, None, None, None, SinkError("chain_mismatch", permanent=True), ok=False, chain_error=f"pos {events[0]['pos']}")
             return {"error": "chain_mismatch", "shipped": shipped_total}
         try:
             _send(kind, config, secret, tenant_id, events)
         except SinkError as e:
-            _record(tenant_id, now, None, None, e, ok=False)
+            _record(tenant_id, now, None, None, None, e, ok=False)
             return {"error": e.category, "shipped": shipped_total}
-        _record(tenant_id, now, events[-1]["seq"], events[-1]["hash"], None, ok=True)
+        _record(tenant_id, now, events[-1]["pos"], events[-1]["seq"], events[-1]["hash"], None, ok=True)
         shipped_total += len(events)
         last_err = None
         if len(events) < size:
@@ -407,15 +412,15 @@ def ship_tenant(tenant_id: str, now: datetime | None = None, *, force: bool = Fa
     return {"shipped": shipped_total, "caught_up": False, "error": last_err}
 
 
-def _record(tenant_id: str, now: datetime, seq: int | None, hash_: str | None, err: SinkError | None, *, ok: bool, chain_error: str | None = None) -> None:
+def _record(tenant_id: str, now: datetime, pos: int | None, seq: int | None, hash_: str | None, err: SinkError | None, *, ok: bool, chain_error: str | None = None) -> None:
     with tenant_session(tenant_id) as db:
         row = db.execute(select(AuditSinkRow).where(AuditSinkRow.tenant_id == tenant_id).with_for_update()).scalar_one_or_none()
         if row is None:
             return
         prev_status = status_of(row)
         if ok:
-            if seq is not None:
-                row.shipped_seq, row.shipped_hash, row.last_shipped_at = seq, hash_, now
+            if pos is not None:
+                row.shipped_pos, row.shipped_seq, row.shipped_hash, row.last_shipped_at = pos, seq or 0, hash_, now
             row.consecutive_failures, row.last_error_category, row.next_attempt_at = 0, None, None
         else:
             assert err is not None
@@ -451,7 +456,7 @@ def run_due(now: datetime | None = None, *, tenant_ids: list[str] | None = None)
             res = ship_tenant(tid, now)
             with tenant_session(tid, read_only=True) as db:
                 sink = db.get(AuditSinkRow, tid)
-                lag = lag_events(db, tid, int(sink.shipped_seq or 0)) if sink else 0
+                lag = lag_events(db, tid, int(sink.shipped_pos or 0)) if sink else 0
                 if sink and sink.last_shipped_at:
                     metrics.AUDIT_SINK_LAST_SHIPPED.set(sink.last_shipped_at.timestamp())
             worst = max(worst, lag)
@@ -473,14 +478,21 @@ class VerifyResult:
     checked_events: int
     reason: str | None = None
     sink_checked: bool = False
+    unchained: int = 0  # events stored but not yet in the chain (the tail the verification does not cover; ~1 s of writes when the chainer is healthy)
 
 
 def verify(db: Session, tenant_id: str) -> VerifyResult:
-    """1) the in-app chain is intact end to end; 2) for an S3 sink, every shipped batch is present, chains from the previous one, hashes correctly and equals
-    the in-app event (so a sink that was edited, or events deleted locally after shipping, are both caught)."""
+    res = _verify(db, tenant_id)
+    res.unchained = audit.pending_stats(db, tenant_id)[0]
+    return res
+
+
+def _verify(db: Session, tenant_id: str) -> VerifyResult:
+    """1) the in-app chain is intact end to end (the chained prefix; the unchained tail is reported); 2) for an S3 sink, every shipped batch is present, chains from the previous
+    one, hashes correctly and equals the in-app event (so a sink that was edited, or events deleted locally after shipping, are both caught)."""
     ok, bad, n = audit.verify_tenant_chain(db, tenant_id)
     sink = db.get(AuditSinkRow, tenant_id)
-    last_local = db.execute(select(AuditEventRow.id).where(AuditEventRow.tenant_id == tenant_id).order_by(AuditEventRow.seq.desc()).limit(1)).scalar_one_or_none()
+    last_local = db.execute(select(AuditChainRow.event_id).where(AuditChainRow.tenant_id == tenant_id).order_by(AuditChainRow.pos.desc()).limit(1)).scalar_one_or_none()
     if not ok:
         return VerifyResult(False, None, bad, n, "the in-app audit chain is broken")
     if sink is None or sink.kind != "s3" or not sink.enabled:
@@ -494,8 +506,9 @@ def verify(db: Session, tenant_id: str) -> VerifyResult:
     s3 = S3(cfg, str(cfg["access_key_id"]), secret)
     try:
         keys = s3.list(object_prefix(cfg, tenant_id))[:VERIFY_MAX_OBJECTS]
-        ordered = [(r.seq, r.id, r.hash) for r in db.execute(select(AuditEventRow).where(AuditEventRow.tenant_id == tenant_id, AuditEventRow.seq <= int(sink.shipped_seq or 0))
-                                                           .order_by(AuditEventRow.seq)).scalars()]  # this tenant's events: seq is global, so contiguity is by position
+        ordered = [(seq, eid, h) for seq, eid, h in db.execute(select(AuditEventRow.seq, AuditEventRow.id, AuditChainRow.hash).join(AuditChainRow, AuditChainRow.event_id == AuditEventRow.id)
+                                                              .where(AuditChainRow.tenant_id == tenant_id, AuditChainRow.pos <= int(sink.shipped_pos or 0))
+                                                              .order_by(AuditChainRow.pos)).all()]  # the shipped prefix in CHAIN order (seq is global and not chain order)
         prev, idx, through = GENESIS_HASH, 0, None
         for key in keys:
             body = s3.get(key)

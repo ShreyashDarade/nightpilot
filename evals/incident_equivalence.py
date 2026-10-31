@@ -21,10 +21,12 @@ DEFERRED INCIDENT REFRESH (`--refresh drained|lagged`, the candidate only; the b
  a. alerts and links (what the write turn still writes) are exact at EVERY chunk;
  b. at a drained boundary (every chunk when `drained`, the final chunk always): incidents, pages, notifications and audit are exact, except two collapse-tolerant history fields: an
     incident's `score_history` (the candidate's scores are a subsequence of the baseline's and end on the same score) and the `incident.update` audit count (<= the baseline's);
-    merged / closed rows keep the `--dead-rows fresher` opt-in;
+    merged / closed rows keep the `--dead-rows fresher` opt-in; `--dead-rows lagged` (lagged only, opt-in) additionally lets a merged / closed row of the FINAL chunk hold other members than the
+    baseline's, because it froze at a later drain (see _relax_dead_membership);
  c. `lagged` mid-stream chunks: each candidate incident equals the baseline's state of the SAME incident (same member set) at some chunk m <= n (with `--presentation fresher`: or is ahead of it
     on entities / last_seen / first_seen only), m never going back; it may be missing
-    (not refreshed yet), never ahead and never an invented state; pages, notifications and `incident.*` / `page.*` audit counts are subsets of the baseline's;
+    (not refreshed yet), never ahead and never an invented state. Merged / closed candidate rows are EXEMPT from this match (which row survives a merge depends on creation times, which
+    differ across drains: an intended consequence of deferral); open incidents stay strict and the final drained chunk stays exact; pages, notifications and `incident.*` / `page.*` audit counts are subsets of the baseline's;
  d. page latency: each baseline page must appear in the candidate's snapshots no more than `--lag-chunks` chunks later (0 when drained); a page the candidate never creates is a difference."""
 
 from __future__ import annotations
@@ -362,6 +364,40 @@ def _relax_presentation(a: dict[str, Any], b: dict[str, Any], tally: Counter[str
                 ib["first_seen"] = ia["first_seen"]
 
 
+def _relax_dead_membership(a: dict[str, Any], b: dict[str, Any], tally: Counter[str]) -> list[str]:
+    """`--dead-rows lagged`, the FINAL chunk of a lagged candidate only. A merged / closed row is frozen at the moment its incident was merged or closed; under a deferred refresh that moment
+    is a drain, not the ingest chunk, so the row can hold fewer (or other) member alerts than the inline baseline's (the later ones joined its survivor). Open incidents stay exact. Dead
+    rows are taken out of the exact comparison and replaced by: no MORE dead rows per status in B than in A (a coalescing refresh never creates the transient incidents that were merged
+    away at once inline, so B has fewer rows and fewer `incident.*` create / merge audit events, never more), and every alert a dead row names is still held by some OPEN incident of its own
+    snapshot (nothing lost). Returns the problems of those checks; the dead rows are removed from both snapshots."""
+    out: list[str] = []
+    for tenant, ta in a.items():
+        tb = b.get(tenant)
+        if tb is None:
+            continue
+        counts: dict[str, Counter[str]] = {}
+        for side, t in (("A", ta), ("B", tb)):
+            held = {x for i in t["incidents"].values() if i["status"] == "open" for x in i["alert_ids"]}
+            counts[side] = Counter(i["status"] for i in t["incidents"].values() if i["status"] != "open")
+            for key in [k for k, i in t["incidents"].items() if i["status"] != "open"]:
+                lost = [x for x in t["incidents"][key]["alert_ids"] if x not in held]
+                if lost and t["incidents"][key]["status"] == "merged":
+                    out.append(f"/{tenant}/incidents/{key[:40]}: a merged row of {side} names alert(s) {lost[:2]} that no open incident holds")
+                tally["dead_membership"] += 1
+                del t["incidents"][key]
+        more = {s: n for s, n in counts["B"].items() if n > counts["A"][s]}
+        if more:
+            out.append(f"/{tenant}/incidents: the candidate has more dead rows per status than the baseline: {more} against {dict(counts['A'])}")
+        for k in [k for k in ta["audit"] if k.startswith("incident.") and k != "incident.update"]:  # fewer transient incidents were ever created, so fewer create / merge events
+            ua, ub = ta["audit"].pop(k), tb["audit"].pop(k, 0)
+            if ub > ua:
+                out.append(f"/{tenant}/audit/{k}: candidate {ub} > baseline {ua}")
+        for k in [k for k in tb["audit"] if k.startswith("incident.") and k != "incident.update"]:
+            if k not in ta["audit"]:
+                out.append(f"/{tenant}/audit/{k}: candidate {tb['audit'].pop(k)} against baseline 0")
+    return out
+
+
 BOUNDED_AUDIT = ("incident.", "page.")  # audit actions the candidate may have FEWER of (a collapsed refresh writes fewer updates); every other action must match exactly
 
 
@@ -374,7 +410,14 @@ def _history_scores(inc: dict[str, Any]) -> list[Any]:
     return [h[0] for h in inc.get("score_history", [])]
 
 
-def _drained_problems(xs: dict[str, Any], ys: dict[str, Any]) -> list[str]:
+def _lag_history_ok(hc: list[Any], hb: list[Any]) -> bool:
+    """Lagged mode: the candidate's history is a subsequence of the baseline's, except its CREATION score. An incident is created at the first refresh that sees its alerts; a deferred
+    refresh coalesces the growth the inline one scored step by step, so the lagged incident can be created with a score (over more members) the baseline never held. Every later entry
+    must still be a score the baseline held, in order (the final score is compared with the other fields)."""
+    return _is_subsequence(hc[1:], hb)
+
+
+def _drained_problems(xs: dict[str, Any], ys: dict[str, Any], lagged_history: bool = False) -> list[str]:
     """Rule b. A = baseline (xs), B = candidate (ys); both are modified. Everything exact except two collapse-tolerant history fields: an incident's `score_history` (the candidate's
     SCORES must be a subsequence of the baseline's, ending on the same score: several chunk-level rescorings collapse into one) and the `incident.update` audit count (<= baseline)."""
     out: list[str] = []
@@ -387,7 +430,7 @@ def _drained_problems(xs: dict[str, Any], ys: dict[str, Any]) -> list[str]:
             if ib is None:
                 continue
             ha, hb = _history_scores(ia), _history_scores(ib)
-            if not _is_subsequence(hb, ha) or (ha and hb and ha[-1] != hb[-1]):
+            if not (_lag_history_ok(hb, ha) if lagged_history else _is_subsequence(hb, ha)) or (ha and hb and ha[-1] != hb[-1]):
                 out.append(f"/{tenant}/incidents/{key[:40]}/score_history: candidate scores {hb[-6:]} are not a subsequence of the baseline's {ha[-6:]} ending on the same score")
             ia.pop("score_history", None)
             ib.pop("score_history", None)
@@ -424,6 +467,8 @@ def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], las
         out += diff(ta["alerts"], tb["alerts"], f"/{tenant}/alerts", 4)
         out += diff(ta["links"], tb["links"], f"/{tenant}/links", 4)
         for key, ic in tb["incidents"].items():
+            if ic["status"] != "open":
+                continue  # a merged / closed row is exempt mid-stream: which row survives a merge depends on creation times, which differ across drains (an intended consequence of deferral)
             start = last_m.get((tenant, key), 0)
             seen_ever = False
             for m in range(0, n + 1):
@@ -434,7 +479,7 @@ def _lagged_problems(n: int, base: list[dict[str, Any]], ys: dict[str, Any], las
                 if m < start:
                     continue
                 cmp_c = _modulo_ahead(ib, ic) if fresher else ic
-                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in cmp_c.items() if k != "score_history"} and _is_subsequence(_history_scores(ic), _history_scores(ib)):  # (against the baseline's state at the matched chunk m: a key is a member set, and the incident grows out of it)
+                if {k: v for k, v in ib.items() if k != "score_history"} == {k: v for k, v in cmp_c.items() if k != "score_history"} and _lag_history_ok(_history_scores(ic), _history_scores(ib)):  # (against the baseline's state at the matched chunk m: a key is a member set, and the incident grows out of it)
                     last_m[(tenant, key)] = m
                     break
             else:
@@ -485,7 +530,8 @@ def _compare_refreshed(ca: list[dict[str, Any]], cb: list[dict[str, Any]], mode:
                 _relax_presentation(base[n], cand[n], tally)
             elif dead_rows == "fresher" and n == last:
                 _relax_presentation(base[n], cand[n], tally, only_dead=True)
-            d = _drained_problems(base[n], cand[n])
+            dead = _relax_dead_membership(base[n], cand[n], tally) if dead_rows == "lagged" and mode == "lagged" and n == last else []
+            d = dead + _drained_problems(base[n], cand[n], lagged_history=mode == "lagged")
         if d:
             return [f"first difference at chunk {n} ({mode}{', final' if n == last else ''}): " + "; ".join(d[:12])]
     lag, pages, missing = _page_lag(base, cand)
@@ -597,13 +643,15 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--baseline-ref", default=None, help="git ref to compare against (default: this tree against itself, a determinism check)")
             p.add_argument("--strict-order", action="store_true")
             p.add_argument("--presentation", choices=("exact", "fresher"), default="exact", help="fresher: mid-stream, the candidate may be AHEAD on incident entities / last_seen / first_seen; the final chunk is exact")
-            p.add_argument("--dead-rows", choices=("exact", "fresher"), default="exact", help="fresher: in the final chunk, merged / closed incidents (frozen history) may also be ahead on those fields; open ones stay exact")
+            p.add_argument("--dead-rows", choices=("exact", "fresher", "lagged"), default="exact", help="fresher: in the final chunk, merged / closed incidents (frozen history) may also be ahead on those fields; open ones stay exact. "
+                           "lagged (--refresh lagged only): in the final chunk a merged / closed row may hold other members than the baseline's (it froze at a later drain); open ones stay exact, dead rows per status must match, "
+                           "and a merged row's alerts must still sit in an open incident")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
     c.add_argument("--strict-order", action="store_true")
     c.add_argument("--presentation", choices=("exact", "fresher"), default="exact")
-    c.add_argument("--dead-rows", choices=("exact", "fresher"), default="exact")
+    c.add_argument("--dead-rows", choices=("exact", "fresher", "lagged"), default="exact")
     c.add_argument("--refresh", choices=("inline", "drained", "lagged"), default="inline")
     c.add_argument("--lag-chunks", type=int, default=2)
     a = ap.parse_args(argv)

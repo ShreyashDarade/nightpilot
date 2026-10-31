@@ -102,6 +102,29 @@ def _rollup_loop(stop: threading.Event, interval_s: float = 5.0) -> None:
         pass
 
 
+def _audit_chain_loop(stop: threading.Event) -> None:
+    """Links the audit events that requests only INSERTed into each tenant's hash chain (audit.run_due), every ``audit_chain_interval_s``. Leader-only: ONE chainer at a time (lease
+    ``audit-chainer``, short ttl so a dead leader is replaced within seconds); no request ever waits for it. While a tenant has more than a batch pending it keeps going."""
+    from . import audit, leases
+
+    log = logging.getLogger("triagepilot.audit")
+    s = get_settings()
+    interval = max(0.2, s.audit_chain_interval_s)
+    while not stop.is_set():
+        linked = 0
+        try:
+            if leases.try_acquire("audit-chainer", ttl_s=max(10.0, interval * 10)):
+                linked = audit.run_due()
+        except Exception:  # noqa: BLE001
+            log.error("audit chainer pass failed", exc_info=True)
+        if linked < max(1, s.audit_chain_batch):
+            stop.wait(interval)
+    try:
+        leases.release("audit-chainer")  # clean shutdown: hand over immediately
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
     from . import (
@@ -173,6 +196,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
             threading.Thread(target=_connector_loop, args=(stop,), name="connector-poller", daemon=True).start()
             threading.Thread(target=_rollup_loop, args=(stop,), name="rollup-flusher", daemon=True).start()
+            if settings.audit_chain_mode == "deferred":
+                threading.Thread(target=_audit_chain_loop, args=(stop,), name="audit-chainer", daemon=True).start()
         yield
         stop.set()
         otel.shutdown()  # flush pending spans

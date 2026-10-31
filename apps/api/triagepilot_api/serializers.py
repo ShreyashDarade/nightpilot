@@ -249,9 +249,10 @@ def _safe_config(config: dict) -> dict:
     return redact(config)
 
 
-def audit_out(r: AuditEventRow) -> AuditEvent:
+def audit_out(r: AuditEventRow, prev_hash: str | None, hash_: str | None) -> AuditEvent:
+    """``prev_hash``/``hash`` are the event's link in the audit chain (``audit.with_chain``); both are None while the event is still waiting for the chainer (about a second)."""
     return AuditEvent(
         id=r.id, tenant_id=r.tenant_id, actor=r.actor, action=r.action, resource=r.resource,
         result=r.result, timestamp=r.timestamp, correlation_id=r.correlation_id,  # type: ignore[arg-type]
-        source_ip=r.source_ip, details=r.details, prev_hash=r.prev_hash, hash=r.hash,
+        source_ip=r.source_ip, details=r.details, prev_hash=prev_hash, hash=hash_,
     )

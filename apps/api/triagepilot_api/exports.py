@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from tp_telemetry import iso_z, utcnow
 from tp_telemetry.audit_chain import canonical_json
 
+from . import audit
 from .config import get_settings
 from .db.base import tenant_session
 from .db.models import (
@@ -34,6 +35,7 @@ from .db.models import (
     AlertRow,
     AssetRow,
     AuditEventRow,
+    AuditChainRow,
     AuditHeadRow,
     CaseAlertRow,
     CaseEventRow,
@@ -89,9 +91,14 @@ def _write(path: Path, rows: Any) -> tuple[int, int, str]:
 def _table_rows(db: Session, tenant_id: str, name: str, model: Any, store: Any):  # noqa: ANN001, ANN202, ANN401
     # Core rows of just the exported columns, streamed: no ORM entity per row, no per-column getattr loop (that was most of an export's CPU). Datetimes are written as
     # ISO-8601 Z by ``canonical_json`` itself.
-    stmt = select(*_columns(model)).where(model.tenant_id == tenant_id)
-    if hasattr(model, "seq"):
-        stmt = stmt.order_by(model.seq)
+    if name == "audit_events":  # an event's hash and link live in audit_chain (None here while the event is still unchained): ship them with the event, plus its chain position
+        cols = [c for c in _columns(model) if c.name not in ("prev_hash", "hash")]
+        stmt = (select(*cols, AuditChainRow.pos.label("pos"), AuditChainRow.prev_hash.label("prev_hash"), AuditChainRow.hash.label("hash")).outerjoin(AuditChainRow, AuditChainRow.event_id == AuditEventRow.id)
+                .where(AuditEventRow.tenant_id == tenant_id).order_by(AuditEventRow.seq))
+    else:
+        stmt = select(*_columns(model)).where(model.tenant_id == tenant_id)
+        if hasattr(model, "seq"):
+            stmt = stmt.order_by(model.seq)
     for row in db.execute(stmt.execution_options(yield_per=2000)):
         d = dict(row._mapping)
         if name == "raw_events":
@@ -136,6 +143,7 @@ def generate(tenant_id: str, export_id: str) -> str:
         with tenant_session(tenant_id, read_only=True) as db:
             head = db.get(AuditHeadRow, tenant_id)
             chain = {"count": head.count, "last_hash": head.last_hash} if head else {"count": 0, "last_hash": None}
+            chain["unchained_events"] = audit.pending_stats(db, tenant_id)[0]  # in audit_events.ndjson with hash null: the chainer had not linked them when this export was cut
         manifest = {"format": "triagepilot-export/1", "export_id": export_id, "tenant_id": tenant_id, "created_at": iso_z(utcnow()), "files": files, "audit_chain_head": chain,
                     "notes": ["secrets, credentials, sessions and token hashes are never exported", "raw_events payloads are included unless removed by retention (payload: null)"]}
         mtext = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")

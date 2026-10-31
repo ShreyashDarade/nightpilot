@@ -13,11 +13,13 @@ from tp_telemetry import utcnow
 from triagepilot_schemas import AuditEvent, Overview, Priority, TrendPoint
 
 from .. import ai_service, perf
+from ..audit import with_chain
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import (
     LEAN_RUN,
     ActionRequestRow,
     AlertRow,
+    AuditChainRow,
     AuditEventRow,
     CaseRow,
     ConnectorRow,
@@ -154,7 +156,7 @@ def audit_events(
 ):
     ctx.require(Permission.AUDIT_READ, "audit")
     off = decode_cursor(cursor)
-    stmt = select(AuditEventRow).where(AuditEventRow.tenant_id == ctx.tenant_id)
+    stmt = with_chain(select(AuditEventRow).where(AuditEventRow.tenant_id == ctx.tenant_id))  # (event, pos, prev_hash, hash): the link is None while the event is still unchained
     if actor:
         stmt = stmt.where(AuditEventRow.actor == actor)
     if resource:
@@ -165,6 +167,7 @@ def audit_events(
         stmt = stmt.where(AuditEventRow.timestamp >= from_)
     if to:
         stmt = stmt.where(AuditEventRow.timestamp <= to)
-    rows = ctx.db.execute(stmt.order_by(AuditEventRow.seq.desc()).offset(off).limit(limit + 1)).scalars().all()
+    # newest first IN CHAIN ORDER (so the page reads as the chain does: each event's prev_hash is the next row's hash); events the chainer has not linked yet come first, by seq
+    rows = ctx.db.execute(stmt.order_by(AuditChainRow.pos.desc().nulls_first(), AuditEventRow.seq.desc()).offset(off).limit(limit + 1)).all()
     page, nxt = paginate(list(rows), off, limit)
-    return ok(ctx, [audit_out(r) for r in page], nxt)
+    return ok(ctx, [audit_out(r, prev_hash, hash_) for r, _pos, prev_hash, hash_ in page], nxt)

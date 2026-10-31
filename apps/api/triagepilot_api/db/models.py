@@ -215,7 +215,8 @@ class AuditSinkRow(Base):
     config: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # non-secret settings only
     secret_ref: Mapped[str | None] = mapped_column(String(300), nullable=True)  # S3 secret access key
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    shipped_seq: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), default=0)  # highest audit seq the sink has acknowledged
+    shipped_pos: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), default=0)  # highest chain position the sink has acknowledged (the watermark: chain order, not seq)
+    shipped_seq: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), default=0)  # seq of the event at shipped_pos (informational)
     shipped_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # hash of that event (the next batch must chain from it)
     last_shipped_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_error_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -662,15 +663,37 @@ class AuditEventRow(Base):
     correlation_id: Mapped[str] = mapped_column(String(64))
     source_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     details: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
-    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    hash: Mapped[str] = mapped_column(String(64))
+    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # LEGACY: events written before migration 0037 carry their link here; the chain of record is audit_chain
+    hash: Mapped[str | None] = mapped_column(String(64), nullable=True)  # LEGACY (as above); NULL for every event written since: a request only inserts the event and the chainer links it
 
 
 class AuditHeadRow(Base):
+    """The tenant's chain head: the hash of the last chained event and how many events are chained. Written only by the chainer (and by the inline mode's own transaction)."""
+
     __tablename__ = "audit_heads"
     tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     last_hash: Mapped[str] = mapped_column(String(64))
     count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AuditChainRow(Base):
+    """One link of a tenant's audit hash chain, append-only: ``hash = sha256(prev_hash || canonical_json(event))`` for the event ``event_id``, at position ``pos`` (1-based, gapless per tenant).
+    The event rows themselves are never touched after the INSERT; the chain lives here so that a request never needs a lock to write one."""
+
+    __tablename__ = "audit_chain"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    pos: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=False)
+    event_id: Mapped[str] = mapped_column(String(64), unique=True)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+
+
+class AuditPendingRow(Base):
+    """An audit event that is stored but not yet in the chain (deleted by the chainer in the transaction that links it). The unchained tail is exactly this table."""
+
+    __tablename__ = "audit_pending"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
 
 
 class IncidentRow(Base):
@@ -1022,7 +1045,7 @@ def _forbid(*_: Any, **__: Any) -> None:
     raise AppendOnlyError("this table is append-only")
 
 
-for _model in (AuditEventRow, CaseEventRow):
+for _model in (AuditEventRow, AuditChainRow, CaseEventRow):
     event.listen(_model, "before_update", _forbid)
     event.listen(_model, "before_delete", _forbid)
 
@@ -1031,7 +1054,7 @@ TENANT_SCOPED_TABLES = [
     for t in (
         ConnectorRow, IdempotencyRow, RawEventRow, DeadLetterRow, AlertRow, NormalizedEventRow, AlertLinkRow,
         EvidenceRow, RunEvidenceRow, InvestigationRunRow, RunFeedbackRow, CaseRow, CaseAlertRow, CaseEventRow,
-        ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, IncidentRow, PageRow, DecoyRow,
+        ActionRequestRow, AssetRow, KnowledgeDocRow, AuditEventRow, AuditHeadRow, AuditChainRow, AuditPendingRow, IncidentRow, PageRow, DecoyRow,
         AgentIdentityRow, AgentViolationRow, HuntRow, HuntVersionRow, HuntExecutionRow, VulnerabilityRow, ReportRow,
         ReportScheduleRow, AIProviderKeyRow, AISettingsRow, AIUsageRow, MetricRollupRow, RollupStateRow, TenantSecretRow, ScimTokenRow, ConnectorStateRow, ConnectorJobRow, NotificationChannelRow, NotificationDeliveryRow, AuditSinkRow, TenantPolicyRow, DetectionRuleRow, RetentionPolicyRow, RetentionRunRow, DataExportRow, CaseTaskRow,
     )

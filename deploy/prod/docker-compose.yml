@@ -355,6 +355,11 @@ services:
       TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
       TP_MONITOR_DB_PASSWORD_FILE: /run/secrets/monitor_db_password
     secrets: [postgres_owner_password, app_db_password, backup_db_password, monitor_db_password, minio_backup_secret_key, walg_libsodium_key]
+    depends_on:
+      # first boot (fresh volume): the image's temporary initdb server inherits archive_mode=on from the command line above, so every WAL segment it
+      # closes runs wal-push against the bucket. With MinIO not up (or the bucket not created yet) the archiver retried, the temporary server hung
+      # 60 s on shutdown, the healthcheck failed and `up --wait` aborted (gate r8). minio-setup completes only once MinIO is healthy and tp-backups exists.
+      minio-setup: {condition: service_completed_successfully}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro

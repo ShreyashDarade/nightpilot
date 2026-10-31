@@ -53,6 +53,7 @@ class VerifyOut(BaseModel):
     checked_events: int = 0
     sink_checked: bool = False  # False: only the in-app chain could be checked (no sink / syslog cannot be read back)
     reason: str | None = None
+    unchained_events: int = 0  # stored but not yet in the chain (not covered by this check; about a second of writes when the chainer is healthy)
 
 
 def _out(ctx: RequestContext, row: AuditSinkRow | None) -> SinkOut:
@@ -62,12 +63,12 @@ def _out(ctx: RequestContext, row: AuditSinkRow | None) -> SinkOut:
     if row.kind == "s3":
         cfg["secret_access_key_set"] = bool(row.secret_ref)
     through = None
-    if row.shipped_seq:
-        from ..db.models import AuditEventRow
+    if row.shipped_pos:
+        from ..db.models import AuditChainRow
 
-        through = ctx.db.execute(select(AuditEventRow.id).where(AuditEventRow.tenant_id == ctx.tenant_id, AuditEventRow.seq == row.shipped_seq)).scalar_one_or_none()
+        through = ctx.db.execute(select(AuditChainRow.event_id).where(AuditChainRow.tenant_id == ctx.tenant_id, AuditChainRow.pos == row.shipped_pos)).scalar_one_or_none()
     return SinkOut(kind=row.kind, config=cfg, enabled=bool(row.enabled and row.kind != "none"), last_shipped_at=row.last_shipped_at,
-                   lag_events=sink_svc.lag_events(ctx.db, ctx.tenant_id, int(row.shipped_seq or 0)) if row.kind != "none" else 0, status=sink_svc.status_of(row),
+                   lag_events=sink_svc.lag_events(ctx.db, ctx.tenant_id, int(row.shipped_pos or 0)) if row.kind != "none" else 0, status=sink_svc.status_of(row),
                    last_error_category=row.last_error_category, consecutive_failures=row.consecutive_failures, shipped_through=through)
 
 
@@ -96,7 +97,7 @@ def put_sink(body: SinkIn, request: Request, ctx: RequestContext = Depends(curre
     enabled = body.kind != "none" and (body.enabled if body.enabled is not None else True)
     now = utcnow()
     if row is None:
-        row = AuditSinkRow(tenant_id=ctx.tenant_id, kind="none", config={}, enabled=False, shipped_seq=0, consecutive_failures=0)
+        row = AuditSinkRow(tenant_id=ctx.tenant_id, kind="none", config={}, enabled=False, shipped_pos=0, shipped_seq=0, consecutive_failures=0)
         ctx.db.add(row)
     if body.kind == "s3":
         if not cfg.get("access_key_id"):
@@ -111,7 +112,7 @@ def put_sink(body: SinkIn, request: Request, ctx: RequestContext = Depends(curre
     destination_changed = after != before
     row.kind, row.config, row.enabled = body.kind, cfg, enabled
     if destination_changed and body.kind != "none":
-        row.shipped_seq, row.shipped_hash, row.last_shipped_at = 0, None, None  # a new destination gets the whole log, from the start, chained
+        row.shipped_pos, row.shipped_seq, row.shipped_hash, row.last_shipped_at = 0, 0, None, None  # a new destination gets the whole log, from the start, chained
     if destination_changed or not enabled:
         row.chain_error, row.consecutive_failures, row.last_error_category, row.next_attempt_at = None, 0, None, None
     elif enabled:
@@ -130,4 +131,4 @@ def verify_sink(ctx: RequestContext = Depends(current)):
     ctx.audit("admin.audit_sink.verify", "audit_sink", {"ok": res.ok, "checked_events": res.checked_events, "sink_checked": res.sink_checked, "broken_at": res.broken_at},
               result="success" if res.ok else "failure")
     return ok(ctx, VerifyOut(ok=res.ok, verified_through=res.verified_through, broken_at=res.broken_at, checked_events=res.checked_events, sink_checked=res.sink_checked,
-                             reason=res.reason))
+                             reason=res.reason, unchained_events=res.unchained))

@@ -1007,8 +1007,8 @@ class AuditEvent(Model):
     correlation_id: str
     source_ip: str | None = None
     details: dict[str, Any] = {}
-    prev_hash: str | None = None  # hash chain for integrity (FR-013)
-    hash: str
+    prev_hash: str | None = None  # hash chain for integrity (FR-013); None while the event waits for the chainer (about a second)
+    hash: str | None = None  # None until the chainer has linked the event
 
 
 ScoreInputs.model_rebuild()

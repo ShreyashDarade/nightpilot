@@ -100,6 +100,11 @@ AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method
 OUTBOUND_BLOCKED = Counter("tp_outbound_blocked_total", "Outbound destinations refused by the SSRF guard", ["reason"], registry=REGISTRY)
 NOTIFICATIONS = Counter("tp_notifications_total", "Notification deliveries by channel kind and result", ["kind", "result"], registry=REGISTRY)
 
+AUDIT_CHAIN_PENDING = Gauge("tp_audit_chain_pending_events", "Audit events stored but not yet linked into the hash chain (the unchained tail, summed over tenants, as the chainer last saw it)", registry=REGISTRY, multiprocess_mode="max")
+AUDIT_CHAIN_LAG = Gauge("tp_audit_chain_lag_seconds", "Age of the oldest audit event that is not yet in the hash chain (max across tenants): how long an event can be altered undetected by a database owner. 0 = nothing pending", registry=REGISTRY, multiprocess_mode="max")
+AUDIT_CHAIN_LAST_RUN = Gauge("tp_audit_chain_last_run_timestamp_seconds", "Unix time of the last completed chainer pass (any process): a stalled chainer stops moving this", registry=REGISTRY, multiprocess_mode="max")
+AUDIT_CHAIN_SECONDS = Histogram("tp_audit_chain_batch_seconds", "One chainer transaction (lock the head, link up to a batch of events, commit)", buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5), registry=REGISTRY)
+AUDIT_CHAIN_LINKED = Counter("tp_audit_chain_linked_total", "Audit events linked into the hash chain", registry=REGISTRY)
 AUDIT_SINK_LAG = Gauge("tp_audit_sink_lag_events", "Audit events written but not yet shipped to the external sink (max across tenants)", registry=REGISTRY, multiprocess_mode="max")
 AUDIT_SINK_LAST_SHIPPED = Gauge("tp_audit_sink_last_shipped_timestamp_seconds", "Unix time of the last successful audit shipment (0 = never)", registry=REGISTRY, multiprocess_mode="max")
 

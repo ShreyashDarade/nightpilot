@@ -1,6 +1,7 @@
 """Audit export (FR-013): the tenant's audit events as JSONL or CSV, with the chain-verification metadata a recipient needs to check them without trusting us.
 
-Every event keeps its ``seq``, ``prev_hash`` and ``hash``; the metadata says whether each event's hash recomputes from its own fields, whether the exported events link
+Only events that are already in the hash chain are exported, in chain order (``pos``); the few stored in the last moments that are not chained yet are counted in the metadata
+(``unchained_tail``, header ``X-Audit-Unchained``). Every event keeps its ``seq``, ``pos``, ``prev_hash`` and ``hash``; the metadata says whether each event's hash recomputes from its own fields, whether the exported events link
 to one another, and (for an unfiltered export) whether they are the tenant's COMPLETE chain ending at the live chain head. JSONL carries the metadata as a final ``_chain``
 line and in headers; CSV carries it in headers only (a CSV has no room for it). The export itself is audited, and it never leaves the caller's tenant."""
 
@@ -20,8 +21,9 @@ from tp_authz import Permission
 from tp_telemetry import iso_z, utcnow
 from tp_telemetry.audit_chain import GENESIS_HASH, canonical_json, compute_audit_hash, verify_chain
 
+from ..audit import pending_stats
 from ..context import RequestContext, UnitOfWorkRoute, current
-from ..db.models import AuditEventRow, AuditHeadRow
+from ..db.models import AuditChainRow, AuditEventRow, AuditHeadRow
 from ..ratelimit import limit
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["audit"])
@@ -30,9 +32,9 @@ MAX_EXPORT_ROWS = 100_000
 CSV_COLUMNS = ["seq", "id", "timestamp", "actor", "action", "resource", "result", "correlation_id", "source_ip", "details", "prev_hash", "hash"]
 
 
-def _event(r: AuditEventRow) -> dict[str, Any]:
-    return {"seq": r.seq, "id": r.id, "tenant_id": r.tenant_id, "timestamp": iso_z(r.timestamp), "actor": r.actor, "action": r.action, "resource": r.resource, "result": r.result,
-            "correlation_id": r.correlation_id, "source_ip": r.source_ip, "details": r.details, "prev_hash": r.prev_hash, "hash": r.hash}
+def _event(r: AuditEventRow, pos: int, prev_hash: str, hash_: str) -> dict[str, Any]:
+    return {"seq": r.seq, "pos": pos, "id": r.id, "tenant_id": r.tenant_id, "timestamp": iso_z(r.timestamp), "actor": r.actor, "action": r.action, "resource": r.resource, "result": r.result,
+            "correlation_id": r.correlation_id, "source_ip": r.source_ip, "details": r.details, "prev_hash": prev_hash, "hash": hash_}
 
 
 def _safe_cell(v: Any) -> str:  # noqa: ANN401
@@ -46,7 +48,9 @@ def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl"
                  actor: str | None = Query(None, max_length=64), resource: str | None = Query(None, max_length=200), action: str | None = Query(None, max_length=64),
                  from_: datetime | None = Query(None, alias="from"), to: datetime | None = None, limit_rows: int = Query(MAX_EXPORT_ROWS, ge=1, le=MAX_EXPORT_ROWS, alias="limit")) -> Response:
     ctx.require(Permission.AUDIT_READ, "audit")
-    stmt = select(AuditEventRow).where(AuditEventRow.tenant_id == ctx.tenant_id)  # the tenant comes from the token, never from a parameter
+    # CHAINED events only, in chain order (the unchained tail, about a second of writes, is reported in the metadata, not exported without a hash)
+    stmt = (select(AuditEventRow, AuditChainRow.pos, AuditChainRow.prev_hash, AuditChainRow.hash).join(AuditChainRow, AuditChainRow.event_id == AuditEventRow.id)
+            .where(AuditEventRow.tenant_id == ctx.tenant_id, AuditChainRow.tenant_id == ctx.tenant_id))  # the tenant comes from the token, never from a parameter
     if actor:
         stmt = stmt.where(AuditEventRow.actor == actor)
     if resource:
@@ -57,10 +61,11 @@ def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl"
         stmt = stmt.where(AuditEventRow.timestamp >= from_)
     if to:
         stmt = stmt.where(AuditEventRow.timestamp <= to)
-    rows = list(ctx.db.execute(stmt.order_by(AuditEventRow.seq).limit(limit_rows + 1).execution_options(yield_per=2000)).scalars())
+    rows = list(ctx.db.execute(stmt.order_by(AuditChainRow.pos).limit(limit_rows + 1).execution_options(yield_per=2000)).all())
     truncated = len(rows) > limit_rows
     rows = rows[:limit_rows]
-    events = [_event(r) for r in rows]
+    events = [_event(r, pos, link_prev, link_hash) for r, pos, link_prev, link_hash in rows]
+    unchained = pending_stats(ctx.db, ctx.tenant_id)
     subset = bool(actor or resource or action)  # a filtered subset has gaps by definition: it can be checked event by event, not as a chain
     hashes_ok = all(compute_audit_hash(e["prev_hash"], e) == e["hash"] for e in events)
     linked: bool | None = None
@@ -78,6 +83,7 @@ def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl"
         "first_prev_hash": (events[0]["prev_hash"] or GENESIS_HASH) if events else None, "last_hash": events[-1]["hash"] if events else None,
         "event_hashes_valid": hashes_ok, "linked": linked, "complete_chain": complete,
         "chain_head": {"count": head.count, "last_hash": head.last_hash} if head else None,
+        "unchained_tail": {"events": unchained[0], "oldest_age_seconds": round(unchained[1], 3)},  # stored but not yet hash-chained: NOT in this export
         "algorithm": "hash = sha256(prev_hash + canonical_json({id, tenant_id, actor, action, resource, result, timestamp, correlation_id, source_ip, details})); genesis prev_hash = 64 zeros",
     }
     if format == "jsonl":
@@ -98,7 +104,7 @@ def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl"
     headers = {
         "Content-Disposition": f'attachment; filename="audit-{ctx.tenant_id}-{utcnow().strftime("%Y%m%dT%H%M%SZ")}.{ext}"', "Cache-Control": "no-store",
         "X-Export-SHA256": digest, "X-Audit-Count": str(len(events)), "X-Audit-Truncated": str(truncated).lower(), "X-Audit-Event-Hashes-Valid": str(hashes_ok).lower(),
-        "X-Audit-Complete-Chain": str(complete).lower(), "X-Audit-Last-Hash": meta["last_hash"] or "", "X-Audit-Head-Hash": (head.last_hash if head else "") or "",
+        "X-Audit-Complete-Chain": str(complete).lower(), "X-Audit-Last-Hash": meta["last_hash"] or "", "X-Audit-Head-Hash": (head.last_hash if head else "") or "", "X-Audit-Unchained": str(unchained[0]),
     }
     return Response(content=payload.encode("utf-8"), media_type=media, headers=headers)
 

@@ -69,6 +69,9 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     s = get_settings()
     init_engine(s)
+    from . import profiler
+
+    profiler.start("intake-worker", s)  # TP_PROFILE_HZ > 0 only
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

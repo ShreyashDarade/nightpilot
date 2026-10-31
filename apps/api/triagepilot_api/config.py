@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     incident_hits_per_process: int = 100000  # TP_INCIDENT_HITS_PER_PROCESS: the same, over every tenant of the process
     incident_quarantine_attempts: int = 5  # TP_INCIDENT_QUARANTINE_ATTEMPTS: refresh failures of one seed before it is set aside
     incident_quarantine_cooldown_s: float = 600.0  # TP_INCIDENT_QUARANTINE_COOLDOWN_S: a quarantined seed is put back in the queue after this long
+    profile_hz: float = 0.0  # TP_PROFILE_HZ: in-process sampling profiler (stdlib; see profiler.py); 0 = off, max 200. Writes collapsed stacks to files, never serves them
+    profile_dir: str = "/tmp/tp-profile"  # TP_PROFILE_DIR: where the profiler writes (mode 0600 files)
+    profile_dump_s: float = 30.0  # TP_PROFILE_DUMP_S: how often the cumulative file is rewritten (0 = only on SIGUSR1 / exit)
     audit_chain_mode: str = "deferred"  # TP_AUDIT_CHAIN_MODE: deferred = a request only INSERTS its audit events (no lock) and the leader chainer links them within audit_chain_interval_s; inline = chained inside the request's own transaction (tests, single-process dev)
     audit_chain_interval_s: float = 1.0  # TP_AUDIT_CHAIN_INTERVAL_S: how often the chainer leader looks for unchained events (the chain lag is about this)
     audit_chain_batch: int = 2000  # TP_AUDIT_CHAIN_BATCH: events one chainer transaction links per tenant

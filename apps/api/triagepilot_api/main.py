@@ -189,6 +189,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             boot_recovery()
         except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
             logging.getLogger("triagepilot.run_executor").warning("run recovery skipped", exc_info=True)
+        from . import profiler
+
+        profiler.start("api", settings)  # TP_PROFILE_HZ > 0 only
         stop = threading.Event()
         if intake.resolve_mode(settings) == "async" and settings.intake_consumers > 0:
             intake.start_consumers(stop, settings.intake_consumers)  # normalize -> score -> correlate in batches (or run `python -m triagepilot_api.intake_worker` elsewhere)

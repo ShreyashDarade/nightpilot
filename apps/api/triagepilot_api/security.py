@@ -88,12 +88,14 @@ class InflightLimitMiddleware:
         s = get_settings()
         size = max(2, s.max_inflight or s.db_pool_size)
         ing = min(size - 1, s.ingest_inflight or max(2, size // 3))
-        key = (size, ing, s.inflight_min, s.inflight_wait_s, s.ingest_inflight_wait_s, s.internal_inflight, s.internal_inflight_wait_s, s.adaptive_inflight, s.inflight_tier0_reserve)
+        key = (size, ing, s.inflight_min, s.inflight_wait_s, s.ingest_inflight_wait_s, s.internal_inflight, s.internal_inflight_wait_s, s.adaptive_inflight, s.inflight_tier0_reserve, s.inflight_queue_budget_s)
         if key != self._key:
             internal = max(1, s.internal_inflight)
             self._gates = {
-                "console": Gate("console", min_limit=s.inflight_min, max_limit=max(1, size - ing), wait_cap_s=s.inflight_wait_s, reserve=max(0, s.inflight_tier0_reserve), adaptive=s.adaptive_inflight),
-                "ingest": Gate("ingest", min_limit=2, max_limit=max(1, ing), wait_cap_s=s.ingest_inflight_wait_s, adaptive=s.adaptive_inflight),
+                "console": Gate("console", min_limit=s.inflight_min, max_limit=max(1, size - ing), wait_cap_s=s.inflight_wait_s, reserve=max(0, s.inflight_tier0_reserve), adaptive=s.adaptive_inflight,
+                                 queue_budget_s=s.inflight_queue_budget_s),
+                "ingest": Gate("ingest", min_limit=2, max_limit=max(1, ing), wait_cap_s=s.ingest_inflight_wait_s, adaptive=s.adaptive_inflight,
+                                queue_budget_s=2 * s.inflight_queue_budget_s if s.inflight_queue_budget_s > 0 else 0.0),
                 "internal": Gate("internal", min_limit=internal, max_limit=internal, wait_cap_s=s.internal_inflight_wait_s, adaptive=False),
             }
             self._key = key

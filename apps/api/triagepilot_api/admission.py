@@ -7,15 +7,18 @@ saturated makes every process cost ~2.4x the CPU, so nominal load again needs mo
 
 What this module does, per pool (``console``, ``ingest``, ``internal``):
 
-* ``AdaptiveLimit``: an AIMD limit on concurrent requests, driven by how long requests HOLD a slot (not by CPU, which a gate cannot see per request). Once a second it compares the
-  window's median hold time with a low-load baseline (the lowest window median of the last minute). Queueing plus a median above 2x the baseline, or a long queue wait, cuts the limit by
-  20% (at most once per 2 windows); queueing with a healthy median adds 1; an idle window adds 1 back. Bounded by ``[min_limit, max_limit]``; it starts at the maximum.
-* ``Gate``: the slots, a wait queue ordered by tier then arrival, a wait CAP (a request that cannot get a slot within it is refused at once, instead of being served late), and a
-  ``Retry-After`` estimated from the queue length and the recent throughput.
+* ``AdaptiveLimit``: a gradient controller (Netflix "Gradient2" style) for the number of requests served at once. Its only signal is how long requests HOLD a slot compared with a baseline
+  taken from CALM windows (nothing queued, limit at its maximum). Once a second: ``gradient = clamp(baseline / median hold, 0.5, 1)``, and 1 inside a dead band up to 1.5x the baseline;
+  ``limit <- 0.8 limit + 0.2 (limit x gradient + sqrt(limit))``. With healthy hold times the limit GROWS (by about sqrt(limit) x 0.2 a window) whether or not requests are queued, because a
+  queue with healthy hold times means the limit is too LOW; with holds at 1.5x the baseline it settles near 9, at 2x near 4, never at a floor by accident. Queue waits and refusals are
+  deliberately NOT inputs: they follow from the limit itself, and cutting the limit because requests wait only makes them wait longer (the first version did, r12).
+* ``Gate``: the slots, a wait queue ordered by tier then arrival, a DOOR CHECK (a request is refused at once when the queue ahead of it already implies a wait beyond
+  ``queue_budget_s``, ``(queued + 1) x recent hold / limit``), the wait CAP as a backstop, and a ``Retry-After`` estimated from the queue and the recent throughput.
 * Tiers: tier 0 (``/internal``, auth, ``/me``) is never shed and may use ``reserve`` slots beyond the limit; tier 1 is everything else; tier 2 (hunts, reports, overview, exports, search)
-  is refused first: while the gate is ``busy`` it is admitted only below half the limit, while ``overloaded`` not at all.
+  is refused first, from the INSTANTANEOUS state (no sticky flag): while requests are queueing it is admitted only below half the limit, while the queue is long or the holds are inflated
+  not at all, except that one tier 2 request is always admitted when none is in flight (the console keeps a trickle of overview and soc-metrics).
 
-Everything runs on the event loop of one process: no locks. ``TP_ADAPTIVE_INFLIGHT=0`` freezes the limits at their maximum (the tiers and the wait cap still apply).
+Everything runs on the event loop of one process: no locks. ``TP_ADAPTIVE_INFLIGHT=0`` freezes the limits at their maximum (the tiers, the door check and the wait cap still apply).
 """
 
 from __future__ import annotations
@@ -28,17 +31,20 @@ import statistics
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 TIER0_PREFIXES = ("/internal/v1/", "/v1/auth/", "/v1/me")
 TIER2_PREFIXES = ("/v1/hunts/run", "/v1/hunts/executions/", "/v1/reports", "/v1/overview", "/v1/search", "/v1/admin/exports")
 TIER2_SUFFIXES = ("/export", "/download")
 
 MIN_SAMPLES = 5  # completed requests a window needs before its median means anything
-BASELINE_SPAN_S = 60.0
-SHRINK_FACTOR = 0.8
-GROW_RATIO, SHRINK_RATIO = 1.5, 2.0
+GROW_RATIO, SHRINK_RATIO = 1.5, 2.0  # the dead band ends at 1.5x the baseline; 2x counts as inflated
+SMOOTHING = 0.2  # how far one window moves the limit towards its target
+BASELINE_RISE = 1.05  # a calm window may raise the baseline by at most 5%: a slower steady state is learned, a saturated window is not
+BASELINE_FALL = 0.5  # and pulls it down at once (the baseline is a floor-ish estimate of an unloaded hold time)
+HOLD_ALPHA = 0.1  # EWMA of recent hold times, for the door check
 THROUGHPUT_SPAN_S = 5.0
+MAX_IDLE_CATCHUP = 20  # windows of idle growth applied after a long pause
 
 
 def tier_of(path: str) -> int:
@@ -56,104 +62,116 @@ class Shed(Exception):  # noqa: N818 - not an error: the request is refused on p
         self.reason, self.tier, self.retry_after_s = reason, tier, retry_after_s
 
 
+_ticket_ids = itertools.count()
+
+
 @dataclass
 class Ticket:
     tier: int
     started: float
     waited_s: float = 0.0
+    id: int = field(default_factory=lambda: next(_ticket_ids))
 
 
 class AdaptiveLimit:
-    """The AIMD controller (pure: it only sees ``observe`` calls and the clock you give it)."""
+    """The gradient controller (pure: it only sees ``observe`` / ``tick`` calls and the clock you give it)."""
 
-    def __init__(self, min_limit: int, max_limit: int, *, wait_cap_s: float, window_s: float = 1.0, adaptive: bool = True,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, min_limit: int, max_limit: int, *, window_s: float = 1.0, adaptive: bool = True, clock: Callable[[], float] = time.monotonic,
+                 wait_cap_s: float | None = None) -> None:
         self.min_limit, self.max_limit = max(1, min(min_limit, max_limit)), max(1, max_limit)
-        self.limit = self.max_limit
-        self.wait_cap_s, self.window_s, self.adaptive, self._clock = wait_cap_s, window_s, adaptive, clock
+        self._limit = float(self.max_limit)
+        self.window_s, self.adaptive, self._clock = window_s, adaptive, clock
+        self.wait_cap_s = wait_cap_s  # (informational: waits are no longer an input)
         self._started = clock()
         self._holds: list[float] = []
-        self._waits: list[float] = []
         self._queued = False
         self._shed = 0
-        self._baselines: deque[tuple[float, float]] = deque()  # (window end, median hold)
-        self._cooldown = 0
-        self.overloaded = False  # the last window showed a long queue wait or the limit was cut
-        self.slow = False  # the last window's median hold was well above the baseline
+        self._base: float | None = None
+        self.ratio: float | None = None  # the last window's median hold over the baseline (None: no information)
+        self.hold_estimate: float | None = None  # EWMA of recent hold times
+
+    # ------------------------------------------------------------ views
+    @property
+    def limit(self) -> int:
+        return max(self.min_limit, min(self.max_limit, int(round(self._limit))))
+
+    @limit.setter
+    def limit(self, value: float) -> None:
+        self._limit = float(max(self.min_limit, min(self.max_limit, value)))
+
+    def baseline(self) -> float | None:
+        return self._base
+
+    @property
+    def inflated(self) -> bool:
+        """The last window's holds were at least 2x the baseline: the process is past its knee."""
+        return self.ratio is not None and self.ratio >= SHRINK_RATIO
 
     # ------------------------------------------------------------ input
     def note_queued(self) -> None:
         self._queued = True
 
     def note_shed(self) -> None:
-        """A request was refused at the wait cap: the slots are not freeing up. Counts even when NOTHING completes (a total stall has no hold times to look at)."""
+        """Counted for the record; refusals are NOT a control input."""
         self._shed += 1
 
-    def observe(self, hold_s: float, waited_s: float) -> None:
+    def observe(self, hold_s: float, waited_s: float = 0.0) -> None:  # noqa: ARG002 - the wait is not an input (see the module docstring)
         self._holds.append(hold_s)
-        self._waits.append(waited_s)
-        self._maybe_roll()
+        self.hold_estimate = hold_s if self.hold_estimate is None else (1 - HOLD_ALPHA) * self.hold_estimate + HOLD_ALPHA * hold_s
+        self._maybe_roll(0.0)
 
-    def tick(self) -> None:
-        """Called by the gate on every admission too, so an idle process still rolls its windows (the limit recovers after the load is gone)."""
-        self._maybe_roll()
+    def tick(self, oldest_active_s: float = 0.0) -> None:
+        """Called by the gate on every admission too, so an idle process still rolls its windows (the limit recovers after the load is gone).
+        ``oldest_active_s``: age of the oldest request still holding a slot, a lower bound for hold times when NOTHING completes (a stall)."""
+        self._maybe_roll(oldest_active_s)
 
     # ------------------------------------------------------------ the window
-    def baseline(self) -> float | None:
-        return min((m for _t, m in self._baselines), default=None)
-
-    def _maybe_roll(self) -> None:
+    def _maybe_roll(self, oldest_active_s: float) -> None:
         now = self._clock()
         if now - self._started < self.window_s:
             return
-        windows_elapsed = max(1, int((now - self._started) / self.window_s))
+        windows = max(1, int((now - self._started) / self.window_s))
         self._started = now
-        holds, waits, queued, shed = self._holds, self._waits, self._queued, self._shed
-        self._holds, self._waits, self._queued, self._shed = [], [], False, 0
-        while self._baselines and now - self._baselines[0][0] > BASELINE_SPAN_S:
-            self._baselines.popleft()
-        if self._cooldown > 0:
-            self._cooldown = max(0, self._cooldown - windows_elapsed)
-        if len(holds) < MIN_SAMPLES:
-            self.slow = False
-            self.overloaded = bool(shed) or (self.limit < self.max_limit and self.overloaded and queued)
-            if shed and self.adaptive and self._cooldown == 0:
-                self.limit = max(self.min_limit, int(self.limit * SHRINK_FACTOR))
-                self._cooldown = 2
-            elif not queued and self.limit < self.max_limit and self.adaptive:  # nothing is waiting: give a step back (recovery after the load is gone)
-                self.limit = min(self.max_limit, self.limit + windows_elapsed)
-            return
-        median = statistics.median(holds)
-        self._baselines.append((now, median))
-        base = self.baseline() or median
-        wait_p95 = sorted(waits)[int(0.95 * (len(waits) - 1))]
-        self.slow = median > GROW_RATIO * base
-        long_wait = wait_p95 > 0.5 * self.wait_cap_s or shed > 0
-        self.overloaded = long_wait or (queued and median > SHRINK_RATIO * base)
+        holds, queued = self._holds, self._queued
+        self._holds, self._queued, self._shed = [], False, 0
+        median: float | None = None
+        if len(holds) >= MIN_SAMPLES:
+            median = statistics.median(holds)
+            if not queued and self._limit >= self.max_limit - 1e-9:  # a calm window: the only kind that teaches the baseline
+                if self._base is None:
+                    self._base = median
+                elif median <= self._base:
+                    self._base = (1 - BASELINE_FALL) * self._base + BASELINE_FALL * median
+                else:
+                    self._base = min(median, self._base * BASELINE_RISE)
+        elif self._base is not None and queued and oldest_active_s > SHRINK_RATIO * self._base:
+            median = oldest_active_s  # nothing finished but requests have been inside for a long time: a stall (a censored hold time)
+        if median is None or self._base is None:
+            self.ratio, gradient = None, 1.0
+        else:
+            self.ratio = median / self._base
+            gradient = 1.0 if self.ratio <= GROW_RATIO else max(0.5, min(1.0, 1.0 / self.ratio))
         if not self.adaptive:
             return
-        if self.overloaded and self._cooldown == 0:
-            self.limit = max(self.min_limit, int(self.limit * SHRINK_FACTOR))
-            self._cooldown = 2
-        elif queued and median <= GROW_RATIO * base:
-            self.limit = min(self.max_limit, self.limit + 1)
-        elif not queued and self.limit < self.max_limit:
-            self.limit = min(self.max_limit, self.limit + 1)
+        self._step(gradient)
+        for _ in range(min(windows - 1, MAX_IDLE_CATCHUP)):  # windows that passed with no requests at all: nothing slow about them
+            self._step(1.0)
 
-    @property
-    def state(self) -> str:
-        if self.overloaded or self.limit < self.max_limit and self.slow:
-            return "overload"
-        return "busy" if self.slow or self.limit < self.max_limit else "normal"
+    def _step(self, gradient: float) -> None:
+        target = self._limit * gradient + math.sqrt(self._limit)
+        self._limit = max(float(self.min_limit), min(float(self.max_limit), (1 - SMOOTHING) * self._limit + SMOOTHING * target))
 
 
 class Gate:
     """The slots of one pool. ``acquire`` returns a ``Ticket`` or raises ``Shed``; ``release`` frees the slot and admits the longest-waiting highest tier."""
 
-    def __init__(self, name: str, *, min_limit: int, max_limit: int, wait_cap_s: float, reserve: int = 0, adaptive: bool = True, clock: Callable[[], float] = time.monotonic) -> None:
-        self.name, self.wait_cap_s, self.reserve, self._clock = name, wait_cap_s, reserve, clock
-        self.control = AdaptiveLimit(min_limit, max_limit, wait_cap_s=wait_cap_s, adaptive=adaptive, clock=clock)
+    def __init__(self, name: str, *, min_limit: int, max_limit: int, wait_cap_s: float, reserve: int = 0, adaptive: bool = True, queue_budget_s: float = 0.0,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.name, self.wait_cap_s, self.reserve, self.queue_budget_s, self._clock = name, wait_cap_s, reserve, queue_budget_s, clock
+        self.control = AdaptiveLimit(min_limit, max_limit, adaptive=adaptive, clock=clock, wait_cap_s=wait_cap_s)
         self.in_use = 0
+        self._tier2_in_use = 0
+        self._active: dict[int, float] = {}  # ticket id -> start
         self._waiters: list[tuple[int, int, asyncio.Future[None]]] = []  # a heap of (tier, arrival number, future)
         self._seq = itertools.count()
         self._done: deque[float] = deque()  # completion times, for the throughput estimate
@@ -168,12 +186,22 @@ class Gate:
         return sum(1 for _t, _s, f in self._waiters if not f.done())
 
     def state(self) -> str:
-        """normal | busy | overload: the controller's view, and busy as soon as anything is waiting."""
-        st = self.control.state
-        return "busy" if st == "normal" and self.queue_depth > 0 else st
+        """normal | busy | overload, from NOW: busy while anyone waits for a slot; overload while the queue is half the limit (or more) or requests are queueing and the holds are inflated."""
+        q = self.queue_depth
+        if q >= max(2, self.limit // 2) or (q > 0 and self.control.inflated):
+            return "overload"
+        return "busy" if q > 0 else "normal"
+
+    def estimated_wait_s(self) -> float | None:
+        """How long a request joining the queue now would wait for a slot (None until a hold time has been seen)."""
+        hold = self.control.hold_estimate
+        return None if hold is None else (self.queue_depth + 1) * hold / max(1, self.limit)
 
     def _capacity_for(self, tier: int) -> int:
         return self.limit + (self.reserve if tier == 0 else 0)
+
+    def _oldest_active_s(self) -> float:
+        return (self._clock() - min(self._active.values())) if self._active else 0.0
 
     def retry_after_s(self) -> int:
         now = self._clock()
@@ -184,8 +212,8 @@ class Gate:
 
     # ------------------------------------------------------------ admission
     async def acquire(self, tier: int) -> Ticket:
-        self.control.tick()
-        if tier == 2:
+        self.control.tick(self._oldest_active_s())
+        if tier == 2 and (self._tier2_in_use > 0 or self._tier2_waiting()):  # (the first tier 2 request is always let through to its slot or its queue: the console's trickle)
             state = self.state()
             if state == "overload":
                 raise Shed("tier2_overload", tier, self.retry_after_s())
@@ -193,8 +221,12 @@ class Gate:
                 raise Shed("tier2_busy", tier, self.retry_after_s())
         now = self._clock()
         if self.in_use < self._capacity_for(tier) and not self._waiters_ahead(tier):
-            self.in_use += 1
-            return Ticket(tier, now)
+            return self._admit(tier, now, 0.0)
+        if tier != 0 and self.queue_budget_s > 0:  # the door check: do not queue what is already going to wait too long
+            est = self.estimated_wait_s()
+            if est is not None and est > self.queue_budget_s:
+                self.control.note_shed()
+                raise Shed("queue_full", tier, self.retry_after_s())
         self.control.note_queued()
         loop = asyncio.get_running_loop()
         fut: asyncio.Future[None] = loop.create_future()
@@ -214,7 +246,19 @@ class Gate:
             self.control.note_shed()
             raise Shed("wait_cap", tier, self.retry_after_s()) from None
         waited = self._clock() - now
-        return Ticket(tier, self._clock(), waited)
+        return self._admit(tier, self._clock(), waited, counted=True)
+
+    def _admit(self, tier: int, started: float, waited: float, *, counted: bool = False) -> Ticket:
+        if not counted:
+            self.in_use += 1
+        ticket = Ticket(tier, started, waited)
+        self._active[ticket.id] = started
+        if tier == 2:
+            self._tier2_in_use += 1
+        return ticket
+
+    def _tier2_waiting(self) -> bool:
+        return any(t == 2 and not f.done() for t, _s, f in self._waiters)
 
     def _waiters_ahead(self, tier: int) -> bool:
         return any(t <= tier and not f.done() for t, _s, f in self._waiters)
@@ -222,6 +266,9 @@ class Gate:
     def release(self, ticket: Ticket) -> None:
         now = self._clock()
         self.in_use -= 1
+        self._active.pop(ticket.id, None)
+        if ticket.tier == 2:
+            self._tier2_in_use -= 1
         self._done.append(now)
         while self._done and now - self._done[0] > THROUGHPUT_SPAN_S:
             self._done.popleft()

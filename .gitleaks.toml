@@ -23,4 +23,8 @@ regexes = [
   '''equiv-jwt-secret-0123456789abcdef0123456789''',
   '''equiv-run-secret-0123456789abcdef0123456789''',
   '''equiv-secrets-key-0123456789abcdef0123456789''',
+  # Ingest profiling harness (evals/perf/pg_driver.py): settings for its throwaway Postgres
+  '''perf-only-jwt-secret-0123456789abcdef0123456789''',
+  '''perf-only-run-secret-0123456789abcdef0123456789''',
+  '''perf-only-secrets-master-key-0123456789abcdef0123456789''',
 ]

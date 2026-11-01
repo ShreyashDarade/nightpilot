@@ -34,6 +34,8 @@ spec:
           env:
             - {name: TP_DOMAIN, value: ":8080"}
             - {name: TP_API_UPSTREAM, value: {{ printf "%s-api:8000" $fn | quote }}}
+            - {name: TP_API_HOST, value: {{ printf "%s-api" $fn | quote }}}   # the /v1 proxy resolves this name to every address (dynamic upstreams) and balances per replica
+            - {name: TP_API_PORT, value: "8000"}
             - {name: TP_IDP_UPSTREAM, value: "127.0.0.1:9"}   # no bundled IdP in Kubernetes: /idp/* answers 502
           ports:
             - {name: http, containerPort: 8080}

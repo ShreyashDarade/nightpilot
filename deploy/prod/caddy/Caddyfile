@@ -57,7 +57,15 @@
 
 	handle /v1/* {
 		encode zstd gzip
-		reverse_proxy {$TP_API_UPSTREAM:api:8000} {
+		reverse_proxy {
+			# ONE upstream entry per API replica: `dynamic a` resolves the service name to every address (refreshed every 2 s) so `least_conn` really chooses between replicas.
+			# A single static `api:8000` is one upstream: least_conn had nothing to choose from, Caddy reused keep-alive connections that stayed on whichever replica got them
+			# first, and one replica carried all the load (measured: 600 of 600 requests on one replica from 8 parallel clients; with `dynamic a` 205/195 and 105/95).
+			# TP_API_HOST / TP_API_PORT name the service (compose: api:8000; Helm sets them to the API Service, which is one virtual IP and so behaves as before).
+			dynamic a {$TP_API_HOST:api} {$TP_API_PORT:8000} {
+				refresh 2s
+				versions ipv4
+			}
 			flush_interval -1 # investigation streams (SSE) pass through unbuffered
 			lb_policy least_conn
 			# no health checking at the edge: active /healthz probes time out when the API is merely busy, and passive

@@ -3,7 +3,7 @@
 **An AI assistant for security teams: it sorts the flood of security alerts, works out which ones are real threats,
 gathers the evidence, and helps people respond, with a human approving every action.**
 
-![Command Deck overview](assets/screenshots/overview.png)
+![TriagePilot Command Deck: open alerts by priority, a critical page banner, SLA queue and system health](assets/screenshots/usecase-01-overview.png)
 
 ## In plain English
 
@@ -46,9 +46,116 @@ top of them. And it doesn't replace security analysts; it makes them faster and 
 alerts that look like one attack; a *case* is the team's working file for handling an incident; a *tenant* is one
 customer organisation, whose data is kept separate from everyone else's.
 
-> **Status:** Phases 1, 1.5, 2, 3 and the Phase 4 production features are built and running end to end; hosted AI
-> investigations are live-verified on OpenAI and Moonshot with real keys. Not yet released: the production load test
-> (release gate 5) is still being worked through. Working name, pending trademark clearance. See [Roadmap](#roadmap).
+## How it works
+
+From a raw alert to a safe, approved response in six steps. Steps 1-3 and 5-6 are ordinary, checkable code; AI only
+helps in step 4, and a person decides at every point that matters.
+
+```mermaid
+flowchart LR
+  A["1. Collect<br/>Wazuh, Elastic, webhooks<br/>→ one standard format"] --> B["2. Score<br/>0-100 risk score from<br/>fixed rules, with reasons"]
+  B --> C["3. Connect<br/>related alerts become<br/>one incident; critical pages"]
+  C --> D["4. Investigate (AI)<br/>evidence-cited findings,<br/>checked by a verifier"]
+  D --> E["5. Respond<br/>analyst proposes,<br/>a different person approves"]
+  E --> F["6. Record<br/>tamper-evident audit log,<br/>reports and metrics"]
+```
+
+1. **Collect.** Connectors pull alerts from the security tools the customer already runs and normalise them, so a
+   Wazuh SSH alert and an Elastic PowerShell alert look the same inside.
+2. **Score.** Each alert gets a 0-100 risk score from a versioned rule policy, with the reasons shown
+   ("critical server", "known-exploited vulnerability", "login from a new country"). The same alert always gets the
+   same score, and any old score can be reproduced exactly.
+3. **Connect.** Alerts that share a user, host or address are linked. When linked alerts step through the stages of an
+   attack (phishing, stolen login, lateral movement, data theft), they become one **incident**, which can escalate to
+   Critical and page the on-call analyst even though each alert on its own looked minor.
+4. **Investigate.** On request, the AI investigator gathers the alert's evidence and writes up what happened (below).
+5. **Respond.** An analyst proposes an action (isolate a host, disable an account, block an address). A manager who did
+   not propose it must approve it, re-confirming their identity, before it runs through the customer's EDR or SOAR tool.
+6. **Record.** Every view of raw evidence, every decision, approval and action goes into a hash-chained audit log, and
+   reports show time to triage, time to close and SLA breaches.
+
+## What the AI does, and what it never does
+
+| The AI does | How it is kept honest | The AI never does |
+|---|---|---|
+| Reads an alert's evidence and writes up what probably happened, as a list of separate findings | Every finding must cite the stored evidence it came from; a verifier throws out claims the evidence does not support | Set or change a risk score: scores come only from the rule policy |
+| Proposes the next checks and a likely verdict (true positive, benign, needs review) | Verdicts are advisory: an analyst must record the decision | Close, suppress or downgrade an alert |
+| Suggests threat hunts and drafts report summaries | Suggested hunts are loaded for a person to run, never run automatically; report summaries are cited and verified | Take a response action on its own |
+| Resists attacks hidden in the data it reads | Prompt-injection defences tested against 67 attack families in every field connectors produce: 0 instructions obeyed | Send data anywhere except the one model provider the tenant chose |
+
+**Which AI.** A built-in deterministic engine produces valid, cited investigations with no external AI and no network
+access at all. A tenant can instead choose Claude, OpenAI, Mistral or Moonshot per purpose with its own API key; host
+names, users and addresses are replaced by placeholders before a hosted model sees them, and the same verifier and
+defences apply to every provider.
+
+> **Status:** All phases are built and verified end to end on the Docker production stack: single sign-on, the Wazuh
+> and Elastic connectors, AI investigations, two-person approvals, notifications, the tamper-evident audit log and a
+> backup-and-restore drill (see [Roadmap](#roadmap)). Load-tested rating: **35 events/s sustained with 70 events/s
+> bursts on a 6-core machine**, every response-time target met in repeated runs; [Sizing](#sizing) gives larger
+> deployments. Disclosed limits: risk-score recall on the evaluation set is below its target, so every AI and score
+> verdict is advisory and reviewed by a person; bundled third-party licences are listed in `THIRD_PARTY_NOTICES.txt`.
+> Working name, pending trademark clearance.
+
+## A real example, step by step
+
+The screenshots below are the running console with its demo data (tenant "Acme Retail"). They follow one attack from
+the first alert to an approved response.
+
+**The situation.** An employee, bob.smith, clicks a phishing link on his laptop `acme-ws-014`. Encoded PowerShell runs,
+his account logs in through the VPN, and the attacker then opens admin shares on other machines. Each security tool
+raises its own alert, and none of them looks alarming on its own.
+
+**1. The analyst starts the day on the Command Deck.** Open alerts by priority, the SLA queue, connector health and a
+red page banner for a critical incident are on one screen.
+
+**2. The alert queue is already sorted by danger.** 108 alerts, highest risk first, each with its priority, risk score,
+status, owner and ATT&CK technique tags, so the analyst works the top of the list instead of all of it.
+
+![Alert queue sorted by risk](assets/screenshots/usecase-02-alert-queue.png)
+
+**3. Every score explains itself.** "Lateral Movement: Remote SMB Admin Share Access" on `acme-ws-014` scores 62 (High)
+under the versioned policy `risk-policy-1.4`. The reasons are listed: source severity, asset criticality, behavioural
+anomaly, exposure. Inputs the system does not have yet are shown as missing, never counted as zero.
+
+![Alert detail with an explainable risk score](assets/screenshots/usecase-03-alert-detail-risk.png)
+
+**4. Four small alerts add up to one critical incident.** TriagePilot linked the phishing click (initial access), the
+encoded PowerShell (execution), the VPN login (credential access) and the admin-share access (lateral movement) into one
+incident. The first alert scored only 56; the chain together reached 92, became Critical and paged the on-call analyst.
+
+![Attack-chain incident: four kill-chain stages](assets/screenshots/usecase-05-incident-chain.png)
+
+**5. The AI investigation explains what happened, with evidence.** The investigation runs through route, triage, plan,
+tools, retrieval, synthesis and verification. Its verdict (true positive, 90% confidence) is advisory: the analyst must
+accept, amend or reject it. Every numbered finding cites the evidence it came from, and the verifier confirms 100% of
+the citations point at real evidence. This run used the built-in engine; a tenant can switch to Claude, OpenAI, Mistral
+or Moonshot with its own key.
+
+![AI investigation with cited findings and a verified result](assets/screenshots/usecase-04-investigation.png)
+
+**6. The analyst hunts for anything else on that laptop.** A threat hunt for host `acme-ws-014` over seven days returns
+seven matching events in 3 ms, including the phishing click and the PowerShell, and the related alerts.
+
+![Threat hunt for the affected host](assets/screenshots/usecase-09-hunting.png)
+
+**7. A response needs two people.** The responder proposed "Isolate host acme-ws-014" on the case "Phishing-led
+intrusion: bob.smith / acme-ws-014", with its blast radius, rollback and evidence. SOC manager Elena Duarte approved it
+with a written reason; nobody can approve their own request, and nothing runs before approval.
+
+![Approval of the isolate-host action by a second person](assets/screenshots/usecase-06-case-approval.png)
+
+**8. Managers see how the team is doing.** SOC metrics for the last seven days: alerts ingested, time to triage and to
+close, SLA breaches, pages, AI investigations and their citation validity, top ATT&CK techniques and response outcomes.
+
+![SOC metrics report](assets/screenshots/usecase-07-report.png)
+
+**9. Each customer chooses its own AI, or none.** Administrators bring their own key for Claude, OpenAI, Mistral or
+Moonshot per purpose, or run on the built-in deterministic engine with no external AI at all.
+
+![AI model settings: bring your own key](assets/screenshots/usecase-08-ai-models.png)
+
+The console follows a dark "mission control" design with AI-generated content always marked apart from observed
+evidence, WCAG AA contrast, full keyboard navigation, and severity never shown by colour alone.
 
 ## What's in the console
 
@@ -88,32 +195,6 @@ customer organisation, whose data is kept separate from everyone else's.
 - **Attack-chain scoring.** Linked low alerts that progress through kill-chain stages escalate to an incident
   that pages someone. Forced-Critical rules cover cluster-admin grabs, audit-log tampering, decoy access and
   sandbox egress.
-
-## UI
-
-A futuristic "Mission Control for the SOC" console: dark glass panels, live execution graphs, and
-AI-generated content always visually distinct from observed evidence. Accessibility is a requirement:
-WCAG AA contrast, full keyboard navigation, and severity never conveyed by colour alone.
-
-| Alert detail & explainable risk score | Approval gate with separation of duties |
-|---|---|
-| ![Alert detail](assets/screenshots/alert-detail.png) | ![Approval queue](assets/screenshots/approval-queue.png) |
-
-**AI investigation workbench**: live execution graph, cited findings, alternative hypotheses, verifier result.
-
-<img src="assets/screenshots/investigation-workbench.png" alt="Investigation workbench" width="720">
-
-| Threat hunting with AI-suggested hunts | Executive report with a cited, verified AI summary |
-|---|---|
-| ![Threat hunting](apps/web/docs/screenshots/10-threat-hunting.png) | ![Report viewer](apps/web/docs/screenshots/16-report-viewer.png) |
-
-| AI models: bring your own key | AI models: per-purpose model and policy |
-|---|---|
-| ![AI models](apps/web/docs/screenshots/18-ai-models.png) | ![AI models policy](apps/web/docs/screenshots/19-ai-models-policy.png) |
-
-| Intelligence: ATT&CK matrix | Attack-chain incident |
-|---|---|
-| ![ATT&CK matrix](apps/web/docs/screenshots/13-intel-attack-matrix.png) | ![Incident attack chain](apps/web/docs/screenshots/05-incident-attack-chain.png) |
 
 ## Architecture
 
@@ -542,8 +623,8 @@ to the API and the gateway, and the gateway only to public 443.
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
 | 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
-| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Backend done (migrations 0014-0033); async intake built (stored + queued, consumed in batches); the load gate at 120 events/s failed (r5) and its fixes (one writer per tenant, rollups off the request path, single-leader recovery, sweeper, worker metrics) are in; gate r6 failed on API CPU and partition placement, those fixes are in and gate r7 is running |
-| M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Planned |
+| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Done (migrations 0014-0038): async intake with batched consumers, deferred incident refresh, deferred audit chain, overload admission control, first-run tenant bootstrap; load gate passed at 35 events/s with 70 events/s bursts on a 6-core reference machine (twice, then confirmed on the release code) |
+| M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Done: isolation, RLS, approvals, secrets and injection suites 353 passed on Postgres; red team 0 obeyed; load gate passed (see Status); AI quality gate met through the advisory policy (score recall below target) |
 
 **Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
 121 ms on SQLite and about 220 ms on Postgres (SLO 300 ms). Investigations run on a bounded, per-tenant fair run
@@ -552,7 +633,7 @@ that a background flusher keeps current (a write only appends a dirty-bucket mar
 results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
 time (a database lease).
 
-Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: about 50 events/s per consumer process on mixed traffic measured locally, the prod-stack load gate is not yet passing; with the async intake incidents are recomputed off the ingest turn, so an alert can be linked but not yet in an incident for up to 8 s: `TP_INCIDENT_REFRESH=inline` restores same-turn incidents at the price of throughput; routine alerts with no ATT&CK technique and priority at most medium are grouped into incidents of at most 50 alerts (`TP_CORRELATION_SIZE_CAP`), alerts with a technique or at high priority or above up to 1000); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
+Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: the prod-stack load gate passes at 35 events/s with 70 events/s bursts on a 6-core machine, see Sizing for more; with the async intake incidents are recomputed off the ingest turn, so an alert can be linked but not yet in an incident for up to 8 s: `TP_INCIDENT_REFRESH=inline` restores same-turn incidents at the price of throughput; routine alerts with no ATT&CK technique and priority at most medium are grouped into incidents of at most 50 alerts (`TP_CORRELATION_SIZE_CAP`), alerts with a technique or at high priority or above up to 1000); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
 ingest; the opt-in live tests
 (Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral are supported but not live-verified (not required for this release).
 

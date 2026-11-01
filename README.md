@@ -1,7 +1,9 @@
 # TriagePilot AI
 
 **An AI assistant for security teams: it sorts the flood of security alerts, works out which ones are real threats,
-gathers the evidence, and helps people respond, with a human approving every action.**
+gathers the evidence, and helps people respond, with a human approving every action.** Under the console it is a
+deterministic, reproducible risk-and-correlation engine and an evidence-verified investigation engine; see
+[Engineering core](#engineering-core).
 
 ![TriagePilot Command Deck: open alerts by priority, a critical page banner, SLA queue and system health](assets/screenshots/usecase-01-overview.png)
 
@@ -95,6 +97,25 @@ defences apply to every provider.
 > deployments. Disclosed limits: risk-score recall on the evaluation set is below its target, so every AI and score
 > verdict is advisory and reviewed by a person; bundled third-party licences are listed in `THIRD_PARTY_NOTICES.txt`.
 > Working name, pending trademark clearance.
+
+## Engineering core
+
+The console is the surface; the product's technical core is a set of engines written for this problem, each held to a
+correctness property that is checked by a tool in this repository.
+
+| Engine | What it solves | How correctness is held |
+|---|---|---|
+| Deterministic risk engine (`services/risk_engine/tp_risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`evals/expanded`, `evals/reports`) |
+| Incremental scoring (`tp_risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
+| Attack-chain scoring (`tp_risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
+| Correlation at volume (`apps/api/triagepilot_api/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
+| Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts on a 6-core node: batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
+| Evidence-cited investigations (`services/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`evals/redteam`, 0 obeyed) |
+| Hybrid retrieval (`services/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
+| Model gateway (`services/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
+| Admission control (`apps/api/triagepilot_api/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
+| Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`evals/audit_chain_scenarios.py`) |
+| Leader election (`leases.py`) | Exactly one scheduler, chainer and sweeper across API replicas | Row leases with TTL renewal and race handling in Postgres |
 
 ## A real example, step by step
 

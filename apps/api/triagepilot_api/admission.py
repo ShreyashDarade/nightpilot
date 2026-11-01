@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import heapq
 import itertools
+import logging
 import math
 import statistics
 import time
@@ -33,10 +34,13 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+log = logging.getLogger("triagepilot.admission")
+
 TIER0_PREFIXES = ("/internal/v1/", "/v1/auth/", "/v1/me")
 TIER2_PREFIXES = ("/v1/hunts/run", "/v1/hunts/executions/", "/v1/reports", "/v1/overview", "/v1/search", "/v1/admin/exports")
 TIER2_SUFFIXES = ("/export", "/download")
 
+MIN_HOLD_S = 0.001  # no hold time (and no baseline) is ever below this: a coarse clock reports 0.0 for a fast request and a ratio against 0 is meaningless
 MIN_SAMPLES = 5  # completed requests a window needs before its median means anything
 GROW_RATIO, SHRINK_RATIO = 1.5, 2.0  # the dead band ends at 1.5x the baseline; 2x counts as inflated
 SMOOTHING = 0.2  # how far one window moves the limit towards its target
@@ -76,7 +80,7 @@ class Ticket:
 class AdaptiveLimit:
     """The gradient controller (pure: it only sees ``observe`` / ``tick`` calls and the clock you give it)."""
 
-    def __init__(self, min_limit: int, max_limit: int, *, window_s: float = 1.0, adaptive: bool = True, clock: Callable[[], float] = time.monotonic,
+    def __init__(self, min_limit: int, max_limit: int, *, window_s: float = 1.0, adaptive: bool = True, clock: Callable[[], float] = time.perf_counter,
                  wait_cap_s: float | None = None) -> None:
         self.min_limit, self.max_limit = max(1, min(min_limit, max_limit)), max(1, max_limit)
         self._limit = float(self.max_limit)
@@ -116,11 +120,12 @@ class AdaptiveLimit:
         self._shed += 1
 
     def observe(self, hold_s: float, waited_s: float = 0.0) -> None:  # noqa: ARG002 - the wait is not an input (see the module docstring)
+        hold_s = max(hold_s, MIN_HOLD_S)
         self._holds.append(hold_s)
         self.hold_estimate = hold_s if self.hold_estimate is None else (1 - HOLD_ALPHA) * self.hold_estimate + HOLD_ALPHA * hold_s
         self._maybe_roll(0.0)
 
-    def tick(self, oldest_active_s: float = 0.0) -> None:
+    def tick(self, oldest_active_s: float = 0.0) -> None:  # noqa: D417
         """Called by the gate on every admission too, so an idle process still rolls its windows (the limit recovers after the load is gone).
         ``oldest_active_s``: age of the oldest request still holding a slot, a lower bound for hold times when NOTHING completes (a stall)."""
         self._maybe_roll(oldest_active_s)
@@ -136,7 +141,7 @@ class AdaptiveLimit:
         self._holds, self._queued, self._shed = [], False, 0
         median: float | None = None
         if len(holds) >= MIN_SAMPLES:
-            median = statistics.median(holds)
+            median = max(statistics.median(holds), MIN_HOLD_S)
             if not queued and self._limit >= self.max_limit - 1e-9:  # a calm window: the only kind that teaches the baseline
                 if self._base is None:
                     self._base = median
@@ -145,7 +150,7 @@ class AdaptiveLimit:
                 else:
                     self._base = min(median, self._base * BASELINE_RISE)
         elif self._base is not None and queued and oldest_active_s > SHRINK_RATIO * self._base:
-            median = oldest_active_s  # nothing finished but requests have been inside for a long time: a stall (a censored hold time)
+            median = max(oldest_active_s, MIN_HOLD_S)  # nothing finished but requests have been inside for a long time: a stall (a censored hold time)
         if median is None or self._base is None:
             self.ratio, gradient = None, 1.0
         else:
@@ -166,7 +171,7 @@ class Gate:
     """The slots of one pool. ``acquire`` returns a ``Ticket`` or raises ``Shed``; ``release`` frees the slot and admits the longest-waiting highest tier."""
 
     def __init__(self, name: str, *, min_limit: int, max_limit: int, wait_cap_s: float, reserve: int = 0, adaptive: bool = True, queue_budget_s: float = 0.0,
-                 queue_budget_tier1_s: float | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+                 queue_budget_tier1_s: float | None = None, clock: Callable[[], float] = time.perf_counter) -> None:
         self.name, self.wait_cap_s, self.reserve, self.queue_budget_s, self._clock = name, wait_cap_s, reserve, queue_budget_s, clock
         self.queue_budget_tier1_s = queue_budget_s if queue_budget_tier1_s is None else queue_budget_tier1_s  # tier 1 may be allowed a longer queue than the deferrable tier
         self.control = AdaptiveLimit(min_limit, max_limit, adaptive=adaptive, clock=clock, wait_cap_s=wait_cap_s)
@@ -176,6 +181,7 @@ class Gate:
         self._waiters: list[tuple[int, int, asyncio.Future[None]]] = []  # a heap of (tier, arrival number, future)
         self._seq = itertools.count()
         self._done: deque[float] = deque()  # completion times, for the throughput estimate
+        self._last_control_error = -1e9
 
     # ------------------------------------------------------------ views
     @property
@@ -213,7 +219,7 @@ class Gate:
 
     # ------------------------------------------------------------ admission
     async def acquire(self, tier: int) -> Ticket:
-        self.control.tick(self._oldest_active_s())
+        self._control(self.control.tick, self._oldest_active_s())
         if tier == 2 and (self._tier2_in_use > 0 or self._tier2_waiting()):  # (the first tier 2 request is always let through to its slot or its queue: the console's trickle)
             state = self.state()
             if state == "overload":
@@ -250,6 +256,16 @@ class Gate:
         waited = self._clock() - now
         return self._admit(tier, self._clock(), waited, counted=True)
 
+    def _control(self, fn: Callable[..., None], *args: float) -> None:
+        """The controller only ADVISES: an error in it must never fail a request or leak a slot, so it is logged (once a minute) and the gate carries on with the limit it has."""
+        try:
+            fn(*args)
+        except Exception:  # noqa: BLE001
+            now = time.monotonic()
+            if now - self._last_control_error > 60.0:
+                self._last_control_error = now
+                log.error("admission controller error (the limit stays where it is)", exc_info=True)
+
     def _admit(self, tier: int, started: float, waited: float, *, counted: bool = False) -> Ticket:
         if not counted:
             self.in_use += 1
@@ -274,7 +290,7 @@ class Gate:
         self._done.append(now)
         while self._done and now - self._done[0] > THROUGHPUT_SPAN_S:
             self._done.popleft()
-        self.control.observe(now - ticket.started, ticket.waited_s)
+        self._control(self.control.observe, now - ticket.started, ticket.waited_s)
         self._wake()
 
     def _wake(self) -> None:

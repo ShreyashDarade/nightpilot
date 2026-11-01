@@ -138,6 +138,7 @@ class Settings(BaseSettings):
     internal_inflight_wait_s: float = 5.0
     adaptive_inflight: bool = True  # TP_ADAPTIVE_INFLIGHT=0 freezes the console/ingest limits at their maximum (the tiers and the wait cap still apply); see admission.py
     inflight_queue_budget_s: float = 0.25  # TP_INFLIGHT_QUEUE_BUDGET_S: a request is refused AT THE DOOR (503, X-Shed: queue_full) when the queue ahead of it already implies a wait longer than this ((queued + 1) x recent hold time / limit); 0 = off. Ingest gets twice this.
+    inflight_queue_budget_tier1_s: float = 1.0  # TP_INFLIGHT_QUEUE_BUDGET_TIER1_S: the door budget of NORMAL (tier 1) console requests: a read that waits up to this long is better than a 503 on a contended host (gate r13: 6.8% tier-1 refusals in steady at 0.25 s while the wait p95 was 0.16 s). Tier 2 keeps TP_INFLIGHT_QUEUE_BUDGET_S; ingest keeps twice that.
     inflight_min: int = 4  # TP_INFLIGHT_MIN: the lowest the adaptive console limit goes
     inflight_tier0_reserve: int = 2  # slots beyond the console limit that only never-shed requests (auth, /me) may use
     ingest_queue_wait_ms: int = 3000  # a batch waits at most this long for its tenant's turn (ingest of one tenant is serialized); then 503 + Retry-After

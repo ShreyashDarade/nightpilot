@@ -13,7 +13,7 @@ What this module does, per pool (``console``, ``ingest``, ``internal``):
   queue with healthy hold times means the limit is too LOW; with holds at 1.5x the baseline it settles near 9, at 2x near 4, never at a floor by accident. Queue waits and refusals are
   deliberately NOT inputs: they follow from the limit itself, and cutting the limit because requests wait only makes them wait longer (the first version did, r12).
 * ``Gate``: the slots, a wait queue ordered by tier then arrival, a DOOR CHECK (a request is refused at once when the queue ahead of it already implies a wait beyond
-  ``queue_budget_s``, ``(queued + 1) x recent hold / limit``), the wait CAP as a backstop, and a ``Retry-After`` estimated from the queue and the recent throughput.
+  its budget, ``(queued + 1) x recent hold / limit``: 0.25 s for tier 2, 1 s for tier 1 on the console, since a normal read that waits a second is better than a refusal), the wait CAP as a backstop, and a ``Retry-After`` estimated from the queue and the recent throughput.
 * Tiers: tier 0 (``/internal``, auth, ``/me``) is never shed and may use ``reserve`` slots beyond the limit; tier 1 is everything else; tier 2 (hunts, reports, overview, exports, search)
   is refused first, from the INSTANTANEOUS state (no sticky flag): while requests are queueing it is admitted only below half the limit, while the queue is long or the holds are inflated
   not at all, except that one tier 2 request is always admitted when none is in flight (the console keeps a trickle of overview and soc-metrics).
@@ -166,8 +166,9 @@ class Gate:
     """The slots of one pool. ``acquire`` returns a ``Ticket`` or raises ``Shed``; ``release`` frees the slot and admits the longest-waiting highest tier."""
 
     def __init__(self, name: str, *, min_limit: int, max_limit: int, wait_cap_s: float, reserve: int = 0, adaptive: bool = True, queue_budget_s: float = 0.0,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 queue_budget_tier1_s: float | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self.name, self.wait_cap_s, self.reserve, self.queue_budget_s, self._clock = name, wait_cap_s, reserve, queue_budget_s, clock
+        self.queue_budget_tier1_s = queue_budget_s if queue_budget_tier1_s is None else queue_budget_tier1_s  # tier 1 may be allowed a longer queue than the deferrable tier
         self.control = AdaptiveLimit(min_limit, max_limit, adaptive=adaptive, clock=clock, wait_cap_s=wait_cap_s)
         self.in_use = 0
         self._tier2_in_use = 0
@@ -222,9 +223,10 @@ class Gate:
         now = self._clock()
         if self.in_use < self._capacity_for(tier) and not self._waiters_ahead(tier):
             return self._admit(tier, now, 0.0)
-        if tier != 0 and self.queue_budget_s > 0:  # the door check: do not queue what is already going to wait too long
+        budget = self.queue_budget_tier1_s if tier == 1 else self.queue_budget_s  # (tier 2 and the rest use the base budget)
+        if tier != 0 and budget > 0:  # the door check: do not queue what is already going to wait too long
             est = self.estimated_wait_s()
-            if est is not None and est > self.queue_budget_s:
+            if est is not None and est > budget:
                 self.control.note_shed()
                 raise Shed("queue_full", tier, self.retry_after_s())
         self.control.note_queued()

@@ -234,10 +234,12 @@ export function lagprobe(d) {
     { headers: auth(tok(d, 'mgr'), { 'Idempotency-Key': `lp-${uid()}` }), tags: { name: 'POST /ingest/events (lag probe)' }, timeout: '60s',
       responseCallback: http.expectedStatuses(200, 202) });
   if (r.status !== 200 && r.status !== 202) return;
-  for (let i = 0; i < 300; i += 1) {
+  // poll every 1 s for the first 15 s (resolution for the 10 s SLO), then every 5 s: a probe must measure lag, not add load.
+  // (Polling every 0.5 s for up to 150 s put ~60 extra text searches/s on the API exactly when lag was high, amplifying overload.)
+  while (Date.now() - t0 < 180000) {
     const a = http.get(`${BASE}/v1/alerts?q=${host}&limit=1`, { headers: auth(tok(d, 'mgr')), tags: { name: 'GET /alerts (lag probe)' } });
     if (a.status === 200 && (a.json('data') || []).length) { ingestLag.add(Date.now() - t0); return; }
-    sleep(0.5);
+    sleep(Date.now() - t0 < 15000 ? 1 : 5);
   }
   ingestLag.add(Date.now() - t0, { timeout: 'true' });   // not visible after ~3 min: recorded as a (censored) lag sample
 }

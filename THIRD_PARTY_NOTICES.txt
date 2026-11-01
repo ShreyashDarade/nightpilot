@@ -1,0 +1,501 @@
+TRIAGEPILOT AI - THIRD-PARTY NOTICES, CONNECTOR VERSIONS AND LICENSING
+======================================================================
+Release gate 7 ("connector versions and licensing documented"). Generated 2026-11-01 from the repository
+(branch phase-1), installed package metadata and the files under deploy/. No network access and no image pulls were used.
+
+THIS DOCUMENT IS NOT LEGAL ADVICE. Licence identifiers below come from package metadata (sections 2 and 3) or from the
+author's general knowledge of the upstream projects (section 1). Anything marked VERIFY could not be confirmed from files in
+this repository and must be checked against the upstream licence text for the exact pinned version before the bundle is sold.
+TriagePilot's own code is proprietary ("Proprietary. All rights reserved." - README.md); it is not covered by this file.
+
+Legend:  CORE = starts with the default `docker compose up` (no profile)
+         PROFILE = starts only with the named compose profile
+         BUILD-ONLY = used in a build stage, not present in the shipped image
+         TEST-ONLY = never part of the shipped bundle
+Copyleft / source-available flags:  [AGPL] [GPL] [LGPL] [MPL] [SSPL] [RSAL] [ELv2] [BSL] [OFL]
+
+
+1. BUNDLED CONTAINER IMAGES
+===========================
+Source: deploy/prod/docker-compose.yml, deploy/prod/docker-compose.loadtest.yml, deploy/docker/Dockerfile.*,
+deploy/prod/*/Dockerfile, deploy/helm/triagepilot, scripts/loadtest/run.sh.
+
+Pinning: every third-party image is pinned by TAG, not by digest. No upstream image digests are recorded in the repository
+(the RepoDigests in deploy/prod/out/security/trivy-*.json are local build ids of our own images). The Docker daemon was not
+reachable when this file was written, so no local image manifests or OCI licence labels could be read. Tags are mutable: for a
+commercial release, record and pin digests (or re-publish the images from your own registry).
+
+Base-OS packages inside images carry their own licences (Debian: mixed GPL/LGPL/BSD/MIT; Alpine: mixed MIT/GPL-2.0/BSD).
+Distributing images that contain GPL/LGPL packages requires a source offer (Debian and Alpine publish the sources).
+
+
+1a. Third-party images started by deploy/prod/docker-compose.yml
+----------------------------------------------------------------
+Each entry: image and pinned tag | service | ships | upstream licence
+
+redis 7.4.6-alpine  (public.ecr.aws/docker/library/redis; registry overridable via TP_BASE_REGISTRY)
+    service: redis | CORE
+    licence: [RSAL][SSPL] RSALv2 OR SSPLv1 (Redis 7.4.x and later changed from BSD-3-Clause; 7.2.x and older are BSD) - VERIFY
+
+pgsty/minio RELEASE.2026-08-04T00-00-00Z  (overridable via TP_MINIO_IMAGE)
+    service: minio | CORE
+    licence: [AGPL] AGPL-3.0 (MinIO lineage). This is a community fork (pgsty), not minio/minio - VERIFY the fork's own LICENSE
+    and its provenance/maintenance status.
+
+mailhog/mailhog v1.0.1
+    service: mailhog | CORE
+    licence: MIT. Project is unmaintained (last release 2020); it is a test SMTP sink, not a production relay.
+
+ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib 0.128.0
+    service: otel-collector | CORE
+    licence: Apache-2.0. The contrib build links many Go modules (MIT/BSD/Apache, some MPL-2.0) - VERIFY with go-licenses.
+
+quay.io/prometheus/prometheus v3.4.1
+    service: prometheus | CORE | licence: Apache-2.0
+
+quay.io/prometheus/alertmanager v0.28.1
+    service: alertmanager | CORE | licence: Apache-2.0
+
+quay.io/prometheuscommunity/postgres-exporter v0.17.1
+    service: postgres-exporter | CORE | licence: Apache-2.0
+
+grafana/grafana 12.0.2
+    service: grafana | CORE
+    licence: [AGPL] AGPL-3.0 (OSS edition). Grafana Labs also sells a commercial (Enterprise) licence.
+
+docker.redpanda.com/redpandadata/redpanda v24.3.11
+    service: redpanda | CORE (the async intake queue, TP_QUEUE_BACKEND=kafka). The compose header comment says
+    "--profile streaming" but the service has no profile, so it starts by default.
+    licence: [BSL] Business Source License 1.1 (Redpanda Community Edition; converts to Apache-2.0 after the change date).
+    VERIFY the Additional Use Grant wording for embedding Redpanda in a commercial, customer-hosted bundle.
+
+quay.io/keycloak/keycloak 26.3.3
+    service: keycloak | PROFILE idp, heavy | licence: Apache-2.0
+
+docker.elastic.co/elasticsearch/elasticsearch 8.19.3
+    services: elasticsearch, elastic-setup | PROFILE siem, heavy
+    licence: [ELv2] Elastic License 2.0 for the default Docker distribution (Elastic also offers 8.x source under SSPL-1.0 and
+    AGPL-3.0; the docker.elastic.co image is ELv2) - VERIFY
+
+wazuh/wazuh-indexer 4.12.0
+    service: wazuh-indexer | PROFILE siem, heavy
+    licence: Apache-2.0 (OpenSearch fork; the Wazuh plugins and packaging may carry other terms) - VERIFY
+
+wazuh/wazuh-manager 4.12.0
+    service: wazuh-manager | PROFILE siem, heavy
+    licence: [GPL] GPL-2.0 (Wazuh; the image also bundles many third-party libraries) - VERIFY
+
+Role of the profile images: Elasticsearch, Wazuh manager/indexer and Keycloak are lab stand-ins for the customer's own SIEM
+and IdP (README: "Heavy profiles are optional, because real Elastic/Wazuh live outside the stack"). MailHog and MinIO are
+SMTP and S3 stand-ins that the compose nonetheless treats as core services (alert mail, audit sink, exports, backups).
+
+
+1b. Images we build (all CORE unless noted) and what they are built from
+------------------------------------------------------------------------
+tp-prod-api  (deploy/docker/Dockerfile.api; also runs migrate, config-check and the intake/background services)
+    base: python:3.11-slim (floating minor tag, Debian 13 per trivy); uv 0.13.6 in the build stage only (BUILD-ONLY)
+    third-party content: Python 3.11 (PSF-2.0), Debian packages (GPL/LGPL mix), Python deps from uv.lock --no-dev (section 2)
+
+tp-prod-worker  (deploy/docker/Dockerfile.worker)
+    base: python:3.11-slim | third-party content: as tp-prod-api
+
+tp-prod-egress  (deploy/docker/Dockerfile.egress)
+    base: nginx:1.28.0-alpine (Alpine 3.21.5 per trivy) + python3 from apk
+    licences: nginx BSD-2-Clause; Python PSF-2.0; Alpine packages (mixed)
+
+tp-prod-web  (deploy/prod/web/Dockerfile)
+    build stages (BUILD-ONLY): node 22.17.0-alpine, golang 1.27.3-alpine
+    runtime: caddy 2.11.7-alpine base; Caddy v2.11.7 rebuilt from source with the standard modules, golang.org/x/net v0.60.0,
+    go-jose v4.1.6; the web console bundle apps/web/dist
+    licences: Caddy Apache-2.0 plus about 220 Go modules (mostly Apache-2.0/MIT/BSD; VERIFY MPL and others with go-licenses);
+    Go runtime BSD-3-Clause; JavaScript bundle: section 3; fonts: SIL OFL-1.1 [OFL]; Alpine packages (mixed)
+
+tp-prod-postgres  (deploy/prod/postgres/Dockerfile; runs postgres and postgres-wal)
+    base: postgres:16.15-trixie (Debian 13) + postgresql-16-pgvector (apt) + libsodium23
+    WAL-G v3.0.9 built from source (golang 1.27.3-trixie, BUILD-ONLY) with grpc v1.83.2, x/net v0.60.0, go-jose v4.1.6
+    licences: PostgreSQL License (Postgres, pgvector); WAL-G Apache-2.0 (VERIFY); libsodium ISC; Debian packages (mixed)
+
+tp-prod-pdf  (deploy/prod/pdf/Dockerfile)
+    base: gotenberg/gotenberg:8.39.0-chromium (Debian 13)
+    licences: Gotenberg MIT; Chromium BSD-3-Clause plus many bundled third-party licences; the image also carries Debian
+    PDF tooling (for example pdftk GPL, ExifTool Artistic/GPL) - VERIFY
+
+tp-prod-backup  (deploy/prod/backup/Dockerfile; runs volume-init, minio-setup and backup)
+    base: postgres:16.15-alpine3.24 + apk packages age, minio-client (mc), busybox-extras, ca-certificates (apk versions unpinned)
+    licences: age BSD-3-Clause; [AGPL] minio-client (mc) AGPL-3.0; busybox GPL-2.0; Postgres tools PostgreSQL License
+
+Our images are tagged tp-prod-*:${TP_IMAGE_TAG:-local}; the repository does not publish them to any registry.
+
+
+1c. Helm chart (deploy/helm/triagepilot, chart 0.5.0, appVersion 1.0.0, kubeVersion >=1.27)
+-------------------------------------------------------------------------------------------
+Only our four images are referenced (tp-prod-api, tp-prod-worker, tp-prod-web, tp-prod-egress, via image.* values).
+The chart bundles NO Postgres, Redis, Kafka, MinIO, Grafana or SIEM image: those are customer-provided (README: managed
+Postgres 16 with pgvector, Redis, Kafka, S3). On Kubernetes the third-party services of 1a therefore do not ship; only the
+content of our own images (1b) does. The minio-client in tp-prod-backup is not used by the chart.
+
+
+1d. Dev and test only (not part of the shipped bundle)
+------------------------------------------------------
+deploy/docker/docker-compose.yml : pgvector/pgvector:pg16 (PostgreSQL License), redis:7-alpine (floating tag; resolves to a
+    7.4.x or later release = RSALv2/SSPLv1 today), nginx:1.27-alpine (BSD-2-Clause); the "full" profile adds api, egress, worker.
+scripts/loadtest/run.sh : grafana/k6:1.1.0 -> [AGPL] AGPL-3.0, TEST-ONLY (run by the owner; do not ship it).
+deploy/prod/docker-compose.loadtest.yml : overlay using only our API image (loadtest-seed); no extra third-party image.
+tests/backend/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26.0 (Apache-2.0).
+
+
+2. PYTHON DEPENDENCIES
+======================
+Source: importlib.metadata of .venv311 (Python 3.11.14), cross-checked against uv.lock (all installed versions equal the locked
+versions). 'Shipped' = in the dependency closure of the workspace without the dev group, which is what Dockerfile.api and
+Dockerfile.worker install (`uv sync --frozen --all-packages --no-dev`). Dev-only tools are listed separately and do not ship.
+Licence column: License-Expression (SPDX) when present, otherwise the License field, otherwise the trove classifiers.
+
+Not installed in .venv311 but resolved in uv.lock for the Linux images (not read from metadata; licences from general knowledge, VERIFY):
+  uvloop 0.23.0 (Apache-2.0 OR MIT)   - pulled by uvicorn[standard] on Linux only
+  async-timeout 5.0.1 (Apache-2.0)    - Python < 3.11 only; not installed on the 3.11 images
+Optional, not installed anywhere by default: anthropic >= 0.86 (extra `anthropic` of triagepilot-model-gateway; MIT). Enable it
+only after adding its transitive licences to this file.
+
+2a. Shipped runtime dependencies
+---------------------------------
+name                                      version    licence
+alembic                                   1.20.1     MIT
+annotated-doc                             0.0.5      MIT
+annotated-types                           0.8.0      MIT
+anyio                                     4.15.1     MIT
+asgiref                                   3.13.0     BSD-3-Clause (License field)
+certifi                                   2026.10.23 [MPL] MPL-2.0 (License field)
+cffi                                      2.1.1      MIT-0
+charset-normalizer                        3.5.2      MIT (License field)
+click                                     8.5.0      BSD-3-Clause
+cryptography                              50.0.2     Apache-2.0 OR BSD-3-Clause
+fastapi                                   0.162.0    MIT
+googleapis-common-protos                  1.76.0     Apache-2.0
+h11                                       0.16.0     MIT (License field)
+httpcore                                  1.0.9      BSD-3-Clause
+httptools                                 0.9.0      MIT
+httpx                                     0.28.1     BSD-3-Clause (License field)
+idna                                      3.20       BSD-3-Clause
+kafka-python                              3.0.12     Apache-2.0
+Mako                                      1.4.3      MIT
+MarkupSafe                                3.0.4      BSD-3-Clause
+opentelemetry-api                         1.45.1     Apache-2.0
+opentelemetry-exporter-http-transport     0.66b1     Apache-2.0
+opentelemetry-exporter-otlp-common        0.66b1     Apache-2.0
+opentelemetry-exporter-otlp-proto-common  1.45.1     Apache-2.0
+opentelemetry-exporter-otlp-proto-http    1.45.1     Apache-2.0
+opentelemetry-instrumentation             0.66b1     Apache-2.0
+opentelemetry-instrumentation-asgi        0.66b1     Apache-2.0
+opentelemetry-instrumentation-fastapi     0.66b1     Apache-2.0
+opentelemetry-instrumentation-httpx       0.66b1     Apache-2.0
+opentelemetry-instrumentation-sqlalchemy  0.66b1     Apache-2.0
+opentelemetry-proto                       1.45.1     Apache-2.0
+opentelemetry-sdk                         1.45.1     Apache-2.0
+opentelemetry-semantic-conventions        0.66b1     Apache-2.0
+opentelemetry-util-http                   0.66b1     Apache-2.0
+orjson                                    3.13.0     [MPL] MPL-2.0 AND (Apache-2.0 OR MIT)
+packaging                                 26.3       Apache-2.0 OR BSD-2-Clause
+prometheus_client                         0.26.0     Apache-2.0 AND BSD-2-Clause
+protobuf                                  7.36.2     BSD-3-Clause (License field)
+psycopg                                   3.3.6      [LGPL] LGPL-3.0-only
+psycopg-binary                            3.3.6      [LGPL] LGPL-3.0-only
+pycparser                                 3.12       BSD-3-Clause
+pydantic                                  2.14.1     MIT
+pydantic-settings                         2.16.1     MIT
+pydantic_core                             2.50.1     MIT
+PyJWT                                     2.15.1     MIT
+python-dotenv                             1.2.4      BSD-3-Clause (License field)
+PyYAML                                    6.0.3      MIT (License field)
+redis                                     8.1.0      MIT
+requests                                  2.34.2     Apache-2.0 (License field)
+SQLAlchemy                                2.1.6      MIT
+starlette                                 1.10.0     BSD-3-Clause
+typing-inspection                         0.4.4      MIT
+typing_extensions                         4.16.0     PSF-2.0
+tzdata                                    2026.5     Apache-2.0 (License field)
+urllib3                                   2.8.0      MIT
+uvicorn                                   0.54.0     BSD-3-Clause
+watchfiles                                1.3.0      MIT (License field)
+websockets                                17.3       BSD-3-Clause
+wrapt                                     2.5.1      BSD-2-Clause
+
+Our own workspace packages (proprietary, not third-party): triagepilot-actions 0.1.0, triagepilot-api 0.1.0, triagepilot-authz 0.1.0, triagepilot-cases 0.1.0, triagepilot-connectors 0.1.0, triagepilot-correlation 0.1.0, triagepilot-enrichment 0.1.0, triagepilot-ingestion 0.1.0, triagepilot-investigations 0.1.0, triagepilot-model-gateway 0.1.0, triagepilot-normalization 0.1.0, triagepilot-reporting 0.1.0, triagepilot-retrieval 0.1.0, triagepilot-risk-engine 0.1.0, triagepilot-schemas 1.0.0, triagepilot-telemetry 0.1.0
+
+2b. Notes on the licences that need attention
+----------------------------------------------
+psycopg 3.3.6 and psycopg-binary 3.3.6: LGPL-3.0-only. Imported as an unmodified library and replaceable by the customer
+  (pip/uv inside a rebuilt image), which is the usual way to satisfy the LGPL; the binary wheel also bundles libpq and OpenSSL
+  (psycopg_binary.libs) under their own licences (PostgreSQL License, Apache-2.0) - VERIFY the LICENSE files shipped in the Linux wheel.
+  Ship the LGPL text and a way to relink/replace (the images contain a normal virtualenv, which allows it).
+certifi 2026.10.23: MPL-2.0 (the CA bundle; file-level copyleft, unmodified use).
+orjson 3.13.0: MPL-2.0 AND (Apache-2.0 OR MIT) (file-level copyleft, unmodified use).
+typing_extensions 4.16.0: PSF-2.0. cryptography 50.0.2: Apache-2.0 OR BSD-3-Clause (wheels bundle OpenSSL, Apache-2.0).
+No GPL/AGPL/SSPL/BSL Python dependency is installed. No dependency has an unknown or missing licence.
+The licence data in metadata is self-declared by each package; no licence files were read.
+
+2c. Dev/test-only Python packages (installed in .venv311, NOT shipped)
+----------------------------------------------------------------------
+colorama                                  0.4.6      BSD License (classifier)
+iniconfig                                 2.3.1      MIT
+pluggy                                    1.7.0      MIT (License field)
+Pygments                                  2.21.0     BSD-2-Clause
+pytest                                    9.2.0      MIT
+ruff                                      0.17.3     MIT
+
+
+3. JAVASCRIPT DEPENDENCIES (apps/web production bundle)
+=====================================================
+Source: apps/web/package.json "dependencies" (21 direct) plus their transitive production packages from
+apps/web/package-lock.json (every lock entry not flagged "dev"); versions are the locked ones and the licence is the
+"license" field of the installed node_modules/<pkg>/package.json (all 99 read from installed metadata).
+Build tools (vite, tailwindcss, typescript, vitest, playwright, msw, postcss, ...) are devDependencies, run in the build stage
+and are not shipped. The bundle is minified into apps/web/dist and served by Caddy; MIT/ISC/BSD/Apache licences require the
+copyright and licence text to accompany redistribution, so keep the licence files (or generate them with a bundler plugin).
+
+3a. Bundled packages (95); direct dependencies marked with *
+-------------------------------------------------------------------
+name                                      version    licence
+@floating-ui/core                         1.8.0      MIT
+@floating-ui/dom                          1.8.0      MIT
+@floating-ui/react-dom                    2.1.9      MIT
+@floating-ui/utils                        0.2.12     MIT
+@fontsource-variable/inter *              5.3.0      OFL-1.1  [OFL] font software, SIL Open Font License 1.1
+@fontsource-variable/jetbrains-mono *     5.3.0      OFL-1.1  [OFL] font software, SIL Open Font License 1.1
+@fontsource-variable/space-grotesk *      5.3.0      OFL-1.1  [OFL] font software, SIL Open Font License 1.1
+@radix-ui/number                          1.1.3      MIT
+@radix-ui/primitive                       1.2.0      MIT
+@radix-ui/react-arrow                     1.1.17     MIT
+@radix-ui/react-collection                1.2.0      MIT
+@radix-ui/react-compose-refs              1.1.5      MIT
+@radix-ui/react-context                   1.3.0      MIT
+@radix-ui/react-dialog *                  1.3.1      MIT
+@radix-ui/react-direction                 1.2.0      MIT
+@radix-ui/react-dismissable-layer         1.2.1      MIT
+@radix-ui/react-dropdown-menu *           2.2.1      MIT
+@radix-ui/react-focus-guards              1.2.0      MIT
+@radix-ui/react-focus-scope               1.3.1      MIT
+@radix-ui/react-id                        1.1.4      MIT
+@radix-ui/react-menu                      2.2.1      MIT
+@radix-ui/react-popover *                 1.3.1      MIT
+@radix-ui/react-popper                    1.4.0      MIT
+@radix-ui/react-portal                    1.2.0      MIT
+@radix-ui/react-presence                  1.1.11     MIT
+@radix-ui/react-primitive                 2.2.0      MIT
+@radix-ui/react-roving-focus              1.2.1      MIT
+@radix-ui/react-select *                  2.4.1      MIT
+@radix-ui/react-slot                      1.5.0      MIT
+@radix-ui/react-tabs *                    1.2.1      MIT
+@radix-ui/react-tooltip *                 1.4.1      MIT
+@radix-ui/react-use-callback-ref          1.1.5      MIT
+@radix-ui/react-use-controllable-state    1.3.0      MIT
+@radix-ui/react-use-effect-event          0.0.5      MIT
+@radix-ui/react-use-is-hydrated           0.1.3      MIT
+@radix-ui/react-use-layout-effect         1.1.4      MIT
+@radix-ui/react-use-rect                  1.1.4      MIT
+@radix-ui/react-use-size                  1.1.5      MIT
+@radix-ui/react-visually-hidden           1.2.13     MIT
+@radix-ui/rect                            1.1.3      MIT
+@tanstack/history                         1.162.5    MIT
+@tanstack/query-core                      5.105.0    MIT
+@tanstack/react-query *                   5.105.0    MIT
+@tanstack/react-router *                  1.170.46   MIT
+@tanstack/react-store                     0.11.2     MIT
+@tanstack/router-core                     1.171.39   MIT
+@tanstack/store                           0.11.2     MIT
+@types/d3-color                           3.1.3      MIT
+@types/d3-drag                            3.0.7      MIT
+@types/d3-interpolate                     3.0.4      MIT
+@types/d3-selection                       3.0.12     MIT
+@types/d3-transition                      3.0.9      MIT
+@types/d3-zoom                            3.0.9      MIT
+@xyflow/react *                           12.12.0    MIT
+@xyflow/system                            0.0.83     MIT
+aria-hidden                               1.2.6      MIT
+class-variance-authority *                0.7.1      Apache-2.0
+classcat                                  5.0.5      MIT
+clsx *                                    2.1.1      MIT
+cmdk *                                    1.1.1      MIT
+cookie-es                                 3.1.1      MIT
+d3-color                                  3.1.0      ISC
+d3-dispatch                               3.0.1      ISC
+d3-drag                                   3.0.0      ISC
+d3-ease                                   3.0.1      BSD-3-Clause
+d3-force *                                3.0.0      ISC
+d3-interpolate                            3.0.1      ISC
+d3-quadtree                               3.0.1      ISC
+d3-selection                              3.0.0      ISC
+d3-timer                                  3.0.1      ISC
+d3-transition                             3.0.1      ISC
+d3-zoom                                   3.0.0      ISC
+detect-node-es                            1.1.0      MIT
+framer-motion *                           11.18.2    MIT
+get-nonce                                 1.0.1      MIT
+isbot                                     5.2.2      Unlicense
+js-tokens                                 4.0.0      MIT
+loose-envify                              1.4.0      MIT
+lucide-react *                            0.454.0    ISC
+motion-dom                                11.18.1    MIT
+motion-utils                              11.18.1    MIT
+react *                                   18.3.1     MIT
+react-dom *                               18.3.1     MIT
+react-remove-scroll                       2.7.2      MIT
+react-remove-scroll-bar                   2.3.8      MIT
+react-style-singleton                     2.2.3      MIT
+scheduler                                 0.23.2     MIT
+seroval                                   1.7.2      MIT
+seroval-plugins                           1.7.2      MIT
+tailwind-merge *                          2.6.1      MIT
+tslib                                     2.8.1      0BSD
+use-callback-ref                          1.3.3      MIT
+use-sidecar                               1.1.3      MIT
+use-sync-external-store                   1.7.0      MIT
+zustand                                   4.5.7      MIT
+
+3b. Type-only packages (lock flag devOptional: used by TypeScript at build time, no runtime code in the bundle)
+--------------------------------------------------------------------------------------------------------------
+@types/prop-types                         15.7.15    MIT
+@types/react                              18.3.31    MIT
+@types/react-dom                          18.3.7     MIT
+csstype                                   3.2.3      MIT
+
+3c. Notes
+---------
+Fonts: Inter, JetBrains Mono and Space Grotesk (via @fontsource-variable/*) are SIL OFL-1.1. OFL allows bundling and use in a
+commercial product; the font files must not be sold on their own and the OFL text and copyright lines must accompany them.
+isbot 5.2.2 is The Unlicense (public-domain dedication); tslib 2.8.1 is 0BSD. No copyleft package is in the JS bundle.
+No JS dependency has an unknown or missing licence.
+
+
+4. SUPPORTED CONNECTOR AND INTEGRATION VERSIONS
+===============================================
+Sources: services/connectors/tp_connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
+console show), apps/api/triagepilot_api/{notifications,oidc,audit_sink,search_index}.py, services/ingestion/tp_ingestion/kafka_queue.py,
+tests/backend/test_connectors_*.py, test_oidc_keycloak.py, deploy/prod/out/connector_e2e.txt, deploy/prod/docker-compose.yml pins,
+README.md ("Elasticsearch 7.9+/8", "Redpanda or Apache Kafka"), docs/supervisor/PHASE4_TRACKER.md (E2E heavy-profile walkthrough
+2026-11-01, 9/9 PASS against the compose pins below).
+"Declared" = stated by our manifest or README. "Verified" = exercised against the real product in the repo's own evidence.
+Only the compose-pinned versions were ever run live; every wider range is a declaration, not a test result.
+
+Integration              Declared support                                   Verified live (compose pin)          API surface used / notes
+-----------------------  -------------------------------------------------  -----------------------------------  ----------------------------------------------------
+Wazuh alerts             Wazuh 4.3 - 4.14 (indexer / OpenSearch 2.x)        wazuh-indexer + manager 4.12.0       POST {indexer}/wazuh-alerts-*/_search (range on
+ (connector "wazuh" 1.1)                                                    (connector_e2e 2026-10-28; heavy     timestamp, two-field sort, search_after paging). The
+                                                                            walkthrough 2026-11-01)              manager API (:55000) does not serve alerts; if
+                                                                                                                 manager_url is set it is used for a version check and
+                                                                                                                 a token in "test". Auth: basic, bearer or api_key.
+                                                                                                                 Opt-in live test against OpenSearch 2.x:
+                                                                                                                 TP_TEST_OPENSEARCH_URL. The 4.3 floor and 4.14 ceiling
+                                                                                                                 are declared only (VERIFY). The lab indexer runs
+                                                                                                                 without its security plugin; production must not.
+Elastic Security alerts  Elastic Stack 8.x (Kibana detection engine API,    Elasticsearch 8.19.3, alerts index   POST {base}/.alerts-security.alerts-*/_search
+ (connector "elastic")   .alerts-security.alerts-*)                         mode only (connector_e2e)            (api: elasticsearch) or Kibana POST
+                                                                                                                 /api/detection_engine/signals/search with kbn-xsrf.
+                                                                                                                 The Kibana path is fixture/fake-tested only: the
+                                                                                                                 compose has no Kibana (VERIFY on a real Kibana).
+                                                                                                                 Customer needs an Elastic Security-capable licence.
+Elasticsearch search     Elasticsearch 7.9+ and 8; OpenSearch works         Fake server in CI; opt-in live       TP_SEARCH_BACKEND=elasticsearch (off by default);
+ adapter (optional)      (distribution detected from GET /)                 tests (TP_TEST_ELASTIC_URL)          the database stays the source of truth.
+Keycloak / OIDC          OIDC authorization code + PKCE, discovery, JWKS,   Keycloak 26.3.3 (heavy walkthrough:  Asymmetric ID-token algorithms only (never none/HS*),
+                         asymmetric ID-token algorithms; any compliant IdP  PKCE SSO 17/17); opt-in test image      issuer/audience/nonce checks, groups claim mapped to
+                                                                            quay.io/keycloak/keycloak:26.0       roles. Other IdPs (Entra, Okta, ...) not tested.
+SCIM                     SCIM 2.0 (RFC 7643 / 7644) /scim/v2/Users, Groups  Unit tests only (tests/backend/       Per-tenant bearer token; no IdP-specific testing.
+                                                                            test_scim.py)
+Kafka / Redpanda         Redpanda or Apache Kafka (Kafka protocol)          Redpanda v24.3.11 (compose);        Client kafka-python 3.0.12. Keyed by tenant,
+                                                                            fake broker in tests                 at-least-once, dead-letter topic, SASL/TLS settings.
+                                                                                                                 No Apache Kafka broker version is pinned or tested
+                                                                                                                 (VERIFY). TP_QUEUE_BACKEND=kafka, TP_KAFKA_BOOTSTRAP.
+S3 / MinIO               S3-compatible object store (SigV4 signing,         MinIO pgsty RELEASE.2026-08-04       Own SigV4 client (audit_sink.py), PUT with
+                         buckets tp-backups, tp-audit, tp-exports)          (compose)                            If-None-Match: * and optional Object Lock COMPLIANCE
+                                                                                                                 (x-amz-object-lock-*). AWS S3 is the default endpoint
+                                                                                                                 (s3.<region>.amazonaws.com) but was not run live;
+                                                                                                                 other S3 clones must support conditional writes and
+                                                                                                                 Object Lock (VERIFY). Backups: WAL-G v3.0.9 and mc.
+SMTP                     Any SMTP server; plain, STARTTLS or implicit TLS   MailHog v1.0.1 (test sink only)      Python smtplib; destination goes through the SSRF
+                                                                                                                 guard. A real relay is not covered by the evidence.
+Slack                    Slack-compatible incoming webhook (JSON body with  Unit tests (test_notifications.py)   POST to the webhook URL held as the secret.
+                         text + attachments)                                                                     Not run against live Slack.
+Generic webhook          HTTPS POST, HMAC-SHA256 signed (X-TP-Signature),   Unit tests                           Queued outbox, retries with backoff.
+                         retries with backoff
+SOAR/EDR response bridge TriagePilot bridge protocol v1                     Mock EDR only                        Signed action request + signed callback
+ (connector webhook_action)                                                                                      (POST /v1/action-callbacks/{token}); actions
+                                                                                                                 isolate_host, disable_account, block_ip.
+Jira                     Jira Cloud platform REST API v3 only               Fakes / OpenAPI-derived tests;       POST /rest/api/3/issue, GET /rest/api/3/search/jql,
+                         (Server / Data Center v2 NOT supported)            not run against a real site          POST .../comment, .../transitions, GET /myself.
+                                                                                                                 Basic (email:api_token) or OAuth bearer (no refresh).
+ServiceNow               Table API (/api/now/table), "current releases"     Fakes; not run against a real       POST/PATCH/GET /api/now/table/{table}. No release
+                                                                            instance                             family is named or tested (VERIFY).
+Sigma                    Strict subset of Sigma rules (no spec version      Validator + evaluator unit tests     Supported: selections, modifiers contains, startswith,
+                         is declared in code)                                                                    endswith, all, re, cidr, lt/lte/gt/gte, exists;
+                                                                                                                 and/or/not, "1 of / all of". Refused at import:
+                                                                                                                 aggregations, near, timeframe, correlation rules,
+                                                                                                                 field references, base64/wide/windash.
+Datastores / platform    Postgres 16 with pgvector; Redis 7; Python 3.11;   Postgres 16.15, Redis 7.4.6          Helm chart: Kubernetes >= 1.27, managed Postgres 16,
+                         OTLP/HTTP; Docker Compose; Kubernetes >= 1.27      (compose)                            Redis, Kafka, S3 supplied by the customer.
+Model providers (BYOK,   Anthropic, OpenAI, Mistral, Moonshot (hosted APIs);   Anthropic and Mistral are            Hosts: api.anthropic.com, api.openai.com,
+ optional)               a deterministic offline mode needs none             supported but not live-verified      api.mistral.ai, Moonshot. Each customer accepts the
+                                                                            (README); provider terms are theirs  provider's terms and data-processing terms.
+
+Connector licensing notes (from the manifests; none of the third-party code is redistributed by the connectors themselves):
+  Wazuh   : "GPLv2/Apache-2.0 open source; reading your own indexer needs no licence. No Wazuh code is redistributed." (true for the
+            connector; the profile images in 1a DO redistribute Wazuh if you ship them.)
+  Elastic : "Reading your own deployment's alerts needs no extra licence; detection alerts require an Elastic Security-capable licence
+            on the customer's side."
+  Jira    : "Uses your Jira site and your licences; no Atlassian code is redistributed."
+  ServiceNow: "Uses your ServiceNow instance and your licences."
+  Webhook / action bridge: "No third-party licence." / "Your bridge, your licences."
+Some of these statements are written in the product; they are not legal conclusions (see the risk summary delivered with this file).
+
+
+5. BUNDLED DATA CONTENT
+=======================
+MITRE ATT&CK Enterprise subset (services/enrichment/tp_enrichment/attack_data.py, "bundled-subset-3"): names and IDs follow ATT&CK under
+MITRE's terms of use (the code states CC BY 4.0); the summaries are our own paraphrases. Attribution to MITRE must accompany the product - VERIFY the exact notice text.
+Sample IOCs (sample_iocs.py): synthetic, RFC 5737 documentation addresses and made-up hashes; no third-party feed is redistributed.
+Detection rules (Sigma): rules carry source/licence metadata per the spec; no third-party rule pack was found bundled in the repo.
+No threat-intelligence feed is bundled.
+
+
+6. HOW TO REFRESH THIS FILE
+===========================
+Python: run `.venv311/Scripts/python.exe` with importlib.metadata over the installed distributions and intersect with the uv.lock closure.
+JavaScript: read package-lock.json (entries without "dev": true) and each node_modules/<pkg>/package.json "license".
+Images: re-read deploy/prod/docker-compose.yml and the Dockerfile ARG pins after any bump; record image digests; run
+go-licenses (Caddy, WAL-G, OTel collector) and an image SBOM scan (e.g. syft/trivy --scanners license) for OS packages.
+
+
+7. LICENCE-RISK SUMMARY FOR SELLING A SELF-HOSTED BUNDLE (NOT LEGAL ADVICE)
+===========================================================================
+Have a lawyer review every item below before the first sale. Items in the default (CORE) stack matter most.
+
+CORE stack (ships with the default `docker compose up`)
+  Redis 7.4.6          RSALv2 OR SSPLv1 (source-available, not open source). Bundling for the customer's own use is the common case; the
+                       restrictions target offering Redis itself as a service. Decide: keep, or switch to a BSD-licensed drop-in (Valkey,
+                       or Redis <= 7.2.x). The Python client (redis-py) is MIT.
+  MinIO (pgsty fork)   AGPL-3.0. Distributing it and offering the stack commercially can trigger AGPL source-offer duties (and network-use
+                       duties if you modify it). The fork is a third party, not MinIO Inc. Options: an external S3 (the code only needs
+                       an S3 API with conditional PUT and Object Lock) or a commercial MinIO licence.
+  minio-client (mc)    AGPL-3.0, inside tp-prod-backup (also core). Same question; it is a separate process called from shell scripts.
+  Grafana 12.0.2       AGPL-3.0 (unmodified OSS image used as a separate container). Options: Grafana Enterprise licence, or ship the
+                       dashboard JSON and let the customer bring Grafana.
+  Redpanda v24.3.11    BSL 1.1 (source-available; no competing-streaming-service use). Read the Additional Use Grant against how you ship
+                       it. Alternatives: Apache Kafka (Apache-2.0), or a customer-provided broker (the Helm chart already assumes this).
+  Psycopg 3 (LGPL-3.0) Dynamic library use; keep it replaceable and ship the LGPL text.
+  certifi, orjson      MPL-2.0 (file-level copyleft, unmodified): ship notices.
+  Debian/Alpine packages GPL/LGPL inside every image: keep a source offer (written offer or pointers to the distro source).
+  Caddy, Go modules    Mostly Apache/MIT/BSD; run go-licenses to confirm there is no GPL/MPL surprise.
+  Fonts                OFL-1.1: ship the licence text with the fonts.
+  MailHog              MIT but unmaintained; a test sink, not a production relay.
+
+PROFILE stack (optional)
+  Elasticsearch 8.19.3 Elastic License 2.0 in the docker.elastic.co image (cannot be offered as a managed service; no circumventing
+                       licence-key features). Source-available. Better to leave it out of the sold bundle and use the customer's cluster.
+  Wazuh manager 4.12.0 GPL-2.0: shipping it makes you a GPL distributor for that image (source offer, licence text).
+  Wazuh indexer 4.12.0 Apache-2.0 (VERIFY plugins). Keycloak 26.3.3: Apache-2.0.
+  These are lab stand-ins; the lowest-risk choice is not to ship them.
+
+TEST-ONLY
+  k6 1.1.0 (AGPL-3.0) is run by the owner for load tests only; do not ship it.
+
+Missing or unknown licences: none among Python and JavaScript packages (all declare a licence). The gaps are the images in section 1
+(VERIFY items) and the Go modules inside Caddy, WAL-G and the OTel collector, which were not enumerated.

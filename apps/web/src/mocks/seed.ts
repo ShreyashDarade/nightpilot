@@ -575,7 +575,11 @@ function seedAcmeCases(db: TenantDB) {
       approvals: [{ approver: 'usr_mgr', decision: 'reject', reason: 'Backup jobs would break during the nightly window. Coordinate with infra first.', at: ago(60 * 4) }], expires_at: ago(60 * 2),
     }),
   ];
-  actions.forEach((x) => (db.actions[x.id] = x));
+  actions.forEach((x) => {
+    const u = USERS.find((p) => p.id === x.proposed_by);
+    if (u) Object.assign(x, { proposed_by_name: u.display_name, proposed_by_role: u.role });
+    db.actions[x.id] = x;
+  });
   ['al_chain_1', 'al_chain_2'].forEach((id) => {
     const al = db.alerts.find((x) => x.id === id);
     if (al) al.case_id = 'cs_001';

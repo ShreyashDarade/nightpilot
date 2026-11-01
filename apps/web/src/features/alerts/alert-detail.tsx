@@ -511,7 +511,7 @@ export function AlertDetailPage() {
         </Stat>
         <Stat label="Affected asset">{a.primary_entity ? <EntityChip entity={a.primary_entity} /> : '—'}</Stat>
         <Stat label="Owner">
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             {a.owner_id ? (a.owner_id === s.userId ? 'You' : a.owner_id.replace('usr_', '')) : 'Unassigned'}
             {a.owner_id !== s.userId && (
               <Button size="xs" variant="ghost" disabled={!canTriage} onClick={() => void patch({ owner_id: s.userId ?? null })}>
@@ -520,14 +520,14 @@ export function AlertDetailPage() {
             )}
           </span>
         </Stat>
-        <Stat label="Linked case">{a.case_id ? <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="font-mono text-cyan-text hover:underline">{a.case_id}</Link> : 'None'}</Stat>
+        <Stat label="Linked case">{a.case_id ? <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="break-all font-mono text-xs text-cyan-text hover:underline">{a.case_id}</Link> : 'None'}</Stat>
         <Stat label="ATT&CK">
           <span className="flex flex-wrap gap-1">
             {a.attack_techniques.length ? a.attack_techniques.map((t) => <Link key={t} to="/alerts" search={{ technique: t }} className="rounded bg-fg/[0.07] px-1.5 font-mono text-xs hover:bg-cyan/15">{t}</Link>) : '—'}
           </span>
         </Stat>
         <Stat label="Fingerprint">
-          <span className="font-mono text-xs text-subtle">{a.fingerprint}</span>
+          <span className="break-all font-mono text-xs text-subtle">{a.fingerprint}</span>
         </Stat>
       </dl>
 

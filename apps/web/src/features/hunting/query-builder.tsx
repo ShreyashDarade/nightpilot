@@ -20,14 +20,15 @@ import {
   type WindowPreset,
 } from '@/lib/hunt-query';
 
-const placeholders: Record<FilterKey, string> = {
-  event_type: 'process_start',
-  source: 'wazuh',
-  technique: 'T1059',
-  host: 'acme-ws-014',
-  user: 'bob.smith',
-  ip: '198.51.100.23',
-  entity: 'any exact value',
+/** Examples only: always worded "e.g. ..." and drawn light and italic, so an empty field never looks pre-filled. */
+export const placeholders: Record<FilterKey, string> = {
+  event_type: 'e.g. process_start',
+  source: 'e.g. wazuh',
+  technique: 'e.g. T1059',
+  host: 'e.g. acme-ws-014',
+  user: 'e.g. bob.smith',
+  ip: 'e.g. 198.51.100.23',
+  entity: 'e.g. any exact value',
 };
 
 export interface BuilderProps {
@@ -93,7 +94,7 @@ export function QueryBuilder(p: BuilderProps) {
                     value={form.filters[k]}
                     onChange={(e) => setFilter(k, e.target.value)}
                     placeholder={placeholders[k]}
-                    className={cn(['ip', 'host', 'entity', 'technique', 'user'].includes(k) && 'font-mono')}
+                    className={cn('placeholder:font-sans placeholder:italic placeholder:text-subtle/60', ['ip', 'host', 'entity', 'technique', 'user'].includes(k) && 'font-mono')}
                     autoComplete="off"
                     spellCheck={false}
                   />
@@ -105,7 +106,7 @@ export function QueryBuilder(p: BuilderProps) {
 
         <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
           <Field label="Narrow within scope (free text)" hint="Case-insensitive match on title, fields and entity values.">
-            {(fp) => <Input {...fp} value={form.text} onChange={(e) => set({ text: e.target.value })} placeholder="e.g. -EncodedCommand" className="font-mono" spellCheck={false} />}
+            {(fp) => <Input {...fp} value={form.text} onChange={(e) => set({ text: e.target.value })} placeholder="e.g. -EncodedCommand" className="font-mono placeholder:font-sans placeholder:italic placeholder:text-subtle/60" spellCheck={false} />}
           </Field>
         </div>
 
@@ -154,7 +155,7 @@ export function QueryBuilder(p: BuilderProps) {
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {p.params.map((n) => (
                 <Field key={n} label={`{{${n}}}`}>
-                  {(fp) => <Input {...fp} value={p.paramValues[n] ?? ''} onChange={(e) => p.onParamValues({ ...p.paramValues, [n]: e.target.value })} className="font-mono" placeholder={`value for ${n}`} />}
+                  {(fp) => <Input {...fp} value={p.paramValues[n] ?? ''} onChange={(e) => p.onParamValues({ ...p.paramValues, [n]: e.target.value })} className="font-mono placeholder:font-sans placeholder:italic placeholder:text-subtle/60" placeholder={`e.g. a value for ${n}`} />}
                 </Field>
               ))}
             </div>

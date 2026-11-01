@@ -14,7 +14,7 @@ import { isShed } from '@/api/shed';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/cn';
-import { durationShort, humanize, pct, shortHash, usd } from '@/lib/format';
+import { dispositionLabel, durationShort, humanize, pct, shortHash, usd } from '@/lib/format';
 import { useIntentKey } from '@/lib/intent';
 import { PRIORITIES, actionStatusLabel, alertStatusLabel, runStatusLabel } from '@/lib/meta';
 import { costDisplay } from '@/lib/ai-format';
@@ -134,7 +134,8 @@ function SeriesChart({ series }: { series: MetricSeriesPoint[] }) {
   );
 }
 
-function Breakdown({ title, entries, label }: { title: string; entries: [string, number][]; label?: (k: string) => ReactNode }) {
+/** `wide`: long free-text labels (dispositions) get a wider column and wrap, with the full text as a tooltip. */
+function Breakdown({ title, entries, label, wide }: { title: string; entries: [string, number][]; label?: (k: string) => ReactNode; wide?: boolean }) {
   const max = Math.max(1, ...entries.map((e) => e[1]));
   const total = entries.reduce((a, e) => a + e[1], 0);
   return (
@@ -143,7 +144,12 @@ function Breakdown({ title, entries, label }: { title: string; entries: [string,
         <ul className="space-y-2">
           {entries.map(([k, v]) => (
             <li key={k} className="flex items-center gap-3 text-sm">
-              <span className="w-32 shrink-0 truncate">{label ? label(k) : humanize(k)}</span>
+              {(() => {
+                const text = label ? label(k) : humanize(k);
+                return wide
+                  ? <span className="w-44 shrink-0 break-words text-xs leading-snug" title={typeof text === 'string' ? text : undefined}>{text}</span>
+                  : <span className="w-32 shrink-0 truncate">{text}</span>;
+              })()}
               <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-fg/10"><span className="block h-full rounded-full bg-cyan" style={{ width: `${(v / max) * 100}%` }} /></span>
               <span className="num w-10 text-right font-semibold">{v}</span>
             </li>
@@ -211,7 +217,7 @@ function MetricsDashboard() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Breakdown title="By priority" entries={PRIORITIES.map((p) => [p, m.alerts_by_priority[p] ?? 0])} label={(k) => <SeverityBadge priority={k as (typeof PRIORITIES)[number]} />} />
             <Breakdown title="By status" entries={Object.entries(m.alerts_by_status) as [string, number][]} label={(k) => alertStatusLabel[k as keyof typeof alertStatusLabel] ?? humanize(k)} />
-            <Breakdown title="Dispositions" entries={Object.entries(m.dispositions)} label={(k) => humanize(k.replace(/^verdict:/, ''))} />
+            <Breakdown title="Dispositions" entries={Object.entries(m.dispositions)} label={dispositionLabel} wide />
             <Breakdown title="Response actions" entries={Object.entries(m.actions_by_status) as [string, number][]} label={(k) => actionStatusLabel[k as keyof typeof actionStatusLabel] ?? humanize(k)} />
           </div>
           <p className="text-xs text-subtle">Investigations by status: {Object.entries(m.investigations_by_status).filter(([, v]) => v).map(([k, v]) => `${runStatusLabel[k as keyof typeof runStatusLabel] ?? k} ${v}`).join(' · ') || 'none'}</p>

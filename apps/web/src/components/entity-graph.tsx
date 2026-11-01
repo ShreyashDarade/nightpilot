@@ -51,16 +51,36 @@ interface SimNode extends SimulationNodeDatum {
   id: string;
 }
 
+/**
+ * Positions for the graph. Linked nodes are laid out by a force simulation; nodes with no relationship at all are NOT part of it
+ * (repelled, they drift far from the cluster and fitView then shrinks everything to a speck): they are parked in a tidy grid
+ * below the cluster instead, or form the whole grid when nothing is linked.
+ */
 export function layout(keys: string[], links: { source: string; target: string }[]): Record<string, { x: number; y: number }> {
-  const nodes: SimNode[] = keys.map((id) => ({ id }));
-  const sim = forceSimulation(nodes)
-    .force('link', forceLink<SimNode, SimulationLinkDatum<SimNode>>(links.map((l) => ({ ...l }))).id((d) => d.id).distance(260).strength(0.5))
-    .force('charge', forceManyBody().strength(-900))
-    .force('collide', forceCollide(115))
-    .force('center', forceCenter(0, 0))
-    .stop();
-  for (let i = 0; i < 320; i++) sim.tick();
-  return Object.fromEntries(nodes.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
+  const linked = new Set(links.flatMap((l) => [l.source, l.target]));
+  const connected = keys.filter((k) => linked.has(k));
+  const loose = keys.filter((k) => !linked.has(k));
+  const out: Record<string, { x: number; y: number }> = {};
+  let top = 0;
+  if (connected.length) {
+    const nodes: SimNode[] = connected.map((id) => ({ id }));
+    const sim = forceSimulation(nodes)
+      .force('link', forceLink<SimNode, SimulationLinkDatum<SimNode>>(links.map((l) => ({ ...l }))).id((d) => d.id).distance(200).strength(0.5))
+      .force('charge', forceManyBody().strength(-900))
+      .force('collide', forceCollide(115))
+      .force('center', forceCenter(0, 0))
+      .stop();
+    for (let i = 0; i < 320; i++) sim.tick();
+    for (const n of nodes) out[n.id] = { x: n.x ?? 0, y: n.y ?? 0 };
+    top = Math.max(...nodes.map((n) => n.y ?? 0)) + 150;
+  }
+  const cols = Math.min(loose.length, connected.length ? 6 : Math.max(2, Math.ceil(Math.sqrt(loose.length))));
+  loose.forEach((k, i) => {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    out[k] = { x: (col - (cols - 1) / 2) * 220, y: top + row * 80 };
+  });
+  return out;
 }
 
 /** Force-directed entity graph. Edge style encodes provenance: solid = observed, dashed = inferred, glowing = analyst-confirmed. */

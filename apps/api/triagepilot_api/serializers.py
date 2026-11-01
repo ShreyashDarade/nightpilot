@@ -37,6 +37,7 @@ from .db.models import (
     ConnectorRow,
     EvidenceRow,
     InvestigationRunRow,
+    MembershipRow,
     NormalizedEventRow,
     RunEvidenceRow,
     TenantRow,
@@ -198,9 +199,25 @@ def case_summaries(db: Session, rows: list[CaseRow]) -> list[CaseSummary]:
     ) for r in rows]
 
 
-def action_out(r: ActionRequestRow) -> ActionRequest:
+def people_for(db: Session, tenant_id: str, ids: list[str]) -> dict[str, tuple[str, str]]:
+    """{user id: (display name, role)} for members of ONE tenant; unknown ids (``system``, deleted users) are simply absent."""
+    wanted = sorted({i for i in ids if i})
+    if not wanted:
+        return {}
+    rows = db.execute(
+        select(UserRow.id, UserRow.display_name, MembershipRow.role)
+        .join(MembershipRow, MembershipRow.user_id == UserRow.id)
+        .where(MembershipRow.tenant_id == tenant_id, UserRow.id.in_(wanted))
+    ).all()
+    return {uid: (name, role) for uid, name, role in rows}
+
+
+def action_out(r: ActionRequestRow, db: Session | None = None, people: dict[str, tuple[str, str]] | None = None) -> ActionRequest:
     from tp_telemetry import utcnow
 
+    if people is None and db is not None:
+        people = people_for(db, r.tenant_id, [r.proposed_by])
+    who = (people or {}).get(r.proposed_by)
     status = r.status
     if status in {"pending_approval", "approved"} and utcnow() >= r.expires_at:
         status = "expired"  # derived: expiry is enforced by the gate regardless of the stored status
@@ -208,6 +225,7 @@ def action_out(r: ActionRequestRow) -> ActionRequest:
         id=r.id, tenant_id=r.tenant_id, case_id=r.case_id, action_type=r.action_type, target=r.target,  # type: ignore[arg-type]
         rationale=r.rationale, evidence_ids=r.evidence_ids, risk_level=r.risk_level,  # type: ignore[arg-type]
         expected_effect=r.expected_effect, rollback=r.rollback, proposed_by=r.proposed_by,
+        proposed_by_name=who[0] if who else None, proposed_by_role=who[1] if who else None,
         status=status, policy_version=r.policy_version, required_approvals=r.required_approvals,  # type: ignore[arg-type]
         approvals=list(r.approvals), expires_at=r.expires_at, executed_at=r.executed_at, result=r.result,
     )

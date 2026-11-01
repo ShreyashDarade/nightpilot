@@ -112,6 +112,9 @@ const FAILURES: Record<string, string> = {
   budget_exhausted: 'would have exceeded the cost budget',
   bad_response: 'returned an invalid response',
 };
+/** Reason codes meaning "deterministic by configuration", as opposed to a failed hosted attempt (`openai:timeout`...). */
+const DELIBERATE_CODES = new Set(['allow_hosted_off', 'key_missing', 'provider_deterministic', 'purpose_not_configured', 'unknown_provider', 'invalid_model', 'ollama_not_configured']);
+
 /**
  * Plain-language text for a deterministic/fallback reason code. Accepts a bare code (`allow_hosted_off`) or a
  * provider-scoped failure (`openai:rate_limit`); anything else (already prose) is returned unchanged.
@@ -143,6 +146,8 @@ export function runModel(run: Pick<InvestigationRun, 'status' | 'usage' | 'error
   degraded: boolean;
   reason: string | null;
   requested: string | null;
+  /** deterministic because that is what was configured (not because a hosted provider failed) */
+  deliberate: boolean;
 } {
   const sel = run.ai_selection ?? null;
   const usage: ModelUsage[] = run.usage ?? [];
@@ -150,11 +155,13 @@ export function runModel(run: Pick<InvestigationRun, 'status' | 'usage' | 'error
   const last = usage[usage.length - 1];
   const provider = sel?.provider ?? hosted?.provider ?? last?.provider ?? 'deterministic';
   const model = sel?.model ?? hosted?.model ?? last?.model ?? null;
-  const degraded = run.status === 'degraded' || usage.some((u) => u.degraded);
+  // A deliberate deterministic choice (purpose set to Deterministic, hosted off, no key...) is not a fallback: nothing failed.
+  const deliberate = !!sel && (sel.requested_provider === 'deterministic' || (!!sel.reason && DELIBERATE_CODES.has(sel.reason)));
+  const degraded = !deliberate && (run.status === 'degraded' || usage.some((u) => u.degraded) || sel?.degraded === true);
   const name = providerLabel[provider as AIProviderId] ?? provider;
   const label = provider === 'deterministic' ? 'Deterministic' : model ? `${name} · ${model}` : name;
   const code = sel?.reason ?? usage.find((u) => u.reason)?.reason ?? null;
   const reason = degraded ? (reasonText(code) ?? run.error ?? 'The hosted model was unavailable, so the deterministic provider finished the run.') : reasonText(code);
   const requested = sel?.requested_provider && sel.requested_provider !== provider ? String(sel.requested_provider) : null;
-  return { provider, model, label, degraded, reason, requested };
+  return { provider, model, label, degraded, reason, requested, deliberate: deliberate || (provider === 'deterministic' && !degraded) };
 }

@@ -264,6 +264,8 @@ export interface AISelection {
   /** reason code, e.g. allow_hosted_off, key_missing, provider_deterministic, "anthropic:timeout" */
   reason?: string | null;
   settings_version?: number | null;
+  /** true when a hosted call failed and the deterministic fallback did the work (never for a deliberate deterministic choice) */
+  degraded?: boolean | null;
   /** false when some calls had an unknown price, so the total cost is a lower bound */
   cost_complete?: boolean | null;
 }
@@ -320,6 +322,9 @@ export interface ActionRequest {
   expected_effect: string;
   rollback?: string | null;
   proposed_by: string;
+  /** display name / role of the proposer in this tenant (null when unknown, e.g. a deleted user or "system") */
+  proposed_by_name?: string | null;
+  proposed_by_role?: string | null;
   status: ActionStatus;
   policy_version: string;
   required_approvals: number;

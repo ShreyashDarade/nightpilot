@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
 import { Textarea } from '@/components/ui/form';
 import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/meta';
-import { actorLabel } from '@/lib/people';
+import { actorLabel, personLabel } from '@/lib/people';
 import { humanize } from '@/lib/format';
 import { denyReason } from '@/lib/permissions';
 import { OwnerDialog, SeverityDialog, StatusDialog } from './case-lifecycle';
@@ -198,7 +198,7 @@ export function CaseWorkspacePage() {
                       <span className="font-mono text-xs text-cyan-text">{a.target}</span>
                       <Pill tone={a.status === 'executed' || a.status === 'approved' ? 'ok' : a.status === 'rejected' || a.status === 'failed' ? 'danger' : 'warn'}>{actionStatusLabel[a.status]}</Pill>
                     </div>
-                    <p className="mt-1 text-xs text-subtle">Proposed by {actorLabel(a.proposed_by, s.userId)}{a.approvals[0] && <> · {a.approvals[0].decision === 'approve' ? 'approved' : 'rejected'} by {actorLabel(a.approvals[0].approver, s.userId)}</>}</p>
+                    <p className="mt-1 text-xs text-subtle">Proposed by {personLabel(a.proposed_by, a.proposed_by_name, a.proposed_by_role, s.userId)}{a.approvals[0] && <> · {a.approvals[0].decision === 'approve' ? 'approved' : 'rejected'} by {actorLabel(a.approvals[0].approver, s.userId)}</>}</p>
                   </li>
                 ))}
               </ul>

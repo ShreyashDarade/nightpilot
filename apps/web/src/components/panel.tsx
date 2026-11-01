@@ -67,9 +67,9 @@ export const Kbd = ({ children }: { children: ReactNode }) => <kbd className="kb
 
 export function Stat({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="label-caps">{label}</dt>
-      <dd className="mt-1 text-sm text-fg">{children}</dd>
+      <dd className="mt-1 min-w-0 text-sm text-fg break-words">{children}</dd>
       {hint && <p className="mt-0.5 text-xs text-subtle">{hint}</p>}
     </div>
   );

@@ -2,13 +2,13 @@ import { Link, useParams } from '@tanstack/react-router';
 import { AlertOctagon, ArrowUpRight, BrainCircuit, CheckCircle2, Cpu, FileSearch, Loader2, MessageSquareWarning, OctagonX, Radio, ScrollText, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useAlerts, useApiMutations, useRun } from '@/api/hooks';
-import type { Evidence, FeedbackRating, RunStep } from '@/api/types';
+import type { AIProviderId, Evidence, FeedbackRating, RunStep } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel } from '@/components/panel';
 import { ModelChip } from '@/components/model-chip';
-import { costDisplay, costLabel, runModel } from '@/lib/ai-format';
+import { costDisplay, costLabel, providerLabel, runModel } from '@/lib/ai-format';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
@@ -150,7 +150,10 @@ export function WorkbenchPage() {
   const result = run.result;
   const alert = alerts.data?.find((a) => a.id === run.alert_id);
   const flagged = result?.verifier?.injection_flags ?? [];
-  const deterministic = run.model_policy === 'deterministic' || run.usage.some((u) => u.degraded);
+  const rm = runModel(run);
+  // Warn only when a hosted provider actually failed; a purpose that is simply set to Deterministic gets a neutral note.
+  const fellBack = rm.degraded;
+  const builtIn = !fellBack && rm.provider === 'deterministic';
   const claims = result ? result.claims : live.claims;
   const running = isRunActive(status);
 
@@ -179,7 +182,6 @@ export function WorkbenchPage() {
             </span>
             <span className="font-mono text-xs">{run.prompt_version} · {run.retrieval_version}</span>
             {(() => {
-              const rm = runModel(run);
               const sv = run.ai_selection?.settings_version;
               return <ModelChip label={rm.label} provider={rm.provider} degraded={rm.degraded} reason={rm.reason} note={[rm.requested ? `Requested ${rm.requested}` : null, sv != null ? `AI settings version ${sv}` : null].filter(Boolean).join(' · ') || undefined} />;
             })()}
@@ -206,13 +208,21 @@ export function WorkbenchPage() {
         }
       />
 
-      {deterministic && (
+      {fellBack && (
         <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm">
           <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />
           <p>
-            <strong className="text-warn">Deterministic fallback.</strong> The model gateway was degraded, so this run used a rule-based template instead of an LLM. Evidence and scoring are unaffected; narrative detail is limited.
+            <strong className="text-warn">Deterministic fallback.</strong> {rm.requested ? `The ${providerLabel[rm.requested as AIProviderId] ?? rm.requested} model call failed, so` : 'The hosted model was unavailable, so'} this run used a rule-based template instead of an LLM. Evidence and scoring are unaffected; narrative detail is limited.
           </p>
         </div>
+      )}
+      {builtIn && (
+        <p role="status" className="mb-4 flex items-start gap-2 text-sm text-muted" data-testid="builtin-engine-note">
+          <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-subtle" aria-hidden />
+          <span>
+            <strong className="font-medium text-fg">Built-in deterministic engine.</strong> This run used the rule-based template; no hosted model was called. Evidence and scoring are unaffected.
+          </span>
+        </p>
       )}
 
       <Panel title="Execution graph" icon={BrainCircuit} id="graph" bodyClassName="p-1" actions={running ? <span className="inline-flex items-center gap-1.5 text-xs text-violet-text"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> {live.connected ? 'Live' : 'Connecting…'}</span> : <span className="text-xs text-subtle">Finished <Time iso={run.finished_at} /></span>}>

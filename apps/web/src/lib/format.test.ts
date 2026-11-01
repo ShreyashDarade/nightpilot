@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationShort, timeAgo, utc } from './format';
+import { dispositionLabel, durationShort, timeAgo, utc } from './format';
 
 const NOW = Date.parse('2026-10-28T10:00:00Z');
 
@@ -30,5 +30,20 @@ describe('durationShort', () => {
     expect(durationShort(42)).toBe('42s');
     expect(durationShort(125)).toBe('2m 5s');
     expect(durationShort(3 * 3600 + 120)).toBe('3h 2m');
+  });
+});
+
+describe('dispositionLabel', () => {
+  it('gives distinct, readable labels to closure reasons that start alike', () => {
+    const a = dispositionLabel('closed:true_positive_malware_removed_user_retra');
+    const b = dispositionLabel('closed:true_positive_contained_by_isolation_no');
+    expect(a).toBe('Closed: true positive malware removed user retra…');
+    expect(b).not.toBe(a);
+    expect(new Set(['closed:true_positive_confirmed_compromise_host', 'closed:true_positive_contained_by_isolation_no', 'closed:benign_true_positive_authorized_it_chang'].map(dispositionLabel)).size).toBe(3);
+  });
+  it('keeps short keys whole and tells verdicts from closures', () => {
+    expect(dispositionLabel('verdict:true_positive')).toBe('AI verdict: true positive');
+    expect(dispositionLabel('closed:duplicate')).toBe('Closed: duplicate');
+    expect(dispositionLabel('other_thing')).toBe('Other thing');
   });
 });

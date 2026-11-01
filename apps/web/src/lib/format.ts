@@ -41,3 +41,20 @@ export const humanize = (s: string): string => s.replace(/[_.]/g, ' ').replace(/
 export const shortHash = (h: string, n = 10): string => (h.length > n ? `${h.slice(0, n)}…` : h);
 
 export const truncate = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * Readable label for a report disposition key: `verdict:true_positive` -> "AI verdict: true positive",
+ * `closed:benign_true_positive_authorized_it_chang` -> "Closed: benign true positive authorized it chang…".
+ * The API slugs closure reasons to 40 characters, so a slug that long is marked as cut off.
+ */
+export function dispositionLabel(key: string): string {
+  const i = key.indexOf(':');
+  const kind = i < 0 ? '' : key.slice(0, i);
+  const rest = i < 0 ? key : key.slice(i + 1);
+  const words = rest.replace(/_+/g, ' ').trim();
+  const cut = rest.length >= 40 ? '…' : '';
+  const text = words ? `${words}${cut}` : 'unspecified';
+  if (kind === 'verdict') return `AI verdict: ${text}`;
+  if (kind === 'closed') return `Closed: ${text}`;
+  return humanize(key);
+}

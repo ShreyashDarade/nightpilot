@@ -10,7 +10,7 @@ import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/feedback';
 import { cn } from '@/lib/cn';
 import { humanize, utc } from '@/lib/format';
-import { priorityMeta, stageLabel, stagesFor } from '@/lib/meta';
+import { entityKindLabel, priorityMeta, stageLabel, stagesFor } from '@/lib/meta';
 
 /** One pip per relevant kill-chain stage: filled = seen. Icon + text, so never colour-only. */
 export function StageProgress({ seen, reached }: { seen: KillChainStage[]; reached: KillChainStage | null }) {
@@ -119,15 +119,17 @@ function KillChainTimeline({ inc }: { inc: IncidentDetail }) {
 const W = 720;
 const H = 230;
 const PAD = { l: 34, r: 16, t: 14, b: 26 };
+const X_INSET = 40;
 
 export function ScoreChart({ points }: { points: ScorePoint[] }) {
   const pts = useMemo(() => [...points].sort((a, b) => +new Date(a.at) - +new Date(b.at)), [points]);
   if (pts.length < 1) return null;
-  const t0 = +new Date(pts[0]!.at);
-  const t1 = Math.max(+new Date(pts[pts.length - 1]!.at), t0 + 60_000);
-  const x = (t: string) => PAD.l + ((+new Date(t) - t0) / (t1 - t0)) * (W - PAD.l - PAD.r);
+  // Points are spaced evenly in order (numbered 1..n, timestamps in the list below), not by elapsed time: rescoring happens in
+  // bursts, so a time axis would squeeze every point into a sliver at one edge.
+  const inner = W - PAD.l - PAD.r - 2 * X_INSET;
+  const xAt = (i: number) => PAD.l + X_INSET + (pts.length === 1 ? inner / 2 : (i / (pts.length - 1)) * inner);
   const y = (v: number) => PAD.t + (1 - v / 100) * (H - PAD.t - PAD.b);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.at).toFixed(1)} ${y(p.score).toFixed(1)}`).join(' ');
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${xAt(i).toFixed(1)} ${y(p.score).toFixed(1)}`).join(' ');
   const bands: [number, string, 'critical' | 'high' | 'medium'][] = [
     [85, 'Critical', 'critical'],
     [70, 'High', 'high'],
@@ -144,11 +146,11 @@ export function ScoreChart({ points }: { points: ScorePoint[] }) {
       {[0, 50, 100].map((v) => (
         <text key={v} x={PAD.l - 6} y={y(v) + 3} textAnchor="end" className="fill-subtle text-[10px]">{v}</text>
       ))}
-      <path d={`${path} L${x(pts[pts.length - 1]!.at)} ${y(0)} L${x(pts[0]!.at)} ${y(0)} Z`} fill="rgb(var(--sev-critical) / 0.10)" />
+      <path d={`${path} L${xAt(pts.length - 1)} ${y(0)} L${xAt(0)} ${y(0)} Z`} fill="rgb(var(--sev-critical) / 0.10)" />
       <path d={path} fill="none" stroke="rgb(var(--sev-critical))" strokeWidth="2.5" strokeLinejoin="round" />
       {pts.map((p, i) => {
         const forced = /forced critical/i.test(p.reason);
-        const cx = x(p.at);
+        const cx = xAt(i);
         const cy = y(p.score);
         return (
           <g key={`${i}-${p.at}`}>
@@ -163,13 +165,36 @@ export function ScoreChart({ points }: { points: ScorePoint[] }) {
   );
 }
 
-function entityEdges(inc: IncidentDetail): GraphEdge[] {
+/**
+ * Entity-to-entity relationships for the graph. The contract allows an edge between two entity values (mock API); the real API links
+ * ALERTS (`from`/`to` are alert ids, with a `reason`). An alert edge becomes a relationship between the alerts' chain entities, and
+ * every other incident entity named in its reason (the shared host / identity that linked them) is joined to both ends.
+ */
+export function entityEdges(inc: IncidentDetail): GraphEdge[] {
   const byValue = new Map(inc.entities.map((e) => [e.value, entityKey(e)]));
-  return inc.edges.flatMap((e) => {
-    const from = byValue.get(e.from);
-    const to = byValue.get(e.to);
-    return from && to ? [{ from, to, kind: e.kind } satisfies GraphEdge] : [];
-  });
+  const alertEntity = new Map(inc.chain.map((c) => [c.alert_id, c.entity]));
+  const resolve = (id: string) => byValue.get(id) ?? byValue.get(alertEntity.get(id) ?? '');
+  const seen = new Set<string>();
+  const out: GraphEdge[] = [];
+  const add = (from: string | undefined, to: string | undefined, kind: GraphEdge['kind'], label?: string) => {
+    if (!from || !to || from === to) return;
+    const k = [from, to].sort().join('|');
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ from, to, kind, ...(label ? { label } : {}) });
+  };
+  for (const e of inc.edges) {
+    const from = resolve(e.from);
+    const to = resolve(e.to);
+    const label = e.reason?.split(';')[0]?.trim();
+    add(from, to, e.kind, label);
+    const named = (e.reason ?? '') ? inc.entities.filter((x) => x.value.length > 2 && e.reason!.includes(x.value)) : [];
+    for (const n of named) {
+      add(from, entityKey(n), e.kind, `shared ${entityKindLabel[n.kind].toLowerCase()}`);
+      add(to, entityKey(n), e.kind, `shared ${entityKindLabel[n.kind].toLowerCase()}`);
+    }
+  }
+  return out;
 }
 
 export function IncidentDetailPage() {
@@ -257,7 +282,7 @@ export function IncidentDetailPage() {
       <Panel title="Entity graph" icon={Waypoints} id="graph" className="mt-4">
         <div className="space-y-4">
           <GraphLegend />
-          <EntityGraph entities={inc.entities} edges={edges} height={420} highlight={inc.entities[0]?.value} />
+          <EntityGraph entities={inc.entities} edges={edges} height={440} highlight={inc.entities[0]?.value} />
           <details>
             <summary className="cursor-pointer text-sm text-muted hover:text-fg">Relationships as a list ({edges.length})</summary>
             <div className="mt-3"><RelationshipList edges={edges} /></div>

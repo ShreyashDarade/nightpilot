@@ -914,6 +914,9 @@ class ActionRequest(Model):
     expected_effect: str
     rollback: str | None = None
     proposed_by: str
+    # Display name and role of the proposer in this tenant, for approvers who cannot list users (additive; null when unknown).
+    proposed_by_name: str | None = None
+    proposed_by_role: str | None = None
     status: ActionStatus
     policy_version: str
     required_approvals: int = 1

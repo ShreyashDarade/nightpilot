@@ -161,3 +161,22 @@ describe('incomplete costs are never "$0.00"', () => {
     expect(costDisplay(1.5)).toBe('$1.50');
   });
 });
+
+describe('deterministic by choice vs a real fallback', () => {
+  const det = { provider: 'deterministic', model: 'deterministic' };
+  it('does not call a purpose set to Deterministic a fallback, even when the run is flagged degraded', () => {
+    const m = runModel({ status: 'degraded', usage: [{ provider: 'deterministic', model: 'rules-v1', input_tokens: 0, output_tokens: 0, cost_usd: 0, latency_ms: 1, degraded: true }], error: null, model_policy: 'deterministic', ai_selection: { ...det, requested_provider: 'deterministic', reason: 'provider_deterministic', degraded: true } });
+    expect(m).toMatchObject({ provider: 'deterministic', degraded: false, deliberate: true, label: 'Deterministic' });
+    expect(m.reason).toMatch(/set to the deterministic provider/);
+  });
+  it.each(['allow_hosted_off', 'key_missing', 'purpose_not_configured'])('treats %s as a configuration choice', (reason) => {
+    expect(runModel({ status: 'completed', usage: [], error: null, model_policy: 'deterministic', ai_selection: { ...det, requested_provider: 'anthropic', reason } })).toMatchObject({ degraded: false, deliberate: true });
+  });
+  it('still reports a hosted provider failure as a fallback', () => {
+    const m = runModel({ status: 'degraded', usage: [{ provider: 'anthropic', model: 'claude-sonnet-5-5', input_tokens: 0, output_tokens: 0, cost_usd: null, latency_ms: 9, degraded: true, reason: 'anthropic:timeout' }], error: null, model_policy: 'hosted_default', ai_selection: { ...det, requested_provider: 'anthropic', reason: 'anthropic:timeout', degraded: true } });
+    expect(m).toMatchObject({ degraded: true, deliberate: false, requested: 'anthropic' });
+  });
+  it('trusts ai_selection.degraded from the API', () => {
+    expect(runModel({ status: 'completed', usage: [], error: null, model_policy: 'hosted_default', ai_selection: { ...det, requested_provider: 'openai', reason: 'openai:rate_limit', degraded: true } }).degraded).toBe(true);
+  });
+});

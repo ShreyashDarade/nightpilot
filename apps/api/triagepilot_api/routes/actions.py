@@ -28,7 +28,7 @@ from ..context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from ..db.models import ActionRequestRow, CaseRow, ConnectorRow, EvidenceRow, InvestigationRunRow
 from ..envelope import Envelope
 from ..errors import ApiError, not_found
-from ..serializers import action_out
+from ..serializers import action_out, people_for
 from ..services import edr
 from .cases import add_case_event
 from .common import (
@@ -121,7 +121,7 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
         "action_request_id": row.id, "case_id": case.id, "action_type": row.action_type, "target": row.target, "risk_level": row.risk_level,
         "proposed_by": row.proposed_by, "expires_at": row.expires_at.isoformat().replace("+00:00", "Z"), "path": f"/v1/cases/{case.id}"},
         dedup_key=f"action.pending_approval:{row.id}")
-    out = action_out(row)
+    out = action_out(row, ctx.db)
     idem_store(ctx, f"action.create:{case_id}", key, h, 201, out.model_dump(mode="json"))
     return ok(ctx, out)
 
@@ -133,7 +133,8 @@ def list_actions(ctx: RequestContext = Depends(current), status: ActionStatus | 
     off = decode_cursor(cursor)
     stmt = select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id)
     rows = ctx.db.execute(stmt.order_by(ActionRequestRow.created_at.desc(), ActionRequestRow.id)).scalars().all()
-    outs = [action_out(r) for r in rows]  # status may be derived "expired"
+    people = people_for(ctx.db, ctx.tenant_id, [r.proposed_by for r in rows])
+    outs = [action_out(r, people=people) for r in rows]  # status may be derived "expired"
     if status:
         outs = [o for o in outs if o.status == status]
     page, nxt = paginate(outs[off: off + limit + 1], off, limit)
@@ -170,7 +171,7 @@ def decide(action_id: str, body: ApprovalBody, request: Request, ctx: RequestCon
     ctx.audit(f"action_request.{body.decision}", f"action_request:{row.id}",
               {"before": before, "after": row.status, "policy_version": row.policy_version})
     ctx.db.flush()
-    out = action_out(row)
+    out = action_out(row, ctx.db)
     idem_store(ctx, f"action.approve:{action_id}", key, h, 200, out.model_dump(mode="json"))
     return ok(ctx, out)
 
@@ -201,14 +202,14 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
     row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request", for_update=True)
     now = utcnow()
     if row.status == ActionStatus.EXECUTED.value:  # replay with a new key: report, never re-run
-        return ok(ctx, action_out(row))
+        return ok(ctx, action_out(row, ctx.db))
     try:
         check_executable(_state(row), now)  # re-verify approval, SoD, expiry, policy version from STORED state
     except PolicyViolation as exc:
         raise _violation(ctx, row.id, "action_request.execute", exc) from exc
     if ticketing_runtime.handles_action(ctx.db, ctx.tenant_id, row.action_type):  # create_ticket -> Jira/ServiceNow (executing until the ticket exists)
         ticketing_runtime.execute_action(ctx, row)
-        out = action_out(row)
+        out = action_out(row, ctx.db)
         idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
         return ok(ctx, out)
     try:
@@ -236,7 +237,7 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
     ctx.audit("action_request.execute", f"action_request:{row.id}",
               {"action_type": row.action_type, "target": row.target, "simulated": True, "replayed": result.get("replayed")})
     ctx.db.flush()
-    out = action_out(row)
+    out = action_out(row, ctx.db)
     idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
     return ok(ctx, out)
 
@@ -261,6 +262,6 @@ def _dispatch_to_bridge(ctx: RequestContext, request: Request, row: ActionReques
         ctx.audit("action_request.dispatch", f"action_request:{row.id}",
                   {"action_type": row.action_type, "target": row.target, "connector_id": connector.id, "attempts": row.dispatch["attempts"]})
     ctx.db.flush()
-    out = action_out(row)
+    out = action_out(row, ctx.db)
     idem_store(ctx, f"action.execute:{row.id}", key, h, 200, out.model_dump(mode="json"))
     return ok(ctx, out)

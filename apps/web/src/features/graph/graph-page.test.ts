@@ -35,3 +35,19 @@ describe('layout', () => {
     expect(new Set(pts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`)).size).toBe(3);
   });
 });
+
+describe('layout with unlinked nodes', () => {
+  it('keeps unlinked nodes close to the linked cluster instead of scattering them', () => {
+    const keys = ['a', 'b', 'c', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7'];
+    const pos = layout(keys, [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }]);
+    const xs = keys.map((k) => pos[k]!.x);
+    const ys = keys.map((k) => pos[k]!.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(1400);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(700);
+    expect(new Set(keys.map((k) => `${Math.round(pos[k]!.x)},${Math.round(pos[k]!.y)}`)).size).toBe(keys.length);
+  });
+  it('lays out a graph with no relationships at all as a grid', () => {
+    const pos = layout(['a', 'b', 'c', 'd'], []);
+    expect(new Set(Object.values(pos).map((p) => `${p.x},${p.y}`)).size).toBe(4);
+  });
+});

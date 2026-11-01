@@ -86,6 +86,10 @@ function seedRuns(tid: string) {
   if (tid === 'tnt_acme') seeded = true;
 }
 
+const proposerOf = (id: string) => {
+  const u = USERS.find((x) => x.id === id);
+  return u ? { proposed_by_name: u.display_name, proposed_by_role: u.role } : {};
+};
 const isDegraded = () => {
   try {
     return localStorage.getItem('tp_mock_degraded') === '1';
@@ -563,7 +567,7 @@ export const handlers = [
     if (!b.action_type || !b.target?.trim()) return invalid('action_type and target are required.', 'target');
     if (!b.rationale?.trim()) return invalid('A rationale is required.', 'rationale');
     const id = `ar_${String(Object.keys(d.actions).length + 1).padStart(3, '0')}`;
-    const ar: ActionRequest = { id, tenant_id: c.tid, case_id: cs.id, action_type: b.action_type, target: b.target.trim(), rationale: b.rationale, evidence_ids: b.evidence_ids ?? [], risk_level: b.risk_level ?? 'medium', expected_effect: b.expected_effect ?? '', rollback: b.rollback ?? null, proposed_by: c.sub, status: 'pending_approval', policy_version: 'action-policy-2026.10.1', required_approvals: 1, approvals: [], expires_at: fromNow(240), executed_at: null, result: null };
+    const ar: ActionRequest = { id, tenant_id: c.tid, case_id: cs.id, action_type: b.action_type, target: b.target.trim(), rationale: b.rationale, evidence_ids: b.evidence_ids ?? [], risk_level: b.risk_level ?? 'medium', expected_effect: b.expected_effect ?? '', rollback: b.rollback ?? null, proposed_by: c.sub, status: 'pending_approval', policy_version: 'action-policy-2026.10.1', required_approvals: 1, approvals: [], expires_at: fromNow(240), executed_at: null, result: null, ...proposerOf(c.sub) };
     d.actions[id] = ar;
     cs.action_request_ids.push(id);
     cs.timeline.push({ id: `${cs.id}_ce${cs.timeline.length + 1}`, case_id: cs.id, event_type: 'action_requested', actor: c.sub, timestamp: new Date().toISOString(), body: `Requested ${ar.action_type.replace('_', ' ')} on ${ar.target}.`, after: { action_request_id: id } });

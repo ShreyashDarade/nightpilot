@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overla
 import { cn } from '@/lib/cn';
 import { useIntentKey } from '@/lib/intent';
 import { actionStatusLabel, actionTypeLabel } from '@/lib/meta';
-import { actorLabel } from '@/lib/people';
+import { actorLabel, personLabel } from '@/lib/people';
 import { approvalBlock, denyReason } from '@/lib/permissions';
 
 const blast: Record<string, string> = {
@@ -97,7 +97,7 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
             <span className="text-fg">{actionTypeLabel[a.action_type]}</span> <span className="font-mono text-cyan-text">{a.target}</span>
           </h3>
           <p className="mt-0.5 text-xs text-subtle">
-            {a.id} · case <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="font-mono text-cyan-text hover:underline">{a.case_id}</Link> · proposed by {actorLabel(a.proposed_by, s.userId)} · policy {a.policy_version}
+            {a.id} · case <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="font-mono text-cyan-text hover:underline">{a.case_id}</Link> · proposed by {personLabel(a.proposed_by, a.proposed_by_name, a.proposed_by_role, s.userId)} · policy {a.policy_version}
           </p>
         </div>
         <div className="flex items-center gap-2">

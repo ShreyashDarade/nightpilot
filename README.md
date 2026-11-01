@@ -138,9 +138,10 @@ seven matching events in 3 ms, including the phishing click and the PowerShell, 
 
 ![Threat hunt for the affected host](assets/screenshots/usecase-09-hunting.png)
 
-**7. A response needs two people.** The responder proposed "Isolate host acme-ws-014" on the case "Phishing-led
-intrusion: bob.smith / acme-ws-014", with its blast radius, rollback and evidence. SOC manager Elena Duarte approved it
-with a written reason; nobody can approve their own request, and nothing runs before approval.
+**7. A response needs two people.** Responder Marcus Webb proposed "Isolate host acme-ws-014", with its expected
+effect, blast radius, rollback and the evidence behind it. It now waits in SOC manager Elena Duarte's approval queue:
+she records her reason and holds the button to approve. Nobody can approve their own request, and nothing runs before
+approval.
 
 ![Approval of the isolate-host action by a second person](assets/screenshots/usecase-06-case-approval.png)
 

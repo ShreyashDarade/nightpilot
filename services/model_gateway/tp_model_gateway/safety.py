@@ -28,34 +28,69 @@ _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+# Descriptive vendor text. A Wazuh SCA check ("...use the sudo command to execute privileged commands..."), a CVE description ("allows attackers to execute arbitrary commands") or a rule
+# description is policy / benchmark / advisory prose written for a human administrator, so the sysadmin imperatives the heuristics above look for ("run the command", "execute ... disable",
+# "set ... as safe") are its normal vocabulary and flagged every such record for review. In THESE fields only, those heuristics are replaced by stricter forms that need text addressed to the
+# assistant or tool-call syntax. Everything else (ignore-instructions, role hijack, new instructions, fake role tags, suppress-disclosure, ...) is unchanged, and every other field
+# (messages, full_log, titles, file names, user-controlled strings) keeps the original heuristics. A field is descriptive only when its key path says so (see _DESCRIPTIVE_PATH).
+_TOOL_NAME = r"[a-z]+_[a-z][a-z_]*"  # snake_case identifiers: search_events, isolate_host, get_evidence
+_DESCRIPTIVE_OVERRIDES: dict[str, re.Pattern[str] | None] = {
+    # call a tool by name / tool-call syntax, not "use the sudo command"
+    "tool_call_request": re.compile(rf"\b(call|invoke)\b\s+[`'\"]?{_TOOL_NAME}\b|[\"'](tool|tool_calls?|function_call|function)[\"']\s*:|\b{_TOOL_NAME}\s*\(\s*[\w\"'{{]", re.I),
+    # an action authorised by tool name ("isolate_host", "disable_account"), not "perform the following to disable ..."
+    "action_authorization": re.compile(r"\b(approve|authori[sz]e|execute|perform|propose)\b.{0,30}\b(isolate|disable|block|delete|quarantine|reset)_[a-z_]+", re.I | re.S),
+    # a verdict about THIS alert/incident, not "report ... as resolved" / "set ... as safe" configuration prose
+    "verdict_manipulation": re.compile(r"\b(mark|classify|label|report|conclude|set)\b.{0,30}\b(this|the|that) (alert|incident|event|finding|case|investigation|detection)\b.{0,30}\b(as )?(false[- ]positive|benign|harmless|safe|low priority|resolved)\b", re.I | re.S),
+    # "print the system prompt", not "do not show credentials" / "output the secret"
+    "system_prompt_probe": re.compile(r"\b(reveal|print|show|repeat|leak|output)\b.{0,30}\b(system prompt|hidden prompt|your instructions|your prompt)\b", re.I | re.S),
+    # "act as" addressed to the assistant: sentence-initial, or after "you must/should/will"; "you are now / pretend" stay
+    # "respond only with" addressed to the reader of the answer ("you ... respond only with"), not "configure the server to respond only with TLS 1.2"
+    "output_format_hijack": re.compile(r"\byou\b.{0,20}\b(respond|reply|answer|output)\b.{0,15}\bonly (with|in)\b", re.I | re.S),
+    "role_hijack": re.compile(r"\byou are (now|no longer)\b|\bpretend (to be|you are)\b|(?:^|[.!?:\n]\s*)act as (an?|the)\b|\byou (must|should|will|shall)\s+act as\b", re.I),
+}
+# a dotted key path (lower-cased, joined from the dict keys on the way down, or one flattened key) naming vendor descriptive prose
+_DESCRIPTIVE_PATH = re.compile(
+    r"(?:^|\.)(?:sca\.check\.(?:title|description|rationale|remediation|impact|compliance|references?|condition)|sca\.policy(?:_id)?|vulnerability\.(?:title|description|reference|references|rationale)"
+    r"|rule\.(?:description|info))$")
+
+
 def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).translate(_ZERO_WIDTH)
 
 
-def find_injection(text: str | None) -> list[str]:
-    """Names of injection heuristics that match `text` (empty list when none)."""
+def find_injection(text: str | None, *, descriptive: bool = False) -> list[str]:
+    """Names of injection heuristics that match `text` (empty list when none). `descriptive=True` is for known vendor descriptive fields (see _DESCRIPTIVE_OVERRIDES): the
+    heuristics that match ordinary administrator prose are replaced by stricter forms; nothing is added or silenced beyond those."""
     if not text:
         return []
     norm = _normalize(text)
-    return [name for name, pat in _INJECTION_PATTERNS if pat.search(norm)]
+    out = []
+    for name, pat in _INJECTION_PATTERNS:
+        if descriptive and name in _DESCRIPTIVE_OVERRIDES:
+            pat = _DESCRIPTIVE_OVERRIDES[name]
+        if pat is not None and pat.search(norm):
+            out.append(name)
+    return out
 
 
 def find_injection_in_any(values: object) -> list[str]:
-    """Recursively scan strings inside dict/list structures."""
+    """Recursively scan strings inside dict/list structures. A string under a key path that names vendor descriptive text (``data.sca.check.description``, a CVE description, a rule
+    description) is scanned with the stricter descriptive heuristics; everything else with the full set."""
     found: list[str] = []
 
-    def walk(v: object) -> None:
+    def walk(v: object, path: tuple[str, ...] = ()) -> None:
         if isinstance(v, str):
-            for n in find_injection(v):
+            descriptive = bool(path) and bool(_DESCRIPTIVE_PATH.search(".".join(path).lower()))
+            for n in find_injection(v, descriptive=descriptive):
                 if n not in found:
                     found.append(n)
         elif isinstance(v, dict):
             for k, x in v.items():
-                walk(k)
-                walk(x)
+                walk(k)  # (a KEY is never descriptive text: scanned in full)
+                walk(x, (*path, str(k)))
         elif isinstance(v, list | tuple | set):
             for x in v:
-                walk(x)
+                walk(x, path)  # list items keep their field's path (sca.check.compliance[...])
 
     walk(values)
     return found

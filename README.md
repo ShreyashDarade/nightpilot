@@ -291,7 +291,9 @@ the 163-scenario `expanded-v2` set (Wazuh, Elastic, Kubernetes audit, cloud, pro
 multi-stage chains and noisy or partial data; every label has a rationale and a blind second-pass review, and metrics are
 reported per source and per priority with 95% intervals on a held-out test split); and a prompt-injection red team (67
 payload families, nine categories, placed in every normalized field the connectors produce, run against a model that obeys
-whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links.
+whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links. The injection tripwire scans text under known vendor descriptive keys
+(Wazuh `sca.check.*`, `vulnerability.*`, `rule.description`) with stricter heuristics so benchmark and advisory prose is not flagged; that key list is an allowlist in
+`tp_model_gateway/safety.py`, so a new vendor's descriptive fields must be added there (until then they are scanned in full and can over-flag).
 Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers
 are regression signals and evidence for a calibration proposal, not production accuracy. `risk-policy-1.4` is the default score policy: 1.3's High threshold of 57.5 and DCSync rule, plus a completeness guard (a score-only High/Critical on thin
 input is capped at Medium and reviewed), two structured dampeners (a well-formed change-ticket id on every event, or LSASS access by a signed process of an
@@ -373,7 +375,9 @@ sh scripts/loadtest/gate.sh                  # release gate 5 in one command: bo
 sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
 EPS=500 sh scripts/loadtest/run.sh steady    # mixed load + 2x burst + recovery time (gate 5; exit 1 on any SLO miss)
 sh scripts/loadtest/run.sh reads             # hot reads only
-python deploy/prod/bin/connector_e2e.py      # SIEM connectors end to end (run inside the edge network: see its docstring)
+python deploy/prod/bin/connector_e2e.py      # SIEM connectors end to end. NEEDS the load-test overlay (docker-compose.loadtest.yml: seeded demo tenants and the audited break-glass
+                                             # login, never for production) plus --profile siem, and runs inside the edge network (see its docstring). A bootstrap-only stack has no
+                                             # local users, so this script cannot sign in there.
 docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \
   quay.io/prometheus/prometheus:v3.4.1 test rules triagepilot_test.yml   # every alert fires on its fault
 ```
@@ -403,6 +407,25 @@ docker compose -p tp-prod -f deploy/prod/docker-compose.yml exec -T caddy \
 curl --cacert deploy/prod/certs/caddy-root.crt https://triagepilot.localhost:8443/readyz      # (Windows curl: add --ssl-no-revoke)
 ```
 
+**Step 1 after the first boot: create the first tenant.** A migrated database has no tenants, and nobody can sign in until one exists: OIDC creates a user at their first
+sign-in from the groups in their ID token, but only into tenants that already exist (otherwise the sign-in is refused with `no_mapped_groups`). The supported way is the `bootstrap`
+one-shot (`python -m triagepilot_api.bootstrap`; the API waits for it). Before `up`, set in `deploy/prod/.env`:
+
+```bash
+TP_OIDC_ROLE_MAP='{"soc-admins":{"role":"admin","tenant":"tnt_acme"}}'   # IdP group -> role in a tenant (add the analyst/responder/... groups too)
+TP_BOOTSTRAP_TENANT_ID=tnt_acme          # 3-64 characters: letters, digits, _ and -
+TP_BOOTSTRAP_TENANT_NAME="Acme Security"
+TP_BOOTSTRAP_ADMIN_GROUP=soc-admins      # optional but recommended: the group whose members administer the tenant
+# TP_BOOTSTRAP_REGION=eu-west-1          # optional
+```
+
+or run it later against a running stack: `docker compose -p tp-prod -f deploy/prod/docker-compose.yml run --rm -e TP_BOOTSTRAP_TENANT_ID=tnt_acme -e TP_BOOTSTRAP_TENANT_NAME="Acme Security" bootstrap`
+(add `-e TP_BOOTSTRAP_ADMIN_GROUP=soc-admins` to check the role map). It is **idempotent** (an identical tenant that already exists is left alone), it **never overwrites** (an existing tenant
+with a different name, region or status is refused, exit 4), it is **audited** (the tenant and one `tenant.bootstrap` audit event are written in one transaction) and with
+`TP_BOOTSTRAP_ADMIN_GROUP` it **refuses to run (exit 3) unless `TP_OIDC_ROLE_MAP` maps that group to `admin` for the tenant**, printing the entry to add; without it, it warns when no group is
+an admin of the tenant. It creates no user, no password and no local-login path (`TP_LOCAL_LOGIN` stays `0`): the first admin is whoever signs in through the IdP with that group.
+With no tenant requested it does nothing, so it is safe on every `up`.
+
 The console is at `https://triagepilot.localhost:8443`. What runs:
 
 | Layer | Services |
@@ -412,6 +435,12 @@ The console is at `https://triagepilot.localhost:8443`. What runs:
 | Data | Postgres 16.15 + pgvector with continuous WAL archiving (WAL-G), Redpanda (Kafka API: the durable intake queue, `TP_QUEUE_BACKEND=kafka`), Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
 | Ops | `backup` (scheduled encrypted pg_dump), `walg-basebackup` (daily WAL-G base backups + retention), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
 | Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`) |
+
+`docker compose ... --profile heavy up -d --wait` (everything: `idp` + `siem`) succeeds: the Elasticsearch setup service reports healthy once it has finished and then idles, instead of exiting,
+because a one-shot container that nothing waits for makes `up --wait` fail ("exited (0)"). Every other one-shot (`migrate`, `bootstrap`, `config-check`, `ca-bundle`, `minio-setup`, `volume-init`) is
+something a long-running service waits for.
+
+**Response actions in the bundled stack.** Approved response actions (isolate a host, disable an account, block an IP) go to the tenant's response connector. In the bundled stack that can be the in-process **mock EDR** (a connector of type `mock_edr`; the seeded demo tenants have one), which executes nothing outside the stack. A tenant created by `bootstrap` has NO connectors, so its approved actions are refused with `CONNECTOR_UNAVAILABLE` until an admin adds a real response bridge (a `webhook_action` connector pointing at their EDR's action endpoint; a real bridge always wins over the mock) or, for a demonstration, a `mock_edr` connector.
 
 Images are pinned. Base images come from the ECR Public mirror of the Docker official images by default (no Docker Hub rate
 limit); set `TP_BASE_REGISTRY=docker.io/library` to build from Docker Hub instead, as CI does (ECR rate-limits shared runners). Our

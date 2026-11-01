@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-shot (profile "siem"): least-privilege Elasticsearch identity for the TriagePilot connector + one sample detection
+# Setup-and-hold (profile "siem"): least-privilege Elasticsearch identity for the TriagePilot connector + one sample detection
 # alert so the connector has something to poll. Uses the `elastic` superuser only here; the API never gets it.
 set -eu
 ES=${ES_URL:-http://elasticsearch:9200}
@@ -48,3 +48,10 @@ echo "detection alert written: $IDX/$uuid at $now"
 curl -sS -f -u "triagepilot:$TPW" "$ES/$IDX/_count" | sed 's/.*"count":\([0-9]*\).*/connector can read detection alerts: \1/'
 code=$(curl -s -o /dev/null -w '%{http_code}' -u "triagepilot:$TPW" -X DELETE "$ES/logs-anything")
 echo "connector delete outside tp-*: HTTP $code (403 expected)"
+
+# Hold, do not exit. A one-shot that nothing depends on makes `docker compose up --wait` fail ("container ... exited (0)"), and a service that waits for this one cannot
+# tell "done" from "crashed" by its exit. So: report healthy once everything above succeeded (set -e: any failure exits non-zero, which fails `up --wait` as it should) and idle.
+touch /tmp/setup.done
+echo "elastic setup complete; holding so the stack reports a healthy service instead of an exited container"
+trap 'exit 0' TERM INT
+while :; do sleep 3600 & wait $!; done

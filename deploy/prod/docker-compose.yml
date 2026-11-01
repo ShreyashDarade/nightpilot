@@ -213,6 +213,29 @@ services:
       migrate: {condition: service_completed_successfully}
     restart: "no"
 
+  bootstrap:  # one-shot: creates the first tenant of a bare database (python -m triagepilot_api.bootstrap); does nothing when TP_BOOTSTRAP_TENANT_ID/NAME are unset; idempotent, never overwrites, audited
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built locally by another service of this file; there is nothing to pull
+    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
+    command: ["python", "-m", "triagepilot_api.bootstrap"]
+    environment:
+      <<: *api-env
+      TP_BOOTSTRAP_TENANT_ID: ${TP_BOOTSTRAP_TENANT_ID:-}
+      TP_BOOTSTRAP_TENANT_NAME: ${TP_BOOTSTRAP_TENANT_NAME:-}
+      TP_BOOTSTRAP_REGION: ${TP_BOOTSTRAP_REGION:-}
+      TP_BOOTSTRAP_ADMIN_GROUP: ${TP_BOOTSTRAP_ADMIN_GROUP:-}
+    secrets: *api-secrets
+    volumes:
+      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+
   api:
     <<: *hardening
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
@@ -242,6 +265,7 @@ services:
       migrate: {condition: service_completed_successfully}
       ca-bundle: {condition: service_completed_successfully}
       config-check: {condition: service_completed_successfully}
+      bootstrap: {condition: service_completed_successfully}   # the first tenant exists before anyone can sign in
       redpanda: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
@@ -736,9 +760,18 @@ services:
     networks: [backend]
     depends_on:
       elasticsearch: {condition: service_healthy}
+    healthcheck:   # healthy once setup.sh has finished every step; it then idles (a one-shot nothing depends on makes `up --wait` fail)
+      test: ["CMD-SHELL", "test -f /tmp/setup.done"]
+      interval: 3s
+      timeout: 3s
+      retries: 100
+      start_period: 10s
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: "no"
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
 
   wazuh-indexer:  # Wazuh indexer (OpenSearch 2.x) holding wazuh-alerts-*, which the TriagePilot Wazuh connector reads
     <<: *hardening

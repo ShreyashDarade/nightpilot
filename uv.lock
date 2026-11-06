@@ -17,6 +17,7 @@ members = [
     "triagepilot-connectors",
     "triagepilot-correlation",
     "triagepilot-enrichment",
+    "triagepilot-evals",
     "triagepilot-ingestion",
     "triagepilot-investigations",
     "triagepilot-model-gateway",
@@ -2845,6 +2846,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "triagepilot-api" },
     { name = "triagepilot-enrichment" },
+    { name = "triagepilot-evals" },
     { name = "triagepilot-investigations" },
     { name = "triagepilot-model-gateway" },
     { name = "triagepilot-retrieval" },
@@ -2861,13 +2863,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "triagepilot-api", editable = "apps/api" },
-    { name = "triagepilot-enrichment", editable = "services/enrichment" },
-    { name = "triagepilot-investigations", editable = "services/investigations" },
-    { name = "triagepilot-model-gateway", editable = "services/model_gateway" },
-    { name = "triagepilot-retrieval", editable = "services/retrieval" },
-    { name = "triagepilot-risk-engine", editable = "services/risk_engine" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-api", editable = "Backend/api" },
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
+    { name = "triagepilot-evals", editable = "AI/evals" },
+    { name = "triagepilot-investigations", editable = "AI/investigations" },
+    { name = "triagepilot-model-gateway", editable = "AI/model_gateway" },
+    { name = "triagepilot-retrieval", editable = "AI/retrieval" },
+    { name = "triagepilot-risk-engine", editable = "Backend/risk_engine" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 
 [package.metadata.requires-dev]
@@ -2880,7 +2883,7 @@ dev = [
 [[package]]
 name = "triagepilot-actions"
 version = "0.1.0"
-source = { editable = "services/actions" }
+source = { editable = "Backend/actions" }
 dependencies = [
     { name = "triagepilot-connectors" },
     { name = "triagepilot-schemas" },
@@ -2888,14 +2891,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "triagepilot-connectors", editable = "services/connectors" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-connectors", editable = "Connectors-MCP/connectors" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 
 [[package]]
 name = "triagepilot-api"
 version = "0.1.0"
-source = { editable = "apps/api" }
+source = { editable = "Backend/api" }
 dependencies = [
     { name = "alembic" },
     { name = "cryptography" },
@@ -2946,23 +2949,23 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.3" },
     { name = "pyjwt", specifier = ">=2.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
-    { name = "triagepilot-actions", editable = "services/actions" },
-    { name = "triagepilot-authz", editable = "packages/authz" },
-    { name = "triagepilot-cases", editable = "services/cases" },
-    { name = "triagepilot-connectors", editable = "services/connectors" },
-    { name = "triagepilot-correlation", editable = "services/correlation" },
-    { name = "triagepilot-ingestion", editable = "services/ingestion" },
-    { name = "triagepilot-normalization", editable = "services/normalization" },
-    { name = "triagepilot-reporting", editable = "services/reporting" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
-    { name = "triagepilot-telemetry", editable = "packages/telemetry" },
+    { name = "triagepilot-actions", editable = "Backend/actions" },
+    { name = "triagepilot-authz", editable = "Security/authz" },
+    { name = "triagepilot-cases", editable = "Backend/cases" },
+    { name = "triagepilot-connectors", editable = "Connectors-MCP/connectors" },
+    { name = "triagepilot-correlation", editable = "Backend/correlation" },
+    { name = "triagepilot-ingestion", editable = "Backend/ingestion" },
+    { name = "triagepilot-normalization", editable = "Connectors-MCP/normalization" },
+    { name = "triagepilot-reporting", editable = "Backend/reporting" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
+    { name = "triagepilot-telemetry", editable = "Backend/telemetry" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 
 [[package]]
 name = "triagepilot-authz"
 version = "0.1.0"
-source = { editable = "packages/authz" }
+source = { editable = "Security/authz" }
 dependencies = [
     { name = "pyjwt" },
 ]
@@ -2973,18 +2976,18 @@ requires-dist = [{ name = "pyjwt", specifier = ">=2.8" }]
 [[package]]
 name = "triagepilot-cases"
 version = "0.1.0"
-source = { editable = "services/cases" }
+source = { editable = "Backend/cases" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
 
 [[package]]
 name = "triagepilot-connectors"
 version = "0.1.0"
-source = { editable = "services/connectors" }
+source = { editable = "Connectors-MCP/connectors" }
 dependencies = [
     { name = "httpx" },
     { name = "triagepilot-schemas" },
@@ -2993,35 +2996,40 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 
 [[package]]
 name = "triagepilot-correlation"
 version = "0.1.0"
-source = { editable = "services/correlation" }
+source = { editable = "Backend/correlation" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
 
 [[package]]
 name = "triagepilot-enrichment"
 version = "0.1.0"
-source = { editable = "services/enrichment" }
+source = { editable = "Connectors-MCP/enrichment" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
+
+[[package]]
+name = "triagepilot-evals"
+version = "0.1.0"
+source = { editable = "AI/evals" }
 
 [[package]]
 name = "triagepilot-ingestion"
 version = "0.1.0"
-source = { editable = "services/ingestion" }
+source = { editable = "Backend/ingestion" }
 dependencies = [
     { name = "kafka-python" },
     { name = "redis" },
@@ -3032,13 +3040,13 @@ dependencies = [
 requires-dist = [
     { name = "kafka-python", specifier = ">=2.2" },
     { name = "redis", specifier = ">=5" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 
 [[package]]
 name = "triagepilot-investigations"
 version = "0.1.0"
-source = { editable = "services/investigations" }
+source = { editable = "AI/investigations" }
 dependencies = [
     { name = "triagepilot-enrichment" },
     { name = "triagepilot-model-gateway" },
@@ -3048,16 +3056,16 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "triagepilot-enrichment", editable = "services/enrichment" },
-    { name = "triagepilot-model-gateway", editable = "services/model_gateway" },
-    { name = "triagepilot-retrieval", editable = "services/retrieval" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
+    { name = "triagepilot-model-gateway", editable = "AI/model_gateway" },
+    { name = "triagepilot-retrieval", editable = "AI/retrieval" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 
 [[package]]
 name = "triagepilot-model-gateway"
 version = "0.1.0"
-source = { editable = "services/model_gateway" }
+source = { editable = "AI/model_gateway" }
 dependencies = [
     { name = "httpx" },
     { name = "triagepilot-schemas" },
@@ -3072,36 +3080,36 @@ anthropic = [
 requires-dist = [
     { name = "anthropic", marker = "extra == 'anthropic'", specifier = ">=0.86" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 provides-extras = ["anthropic"]
 
 [[package]]
 name = "triagepilot-normalization"
 version = "0.1.0"
-source = { editable = "services/normalization" }
+source = { editable = "Connectors-MCP/normalization" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
 
 [[package]]
 name = "triagepilot-reporting"
 version = "0.1.0"
-source = { editable = "services/reporting" }
+source = { editable = "Backend/reporting" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
 
 [[package]]
 name = "triagepilot-retrieval"
 version = "0.1.0"
-source = { editable = "services/retrieval" }
+source = { editable = "AI/retrieval" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
@@ -3114,25 +3122,25 @@ dense = [
 [package.metadata]
 requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'dense'", specifier = ">=3.0" },
-    { name = "triagepilot-schemas", editable = "packages/schemas" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 provides-extras = ["dense"]
 
 [[package]]
 name = "triagepilot-risk-engine"
 version = "0.1.0"
-source = { editable = "services/risk_engine" }
+source = { editable = "Backend/risk_engine" }
 dependencies = [
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "packages/schemas" }]
+requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
 
 [[package]]
 name = "triagepilot-schemas"
 version = "1.0.0"
-source = { editable = "packages/schemas" }
+source = { editable = "Backend/schemas" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -3143,7 +3151,7 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.7" }]
 [[package]]
 name = "triagepilot-telemetry"
 version = "0.1.0"
-source = { editable = "packages/telemetry" }
+source = { editable = "Backend/telemetry" }
 
 [[package]]
 name = "triton"

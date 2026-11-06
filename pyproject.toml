@@ -11,6 +11,7 @@ dependencies = [
   "triagepilot-enrichment",
   "triagepilot-model-gateway",
   "triagepilot-retrieval",
+  "triagepilot-evals",
 ]
 
 [tool.uv]
@@ -25,11 +26,23 @@ dev = [
 
 [tool.uv.workspace]
 members = [
-  "apps/api",
-  "packages/schemas",
-  "packages/authz",
-  "packages/telemetry",
-  "services/*",
+  "Backend/api",
+  "Backend/schemas",
+  "Backend/telemetry",
+  "Backend/risk_engine",
+  "Backend/correlation",
+  "Backend/ingestion",
+  "Backend/cases",
+  "Backend/reporting",
+  "Backend/actions",
+  "AI/evals",
+  "AI/model_gateway",
+  "AI/investigations",
+  "AI/retrieval",
+  "Connectors-MCP/connectors",
+  "Connectors-MCP/normalization",
+  "Connectors-MCP/enrichment",
+  "Security/authz",
 ]
 
 [tool.uv.sources]
@@ -40,6 +53,7 @@ triagepilot-investigations = { workspace = true }
 triagepilot-enrichment = { workspace = true }
 triagepilot-model-gateway = { workspace = true }
 triagepilot-retrieval = { workspace = true }
+triagepilot-evals = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests/backend", "tests/ai", "tests/contract"]

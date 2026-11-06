@@ -33,7 +33,7 @@ def expected_head() -> str | None:
         if not ini.exists():
             return None
         cfg = Config(str(ini))
-        cfg.set_main_option("script_location", str(root / "migrations"))
+        cfg.set_main_option("script_location", str(root / "Backend" / "migrations"))
         return ScriptDirectory.from_config(cfg).get_current_head()
     except Exception:  # noqa: BLE001
         log.warning("could not determine the expected migration head", exc_info=True)

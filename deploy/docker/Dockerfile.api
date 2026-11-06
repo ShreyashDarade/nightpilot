@@ -1,5 +1,5 @@
 # API image (also used by the migrate / config-check jobs). Two stages: dependencies are resolved with uv in the build
-# stage; the runtime stage gets only the virtualenv and the Python workspace (no apps/web, no node_modules, no uv/pip).
+# stage; the runtime stage gets only the virtualenv and the Python workspace (no Frontend, no node_modules, no evals, no uv/pip).
 # PYTHON_IMAGE: the prod compose passes a pinned tag from the ECR Public mirror of the Docker official image (no Docker Hub rate limit)
 ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE} AS build
@@ -7,11 +7,27 @@ ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv==0.13.6
 WORKDIR /app
 COPY pyproject.toml uv.lock alembic.ini ./
-COPY apps/api apps/api
-COPY packages packages
-COPY services services
-COPY migrations migrations
-RUN uv sync --frozen --all-packages --no-dev
+COPY Backend/api Backend/api
+COPY Backend/schemas Backend/schemas
+COPY Backend/telemetry Backend/telemetry
+COPY Backend/risk_engine Backend/risk_engine
+COPY Backend/correlation Backend/correlation
+COPY Backend/ingestion Backend/ingestion
+COPY Backend/cases Backend/cases
+COPY Backend/reporting Backend/reporting
+COPY Backend/actions Backend/actions
+COPY Backend/migrations Backend/migrations
+COPY AI/model_gateway AI/model_gateway
+COPY AI/investigations AI/investigations
+COPY AI/retrieval AI/retrieval
+COPY Connectors-MCP/connectors Connectors-MCP/connectors
+COPY Connectors-MCP/normalization Connectors-MCP/normalization
+COPY Connectors-MCP/enrichment Connectors-MCP/enrichment
+COPY Security/authz Security/authz
+# AI/evals is a uv workspace member (a dev/CI tool, never shipped): uv needs its pyproject.toml to resolve the workspace,
+# but the package itself is skipped by --no-install-package and none of its code enters the image
+COPY AI/evals/pyproject.toml AI/evals/pyproject.toml
+RUN uv sync --frozen --all-packages --no-dev --no-install-package triagepilot-evals
 
 FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"

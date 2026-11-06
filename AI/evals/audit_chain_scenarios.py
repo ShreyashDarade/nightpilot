@@ -17,7 +17,6 @@ can disable the append-only triggers (the attack the chain exists to detect). Ex
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import os
 import random
@@ -27,7 +26,19 @@ import time
 import uuid
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]  # repository root (this file is AI/evals/audit_chain_scenarios.py)
+
+
+def _tree_paths(tree) -> list[str]:
+    """sys.path entries of a source tree: the tree, AI/ (home of `evals`) and every workspace member, in the current layout
+    (Backend/, AI/, Connectors-MCP/, Security/) or the old one (apps/, packages/, services/) so a baseline checkout still loads."""
+    t = Path(tree)
+    out = [str(t), str(t / "AI")]
+    for group in ("Backend", "AI", "Connectors-MCP", "Security", "apps", "packages", "services"):
+        base = t / group
+        if base.is_dir():
+            out += sorted(str(p) for p in base.iterdir() if p.is_dir() and p.name != "evals" and (p / "pyproject.toml").is_file())
+    return out
 
 
 def _bootstrap(app_url: str, tree: str, stall_s: float) -> None:
@@ -36,7 +47,7 @@ def _bootstrap(app_url: str, tree: str, stall_s: float) -> None:
         "TP_JWT_SECRET": "scenario-jwt-secret-0123456789abcdef0123456789", "TP_RUN_TOKEN_SECRET": "scenario-run-secret-0123456789abcdef0123456789",
         "TP_SECRETS_KEY": "scenario-secrets-key-0123456789abcdef0123456789", "TP_BLOB_DIR": str(ROOT / ".scenario_blobs"),
     })
-    sys.path[:0] = [tree, tree + "/packages/schemas", tree + "/apps/api", *glob.glob(tree + "/services/*"), *glob.glob(tree + "/packages/*")]
+    sys.path[:0] = _tree_paths(tree)
 
 
 def run(app_url: str, owner_url: str, seconds: float, tree: str, writers: int, rate: float, stall_s: float) -> dict:

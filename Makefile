@@ -7,9 +7,9 @@ test:           ## backend + AI tests
 	uv run pytest
 
 lint:
-	uv run ruff check apps services packages scripts tests
+	uv run ruff check Backend AI Connectors-MCP Security scripts tests
 
-fixtures:       ## regenerate packages/schemas/fixtures from the real API
+fixtures:       ## regenerate Backend/schemas/fixtures from the real API
 	uv run python scripts/export_fixtures.py
 
 migrate:

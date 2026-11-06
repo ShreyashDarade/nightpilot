@@ -6,11 +6,11 @@ ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.11.7-alpine
 ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-alpine
 
 FROM ${NODE_IMAGE} AS build
-WORKDIR /src/apps/web
-COPY apps/web/package.json apps/web/package-lock.json ./
+WORKDIR /src/Frontend
+COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY apps/web/ ./
-COPY packages/schemas/fixtures /src/packages/schemas/fixtures
+COPY Frontend/ ./
+COPY Backend/schemas/fixtures /src/Backend/schemas/fixtures
 # real API, same origin (Caddy proxies /v1); never the MSW mocks in a prod build
 ENV VITE_USE_MOCKS=false VITE_API_URL= VITE_APP_ENV=prod
 RUN rm -f .env .env.local .env.*.local && npm run build && find dist -name '*.map' -delete
@@ -37,7 +37,7 @@ FROM ${CADDY_IMAGE}
 COPY --from=caddybin /tmp/caddy /usr/bin/caddy
 RUN apk upgrade --no-cache && addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
  && mkdir -p /data /config /srv && chown -R caddy:caddy /data /config
-COPY --from=build /src/apps/web/dist /srv
+COPY --from=build /src/Frontend/dist /srv
 COPY --from=build /tmp/csp.caddy /etc/caddy/csp.caddy
 COPY deploy/prod/caddy/Caddyfile /etc/caddy/Caddyfile
 ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config

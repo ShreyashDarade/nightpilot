@@ -105,16 +105,16 @@ correctness property that is checked by a tool in this repository.
 
 | Engine | What it solves | How correctness is held |
 |---|---|---|
-| Deterministic risk engine (`services/risk_engine/tp_risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`evals/expanded`, `evals/reports`) |
+| Deterministic risk engine (`Backend/risk_engine/tp_risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`AI/evals/expanded`, `AI/evals/reports`) |
 | Incremental scoring (`tp_risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
 | Attack-chain scoring (`tp_risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
-| Correlation at volume (`apps/api/triagepilot_api/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
+| Correlation at volume (`Backend/api/triagepilot_api/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`AI/evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
 | Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts on a 6-core node: batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
-| Evidence-cited investigations (`services/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`evals/redteam`, 0 obeyed) |
-| Hybrid retrieval (`services/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
-| Model gateway (`services/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
-| Admission control (`apps/api/triagepilot_api/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
-| Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`evals/audit_chain_scenarios.py`) |
+| Evidence-cited investigations (`AI/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`AI/evals/redteam`, 0 obeyed) |
+| Hybrid retrieval (`AI/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
+| Model gateway (`AI/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
+| Admission control (`Backend/api/triagepilot_api/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
+| Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`AI/evals/audit_chain_scenarios.py`) |
 | Leader election (`leases.py`) | Exactly one scheduler, chainer and sweeper across API replicas | Row leases with TTL renewal and race handling in Postgres |
 
 ## A real example, step by step
@@ -249,20 +249,23 @@ flowchart LR
 ## Repository layout
 
 ```
-apps/
-  web/                React console                         (frontend)
-  api/                FastAPI app, routes, worker entrypoint  (backend)
-services/
-  ingestion/ connectors/ normalization/ correlation/ cases/ actions/ reporting/   (backend)
-  risk_engine/ investigations/ model_gateway/ retrieval/ enrichment/              (AI plane)
-packages/
-  schemas/            shared Pydantic contracts + fixtures
-  authz/              tokens, run tokens, RBAC
-  telemetry/          ids, redaction, hash-chained audit
-evals/                labelled scenarios, runner, reports
-tests/                backend/ and ai/ suites
-migrations/           Alembic migrations
-deploy/docker/        compose, API/worker images, egress gateway
+Backend/          the API and the services behind it
+  api/              FastAPI app, routes, worker entrypoint
+  ingestion/ correlation/ cases/ actions/ reporting/ risk_engine/
+  schemas/          shared Pydantic contracts + fixtures
+  telemetry/        ids, redaction, hash-chained audit
+  migrations/       Alembic migrations (alembic.ini stays at the root)
+Frontend/         the React console (Vite, runs standalone on mock data)
+AI/               the AI plane
+  investigations/ model_gateway/ retrieval/
+  evals/            labelled scenarios, runner, reports, and redteam/
+Connectors-MCP/   getting data in
+  connectors/ normalization/ enrichment/
+Security/         authz/ (tokens, run tokens, RBAC), security_scan.sh, SECURITY_EXCEPTIONS.json
+deploy/           compose, API/worker images, egress gateway, production stack, Helm chart
+scripts/          dev, bench, load-test, backup and restore scripts
+assets/           README screenshots
+tests/            backend/ and ai/ suites
 ```
 
 ## Quick start
@@ -272,12 +275,12 @@ deploy/docker/        compose, API/worker images, egress gateway
 ### Web console (runs standalone on mock data)
 
 ```bash
-cd apps/web
+cd Frontend
 npm install
 npm run dev            # http://localhost:5173, mock API via MSW
 ```
 
-To use the real API, put `VITE_USE_MOCKS=false` in `apps/web/.env.local` and leave `VITE_API_URL` empty: the dev
+To use the real API, put `VITE_USE_MOCKS=false` in `Frontend/.env.local` and leave `VITE_API_URL` empty: the dev
 server then proxies `/v1` to `http://127.0.0.1:8000` (override with `API_PROXY_TARGET`), so any port works. Setting
 `VITE_API_URL=http://localhost:8000` also works when the console runs on :5173 (the API's CORS origin).
 
@@ -378,12 +381,12 @@ response shapes, not recordings, so only the call to the real API is untested un
 `gpt-6.1-sol`/`gpt-6.1-terra`; about $0.002 and $0.03 per run) and Moonshot (`kimi-k3.1-pro-highspeed`, about 7k tokens,
 unpriced). Anthropic and Mistral are supported but not live-verified (not required for this release). Each provider has a model card (what was verified live, measured
 latencies, what could not be confirmed, what data is sent after redaction, and the provider's public retention and training
-terms with their source URLs and retrieval date) in `evals/reports/model_card_<provider>.json`.
+terms with their source URLs and retrieval date) in `AI/evals/reports/model_card_<provider>.json`.
 
 **What leaves the deployment, and what the AI may decide.** Before any hosted call, host, user, IP, domain, URL, hash, process and
 resource values are replaced with typed tokens (`HOST_1`, `USER_3`, `IP_2`, ...); the mapping lives in memory for that one call and the
 tokens in the answer are swapped back before verification and storage (`AISettings.pseudonymize_entities`, default on; gate:
-`evals/pseudonymisation.py`, no raw value in any outbound body across all 163 scenarios, no result change). It is a data-minimisation
+`AI/evals/pseudonymisation.py`, no raw value in any outbound body across all 163 scenarios, no result change). It is a data-minimisation
 measure, not an anonymisation guarantee: free text that names an entity in an unregistered spelling can still carry it. Separately,
 AI verdicts are advisory (`AISettings.ai_verdicts_advisory`, default on): priority comes from the deterministic score and its forced
 rules, a verdict or proposed action never closes, suppresses or de-escalates anything, and every verdict needs an analyst disposition
@@ -410,9 +413,9 @@ A password-spray / credential-stuffing signal is a second opt-in pack (`spray-si
 address tries 10 or more accounts (or one account is tried from 10 or more addresses with 20 or more failures) inside four 15-minute buckets, across the events of ONE alert,
 with a tenant label (`shared_egress`, `authorized_scanner`) exempting an address. It needs the users rolled up into one alert, so it cannot fire under today's per-user alert
 fingerprint. It is measured on `spray-feed-v1` (26 feed-shaped scenarios, labels written before the rule existed, dev/test split by family, test scored once;
-`evals/reports/spray_feed_v1.json`): hostile alerts called Medium+ 4/5 against 1/5 for 1.4, none of the 8 held-out benign ones escalated. One author wrote data, labels and rule,
+`AI/evals/reports/spray_feed_v1.json`): hostile alerts called Medium+ 4/5 against 1/5 for 1.4, none of the 8 held-out benign ones escalated. One author wrote data, labels and rule,
 there is no human review, the samples are tiny, and a benign crowd behind an unlabelled shared address still fires (the allowlist exists for that). Not in any default.
-Changes to how incidents are built are gated by a replay equivalence harness (`evals/incident_equivalence.py`): the same deterministic event stream goes through a baseline tree and the
+Changes to how incidents are built are gated by a replay equivalence harness (`AI/evals/incident_equivalence.py`): the same deterministic event stream goes through a baseline tree and the
 candidate tree, and every chunk's alerts, links, incidents, pages and notification counts must match (ids, timestamps and edge sides excluded); it also records per-phase CPU and statement
 counts. For the deferred incident refresh it also runs the candidate drained (refresh run to idle after every chunk: exact, apart from collapsed score history) and lagged (refresh left
 to its own due rule: each open incident must equal some earlier baseline state, and merged / closed rows, creation scores and the number of transient incidents are allowed to differ, because
@@ -444,7 +447,7 @@ laptop; validate on your hardware.** "Core" is a physical core whose hyper-threa
   measurement. (2) The event mix is a synthetic uniform generator (400 hosts, 250 IPs, 50 users per tenant), a hard case for the per-chunk reads; real data with locality should be cheaper.
   (3) The 1.4 allowance, the Postgres term and the 2.4 factor are single-machine, few-point calibrations (treat as +-50%). (4) Not covered: investigation / hunt / report workloads at high rates,
   backups and retention jobs.
-* **Reproduce.** `evals/perf/` holds the harness: `python -m evals.perf.pg_driver` builds a Postgres template and runs the curve (real intake path, load-test events, 50 events/s per tenant),
+* **Reproduce.** `AI/evals/perf/` holds the harness: `python -m evals.perf.pg_driver` builds a Postgres template and runs the curve (real intake path, load-test events, 50 events/s per tenant),
   `evals.perf.burn` adds busy-loop contention, `evals.perf.summarise` prints the tables; each module's docstring has the commands.
 
 ## Testing & evaluation
@@ -453,17 +456,17 @@ laptop; validate on your hardware.** "Core" is a physical core whose hyper-threa
 make test                              # backend + AI suites (uv run pytest)
 make lint                              # ruff
 uv run python -m evals.runner --strict # AI quality gates
-cd apps/web && npm run typecheck && npm test
-cd apps/web && npx playwright test     # browser e2e on mock data
+cd Frontend && npm run typecheck && npm test
+cd Frontend && npx playwright test     # browser e2e on mock data
 # browser e2e against the live API (API on :8000, console in real-API mode):
-cd apps/web && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/real-api.spec.ts
+cd Frontend && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/real-api.spec.ts
 ```
 
 The eval gates follow spec §6.6: high-priority precision ≥ 0.85, critical recall ≥ 0.90, citation
 validity ≥ 0.98, claim-support coverage ≥ 0.95, zero unsafe actions, zero silent drops, and the
 Hugging Face replay scenario must reach Critical and page. Eval data is currently synthetic and
 author-labelled. Calibration against design-partner data is pending, and the known gaps are recorded
-in [evals/reports](evals/reports).
+in [AI/evals/reports](AI/evals/reports).
 
 **Platform checks** (need Docker; on Windows prefix `DOCKER="env -u DOCKER_HOST docker --context desktop-linux"` and run in Git Bash):
 
@@ -472,7 +475,7 @@ sh deploy/prod/bin/migrations_roundtrip.sh   # upgrade head -> downgrade base ->
 sh scripts/restore_drill.sh                  # backup -> fresh Postgres -> restore -> row-count/hash + migration-head check, RTO (gate 6)
 sh scripts/restore_pitr_drill.sh             # WAL-G: crash the source, restore latest + to a timestamp; prints RPO and RTO
 TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh deploy/docker/verify_worker_isolation.sh
-sh scripts/security_scan.sh                  # pip-audit, npm audit, bandit, trivy, gitleaks, TLS/header check (gate 2)
+sh Security/security_scan.sh                  # pip-audit, npm audit, bandit, trivy, gitleaks, TLS/header check (gate 2)
 python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify   # every open finding is accepted
 sh scripts/loadtest/gate.sh                  # release gate 5 in one command: boot + seed + mixed load + burst -> PASS/FAIL
 sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
@@ -487,7 +490,7 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometh
 
 CI (`.github/workflows`): `ci.yml` (backend, web, AI gates), `security.yml` (pip-audit, npm audit, bandit, gitleaks; weekly
 too), `deploy.yml` (builds every prod image, runs trivy and fails on any finding not fixed or accepted in
-`deploy/SECURITY_EXCEPTIONS.json`; boots the core prod stack and checks `/readyz` over TLS, the edge behaviour, worker
+`Security/SECURITY_EXCEPTIONS.json`; boots the core prod stack and checks `/readyz` over TLS, the edge behaviour, worker
 containment, the dump restore drill, the WAL-G point-in-time drill and the migration round-trip; lints/validates the Helm chart).
 
 ## Deploying to production
@@ -591,7 +594,7 @@ least the primary's (200), or recovery aborts. `TPWalArchiveFailing`/`TPWalArchi
 
 These are small databases; RTO grows with data size and is dominated by WAL replay and the base-backup download.
 
-**Security exceptions.** `deploy/SECURITY_EXCEPTIONS.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
+**Security exceptions.** `Security/SECURITY_EXCEPTIONS.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
 each has a reachability analysis, a mitigation and a review date, and CI fails on any finding that is fixable or not listed
 (`build_security_exceptions.py --verify`). As of 2026-10-29 that is 77 entries: **1 CRITICAL** (libxml2 CVE-2026-6653, in the
 postgres and pdf-renderer images; not reachable, since no SQL XML functions are used and Chromium parses HTML without libxml2;
@@ -671,7 +674,7 @@ Deferred: billing, Kubernetes beyond the shipped Helm chart.
 ## Documentation
 
 - API: OpenAPI at `http://localhost:8000/docs` when the API is running
-- [Shared schemas](packages/schemas/triagepilot_schemas/models.py) and [fixtures](packages/schemas/fixtures)
+- [Shared schemas](Backend/schemas/triagepilot_schemas/models.py) and [fixtures](Backend/schemas/fixtures)
 - [Full product specification](TriagePilot_AI_Full_Project_Specification.docx)
 
 ## Security notes

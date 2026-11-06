@@ -1,7 +1,7 @@
 /**
  * Deterministic seed data mirroring api.md "Seed data": 2 tenants (+ MSSP parent), 5 users,
  * ~40 alerts per tenant including a multi-stage chain and a prompt-injection log line.
- * Everything is derived from the shapes in packages/schemas models.py — nothing here is
+ * Everything is derived from the shapes in Backend/schemas models.py — nothing here is
  * returned by the real backend until it ships its own seed.
  */
 import type {
@@ -81,7 +81,7 @@ const WEIGHTS: Record<ScoreComponentName, number> = {
   exposure_scope: 0.1,
   identity_risk: 0.08,
 };
-/** Matches the backend policy (packages/schemas/fixtures/alert_detail.*.json). */
+/** Matches the backend policy (Backend/schemas/fixtures/alert_detail.*.json). */
 export const POLICY_VERSION = 'risk-policy-1.2';
 export const priorityFor = (score: number): Priority =>
   score >= 85 ? 'critical' : score >= 70 ? 'high' : score >= 45 ? 'medium' : score >= 20 ? 'low' : 'informational';

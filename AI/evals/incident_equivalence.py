@@ -5,9 +5,9 @@ queue -> IntakeConsumer: normalize, fingerprint, score, correlate, build inciden
 data says, not by random ids): alerts, links, incidents (members, entities, edges, scores, score detail), pages, notification and audit counts. The comparator then reports the first
 chunk and field where the two differ. It also records phase timings and statement counts per tree, so a gain is measured, not estimated.
 
-    python evals/incident_equivalence.py run --baseline-ref d1311dc --stream gate --events 3000        # baseline worktree vs this tree
-    python evals/incident_equivalence.py record --out a.jsonl --stream chains_in_noise --events 2000   # in the tree you want to record (cwd = its root)
-    python evals/incident_equivalence.py compare a.jsonl b.jsonl
+    python AI/evals/incident_equivalence.py run --baseline-ref d1311dc --stream gate --events 3000        # baseline worktree vs this tree
+    python AI/evals/incident_equivalence.py record --out a.jsonl --stream chains_in_noise --events 2000   # in the tree you want to record (cwd = its root)
+    python AI/evals/incident_equivalence.py compare a.jsonl b.jsonl
 
 Streams: `gate` (the load generator: percolates into a giant component without the bound), `repeat_heavy` (few alerts, many repeat occurrences that carry new IPs: the fp2 shape),
 `chains_in_noise` (gate noise plus four-stage chains, so the chain scorer, paging and notifications run). Both trees must chunk intake the same way (this harness pins the write
@@ -47,6 +47,20 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve()
+
+
+def _tree_paths(tree) -> list[str]:
+    """sys.path entries of a source tree: the tree, AI/ (home of `evals`) and every workspace member, in the current layout
+    (Backend/, AI/, Connectors-MCP/, Security/) or the old one (apps/, packages/, services/) so a baseline checkout still loads."""
+    t = Path(tree)
+    out = [str(t), str(t / "AI")]
+    for group in ("Backend", "AI", "Connectors-MCP", "Security", "apps", "packages", "services"):
+        base = t / group
+        if base.is_dir():
+            out += sorted(str(p) for p in base.iterdir() if p.is_dir() and p.name != "evals" and (p / "pyproject.toml").is_file())
+    return out
+
+
 T_START = datetime(2026, 10, 28, 6, 0, tzinfo=UTC)
 TENANTS = ("tnt_acme", "tnt_globex")
 STREAMS = ("gate", "repeat_heavy", "chains_in_noise")
@@ -144,7 +158,7 @@ def record(args: argparse.Namespace) -> int:
                        "TP_INTAKE_WRITE_CHUNK": str(args.chunk), "TP_INTAKE_WRITE_CHUNK_MIN": str(args.chunk), "TP_INTAKE_WRITE_TARGET_S": "100000",
                        "TP_INCIDENT_REFRESH": "inline" if args.refresh == "inline" else "deferred"})
     root = Path.cwd()
-    sys.path[:0] = [str(root), str(root / "packages" / "schemas"), str(root / "apps" / "api"), *sorted(str(p) for p in (root / "services").glob("*"))]
+    sys.path[:0] = _tree_paths(root)
     from sqlalchemy import event, select  # noqa: PLC0415
 
     # phase timers go in BEFORE intake binds the functions by name
@@ -600,7 +614,7 @@ def _record_in(tree: Path, out: Path, a: argparse.Namespace, database_url: str |
 
 
 def run(a: argparse.Namespace) -> int:
-    root = HERE.parents[1]
+    root = HERE.parents[2]  # repository root (this file is AI/evals/incident_equivalence.py)
     tmp = Path(tempfile.mkdtemp(prefix="tp-equiv-run-"))
     base_tree = root
     if a.baseline_ref:

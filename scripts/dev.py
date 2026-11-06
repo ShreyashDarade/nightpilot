@@ -119,7 +119,7 @@ def main() -> int:
             return 0
     cmd = [*uv, "uvicorn", "triagepilot_api.main:app", "--host", "127.0.0.1", "--port", str(args.port)]
     if not args.no_reload:
-        cmd += ["--reload", "--reload-dir", str(ROOT / "apps"), "--reload-dir", str(ROOT / "services"), "--reload-dir", str(ROOT / "packages")]
+        cmd += ["--reload", *(a for d in ("Backend", "AI", "Connectors-MCP", "Security") for a in ("--reload-dir", str(ROOT / d)))]
     print(f"API on http://127.0.0.1:{args.port}  (docs: /docs, openapi: /openapi.json)")
     return subprocess.call(cmd, cwd=ROOT, env=run_env)
 

@@ -85,7 +85,7 @@ x-api-env: &api-env
   TP_OTEL_SERVICE_NAME: triagepilot-api
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
   PYTHONDONTWRITEBYTECODE: "1"
-  # --- opt-in in-process sampling profiler (stdlib; apps/api/triagepilot_api/profiler.py): off by default. TP_PROFILE_HZ=50 writes collapsed stacks under TP_PROFILE_DIR in the
+  # --- opt-in in-process sampling profiler (stdlib; Backend/api/triagepilot_api/profiler.py): off by default. TP_PROFILE_HZ=50 writes collapsed stacks under TP_PROFILE_DIR in the
   # container (read with `docker exec ... cat`); SIGUSR1 writes the window since the previous signal. No port, no endpoint.
   TP_PROFILE_HZ: ${TP_PROFILE_HZ:-0}
   TP_PROFILE_DIR: /tmp/tp-profile

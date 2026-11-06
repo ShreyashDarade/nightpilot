@@ -1,4 +1,4 @@
-"""Incident / attack-chain types now live in packages/schemas (supervisor-owned); re-exported here for convenience."""
+"""Incident / attack-chain types now live in Backend/schemas (supervisor-owned); re-exported here for convenience."""
 
 from triagepilot_schemas import (
     ChainEdge,

@@ -25,11 +25,11 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: Frontend/package-lock.json
       - run: npm ci
-        working-directory: apps/web
+        working-directory: Frontend
       - name: Dependency, code and secret scans (release gate 2)
-        run: SKIP="trivy tls" sh scripts/security_scan.sh
+        run: SKIP="trivy tls" sh Security/security_scan.sh
       - name: Summary
         if: always()
         run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"

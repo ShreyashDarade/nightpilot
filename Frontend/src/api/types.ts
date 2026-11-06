@@ -1,5 +1,5 @@
 /**
- * Hand-mirrored from packages/schemas/triagepilot_schemas/models.py (schema 1.0.0).
+ * Hand-mirrored from Backend/schemas/triagepilot_schemas/models.py (schema 1.0.0).
  * Replace with `npm run gen:api` output once the backend serves /openapi.json.
  * Timestamps are UTC ISO-8601 strings.
  */
@@ -482,7 +482,7 @@ export type FeedbackRating = 'useful' | 'incorrect' | 'incomplete' | 'unsafe';
  * keep every consumer going through these types so a contract change is a one-file edit.
  * ---------------------------------------------------------------------------------------------- */
 
-/** ChainStageName in packages/schemas: agentic stages plus the ATT&CK-style ones the real API uses. */
+/** ChainStageName in Backend/schemas: agentic stages plus the ATT&CK-style ones the real API uses. */
 export type KillChainStage =
   | 'discovery'
   | 'initial_access'
@@ -542,7 +542,7 @@ export interface IncidentDetail extends IncidentSummary {
   entities: Entity[];
   edges: IncidentEdge[];
   score_history: ScorePoint[];
-  /** Latest IncidentScore (api.md "Phase 1.5"); shape in packages/schemas. */
+  /** Latest IncidentScore (api.md "Phase 1.5"); shape in Backend/schemas. */
   score_detail?: Record<string, unknown> | null;
 }
 
@@ -617,7 +617,7 @@ export interface KillSwitchState {
 
 /* ------------------------------------------------------------------------------------------------
  * Phase 2: threat hunting, intelligence, reports (docs/contracts/api.md "Phase 2"). Mirrors the
- * "threat hunting", "intelligence" and "reports" sections of packages/schemas models.py.
+ * "threat hunting", "intelligence" and "reports" sections of Backend/schemas models.py.
  * ---------------------------------------------------------------------------------------------- */
 
 export type HuntGroupBy = 'none' | 'host' | 'user' | 'ip' | 'technique' | 'event_type';
@@ -948,7 +948,7 @@ export interface ReportScheduleCreate {
 
 /* ------------------------------------------------------------------------------------------------
  * Phase 3: AI model selection with the tenant's own keys (docs/contracts/api.md "Phase 3").
- * Mirrors "AI model selection" in packages/schemas models.py. Key material is never returned.
+ * Mirrors "AI model selection" in Backend/schemas models.py. Key material is never returned.
  * ---------------------------------------------------------------------------------------------- */
 
 export type AIProviderId = 'anthropic' | 'openai' | 'mistral' | 'moonshot' | 'ollama' | 'deterministic';
@@ -1064,7 +1064,7 @@ export interface AIUsageSummary {
 
 /* ------------------------------------------------------------------------------------------------
  * Phase 4: production auth, administration, integrations (docs/contracts/api.md "Phase 4").
- * The backend's Pydantic models aren't in packages/schemas; shapes follow the contract text.
+ * The backend's Pydantic models aren't in Backend/schemas; shapes follow the contract text.
  * ---------------------------------------------------------------------------------------------- */
 
 export interface OidcConfig {

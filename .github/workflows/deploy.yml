@@ -39,7 +39,7 @@ jobs:
       - name: trivy, every HIGH/CRITICAL (fails here, with trivy's own message, if any image could not be scanned)
         run: |
           rc=0
-          TRIVY_IMAGES="$(echo "$IMAGES" | tr ',' ' ')" SKIP="pip npm bandit gitleaks tls" sh scripts/security_scan.sh || rc=$?
+          TRIVY_IMAGES="$(echo "$IMAGES" | tr ',' ' ')" SKIP="pip npm bandit gitleaks tls" sh Security/security_scan.sh || rc=$?
           # findings alone (exit 1) are judged by the next step; a failed scan is fatal here
           if [ -s deploy/prod/out/security/trivy-failures.txt ]; then
             echo "::error::trivy could not scan: $(tr '\n' ' ' < deploy/prod/out/security/trivy-failures.txt)"
@@ -47,7 +47,7 @@ jobs:
             exit 2
           fi
           echo "scan finished (exit $rc: 1 = findings present, judged by the gate)"
-      - name: Gate 2 - every finding is fixed or has a documented acceptance (deploy/SECURITY_EXCEPTIONS.json)
+      - name: Gate 2 - every finding is fixed or has a documented acceptance (Security/SECURITY_EXCEPTIONS.json)
         run: python3 deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify --expect "$IMAGES"
       - name: Summary
         if: always()

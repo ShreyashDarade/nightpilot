@@ -1,0 +1,21 @@
+# BuildKit reads this (Dockerfile-specific ignore file) for deploy/docker/Dockerfile.api. Allow-list: only what the image
+# COPYs enters the build context, so Frontend (node_modules), .git, .venv*, tests, docs, data and AI/evals are never sent.
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!Backend/**
+!AI/model_gateway/**
+!AI/investigations/**
+!AI/retrieval/**
+!Connectors-MCP/**
+!Security/authz/**
+# uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
+!AI/evals/pyproject.toml
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.venv*
+**/node_modules
+**/tests

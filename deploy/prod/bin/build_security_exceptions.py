@@ -1,4 +1,4 @@
-"""Builds deploy/SECURITY_EXCEPTIONS.json (release gate 2: documented acceptance of every open CRITICAL/HIGH finding).
+"""Builds Security/SECURITY_EXCEPTIONS.json (release gate 2: documented acceptance of every open CRITICAL/HIGH finding).
 
     python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/trivy-final        # trivy JSON reports (one per image)
     python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/trivy-final --check # exit 1 if a finding has no analysis
@@ -186,7 +186,7 @@ def load_reports(directory: str, expect: list[str]) -> list[tuple[str, dict]]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("reports")
-    ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "..", "SECURITY_EXCEPTIONS.json"))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "..", "..", "Security", "SECURITY_EXCEPTIONS.json"))
     ap.add_argument("--check", action="store_true", help="exit 1 if a finding is fixable or has no analysis (writes nothing)")
     ap.add_argument("--verify", action="store_true",
                     help="CI gate: exit 1 unless every HIGH/CRITICAL finding in the reports is in the COMMITTED exceptions file")

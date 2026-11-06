@@ -1,6 +1,6 @@
 /**
  * Phase 2 mocks (docs/contracts/api.md "Phase 2"): threat hunting, intelligence, reports.
- * Data comes from the backend's canonical fixtures (packages/schemas/fixtures, exported from the real
+ * Data comes from the backend's canonical fixtures (Backend/schemas/fixtures, exported from the real
  * API), served for tnt_acme; other tenants get empty collections. Timestamps are shifted so the
  * fixture "now" is the current time. Behaviour (validation, role gates, versions, polling) mirrors the
  * live API as probed on 2026-10-28.

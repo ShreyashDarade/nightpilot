@@ -61,6 +61,8 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 110
+# evals lives in AI/ (importable as `evals`): keep it first-party for import sorting
+src = [".", "AI"]
 target-version = "py311"
 
 [tool.ruff.lint]

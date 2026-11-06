@@ -2,14 +2,14 @@
 # Security scan (release gate 2): dependency, code, image, secret and edge checks. Every tool runs even if an earlier one
 # finds something; the exit code is non-zero if ANY critical/high finding (or a failed edge check) is reported.
 #
-#   sh scripts/security_scan.sh                # all checks; the edge check needs the prod stack running
-#   SKIP="trivy tls" sh scripts/security_scan.sh
-#   TRIVY_IMAGES="tp-prod-api:local ..." sh scripts/security_scan.sh
-#   TRIVY_FLAGS=--ignore-unfixed sh scripts/security_scan.sh      # CI gate: only findings that have a fix
+#   sh Security/security_scan.sh               # all checks; the edge check needs the prod stack running
+#   SKIP="trivy tls" sh Security/security_scan.sh
+#   TRIVY_IMAGES="tp-prod-api:local ..." sh Security/security_scan.sh
+#   TRIVY_FLAGS=--ignore-unfixed sh Security/security_scan.sh      # CI gate: only findings that have a fix
 #
 #   pip-audit   Python dependencies exactly as locked (uv export --frozen, production groups)
-#   npm audit   apps/web (production and full dependency trees)
-#   bandit      Python sources (apps, services, packages; tests excluded)
+#   npm audit   Frontend (production and full dependency trees)
+#   bandit      Python sources (Backend, AI, Connectors-MCP, Security; tests, migrations, evals excluded)
 #   trivy       every image built by the prod stack (OS + language packages)
 #   gitleaks    the whole git history, with the repo's .gitleaks.toml
 #   tls         the running Caddy endpoint: protocol versions, certificate, HSTS/CSP/security headers, compression,
@@ -65,8 +65,8 @@ fi
 
 # ---------------------------------------------------------------- npm audit
 if ! skip npm; then
-  note "## npm audit (apps/web)"
-  (cd "$ROOT/apps/web" && npm audit --omit=dev --json > "$OUT/npm-audit-prod.json" 2>/dev/null; npm audit --json > "$OUT/npm-audit-all.json" 2>/dev/null)
+  note "## npm audit (Frontend)"
+  (cd "$ROOT/Frontend" && npm audit --omit=dev --json > "$OUT/npm-audit-prod.json" 2>/dev/null; npm audit --json > "$OUT/npm-audit-all.json" 2>/dev/null)
   "$PY" - "$OUT/npm-audit-prod.json" "$OUT/npm-audit-all.json" <<'PY' > "$OUT/.part"
 import json, sys
 worst = 0
@@ -92,8 +92,8 @@ fi
 
 # ---------------------------------------------------------------- bandit
 if ! skip bandit; then
-  note "## bandit (apps, services, packages)"
-  (cd "$ROOT" && uvx --quiet --python 3.11 bandit==1.8.6 -r apps/api services packages -x '*/tests/*,*/node_modules/*' -f json -o "$OUT/bandit.json" -q >/dev/null 2>&1)
+  note "## bandit (Backend, AI, Connectors-MCP, Security)"
+  (cd "$ROOT" && uvx --quiet --python 3.11 bandit==1.8.6 -r Backend AI Connectors-MCP Security -x '*/tests/*,*/node_modules/*,*/migrations/*,*/evals/*' -f json -o "$OUT/bandit.json" -q >/dev/null 2>&1)
   "$PY" - "$OUT/bandit.json" <<'PY' > "$OUT/.part"
 import json, sys
 from collections import Counter

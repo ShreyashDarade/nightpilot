@@ -1,4 +1,4 @@
-"""Write the ticketing fixtures into packages/schemas/fixtures from the REAL API (fake Jira/ServiceNow behind the outbox). Called by scripts/export_fixtures.py (as a child
+"""Write the ticketing fixtures into Backend/schemas/fixtures from the REAL API (fake Jira/ServiceNow behind the outbox). Called by scripts/export_fixtures.py (as a child
 process, after its own files are written); can also be run alone.
 
 Run from the repo root with tests/backend on sys.path and the patched schema (Connector.type incl. jira/servicenow) importable.
@@ -14,7 +14,7 @@ from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path.cwd()
-OUT = ROOT / "packages" / "schemas" / "fixtures"
+OUT = ROOT / "Backend" / "schemas" / "fixtures"
 sys.path.insert(0, str(ROOT / "tests" / "backend"))
 tmp = Path(tempfile.mkdtemp(prefix="tp-tkfix-"))
 os.environ.update({

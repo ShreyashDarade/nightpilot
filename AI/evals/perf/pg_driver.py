@@ -24,11 +24,14 @@ from pathlib import Path
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]  # repository root (this file is AI/evals/perf/pg_driver.py)
 PG = os.environ.get("TP_PERF_PG", "postgresql://postgres:prof@127.0.0.1:55432")
 HOST = os.environ.get("TP_PERF_PG_HOST", "127.0.0.1:55432")
 TEMPLATE = os.environ.get("TP_PERF_TEMPLATE", "tp_tpl_perf")
 APP_PASSWORD = "perfapp"
+# source roots of the workspace for the seeding subprocess: the repo, AI/ (home of `evals`) and every member under the four top-level folders
+SRC_PATHS = [str(ROOT), str(ROOT / "AI"),
+             *sorted(str(p.parent) for g in ("Backend", "AI", "Connectors-MCP", "Security") for p in (ROOT / g).glob("*/pyproject.toml") if p.parent.name != "evals")]
 
 
 def admin(sql: str) -> None:
@@ -58,9 +61,8 @@ def make_template() -> None:
     )
     seed = "\n".join(
         [
-            "import sys, glob",
-            f"R = {str(ROOT)!r}",
-            "sys.path[:0] = [R, R + '/packages/schemas', R + '/apps/api', *glob.glob(R + '/services/*'), *glob.glob(R + '/packages/*')]",
+            "import sys",
+            f"sys.path[:0] = {SRC_PATHS!r}",
             "from datetime import UTC, datetime",
             "from triagepilot_api.seed import seed",
             "seed(anchor=datetime(2026, 10, 28, 12, 0, tzinfo=UTC), reset=True, history=False)",
@@ -100,7 +102,7 @@ def run(tag: str, steps: str, tree: str, extra: dict[str, str]) -> int:
     env.update(extra)
     print(f"=== perf run tag={tag} steps={steps} x 1000, tree={tree}, extra={extra}", flush=True)
     r = subprocess.run(
-        [sys.executable, "-W", "ignore", str(ROOT / "evals" / "perf" / "ingest_profile.py"), "1000"],
+        [sys.executable, "-W", "ignore", str(ROOT / "AI" / "evals" / "perf" / "ingest_profile.py"), "1000"],
         cwd=ROOT,
         env=env,
         stdout=sys.stdout,

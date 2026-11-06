@@ -42,7 +42,7 @@ services:
       TP_LOCAL_LOGIN: "1"   # audited break-glass login, for the load generator only
       TP_JWT_TTL_S: "3600"  # the prod profile's maximum: one token per VU lasts a whole gate run (no re-login storm)
       # k6 is ONE client IP and ONE user per role: the per-IP / per-user limits (e.g. search 10/s per user, ingest 600/min per
-      # IP) would measure the limiter, not the system. Production keeps the defaults (apps/api/triagepilot_api/ratelimit.py).
+      # IP) would measure the limiter, not the system. Production keeps the defaults (Backend/api/triagepilot_api/ratelimit.py).
       TP_RATE_LIMITS: '{"ingest":{"ip":[1000000,60],"tenant":[1000000,60]},"search":{"ip":[1000000,60],"tenant":[1000000,60],"user":[1000000,60]},"export":{"ip":[100000,60],"tenant":[100000,60],"user":[100000,60]},"auth":{"ip":[100000,60]}}'
     depends_on:
       loadtest-seed: {condition: service_completed_successfully}

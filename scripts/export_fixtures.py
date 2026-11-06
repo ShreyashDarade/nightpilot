@@ -1,4 +1,4 @@
-"""Regenerate packages/schemas/fixtures/*.json from a fresh seeded database (fixed anchor time).
+"""Regenerate Backend/schemas/fixtures/*.json from a fresh seeded database (fixed anchor time).
 
 Run:  uv run python scripts/export_fixtures.py
 Fixtures are produced by calling the real API, so their shapes always match the contract.
@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "packages" / "schemas" / "fixtures"
+OUT = ROOT / "Backend" / "schemas" / "fixtures"
 ANCHOR = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
 TICKETING_FIXTURES = {
     "connector_types.ticketing.json", "connector.jira.created.json", "connector.jira.test.ok.json", "connector.servicenow.created.json",

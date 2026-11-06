@@ -106,7 +106,7 @@ tp-prod-egress  (deploy/docker/Dockerfile.egress)
 tp-prod-web  (deploy/prod/web/Dockerfile)
     build stages (BUILD-ONLY): node 22.17.0-alpine, golang 1.27.3-alpine
     runtime: caddy 2.11.7-alpine base; Caddy v2.11.7 rebuilt from source with the standard modules, golang.org/x/net v0.60.0,
-    go-jose v4.1.6; the web console bundle apps/web/dist
+    go-jose v4.1.6; the web console bundle Frontend/dist
     licences: Caddy Apache-2.0 plus about 220 Go modules (mostly Apache-2.0/MIT/BSD; VERIFY MPL and others with go-licenses);
     Go runtime BSD-3-Clause; JavaScript bundle: section 3; fonts: SIL OFL-1.1 [OFL]; Alpine packages (mixed)
 
@@ -244,13 +244,13 @@ pytest                                    9.2.0      MIT
 ruff                                      0.17.3     MIT
 
 
-3. JAVASCRIPT DEPENDENCIES (apps/web production bundle)
+3. JAVASCRIPT DEPENDENCIES (Frontend production bundle)
 =====================================================
-Source: apps/web/package.json "dependencies" (21 direct) plus their transitive production packages from
-apps/web/package-lock.json (every lock entry not flagged "dev"); versions are the locked ones and the licence is the
+Source: Frontend/package.json "dependencies" (21 direct) plus their transitive production packages from
+Frontend/package-lock.json (every lock entry not flagged "dev"); versions are the locked ones and the licence is the
 "license" field of the installed node_modules/<pkg>/package.json (all 99 read from installed metadata).
 Build tools (vite, tailwindcss, typescript, vitest, playwright, msw, postcss, ...) are devDependencies, run in the build stage
-and are not shipped. The bundle is minified into apps/web/dist and served by Caddy; MIT/ISC/BSD/Apache licences require the
+and are not shipped. The bundle is minified into Frontend/dist and served by Caddy; MIT/ISC/BSD/Apache licences require the
 copyright and licence text to accompany redistribution, so keep the licence files (or generate them with a bundler plugin).
 
 3a. Bundled packages (95); direct dependencies marked with *
@@ -369,8 +369,8 @@ No JS dependency has an unknown or missing licence.
 
 4. SUPPORTED CONNECTOR AND INTEGRATION VERSIONS
 ===============================================
-Sources: services/connectors/tp_connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
-console show), apps/api/triagepilot_api/{notifications,oidc,audit_sink,search_index}.py, services/ingestion/tp_ingestion/kafka_queue.py,
+Sources: Connectors-MCP/connectors/tp_connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
+console show), Backend/api/triagepilot_api/{notifications,oidc,audit_sink,search_index}.py, Backend/ingestion/tp_ingestion/kafka_queue.py,
 tests/backend/test_connectors_*.py, test_oidc_keycloak.py, deploy/prod/out/connector_e2e.txt, deploy/prod/docker-compose.yml pins,
 README.md ("Elasticsearch 7.9+/8", "Redpanda or Apache Kafka"), docs/supervisor/PHASE4_TRACKER.md (E2E heavy-profile walkthrough
 2026-11-01, 9/9 PASS against the compose pins below).
@@ -449,7 +449,7 @@ Some of these statements are written in the product; they are not legal conclusi
 
 5. BUNDLED DATA CONTENT
 =======================
-MITRE ATT&CK Enterprise subset (services/enrichment/tp_enrichment/attack_data.py, "bundled-subset-3"): names and IDs follow ATT&CK under
+MITRE ATT&CK Enterprise subset (Connectors-MCP/enrichment/tp_enrichment/attack_data.py, "bundled-subset-3"): names and IDs follow ATT&CK under
 MITRE's terms of use (the code states CC BY 4.0); the summaries are our own paraphrases. Attribution to MITRE must accompany the product - VERIFY the exact notice text.
 Sample IOCs (sample_iocs.py): synthetic, RFC 5737 documentation addresses and made-up hashes; no third-party feed is redistributed.
 Detection rules (Sigma): rules carry source/licence metadata per the spec; no third-party rule pack was found bundled in the repo.

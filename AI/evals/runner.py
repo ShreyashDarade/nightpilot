@@ -20,8 +20,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-for _p in [ROOT, ROOT / "packages" / "schemas", *sorted((ROOT / "services").glob("*"))]:
+ROOT = Path(__file__).resolve().parents[1]  # AI/ : the folder that holds evals/ (answers, data and reports are ROOT / "evals" / ...)
+REPO_ROOT = ROOT.parent
+for _p in [ROOT, *sorted(p for g in ("Backend", "AI", "Connectors-MCP", "Security") for p in (REPO_ROOT / g).glob("*")
+                         if (p / "pyproject.toml").is_file() and p.name != "evals")]:
     if _p.is_dir() and str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 

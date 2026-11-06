@@ -1,6 +1,6 @@
 {
- "created_at": "2026-10-29T08:19:10.665894+00:00",
- "inputs_hash": "b13538ed03139d0e",
+ "created_at": "2026-11-06T16:02:48.301150+00:00",
+ "inputs_hash": "cdd2cc02e1e87034",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -48,9 +48,9 @@
   ],
   "failed_links": [],
   "postgres_lane": {
-   "ran": true,
+   "ran": false,
    "links": 3,
-   "passed": 3
+   "passed": 0
   }
  },
  "requirements": [
@@ -133,7 +133,7 @@
      "reason": "Defense in depth: a raw SELECT with no WHERE on alerts and normalized_events returns only the bound tenant's rows; sibling tests prove an unscoped session sees 0 rows in 7 tables and cross-tenant INSERT/UPDATE fail. NOTE: all five RLS tests skip unless TP_TEST_DATABASE_URL points at Postgres (default is SQLite).",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "passed"
+     "postgres_lane": "not_run"
     }
    ],
    "passing_pytest_links": 8,
@@ -204,7 +204,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4-wiring.spec.ts::connector details: poll now, job history, settings with poll interval, write-only credential rotation",
+     "node": "web:playwright:Frontend/e2e/phase4-wiring.spec.ts::connector details: poll now, job history, settings with poll interval, write-only credential rotation",
      "kind": "web",
      "lane": "default",
      "reason": "UI (mock API): rotate-credential tab uses a password field, requires re-auth, shows 'Credential rotated', clears the input and asserts the new secret string is not in the page HTML. Companion phase4.spec.ts 'connector wizard...' asserts a typed credential never appears in page content.",
@@ -396,7 +396,7 @@
      "tests_run": 4
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4-wiring.spec.ts::raw payload: untrusted monospace text with hash and received time, never rendered as HTML",
+     "node": "web:playwright:Frontend/e2e/phase4-wiring.spec.ts::raw payload: untrusted monospace text with hash and received time, never rendered as HTML",
      "kind": "web",
      "lane": "default",
      "reason": "UI (mock API): raw payload view shows sha256 and is rendered as untrusted text (no HTML injection).",
@@ -696,7 +696,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/components/risk-ring.test.tsx::sizes segments by weight and keeps missing inputs (value null) as their own segment",
+     "node": "web:vitest:Frontend/src/components/risk-ring.test.tsx::sizes segments by weight and keeps missing inputs (value null) as their own segment",
      "kind": "web",
      "lane": "default",
      "reason": "UI renders components by weight and keeps a missing input as its own null segment",
@@ -1022,7 +1022,7 @@
      "reason": "DB: UPDATE/DELETE on case_events is refused (append-only) so recorded transitions cannot be altered (Postgres only, skipped otherwise)",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "passed"
+     "postgres_lane": "not_run"
     },
     {
      "node": "tests/backend/test_cases.py::test_comments_are_sanitized_and_audited",
@@ -1461,7 +1461,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/lib/permissions.test.ts::only manager/admin approve; only admin uses the kill switch or registers identities",
+     "node": "web:vitest:Frontend/src/lib/permissions.test.ts::only manager/admin approve; only admin uses the kill switch or registers identities",
      "kind": "web",
      "lane": "default",
      "reason": "UI role gate assertions: can(role, action) true/false for approve, killSwitch, manageIdentities, manageDecoys per role (UI half of 'permissions apply to UI').",
@@ -1469,7 +1469,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/lib/permissions.test.ts::auditor is read-only but can read audit",
+     "node": "web:vitest:Frontend/src/lib/permissions.test.ts::auditor is read-only but can read audit",
      "kind": "web",
      "lane": "default",
      "reason": "Asserts auditor can readAudit but not triage or ackPage in the UI permission helper.",
@@ -1609,7 +1609,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/features/ai/ai-models.test.tsx::labels hosted runs \"Claude · model\" and explains a deterministic fallback",
+     "node": "web:vitest:Frontend/src/features/ai/ai-models.test.tsx::labels hosted runs \"Claude · model\" and explains a deterministic fallback",
      "kind": "web",
      "lane": "default",
      "reason": "UI shows a degraded run as Deterministic with the fallback reason (e.g. Claude timed out; the deterministic provider finished the work).",
@@ -1731,10 +1731,10 @@
      "reason": "Postgres only: DELETE/UPDATE on case_events is refused for ordinary code and only tp_purge_closed_case removes a closed case past its window (open, in-window and other-tenant cases return 0).",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "passed"
+     "postgres_lane": "not_run"
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4-wiring.spec.ts::retention: Run now, run history with per-class results, retry a partial run",
+     "node": "web:playwright:Frontend/e2e/phase4-wiring.spec.ts::retention: Run now, run history with per-class results, retry a partial run",
      "kind": "web",
      "lane": "default",
      "reason": "UI flow (against mocked backend): Run now, a Partial run lists the failed class, Retry creates a run marked 'retry of rr_...' that Succeeds.",
@@ -1858,7 +1858,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4-wiring.spec.ts::a failed notification delivery can be retried",
+     "node": "web:playwright:Frontend/e2e/phase4-wiring.spec.ts::a failed notification delivery can be retried",
      "kind": "web",
      "lane": "default",
      "reason": "UI: Retry delivery dl_3 re-queues a failed delivery and shows 'Delivered on retry' (mocked backend).",
@@ -1982,7 +1982,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase2.spec.ts::hunting: build, run, save, execute, then reopen a stored run from history",
+     "node": "web:playwright:Frontend/e2e/phase2.spec.ts::hunting: build, run, save, execute, then reopen a stored run from history",
      "kind": "web",
      "lane": "default",
      "reason": "UI flow of building, running, saving, executing a hunt and reopening a stored run from history (mocked backend).",
@@ -1998,7 +1998,7 @@
    "priority": "Should",
    "capability": "Model evaluation",
    "coverage": "partial",
-   "gap": "Closed: the report preserves dataset_version, score/chain policy versions, prompt_version, provider/model ids, retrieval version+config and run config (asserted), and the --compare and --out flows are tested (tests/ai/test_eval_report_provenance.py). Residual: evaluations can only be run from the evals/runner.py CLI (no API/UI surface) and no web test touches evaluation.",
+   "gap": "Closed: the report preserves dataset_version, score/chain policy versions, prompt_version, provider/model ids, retrieval version+config and run config (asserted), and the --compare and --out flows are tested (tests/ai/test_eval_report_provenance.py). Residual: evaluations can only be run from the AI/evals/runner.py CLI (no API/UI surface) and no web test touches evaluation.",
    "owner": "AI",
    "links": [
     {
@@ -2021,7 +2021,7 @@
      "node": "tests/ai/test_phase4_eval.py::test_gate4_is_reported_three_ways_and_the_committed_file_is_current",
      "kind": "pytest",
      "lane": "default",
-     "reason": "Reads the committed evals/reports/gate4_views.json and asserts it records the compared policies {risk-policy-1.2, risk-policy-1.3} and three label views each, and that regenerating it matches (--check): proves a committed side-by-side comparison of two policy versions is reproducible.",
+     "reason": "Reads the committed AI/evals/reports/gate4_views.json and asserts it records the compared policies {risk-policy-1.2, risk-policy-1.3} and three label views each, and that regenerating it matches (--check): proves a committed side-by-side comparison of two policy versions is reproducible.",
      "status": "passed",
      "tests_run": 1
     },
@@ -2174,7 +2174,7 @@
      "tests_run": 22
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase2.spec.ts::reports: a SOC manager creates, disables and runs a schedule",
+     "node": "web:playwright:Frontend/e2e/phase2.spec.ts::reports: a SOC manager creates, disables and runs a schedule",
      "kind": "web",
      "lane": "default",
      "reason": "UI flow for saved schedules (create, disable, run now) as a SOC manager.",
@@ -2234,7 +2234,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4.spec.ts::detection rules: import Sigma, run tests, two-person promotion",
+     "node": "web:playwright:Frontend/e2e/phase4.spec.ts::detection rules: import Sigma, run tests, two-person promotion",
      "kind": "web",
      "lane": "default",
      "reason": "UI path (mock API): import Sigma, 'Request promotion' is disabled until 'Run tests' passes, the proposer sees 'Approve promotion' disabled with the two-person message, a second user (admin) approves -> 'Promoted to production', and the YAML export downloads.",
@@ -2242,7 +2242,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/lib/permissions.test.ts::rule promotion: two-person, tests must pass, managers/admins only",
+     "node": "web:vitest:Frontend/src/lib/permissions.test.ts::rule promotion: two-person, tests must pass, managers/admins only",
      "kind": "web",
      "lane": "default",
      "reason": "Asserts promotionBlock() blocks self-approval, responders, failed or missing tests and already-production rules in the UI gating logic.",
@@ -2310,7 +2310,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4.spec.ts::compliance: audit sink verify, retention validation, export with checksums, metering CSV",
+     "node": "web:playwright:Frontend/e2e/phase4.spec.ts::compliance: audit sink verify, retention validation, export with checksums, metering CSV",
      "kind": "web",
      "lane": "default",
      "reason": "UI: the Usage metering tab shows 'Ingested events' and 'Download CSV' yields a .csv file (customer export of usage).",
@@ -2346,7 +2346,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:apps/web/src/features/investigations/disposition.test.tsx::records the disposition with the run, never an alert status change",
+     "node": "web:vitest:Frontend/src/features/investigations/disposition.test.tsx::records the disposition with the run, never an alert status change",
      "kind": "web",
      "lane": "default",
      "reason": "Rejecting an AI verdict calls the feedback mutation with {runId: 'run_1', rating: 'incorrect'} and categories containing 'disposition:rejected' and no status field: the UI ties the analyst's final disposition to the run via feedback (mutation mocked, so backend persistence is not covered).",
@@ -2406,7 +2406,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4.spec.ts::compliance: audit sink verify, retention validation, export with checksums, metering CSV",
+     "node": "web:playwright:Frontend/e2e/phase4.spec.ts::compliance: audit sink verify, retention validation, export with checksums, metering CSV",
      "kind": "web",
      "lane": "default",
      "reason": "UI (mock API) as platform admin: 'Start full export' shows 'Export started', then 'Manifest sha256' and per-file 'sha256 xxxxxxxxxxxxxxxx' rows in the files table (checksums and completion visible to the admin).",
@@ -2414,7 +2414,7 @@
      "tests_run": 1
     },
     {
-     "node": "web:playwright:apps/web/e2e/phase4-wiring.spec.ts::a finished data export downloads as a zip",
+     "node": "web:playwright:Frontend/e2e/phase4-wiring.spec.ts::a finished data export downloads as a zip",
      "kind": "web",
      "lane": "default",
      "reason": "Admin starts a full export, the 'Download export' button appears when finished, clicking it requests /v1/admin/exports/{id}/download and a triagepilot-export-*.zip file is downloaded.",

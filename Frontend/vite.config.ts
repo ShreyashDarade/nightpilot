@@ -11,8 +11,8 @@ const test = {
   css: false,
 };
 
-// Phase 2 mocks serve the backend's canonical fixtures as-is (packages/schemas/fixtures).
-const fixtures = path.resolve(__dirname, '../../packages/schemas/fixtures');
+// Phase 2 mocks serve the backend's canonical fixtures as-is (Backend/schemas/fixtures).
+const fixtures = path.resolve(__dirname, '../Backend/schemas/fixtures');
 
 export default defineConfig({
   plugins: [react()],

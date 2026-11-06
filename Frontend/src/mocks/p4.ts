@@ -64,7 +64,7 @@ const localLogin = () => {
 };
 const publicUser = (u: (typeof USERS)[number]) => ({ id: u.id, email: u.email, display_name: u.display_name, role: u.role, ...(u.platform ? { platform: true } : {}) });
 
-/* ------------------------------------------------------------------ network labels (mirrors apps/api network_labels.normalize_entries) */
+/* ------------------------------------------------------------------ network labels (mirrors Backend/api network_labels.normalize_entries) */
 const LABELS = ['shared_egress', 'authorized_scanner'];
 function normalizeLabels(raw: NetworkLabelEntry[]): { entries: NetworkLabelEntry[] } | { error: string } {
   if (raw.length > 200) return { error: 'at most 200 entries' };
@@ -256,7 +256,7 @@ export const CONNECTOR_TYPES: Record<string, unknown>[] = [
       { name: 'timeout_s', label: 'Request timeout (seconds)', type: 'integer', required: false, default: 10, min: 1, max: 60 },
     ],
   },
-  // ticketing (services/connectors/tp_connectors/ticketing.py, abridged)
+  // ticketing (Connectors-MCP/connectors/tp_connectors/ticketing.py, abridged)
   {
     type: 'jira', version: '1.0', title: 'Jira Cloud', category: 'ticketing',
     description: 'Opens a Jira issue for a case (on creation, escalation or an approved create_ticket action), stores its key and link on the case, adds case updates as comments and can move the issue through a workflow transition when the case closes.',

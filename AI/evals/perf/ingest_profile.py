@@ -5,7 +5,7 @@ path, two tenants in turn at a fixed event rate per tenant (event time advances 
 wall, statements, chunk sizes, drain turns, refresh lag, and (on request) cProfile and the statement shapes. Use it through ``python -m evals.perf.pg_driver`` (it builds the database); run
 directly it needs TP_PROF_APP_DB pointing at a migrated, seeded database:
 
-    TP_PROF_APP_DB=postgresql+psycopg://triagepilot_app:...@127.0.0.1:55432/<db> CURVE=40 python evals/perf/ingest_profile.py 1000
+    TP_PROF_APP_DB=postgresql+psycopg://triagepilot_app:...@127.0.0.1:55432/<db> CURVE=40 python AI/evals/perf/ingest_profile.py 1000
 
 Options (environment): CURVE=<steps> with CURVE_STEP=<events per step, 1000>; BATCH (events per accepted batch, 500), SPACING=1 and SPACING_EPS (50 per tenant), WARM (warm-up events),
 TP_PROF_TREE=<exported source tree> (profile another commit: ``git archive <ref> apps services packages | tar -x -C <dir>``), PROFILE_STEPS=a,b (cProfile these steps) with PROF_OUT_BASE and
@@ -29,14 +29,19 @@ import time
 from datetime import UTC
 from pathlib import Path
 
-ROOT = str(Path(__file__).resolve().parents[2])
-sys.path[:0] = [
-    ROOT,
-    ROOT + "/packages/schemas",
-    ROOT + "/apps/api",
-    *glob.glob(ROOT + "/services/*"),
-    *glob.glob(ROOT + "/packages/*"),
-]
+ROOT = str(Path(__file__).resolve().parents[3])  # repository root (this file is AI/evals/perf/ingest_profile.py)
+
+
+def _tree_paths(tree: str) -> list[str]:
+    """Source roots of a tree: the tree, AI/ (home of `evals`) and every workspace member, in the current layout
+    (Backend/, AI/, Connectors-MCP/, Security/) or the old one (apps/, packages/, services/) for a baseline checkout."""
+    out = [tree, tree + "/AI"]
+    for g in ("Backend", "AI", "Connectors-MCP", "Security", "apps", "packages", "services"):
+        out += sorted(os.path.dirname(f) for f in glob.glob(f"{tree}/{g}/*/pyproject.toml") if os.path.basename(os.path.dirname(f)) != "evals")
+    return out
+
+
+sys.path[:0] = _tree_paths(ROOT)
 os.environ.update(
     {
         "TP_ENV": "test",
@@ -49,10 +54,7 @@ os.environ.update(
     }
 )  # (before triagepilot_api is imported)
 if os.environ.get("TP_PROF_TREE"):
-    import glob as _g
-
-    _T = os.environ["TP_PROF_TREE"]
-    sys.path[:0] = [_T, _T + "/packages/schemas", _T + "/apps/api", *_g.glob(_T + "/services/*")]
+    sys.path[:0] = _tree_paths(os.environ["TP_PROF_TREE"])
 if os.environ.get("TP_PROF_API_DIR"):
     sys.path.insert(0, os.environ["TP_PROF_API_DIR"])
 

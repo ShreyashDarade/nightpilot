@@ -12,7 +12,7 @@ import { Dialog } from '@/components/ui/overlay';
 import { PRIORITIES, caseStatusLabel, priorityMeta } from '@/lib/meta';
 import { actorLabel } from '@/lib/people';
 
-/** SLA hours per severity (services/cases SLA_HOURS): a severity change recalculates the due time from the case's creation. */
+/** SLA hours per severity (Backend/cases SLA_HOURS): a severity change recalculates the due time from the case's creation. */
 export const SLA_HOURS: Record<Priority, number> = { critical: 4, high: 8, medium: 24, low: 72, informational: 168 };
 export const slaDueFor = (severity: Priority, from: string | Date) => new Date(+new Date(from) + SLA_HOURS[severity] * 3_600_000);
 

@@ -1,4 +1,4 @@
-"""Replay of the backend's Hugging Face-style fixtures (packages/schemas/fixtures/hf_replay.normalized.json).
+"""Replay of the backend's Hugging Face-style fixtures (Backend/schemas/fixtures/hf_replay.normalized.json).
 
 Unlike evals/incident_scenarios.py (synthetic, my own field names), these are the backend's real NormalizedEvents from
 its k8s-audit / proxy / falco / cloudtrail / log-pipeline normalizers. Each event is treated as its own alert (as the
@@ -26,7 +26,7 @@ from triagepilot_schemas import (
 )
 from triagepilot_schemas import ScoreInputs as _ScoreInputs
 
-FIXTURE = Path(__file__).resolve().parents[1] / "packages" / "schemas" / "fixtures" / "hf_replay.normalized.json"
+FIXTURE = Path(__file__).resolve().parents[2] / "Backend" / "schemas" / "fixtures" / "hf_replay.normalized.json"
 
 
 @dataclass

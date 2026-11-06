@@ -255,7 +255,7 @@ def member_sig(a: AlertRow, edges: list[tuple[str, str, str, str]], event_ids: l
     sc = a.score or {}
     # the events enter as the digest of their stage candidates when known (a repeat that shows no new stage then leaves the signature unchanged), else as their ids
     body = [[round(float(sc.get("score", 0.0)), 9), sc.get("priority"), sc.get("reason_codes"), sc.get("completeness")], a.first_seen.isoformat(), ["d", digest] if digest else ["i", event_ids], sorted(edges)]
-    return hashlib.sha1(json.dumps(body, default=str).encode()).hexdigest()[:20]  # noqa: S324 - a change detector, not a security use
+    return hashlib.sha1(json.dumps(body, default=str).encode(), usedforsecurity=False).hexdigest()[:20]  # a change detector, not a security use
 
 
 def chain_signature(sigs: dict[str, str]) -> str:
@@ -263,7 +263,7 @@ def chain_signature(sigs: dict[str, str]) -> str:
     import hashlib
     import json
 
-    return hashlib.sha1(json.dumps([_chain_policy_version(), sorted(sigs.items())]).encode()).hexdigest()  # noqa: S324
+    return hashlib.sha1(json.dumps([_chain_policy_version(), sorted(sigs.items())]).encode(), usedforsecurity=False).hexdigest()  # change detector
 
 
 def _merge_incident_entities(existing: list[dict[str, Any]], alerts: list[AlertRow]) -> list[dict[str, Any]]:

@@ -19,16 +19,20 @@ regexes = [
   '''sk-rotate-me-0123456789abcdef''',
   '''sk-test-0123456789abcdef''',
   '''wh-signing-secret-0123456789abcdef''',
-  # Replay-equivalence harness (evals/incident_equivalence.py): settings for its throwaway test database
+  # Replay-equivalence harness (AI/evals/incident_equivalence.py): settings for its throwaway test database
   '''equiv-jwt-secret-0123456789abcdef0123456789''',
   '''equiv-run-secret-0123456789abcdef0123456789''',
   '''equiv-secrets-key-0123456789abcdef0123456789''',
-  # Ingest profiling harness (evals/perf/pg_driver.py): settings for its throwaway Postgres
+  # Ingest profiling harness (AI/evals/perf/pg_driver.py): settings for its throwaway Postgres
   '''perf-only-jwt-secret-0123456789abcdef0123456789''',
   '''perf-only-run-secret-0123456789abcdef0123456789''',
   '''perf-only-secrets-master-key-0123456789abcdef0123456789''',
-  # Audit chain scenarios (evals/audit_chain_scenarios.py): settings for its throwaway Postgres
+  # Audit chain scenarios (AI/evals/audit_chain_scenarios.py): settings for its throwaway Postgres
   '''scenario-jwt-secret-0123456789abcdef0123456789''',
   '''scenario-run-secret-0123456789abcdef0123456789''',
   '''scenario-secrets-key-0123456789abcdef0123456789''',
+  # Traceability runner (scripts/traceability_report.py): settings for its throwaway test database
+  '''trace-jwt-secret-0123456789abcdef0123456789''',
+  '''trace-run-secret-0123456789abcdef0123456789''',
+  '''trace-secrets-key-0123456789abcdef0123456789''',
 ]

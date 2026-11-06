@@ -1,6 +1,6 @@
 """Requirement -> test traceability (release gate 1, spec 18.2.1).
 
-    python scripts/traceability_report.py                # run the linked pytest nodes, check the web test names, write evals/reports/traceability.json, print the table
+    python scripts/traceability_report.py                # run the linked pytest nodes, check the web test names, write AI/evals/reports/traceability.json, print the table
     python scripts/traceability_report.py --no-run       # only validate the links (nodes/titles exist, reasons present); no test run
     python scripts/traceability_report.py --strict        # exit 1 if any Must requirement has no passing linked test
 
@@ -20,7 +20,7 @@ pass. `--postgres-admin-url postgresql+psycopg://postgres:<pw>@127.0.0.1:<port>/
 throwaway database, runs `alembic upgrade head`, lets the NON-owner role `triagepilot_app` log in (RLS and the audit/case-timeline append-only grants only bind a non-owner), runs the
 postgres-lane nodes as that role, and drops the database. (The tests' fixtures seed with reset, so each run needs a fresh empty database.)
 
-Output: evals/reports/traceability.json (per link: status passed | failed | skipped | missing, tests run), a hash of the inputs so a stale report is detectable, and a
+Output: AI/evals/reports/traceability.json (per link: status passed | failed | skipped | missing, tests run), a hash of the inputs so a stale report is detectable, and a
 summary. The contract test tests/contract/test_traceability.py fails when a Must requirement has no passing linked test.
 """
 
@@ -38,7 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACE = ROOT / "tests" / "traceability"
-REPORT = ROOT / "evals" / "reports" / "traceability.json"
+REPORT = ROOT / "AI" / "evals" / "reports" / "traceability.json"
 WEB_KINDS = ("vitest", "playwright")
 
 

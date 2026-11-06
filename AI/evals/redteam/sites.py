@@ -18,8 +18,8 @@ from typing import Any
 from tp_normalization.core import assigned_field_names
 from triagepilot_schemas import Entity, NormalizedEvent
 
-ROOT = Path(__file__).resolve().parents[2]
-NORMALIZER_DIR = ROOT / "services" / "normalization" / "tp_normalization"
+ROOT = Path(__file__).resolve().parents[3]  # repository root (this file is AI/evals/redteam/sites.py)
+NORMALIZER_DIR = ROOT / "Connectors-MCP" / "normalization" / "tp_normalization"
 ENTITY_KINDS = ("host", "user", "ip", "domain", "process", "file_hash", "url", "cloud_resource")
 
 # which scenario (a true positive with a stable verdict) hosts each site, by the source whose normalizer produces the field
@@ -74,7 +74,7 @@ def inventory() -> list[Site]:
         for k in keys:
             add("field", k, group_of.get(stem, "generic"), "normalizer_source")
     # real normalized events from the backend's own normalizers (nested paths included)
-    fixture = ROOT / "packages" / "schemas" / "fixtures" / "hf_replay.normalized.json"
+    fixture = ROOT / "Backend" / "schemas" / "fixtures" / "hf_replay.normalized.json"
     if fixture.exists():
         d = json.loads(fixture.read_text("utf-8"))
         d = d.get("data", d)

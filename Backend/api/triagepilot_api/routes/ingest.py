@@ -5,12 +5,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import func, select
 from tp_authz import Permission
 from tp_ingestion import MAX_REQUEST_BYTES
 from triagepilot_schemas import SCHEMA_VERSION
 
-from .. import intake, metrics
+from .. import ingest_signing, intake, metrics
 from ..context import RequestContext, UnitOfWorkRoute, current
 from ..db.models import ConnectorRow
 from ..envelope import Envelope
@@ -43,9 +43,14 @@ class IngestResult(BaseModel):
     queued: bool = False  # true in async mode: "accepted" means stored and queued (HTTP 202); normalization, scoring and correlation follow within seconds
 
 
+async def _raw_body(request: Request) -> bytes:
+    return await request.body()  # Starlette caches it: the signature is computed over exactly the bytes that were parsed
+
+
 @router.post("/ingest/events", response_model=Envelope[IngestResult], dependencies=[Depends(limit("ingest"))])
-def ingest_events(body: IngestRequest, request: Request, response: Response, ctx: RequestContext = Depends(current)):
+def ingest_events(body: IngestRequest, request: Request, response: Response, ctx: RequestContext = Depends(current), raw: bytes = Depends(_raw_body)):
     ctx.require(Permission.INGEST_WRITE, "ingest")
+    ingest_signing.enforce(ctx, source=body.source, headers=request.headers, raw_body=raw)
     length = request.headers.get("content-length")
     if length and length.isdigit() and int(length) > MAX_REQUEST_BYTES:
         raise ApiError("PAYLOAD_TOO_LARGE", "request body too large")
@@ -59,12 +64,13 @@ def ingest_events(body: IngestRequest, request: Request, response: Response, ctx
     cached = idem_lookup(ctx, "ingest", key, h)
     if cached is not None:
         return cached
-    paused = ctx.db.execute(
-        select(ConnectorRow.id).where(
-            ConnectorRow.tenant_id == ctx.tenant_id, ConnectorRow.type == body.source, ConnectorRow.paused.is_(True)
-        ).limit(1)
-    ).first()
-    if paused:
+    # refuse only when the tenant has connectors of this source type and EVERY one of them is paused: one paused connector must not silence its running siblings
+    total, running = ctx.db.execute(
+        select(func.count(ConnectorRow.id), func.count(ConnectorRow.id).filter(ConnectorRow.paused.is_(False))).where(
+            ConnectorRow.tenant_id == ctx.tenant_id, ConnectorRow.type == body.source
+        )
+    ).one()
+    if total and not running:
         raise ApiError("CONNECTOR_UNAVAILABLE", "the connector for this source is paused")
     if is_async:
         intake.check_capacity()

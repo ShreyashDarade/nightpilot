@@ -239,6 +239,33 @@ def update_connector(connector_id: str, body: ConnectorUpdate, request: Request,
     return ok(ctx, _with_live_health(ctx, row))
 
 
+class ConnectorRemoved(BaseModel):
+    id: str
+    removed: bool = True
+
+
+@router.delete("/connectors/{connector_id}", response_model=Envelope[ConnectorRemoved])
+def delete_connector(connector_id: str, request: Request, ctx: RequestContext = Depends(current)):
+    """Remove a connector with its stored secret, poll state and backfill jobs. Events and alerts it already delivered are untouched. A ticketing connector that still has
+    ticket links is refused (409): the links are the case's record of its tickets; pause the connector instead."""
+    ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
+    if row.type in ticketing_runtime.TYPES:
+        check_reauth(ctx, request, required=True, resource=f"connector:{connector_id}")
+        from ..db.ticketing_models import TicketLinkRow
+
+        if ctx.db.execute(select(func.count()).select_from(TicketLinkRow).where(TicketLinkRow.tenant_id == ctx.tenant_id, TicketLinkRow.connector_id == row.id)).scalar_one():
+            raise ApiError("CONFLICT", "the connector has ticket links on cases; pause it instead of deleting it")
+    for model in (ConnectorStateRow, ConnectorJobRow):
+        ctx.db.query(model).filter(model.tenant_id == ctx.tenant_id, model.connector_id == row.id).delete(synchronize_session=False)
+    if row.secret_ref:
+        secret_store.delete(ctx.db, ctx.tenant_id, row.secret_ref)
+    ctx.audit("connector.delete", f"connector:{row.id}", {"type": row.type, "name": row.name[:80], "stored_value_removed": bool(row.secret_ref)})
+    ctx.db.delete(row)
+    ctx.db.flush()
+    return ok(ctx, ConnectorRemoved(id=connector_id))
+
+
 @router.post("/connectors/{connector_id}/rotate-secret", response_model=Envelope[Connector])
 def rotate_secret(connector_id: str, body: RotateSecret, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")

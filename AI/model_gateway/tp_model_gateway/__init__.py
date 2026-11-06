@@ -29,11 +29,20 @@ from .registry import (
 )
 from .runtime import BreakerRegistry, HttpPool, reset_provider_state
 from .safety import RedactionReport, find_injection, find_injection_in_any, redact
-from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError, RunSelection
+from .types import (
+    CallCancelled,
+    LLMRequest,
+    LLMResponse,
+    PolicyBlocked,
+    Provider,
+    ProviderError,
+    RunSelection,
+)
 
 test_connection.__test__ = False  # type: ignore[attr-defined]  # not a pytest test, despite the name
 
 __all__ = [
+    "CallCancelled",
     "Pseudonymizer",
     "entities_from_evidence",
     "CostSummary",

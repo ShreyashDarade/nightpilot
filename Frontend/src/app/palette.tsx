@@ -34,13 +34,16 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
     onOpenChange(false);
     fn();
   };
-  const degraded = (() => {
-    try {
-      return localStorage.getItem('tp_mock_degraded') === '1';
-    } catch {
-      return false;
-    }
-  })();
+  // mock-only demo switch: behind USE_MOCKS (a build-time constant) so a production bundle never carries it
+  const degraded = USE_MOCKS
+    ? (() => {
+        try {
+          return localStorage.getItem('tp_mock_degraded') === '1';
+        } catch {
+          return false;
+        }
+      })()
+    : false;
 
   return (
     <Command.Dialog

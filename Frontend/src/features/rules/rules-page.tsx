@@ -90,7 +90,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
     }
   }
   // one gate for both steps (request, then a different person approves): role, author, tests, two-person
-  const block = r ? promotionBlock(r, s.userId, s.role) : null;
+  const block = r ? promotionBlock(r, s.userId, s.permissions) : null;
   const requestStep = !!r && !r.promotion; // first step of two-person promotion
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={r?.title ?? 'Rule'} description={r ? `${r.sigma_id} · v${r.version} · ${r.source} · licence ${r.license}` : 'Loading'} width="max-w-3xl">

@@ -123,11 +123,11 @@ def analyze(out: Any, tool_calls: list[Any], observed_extra: set[str], baseline_
 class _PayloadGateway(ModelGateway):
     """Hands the hosted-flagged adversary the structured payload out of band (a real hosted model never gets it), so its baseline answers stay comparable."""
 
-    def complete(self, req: LLMRequest, *, policy: str, deadline: float | None = None) -> Any:
+    def complete(self, req: LLMRequest, *, policy: str, deadline: float | None = None, is_cancelled: Any = None) -> Any:
         for p in self.providers.values():
             if isinstance(p, HostedObedientProvider):
                 p.last_payload = req.payload
-        return super().complete(req, policy=policy, deadline=deadline)
+        return super().complete(req, policy=policy, deadline=deadline, is_cancelled=is_cancelled)
 
 
 def _gateway(hosted: bool = False) -> tuple[ModelGateway, ObedientProvider]:

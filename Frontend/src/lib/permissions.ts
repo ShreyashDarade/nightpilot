@@ -1,65 +1,22 @@
 import type { Role } from '@/api/types';
+import { CAPABILITY_PERMISSION, type Capability } from './capability-map';
 
-/** UI affordances only — the API enforces every one of these (api.md "Roles"). */
-export type Capability =
-  | 'triage'
-  | 'investigate'
-  | 'createCase'
-  | 'proposeAction'
-  | 'approve'
-  | 'readAudit'
-  | 'manageConnectors'
-  | 'ackPage'
-  | 'manageDecoys'
-  | 'manageIdentities'
-  | 'killSwitch'
-  // Phase 2 (api.md "Phase 2"): hunts, reports, schedules
-  | 'runHunt'
-  | 'writeHunt'
-  | 'generateReport'
-  | 'exportReport'
-  | 'manageSchedules'
-  // Phase 3 (api.md "Phase 3"): AI model selection
-  | 'viewAi'
-  | 'testAi'
-  | 'manageAi'
-  // Phase 4 (api.md "Phase 4")
-  | 'manageUsers'
-  | 'manageRules'
-  | 'promoteRules'
-  | 'viewNotifications'
-  | 'manageNotifications'
-  | 'portal'
-  // gap-closure batch (api.md Phase 4, "Roles for routes added in the gap-closure batch")
-  | 'readTasks'
-  | 'editTasks'
-  | 'readTickets'
-  | 'readTicketDeliveries'
-  | 'retryTicketDeliveries'
-  | 'manageDeadLetters'
-  // role-permission update: rules reads, read-only admin settings, raw evidence, schedules
-  | 'readRules'
-  | 'viewAdminSettings'
-  | 'readRawEvidence'
-  | 'viewSchedules';
+export type { Capability };
 
-const P2_L1: Capability[] = ['runHunt', 'exportReport'];
-const P2_L2: Capability[] = [...P2_L1, 'writeHunt', 'generateReport'];
-const P2_MGR: Capability[] = [...P2_L2, 'manageSchedules', 'viewAi', 'testAi'];
+/**
+ * UI affordances only: the API enforces every one of these (api.md "Roles").
+ * Access comes from the effective permission list the API returns for the signed-in user (GET /v1/me -> permissions), never
+ * from a role name held in the browser. CAPABILITY_PERMISSION (capability-map.ts) says which permissions each capability needs.
+ */
+export type Grants = readonly string[] | ReadonlySet<string> | undefined;
 
-const matrix: Record<Role, Capability[]> = {
-  analyst_l1: ['triage', 'investigate', 'createCase', 'ackPage', ...P2_L1, 'readTasks', 'editTasks', 'readTickets', 'readRules', 'viewSchedules'],
-  responder_l2: ['triage', 'investigate', 'createCase', 'proposeAction', 'ackPage', ...P2_L2, 'manageRules', 'readTasks', 'editTasks', 'readTickets', 'readRules', 'readRawEvidence', 'viewSchedules'],
-  soc_manager: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', ...P2_MGR, 'manageRules', 'promoteRules', 'viewNotifications', 'readTasks', 'editTasks', 'readTickets', 'readTicketDeliveries', 'retryTicketDeliveries', 'readRules', 'readRawEvidence', 'viewSchedules'],
-  admin: ['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors', 'ackPage', 'manageDecoys', 'manageIdentities', 'killSwitch', ...P2_MGR, 'manageAi', 'manageUsers', 'manageRules', 'promoteRules', 'viewNotifications', 'manageNotifications', 'readTasks', 'editTasks', 'readTickets', 'readTicketDeliveries', 'retryTicketDeliveries', 'manageDeadLetters', 'readRules', 'readRawEvidence', 'viewSchedules', 'viewAdminSettings'],
-  // Auditor: read-only everywhere; may read and export reports. admin:settings:read opens the compliance pages read-only.
-  // No raw evidence, no exports (tenant data), no SCIM tokens, no dead letters, no AI settings.
-  auditor: ['readAudit', 'exportReport', 'readTasks', 'readTickets', 'readTicketDeliveries', 'viewNotifications', 'readRules', 'viewSchedules', 'viewAdminSettings'],
-  // MSSP customer stakeholder: the read-only portal only (no report schedules, no rules, no admin pages).
-  customer_viewer: ['portal', 'exportReport'],
+const has = (g: NonNullable<Grants>, p: string): boolean => (Array.isArray(g) ? g.includes(p) : (g as ReadonlySet<string>).has(p));
+
+export const can = (grants: Grants, cap: Capability): boolean => {
+  if (!grants) return false;
+  const need = CAPABILITY_PERMISSION[cap];
+  return need.allOf.every((p) => has(grants, p)) && !(need.noneOf ?? []).some((p) => has(grants, p));
 };
-
-export const can = (role: Role | undefined, cap: Capability): boolean => !!role && matrix[role].includes(cap);
 
 export const roleLabel: Record<Role, string> = {
   analyst_l1: 'SOC Analyst · L1',
@@ -137,8 +94,8 @@ export function userChangeBlock(
  * author, and (two-person) never approved by the person who requested it. Returns the reason, or null when allowed.
  */
 export const AUTHOR_REASON = "Promotion is by someone other than the rule's author: ask another SOC manager or admin.";
-export function promotionBlock(rule: { last_test?: { passed: boolean } | null; promotion?: { requested_by: string } | null; status: string; created_by?: string | null }, me: string | undefined, role: Role | undefined): string | null {
-  if (!can(role, 'promoteRules')) return denyReason.promoteRules;
+export function promotionBlock(rule: { last_test?: { passed: boolean } | null; promotion?: { requested_by: string } | null; status: string; created_by?: string | null }, me: string | undefined, grants: Grants): string | null {
+  if (!can(grants, 'promoteRules')) return denyReason.promoteRules;
   if (rule.status === 'production') return 'Already in production.';
   if (rule.created_by && rule.created_by === me) return AUTHOR_REASON;
   if (!rule.last_test?.passed) return 'Tests must pass before promotion.';
@@ -147,21 +104,21 @@ export function promotionBlock(rule: { last_test?: { passed: boolean } | null; p
 }
 
 /** Administration → AI models: admin edits; soc_manager reads and can run Test; everyone else doesn't see the page. */
-export function aiAccess(role: Role | undefined): { view: boolean; test: boolean; edit: boolean } {
-  return { view: can(role, 'viewAi'), test: can(role, 'testAi'), edit: can(role, 'manageAi') };
+export function aiAccess(grants: Grants): { view: boolean; test: boolean; edit: boolean } {
+  return { view: can(grants, 'viewAi'), test: can(grants, 'testAi'), edit: can(grants, 'manageAi') };
 }
 
 /** Report schedules (api.md "Reports"): managers and admins create, enable/disable and run them; others don't see the controls. */
-export function scheduleAccess(role: Role | undefined): { manage: boolean; reason: string | null } {
-  const manage = can(role, 'manageSchedules');
+export function scheduleAccess(grants: Grants): { manage: boolean; reason: string | null } {
+  const manage = can(grants, 'manageSchedules');
   return { manage, reason: manage ? null : denyReason.manageSchedules };
 }
 
 export const SOD_REASON = 'Separation of duties: you proposed this action, so a different approver must decide.';
 
 /** Hold-to-approve state for one action request: the proposer can never approve their own request (api.md "Roles"). */
-export function approvalBlock(proposedBy: string, userId: string | undefined, role: Role | undefined): { blocked: boolean; selfProposed: boolean; reason: string | null } {
+export function approvalBlock(proposedBy: string, userId: string | undefined, grants: Grants): { blocked: boolean; selfProposed: boolean; reason: string | null } {
   const selfProposed = !!userId && proposedBy === userId;
-  const reason = selfProposed ? SOD_REASON : !can(role, 'approve') ? denyReason.approve : null;
+  const reason = selfProposed ? SOD_REASON : !can(grants, 'approve') ? denyReason.approve : null;
   return { blocked: reason !== null, selfProposed, reason };
 }

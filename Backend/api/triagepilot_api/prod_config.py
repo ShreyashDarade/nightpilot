@@ -7,6 +7,7 @@ problem at once (names and reasons only, never a secret value). It refuses:
 * a SQLite (or otherwise non-Postgres) database, an owner/superuser runtime role, or an obviously default database password
 * ``TP_ENV`` values it does not know, seeding on start, an inline (test-only) run executor, a session TTL above one hour
 * a CORS wildcard or non-https origin
+* any TP_* variable the application does not read (typos and dead settings: Settings ignores extras, so they would silently do nothing)
 * no way to sign in: neither OIDC nor ``TP_LOCAL_LOGIN=1`` (break-glass, audited) is configured
 * demo users present in the database (checked at start, once the engine exists)
 
@@ -16,7 +17,9 @@ problem at once (names and reasons only, never a secret value). It refuses:
 from __future__ import annotations
 
 import json
+import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -28,7 +31,7 @@ from .config import Settings
 DEMO_PASSWORD = "demo1234"  # noqa: S105 - the documented dev seed password, checked FOR so it is never accepted in prod
 DEMO_EMAILS = {
     "l1@acme.test", "l2@acme.test", "manager@acme.test", "admin@northstar.test", "analyst@globex.test", "l2@globex.test",
-    "manager@globex.test",
+    "manager@globex.test", "auditor@acme.test", "customer@acme.test", "admin@acme.test", "admin@globex.test", "auditor@globex.test", "customer@globex.test",
 }
 _WEAK = re.compile(r"(change[-_ ]?me|test[-_]only|dev[-_]only|not[-_]a[-_]real|example|demo|password|insecure|default|todo|xxxx|00000)", re.I)
 _MIN_SECRET_LEN = 32
@@ -55,8 +58,34 @@ def secret_problem(name: str, value: str | None) -> str | None:
     return None
 
 
-def validate(s: Settings) -> list[str]:
-    """Every problem with this configuration for production ([] = fit to boot). Pure: no I/O."""
+# TP_* names the running application reads directly from the environment instead of through Settings (verified against the source by tests/contract/test_api_config_vars.py).
+# Everything else the process sees under the TP_ prefix is a typo or a dead setting: Settings uses extra="ignore", so without this check it would be silently dropped (F7).
+DIRECT_ENV_VARS = frozenset({
+    "TP_BOOTSTRAP_TENANT_ID", "TP_BOOTSTRAP_TENANT_NAME", "TP_BOOTSTRAP_REGION", "TP_BOOTSTRAP_ADMIN_GROUP",  # bootstrap.py (first tenant)
+    "TP_INTAKE_HEARTBEAT_FILE",  # intake_worker.py liveness file
+    "TP_API_BASE",  # runs.py: where the containerised investigation worker calls back
+    "TP_MIGRATION_DATABASE_URL",  # migrations/env.py: the owner role for alembic
+})
+
+
+# Inputs of deploy/prod/bin/with-secrets.sh (the entrypoint wrapper): it builds TP_DATABASE_URL / TP_MIGRATION_DATABASE_URL / TP_REDIS_URL from them and leaves them in the
+# environment. They are not Settings fields but they are not dead either (checked against the script by tests/contract/test_api_config_vars.py).
+WRAPPER_ENV_VARS = frozenset({"TP_DB_HOST", "TP_DB_PORT", "TP_DB_NAME", "TP_APP_DB_USER", "TP_DB_OWNER_USER", "TP_REDIS_HOST"})
+
+
+def known_env_names() -> set[str]:
+    """Every TP_ variable the application understands: each Settings field, its `<FIELD>_FILE` secret form, and the direct reads."""
+    names = {"TP_" + f.upper() for f in Settings.model_fields}
+    return names | {n + "_FILE" for n in names} | set(DIRECT_ENV_VARS) | set(WRAPPER_ENV_VARS)
+
+
+def unknown_env(environ: Mapping[str, str]) -> list[str]:
+    known = known_env_names()
+    return sorted(k for k in environ if k.startswith("TP_") and k not in known)
+
+
+def validate(s: Settings, environ: Mapping[str, str] | None = None) -> list[str]:
+    """Every problem with this configuration for production ([] = fit to boot). Pure: no I/O. Pass ``environ`` to also reject unknown TP_* variables (names only)."""
     p: list[str] = []
     if s.env not in _KNOWN_ENVS:
         p.append(f"TP_ENV must be one of {sorted(_KNOWN_ENVS)}")
@@ -66,6 +95,8 @@ def validate(s: Settings) -> list[str]:
         p.append("TP_AUDIT_CHAIN_MODE must be deferred or inline")
     if s.env != "prod":
         return p  # the strict profile only applies to prod; dev/test keep their conveniences
+    if environ is not None and (unknown := unknown_env(environ)):
+        p.append("unknown TP_* variable(s) set, ignored by the application (a typo or a setting that does nothing; SMTP, S3 and EDR/SIEM endpoints are per-tenant API configuration, not environment): " + ", ".join(unknown))
     if s.audit_chain_mode != "deferred":
         p.append("TP_AUDIT_CHAIN_MODE must be deferred in prod (inline chains inside every request's transaction under a per-tenant lock held through COMMIT: audited transactions of a tenant serialise)")
     if s.ingest_mode == "async" and s.queue_backend not in ("kafka", "redis"):
@@ -165,8 +196,8 @@ def validate(s: Settings) -> list[str]:
     return p
 
 
-def assert_boot_safe(s: Settings) -> None:
-    problems = validate(s)
+def assert_boot_safe(s: Settings, environ: Mapping[str, str] | None = None) -> None:
+    problems = validate(s, os.environ if environ is None else environ)
     if problems:
         raise ConfigError(problems)
 

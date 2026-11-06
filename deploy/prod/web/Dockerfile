@@ -13,7 +13,8 @@ COPY Frontend/ ./
 COPY Backend/schemas/fixtures /src/Backend/schemas/fixtures
 # real API, same origin (Caddy proxies /v1); never the MSW mocks in a prod build
 ENV VITE_USE_MOCKS=false VITE_API_URL= VITE_APP_ENV=prod
-RUN rm -f .env .env.local .env.*.local && npm run build && find dist -name '*.map' -delete
+# the build fails here if any mock or demo artefact (MSW worker, mock-idp chunk, demo logins) reached the bundle
+RUN rm -f .env .env.local .env.*.local && npm run build && node scripts/check-prod-bundle.mjs dist && find dist -name '*.map' -delete
 COPY deploy/prod/web/postbuild.mjs /tmp/postbuild.mjs
 RUN node /tmp/postbuild.mjs dist /tmp/csp.caddy
 

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:prod-bundle": "node scripts/check-prod-bundle.mjs dist",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.gen.ts"

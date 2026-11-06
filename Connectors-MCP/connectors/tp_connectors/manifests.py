@@ -86,8 +86,13 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
     ),
     "webhook": ConnectorManifest(
         "webhook", "1.0", title="Webhook (push)", category="custom",
-        description="Your tools POST events to /v1/ingest/events with a token; nothing is polled.",
-        capabilities=("push",), fields_collected=("whatever you send",), known_limitations=("signature validation deferred",),
+        description="Your tools POST events to /v1/ingest/events with a token; nothing is polled. Store a signing secret and every push (of the sources you list, default all) must also be signed.",
+        capabilities=("push",), fields_collected=("whatever you send",),
+        secret_label="Signing secret (optional)", secret_format="a long random string shared with the sender; when set, each push needs X-TP-Timestamp and X-TP-Signature: sha256=HMAC-SHA256(secret, '<timestamp>.<body>')",
+        known_limitations=("without a signing secret the connector is token-only",),
+        config_fields=(
+            {"name": "sources", "label": "Sources covered by the signature", "type": "string", "required": False, "help": "Comma separated ingest sources (wazuh, elastic, proxy, ...). Empty = every pushed source."},
+        ),
     ),
     "mock_edr": ConnectorManifest(
         "mock_edr", "1.0", title="Simulated EDR", category="response",

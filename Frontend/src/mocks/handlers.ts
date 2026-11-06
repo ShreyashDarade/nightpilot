@@ -19,6 +19,7 @@ import type {
   RunStatus,
 } from '@/api/types';
 import { can, type Capability } from '@/lib/permissions';
+import rolePermissions from '@/test/role-permissions.json';
 import { buildScript, snapshotRun, speed, type RunBase, type RunMeta } from './engine';
 import { getKillSwitch, killSwitchBlocks } from './state';
 import { resolvePurpose } from './ai-state';
@@ -177,7 +178,7 @@ export function guarded(cap: Capability | null, fn: (ctx: Ctx, req: Request, par
     if (request.method === 'POST' && IDEM_REQUIRED.test(new URL(request.url).pathname) && !request.headers.get('idempotency-key')) {
       return fail('VALIDATION_ERROR', 'Idempotency-Key header is required on this route.', 422, [{ loc: ['header', 'Idempotency-Key'], msg: 'field required' }]);
     }
-    if (cap && !can(c.role, cap)) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
+    if (cap && !canRole(c.role, cap)) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
     // Idempotency: a repeated POST with the same key returns the stored 2xx response, marked Idempotent-Replay.
     const idem = request.method === 'POST' ? request.headers.get('idempotency-key') : null;
     const rk = idem ? `${c.sub}|${new URL(request.url).pathname}|${idem}` : '';
@@ -232,11 +233,9 @@ export const invalid = (msg: string, field?: string) => fail('VALIDATION_ERROR',
 
 /** Acme lets its customer stakeholders comment on cases in the portal (contract: "comments allowed if the tenant enables it"). */
 export const PORTAL_COMMENTS: Record<string, boolean> = { tnt_acme: true };
-const permissionList = (role: Role) => [
-  ...(['triage', 'investigate', 'createCase', 'proposeAction', 'approve', 'readAudit', 'manageConnectors'] as Capability[]).filter((c) => can(role, c)).map((c) => `tp:${c}`),
-  // like the API: a customer's /me does not say whether portal comments are on (the comment route decides)
-  ...(role === 'customer_viewer' ? ['portal:read'] : can(role, 'triage') ? ['cases:comment'] : []),
-];
+/** Mock mode answers like the API: a role's effective permission list (a snapshot of the backend's rbac.py; the console's can() reads only this). */
+const permissionList = (role: Role): string[] => [...((rolePermissions as unknown as Record<string, string[]>)[role] ?? [])];
+const canRole = (role: Role, cap: Capability) => can(permissionList(role), cap);
 
 const hourly = (d: TenantDB) => {
   const buckets = Array.from({ length: 24 }, () => 0);
@@ -549,7 +548,7 @@ export const handlers = [
     return ok(cs);
   })),
   http.post('*/v1/cases/:id/comments', guarded(null, async ({ d, c }, req, p) => {
-    if (!can(c.role, 'triage') && !(c.role === 'customer_viewer' && PORTAL_COMMENTS[c.tid])) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
+    if (!canRole(c.role, 'triage') && !(c.role === 'customer_viewer' && PORTAL_COMMENTS[c.tid])) return fail('PERMISSION_DENIED', `Role ${c.role} is not permitted to perform this action.`, 403);
     const cs = d.cases[p.id!];
     if (!cs) return notFound('Case');
     const b = await body<{ body: string }>(req);
@@ -583,7 +582,7 @@ export const handlers = [
   http.post('*/v1/action-requests/:id/approvals', guarded(null, async ({ d, c }, req, p) => {
     const ar = d.actions[p.id!];
     if (!ar) return notFound('Action request');
-    if (!can(c.role, 'approve')) {
+    if (!canRole(c.role, 'approve')) {
       audit(d, c.tid, c.sub, 'action_request.approve', `action_request:${ar.id}`, 'denied', { reason: 'role' });
       return fail('PERMISSION_DENIED', 'Approving actions requires the SOC manager or admin role.', 403);
     }

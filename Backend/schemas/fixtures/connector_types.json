@@ -263,7 +263,7 @@
       "version": "1.0",
       "title": "Webhook (push)",
       "category": "custom",
-      "description": "Your tools POST events to /v1/ingest/events with a token; nothing is polled.",
+      "description": "Your tools POST events to /v1/ingest/events with a token; nothing is polled. Store a signing secret and every push (of the sources you list, default all) must also be signed.",
       "capabilities": [
         "push"
       ],
@@ -279,10 +279,21 @@
       "licensing_note": "",
       "data_classification": "internal",
       "known_limitations": [
-        "signature validation deferred"
+        "without a signing secret the connector is token-only"
       ],
-      "secret": null,
-      "config_fields": []
+      "secret": {
+        "label": "Signing secret (optional)",
+        "format": "a long random string shared with the sender; when set, each push needs X-TP-Timestamp and X-TP-Signature: sha256=HMAC-SHA256(secret, '<timestamp>.<body>')"
+      },
+      "config_fields": [
+        {
+          "name": "sources",
+          "label": "Sources covered by the signature",
+          "type": "string",
+          "required": false,
+          "help": "Comma separated ingest sources (wazuh, elastic, proxy, ...). Empty = every pushed source."
+        }
+      ]
     },
     {
       "type": "mock_edr",

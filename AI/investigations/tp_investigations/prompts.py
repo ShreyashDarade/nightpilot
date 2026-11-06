@@ -68,21 +68,23 @@ def render_evidence(views: list[dict[str, Any]]) -> str:
 
 
 def build_plan_prompt(*, alert_id: str, title: str, entities: list[dict[str, str]], techniques: list[str],
-                      allowed_tools: list[str], steps_left: int, already_called: list[dict[str, Any]]) -> str:
+                      allowed_tools: list[str], steps_left: int, already_called: list[dict[str, Any]], focus: str = "") -> str:
     from .tools import CATALOG
 
     catalog = {t: {"description": CATALOG[t][1], "args_schema": CATALOG[t][0].model_json_schema().get("properties", {})} for t in allowed_tools if t in CATALOG}
     ctx = {"alert_id": alert_id, "title": title, "entities": entities, "attack_techniques": techniques}
     return (
-        f"Tool catalog (choose only from these):\n{json.dumps(catalog)}\n\n"
+        (f"{focus}\n\n" if focus else "")
+        + f"Tool catalog (choose only from these):\n{json.dumps(catalog)}\n\n"
         f"Steps you may still plan: {steps_left}. Already called: {json.dumps(already_called)}\n\n"
         f"<alert_context>\n{_safe_json(ctx, 3000)}\n</alert_context>\n\nReturn the JSON plan."
     )
 
 
-def build_synth_prompt(*, alert_id: str, views: list[dict[str, Any]], unavailable: list[str]) -> str:
+def build_synth_prompt(*, alert_id: str, views: list[dict[str, Any]], unavailable: list[str], focus: str = "") -> str:
     return (
-        f"Alert under investigation: {alert_id}\n"
+        (f"{focus}\n\n" if focus else "")
+        + f"Alert under investigation: {alert_id}\n"
         f"Evidence sources that failed or were unavailable: {json.dumps(unavailable)}\n\n"
         f"{render_evidence(views)}\n\nReturn the JSON investigation result."
     )

@@ -9,6 +9,7 @@ __pycache__/
 .mypy_cache/
 .coverage
 .coverage.*
+.schemathesis/
 htmlcov/
 
 # --- Node / web ---

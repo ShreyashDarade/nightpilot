@@ -98,8 +98,9 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         if exc.status_code == 404:
             return error_response(request, not_found("route"))
-        if exc.status_code == 405:
-            return error_response(request, ApiError("VALIDATION_ERROR", "method not allowed", status=405))
+        if exc.status_code == 405:  # RFC 9110 15.5.6: a 405 names the methods the resource does allow
+            allow = dict(exc.headers or {}).get("Allow") or dict(exc.headers or {}).get("allow")
+            return error_response(request, ApiError("VALIDATION_ERROR", "method not allowed", status=405), {"Allow": allow} if allow else None)
         code = {401: "AUTHENTICATION_REQUIRED", 403: "PERMISSION_DENIED"}.get(exc.status_code, "VALIDATION_ERROR")
         return error_response(request, ApiError(code, "request rejected", status=exc.status_code))
 

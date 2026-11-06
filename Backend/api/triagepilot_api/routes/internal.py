@@ -15,11 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import RunClaims, RunTokenError, decode_run_token
 
+from .. import audit
 from ..config import run_token_secret
 from ..db.base import tenant_session
 from ..db.models import InvestigationRunRow
 from ..errors import ApiError
-from ..evidence_tools import EvidenceService, ToolDenied
+from ..evidence_tools import EvidenceService, ToolDenied, ToolOutOfScope
 from ..services import enrichment
 
 router = APIRouter(prefix="/internal/v1/tools", include_in_schema=False)
@@ -82,6 +83,12 @@ def call_tool(op: str, args: Args, request: Request) -> Any:
             return {"evidence": one.model_dump(mode="json") if one else None}
         else:
             raise ApiError("NOT_FOUND", "unknown tool")
+    except ToolOutOfScope as exc:
+        audit.record_independent(
+            tenant_id=claims.tenant_id, actor=f"run:{claims.run_id}", action="investigation.tool_denied", resource=f"run:{claims.run_id}",
+            correlation_id=claims.run_id, result="denied", details={"op": op, "reason": "alert outside run scope"},
+        )
+        raise ApiError("PERMISSION_DENIED", "alert is outside this run's scope") from exc
     except ToolDenied as exc:
         raise ApiError("PERMISSION_DENIED", "run is not active") from exc
     return {"evidence": [e.model_dump(mode="json") for e in out]}

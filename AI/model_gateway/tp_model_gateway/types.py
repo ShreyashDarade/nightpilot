@@ -24,6 +24,14 @@ class ProviderError(Exception):
         self.failed_usage: list[Any] = []  # ModelUsage rows for failed hosted attempts that may have cost money, set by the gateway
 
 
+class CallCancelled(Exception):
+    """The caller cancelled the run while the gateway was working for it: no further provider attempt, retry or backoff is made. `failed_usage` holds hosted attempts that may already have been billed."""
+
+    def __init__(self) -> None:
+        super().__init__("model call cancelled by the caller")
+        self.failed_usage: list[Any] = []
+
+
 class PolicyBlocked(ProviderError):
     """Routing policy forbids every candidate provider (e.g. local_only with no local model)."""
 

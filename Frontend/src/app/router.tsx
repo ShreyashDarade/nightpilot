@@ -46,9 +46,11 @@ const loginRoute = createRoute({
 
 // OIDC redirect target: public, exchanges ?code&state for a session.
 const oidcCallbackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/callback', component: lazyRouteComponent(() => import('@/features/login/oidc-callback'), 'OidcCallbackPage') });
-// The mock identity provider page only exists in mock builds.
-const MockIdpPage = lazyRouteComponent(() => import('@/features/login/mock-idp'), 'MockIdpPage');
-const mockIdpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mock-idp/authorize', component: MockIdpPage });
+// The mock identity provider page only exists in mock builds. The route, and the lazy import with it, sit behind the build-time
+// constant USE_MOCKS so a build with VITE_USE_MOCKS=false carries no mock-idp chunk (scripts/check-prod-bundle.mjs proves that).
+const mockIdpRoutes = USE_MOCKS
+  ? [createRoute({ getParentRoute: () => rootRoute, path: '/mock-idp/authorize', component: lazyRouteComponent(() => import('@/features/login/mock-idp'), 'MockIdpPage') })]
+  : [];
 
 // MSSP customer portal: a separate, lean read-only layout.
 const portalModule = () => import('@/features/portal/portal');
@@ -138,7 +140,7 @@ const legacyIntelRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   oidcCallbackRoute,
-  ...(USE_MOCKS ? [mockIdpRoute] : []),
+  ...mockIdpRoutes,
   portalRoute.addChildren([
     portalChild('/', 'PortalOverview'),
     portalChild('/incidents', 'PortalIncidents'),

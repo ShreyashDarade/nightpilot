@@ -198,6 +198,9 @@ def plan(payload: dict[str, Any]) -> dict[str, Any]:
     entities = [(e["kind"], e["value"]) for e in payload.get("entities", []) if isinstance(e, dict)]
     techniques = list(payload.get("techniques", []))
     title = str(payload.get("title", ""))
+    kinds = list(payload.get("entity_kinds") or [])  # the template's entity kinds go first, so a small step budget is spent on what the playbook cares about
+    if kinds:
+        entities.sort(key=lambda kv: kinds.index(kv[0]) if kv[0] in kinds else len(kinds))
 
     steps: list[dict[str, Any]] = []
 
@@ -218,6 +221,9 @@ def plan(payload: dict[str, Any]) -> dict[str, Any]:
             add("search_events", {"entity": val, "window_minutes": 240, "limit": 25}, f"Look for neighboring events on {val}")
     for t in techniques[:2]:
         add("lookup_intel", {"indicator": t}, f"Get ATT&CK context for {t}")
+    first = list(payload.get("tools_first") or [])  # the playbook's tool order, applied BEFORE the budget truncates the plan
+    if first:
+        steps.sort(key=lambda st: first.index(st["tool"]) if st["tool"] in first else len(first))
     return {"steps": steps[: max(left, 0)]}
 
 

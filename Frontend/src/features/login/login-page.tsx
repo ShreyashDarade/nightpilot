@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
 import { login } from '@/api/hooks';
 import { useOidcConfig } from '@/api/hooks-p4';
@@ -13,14 +13,9 @@ import { auth } from '@/lib/auth';
 import { IS_PROD, USE_MOCKS } from '@/lib/env';
 import { homeFor, startOidc } from '@/lib/oidc-flow';
 
-const DEMO = [
-  { email: 'l1@acme.test', label: 'Analyst L1', tenant: 'Acme' },
-  { email: 'l2@acme.test', label: 'Responder L2', tenant: 'Acme' },
-  { email: 'manager@acme.test', label: 'SOC Manager', tenant: 'Acme' },
-  { email: 'admin@northstar.test', label: 'Platform admin', tenant: 'MSSP · all tenants' },
-  { email: 'analyst@globex.test', label: 'Analyst L1', tenant: 'Globex' },
-  ...(USE_MOCKS ? [{ email: 'customer@acme.test', label: 'Customer (portal)', tenant: 'Acme' }] : []),
-];
+// The demo logins live in their own chunk, imported only in non-production builds: with VITE_APP_ENV=prod IS_PROD is a build-time
+// constant, this is `null`, and neither the chunk nor the demo emails and password hint reach the bundle.
+const DemoAccounts = IS_PROD ? null : lazy(() => import('./demo-accounts').then((m) => ({ default: m.DemoAccounts })));
 
 function Radar() {
   return (
@@ -147,29 +142,11 @@ export function LoginPage() {
           </Button>
         </form>}
 
-        {showDemo && <section aria-labelledby="demo-h" className="mt-6 border-t border-line/20 pt-4">
-          <h2 id="demo-h" className="label-caps mb-2">
-            Demo accounts <span className="normal-case tracking-normal text-subtle">· password demo1234{USE_MOCKS ? ' · mock API' : ''}</span>
-          </h2>
-          <ul className="grid gap-1.5 sm:grid-cols-2">
-            {DEMO.map((d) => (
-              <li key={d.email}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail(d.email);
-                    setPassword('demo1234');
-                  }}
-                  className="w-full rounded-lg border border-line/20 bg-raised/40 px-3 py-2 text-left text-sm hover:border-cyan/50 hover:bg-cyan/10"
-                >
-                  <span className="block font-medium">{d.label}</span>
-                  <span className="block truncate font-mono text-[11px] text-subtle">{d.email}</span>
-                  <span className="block text-[11px] text-muted">{d.tenant}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>}
+        {showDemo && DemoAccounts && (
+          <Suspense fallback={null}>
+            <DemoAccounts mock={USE_MOCKS} onPick={(email, pw) => { setEmail(email); setPassword(pw); }} />
+          </Suspense>
+        )}
       </motion.main>
     </div>
   );

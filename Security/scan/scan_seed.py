@@ -1,0 +1,72 @@
+"""Scan-stack seeder (lane T). Runs INSIDE the api image on the real prod-shaped stack (the `scan-seed` one-shot of docker-compose.scan.yml).
+
+Production refuses the demo seed (``seed.seed`` raises in prod) and ``demo`` accounts, so the scanners and the other lanes need accounts of
+their own: two scan tenants x every role, each with a login that is NOT a demo account and a password that comes from a Docker secret file
+(a random value `run_all.sh`/`stack.sh` generates per machine; it is never printed and never committed).
+
+* tenants   tnt_scan_a, tnt_scan_b, created through the product's own bootstrap path (audited `tenant.bootstrap`)
+* users     <role>@a.scan.example / <role>@b.scan.example for every role (viewer = customer_viewer, analyst = analyst_l1,
+            responder = responder_l2, manager = soc_manager, admin, auditor); one membership each, in their own tenant only
+* idempotent: re-running changes nothing that exists (an existing user keeps its row; its password hash is refreshed so the secret and the
+  database never drift)
+* local login must be on for these accounts to sign in (TP_LOCAL_LOGIN=1, the audited break-glass path; the override sets it for the scan run)
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+from sqlalchemy import select
+from tp_authz import PERMISSIONS_BY_ROLE, hash_password
+from tp_telemetry import utcnow
+from triagepilot_api.bootstrap import BootstrapError, bootstrap_tenant
+from triagepilot_api.db.base import system_session
+from triagepilot_api.db.models import MembershipRow, UserRow
+
+TENANTS = {"a": ("tnt_scan_a", "Scan Tenant A"), "b": ("tnt_scan_b", "Scan Tenant B")}
+SHORT = {"customer_viewer": "viewer", "analyst_l1": "analyst", "responder_l2": "responder", "soc_manager": "manager", "admin": "admin", "auditor": "auditor"}
+
+
+def main() -> int:
+    pw_file = Path(os.environ.get("SCAN_PASSWORD_FILE", "/run/secrets/scan_password"))
+    password = pw_file.read_text().strip()
+    if len(password) < 16:
+        print("scan-seed: the scan password secret is missing or shorter than 16 characters", file=sys.stderr)
+        return 2
+    for key, (tid, name) in TENANTS.items():
+        try:
+            r = bootstrap_tenant(tid, name)
+        except BootstrapError as e:
+            print(f"scan-seed: tenant {tid}: {e.message}", file=sys.stderr)
+            return e.code
+        print(f"scan-seed: tenant {tid}: {r.status}")
+    pw_hash = hash_password(password)
+    made = refreshed = 0
+    with system_session() as db:
+        for key, (tid, _name) in TENANTS.items():
+            for role in PERMISSIONS_BY_ROLE:
+                email = f"{SHORT.get(role, role)}@{key}.scan.example"
+                uid = f"usr_scan_{key}_{SHORT.get(role, role)}"
+                user = db.execute(select(UserRow).where(UserRow.email == email)).scalar_one_or_none()
+                if user is None:
+                    db.add(UserRow(id=uid, email=email, display_name=f"Scan {key.upper()} {SHORT.get(role, role)}", password_hash=pw_hash,
+                                   default_tenant_id=tid, status="active", source="local", created_at=utcnow()))
+                    db.flush()
+                    made += 1
+                else:
+                    user.password_hash = pw_hash
+                    refreshed += 1
+                    uid = user.id
+                has = db.execute(select(MembershipRow).where(MembershipRow.user_id == uid, MembershipRow.tenant_id == tid)).scalar_one_or_none()
+                if has is None:
+                    db.add(MembershipRow(user_id=uid, tenant_id=tid, role=role, status="active"))
+                elif has.role != role:
+                    has.role = role
+    print(f"scan-seed: users created {made}, refreshed {refreshed} ({len(TENANTS)} tenants x {len(PERMISSIONS_BY_ROLE)} roles)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

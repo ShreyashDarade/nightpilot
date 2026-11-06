@@ -21,11 +21,12 @@ beforeEach(() => {
 });
 
 describe('login page', () => {
-  it('dev with local login: password form and demo accounts', () => {
+  it('dev with local login: password form and demo accounts', async () => {
     cfg = { ...sso(true), enabled: false };
     renderLogin();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByText(/Demo accounts/)).toBeInTheDocument();
+    // the demo logins load from their own chunk (absent from production bundles), so they arrive a tick later
+    expect(await screen.findByText(/Demo accounts/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /SSO/ })).toBeNull();
   });
 

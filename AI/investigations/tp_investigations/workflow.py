@@ -41,11 +41,32 @@ RESERVE_FOR_SYNTHESIS = 2  # one synthesis call + one bounded repair
 MAX_EVIDENCE = 60
 MAX_PROMPT_EVIDENCE = 40
 
-# Approved investigation templates (router picks only from here).
+# Approved investigation templates (router picks only from here). A template is a playbook with code-enforced effects, not a label:
+#   exclude      tools the template never uses
+#   entity_kinds the entity kinds the plan spends its step budget on FIRST (the deterministic planner orders by them; the model's own plan is checked against the same budget)
+#   tools_first  the order accepted plan steps run in (stable: steps of the same tool keep the planner's order)
+#   runbook      words added to the default runbook lookup so the template's own runbook ranks (see AI/retrieval/runbooks.py)
+#   focus        one trusted instruction line added to the planner and synthesis prompts (a constant here, never taken from evidence)
 TEMPLATES: dict[str, dict[str, Any]] = {
-    "default_triage": {"exclude": set()},
-    "quick_triage": {"exclude": {"search_events"}},
+    "default_triage": {"exclude": set(), "entity_kinds": (), "tools_first": (), "runbook": "", "focus": ""},
+    "quick_triage": {"exclude": {"search_events"}, "entity_kinds": (), "tools_first": (), "runbook": "", "focus": "Be brief: use only the alert's own events and the lookups already planned."},
+    "identity_compromise": {
+        "exclude": set(), "entity_kinds": ("user", "ip", "host"), "tools_first": ("get_asset_context", "search_events", "lookup_intel"),
+        "runbook": "identity compromise account takeover credential",
+        "focus": "Playbook identity_compromise: establish whose credentials are involved, where the sign-ins came from, whether the account is privileged, and whether the same source touched other accounts.",
+    },
+    "malware_execution": {
+        "exclude": set(), "entity_kinds": ("host", "file_hash", "domain", "url"), "tools_first": ("lookup_intel", "search_events", "get_asset_context"),
+        "runbook": "malware execution suspicious process powershell",
+        "focus": "Playbook malware_execution: establish what executed, from which parent process, what it contacted, whether the file hash or domain is known, and how critical the host is.",
+    },
+    "phishing": {
+        "exclude": set(), "entity_kinds": ("url", "domain", "user", "ip"), "tools_first": ("lookup_intel", "search_events", "get_asset_context"),
+        "runbook": "phishing email url click credential",
+        "focus": "Playbook phishing: establish the lure (sender, link, domain), whether the user clicked or entered credentials, and who else received or visited the same link.",
+    },
 }
+TEMPLATE_NAMES = tuple(TEMPLATES)  # the API accepts exactly these
 _POLICIES = {POLICY_DETERMINISTIC, POLICY_LOCAL_ONLY, POLICY_HOSTED_DEFAULT}
 
 _default_gateway: ModelGateway | None = None
@@ -211,10 +232,27 @@ class _Run:
 
     # ---- model calls
 
+    def _deterministic(self, req: LLMRequest, reason: str) -> tuple[str, bool]:
+        """The in-process deterministic provider: no network, no cost. Used when a real model call is no longer allowed or possible."""
+        res = self.gw.providers["deterministic"].complete(req, timeout_s=5.0)
+        self.usage.append(ModelUsage(provider=res.provider, model=res.model, cost_usd=0.0, degraded=True, reason=reason))
+        return res.text, True
+
     def call_model(self, req: LLMRequest) -> tuple[str, bool]:
-        """Returns (text, used_fallback). Handles cost budget, deadline, provider outage -> deterministic."""
+        """Returns (text, used_fallback). Handles cancel, cost budget, deadline, provider outage -> deterministic.
+
+        C1: once the run is cancelled or out of time, NO provider is called: not for this request, not for a retry, not for a repair. A cancel raises before the
+        call; a timeout is answered by the in-process deterministic provider. A call that was already on the wire when the cancel arrived is still METERED
+        (its usage is recorded before the cancel is honoured), so a cancelled run's cost is not under-reported."""
+        from tp_model_gateway import CallCancelled
+
         self.check_cancel()
         policy = self.policy
+        if policy != POLICY_DETERMINISTIC and self.out_of_time():
+            self.degraded = True
+            self.note("deadline exceeded; no further model calls, deterministic fallback used")
+            self.steps_used += 1
+            return self._deterministic(req, "deadline")
         if self.cost >= self.ctx.max_cost_usd and policy != POLICY_DETERMINISTIC:
             if not self.gw.allow_deterministic_fallback:
                 raise _ModelUnavailable("cost budget exhausted")
@@ -224,7 +262,10 @@ class _Run:
         self.steps_used += 1
         req.entities = entities_from_evidence(self.evidence.values())  # what a hosted call must pseudonymise; never sent to a provider
         try:
-            res = self.gw.complete(req, policy=policy, deadline=self.deadline_at)
+            res = self.gw.complete(req, policy=policy, deadline=self.deadline_at, is_cancelled=self.is_cancelled)
+        except CallCancelled as e:
+            self.usage.extend(e.failed_usage)  # hosted attempts made before the cancel may have been billed
+            raise _Cancelled from e
         except ProviderError as e:
             self.usage.extend(e.failed_usage)  # hosted attempts that may have been billed are metered even though the call failed
             if not self.gw.allow_deterministic_fallback:
@@ -235,9 +276,9 @@ class _Run:
             from tp_model_gateway import GatewayResult
 
             res = GatewayResult(response=res, usage=ModelUsage(provider=res.provider, model=res.model, cost_usd=0.0, degraded=True, reason=f"all:{e.kind}"), degraded=True, provider="deterministic", attempts=0, errors=[f"all:{e.kind}"])
-        self.check_cancel()
-        self.usage.extend(res.failed_usage)
+        self.usage.extend(res.failed_usage)  # metered BEFORE the cancel check: the provider already did (and billed) this work
         self.usage.append(res.usage)
+        self.check_cancel()
         if res.degraded:
             self.degraded = True
             self.note("model provider unavailable; deterministic fallback used (" + ", ".join(res.errors) + ")")
@@ -369,14 +410,17 @@ def _plan(run: _Run) -> list[dict[str, Any]]:
             run.note("step budget too small for evidence gathering; findings rest on the alert's own events only")
         run.end(st, "skipped", "no plannable tools" if not allowed else "no step budget")
         return []
+    tpl = TEMPLATES[run.template]
     payload = {
         "alert_id": run.ctx.alert_id, "allowed_tools": allowed, "steps_left": steps_left, "title": run.title,
         "entities": run.entities, "techniques": run.techniques, "already_called": run.called,
+        "entity_kinds": list(tpl["entity_kinds"]),  # the deterministic planner spends the budget on these kinds first
+        "tools_first": list(tpl["tools_first"]),
     }
     req = LLMRequest(
         task="plan", system=prompts.PLAN_SYSTEM, payload=payload, max_tokens=1500,
         prompt=prompts.build_plan_prompt(alert_id=run.ctx.alert_id, title=run.title, entities=run.entities, techniques=run.techniques,
-                                          allowed_tools=allowed, steps_left=steps_left, already_called=run.called),
+                                          allowed_tools=allowed, steps_left=steps_left, already_called=run.called, focus=tpl["focus"]),
     )
     try:
         text, _ = run.call_model(req)
@@ -415,6 +459,9 @@ def _plan(run: _Run) -> list[dict[str, Any]]:
         accepted.append({"tool": tool, "args": args, "rationale": str(item.get("rationale", ""))[:200]})
         if len(accepted) >= steps_left:
             break
+    first = tpl["tools_first"]
+    if first:  # the playbook's order, code-enforced (stable within a tool)
+        accepted.sort(key=lambda a: first.index(a["tool"]) if a["tool"] in first else len(first))
     run.end(st, "ok", f"{len(accepted)} step(s) accepted of {len(raw_steps)} proposed")
     return accepted
 
@@ -464,7 +511,7 @@ def _execute_tools(run: _Run, plan: list[dict[str, Any]]) -> None:
 def _retrieve(run: _Run, plan: list[dict[str, Any]]) -> None:
     steps = [s for s in plan if s["tool"] == "search_knowledge"][:2]
     if not steps and "search_knowledge" in run.ctx.allowed_tools and "search_knowledge" not in TEMPLATES[run.template]["exclude"]:
-        q = " ".join([run.title, *run.techniques[:4]]).strip() or "triage runbook"
+        q = " ".join([run.title, *run.techniques[:4], TEMPLATES[run.template]["runbook"]]).strip() or "triage runbook"
         steps = [{"tool": "search_knowledge", "args": T.validate_args("search_knowledge", {"query": q[:500], "limit": 4}), "rationale": "default runbook lookup"}]
     for s in steps:
         if run.tools_denied or run.out_of_time() or not run.tool_budget_left(retrieval=True):
@@ -486,7 +533,7 @@ def _synthesize(run: _Run) -> InvestigationResult | None:
         run.reference_verdict = det.synthesize(payload).verdict
     except Exception:  # never let the reference break the run
         run.reference_verdict = None
-    base_prompt = prompts.build_synth_prompt(alert_id=run.ctx.alert_id, views=views, unavailable=run.unavailable)
+    base_prompt = prompts.build_synth_prompt(alert_id=run.ctx.alert_id, views=views, unavailable=run.unavailable, focus=TEMPLATES[run.template]["focus"])
     req = LLMRequest(task="synthesize", system=prompts.SYNTH_SYSTEM, prompt=base_prompt, payload=payload, max_tokens=6000)
 
     if run.out_of_time():  # no time for a model call: finish locally so the partial findings are not lost
@@ -510,6 +557,13 @@ def _synthesize(run: _Run) -> InvestigationResult | None:
         task="repair", system=prompts.SYNTH_SYSTEM, payload=payload, max_tokens=6000,
         prompt=base_prompt + "\n\n" + prompts.REPAIR_SUFFIX.format(error=first_err[:500]),
     )
+    if run.out_of_time():  # C1: no repair call once the deadline has passed
+        run.degraded = True
+        run.note("deadline exceeded before the repair attempt; deterministic synthesis on partial evidence")
+        result = det.synthesize(payload)
+        run.usage.append(ModelUsage(provider="deterministic", model=det.DETERMINISTIC_MODEL, cost_usd=0.0, degraded=True, reason="deadline"))
+        run.end(st, "ok", "deterministic synthesis (deadline before repair)")
+        return result
     text2, _ = run.call_model(repair)
     try:
         result = parse_result(text2)

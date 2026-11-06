@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { can } from '@/lib/permissions';
 import { TooltipProvider } from '@/components/ui/overlay';
+import { permsFor } from '@/test/grants';
 
 let role = 'analyst_l1';
 const tasks = [{ id: 't1', case_id: 'cs_1', title: 'Pull EDR package', status: 'open', assignee_id: null, overdue: false, created_at: '2026-10-29T08:00:00Z' }];
@@ -12,7 +13,7 @@ vi.mock('@/api/hooks-gap', async (orig) => ({
   useTaskMutations: () => ({ create: { mutateAsync: vi.fn() }, patch: { mutateAsync: vi.fn() }, complete: { mutateAsync: vi.fn() } }),
 }));
 vi.mock('@/api/hooks-p4', () => ({ useAdminUsers: () => ({ data: [] }) }));
-vi.mock('@/app/session', () => ({ useSession: () => ({ role, userId: 'usr_x', can: (p: never) => can(role as never, p), me: { user: { display_name: 'X' } } }) }));
+vi.mock('@/app/session', () => ({ useSession: () => ({ role, permissions: permsFor(role as never), userId: 'usr_x', can: (p: never) => can(permsFor(role as never), p), me: { user: { display_name: 'X' } } }) }));
 
 const { TasksPanel } = await import('./case-tasks');
 const show = (r: string, closed = false) => {

@@ -14,7 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse, Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import intake, metrics, otel, perf, prod_config, readiness, runs
+from . import intake, metrics, openapi_extras, otel, perf, prod_config, readiness, runs
 from .config import Settings, get_settings
 from .db.base import init_engine, system_session
 from .errors import install_error_handlers
@@ -48,7 +48,8 @@ from .routes import (
     scoring,
     ticketing,
 )
-from .security import BodyLimitMiddleware, InflightLimitMiddleware, SecurityHeadersMiddleware
+from .envelope import ERROR_RESPONSES
+from .security import BodyLimitMiddleware, InflightLimitMiddleware, QueryGuardMiddleware, SecurityHeadersMiddleware
 
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
@@ -214,9 +215,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redirect_slashes=False,  # a 307 to an absolute URL breaks behind the dev proxy; /v1/x/ is simply 404
         description="Phase 1 REST API. Contract: docs/contracts/api.md",
         docs_url="/docs" if expose else None, redoc_url=None, openapi_url="/openapi.json" if expose else None,
+        responses=ERROR_RESPONSES,  # every operation declares the error statuses it can answer, all in the one error envelope
     )
+    openapi_extras.install(app)  # facts the handlers enforce but FastAPI cannot see (the Idempotency-Key header)
     app.add_middleware(InflightLimitMiddleware)  # requests in flight <= DB pool size: no connection-held-while-waiting-for-a-thread deadlock
     app.add_middleware(MetricsMiddleware)  # RED per route template; sits inside the security headers so it times the real handler work
+    app.add_middleware(QueryGuardMiddleware)  # 400 on a repeated or excessive query parameter, before routing and auth
     app.add_middleware(BodyLimitMiddleware)  # innermost of ours: 413 on the streamed byte count, not only on Content-Length
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)  # responses >= 1 KB; SSE streams are skipped by Starlette
     app.add_middleware(

@@ -10,6 +10,8 @@ import { can, type Capability } from '@/lib/permissions';
 export interface Session {
   me: Me | undefined;
   role: Role | undefined;
+  /** The API's effective permission list for the signed-in user (GET /v1/me). Every `can()` answer comes from this. */
+  permissions: readonly string[] | undefined;
   userId: string | undefined;
   tenants: Tenant[];
   /** MSSP-parent platform operator: sees Agent Safety and kill-switch scope "all". */
@@ -55,10 +57,11 @@ export function useSession(): Session {
   return {
     me,
     role,
+    permissions: me?.permissions,
     userId: me?.user.id,
     tenants: auth.getTenants(),
     isPlatformOperator: platform,
-    can: (c) => can(role, c),
+    can: (c) => can(me?.permissions, c),
     isLoading: meQ.isLoading,
     error: meQ.error,
     logout,

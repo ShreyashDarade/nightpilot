@@ -6,22 +6,23 @@ import { canRetryDelivery } from '@/features/integrations/ticket-deliveries';
 import { reproductionVerdict } from '@/features/alerts/score-reproduce';
 import { can } from '@/lib/permissions';
 import { type CaseTask, type TicketDelivery, auditExportInfo, chainVerdict, readChainTrailer, replaySummary, sortTasks } from './hooks-gap';
+import { permsFor } from '@/test/grants';
 
 const task = (p: Partial<CaseTask>): CaseTask => ({ id: 't', case_id: 'c', title: 'x', status: 'open', overdue: false, created_by: 'u', created_at: '2026-10-29T10:00:00Z', updated_at: '2026-10-29T10:00:00Z', ...p });
 
 describe('gap-closure roles (api.md Phase 4)', () => {
   it('dead letters are admin only, reads included', () => {
-    expect(can('admin', 'manageDeadLetters')).toBe(true);
-    for (const r of ['soc_manager', 'responder_l2', 'analyst_l1', 'auditor', 'customer_viewer'] as const) expect(can(r, 'manageDeadLetters')).toBe(false);
+    expect(can(permsFor('admin'), 'manageDeadLetters')).toBe(true);
+    for (const r of ['soc_manager', 'responder_l2', 'analyst_l1', 'auditor', 'customer_viewer'] as const) expect(can(permsFor(r), 'manageDeadLetters')).toBe(false);
   });
   it('tasks: L1+ edit, auditor reads only, customers never', () => {
-    for (const r of ['analyst_l1', 'responder_l2', 'soc_manager', 'admin'] as const) expect([can(r, 'readTasks'), can(r, 'editTasks')]).toEqual([true, true]);
-    expect([can('auditor', 'readTasks'), can('auditor', 'editTasks')]).toEqual([true, false]);
-    expect([can('customer_viewer', 'readTasks'), can('customer_viewer', 'readTickets')]).toEqual([false, false]);
+    for (const r of ['analyst_l1', 'responder_l2', 'soc_manager', 'admin'] as const) expect([can(permsFor(r), 'readTasks'), can(permsFor(r), 'editTasks')]).toEqual([true, true]);
+    expect([can(permsFor('auditor'), 'readTasks'), can(permsFor('auditor'), 'editTasks')]).toEqual([true, false]);
+    expect([can(permsFor('customer_viewer'), 'readTasks'), can(permsFor('customer_viewer'), 'readTickets')]).toEqual([false, false]);
   });
   it('ticket deliveries: manager/admin/auditor read; manager/admin retry', () => {
-    expect(['soc_manager', 'admin', 'auditor', 'analyst_l1'].map((r) => can(r as never, 'readTicketDeliveries'))).toEqual([true, true, true, false]);
-    expect(['soc_manager', 'admin', 'auditor'].map((r) => can(r as never, 'retryTicketDeliveries'))).toEqual([true, true, false]);
+    expect(['soc_manager', 'admin', 'auditor', 'analyst_l1'].map((r) => can(permsFor(r as never), 'readTicketDeliveries'))).toEqual([true, true, true, false]);
+    expect(['soc_manager', 'admin', 'auditor'].map((r) => can(permsFor(r as never), 'retryTicketDeliveries'))).toEqual([true, true, false]);
   });
 });
 

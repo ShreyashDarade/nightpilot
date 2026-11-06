@@ -31,7 +31,6 @@ app.kubernetes.io/component: {{ .component }}
 {{ include "tp.secretEnv" (dict "root" . "env" "TP_RUN_TOKEN_SECRET" "key" .Values.existingSecretKeys.runTokenSecret) }}
 {{ include "tp.secretEnv" (dict "root" . "env" "TP_METRICS_TOKEN" "key" .Values.existingSecretKeys.metricsToken) }}
 {{ include "tp.secretEnv" (dict "root" . "env" "TP_OIDC_CLIENT_SECRET" "key" .Values.existingSecretKeys.oidcClientSecret) }}
-{{ include "tp.secretEnv" (dict "root" . "env" "TP_S3_SECRET_KEY" "key" .Values.existingSecretKeys.s3SecretKey) }}
 - name: TP_DATABASE_URL
   value: "postgresql://{{ .Values.postgres.appUser }}:$(TP_APP_DB_PASSWORD)@{{ .Values.postgres.host }}:{{ .Values.postgres.port }}/{{ .Values.postgres.database }}?sslmode={{ .Values.postgres.sslmode }}"
 - name: TP_REDIS_URL

@@ -61,17 +61,7 @@ x-api-env: &api-env
   TP_LOCAL_LOGIN: ${TP_LOCAL_LOGIN:-0}        # 1 = audited break-glass password login (the load-test overlay sets it)
   # the API trusts the Caddy local CA (for the IdP URL) in addition to the public roots
   SSL_CERT_FILE: /app/data/ca/bundle.pem
-  # --- integrations (local stand-ins; change for go-live, see README "Deploying to production")
-  TP_SMTP_HOST: ${TP_SMTP_HOST:-mailhog}
-  TP_SMTP_PORT: ${TP_SMTP_PORT:-1025}
-  TP_SMTP_FROM: ${TP_SMTP_FROM:-triagepilot@triagepilot.localhost}
-  TP_SMTP_STARTTLS: ${TP_SMTP_STARTTLS:-0}
-  TP_S3_ENDPOINT: ${TP_S3_ENDPOINT:-http://minio:9000}
-  TP_S3_REGION: ${TP_S3_REGION:-us-east-1}
-  TP_S3_ACCESS_KEY: ${TP_S3_APP_ACCESS_KEY:-tp-app}
-  TP_S3_SECRET_KEY_FILE: /run/secrets/minio_app_secret_key
-  TP_S3_AUDIT_BUCKET: ${TP_S3_AUDIT_BUCKET:-tp-audit}
-  TP_S3_EXPORT_BUCKET: ${TP_S3_EXPORT_BUCKET:-tp-exports}
+  # --- queue and search backends (SMTP, S3 and EDR/SIEM endpoints are per-tenant API configuration, not environment: the API refuses unknown TP_* variables in prod)
   TP_KAFKA_BOOTSTRAP: ${TP_KAFKA_BOOTSTRAP:-redpanda:9092}
   TP_KAFKA_PARTITIONS: ${TP_KAFKA_PARTITIONS:-12}  # one tenant = one partition = one writer; the topic grows at boot, never shrinks
   # --- async intake: POST /ingest/events stores + enqueues (202); the intake-worker service normalizes, scores and correlates
@@ -79,7 +69,6 @@ x-api-env: &api-env
   TP_INGEST_MODE: ${TP_INGEST_MODE:-auto}          # auto = async in prod with a durable queue
   TP_INTAKE_CONSUMERS: "0"                          # the API only accepts; consumers run in intake-worker
   TP_ELASTIC_URL: ${TP_ELASTIC_URL:-http://elasticsearch:9200}
-  TP_WAZUH_API_URL: ${TP_WAZUH_API_URL:-https://wazuh-manager:55000}
   # --- telemetry
   TP_OTEL_ENDPOINT: http://otel-collector:4318
   TP_OTEL_SERVICE_NAME: triagepilot-api

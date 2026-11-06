@@ -10,6 +10,7 @@ With ``--database`` it also connects with TP_DATABASE_URL and refuses a database
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 
@@ -23,7 +24,7 @@ def main() -> int:
     from triagepilot_api.config import Settings
 
     settings = Settings(_env_file=a.env_file or None)
-    problems = prod_config.validate(settings)
+    problems = prod_config.validate(settings, os.environ)
     if settings.env != "prod":
         print(f"note: TP_ENV is '{settings.env}', so the strict production profile is not applied (set TP_ENV=prod to check it)")
     if a.database and not problems:

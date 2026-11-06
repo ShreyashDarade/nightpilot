@@ -58,3 +58,33 @@ def wrap(data: Any, request_id: str, next_cursor: str | None = None, *, warnings
     if recommended is not None:
         meta["recommended"] = recommended
     return {"data": data, "meta": meta}
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: list[Any] = []
+
+
+class ErrorEnvelope(BaseModel):
+    """What every non-2xx answer looks like (errors.py): ``{"error": {code, message, details}, "meta": {request_id}}``."""
+
+    error: ErrorBody
+    meta: Meta
+
+
+# Declared on every operation (FastAPI(responses=...)): the statuses the API really answers with, all in the one error envelope.
+ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"model": ErrorEnvelope, "description": "Malformed request: a query parameter given more than once, or too many parameters"},
+    401: {"model": ErrorEnvelope, "description": "Authentication required, or the credential or signature was rejected"},
+    403: {"model": ErrorEnvelope, "description": "Permission denied, or fresh re-authentication required (code REAUTH_REQUIRED)"},
+    404: {"model": ErrorEnvelope, "description": "Not found (also another tenant's object: existence is never revealed)"},
+    409: {"model": ErrorEnvelope, "description": "Conflict with the current state, or an Idempotency-Key reused with a different request"},
+    410: {"model": ErrorEnvelope, "description": "The resource has expired"},
+    413: {"model": ErrorEnvelope, "description": "Request body too large"},
+    422: {"model": ErrorEnvelope, "description": "Validation error: details carry the location and message of each problem, never the submitted values"},
+    423: {"model": ErrorEnvelope, "description": "A kill switch is engaged"},
+    428: {"model": ErrorEnvelope, "description": "A precondition header (If-Match) is required"},
+    429: {"model": ErrorEnvelope, "description": "Rate limited; Retry-After says when to retry"},
+    503: {"model": ErrorEnvelope, "description": "Service busy or a dependency is unavailable; Retry-After says when to retry"},
+}

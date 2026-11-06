@@ -14,6 +14,7 @@ from .prompts import PROMPT_VERSION
 from .reports import NarrationResult, narrate_report, narrate_report_detailed, verify_narrative
 from .verifier import verify
 from .workflow import (
+    TEMPLATE_NAMES,
     TEMPLATES,
     get_default_gateway,
     run_investigation,
@@ -27,6 +28,7 @@ __all__ = [
     "AI_VERDICTS_ADVISORY",
     "PROMPT_VERSION",
     "TEMPLATES",
+    "TEMPLATE_NAMES",
     "InvestigationCancelled",
     "InvestigationFailed",
     "InvestigationOutcome",

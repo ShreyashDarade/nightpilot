@@ -40,7 +40,7 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
   const [reason, setReason] = useState('');
   const [dry, setDry] = useState<DryRunResult | null>(null);
 
-  const gate = approvalBlock(a.proposed_by, s.userId, s.role);
+  const gate = approvalBlock(a.proposed_by, s.userId, s.permissions);
   const mine = gate.selfProposed;
   const canApprove = s.can('approve');
   const pending = a.status === 'pending_approval';

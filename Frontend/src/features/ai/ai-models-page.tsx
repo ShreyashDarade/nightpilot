@@ -393,7 +393,7 @@ function UsagePanel() {
 /* ------------------------------------------------------------------ page */
 export function AiModelsPage() {
   const s = useSession();
-  const access = aiAccess(s.role);
+  const access = aiAccess(s.permissions);
   const providers = useAiProviders(access.view);
   const settings = useAiSettings(access.view);
   const recommended = useAiRecommended(access.view);

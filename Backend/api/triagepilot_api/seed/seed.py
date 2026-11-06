@@ -1,4 +1,4 @@
-"""Dev seed: 2 tenants + MSSP parent, 5 users, ~40 alerts per tenant, connectors, assets, runbooks.
+"""Dev seed: 2 tenants + MSSP parent, one account per tenant x role (ROLE_ACCOUNTS), ~40 alerts per tenant, connectors, assets, runbooks.
 
 Refuses to run when TP_ENV=prod. Idempotent unless ``reset=True``. Passwords are the documented dev
 password (see docs/contracts/api.md); they are hashed on write and never logged.
@@ -58,7 +58,22 @@ USERS = [
     # sees their tenant's cases (comments are the tenant policy `portal_comments`, off by default).
     ("usr_auditor_acme", "auditor@acme.test", "Kim Aalto (Auditor)", {"tnt_acme": "auditor"}, "tnt_acme"),
     ("usr_customer_acme", "customer@acme.test", "Riya Shah (Acme customer)", {"tnt_acme": "customer_viewer"}, "tnt_acme"),
+    # the full tenant x role grid: every tenant has one account per role (and admin@northstar.test is the MSSP operator over all three), so a
+    # cross-tenant test always has a same-role counterpart in the other tenant. Own-tenant admins, auditor and viewer for Globex are additive.
+    ("usr_admin_acme", "admin@acme.test", "Noor Haddad (Acme Admin)", {"tnt_acme": "admin"}, "tnt_acme"),
+    ("usr_admin_globex", "admin@globex.test", "Lars Eriksen (Globex Admin)", {"tnt_globex": "admin"}, "tnt_globex"),
+    ("usr_auditor_globex", "auditor@globex.test", "Mina Sato (Globex Auditor)", {"tnt_globex": "auditor"}, "tnt_globex"),
+    ("usr_customer_globex", "customer@globex.test", "Omar Reyes (Globex customer)", {"tnt_globex": "customer_viewer"}, "tnt_globex"),
 ]
+# (tenant, role) -> the seeded account that holds ONLY that role in ONLY that tenant. Roles use the product names the roadmap uses
+# (viewer = customer_viewer, analyst = analyst_l1, responder = responder_l2, manager = soc_manager); `auditor` is the sixth, read-only audit role.
+ROLE_ACCOUNTS: dict[tuple[str, str], str] = {
+    ("tnt_acme", "viewer"): "customer@acme.test", ("tnt_acme", "analyst"): "l1@acme.test", ("tnt_acme", "responder"): "l2@acme.test",
+    ("tnt_acme", "manager"): "manager@acme.test", ("tnt_acme", "admin"): "admin@acme.test", ("tnt_acme", "auditor"): "auditor@acme.test",
+    ("tnt_globex", "viewer"): "customer@globex.test", ("tnt_globex", "analyst"): "analyst@globex.test", ("tnt_globex", "responder"): "l2@globex.test",
+    ("tnt_globex", "manager"): "manager@globex.test", ("tnt_globex", "admin"): "admin@globex.test", ("tnt_globex", "auditor"): "auditor@globex.test",
+}
+ROLE_NAMES = {"viewer": "customer_viewer", "analyst": "analyst_l1", "responder": "responder_l2", "manager": "soc_manager", "admin": "admin", "auditor": "auditor"}
 _FALLBACK_RUNBOOKS = [
     ("rb_phishing", "Phishing and credential harvesting response", "Verify the clicked URL and recipient, reset credentials for "
      "the affected user, review sign-ins from unusual geolocations, search for the same URL across mailboxes, then isolate the "

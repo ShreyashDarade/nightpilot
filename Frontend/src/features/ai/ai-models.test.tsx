@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/overlay';
 import { UNMETERED, contextLabel, costDisplay, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/ai-format';
 import { aiAccess } from '@/lib/permissions';
 import { paramErrorsOf } from '@/features/hunting/hunt-panels';
+import { permsFor } from '@/test/grants';
 
 const mut = {
   setKey: { mutateAsync: vi.fn(), isPending: false },
@@ -57,9 +58,9 @@ describe('API key entry', () => {
 
 describe('AI models role gating', () => {
   it('admin edits; soc_manager reads and tests; everyone else cannot see it', () => {
-    expect(aiAccess('admin')).toEqual({ view: true, test: true, edit: true });
-    expect(aiAccess('soc_manager')).toEqual({ view: true, test: true, edit: false });
-    (['analyst_l1', 'responder_l2', 'auditor', undefined] as const).forEach((r) => expect(aiAccess(r)).toEqual({ view: false, test: false, edit: false }));
+    expect(aiAccess(permsFor('admin'))).toEqual({ view: true, test: true, edit: true });
+    expect(aiAccess(permsFor('soc_manager'))).toEqual({ view: true, test: true, edit: false });
+    (['analyst_l1', 'responder_l2', 'auditor', undefined] as const).forEach((r) => expect(aiAccess(permsFor(r))).toEqual({ view: false, test: false, edit: false }));
   });
   it('the nav entry is gated on viewAi', () => {
     const item = NAV.flatMap((g) => g.items).find((i) => i.to === '/admin/ai');

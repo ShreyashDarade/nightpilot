@@ -7,10 +7,11 @@ import { ApiError } from '@/api/client';
 import type { NetworkLabels, Role } from '@/api/types';
 import { TooltipProvider } from '@/components/ui/overlay';
 import { can } from '@/lib/permissions';
+import { permsFor } from '@/test/grants';
 
 const session: { role: Role } = { role: 'admin' };
 vi.mock('@/app/session', () => ({
-  useSession: () => ({ me: { user: { id: 'usr_x', role: session.role } }, role: session.role, userId: 'usr_x', can: (c: Parameters<typeof can>[1]) => can(session.role, c), isPlatformOperator: false }),
+  useSession: () => ({ me: { user: { id: 'usr_x', role: session.role } }, role: session.role, permissions: permsFor(session.role), userId: 'usr_x', can: (c: Parameters<typeof can>[1]) => can(permsFor(session.role), c), isPlatformOperator: false }),
 }));
 
 const IN_ONE_YEAR = new Date(Date.now() + 365 * 24 * 3600_000).toISOString();

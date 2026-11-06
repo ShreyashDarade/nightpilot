@@ -22,7 +22,6 @@ existingSecretKeys:
   redisPassword: redis_password
   metricsToken: metrics_token
   oidcClientSecret: oidc_client_secret
-  s3SecretKey: s3_secret_key
 
 publicUrl: https://triagepilot.example.com
 
@@ -53,10 +52,7 @@ config:
   outboundAllow: ""          # comma list of private hosts/CIDRs outbound calls may reach (SSRF guard)
   trustedProxies: "10.0.0.0/8"   # CIDRs of the ingress controller / web pods whose X-Forwarded-* are believed
   otelEndpoint: ""           # e.g. http://otel-collector.observability:4318
-  smtp: {host: "", port: "587", from: "triagepilot@example.com", starttls: "1"}
-  s3: {endpoint: "", region: "us-east-1", accessKey: "", auditBucket: tp-audit, exportBucket: tp-exports}
   elasticUrl: ""
-  wazuhApiUrl: ""
   kafkaBootstrap: ""          # e.g. kafka-0.kafka:9092,kafka-1.kafka:9092 (any Kafka API cluster; Redpanda works)
   kafkaPartitions: 12         # intake topic partitions: each tenant gets its own (up to this many); raise it, redeploy, add intake workers
   queueBackend: kafka         # durable intake queue: kafka | redis

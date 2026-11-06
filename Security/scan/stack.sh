@@ -1,0 +1,66 @@
+#!/bin/sh
+# Lane T: bring the prod-shaped Docker stack up/down/status inside the WSL distro "aura-docker" (Docker 29, classic builder).
+#
+#   sh Security/scan/stack.sh build            # build the images this file's stack needs (api/worker/web already built are reused)
+#   sh Security/scan/stack.sh up [profiles]    # core stack + optional profiles, e.g.  up idp siem streaming llm scan
+#   sh Security/scan/stack.sh status           # container state, health and memory
+#   sh Security/scan/stack.sh down             # stop + remove THIS project's containers (volumes are KEPT; never pruned)
+#
+# Everything goes through the project name `tp-prod`, so only containers/networks/volumes this stack created are touched.
+# The scan override (docker-compose.scan.yml) is always layered on: it changes nothing unless the `scan` profile is asked for,
+# except the api env (see that file). Set TP_SCAN_OVERRIDE=0 to run the stack exactly as shipped.
+set -eu
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+export TP_IMAGE_TAG=${TP_IMAGE_TAG:-restructure}
+export COMPOSE_PROJECT_NAME=tp-prod
+export TP_SCAN_DIR=$HERE
+OUTDIR="$ROOT/deploy/prod/out/security"; mkdir -p "$OUTDIR"
+# one random password per machine for the scan accounts (never printed, never committed: out/ is git-ignored)
+if [ ! -s "$OUTDIR/.scan-password" ]; then
+  (umask 077; head -c 256 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 40 > "$OUTDIR/.scan-password")
+  chmod 644 "$OUTDIR/.scan-password"   # read by the non-root app user through a Docker secret bind mount
+fi
+cd "$ROOT/deploy/prod"
+F="-f docker-compose.yml"
+[ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../../Security/scan/docker-compose.scan.yml"
+cmd=${1:-status}; [ $# -gt 0 ] && shift
+
+profiles() { p=""; for x in "$@"; do p="$p --profile $x"; done; echo "$p"; }
+
+case "$cmd" in
+  build)
+    # api/worker/web exist as tp-prod-*:restructure; build what is missing (egress, postgres, pdf, backup)
+    for svc in ${*:-egress-gateway postgres pdf-renderer backup}; do
+      echo "== build $svc"; docker compose $F build "$svc"
+    done ;;
+  up)
+    for x in "$@"; do case "$x" in scan) export TP_SCAN_LOCAL_LOGIN=1 TP_SCAN_RATE_LIMITS=${TP_SCAN_RATE_LIMITS:-'{"auth":{"ip":[100000,60]},"search":{"ip":[1000000,60],"tenant":[1000000,60],"user":[1000000,60]},"ingest":{"ip":[1000000,60],"tenant":[1000000,60]},"export":{"ip":[100000,60],"tenant":[100000,60],"user":[100000,60]}}'} TP_SCAN_EXPOSE_OPENAPI=true ;; llm) export TP_MODEL_PROVIDER=ollama TP_OLLAMA_URL=http://ollama:11434 ;; esac; done
+    # shellcheck disable=SC2046
+    docker compose $F $(profiles "$@") up -d --no-build
+    # wait until every long-running container with a healthcheck is healthy (one-shots such as migrate/scan-seed just have to exit 0)
+    end=$(( $(date +%s) + ${WAIT:-900} ))
+    while :; do
+      bad=$(docker ps --filter label=com.docker.compose.project=tp-prod --format '{{.Names}} {{.Status}}' | grep -E "unhealthy|starting" || true)
+      fail=$(docker ps -a --filter label=com.docker.compose.project=tp-prod --filter status=exited --format '{{.Names}} {{.Status}}' | grep -v "(0)" || true)
+      [ -z "$bad" ] && [ -z "$fail" ] && break
+      [ -n "$fail" ] && { echo "FAILED one-shot(s):"; echo "$fail"; exit 1; }
+      [ "$(date +%s)" -gt "$end" ] && { echo "TIMEOUT waiting for:"; echo "$bad"; exit 1; }
+      sleep 5
+    done
+    echo "stack healthy" ;;
+  llm-pull)
+    # the only step that needs the internet: fetch the model into the named volume tp-prod_ollama_data (volume created by compose)
+    MODEL=${1:-${TP_OLLAMA_MODEL:-qwen2.5:3b}}
+    docker volume inspect tp-prod_ollama_data >/dev/null 2>&1 || docker volume create --label com.docker.compose.project=tp-prod --label com.docker.compose.volume=ollama_data tp-prod_ollama_data >/dev/null
+    docker run --rm -v tp-prod_ollama_data:/root/.ollama --entrypoint sh "ollama/ollama:${TP_OLLAMA_TAG:-0.12.6}" -c "ollama serve >/tmp/o.log 2>&1 & for i in \$(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done; ollama pull $MODEL && ollama list" ;;
+  replay)
+    # feed the fetched real datasets (data/datasets) into the stack's Wazuh indexer from a throwaway container on the backend network
+    docker run --rm --network tp-prod_backend -v "$ROOT/data:/data:ro" -v "$ROOT/deploy/prod/bin/replay.py:/r/replay.py:ro"       public.ecr.aws/docker/library/python:3.11.18-slim-trixie python -I /r/replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 "$@" ;;
+  status)
+    docker compose $F --profile heavy --profile idp --profile siem --profile streaming --profile llm ps -a --format 'table {{.Name}}\t{{.State}}\t{{.Health}}'
+    echo; docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $(docker compose $F --profile heavy --profile llm ps -q) 2>/dev/null || true ;;
+  down)
+    docker compose $F --profile heavy --profile idp --profile siem --profile streaming --profile llm --profile scan down --remove-orphans ;;
+  *) echo "usage: stack.sh build|up|replay|llm-pull|status|down" >&2; exit 2 ;;
+esac

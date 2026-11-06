@@ -20,17 +20,7 @@ data:
   TP_TRUSTED_PROXIES: {{ .Values.config.trustedProxies | quote }}
   TP_OUTBOUND_ALLOW: {{ .Values.config.outboundAllow | quote }}
   TP_OTEL_ENDPOINT: {{ .Values.config.otelEndpoint | quote }}
-  TP_SMTP_HOST: {{ .Values.config.smtp.host | quote }}
-  TP_SMTP_PORT: {{ .Values.config.smtp.port | quote }}
-  TP_SMTP_FROM: {{ .Values.config.smtp.from | quote }}
-  TP_SMTP_STARTTLS: {{ .Values.config.smtp.starttls | quote }}
-  TP_S3_ENDPOINT: {{ .Values.config.s3.endpoint | quote }}
-  TP_S3_REGION: {{ .Values.config.s3.region | quote }}
-  TP_S3_ACCESS_KEY: {{ .Values.config.s3.accessKey | quote }}
-  TP_S3_AUDIT_BUCKET: {{ .Values.config.s3.auditBucket | quote }}
-  TP_S3_EXPORT_BUCKET: {{ .Values.config.s3.exportBucket | quote }}
   TP_ELASTIC_URL: {{ .Values.config.elasticUrl | quote }}
-  TP_WAZUH_API_URL: {{ .Values.config.wazuhApiUrl | quote }}
   TP_KAFKA_BOOTSTRAP: {{ .Values.config.kafkaBootstrap | quote }}
   TP_KAFKA_PARTITIONS: {{ .Values.config.kafkaPartitions | quote }}
   TP_QUEUE_BACKEND: {{ .Values.config.queueBackend | quote }}

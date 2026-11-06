@@ -20,7 +20,15 @@ from .providers import AnthropicProvider, OllamaProvider
 from .pseudonym import Pseudonymizer
 from .runtime import BreakerRegistry
 from .safety import RedactionReport, redact
-from .types import LLMRequest, LLMResponse, PolicyBlocked, Provider, ProviderError, RunSelection
+from .types import (
+    CallCancelled,
+    LLMRequest,
+    LLMResponse,
+    PolicyBlocked,
+    Provider,
+    ProviderError,
+    RunSelection,
+)
 
 # model_policy values carried in RunContext
 POLICY_DETERMINISTIC = "deterministic"
@@ -140,8 +148,16 @@ class ModelGateway:
 
     # ---- call
 
-    def complete(self, req: LLMRequest, *, policy: str, deadline: float | None = None) -> GatewayResult:
-        """Run `req` through the provider chain. `deadline` is an absolute value of this gateway's clock."""
+    def complete(self, req: LLMRequest, *, policy: str, deadline: float | None = None, is_cancelled: Callable[[], bool] | None = None) -> GatewayResult:
+        """Run `req` through the provider chain. `deadline` is an absolute value of this gateway's clock.
+        `is_cancelled` is polled before every provider, every attempt and during every backoff sleep: once it is true nothing further is sent to any provider
+        (CallCancelled, carrying the usage of attempts that may already have been billed). A call already on the wire cannot be recalled; its answer is metered by the caller."""
+        def check() -> None:
+            if is_cancelled is not None and is_cancelled():
+                c = CallCancelled()
+                c.failed_usage = failed_usage
+                raise c
+
         chain, skipped = self.candidates(policy)
         errors: list[str] = []
         attempts = 0
@@ -151,6 +167,7 @@ class ModelGateway:
         first_real = chain[0].name != "deterministic" or bool(skipped)
 
         for provider in chain:
+            check()
             if self._breaker_open(provider.name):
                 errors.append(f"{provider.name}:circuit_open")
                 continue
@@ -165,6 +182,7 @@ class ModelGateway:
                     for kind, n in ps.counts.items():
                         redactions.counts[f"pseudonymised_{kind}"] = redactions.counts.get(f"pseudonymised_{kind}", 0) + n
             for attempt in range(self.max_retries + 1):
+                check()
                 remaining = None if deadline is None else deadline - self._clock()
                 if remaining is not None and remaining <= 0.5:
                     errors.append(f"{provider.name}:deadline")
@@ -197,7 +215,15 @@ class ModelGateway:
                     if deadline is not None and self._clock() + delay >= deadline:
                         errors.append(f"{provider.name}:deadline")
                         break
-                    self._sleep(min(delay, self.max_delay_s))
+                    wait = min(delay, self.max_delay_s)
+                    if is_cancelled is None:
+                        self._sleep(wait)
+                    else:  # sliced so a cancel is noticed within a quarter second, not after the whole backoff
+                        while wait > 0:
+                            check()
+                            step = min(wait, 0.25)
+                            self._sleep(step)
+                            wait -= step
                     continue
                 self._breakers.success(self._scope, provider.name)
                 degraded = provider.name == "deterministic" and first_real and policy != POLICY_DETERMINISTIC

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ReportSchedule } from '@/api/types';
 import { scheduleAccess } from '@/lib/permissions';
 import { ScheduleCard } from './reports-page';
+import type { Role } from '@/api/types';
+import { permsFor } from '@/test/grants';
 
 const sc: ReportSchedule = {
   id: 'sch_1',
@@ -21,11 +23,11 @@ const sc: ReportSchedule = {
   created_by: 'usr_mgr',
 };
 
-const renderAs = (role: Parameters<typeof scheduleAccess>[0]) =>
+const renderAs = (role: Role) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ul>
-        <ScheduleCard sc={sc} manage={scheduleAccess(role).manage} />
+        <ScheduleCard sc={sc} manage={scheduleAccess(permsFor(role)).manage} />
       </ul>
     </QueryClientProvider>,
   );

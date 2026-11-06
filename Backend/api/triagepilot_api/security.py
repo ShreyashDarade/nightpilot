@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from typing import Any
+from urllib.parse import parse_qsl
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -142,9 +144,30 @@ class InflightLimitMiddleware:
             metrics.INFLIGHT_QUEUE.labels(pool).set(gate.queue_depth)
 
 
+DRAIN_MAX_BYTES = 8 * 1024 * 1024  # an oversized request is read and discarded up to this many bytes before the 413 goes out (a client that is still sending gets a clean answer, not a reset)
+DRAIN_TIMEOUT_S = 5.0
+
+
+async def drain_body(receive: Receive, max_bytes: int = DRAIN_MAX_BYTES, timeout_s: float = DRAIN_TIMEOUT_S) -> None:
+    """Read and discard what the client is still sending, bounded in bytes and time. Answering 413 while the client is mid-upload makes the server close a socket whose receive
+    buffer is not empty, which TCP turns into a reset: the client (or Caddy in front of it) then sees a dropped connection or an empty 502 instead of the 413 envelope."""
+    total, end = 0, time.monotonic() + timeout_s
+    while True:
+        try:
+            msg = await asyncio.wait_for(receive(), timeout=max(0.01, end - time.monotonic()))
+        except TimeoutError:
+            return
+        if msg["type"] != "http.request":
+            return
+        total += len(msg.get("body", b""))
+        if not msg.get("more_body", False) or total > max_bytes:
+            return
+
+
 class BodyLimitMiddleware:
     """413 when a request body exceeds its limit. Checked on Content-Length up front AND on the bytes actually received (a chunked or
-    lying client cannot dodge it). The handler never sees more than the limit."""
+    lying client cannot dodge it). The handler never sees more than the limit. The rest of an oversized body is drained (bounded) before the
+    413 is sent, so the client always receives the envelope."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -157,6 +180,8 @@ class BodyLimitMiddleware:
         headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
         cl = headers.get("content-length")
         if cl and cl.isdigit() and int(cl) > limit:
+            if int(cl) <= DRAIN_MAX_BYTES:
+                await drain_body(receive)
             await self._reject(scope, send, limit)
             return
         seen = 0
@@ -180,6 +205,7 @@ class BodyLimitMiddleware:
             if exceeded:
                 if not rejected:
                     rejected = True
+                    await drain_body(receive)
                     await self._reject(scope, send, limit)
                 return  # drop the application's own (400/500) answer to the aborted request
             await send(message)
@@ -190,6 +216,7 @@ class BodyLimitMiddleware:
             if not exceeded:
                 raise
         if exceeded and not rejected:
+            await drain_body(receive)
             await self._reject(scope, send, limit)
 
     @staticmethod
@@ -198,4 +225,46 @@ class BodyLimitMiddleware:
                            "meta": {"request_id": "req_rejected"}}).encode()
         await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
                                                                               (b"connection", b"close")]})
+        await send({"type": "http.response.body", "body": body})
+
+
+MAX_QUERY_PARAMS = 100
+
+
+class QueryGuardMiddleware:
+    """400 on a request that repeats a query parameter (``?limit=1&limit=1000``) or carries an absurd number of them.
+
+    Frameworks, proxies and WAFs disagree on which duplicate wins (Starlette takes the last, others the first, some join them): a parameter-pollution gap between a check
+    and the handler. No operation of this API takes a repeated parameter (tests/contract/test_api_query_params.py fails if an array-typed query parameter appears in the OpenAPI,
+    which is the moment to give this middleware a per-route allowance), so the one safe answer is to refuse, before routing, authentication or any handler runs.
+    The refusal names the parameter, never a value."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        raw = scope.get("query_string", b"") if scope["type"] == "http" else b""
+        if raw and b"&" in raw:
+            try:
+                pairs = parse_qsl(raw.decode("latin-1"), keep_blank_values=True, max_num_fields=MAX_QUERY_PARAMS)
+            except ValueError:
+                await self._reject(scope, send, "too many query parameters", [])
+                return
+            seen: set[str] = set()
+            repeated: list[str] = []
+            for key, _ in pairs:
+                if key in seen and key not in repeated:
+                    repeated.append(key)
+                seen.add(key)
+            if repeated:
+                await self._reject(scope, send, "a query parameter was given more than once", [{"parameter": k[:64]} for k in repeated[:10]])
+                return
+        await self.app(scope, receive, send)
+
+    @staticmethod
+    async def _reject(scope: Scope, send: Send, message: str, details: list[dict[str, str]]) -> None:
+        rid = (scope.get("state") or {}).get("request_id") or "req_rejected"
+        body = json.dumps({"error": {"code": "DUPLICATE_QUERY_PARAMETER" if details else "TOO_MANY_QUERY_PARAMETERS", "message": message, "details": details},
+                           "meta": {"request_id": rid}}).encode()
+        await send({"type": "http.response.start", "status": 400, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})

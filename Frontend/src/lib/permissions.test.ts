@@ -1,77 +1,78 @@
 import { describe, expect, it } from 'vitest';
 import { SOD_REASON, approvalBlock, can, denyReason, promotionBlock, scheduleAccess, userChangeBlock } from './permissions';
+import { permsFor } from '@/test/grants';
 
 describe('role capabilities mirror api.md', () => {
   it('L1 can investigate and ack pages but not propose or approve', () => {
-    expect(can('analyst_l1', 'investigate')).toBe(true);
-    expect(can('analyst_l1', 'ackPage')).toBe(true);
-    expect(can('analyst_l1', 'proposeAction')).toBe(false);
-    expect(can('analyst_l1', 'approve')).toBe(false);
+    expect(can(permsFor('analyst_l1'), 'investigate')).toBe(true);
+    expect(can(permsFor('analyst_l1'), 'ackPage')).toBe(true);
+    expect(can(permsFor('analyst_l1'), 'proposeAction')).toBe(false);
+    expect(can(permsFor('analyst_l1'), 'approve')).toBe(false);
   });
   it('L2 can propose but not approve', () => {
-    expect(can('responder_l2', 'proposeAction')).toBe(true);
-    expect(can('responder_l2', 'approve')).toBe(false);
+    expect(can(permsFor('responder_l2'), 'proposeAction')).toBe(true);
+    expect(can(permsFor('responder_l2'), 'approve')).toBe(false);
   });
   it('only manager/admin approve; only admin uses the kill switch or registers identities', () => {
-    expect(can('soc_manager', 'approve')).toBe(true);
-    expect(can('soc_manager', 'killSwitch')).toBe(false);
-    expect(can('admin', 'killSwitch')).toBe(true);
-    expect(can('admin', 'manageIdentities')).toBe(true);
-    expect(can('soc_manager', 'manageIdentities')).toBe(false);
-    expect(can('soc_manager', 'manageDecoys')).toBe(true);
+    expect(can(permsFor('soc_manager'), 'approve')).toBe(true);
+    expect(can(permsFor('soc_manager'), 'killSwitch')).toBe(false);
+    expect(can(permsFor('admin'), 'killSwitch')).toBe(true);
+    expect(can(permsFor('admin'), 'manageIdentities')).toBe(true);
+    expect(can(permsFor('soc_manager'), 'manageIdentities')).toBe(false);
+    expect(can(permsFor('soc_manager'), 'manageDecoys')).toBe(true);
   });
   it('auditor is read-only but can read audit', () => {
-    expect(can('auditor', 'readAudit')).toBe(true);
-    expect(can('auditor', 'triage')).toBe(false);
-    expect(can('auditor', 'ackPage')).toBe(false);
+    expect(can(permsFor('auditor'), 'readAudit')).toBe(true);
+    expect(can(permsFor('auditor'), 'triage')).toBe(false);
+    expect(can(permsFor('auditor'), 'ackPage')).toBe(false);
   });
   it('is false without a role', () => {
-    expect(can(undefined, 'triage')).toBe(false);
+    expect(can(permsFor(undefined), 'triage')).toBe(false);
   });
 });
 
 describe('Phase 2 role gates (api.md "Phase 2")', () => {
   it('hunts: L1+ run, L2+ save/version, auditor read-only', () => {
-    expect(can('analyst_l1', 'runHunt')).toBe(true);
-    expect(can('analyst_l1', 'writeHunt')).toBe(false);
-    expect(can('responder_l2', 'writeHunt')).toBe(true);
-    expect(can('auditor', 'runHunt')).toBe(false);
-    expect(can('auditor', 'writeHunt')).toBe(false);
+    expect(can(permsFor('analyst_l1'), 'runHunt')).toBe(true);
+    expect(can(permsFor('analyst_l1'), 'writeHunt')).toBe(false);
+    expect(can(permsFor('responder_l2'), 'writeHunt')).toBe(true);
+    expect(can(permsFor('auditor'), 'runHunt')).toBe(false);
+    expect(can(permsFor('auditor'), 'writeHunt')).toBe(false);
   });
   it('reports: L2+ generate, auditor exports but cannot generate', () => {
-    expect(can('analyst_l1', 'generateReport')).toBe(false);
-    expect(can('responder_l2', 'generateReport')).toBe(true);
-    expect(can('auditor', 'exportReport')).toBe(true);
-    expect(can('auditor', 'generateReport')).toBe(false);
+    expect(can(permsFor('analyst_l1'), 'generateReport')).toBe(false);
+    expect(can(permsFor('responder_l2'), 'generateReport')).toBe(true);
+    expect(can(permsFor('auditor'), 'exportReport')).toBe(true);
+    expect(can(permsFor('auditor'), 'generateReport')).toBe(false);
   });
   it('schedules are managed only by soc_manager and admin', () => {
-    expect(scheduleAccess('soc_manager')).toEqual({ manage: true, reason: null });
-    expect(scheduleAccess('admin').manage).toBe(true);
+    expect(scheduleAccess(permsFor('soc_manager'))).toEqual({ manage: true, reason: null });
+    expect(scheduleAccess(permsFor('admin')).manage).toBe(true);
     (['analyst_l1', 'responder_l2', 'auditor'] as const).forEach((r) => {
-      const a = scheduleAccess(r);
+      const a = scheduleAccess(permsFor(r));
       expect(a.manage).toBe(false);
       expect(a.reason).toMatch(/SOC managers and admins/);
     });
-    expect(scheduleAccess(undefined).manage).toBe(false);
+    expect(scheduleAccess(permsFor(undefined)).manage).toBe(false);
   });
 });
 
 describe('hold-to-approve separation of duties', () => {
   it('blocks the proposer even when they hold an approver role', () => {
-    const g = approvalBlock('usr_mgr', 'usr_mgr', 'soc_manager');
+    const g = approvalBlock('usr_mgr', 'usr_mgr', permsFor('soc_manager'));
     expect(g).toEqual({ blocked: true, selfProposed: true, reason: SOD_REASON });
   });
   it('lets a different manager approve', () => {
-    expect(approvalBlock('usr_l2', 'usr_mgr', 'soc_manager')).toEqual({ blocked: false, selfProposed: false, reason: null });
+    expect(approvalBlock('usr_l2', 'usr_mgr', permsFor('soc_manager'))).toEqual({ blocked: false, selfProposed: false, reason: null });
   });
   it('blocks non-approver roles with the role reason, not the SoD reason', () => {
-    const g = approvalBlock('usr_l1', 'usr_l2', 'responder_l2');
+    const g = approvalBlock('usr_l1', 'usr_l2', permsFor('responder_l2'));
     expect(g.blocked).toBe(true);
     expect(g.selfProposed).toBe(false);
     expect(g.reason).toMatch(/SOC manager or admin/);
   });
   it('treats an unknown user as blocked (no session yet)', () => {
-    expect(approvalBlock('usr_l2', undefined, undefined).blocked).toBe(true);
+    expect(approvalBlock('usr_l2', undefined, permsFor(undefined)).blocked).toBe(true);
   });
 });
 
@@ -108,37 +109,37 @@ describe('Phase 4 guards', () => {
 
   it('rule promotion: two-person, tests must pass, managers/admins only', () => {
     const rule = { status: 'testing', last_test: { passed: true }, promotion: { requested_by: 'u_mgr' } };
-    expect(promotionBlock(rule, 'u_mgr', 'soc_manager')).toMatch(/Two-person rule/);
-    expect(promotionBlock(rule, 'u_admin', 'admin')).toBeNull();
-    expect(promotionBlock(rule, 'u_l2', 'responder_l2')).toBe(denyReason.promoteRules);
-    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'u_admin', 'admin')).toMatch(/Tests must pass/);
-    expect(promotionBlock({ ...rule, last_test: null }, 'u_admin', 'admin')).toMatch(/Tests must pass/);
-    expect(promotionBlock({ ...rule, status: 'production' }, 'u_admin', 'admin')).toMatch(/Already in production/);
+    expect(promotionBlock(rule, 'u_mgr', permsFor('soc_manager'))).toMatch(/Two-person rule/);
+    expect(promotionBlock(rule, 'u_admin', permsFor('admin'))).toBeNull();
+    expect(promotionBlock(rule, 'u_l2', permsFor('responder_l2'))).toBe(denyReason.promoteRules);
+    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'u_admin', permsFor('admin'))).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, last_test: null }, 'u_admin', permsFor('admin'))).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, status: 'production' }, 'u_admin', permsFor('admin'))).toMatch(/Already in production/);
   });
   it('customer viewers only get the portal and report export', () => {
-    expect(can('customer_viewer', 'portal')).toBe(true);
-    expect(can('customer_viewer', 'exportReport')).toBe(true);
-    expect(can('customer_viewer', 'triage')).toBe(false);
-    expect(can('customer_viewer', 'viewAi')).toBe(false);
-    expect(can('customer_viewer', 'manageUsers')).toBe(false);
+    expect(can(permsFor('customer_viewer'), 'portal')).toBe(true);
+    expect(can(permsFor('customer_viewer'), 'exportReport')).toBe(true);
+    expect(can(permsFor('customer_viewer'), 'triage')).toBe(false);
+    expect(can(permsFor('customer_viewer'), 'viewAi')).toBe(false);
+    expect(can(permsFor('customer_viewer'), 'manageUsers')).toBe(false);
   });
 });
 
 describe('role-permission update: promotion gate', () => {
   const rule = { status: 'testing', last_test: { passed: true }, promotion: null, created_by: 'usr_author' };
   it('l1/l2 can never promote (create and test only)', () => {
-    expect(promotionBlock(rule, 'usr_x', 'analyst_l1')).toBe(denyReason.promoteRules);
-    expect(promotionBlock(rule, 'usr_x', 'responder_l2')).toBe(denyReason.promoteRules);
-    expect(promotionBlock(rule, 'usr_x', 'auditor')).toBe(denyReason.promoteRules);
+    expect(promotionBlock(rule, 'usr_x', permsFor('analyst_l1'))).toBe(denyReason.promoteRules);
+    expect(promotionBlock(rule, 'usr_x', permsFor('responder_l2'))).toBe(denyReason.promoteRules);
+    expect(promotionBlock(rule, 'usr_x', permsFor('auditor'))).toBe(denyReason.promoteRules);
   });
   it('the author is blocked even as manager or admin', () => {
-    expect(promotionBlock(rule, 'usr_author', 'soc_manager')).toMatch(/author/);
-    expect(promotionBlock(rule, 'usr_author', 'admin')).toMatch(/author/);
+    expect(promotionBlock(rule, 'usr_author', permsFor('soc_manager'))).toMatch(/author/);
+    expect(promotionBlock(rule, 'usr_author', permsFor('admin'))).toMatch(/author/);
   });
   it('a different manager may request, tests must pass, the requester cannot approve', () => {
-    expect(promotionBlock(rule, 'usr_m', 'soc_manager')).toBeNull();
-    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'usr_m', 'soc_manager')).toMatch(/Tests must pass/);
-    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_m', 'admin')).toMatch(/Two-person/);
-    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_n', 'admin')).toBeNull();
+    expect(promotionBlock(rule, 'usr_m', permsFor('soc_manager'))).toBeNull();
+    expect(promotionBlock({ ...rule, last_test: { passed: false } }, 'usr_m', permsFor('soc_manager'))).toMatch(/Tests must pass/);
+    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_m', permsFor('admin'))).toMatch(/Two-person/);
+    expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_n', permsFor('admin'))).toBeNull();
   });
 });

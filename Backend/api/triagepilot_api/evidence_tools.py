@@ -34,6 +34,7 @@ from .db.models import (
     AlertRow,
     AssetRow,
     EvidenceRow,
+    IncidentRow,
     InvestigationRunRow,
     KnowledgeDocRow,
     NormalizedEventRow,
@@ -48,6 +49,10 @@ MAX_RESULTS = 100
 
 class ToolDenied(PermissionError):
     """The tool call was refused (bad/expired token, inactive run, wrong scope)."""
+
+
+class ToolOutOfScope(ToolDenied):
+    """The run token is valid but the request names an alert outside what this run may read (its own alert, or one in the same live incident)."""
 
 
 def _hash(obj: Any) -> str:
@@ -117,6 +122,14 @@ class EvidenceService:
         ).scalars().all()
         return [self._register(db, r) for r in rows]
 
+    def _incident_alert_ids(self, db: Session) -> set[str]:
+        """Alerts a run may read besides its own: the members of the (non-merged) incident that contains the run's alert (least privilege: F3)."""
+        out: set[str] = set()
+        for ids in db.execute(select(IncidentRow.alert_ids).where(IncidentRow.tenant_id == self.tenant_id, IncidentRow.status != "merged")).scalars():
+            if self.alert_id in (ids or []):
+                out.update(ids)
+        return out
+
     # ---- tool operations (all tenant filtered; tenant hints in args are never honoured) ----------
     def get_alert_events(self, alert_id: str) -> list[Evidence]:
         with tenant_session(self.tenant_id) as db:
@@ -124,6 +137,8 @@ class EvidenceService:
             alert = db.execute(select(AlertRow.id).where(AlertRow.tenant_id == self.tenant_id, AlertRow.id == alert_id)).first()
             if alert is None:
                 return []
+            if alert_id != self.alert_id and alert_id not in self._incident_alert_ids(db):
+                raise ToolOutOfScope("alert is outside this run's scope")
             ids = db.execute(
                 select(NormalizedEventRow.id).where(
                     NormalizedEventRow.tenant_id == self.tenant_id, NormalizedEventRow.alert_id == alert_id
@@ -252,6 +267,9 @@ class ScopedEvidenceTools:
         self._authorize(op)
         try:
             return fn(*a, **kw)
+        except ToolOutOfScope:
+            self._deny(op, "alert outside run scope")
+            raise
         except ToolDenied:
             self._deny(op, "run not active")
             raise

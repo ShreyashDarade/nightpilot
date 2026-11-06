@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { defineConfig, type UserConfig } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 
 // Vitest bundles its own Vite copy, so its `test` key is typed via a cast rather than `vitest/config`.
 const test = {
@@ -14,8 +15,34 @@ const test = {
 // Phase 2 mocks serve the backend's canonical fixtures as-is (Backend/schemas/fixtures).
 const fixtures = path.resolve(__dirname, '../Backend/schemas/fixtures');
 
+/**
+ * Keeps mock artefacts out of production builds.
+ *  - VITE_APP_ENV=prod with mocks left on (VITE_USE_MOCKS unset) is a build error: USE_MOCKS defaults to true, so a pipeline
+ *    that forgets the flag would otherwise ship a console that talks to MSW instead of the API.
+ *  - Whenever mocks are off, the MSW service worker script that public/ copies into the output is deleted again.
+ * scripts/check-prod-bundle.mjs inspects the finished bundle (the production image build runs it).
+ */
+function mockGuard(): Plugin {
+  let outDir = '';
+  let mocksOff = false;
+  return {
+    name: 'tp-mock-guard',
+    apply: 'build',
+    configResolved(config) {
+      mocksOff = config.env.VITE_USE_MOCKS === 'false';
+      outDir = path.resolve(config.root, config.build.outDir);
+      if (config.env.VITE_APP_ENV === 'prod' && !mocksOff) {
+        throw new Error('VITE_APP_ENV=prod requires VITE_USE_MOCKS=false: refusing to build a production console that serves MSW mock data.');
+      }
+    },
+    closeBundle() {
+      if (mocksOff) rmSync(path.join(outDir, 'mockServiceWorker.js'), { force: true });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), mockGuard()],
   resolve: {
     alias: [
       { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },

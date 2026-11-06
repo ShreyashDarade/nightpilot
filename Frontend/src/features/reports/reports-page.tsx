@@ -423,7 +423,7 @@ export function ScheduleCard({ sc, manage }: { sc: ReportSchedule; manage: boole
 
 function SchedulesTab() {
   const s = useSession();
-  const access = scheduleAccess(s.role);
+  const access = scheduleAccess(s.permissions);
   const q = useSchedules(s.can('viewSchedules'));
   const [adding, setAdding] = useState(false);
   return (

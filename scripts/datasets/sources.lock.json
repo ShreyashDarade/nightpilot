@@ -25,6 +25,134 @@
           "sha256": "273b7e449828f0af92e012bf03270a6a6c3deb21dc7a50b46ebe0447ea196bff"
         }
       ]
+    },
+    "supply-chain-bench-repos": {
+      "optional": true,
+      "version": "12 public repositories at release-tag commits (2026-11-07)",
+      "note": "BENIGN popular projects, used only as scanner INPUT to measure the repository scanner's false-positive rate; archives are read in memory, never executed. Not fetched by default (CI).",
+      "files": [
+        {
+          "file": "expressjs__express__v5.3.0.zip",
+          "url": "https://codeload.github.com/expressjs/express/zip/cf6722bf89a86905281d9160b6482e08166b5ef0",
+          "bytes": 234414,
+          "sha256": "01e0afa4f18a1985d65eccacaf840f94afbbbd0dff0472c26241621c46c962b0",
+          "repo": "expressjs/express",
+          "tag": "v5.3.0",
+          "commit": "cf6722bf89a86905281d9160b6482e08166b5ef0"
+        },
+        {
+          "file": "lodash__lodash__4.18.1.zip",
+          "url": "https://codeload.github.com/lodash/lodash/zip/cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e",
+          "bytes": 956069,
+          "sha256": "7fba0525980f7242d4d257ca25a60129204ea17ebeadd69bfbb84c000e49b626",
+          "repo": "lodash/lodash",
+          "tag": "4.18.1",
+          "commit": "cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e"
+        },
+        {
+          "file": "axios__axios__v1.21.0.zip",
+          "url": "https://codeload.github.com/axios/axios/zip/aa54a5e1e0e50cd1a2561b854ae5490ff589d065",
+          "bytes": 1856142,
+          "sha256": "4ffe3207de7cddce7cbaddb8f0798a07b098dbdb56a1874e5b3ac17f6b0f9f51",
+          "repo": "axios/axios",
+          "tag": "v1.21.0",
+          "commit": "aa54a5e1e0e50cd1a2561b854ae5490ff589d065"
+        },
+        {
+          "file": "psf__requests__v2.34.2.zip",
+          "url": "https://codeload.github.com/psf/requests/zip/6e83187b8feb273ed4c6cdab5efd8d54901dfab3",
+          "bytes": 3378348,
+          "sha256": "fca4ce81f177d83ca3417f0bd18eb5240fa765f5b1c7ea63bec6d64304e73941",
+          "repo": "psf/requests",
+          "tag": "v2.34.2",
+          "commit": "6e83187b8feb273ed4c6cdab5efd8d54901dfab3"
+        },
+        {
+          "file": "pallets__flask__3.1.3.zip",
+          "url": "https://codeload.github.com/pallets/flask/zip/22d924701a6ae2e4cd01e9a15bbaf3946094af65",
+          "bytes": 877944,
+          "sha256": "54a966b3ec46ccab2ed87cc518f9e131b28d526b44626f9678dbb2745e38bcb8",
+          "repo": "pallets/flask",
+          "tag": "3.1.3",
+          "commit": "22d924701a6ae2e4cd01e9a15bbaf3946094af65"
+        },
+        {
+          "file": "pypa__pip__26.3.zip",
+          "url": "https://codeload.github.com/pypa/pip/zip/191854fba83d1c69534f974564af85632372d995",
+          "bytes": 9971866,
+          "sha256": "7d6b9c5cc894841cdebe8ddf4a4052f37abdc464fc47389f803b2b570c97b1ff",
+          "repo": "pypa/pip",
+          "tag": "26.3",
+          "commit": "191854fba83d1c69534f974564af85632372d995"
+        },
+        {
+          "file": "spf13__cobra__v1.10.2.zip",
+          "url": "https://codeload.github.com/spf13/cobra/zip/88b30ab89da2d0d0abb153818746c5a2d30eccec",
+          "bytes": 243784,
+          "sha256": "dc7cd99d47bddc0b326afee4986c738765c85713f2f478f37d259fef934e0967",
+          "repo": "spf13/cobra",
+          "tag": "v1.10.2",
+          "commit": "88b30ab89da2d0d0abb153818746c5a2d30eccec"
+        },
+        {
+          "file": "gin-gonic__gin__v1.12.0.zip",
+          "url": "https://codeload.github.com/gin-gonic/gin/zip/73726dc606796a025971fe451f0aa6f1b9b847f6",
+          "bytes": 262218,
+          "sha256": "e7c6cdb05434e3f9a0447698f8cd126abdb746123af6a1f63f6a9b328ff9fbb5",
+          "repo": "gin-gonic/gin",
+          "tag": "v1.12.0",
+          "commit": "73726dc606796a025971fe451f0aa6f1b9b847f6"
+        },
+        {
+          "file": "BurntSushi__ripgrep__15.2.0.zip",
+          "url": "https://codeload.github.com/BurntSushi/ripgrep/zip/e89fff89ac9af12e8d4ce9d5fd07beb408ca730f",
+          "bytes": 722144,
+          "sha256": "06e4bd08aab082ccff730f7e2893e12c9cb921bb75d6f4f646b101e0ea2c2b89",
+          "repo": "BurntSushi/ripgrep",
+          "tag": "15.2.0",
+          "commit": "e89fff89ac9af12e8d4ce9d5fd07beb408ca730f"
+        },
+        {
+          "file": "serde-rs__serde__v1.0.229.zip",
+          "url": "https://codeload.github.com/serde-rs/serde/zip/7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8",
+          "bytes": 354608,
+          "sha256": "5e6ec3ae1c3c452a873de24edb4be3f80eece02597ebe09316884157f8ad6326",
+          "repo": "serde-rs/serde",
+          "tag": "v1.0.229",
+          "commit": "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8"
+        },
+        {
+          "file": "JamesNK__Newtonsoft.Json__13.0.4.zip",
+          "url": "https://codeload.github.com/JamesNK/Newtonsoft.Json/zip/4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a",
+          "bytes": 4021925,
+          "sha256": "afb2e4ed357e7ded7d186564b9d471b97ba09530b2715d73227504193c4c32e6",
+          "repo": "JamesNK/Newtonsoft.Json",
+          "tag": "13.0.4",
+          "commit": "4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a"
+        },
+        {
+          "file": "microsoft__vscode-python__v2026.10.0.zip",
+          "url": "https://codeload.github.com/microsoft/vscode-python/zip/caec4653e06e167b02f879df5adf184ec4699252",
+          "bytes": 28954249,
+          "sha256": "f677359f29ee63b4eecc20253a67e04868ccdac67b040c9810b1bda48e2704c0",
+          "repo": "microsoft/vscode-python",
+          "tag": "v2026.10.0",
+          "commit": "caec4653e06e167b02f879df5adf184ec4699252"
+        }
+      ]
+    },
+    "openssf-malicious-packages": {
+      "optional": true,
+      "version": "openssf-malicious-packages@e3cb1fb",
+      "note": "ossf/malicious-packages commit e3cb1fb7f7c3ea7aac52daa1e388c7ac2249f67e (2026-11-07T15:12:10Z), the OSV records of known-malicious packages; only the OSV JSON metadata is read (in memory) to build the scanner's lookup index, no package is ever downloaded or run. Not fetched by default (CI).",
+      "files": [
+        {
+          "file": "malicious-packages.zip",
+          "url": "https://codeload.github.com/ossf/malicious-packages/zip/e3cb1fb7f7c3ea7aac52daa1e388c7ac2249f67e",
+          "bytes": 351336797,
+          "sha256": "20c3e42ac7e7e7a96d98096c8c2a92ef3dfc5fc9ba6b3deb3fc466d7346fe900"
+        }
+      ]
     }
   }
 }

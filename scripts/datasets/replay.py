@@ -56,6 +56,7 @@ import base64
 import hashlib
 import json
 import re
+import socket
 import ssl
 import subprocess
 import sys
@@ -658,6 +659,7 @@ class _IngestClient:
         self.ctx = ssl.create_default_context(cafile=a.ingest_ca_file) if a.ingest_ca_file else None
         self.token_file, self.email, self.pw_file = a.ingest_token_file, a.ingest_email, a.ingest_password_file
         self.token, self.token_at = "", 0.0
+        self.busy_waits = 0   # how often the API answered SERVICE_BUSY and the same batch was sent again
 
     def _open(self, req: urllib.request.Request, timeout: float = 120):
         return urllib.request.urlopen(req, timeout=timeout, context=self.ctx)  # noqa: S310 - the API URL is the operator's
@@ -669,15 +671,20 @@ class _IngestClient:
             pw = Path(self.pw_file).read_text(encoding="utf-8").strip()
             req = urllib.request.Request(self.base + "/v1/auth/login", data=json.dumps({"email": self.email, "password": pw}).encode(),
                                          headers={"Content-Type": "application/json"}, method="POST")
-            with self._open(req, 30) as r:
-                self.token = json.loads(r.read())["data"]["token"]
+            try:
+                with self._open(req, 30) as r:
+                    self.token = json.loads(r.read())["data"]["token"]
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(f"sign-in as {self.email}: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}") from None
+            except (urllib.error.URLError, TimeoutError, ConnectionError, ssl.SSLError) as e:
+                raise RuntimeError(f"sign-in as {self.email} at {self.base}: {type(e).__name__}: {e}") from None
         self.token_at = time.monotonic()
 
     def post_events(self, source: str, events: list[dict], key: str) -> tuple[int, dict]:
         """One batch. Returns (HTTP status, data). 429 honours Retry-After; 5xx / network errors back off (1, 2, 4, 8, 16 s) and then raise; a 401 signs in again once."""
         body = json.dumps({"source": source, "events": events}, separators=(",", ":"), ensure_ascii=False).encode()
-        delay, relogin = 1.0, True
-        for attempt in range(40):
+        delay, relogin, busy = 1.0, True, 0
+        for attempt in range(200):
             if not self.token or time.monotonic() - self.token_at > TOKEN_REFRESH_S:
                 self.login()
             req = urllib.request.Request(self.base + "/v1/ingest/events", data=body, method="POST",
@@ -694,6 +701,11 @@ class _IngestClient:
                 if e.code == 429:
                     time.sleep(min(float(e.headers.get("Retry-After") or 2), 30))
                     continue
+                if e.code == 503 and "SERVICE_BUSY" in payload and busy < 90:  # the API's own backpressure ("intake is behind; retry shortly"): wait for the queue to drain and send the SAME batch again
+                    busy += 1
+                    self.busy_waits += 1
+                    time.sleep(min(float(e.headers.get("Retry-After") or 10), 30))
+                    continue
                 if e.code >= 500 and attempt < 5:
                     time.sleep(delay)
                     delay *= 2
@@ -704,7 +716,7 @@ class _IngestClient:
                     raise RuntimeError(f"{type(e).__name__}: {e}") from None
                 time.sleep(delay)
                 delay *= 2
-        raise RuntimeError("gave up after 40 attempts (rate limited?)")
+        raise RuntimeError("gave up after 200 attempts (rate limited or intake busy?)")
 
 
 def _call(client: _IngestClient, method: str, path: str, body: dict | None = None) -> dict:
@@ -815,9 +827,18 @@ def to_ingest_export(a: argparse.Namespace) -> int:
         d["rows"] += 1
         d["alerts"].add(r["alert_id"])
         d["rules"].add(r["rule_id"])
+    disclosure = []   # every interruption of the feed, so a reader of the export knows what happened to the run
+    for dname, info in record["datasets"].items():
+        segs = info.get("segments") or []
+        for i, sg in enumerate(segs):
+            if sg.get("state") == "failed":
+                nxt = segs[i + 1] if i + 1 < len(segs) else None
+                disclosure.append({"dataset": dname, "stopped_at_event": sg.get("resume_from"), "error": str(sg.get("error"))[:200], "eps_before": sg.get("eps"),
+                                   "eps_note": sg.get("eps_note"), "resumed_at_event": nxt.get("from") if nxt else None, "eps_after": nxt.get("eps") if nxt else None,
+                                   "busy_waits_after_resume": nxt.get("busy_waits") if nxt else None})
     manifest = {"run_id": a.run_id, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "api": a.to_ingest, "ingest_record": str(rec_path), "file": out.name,
                 "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "rows": len(rows), "alerts_in_tenant": len(alerts), "findings_in_tenant": len(findings),
-                "findings_of_other_runs": other_run, "findings_without_capture_tag": untagged,
+                "findings_of_other_runs": other_run, "findings_without_capture_tag": untagged, "feed_interruptions": disclosure,
                 "per_capture": {n: {**{k: v for k, v in d.items() if k not in ("alerts", "rules")}, "alerts": len(d["alerts"]), "rules": len(d["rules"])} for n, d in sorted(per.items())},
                 "format": "one JSON object per line: one per (rule alert, matched capture line); capture_line is the 0-based physical line of capture_file; alert_id is the product's alert"}
     (Path(a.run_dir) / f"{a.run_id}.rule-alerts.manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -888,7 +909,8 @@ def to_ingest(a: argparse.Namespace) -> int:
         if resume > len(events):
             print(f"--resume-from {resume} is beyond the {len(events)} events of {name}", file=sys.stderr)
             return 2
-        seg = {"from": resume, "state": "running", "error": None, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        seg = {"from": resume, "state": "running", "error": None, "eps": a.eps, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        busy0 = client.busy_waits
         info["segments"].append(seg)
         rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")  # intent first: a crash leaves the offset
         t0, sent = time.monotonic(), 0
@@ -907,6 +929,8 @@ def to_ingest(a: argparse.Namespace) -> int:
                     if len(info["rejected_samples"]) < 20:
                         info["rejected_samples"].append({"line_index": at + int(r.get("index", 0)), "code": r.get("code"), "message": str(r.get("message"))[:160]})
                 seg["resume_from"] = at + len(batch)
+                if info["rejected"] and not info["accepted"] and not info["duplicates"] and info["sent"] >= 300:  # nothing at all is accepted: a wrong source or credential, not data: stop and say what the API said
+                    raise RuntimeError(f"the API rejected every event of the first {info['sent']}: {info['rejected_samples'][:2]}")
                 if a.eps and a.eps > 0:
                     wait = t0 + sent / a.eps - time.monotonic()
                     if wait > 0:
@@ -914,6 +938,7 @@ def to_ingest(a: argparse.Namespace) -> int:
             seg["state"] = "complete"
         except RuntimeError as e:
             seg.update(state="failed", error=str(e)[:300])
+        seg["busy_waits"] = client.busy_waits - busy0
         rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
         if seg["state"] == "failed":
             print(f"{name:62} FAILED after {info['sent']} sent: {seg['error']}. Resume with: --run-id {run_id} --resume-from {seg.get('resume_from', resume)} --only {name.split(':', 1)[1]}", file=sys.stderr, flush=True)
@@ -971,6 +996,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ingest-password-file", help="--to-ingest: file holding that user's password (read, never printed)")
     ap.add_argument("--ingest-token-file", help="--to-ingest: file holding a bearer token instead of email + password")
     ap.add_argument("--ingest-ca-file", help="--to-ingest: CA bundle for the API's HTTPS certificate (host name verified); default: the system store")
+    ap.add_argument("--ingest-resolve", metavar="HOST=IP", help="--to-ingest: connect to HOST at IP (like curl --resolve): for a name the machine cannot resolve, e.g. triagepilot.localhost=127.0.0.1; TLS still verifies the certificate for HOST")
     ap.add_argument("--ingest-batch", type=int, default=100, help="--to-ingest: events per request (the API takes at most 500)")
     ap.add_argument("--ingest-export", action="store_true", help="--to-ingest with --run-id: write <run-dir>/<run-id>.rule-alerts.jsonl (+ .manifest.json with sha256): every rule alert of the tenant joined to the capture lines that raised it")
     ap.add_argument("--evtx", action="store_true", help="--to-ingest: also the 8 converted EVTX files (evtx-attack-json)")
@@ -978,6 +1004,13 @@ def main(argv=None) -> int:
     ap.add_argument("--evtx-all", action="store_true", help="--to-ingest: also all converted EVTX-ATTACK-SAMPLES files (evtx-attack-all-json)")
     a = ap.parse_args(argv)
     if a.to_ingest:
+        if a.ingest_resolve:
+            host, _, ip = a.ingest_resolve.partition("=")
+            if not (host and ip):
+                print("--ingest-resolve needs HOST=IP", file=sys.stderr)
+                return 2
+            _real_getaddrinfo = socket.getaddrinfo
+            socket.getaddrinfo = lambda h, *args, **kw: _real_getaddrinfo(ip if h == host else h, *args, **kw)
         if not 1 <= a.ingest_batch <= 500:
             print("--ingest-batch must be 1..500", file=sys.stderr)
             return 2

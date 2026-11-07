@@ -192,10 +192,10 @@
             "T1190"
           ],
           "schema_version": "1.0.0",
-          "parser_version": "wazuh-1.2.0"
+          "parser_version": "wazuh-1.3.0"
         },
         "observed_at": "2026-10-28T06:45:00Z",
-        "hash": "e5b0e5fdca23734900043712369237e3f84dab164659805bc5c1dd617558be15",
+        "hash": "96ba6eea0e8142621519fb8a1f2ecc059641fae04a9827030365c274aebc6fc9",
         "access_label": "default",
         "provenance": "observed"
       }

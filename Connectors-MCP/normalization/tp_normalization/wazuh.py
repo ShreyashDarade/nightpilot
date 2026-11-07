@@ -34,7 +34,7 @@ from .endpoint import (
 )
 from .powershell import extract_powershell
 
-PARSER_VERSION = "wazuh-1.2.0"
+PARSER_VERSION = "wazuh-1.3.0"  # 1.3.0: the eventchannel decoder's escaping is undone, Sysmon 2/6/15/17/18 and PowerShell events typed, ~60 more win.* fields, win_channel
 
 _LEVEL_LABEL = [(15, "critical"), (12, "high"), (7, "medium"), (4, "low"), (0, "informational")]
 

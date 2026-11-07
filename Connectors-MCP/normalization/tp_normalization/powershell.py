@@ -48,6 +48,7 @@ from triagepilot_schemas import Entity
 from .core import add_entity
 from .endpoint import CIDict, as_int, long_text, path_text, short_text
 
+PARSER_VERSION = "powershell-1.0.0"  # the PowerShell extraction's own version; part of the version stamped on a winlog event (a Wazuh event is stamped with the wazuh version)
 SCRIPT_TEXT_CAP = 16000
 CR, LF = chr(13), chr(10)
 

@@ -6,8 +6,9 @@
 //
 // Data: every ingested event is a REAL event from the OTRF Mordor datasets (EVENT_FILES, mounted read-only from data/datasets), converted to the Wazuh alert
 // format exactly as scripts/datasets/replay.py does (same rule table, windows_event_rules.json) and walked in order, one per send, with the send time as
-// its timestamp and a unique id so the API does not de-duplicate a second pass. Nothing is generated. Sign-in is the console's: Keycloak authorization
-// code + PKCE for real users that exist in the realm (MGR_EMAIL, L2_EMAIL, MGR2_EMAIL), password from /secrets/loadtest_password.
+// its timestamp and a unique id so the API does not de-duplicate a second pass. Nothing is generated. Sign-in (AUTH, default local): the scan accounts
+// (MGR_EMAIL, L2_EMAIL, MGR2_EMAIL, e.g. manager@a.scan.example) through POST /v1/auth/login, or AUTH=oidc for Keycloak realm users (authorization code + PKCE);
+// the password is read from /secrets/loadtest_password (run.sh mounts LOADTEST_PASSWORD_FILE there) and is never printed.
 //
 // Ingest is synchronous in the API (an event is durable and its alert visible when POST /v1/ingest/events returns), so
 // the event lag IS the ingest request latency. constant-arrival-rate with enough VUs means requests start on schedule:
@@ -34,8 +35,8 @@ const REPORT_PER_MIN = Number(__ENV.REPORT_PER_MIN || 2);
 const STEPS = (__ENV.STEPS || '100,200,300,400,500,600').split(',').map(Number);
 const STEP_S = Number(__ENV.STEP_S || 60);
 const PASSWORD = open('/secrets/loadtest_password').trim();
-const EMAILS = { mgr: __ENV.MGR_EMAIL, l2: __ENV.L2_EMAIL, mgr2: __ENV.MGR2_EMAIL };   // Keycloak users (soc_manager, analyst_l2, a second tenant's manager)
-if (!EMAILS.mgr || !EMAILS.l2) throw new Error('set MGR_EMAIL and L2_EMAIL (users that exist in the Keycloak realm)');
+const EMAILS = { mgr: __ENV.MGR_EMAIL, l2: __ENV.L2_EMAIL, mgr2: __ENV.MGR2_EMAIL };   // soc_manager, responder_l2 (or analyst), a second tenant's manager
+if (!EMAILS.mgr || !EMAILS.l2) throw new Error('set MGR_EMAIL and L2_EMAIL (scan accounts, or Keycloak realm users with AUTH=oidc)');
 const EVENT_FILES = (__ENV.EVENT_FILES || '').split(',').filter(Boolean);   // container paths of Mordor JSON-lines files, see run.sh
 if (!EVENT_FILES.length) throw new Error('set EVENT_FILES (run.sh passes the fetched Mordor telemetry)');
 
@@ -102,7 +103,20 @@ export const options = {
 };
 
 const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+// AUTH=local (default): POST /v1/auth/login with the scan accounts' shared password (the scan overlay enables the audited break-glass login and lifts the
+// auth rate limit); AUTH=oidc: the console's Keycloak authorization code + PKCE for users that exist in the realm. Both return data.token.
+const AUTH = (__ENV.AUTH || 'local').toLowerCase();
+if (AUTH !== 'local' && AUTH !== 'oidc') throw new Error(`AUTH must be local or oidc, got ${AUTH}`);
+function loginLocal(email) {
+  const r = http.post(`${BASE}/v1/auth/login`, JSON.stringify({ email, password: PASSWORD }),
+    { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /auth/login' } });
+  if (r.status !== 200) throw new Error(`local login ${email} -> HTTP ${r.status} ${r.body && r.body.slice(0, 200)}`);
+  return r.json('data.token');
+}
 function login(email) {
+  return AUTH === 'oidc' ? loginOidc(email) : loginLocal(email);
+}
+function loginOidc(email) {
   const cfg = http.get(`${BASE}/v1/auth/oidc/config`, { tags: { name: 'GET /auth/oidc/config' } }).json('data');
   if (!cfg || !cfg.enabled) throw new Error('the API reports OIDC sign-in is not configured');
   const verifier = encoding.b64encode(crypto.randomBytes(48), 'rawurl');
@@ -189,7 +203,7 @@ function wazuhEvent(n) {
     timestamp: now.replace('Z', '+0000'), '@timestamp': now, id: `lt-${uid()}-${n}`,
     agent: { id: '000', name: host }, manager: { name: 'tp-loadtest' },
     rule: { id: `tp-replay-${eid}`, level, description: `${what} (Windows ${chan} ${eid}) from otrf-mordor`, groups: ['windows', 'replay', 'otrf-mordor'], firedtimes: 1, mail: false },
-    decoder: { name: 'windows_eventchannel' }, location: 'EventChannel',
+    decoder: { name: 'tp_replay' }, location: 'EventChannel',
     data: { win: { system: { eventID: String(eid), channel: chan, computer: host, providerName: ev.SourceName || ev.ProviderName || '', systemTime: now }, eventdata } },
     full_log: String(ev.Message || '').slice(0, 2000),
     replay: { dataset: 'otrf-mordor', original_timestamp: ev['@timestamp'] || null, source: 'loadtest', index: n % EVENTS.length },

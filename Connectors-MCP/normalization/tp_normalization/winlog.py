@@ -30,10 +30,11 @@ import xml.etree.ElementTree as ET
 from datetime import UTC
 from typing import Any
 
-from . import wazuh
+from . import powershell, wazuh
 from .core import NormalizeResult, ParseIssue, parse_timestamp
 
-PARSER_VERSION = "winlog-1.0.0"
+# winlog delegates to the Wazuh normalizer and the PowerShell extraction, so a change in either changes what it emits: the stamp names all three
+PARSER_VERSION = f"winlog-1.0.0+{wazuh.PARSER_VERSION}+{powershell.PARSER_VERSION}"
 
 # the canonical casing of the classic channels (nxlog writes some of them lower-case); the Windows rule sets and Sigma logsources key on these names
 _CHANNELS = {"security": "Security", "system": "System", "application": "Application", "windows powershell": "Windows PowerShell"}

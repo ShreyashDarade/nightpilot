@@ -46,6 +46,10 @@ export function emailConfig(v: { to: string; smtpHost: string; smtpPort: string;
   return out;
 }
 
+/** The API's delivery states are queued, retrying, delivered and dead (given up). Only a dead delivery of a real event can be put back in the queue (a test is never retried). */
+export const deliveryTone = (status: string): 'ok' | 'warn' | 'danger' => (status === 'delivered' ? 'ok' : status === 'retrying' || status === 'queued' ? 'warn' : 'danger');
+export const canRetryDelivery = (d: { status: string; event: string }): boolean => d.status === 'dead' && d.event !== 'test';
+
 function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; onClose: () => void }) {
   const m = useChannelMutations();
   const { toast, fromError } = useToast();
@@ -212,10 +216,10 @@ function DeliveryLog() {
                   <td className="whitespace-nowrap px-4 py-1.5 text-xs text-subtle"><Time iso={d.at} /></td>
                   <td className="px-4 py-1.5 font-mono text-xs">{d.channel_id}</td>
                   <td className="px-4 py-1.5 font-mono text-xs">{d.event}</td>
-                  <td className="px-4 py-1.5"><Pill tone={d.status === 'delivered' ? 'ok' : d.status === 'retrying' ? 'warn' : 'danger'}>{d.status}</Pill></td>
+                  <td className="px-4 py-1.5"><Pill tone={deliveryTone(d.status)}>{d.status}</Pill></td>
                   <td className="num px-4 py-1.5">{d.attempts}</td>
                   <td className="px-4 py-1.5 text-xs text-muted">{d.http_status ? `HTTP ${d.http_status}` : ''}{d.error ? ` · ${d.error}` : ''}</td>
-                  <td className="px-2 py-1.5 text-right">{d.status === 'failed' && <RetryButton id={d.id} />}</td>
+                  <td className="px-2 py-1.5 text-right">{canRetryDelivery(d) && <RetryButton id={d.id} />}</td>
                 </tr>
               ))}
               {!q.data?.length && <tr><td colSpan={7} className="px-4 py-3 text-subtle">No deliveries yet.</td></tr>}

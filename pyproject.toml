@@ -45,6 +45,7 @@ members = [
   "Connectors-MCP/normalization",
   "Connectors-MCP/enrichment",
   "Backend/authz",
+  "Backend/detectors",
 ]
 
 [tool.uv.sources]
@@ -59,7 +60,7 @@ triagepilot-evals = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests/backend", "tests/ai", "tests/contract"]
-pythonpath = ["tests/backend/support", "tests/ai/support", "scripts/datasets"]
+pythonpath = ["tests/backend/support", "tests/ai/support", "tests/shared", "scripts/datasets"]
 addopts = "-q"
 
 [tool.ruff]

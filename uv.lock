@@ -16,6 +16,7 @@ members = [
     "triagepilot-cases",
     "triagepilot-connectors",
     "triagepilot-correlation",
+    "triagepilot-detectors",
     "triagepilot-enrichment",
     "triagepilot-evals",
     "triagepilot-ingestion",
@@ -3221,6 +3222,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
+
+[[package]]
+name = "triagepilot-detectors"
+version = "0.1.0"
+source = { editable = "Backend/detectors" }
+dependencies = [
+    { name = "triagepilot-enrichment" },
+    { name = "triagepilot-schemas" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
+]
 
 [[package]]
 name = "triagepilot-enrichment"

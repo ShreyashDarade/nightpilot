@@ -26,7 +26,7 @@ export const qkSessions = {
 };
 
 /** Newest activity first, at most 50. */
-export const useMySessions = () => useQuery({ queryKey: qkSessions.mine, queryFn: () => unwrap(http.get<SessionInfo[]>('/v1/me/sessions')), retry });
+export const useMySessions = () => useQuery({ queryKey: qkSessions.mine, queryFn: () => unwrap(http.get<SessionInfo[]>('/v1/me/sessions')), retry, refetchInterval: 30_000 }); // a sign-in on another device appears without a reload
 
 /** Admin (users:manage): the sessions of a user in the admin's tenant. */
 export const useUserSessions = (userId: string | null) =>

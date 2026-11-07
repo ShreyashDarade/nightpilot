@@ -290,6 +290,17 @@ export function typedConfig(fields: ConnectorTypeField[], values: Record<string,
   }
   return out;
 }
+/**
+ * PATCH /v1/connectors/{id} merges `config`: a key left out keeps its stored value, an explicit null removes it. So a form field that was emptied must be sent as null, or the old value stays.
+ * Returns `{ field: null }` for each manifest field the user blanked that has a stored value; fields that were already empty are not mentioned.
+ */
+export function clearedConfig(fields: ConnectorTypeField[], values: Record<string, string>, stored: Record<string, unknown>): Record<string, null> {
+  const out: Record<string, null> = {};
+  for (const f of fields) {
+    if ((values[f.name] ?? '') === '' && stored[f.name] !== undefined && stored[f.name] !== null) out[f.name] = null;
+  }
+  return out;
+}
 /** Range and required checks per field; returns messages keyed by field name. */
 export function configErrors(fields: ConnectorTypeField[], values: Record<string, string>): Record<string, string> {
   const e: Record<string, string> = {};

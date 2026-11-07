@@ -75,7 +75,8 @@ test('your sessions: list, sign out another device, sign out everywhere else (tw
     const c = await ctxC.newPage();
     await signIn(c, 'analyst', OTHER_TENANT);
     const idC = await currentId(c);
-    await goTo(a, '/account', /Account/);
+    await a.reload(); // the page is already open on /account: a person coming back to it sees the new sign-in after a reload (it also refreshes by itself every 30 s)
+    await expect(a.getByRole('heading', { name: 'Your sessions' })).toBeVisible();
     await expect(table.locator(`tr[data-session-id="${idC}"]`)).toBeVisible();
     await a.getByRole('button', { name: 'Sign out everywhere else' }).click();
     const toast = a.getByText(/Signed out \d+ other sessions?/).first();

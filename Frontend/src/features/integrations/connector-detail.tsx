@@ -1,6 +1,6 @@
 import { KeyRound, RadioTower, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { canPoll, configErrors, configValues, jobEvents, jobFinished, jobPercent, typedConfig, useConnectorAdmin, useConnectorJobs, useConnectorTypes } from '@/api/hooks/admin';
+import { canPoll, configErrors, configValues, jobEvents, jobFinished, jobPercent, typedConfig, clearedConfig, useConnectorAdmin, useConnectorJobs, useConnectorTypes } from '@/api/hooks/admin';
 import { ConfigFieldInput } from './config-fields';
 import type { Connector } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -29,7 +29,7 @@ function SettingsTab({ c, can }: { c: Connector; can: boolean }) {
   const errors = configErrors(fields, values);
   async function save() {
     try {
-      const r = await m.patch.mutateAsync({ id: c.id, name: name.trim(), config: { ...(c.config ?? {}), ...typedConfig(fields, values) } });
+      const r = await m.patch.mutateAsync({ id: c.id, name: name.trim(), config: { ...(c.config ?? {}), ...typedConfig(fields, values), ...clearedConfig(fields, values, c.config ?? {}) } });
       toast({ tone: 'success', title: 'Connector updated', description: `Config v${r.config_version}. Backoff and any credential block were reset.` });
     } catch (e) {
       fromError(e, 'Could not update the connector');

@@ -58,7 +58,7 @@ test('rule runtime: a real promoted SigmaHQ rule fires on real DEV-capture event
 
   const all = await rules();
   if (all.length > 0 && !('runtime' in all[0]!)) { // any rule will do: every rule carries the block once the runtime is there
-    test.info().annotations.push({ type: 'unverified', description: 'this stack's API has no rule runtime yet (GET /v1/rules carries no "runtime" block)' });
+    test.info().annotations.push({ type: 'unverified', description: "this stack's API has no rule runtime yet (GET /v1/rules carries no 'runtime' block)" });
     test.skip(true, 'no rule runtime on this stack');
   }
 
@@ -80,7 +80,7 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
   expect(imp.status, JSON.stringify(imp.error)).toBe(201);
   const rule = imp.data!;
   if (!('runtime' in rule)) {
-    test.info().annotations.push({ type: 'unverified', description: 'this stack's API has no rule runtime yet' });
+    test.info().annotations.push({ type: 'unverified', description: "this stack's API has no rule runtime yet" });
     test.skip(true, 'no rule runtime on this stack');
   }
   const t = await responder.post<Rule>(`/v1/rules/${rule.id}/test`);
@@ -130,7 +130,8 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
   await expect(row.first()).toBeVisible({ timeout: 30_000 });
   await expect(row.first().getByText('TriagePilot rule')).toBeVisible();
   await page.getByLabel('Detection source').selectOption('siem');
-  await expect(page.getByRole('table', { name: 'Alerts' }).getByRole('row').filter({ hasText: host })).toHaveCount(0, { timeout: 30_000 });
+  // "SIEM rule" keeps the alerts the SIEM itself raised on this host (the source alert is unchanged) and drops the one this rule raised, whose title is the rule's
+  await expect(page.getByRole('table', { name: 'Alerts' }).getByRole('row').filter({ hasText: ruleTitle })).toHaveCount(0, { timeout: 30_000 });
 
   await page.goto(`/alerts/${alert!.id}`);
   const by = page.getByTestId('detected-by');

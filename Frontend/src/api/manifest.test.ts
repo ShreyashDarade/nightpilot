@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canBackfill, canPoll, configErrors, configValues, normalizeManifest, typedConfig } from './hooks/admin';
+import { canBackfill, canPoll, clearedConfig, configErrors, configValues, normalizeManifest, typedConfig } from './hooks/admin';
 
 // Shape served by the API's GET /v1/connector-types (trimmed).
 const WAZUH = {
@@ -50,5 +50,13 @@ describe('connector manifest normalisation', () => {
     expect(typedConfig(m.config_fields, { ...v, base_url: 'https://x', verify_tls: 'false' })).toEqual({ base_url: 'https://x', auth: 'basic', verify_tls: false, poll_interval_s: 60 });
     const b = normalizeManifest(BRIDGE);
     expect(typedConfig(b.config_fields, { supported_actions: 'isolate_host,block_ip' })).toEqual({ supported_actions: ['isolate_host', 'block_ip'] });
+  });
+
+  it('sends null for a field the user emptied, so the merge-patch removes the stored value', () => {
+    const fields = normalizeManifest(WAZUH).config_fields;
+    const stored = { base_url: 'https://wazuh-indexer:9200', auth: 'basic', poll_interval_s: 60 };
+    expect(clearedConfig(fields, { base_url: 'https://wazuh-indexer:9200', auth: '', verify_tls: '', poll_interval_s: '60' }, stored)).toEqual({ auth: null });
+    expect(clearedConfig(fields, { base_url: 'https://x', auth: 'basic', poll_interval_s: '60' }, stored)).toEqual({});
+    expect(clearedConfig(fields, { base_url: '', auth: '', poll_interval_s: '' }, { base_url: null })).toEqual({});
   });
 });

@@ -7,6 +7,8 @@ Normalized fields written here (each only when the source carried a valid value)
   process_name, command_line, parent_process, parent_command_line, working_dir, pid, parent_pid, original_file_name, integrity_level, target_process, granted_access,
   image_loaded, signed, signature, file_path, hashes (raw Sysmon string), hash_sha256, hash_md5, hash_sha1, hash_imphash, dest_ip, dst_ip, dest_port, src_ip, src_port,
   dest_host, protocol, initiated, dns_query, dns_answer, registry_path, registry_value, registry_action, file_event
+plus the rows of SYSMON_EXTRA_FIELDS (create_remote_thread, pipe, driver and Windows Security / System event data: source_image, target_image, start_address, pipe_name, pipe_event,
+signature_status, file_description, product_name, company, call_trace, object_name, share_name, service_file_name, ...)
 plus ENTITIES: process (the executable), file_hash (md5 / sha256), domain (a resolved or contacted name), ip, user.
 
 Every value is UNTRUSTED TEXT from a log. Rules applied to all of it:
@@ -219,12 +221,44 @@ SYSMON_EVENT_TYPES: dict[str, tuple[str, int | None]] = {
     "1": ("process_start", 1007), "3": ("network_conn", 4001), "7": ("image_load", 1005), "8": ("remote_thread", 1007), "10": ("process_access", 1007),
     "11": ("file_create", 1001), "12": ("registry_change", None), "13": ("registry_set", None), "14": ("registry_change", None), "22": ("dns_query", 4003),
     "23": ("file_delete", 1001), "26": ("file_delete", 1001),
+    # OCSF classes of the categories added for the Sigma Windows rule sets: a driver load is a kernel-module load, so it shares Module Activity (1005) with an image load; a named
+    # pipe is an object of the file system (OCSF's `file` type_id 2 is "Named Pipe"), so pipe create / connect are File System Activity (1001); a file creation-time change and a
+    # file stream creation are file activities too (1001); CreateRemoteThread keeps Process Activity (1007, its "inject" activity)
+    "2": ("file_time_changed", 1001), "6": ("driver_load", 1005), "15": ("file_stream_created", 1001), "17": ("pipe_created", 1001), "18": ("pipe_created", 1001),
 }
+
+# Extra Sysmon / Windows event fields: (Wazuh data.win.eventdata name, normalized field, kind). Written as rows so source discovery (core.assigned_field_names) sees them; each is taken
+# only when the event really carries it, and only as a valid scalar of its kind (anything else stays in `extensions`). Sysmon 8: start_*, new_thread_id, source/target pid and guid;
+# Sysmon 7 / 1: file_description, product_name, company, file_version, signature_status (the file's version-info resource, not the rule's description); Sysmon 10: call_trace;
+# Sysmon 6: signature_status; Sysmon 17/18: pipe_name, process_guid; Security 4697 / 5140 / 5145 / 4656 / 4663 / 4657 / 4698 / 4702 / 4720 / 4738 / 5156 / 5379 / 5447 / 4776 / 4611 / 4624,
+# System 7045 and 16, Windows Firewall 2004: the rest (every one of them is carried by a real event in the repo's captures).
+SYSMON_EXTRA_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("startAddress", "start_address", "short"), ("startFunction", "start_function", "short"), ("startModule", "start_module", "path"), ("newThreadId", "new_thread_id", "int"),
+    ("sourceProcessId", "source_pid", "int"), ("targetProcessId", "target_pid", "int"), ("sourceProcessGuid", "source_process_guid", "short"),
+    ("targetProcessGuid", "target_process_guid", "short"), ("processGuid", "process_guid", "short"), ("pipeName", "pipe_name", "path"),
+    ("signatureStatus", "signature_status", "short"), ("description", "file_description", "text"), ("product", "product_name", "text"), ("company", "company", "text"),
+    ("fileVersion", "file_version", "text"), ("callTrace", "call_trace", "text"), ("serviceFileName", "service_file_name", "text"), ("imagePath", "image_path", "text"),
+    ("shareName", "share_name", "short"), ("relativeTargetName", "relative_target_name", "path"), ("objectName", "object_name", "path"), ("objectType", "object_type", "short"),
+    ("objectValueName", "object_value_name", "path"), ("newValue", "new_value", "text"), ("accessMask", "access_mask", "short"), ("application", "application", "path"),
+    ("targetName", "target_name", "text"), ("authenticationPackageName", "authentication_package_name", "short"), ("logonProcessName", "logon_process_name", "short"),
+    ("workstation", "workstation", "short"), ("serviceStartType", "service_start_type", "short"), ("serviceType", "service_type", "short"), ("startType", "start_type", "short"),
+    ("taskContent", "task_content", "text"), ("taskContentNew", "task_content_new", "text"), ("privilegeList", "privilege_list", "text"), ("objectServer", "object_server", "short"),
+    ("accessList", "access_list", "text"), ("properties", "properties", "text"), ("clientProcessId", "client_process_id", "int"), ("hiveName", "hive_name", "path"),
+    ("modifyingApplication", "modifying_application", "path"), ("origin", "origin", "short"), ("action", "action", "short"), ("filterName", "filter_name", "short"),
+    ("samAccountName", "sam_account_name", "short"), ("subjectDomainName", "subject_domain_name", "short"), ("oldValue", "old_value", "text"),
+)
+
+
+_KIND_CHECKS = {"path": path_text, "text": long_text, "short": short_text, "int": as_int}
+_PIPE_EVENTS = {"createpipe": "created", "connectpipe": "connected"}
 
 
 def extract_sysmon(ed: CIDict, fields: dict[str, Any], entities: list[Entity]) -> None:
     """Fields of a Sysmon event from a Wazuh `data.win.eventdata` object. Existing fields keep their names; everything here is additive."""
-    image = ed.pop("image", "sourceImage", check=path_text)
+    source_image = ed.pop("sourceImage", check=path_text)  # Sysmon 8 / 10: the process that created the thread / opened the handle (also the event's process_name, as before)
+    image = ed.pop("image", check=path_text) or source_image
+    if source_image:
+        fields["source_image"] = source_image
     if image:
         fields.setdefault("process_name", image)
         add_entity(entities, "process", image)
@@ -251,6 +285,7 @@ def extract_sysmon(ed: CIDict, fields: dict[str, Any], entities: list[Entity]) -
     target = ed.pop("targetImage", check=path_text)
     if target:
         fields.setdefault("target_process", target)
+        fields["target_image"] = target  # the Sigma name for the same value (Sysmon 8 and 10)
         add_entity(entities, "process", target)
     loaded = ed.pop("imageLoaded", check=path_text)
     if loaded:
@@ -263,7 +298,7 @@ def extract_sysmon(ed: CIDict, fields: dict[str, Any], entities: list[Entity]) -
     if path:
         fields.setdefault("file_path", path)
 
-    raw_hashes = ed.pop("hashes", check=long_text)
+    raw_hashes = ed.pop("hashes", "hash", check=long_text)  # Sysmon 15 calls it `Hash`: same "ALGO=hex" text
     if raw_hashes:
         fields.setdefault("hashes", clip(raw_hashes))
         put_hashes(fields, entities, parse_hashes(raw_hashes))
@@ -302,6 +337,19 @@ def extract_sysmon(ed: CIDict, fields: dict[str, Any], entities: list[Entity]) -
     action = ed.pop("eventType", check=short_text) if reg else None
     if action:
         fields.setdefault("registry_action", action)
+
+    for src, name, kind in SYSMON_EXTRA_FIELDS:
+        check = _KIND_CHECKS[kind]
+        v = ed.pop(src, check=check)
+        if v is not None:
+            fields.setdefault(name, v)
+    if fields.get("pipe_name") is not None:  # Sysmon 17 (CreatePipe) / 18 (ConnectPipe): whether the pipe was created or connected to
+        kind_raw = ed.pop("eventType", check=short_text)
+        pipe_event = _PIPE_EVENTS.get(kind_raw.lower()) if kind_raw else None
+        if pipe_event:
+            fields["pipe_event"] = pipe_event
+        elif kind_raw:
+            ed.d.setdefault("eventType", kind_raw)  # not a pipe verb we know: keep it where it was
 
     user = ed.pop("user", check=short_text)
     if user:

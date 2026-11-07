@@ -32,6 +32,7 @@ from .endpoint import (
     valid_hash,
     valid_port,
 )
+from .powershell import extract_powershell
 
 PARSER_VERSION = "wazuh-1.2.0"
 
@@ -73,9 +74,10 @@ def _event_type(groups: list[str], win_event_id: str | None, description: str, p
     sid = _sysmon_id(groups, win_event_id, provider)
     if sid in SYSMON_EVENT_TYPES:  # Sysmon event ids keep their own types instead of collapsing to process_start / alert
         return SYSMON_EVENT_TYPES[sid]
-    if win_event_id in {"1", "4688"} or "process" in g or "sysmon_event1" in g or "audit_command" in g:
+    # event id 1 (and 3 below) means process creation (network connection) only for Sysmon, and a provider that is not Sysmon names another event (System 1, MSExchange Management 1)
+    if win_event_id == "4688" or win_event_id == "1" and not provider or "process" in g or "sysmon_event1" in g or "audit_command" in g:
         return "process_start", 1007
-    if win_event_id == "3" or "sysmon_event3" in g or "network" in g:
+    if win_event_id == "3" and not provider or "sysmon_event3" in g or "network" in g:
         return "network_conn", 4001
     if "syscheck" in g or "ossec" in g and "file" in d:
         return "file_change", 1001
@@ -86,6 +88,37 @@ def _event_type(groups: list[str], win_event_id: str | None, description: str, p
     return "alert", None
 
 
+_JSON_ESCAPE = re.compile(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})')
+_JSON_UNESCAPED = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+_XML_ENTITY = re.compile(r"&(amp|lt|gt|quot|apos);")
+_XML_UNESCAPED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+
+
+def undo_decoder_escaping(s: str) -> str:
+    """The inverse of what Wazuh's ``windows_eventchannel`` decoder does to a value: the event's XML text is JSON-escaped (every backslash doubled, quotes, newlines and tabs as
+    escape sequences) and its XML entities are left as they are. Measured on real manager alerts against the capture they came from: 2,686 of 12,268 values were exactly the
+    JSON-escaped form of the raw value (2,668 held a backslash). Left alone, ``C:\\\\Windows\\\\Temp\\\\x.exe`` can never match a Sigma pattern with ``\\Windows\\Temp\\``."""
+    if "\\" in s:
+        s = _JSON_ESCAPE.sub(lambda m: _JSON_UNESCAPED.get(m.group(1)) or chr(int(m.group(1)[1:], 16)), s)
+    if "&" in s:
+        s = _XML_ENTITY.sub(lambda m: _XML_UNESCAPED[m.group(1)], s)
+    return s
+
+
+def _unescape_eventchannel(rest: dict[str, Any]) -> None:
+    """In place, for an alert that really went through the Windows eventchannel decoder (decoder.name == windows_eventchannel): undo its escaping of the win.* values. Alerts of
+    any other decoder, and raw events (the `winlog` source names its decoder differently), are never touched."""
+    win = get_path(rest, "data.win")
+    if get_path(rest, "decoder.name") != "windows_eventchannel" or not isinstance(win, dict):
+        return
+    for section in ("system", "eventdata"):
+        d = win.get(section)
+        if isinstance(d, dict):
+            for k, v in list(d.items()):
+                if isinstance(v, str):
+                    d[k] = undo_decoder_escaping(v)
+
+
 def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> NormalizeResult:
     if not isinstance(raw, dict):
         return NormalizeResult(
@@ -93,6 +126,7 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
         )
     issues: list[ParseIssue] = []
     rest = snapshot_remaining(raw)
+    _unescape_eventchannel(rest)
 
     ts_raw = pop_path(rest, "timestamp")
     event_time = parse_timestamp(ts_raw)
@@ -189,9 +223,25 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
     if provider:
         pop_path(rest, "data.win.system.providerName")
         fields["win_provider"] = provider
+    channel = short_text(get_path(rest, "data.win.system.channel"))  # the event log the event came from (Security, System, Microsoft-Windows-Sysmon/Operational, ...): Sigma `Channel`
+    if channel:
+        fields["win_channel"] = channel  # copied, not popped: the original stays in extensions
+
+    # PowerShell events (4104 script block, 4103 module logging, classic 400/403/600/800): read before the generic Windows extraction so their keys are consumed here
+    ed_raw = get_path(rest, "data.win.eventdata")
+    sys_rest = get_path(rest, "data.win.system")  # the decoder-unescaped system block; eventID and providerName were popped above, so they are put back for the lookup
+    ps_system = dict(sys_rest) if isinstance(sys_rest, dict) else {}
+    ps_system["eventID"] = win_id
+    if provider:
+        ps_system["providerName"] = provider
+    ps = extract_powershell(ps_system, CIDict(ed_raw if isinstance(ed_raw, dict) else None), full_log)
+    if ps is not None:
+        for name, value in ps.fields.items():
+            fields.setdefault(name, value)
+        for ent in ps.entities:
+            add_entity(entities, ent.kind, ent.value)
 
     # Sysmon / Windows event data (process, parent, command line, hashes, network, file, registry, DNS): case-insensitive keys, validated values, extensions keep the rest
-    ed_raw = get_path(rest, "data.win.eventdata")
     if isinstance(ed_raw, dict):
         extract_sysmon(CIDict(ed_raw), fields, entities)
         if not ed_raw:
@@ -209,6 +259,10 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
         fields.setdefault("file_path", path)
 
     event_type, ocsf = _event_type(groups, win_id, description, provider)
+    if event_type == "pipe_created" and "pipe_event" not in fields:  # Sysmon 17 / 18 whose `eventType` data field is absent (the replay of a capture drops it): the event id says which
+        fields["pipe_event"] = {"17": "created", "18": "connected"}.get(_sysmon_id(groups, win_id, provider) or "")
+    if ps is not None:  # a PowerShell event keeps its own type whatever rule fired on it (the generic mapping would call it "alert")
+        event_type, ocsf = ps.event_type, ps.ocsf_class
     if not entities:
         issues.append(ParseIssue("NO_ENTITIES", "$", "no host/user/ip entities could be extracted"))
 

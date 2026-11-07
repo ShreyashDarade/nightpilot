@@ -56,6 +56,7 @@ import base64
 import hashlib
 import json
 import re
+import ssl
 import subprocess
 import sys
 import threading
@@ -122,7 +123,7 @@ def to_alert(ev: dict, *, dataset: str, src: str, line: int, ts: datetime, origi
         "manager": {"name": "tp-replay"},
         "rule": {"id": f"tp-replay-{eid}", "level": level, "description": f"{what} (Windows {chan} {eid}) from {dataset}", "groups": ["windows", "replay", dataset],
                  "firedtimes": 1, "mail": False},
-        "decoder": {"name": "windows_eventchannel"},
+        "decoder": {"name": "tp_replay"},  # honest: Wazuh's decoder never saw these events, and the values are the capture's own (a real decoder JSON-escapes them: wazuh.py undoes that for decoder windows_eventchannel only)
         "location": "EventChannel",
         "data": {"win": {"system": system, "eventdata": eventdata}},
         "full_log": (ev.get("Message") or "")[:2000],
@@ -137,10 +138,20 @@ def datasets(root: Path):
         yield "evtx:" + p.stem, p
 
 
+INDEXER_ACCESS: dict = {"auth": None, "ctx": None}  # set from --indexer-user/--indexer-password-file/--indexer-ca-file; the password is only ever sent, never printed
+
+
+def _indexer_open(req: urllib.request.Request, timeout: float):
+    """urlopen for the Wazuh indexer: HTTPS verified against --indexer-ca-file and basic credentials from --indexer-password-file, when given (the security plugin on)."""
+    if INDEXER_ACCESS["auth"]:
+        req.add_header("Authorization", f"Basic {INDEXER_ACCESS['auth']}")
+    return urllib.request.urlopen(req, timeout=timeout, context=INDEXER_ACCESS["ctx"])  # noqa: S310 - the indexer URL is the operator's
+
+
 def bulk(indexer: str, docs: list[tuple[str, str, dict]]) -> int:
     body = "".join(json.dumps({"index": {"_index": idx, "_id": did}}) + "\n" + json.dumps(d) + "\n" for idx, did, d in docs).encode()
     req = urllib.request.Request(indexer.rstrip("/") + "/_bulk", data=body, headers={"Content-Type": "application/x-ndjson"}, method="POST")
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with _indexer_open(req, 120) as r:
         out = json.loads(r.read())
     if out.get("errors"):
         bad = [i for i in out["items"] if next(iter(i.values())).get("error")]
@@ -449,7 +460,7 @@ def _inject(a: argparse.Namespace, sets: list) -> int:
 
 def _search(indexer: str, body: dict) -> dict:
     req = urllib.request.Request(indexer.rstrip("/") + "/wazuh-alerts-*/_search", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with _indexer_open(req, 120) as r:
         return json.loads(r.read())
 
 
@@ -482,7 +493,7 @@ def _readback(a: argparse.Namespace) -> int:
 
 def _post(indexer: str, path: str, body: dict, method: str = "POST") -> dict:
     req = urllib.request.Request(indexer.rstrip("/") + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method=method)
-    with urllib.request.urlopen(req, timeout=300) as r:
+    with _indexer_open(req, 300) as r:
         return json.loads(r.read())
 
 
@@ -613,6 +624,9 @@ def main(argv=None) -> int:
     ap.add_argument("--per-set", type=int, default=400, help="max alerts per dataset file (the highest-level ones first, then chronological)")
     ap.add_argument("--no-retime", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--indexer-user", help="Wazuh indexer: basic-auth user (the security plugin on)")
+    ap.add_argument("--indexer-password-file", help="Wazuh indexer: file holding that user's password (read, never printed)")
+    ap.add_argument("--indexer-ca-file", help="Wazuh indexer: CA bundle that signed its certificate (use with an https:// --indexer)")
     ap.add_argument("--elastic", metavar="URL", help="write the same events as Elastic detection-engine alert documents to this Elasticsearch (see elastic_layout.py) instead of Wazuh")
     ap.add_argument("--elastic-user", help="--elastic: user that may create the alerts index and write to it (a lab-only user; never the connector's read-only one)")
     ap.add_argument("--elastic-password-file", help="--elastic: file holding that user's password")
@@ -629,6 +643,14 @@ def main(argv=None) -> int:
     ap.add_argument("--run-dir", default="data/replay", help="inject/readback: where run records live")
     ap.add_argument("--settle-s", type=float, default=90.0, help="readback: how long to wait for the alert count to stop moving")
     a = ap.parse_args(argv)
+    if a.indexer_password_file or a.indexer_user:
+        pw = Path(a.indexer_password_file).read_text(encoding="utf-8").strip() if a.indexer_password_file else ""
+        if not (a.indexer_user and pw):
+            print("--indexer-user and --indexer-password-file go together", file=sys.stderr)
+            return 2
+        INDEXER_ACCESS["auth"] = base64.b64encode(f"{a.indexer_user}:{pw}".encode()).decode()
+    if a.indexer_ca_file:
+        INDEXER_ACCESS["ctx"] = ssl.create_default_context(cafile=a.indexer_ca_file)
     if a.elastic:
         return elastic_replay(a)
     if a.through_wazuh:
@@ -675,7 +697,7 @@ def main(argv=None) -> int:
               + (f" ({cov['channel_case_mismatch_events']} only because of channel-name case)" if cov["channel_case_mismatch_events"] else "")
               + f"; top: {', '.join(f'{k} x{v}' for k, v in list(cov['top_unmapped'].items())[:4])}")
     if not a.dry_run:
-        urllib.request.urlopen(urllib.request.Request(a.indexer.rstrip("/") + "/wazuh-alerts-*/_refresh", method="POST"), timeout=60).read()
+        _indexer_open(urllib.request.Request(a.indexer.rstrip("/") + "/wazuh-alerts-*/_refresh", method="POST"), 60).read()
     print("NOTE direct mode assigns ONE rule id per Windows event type (tp-replay-<id>) and drops unmapped types: it loads events, it does not measure detection. "
           "Use --through-wazuh for per-event detection by Wazuh's own rules.", file=sys.stderr)
     print(json.dumps({"mode": "direct", "caveat": "one rule id per event type; unmapped event types raise no alert; not a detection-quality measure; use --through-wazuh",

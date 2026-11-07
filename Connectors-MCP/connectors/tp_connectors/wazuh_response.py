@@ -100,11 +100,13 @@ class WazuhActiveResponse:
         agent_ids: Sequence[str] = (),
         host_agent_ids: Mapping[str, str] | None = None,
         commands: dict[str, str] | None = None,
+        indexer_auth: tuple[str, str] | None = None,
     ) -> None:
         self._http = client
         self._manager = manager_url.rstrip("/")
         self._auth = (username, password)
         self._indexer = indexer_url.rstrip("/") if indexer_url else None
+        self._indexer_auth = indexer_auth  # (user, password) for the indexer's security plugin; TLS trust comes from the client the caller passes in
         self._agent_ids = [str(a) for a in agent_ids]
         self._host_ids = {str(k).strip().lower(): str(v).strip() for k, v in (host_agent_ids or {}).items() if str(k).strip() and str(v).strip()}
         self._commands = {**DEFAULT_COMMANDS, **(commands or {})}
@@ -205,7 +207,22 @@ class WazuhActiveResponse:
         diag.append(f"{active} active agent(s)." if isinstance(active, int) else "Agent summary not available.")
         if not self._agent_ids:
             diag.append("No agent_ids configured: block_ip and disable_account will be refused until agents are named.")
-        return True, diag
+        ok = True
+        if self._indexer:  # confirmation reads the indexer: a connection test that ignores it would not tell the truth about "executed"
+            try:
+                r = self._http.get(f"{self._indexer}/", auth=self._indexer_auth)
+                if r.status_code in (401, 403):
+                    ok = False
+                    diag.append("The indexer rejected the credentials.")
+                elif r.status_code >= 400:
+                    ok = False
+                    diag.append("The indexer is not reachable.")
+                else:
+                    diag.append("Indexer reachable and credentials accepted.")
+            except httpx.HTTPError:
+                ok = False
+                diag.append("The indexer is not reachable.")
+        return ok, diag
 
     def dry_run(self, action_type: str, target: str) -> dict[str, Any]:
         """What would run and where. Read-only against the manager (agent lookup); nothing is sent to an agent."""
@@ -305,9 +322,11 @@ class WazuhActiveResponse:
         deadline = time.monotonic() + timeout_s
         while True:
             try:
-                r = self._http.post(f"{self._indexer}/wazuh-alerts-*/_search", json=query)
+                r = self._http.post(f"{self._indexer}/wazuh-alerts-*/_search", json=query, auth=self._indexer_auth)
             except httpx.HTTPError as e:
                 raise ResponseError("unavailable", detail=type(e).__name__) from e
+            if r.status_code in (401, 403):  # the indexer refused the connector's credentials: say so, so the console can ("indexer credentials refused")
+                raise ResponseError("auth_failed", detail="indexer")
             if r.status_code >= 400:
                 raise ResponseError("unavailable", detail=f"status {r.status_code}")
             hits = ((r.json().get("hits") or {}).get("hits")) if r.headers.get("content-type", "").startswith("application/json") else None

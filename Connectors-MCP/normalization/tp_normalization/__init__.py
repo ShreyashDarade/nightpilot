@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from . import elastic, infra, wazuh
+from . import elastic, infra, wazuh, winlog
 from .core import NormalizeResult, ParseIssue
 
 NORMALIZERS: dict[str, Callable[..., NormalizeResult]] = {
     "wazuh": wazuh.normalize,
+    "winlog": winlog.normalize,
     "elastic": elastic.normalize,
     "k8s_audit": infra.normalize_k8s_audit,
     "proxy": infra.normalize_proxy,
@@ -19,7 +20,7 @@ NORMALIZERS: dict[str, Callable[..., NormalizeResult]] = {
     "decoy": infra.normalize_decoy,
 }
 
-PARSER_VERSIONS = {"wazuh": wazuh.PARSER_VERSION, "elastic": elastic.PARSER_VERSION, "infra": infra.PARSER_VERSION}
+PARSER_VERSIONS = {"wazuh": wazuh.PARSER_VERSION, "winlog": winlog.PARSER_VERSION, "elastic": elastic.PARSER_VERSION, "infra": infra.PARSER_VERSION}
 
 
 def supported_sources() -> list[str]:

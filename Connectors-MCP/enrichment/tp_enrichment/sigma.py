@@ -59,7 +59,35 @@ SUPPORTED_LOGSOURCES: dict[tuple[str | None, str | None, str | None], LogsourceS
     ("registry_add", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_set", "registry_change"), "Sysmon events 12/13; ECS registry events"),
     ("registry_delete", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_change",), "Sysmon events 12/14; ECS registry deletions"),
     ("registry_event", "windows", None): LogsourceSupport(("wazuh", "elastic"), ("registry_set", "registry_change"), "Sysmon events 12/13/14; ECS registry events"),
+    ("create_remote_thread", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("remote_thread",), "Sysmon event 8 via Wazuh (OCSF 1007 process activity)"),
+    ("pipe_created", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("pipe_created",), "Sysmon events 17 (pipe created) and 18 (pipe connected) via Wazuh; fields.pipe_event says which (OCSF 1001)"),
+    ("driver_load", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("driver_load",), "Sysmon event 6 via Wazuh (OCSF 1005 module activity)"),
+    ("file_delete", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("file_delete",), "Sysmon events 23 (archived) and 26 (logged) via Wazuh"),
+    ("file_change", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("file_time_changed",), "Sysmon event 2 (file creation time changed) via Wazuh"),
+    ("create_stream_hash", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("file_stream_created",), "Sysmon event 15 (alternate data stream created) via Wazuh"),
+    # PowerShell (tp_normalization.powershell): the Sigma categories are the Windows channel + EventID pairs the SigmaHQ pipelines define. The event type does not carry the EventID, so the
+    # classic categories (400 / 403 / 600 / 800) all select `powershell_classic`; `fields.win_event_id` tells them apart. No SigmaHQ rule uses ps_classic_script_start or the
+    # (None, windows, powershell) service spelling today; both are served because the events exist and the same normalizer covers them.
+    ("ps_script", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("powershell_script",), "PowerShell/Operational 4104 script block"),
+    ("ps_module", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("powershell_module",), "PowerShell/Operational 4103 module / pipeline logging"),
+    ("ps_classic_start", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("powershell_classic",), "Windows PowerShell 400 / 403 engine state changes"),
+    ("ps_classic_provider_start", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("powershell_classic",), "Windows PowerShell 600 provider lifecycle (and 800 pipeline execution)"),
+    ("ps_classic_script_start", "windows", None): LogsourceSupport(("wazuh", "winlog"), ("powershell_classic",), "Windows PowerShell 800 pipeline execution"),
+    (None, "windows", "powershell"): LogsourceSupport(("wazuh", "winlog"), ("powershell_script", "powershell_module"), "PowerShell/Operational 4103 and 4104"),
+    (None, "windows", "powershell-classic"): LogsourceSupport(("wazuh", "winlog"), ("powershell_classic",), "Windows PowerShell classic channel (400 / 403 / 600 / 800)"),
     (None, "windows", "security"): LogsourceSupport(("wazuh",), ("auth_success", "auth_failed", "process_start", "alert"), "Windows Security event ids (4624, 4688, ...) through Wazuh"),
+    # Windows event-log channels served through the same windows_eventchannel decoder as Security: the normalizer is channel-agnostic, so each event is `alert` with win_event_id,
+    # win_provider, win_channel and the event's own data fields (a rule is only importable when ALL its fields are mapped). Entries exist only for channels with real events in
+    # the repo's captures (System, Application, BITS-Client, TaskScheduler, TerminalServices-LocalSessionManager, Windows Firewall, MSExchange Management); Windows Defender is
+    # named by the task and served the same way but no capture holds a Defender event, so it is UNVERIFIED against real data.
+    (None, "windows", "system"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "System log (7045 service install, 7036/7040 service state, ...) through Wazuh"),
+    (None, "windows", "application"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Application log through Wazuh"),
+    (None, "windows", "windefend"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Microsoft-Windows-Windows Defender/Operational through Wazuh (no real Defender event in the captures: unverified)"),
+    (None, "windows", "bits-client"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Microsoft-Windows-Bits-Client/Operational through Wazuh"),
+    (None, "windows", "taskscheduler"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Microsoft-Windows-TaskScheduler/Operational through Wazuh"),
+    (None, "windows", "terminalservices-localsessionmanager"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational through Wazuh"),
+    (None, "windows", "firewall-as"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall through Wazuh"),
+    (None, "windows", "msexchange-management"): LogsourceSupport(("wazuh", "winlog"), ("alert",), "MSExchange Management log through Wazuh"),
     (None, "linux", "auth"): LogsourceSupport(("wazuh",), ("auth_success", "auth_failed")),
     (None, "linux", "auditd"): LogsourceSupport(("wazuh",), ("process_start", "file_change", "alert")),
     ("proxy", None, None): LogsourceSupport(("proxy",), ("proxy_request",)),
@@ -74,15 +102,36 @@ FIELD_MAP: dict[str, str] = {
     # process
     "commandline": "fields.command_line", "image": "fields.process_name", "originalfilename": "fields.original_file_name", "processname": "fields.process_name",
     "parentimage": "fields.parent_process", "parentcommandline": "fields.parent_command_line", "currentdirectory": "fields.working_dir",
-    "sourceimage": "fields.process_name", "targetimage": "fields.target_process", "grantedaccess": "fields.granted_access", "imageloaded": "fields.image_loaded",
+    "sourceimage": "fields.source_image", "targetimage": "fields.target_image", "grantedaccess": "fields.granted_access", "imageloaded": "fields.image_loaded",
     "signed": "fields.signed", "signature": "fields.signature", "processid": "fields.pid", "parentprocessid": "fields.parent_pid", "integritylevel": "fields.integrity_level",
     "user": "entity:user", "username": "entity:user", "targetusername": "entity:user", "subjectusername": "entity:user", "accountname": "entity:user",
     "computername": "entity:host", "hostname": "entity:host", "workstationname": "entity:host", "host": "entity:host",
     "hashes": "fields.hashes", "md5": "entity:file_hash", "sha1": "fields.hash_sha1", "sha256": "entity:file_hash", "imphash": "fields.hash_imphash",
     # windows events
-    "eventid": "fields.win_event_id", "channel": "fields.location", "provider_name": "fields.win_provider", "targetfilename": "fields.file_path", "targetobject": "fields.registry_path",
+    "eventid": "fields.win_event_id", "channel": "fields.win_channel", "provider_name": "fields.win_provider", "targetfilename": "fields.file_path", "targetobject": "fields.registry_path",
     "details": "fields.registry_value", "queryname": "fields.dns_query", "queryresults": "fields.dns_answer",
     "servicename": "fields.service_name", "taskname": "fields.task_name", "logontype": "fields.logon_type",
+    # PowerShell (tp_normalization.powershell). FIELD_MAP is global, so a name that means something else on another logsource cannot be remapped here without changing those rules:
+    # `HostName` (PowerShell: the host PROGRAM, ConsoleHost) stays the machine (`entity:host`, as for every other Windows rule) and is NOT mapped to fields.host_name; `Path` and
+    # `Data` mean other things on the zeek / appxdeployment / windefend and Application / MSExchange logsources, so _FIELD_SCOPE binds them to the PowerShell logsources only:
+    # validate_sigma refuses them anywhere else, even if one of those logsources is served later.
+    "scriptblocktext": "fields.script_block_text", "payload": "fields.payload", "contextinfo": "fields.context_info", "hostapplication": "fields.host_application",
+    "engineversion": "fields.engine_version", "path": "fields.script_path", "data": "fields.data_text",
+    # Sysmon 8 / 17 / 18 / 6 (create_remote_thread, pipe_created, driver_load) and the version-info resource of Sysmon 1 / 7
+    "startaddress": "fields.start_address", "startfunction": "fields.start_function", "startmodule": "fields.start_module", "newthreadid": "fields.new_thread_id",
+    "sourceprocessid": "fields.source_pid", "targetprocessid": "fields.target_pid", "sourceprocessguid": "fields.source_process_guid", "targetprocessguid": "fields.target_process_guid",
+    "processguid": "fields.process_guid", "pipename": "fields.pipe_name", "signaturestatus": "fields.signature_status",
+    "description": "fields.file_description", "product": "fields.product_name", "company": "fields.company", "fileversion": "fields.file_version", "calltrace": "fields.call_trace",
+    # Windows Security / System events: services, shares, object access, credentials, logons
+    "servicefilename": "fields.service_file_name", "imagepath": "fields.image_path", "sharename": "fields.share_name", "relativetargetname": "fields.relative_target_name",
+    "objectname": "fields.object_name", "objecttype": "fields.object_type", "objectvaluename": "fields.object_value_name", "newvalue": "fields.new_value", "accessmask": "fields.access_mask",
+    "application": "fields.application", "targetname": "fields.target_name", "authenticationpackagename": "fields.authentication_package_name",
+    "logonprocessname": "fields.logon_process_name", "workstation": "fields.workstation",
+    "servicestarttype": "fields.service_start_type", "servicetype": "fields.service_type", "starttype": "fields.start_type", "taskcontent": "fields.task_content",
+    "taskcontentnew": "fields.task_content_new", "privilegelist": "fields.privilege_list", "objectserver": "fields.object_server", "accesslist": "fields.access_list",
+    "properties": "fields.properties", "clientprocessid": "fields.client_process_id", "hivename": "fields.hive_name", "modifyingapplication": "fields.modifying_application",
+    "origin": "fields.origin", "action": "fields.action", "filtername": "fields.filter_name", "samaccountname": "fields.sam_account_name",
+    "subjectdomainname": "fields.subject_domain_name", "oldvalue": "fields.old_value", "hash": "fields.hashes",
     # network
     "sourceip": "fields.src_ip", "src_ip": "fields.src_ip", "destinationip": "fields.dest_ip", "dst_ip": "fields.dst_ip", "protocol": "fields.protocol", "initiated": "fields.initiated", "destinationport": "fields.dest_port",
     "sourceport": "fields.src_port", "destinationhostname": "fields.dest_host", "dest_host": "fields.dest_host",
@@ -103,10 +152,16 @@ FIELD_MAP: dict[str, str] = {
 }
 
 
+# Sigma field names that FIELD_MAP binds for the logsources named here only (the category, or the service when there is none): `Path` and `Data` mean other things elsewhere
+_FIELD_SCOPE: dict[str, frozenset[str]] = {
+    "path": frozenset({"ps_script", "powershell"}),
+    "data": frozenset({"ps_classic_start", "ps_classic_provider_start", "ps_classic_script_start", "powershell-classic"}),
+}
+
 _PRODUCED: dict[str, set[str]] = {}
 # the source files that define what each normalizer emits ("endpoint" holds the process/file/network/registry/DNS fields shared by wazuh and elastic); every other normalizer
 # (k8s_audit, proxy, falco, cloudtrail, ...) lives in infra.py
-_NORMALIZER_MODULES = {"wazuh": ("wazuh", "endpoint"), "elastic": ("elastic", "endpoint")}
+_NORMALIZER_MODULES = {"wazuh": ("wazuh", "endpoint", "powershell"), "winlog": ("winlog", "wazuh", "endpoint", "powershell"), "elastic": ("elastic", "endpoint")}
 
 
 def produced_fields(normalizers: tuple[str, ...] | None = None) -> set[str] | None:
@@ -349,6 +404,8 @@ def validate_sigma(rule: Any, *, strict: bool = False) -> SigmaValidation:
         for sel in selections.values():
             for f in _selection_fields(sel):
                 target = FIELD_MAP.get(f.lower())
+                if target is not None and f.lower() in _FIELD_SCOPE and (ls.get("category") or ls.get("service")) not in _FIELD_SCOPE[f.lower()]:
+                    target = None  # the name means something else on this logsource: refused, never bound to the PowerShell field
                 if target is None:
                     if f not in unmapped:
                         unmapped.append(f)

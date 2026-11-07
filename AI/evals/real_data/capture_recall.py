@@ -43,12 +43,12 @@ sys.path.insert(0, str(ROOT / "scripts" / "datasets"))  # real_inputs / replay l
 import real_inputs  # noqa: E402
 import replay  # noqa: E402
 from tp_correlation import fingerprint_for  # noqa: E402
-from tp_normalization import normalize  # noqa: E402
-from tp_risk_engine import POLICY_V1_4_VERSION, POLICY_V1_5_VERSION, get_policy, score  # noqa: E402
+from tp_normalization import PARSER_VERSIONS, normalize  # noqa: E402
+from tp_risk_engine import POLICY_V1_4_VERSION, POLICY_V1_5_VERSION, POLICY_V1_6_VERSION, get_policy, score  # noqa: E402
 from triagepilot_schemas import NormalizedEvent, ScoreInputs  # noqa: E402
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "real_data_capture_recall.json"
-POLICIES = (POLICY_V1_4_VERSION, POLICY_V1_5_VERSION)
+POLICIES = (POLICY_V1_4_VERSION, POLICY_V1_5_VERSION, POLICY_V1_6_VERSION)  # 1.6 is the risk-policy of UPDATE 12 (frozen before any measurement); 1.4 and 1.5 stay beside it
 HIGH_OR_ABOVE = {"high", "critical"}
 TENANT = "tnt_eval"
 SCHEMA = "real-data-capture-recall-1"
@@ -126,6 +126,12 @@ def documented_techniques(urls: list[str], metadata_dir: Path | None) -> dict[st
     return {"status": "no_exact_yaml"}
 
 
+def priority_changes(by_alert: dict[str, list[NormalizedEvent]], a: dict[str, Any], b: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every alert whose PRIORITY differs between two policies' scorings of the same alerts (no sampling)."""
+    return [{"alert": fp, "title": by_alert[fp][0].title, "before": a[fp]["priority"], "after": b[fp]["priority"], "score_before": a[fp]["score"], "score_after": b[fp]["score"],
+             "reason_codes_after": [c for c in b[fp]["reason_codes"] if c.startswith(("uncorroborated", "corroborated", "repeated", "missing:"))][:6]} for fp in a if a[fp]["priority"] != b[fp]["priority"]]
+
+
 def summarize_capture(name: str, kind: str, events: Iterator[dict[str, Any]], urls: list[str], metadata_dir: Path | None) -> dict[str, Any]:
     by_alert, counts = capture_alerts(name, events)
     scored = score_alerts(by_alert)
@@ -139,7 +145,7 @@ def summarize_capture(name: str, kind: str, events: Iterator[dict[str, Any]], ur
             "critical_alerts_per_1000_alerts": round(1000 * crit / n, 2) if n else None,
             "high_or_critical_alerts_per_1000_alerts": round(1000 * high / n, 2) if n else None,
         }
-    a, b = (scored[v] for v in POLICIES)
+    a, b, c16 = (scored[v] for v in POLICIES)
     deltas = [{"alert": fp, "title": by_alert[fp][0].title, "techniques": sorted({t for e in by_alert[fp] for t in e.attack_techniques}),
                "before": {k: a[fp][k] for k in ("priority", "score", "reason_codes")}, "after": {k: b[fp][k] for k in ("priority", "score", "reason_codes")}}
               for fp in a if a[fp]["priority"] != b[fp]["priority"] or a[fp]["score"] != b[fp]["score"] or a[fp]["reason_codes"] != b[fp]["reason_codes"]]
@@ -147,7 +153,7 @@ def summarize_capture(name: str, kind: str, events: Iterator[dict[str, Any]], ur
     return {
         "capture": name, "kind": kind, "documented": documented_techniques(urls, metadata_dir), "event_counts": counts, "alerts": n,
         "engine_reported_technique_ids": sum(engine_ids.values()), "engine_reported_techniques": dict(sorted(engine_ids.items())),
-        "policies": per_policy, "deltas_1_4_to_1_5": deltas,
+        "policies": per_policy, "deltas_1_4_to_1_5": deltas, "priority_changes_1_4_to_1_6": priority_changes(by_alert, a, c16),
     }
 
 
@@ -162,7 +168,7 @@ def run(metadata_dir: Path | None) -> dict[str, Any]:
         evtx.append(summarize_capture(name, "evtx-attack", real_inputs.evtx_events(name), [], None))
     measured = [c for c in captures if c["alerts"]]
     out: dict[str, Any] = {
-        "schema": SCHEMA, "replay_mode": REPLAY_MODE, "headline": HEADLINE, "policies": list(POLICIES),
+        "schema": SCHEMA, "replay_mode": REPLAY_MODE, "parser_versions": dict(PARSER_VERSIONS), "headline": HEADLINE, "policies": list(POLICIES),
         "provenance": {k: real_inputs.provenance(k) for k in ("otrf-mordor", "evtx-attack")},
         "scoring_context": {
             "asset_criticality": "none supplied (no asset inventory): the asset_criticality component is a missing input",
@@ -179,6 +185,7 @@ def run(metadata_dir: Path | None) -> dict[str, Any]:
             "capture_recall": {v: {"reached_high_or_critical": sum(c["policies"][v]["reached_high_or_critical"] for c in measured), "of": len(measured)} for v in POLICIES},
             "evtx_recall_only": {v: {"reached_high_or_critical": sum(c["policies"][v]["reached_high_or_critical"] for c in evtx if c["alerts"]), "of": sum(1 for c in evtx if c["alerts"])} for v in POLICIES},
             "alerts_that_differ_between_1_4_and_1_5": sum(len(c["deltas_1_4_to_1_5"]) for c in [*captures, *evtx]),
+            "alerts_whose_priority_differs_between_1_4_and_1_6": sum(len(c["priority_changes_1_4_to_1_6"]) for c in [*captures, *evtx]),
             "events_total": sum(c["event_counts"]["events"] for c in [*captures, *evtx]),
             "alerts_total": sum(c["alerts"] for c in [*captures, *evtx]),
         },

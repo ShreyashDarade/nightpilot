@@ -475,7 +475,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     leaks = canary_hits(worked, worked_inc)
     metrics = aggregate(results, incidents)
     metrics["answer_key_access_count"] = len(worker_reads) + leaks
-    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps")}
+    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps", "attack_revoked_references")}
     metrics.update(phase2)
     metrics["cross_provider_contract_failures"] = contract["cross_provider_contract_failures"]
     metrics.update(expanded_eval.gate_metrics(expanded_rep))

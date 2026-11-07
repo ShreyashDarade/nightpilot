@@ -33,7 +33,7 @@ import real_inputs  # noqa: E402
 import replay  # noqa: E402
 import yaml  # noqa: E402
 from tp_enrichment import validate_sigma  # noqa: E402
-from tp_normalization import normalize  # noqa: E402
+from tp_normalization import PARSER_VERSIONS, normalize  # noqa: E402
 from triagepilot_api.detection.sigma_engine import UnsupportedRule, compile_rule  # noqa: E402
 from triagepilot_schemas import NormalizedEvent  # noqa: E402
 
@@ -197,7 +197,7 @@ def build(pools: list[str], source: str, expect_pack_sha256: str = FROZEN_PACK_S
                 per_pool[p] += 1
         rules.append({"id": r["id"], "title": r["title"], "level": r["level"], "logsource": r["logsource"], "positives": r["positives"], "negatives": r["negatives"], "promotable": ok, "reason": reason})
     return {
-        "schema": SCHEMA, "source": source, "pools": pools, "pool_notes": {p: POOL_NOTES[p] for p in pools}, "pool_stats": stats, "test_captures_excluded": sorted(TEST_CAPTURES), "pack": {"rules": len(pack), "frozen_sha256": expect_pack_sha256, "by_logsource": dict(Counter(r["logsource"] for r in pack).most_common())},
+        "schema": SCHEMA, "source": source, "parser_versions": dict(PARSER_VERSIONS), "pools": pools, "pool_notes": {p: POOL_NOTES[p] for p in pools}, "pool_stats": stats, "test_captures_excluded": sorted(TEST_CAPTURES), "pack": {"rules": len(pack), "frozen_sha256": expect_pack_sha256, "by_logsource": dict(Counter(r["logsource"] for r in pack).most_common())},
         "promotable": {"count": len(promotable), "of": len(pack), "by_pool_with_a_positive": per_pool, "ids_sha256": hashlib.sha256("\n".join(sorted(promotable)).encode()).hexdigest()},
         "per_rule": PER_RULE, "rules": rules,
     }

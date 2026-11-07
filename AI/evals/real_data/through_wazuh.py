@@ -117,7 +117,8 @@ def capture_row(dataset: str, hits: list[dict[str, Any]], labels: set[str] | Non
             pol.update({"precision": N._ratio(tp, len(flagged)), "recall": N._ratio(tp, len(positive)), "positive_alerts": len(positive),
                         "prevalence": N._ratio(len(positive), n)})
         row["policies"][version] = pol
-    a, b = (scored[v] for v in C.POLICIES)
+    a, b, c16 = (scored[v] for v in C.POLICIES)
+    row["priority_changes_1_4_to_1_6"] = C.priority_changes(by_alert, a, c16)
     row["deltas_1_4_to_1_5"] = [{"alert": fp, "title": by_alert[fp][0].title, "techniques": sorted({t for e in by_alert[fp] for t in e.attack_techniques}),
                                  "before": {k: a[fp][k] for k in ("priority", "score", "reason_codes")}, "after": {k: b[fp][k] for k in ("priority", "score", "reason_codes")}}
                                 for fp in a if (a[fp]["priority"], a[fp]["score"], a[fp]["reason_codes"]) != (b[fp]["priority"], b[fp]["score"], b[fp]["reason_codes"])]
@@ -143,7 +144,8 @@ def run(run_id: str) -> dict[str, Any]:
     notebook_of = {cap: nb for nb, cap in Q.CAPTURE_OF.items()}
     direct = {c["capture"]: c for c in json.loads(C.REPORT.read_text("utf-8"))["otrf_mordor"]} if C.REPORT.exists() else {}
     rows = []
-    for ds in sorted(set(by_ds) | {f"mordor:{c}" for c in direct}):
+    in_run = set(manifest.get("alerts_per_dataset") or by_ds)  # every dataset the run sent, zero-alert ones included
+    for ds in sorted(set(by_ds) | in_run):
         cap = ds.removeprefix("mordor:")
         labels = attacker_sources(notebook_of[cap], cap) if cap in notebook_of else None
         row = capture_row(ds, by_ds.get(ds, []), labels)
@@ -153,15 +155,16 @@ def run(run_id: str) -> dict[str, Any]:
         rows.append(row)
     measured = [r for r in rows if r["wazuh_alert_documents"]]
     return {
-        "schema": SCHEMA, "replay_mode": "through_wazuh", "run_id": run_id, "export": manifest, "policies": list(C.POLICIES), "captures": rows,
+        "schema": SCHEMA, "replay_mode": "through_wazuh", "parser_versions": dict(C.PARSER_VERSIONS), "run_id": run_id, "export": manifest, "policies": list(C.POLICIES), "captures": rows,
         "summary": {"captures_in_run": len(rows), "captures_with_wazuh_alerts": len(measured), "wazuh_alert_documents": sum(r["wazuh_alert_documents"] for r in rows),
                     "capture_recall": {v: {"reached_high_or_critical": sum(r["policies"][v]["reached_high_or_critical"] for r in measured), "of_captures_with_alerts": len(measured),
                                            "of_captures_in_run": len(rows)} for v in C.POLICIES},
-                    "alerts_that_differ_between_1_4_and_1_5": sum(len(r["deltas_1_4_to_1_5"]) for r in rows)},
-        "pre_unescape_fix": ("Computed on the Wazuh-normalized values as the wazuh normalizer produced them BEFORE lane DATA's fix for the windows_eventchannel decoder's JSON escaping (doubled backslashes, escaped quotes and "
-                             "newlines, leftover XML entities; lane DATA measured 2,686 of 12,268 values differing from the capture lines, 2,668 of them by doubled backslashes). What this affects: any rule that matches a "
-                             "path-like or text value (the dampening rules' process-name list; Sigma path patterns). The scores here rest on rule levels, ATT&CK ids and field presence, and the labels come from the RAW capture "
-                             "lines (tpReplaySource), so the direction of any error is: matches on escaped values are missed. To be re-run after the winlog batch lands."),
+                    "alerts_that_differ_between_1_4_and_1_5": sum(len(r["deltas_1_4_to_1_5"]) for r in rows),
+                    "alerts_whose_priority_differs_between_1_4_and_1_6": sum(len(r["priority_changes_1_4_to_1_6"]) for r in rows)},
+        "unescape_fix": {"status": "post_fix",
+                         "reading": ("Computed AFTER lane DATA's fix (commit c11b633) for the windows_eventchannel decoder's JSON escaping (doubled backslashes, escaped quotes and newlines, leftover XML entities; "
+                                     "2,686 of 12,268 values differed from the capture lines before the fix, 2,668 of them by doubled backslashes). The same export re-scored with the fixed normalizer; the report "
+                                     "computed BEFORE the fix is kept beside it as real_data_through_wazuh_atomics-r1.pre_unescape_fix.json, never replaced.")},
         "scoring_context": "engine's own signals plus Wazuh's rule level and ATT&CK ids; no asset inventory, no threat intel, no tenant detection rules, no incidents",
         "reading": "The RuntimeBroker figure is a count of a recognisable pattern among flagged alerts (false-positive load), not a label; it is not part of precision or recall.",
     }

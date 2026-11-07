@@ -93,7 +93,7 @@ def run() -> dict[str, Any]:
         pos = sum(c["alerts"]["positive"] for c in caps)
         pooled[version] = {"precision": _ratio(tp, fl), "recall": _ratio(tp, pos)}
     return {
-        "schema": SCHEMA, "replay_mode": C.REPLAY_MODE, "headline": C.HEADLINE, "policies": list(C.POLICIES), "playbook": C.real_inputs.provenance(Q.PLAYBOOK_SOURCE), "playbook_commit": Q.PLAYBOOK_COMMIT,
+        "schema": SCHEMA, "replay_mode": C.REPLAY_MODE, "parser_versions": dict(C.PARSER_VERSIONS), "headline": C.HEADLINE, "policies": list(C.POLICIES), "playbook": C.real_inputs.provenance(Q.PLAYBOOK_SOURCE), "playbook_commit": Q.PLAYBOOK_COMMIT,
         "notebook_cells_verified": verified, "captures": caps,
         "pooled_over_the_three_captures": {**pooled, "note": "pooled alert counts; three captures and a handful of attacker events each, so the intervals are wide"},
         "ground_truth": "analytic-defined (Threat Hunter Playbook queries translated literally); a capture whose notebook cannot be translated faithfully is not in this report",

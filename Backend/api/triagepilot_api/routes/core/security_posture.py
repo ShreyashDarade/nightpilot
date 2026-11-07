@@ -210,6 +210,37 @@ def _secret_names(s: Settings) -> list[str]:
     return bad
 
 
+def _plaintext_backends(s: Settings) -> list[str]:
+    """Names (never URLs) of the configured backends whose connection carries no TLS."""
+    out: list[str] = []
+    if s.redis_url and not s.redis_url.lower().startswith("rediss://"):
+        out.append("Redis (TP_REDIS_URL is redis://)")
+    if s.kafka_bootstrap and s.kafka_security_protocol.upper() not in ("SSL", "SASL_SSL"):
+        out.append(f"Kafka (TP_KAFKA_SECURITY_PROTOCOL is {s.kafka_security_protocol})")
+    url = s.database_url or ""
+    if url and not url.lower().startswith("sqlite") and not any(f"sslmode={m}" in url.lower() for m in ("require", "verify-ca", "verify-full")):
+        out.append("the database (TP_DATABASE_URL has no sslmode=require/verify-ca/verify-full)")
+    return out
+
+
+def _deployment_checks(s: Settings, prod: bool) -> list[dict[str, str]]:
+    """Warnings about how the process is run. Judged in the prod profile only; none of them is a failure (a lab stack legitimately runs without TLS between its own containers)."""
+    titles = {"openapi_not_exposed": "The API schema and docs UI are not public", "uvicorn_reload_off": "The server does not auto-reload", "backends_use_tls": "Backend connections use TLS"}
+    if not prod:
+        return [_prod_only(cid, t) for cid, t in titles.items()]
+    exposed = s.expose_openapi if s.expose_openapi is not None else s.env != "prod"
+    reload_on = os.environ.get("UVICORN_RELOAD", "").strip().lower() in ("1", "true", "yes", "on")
+    plain = _plaintext_backends(s)
+    return [
+        _check("openapi_not_exposed", titles["openapi_not_exposed"], "warn" if exposed else "pass",
+               "TP_EXPOSE_OPENAPI makes /openapi.json and the docs UI readable by anyone who can reach the API." if exposed else "The schema and docs UI are not served in this profile."),
+        _check("uvicorn_reload_off", titles["uvicorn_reload_off"], "warn" if reload_on else "pass",
+               "UVICORN_RELOAD is on: the server restarts when a file changes, a development setting." if reload_on else "UVICORN_RELOAD is not set."),
+        _check("backends_use_tls", titles["backends_use_tls"], "warn" if plain else "pass",
+               "No TLS on: " + "; ".join(plain) + "." if plain else "Every configured backend connection (database, Redis, Kafka) uses TLS."),
+    ]
+
+
 def _checks(ctx: RequestContext, s: Settings, prod: bool, oidc_on: bool) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     https = bool(s.public_url and s.public_url.lower().startswith("https://"))
@@ -251,6 +282,7 @@ def _checks(ctx: RequestContext, s: Settings, prod: bool, oidc_on: bool) -> list
         out.append(_check("audit_sink_configured", "Audit log is shipped to an external sink", "warn", f"An audit sink ({sink.kind}) is enabled but shipping is failing."))
     else:
         out.append(_check("audit_sink_configured", "Audit log is shipped to an external sink", "pass", f"An audit sink ({sink.kind}) is enabled."))
+    out.extend(_deployment_checks(s, prod))  # appended after the original seven: the console renders ids it does not know generically
     return out
 
 

@@ -217,6 +217,8 @@ def stage_rules(pw: str) -> None:
     back["id"] = "live-" + uuid.uuid4().hex[:12]
     ingest(mgr, [back])
     wait_for(lambda: next((x for x in rule_alerts(resp, rid) if x["occurrence_count"] > count_before), None), "after re-enabling, matching events raise again")
+    st, d, _ = call("POST", f"/v1/rules/{rid}/disable", mgr, {"reason": "live check finished: the rule is switched off again so it cannot raise alerts during a scan window"})
+    check(st == 200 and d["data"]["status"] == "disabled", "cleanup: the check's own rule is disabled again")
     print(f"\nrules: all assertions held (rule {rid}).")
 
 

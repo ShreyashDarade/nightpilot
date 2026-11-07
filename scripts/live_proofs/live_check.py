@@ -93,7 +93,6 @@ def main() -> int:
     t = need(st, d, "connector test")
     print("connector test:", json.dumps(t)[:200])
 
-    before = call(a.base, "GET", "/v1/alerts?limit=1", token)
     st, d = call(a.base, "POST", f"/v1/connectors/{cid}/backfill", token, {"from": (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ"), "to": (datetime.now(UTC) - timedelta(seconds=2)).strftime("%Y-%m-%dT%H:%M:%SZ")})
     job = need(st, d, "backfill", ok=(200, 201, 202))
     print("backfill job:", json.dumps(job)[:200])

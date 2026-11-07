@@ -2,10 +2,18 @@
 """Wazuh active-response script `isolate-host` (Wazuh ships none): cut this host off the network except its Wazuh manager, and undo it exactly.
 
 Install on the agent as /var/ossec/active-response/bin/isolate-host (mode 750, owner root:wazuh) and declare it on the manager with
-ossec-commands.xml next to this file. TriagePilot's `wazuh_response` connector queues it with `PUT /active-response` (command `isolate-host`)
-for the agent whose name is the action's target host.
+ossec-commands.xml next to this file. TriagePilot's `wazuh_response` connector queues it with `PUT /active-response` (command `!isolate-host`: the
+script by name, the form proven on a live agent) for the agent whose name is the action's target host.
 
-Protocol (Wazuh 4.x, JSON on stdin): {"version":1,"origin":{...},"command":"add"|"delete","parameters":{"alert":{...},...}}.
+Protocol (Wazuh 4.x, JSON on stdin): {"version":1,"origin":{...},"command":"add"|"delete","parameters":{"extra_args":[...],"alert":{...},...}}.
+Wazuh 4.12's `PUT /active-response` only ever delivers "add" to a script, so TriagePilot asks for the reversal as arguments ["delete"] (they arrive in
+parameters.extra_args); the manager's own timeout can still send "delete". Either way the effective command is "delete".
+
+Log, in the stock active-response format (what makes the manager raise its alert): every line of /var/ossec/logs/active-responses.log is
+`YYYY/MM/DD HH:MM:SS active-response/bin/isolate-host: {json}`. Wazuh's decoder ar_log_json parses the JSON and rule 657 ("Active response:
+<program> - <command>", group active_response) fires on the single RECORD line, written only after the firewall change succeeded: it is the stock input
+message with the effective `command`, `parameters.program` and `"result":"applied"`. Status lines (`{"program":"isolate-host","message":...}`) carry no
+`command`, so they raise no alert; a failure writes only a status line, so no alert exists for an effect that did not happen.
 
 What isolation keeps, so the host can always be un-isolated remotely: loopback; the manager address on 1514 (agent events, tcp+udp) and 1515
 (enrollment, tcp) outbound, with the manager's replies; and, only when ossec.conf names the manager by hostname, DNS (53) to the resolvers in
@@ -43,9 +51,21 @@ HOSTNAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 BINARIES = {4: ("/usr/sbin/iptables", "/sbin/iptables"), 6: ("/usr/sbin/ip6tables", "/sbin/ip6tables")}
 
 
-def log(msg: str) -> None:
+def _line(payload: dict) -> None:
+    """One line in the stock active-response format: `YYYY/MM/DD HH:MM:SS active-response/bin/isolate-host: {json}` (decoder ar_log_json)."""
     with open(LOG, "a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} isolate-host: {msg}\n")
+        f.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} active-response/bin/isolate-host: {json.dumps(payload, separators=(',', ':'))}\n")
+
+
+def log(msg: str) -> None:
+    """A status line: JSON without a `command`, so the manager decodes it (rule 650, level 0) but raises no alert."""
+    _line({"program": "isolate-host", "message": msg})
+
+
+def record(msg: dict, command: str) -> None:
+    """The record that makes the manager raise its active_response alert (rule 657): the input message as received, with the command that took effect."""
+    params = msg.get("parameters") if isinstance(msg.get("parameters"), dict) else {}
+    _line({**msg, "command": command, "parameters": {**params, "program": "isolate-host"}, "result": "applied"})
 
 
 def binary(family: int) -> str | None:
@@ -164,10 +184,14 @@ def delete() -> None:
 def main() -> int:
     try:
         msg = json.loads(sys.stdin.readline())
-        cmd = msg["command"] if isinstance(msg, dict) else None
-    except (ValueError, KeyError):
+        cmd = msg["command"]
+    except (ValueError, KeyError, TypeError):
         log("unreadable input")
         return 1
+    params = msg.get("parameters") if isinstance(msg.get("parameters"), dict) else {}
+    extra = params.get("extra_args")
+    if cmd == "add" and isinstance(extra, list) and "delete" in extra:  # the API only delivers "add": the reversal arrives as arguments ["delete"]
+        cmd = "delete"
     if cmd not in ("add", "delete"):
         log("refused: unknown command")
         return 1
@@ -176,6 +200,7 @@ def main() -> int:
     except (subprocess.CalledProcessError, OSError, RuntimeError, ValueError, socket.gaierror) as e:
         log(f"failed: {type(e).__name__}")
         return 1
+    record(msg, cmd)  # only after the change succeeded: an alert for this line means the effect happened
     return 0
 
 

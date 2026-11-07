@@ -305,7 +305,8 @@
         "actions"
       ],
       "required_scopes": [
-        "Wazuh API user allowed to run active response (role: active-response)"
+        "Wazuh API user allowed to run active response (role: active-response)",
+        "optional: agent:read on the target agents, so their Active state is verified before a command is sent"
       ],
       "fields_collected": [
         "action type, target, approval record, idempotency key (no evidence content)"
@@ -329,6 +330,9 @@
       "known_limitations": [
         "block_ip and disable_account run on the configured agent_ids only",
         "isolate_host needs the isolate-host script installed on the agent",
+        "isolate_host finds its agent in host_agent_ids (agent name = id), so no agent listing is needed; a host missing from it is looked up by name, which needs agent:read",
+        "without agent:read the agent's Active state is unverified: the command is still sent and the warning says so",
+        "isolate_host can be undone (the script is sent the argument delete); block_ip and disable_account end with the manager's own active-response timeout",
         "the manager API confirms queueing, not execution: confirmation comes from the agent's active-response alert"
       ],
       "secret": {
@@ -361,8 +365,15 @@
           "name": "agent_ids",
           "label": "Agent ids that enforce block_ip / disable_account",
           "type": "string",
-          "required": true,
-          "help": "comma separated Wazuh agent ids, e.g. 001,002"
+          "required": false,
+          "help": "comma separated Wazuh agent ids, e.g. 001,002; leave empty if the connector only isolates hosts"
+        },
+        {
+          "name": "host_agent_ids",
+          "label": "Agent of each host that may be isolated",
+          "type": "string",
+          "required": false,
+          "help": "comma separated name=id pairs, e.g. web-01=003,db-02=005; the name is the host the action targets"
         }
       ]
     },

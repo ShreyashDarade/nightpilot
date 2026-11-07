@@ -28,7 +28,8 @@ from pathlib import Path
 from tp_enrichment.datasets import DatasetUnavailable, Source, datasets_dir, manifest, source, verified_file
 
 __all__ = [
-    "DatasetUnavailable", "Source", "attack_objects", "attack_techniques", "datasets_dir", "evtx_events", "evtx_sets", "kev_entries", "manifest",
+    "DatasetUnavailable", "Source", "attack_objects", "attack_techniques", "compound_events", "compound_sets", "datasets_dir", "evtx_events", "evtx_sets",
+    "kev_entries", "manifest",
     "mordor_events", "mordor_sets", "observed_indicators", "provenance", "sigma_rule_paths", "sigma_rules", "source",
 ]
 
@@ -90,6 +91,35 @@ def mordor_events(name: str, *, event_ids: set[int] | None = None, channel: str 
     if name not in sets:
         raise DatasetUnavailable(f"otrf-mordor has no telemetry set {name!r}; available: {sorted(sets)}")
     return _filtered(_jsonl(sets[name]), event_ids, channel, limit)
+
+
+def compound_sets() -> dict[str, list[Path]]:
+    """Multi-stage Mordor capture (``otrf-mordor-compound``: APT29 day 1/2, APT3 Empire, the GoldenSAML log families) -> its JSON-lines files.
+    Each archive is checksum-verified. An archive the fetcher kept but did not extract (the manifest's ``not_extracted`` reason) is not listed."""
+    src = source("otrf-mordor-compound")
+    out: dict[str, list[Path]] = {}
+    for fname in sorted(src.files):
+        verified_file(src, fname)
+        stem = fname[: -len(".tar.gz")] if fname.lower().endswith(".tar.gz") else Path(fname).stem
+        folder = src.directory / stem
+        files = sorted(folder.rglob("*.json")) if folder.is_dir() else []
+        if files:
+            out[stem] = files
+    if not out:
+        raise DatasetUnavailable("otrf-mordor-compound: no extracted .json telemetry on disk (run `datasets.py fetch --only otrf-mordor-compound`)")
+    return out
+
+
+def compound_events(name: str, *, event_ids: set[int] | None = None, channel: str | None = None, limit: int | None = None) -> Iterator[dict]:
+    sets = compound_sets()
+    if name not in sets:
+        raise DatasetUnavailable(f"otrf-mordor-compound has no telemetry set {name!r}; available: {sorted(sets)}")
+
+    def _all() -> Iterator[dict]:
+        for p in sets[name]:
+            yield from _jsonl(p)
+
+    return _filtered(_all(), event_ids, channel, limit)
 
 
 # --------------------------------------------------------------------------------------------------- EVTX-ATTACK-SAMPLES

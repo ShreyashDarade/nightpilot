@@ -15,9 +15,17 @@ Sources (what feeds which part of the product):
   cisa-kev         CISA Known Exploited Vulnerabilities catalog (live JSON)       -> exploited-in-the-wild intel
   otrf-mordor      OTRF Security-Datasets (Mordor) attack telemetry, JSON lines   -> real Windows attack events
   evtx-attack      sbousseaden/EVTX-ATTACK-SAMPLES, .evtx per ATT&CK tactic       -> real Windows attack events (binary)
+  otrf-mordor-meta OTRF Security-Datasets metadata YAML of each atomic set that has one -> the capture's documented technique mapping
+  otrf-mordor-compound  OTRF multi-stage captures (APT29 day 1/2, APT3 Empire, GoldenSAML)  -> real multi-stage attack chains
+  threathunter-playbook  three Threat Hunter Playbook notebooks (pinned commit)  -> the published hunting queries for three Mordor sets
   abusech          URLhaus + ThreatFox IOCs; needs a free Auth-Key (env ABUSECH_AUTH_KEY, https://auth.abuse.ch/)
 
-Optional env: GITHUB_TOKEN (lifts the 60 requests/hour anonymous GitHub API limit), TP_DATASETS_MAX_MB (per file cap, default 12).
+The three otrf-mordor-* / playbook sources read the commit the atomic Mordor sets were fetched at from MANIFEST.json (run `fetch --only otrf-mordor`
+first), so every Mordor file in the store comes from one upstream commit.
+
+Optional env: GITHUB_TOKEN (lifts the 60 requests/hour anonymous GitHub API limit), TP_DATASETS_MAX_MB (per file cap, default 12),
+TP_DATASETS_MAX_EXTRACT_MB (uncompressed budget per compound fetch, default 1500; an archive over it is kept, not extracted, and the manifest says so),
+TP_DATASETS_MIN_FREE_GB (an archive is not extracted if less than this stays free on the disk, default 20).
 """
 
 from __future__ import annotations
@@ -27,7 +35,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
+import tarfile
 import time
 import urllib.error
 import urllib.parse
@@ -37,6 +47,35 @@ from pathlib import Path
 
 UA = "triagepilot-datasets/1.0 (+security research; open data only)"
 MAX_MB = float(os.environ.get("TP_DATASETS_MAX_MB", "12"))
+MAX_EXTRACT_MB = float(os.environ.get("TP_DATASETS_MAX_EXTRACT_MB", "1500"))
+MIN_FREE_GB = float(os.environ.get("TP_DATASETS_MIN_FREE_GB", "20"))
+MORDOR_REPO = "OTRF/Security-Datasets"
+# The metadata YAML of each atomic Mordor set, by the set's zip name. A YAML is accepted only when its own `files:` links name that zip, so a set is never
+# paired with the description of a different capture (empire_dcom_shellwindows has no exact YAML at the pinned commit, so it gets none).
+MORDOR_METADATA = {
+    "msf_record_mic": "SDWIN-200609225055",
+    "rdp_interactive_taskmanager_lsass_dump": "SDWIN-191027055035",
+    "covenant_lolbin_wuauclt_createremotethread": "SDWIN-201012183248",
+    "psh_python_webserver": "SDWIN-201029001615",
+    "proxylogon_ssrf_rce_poc": "SDWIN-210314014019",
+    "cmd_service_mod_fax": "SDWIN-201021204544",
+    "empire_shell_samr_EnumDomainUsers": "SDWIN-190319021158",
+}
+# Multi-stage Mordor captures (path in the repo at the pinned commit). The GoldenSAML zips are four small log families of one intrusion.
+MORDOR_COMPOUND = (
+    "datasets/compound/apt29/day1/apt29_evals_day1_manual.zip",
+    "datasets/compound/apt29/day2/apt29_evals_day2_manual.zip",
+    "datasets/compound/windows/apt3/empire_apt3.tar.gz",
+    "datasets/compound/GoldenSAMLADFSMailAccess/AADAuditEvents.Zip",
+    "datasets/compound/GoldenSAMLADFSMailAccess/Microsoft365DefenderEvents.Zip",
+    "datasets/compound/GoldenSAMLADFSMailAccess/OfficeActivityEvents.Zip",
+    "datasets/compound/GoldenSAMLADFSMailAccess/WindowsEvents.Zip",
+)
+# The Playbook's own notebooks for three Mordor sets. They were removed from the default branch in 2022-09 (commit 34882f9 restructured the folders);
+# this is the last commit that still holds them under docs/notebooks/windows/<tactic>/. Licence: MIT.
+PLAYBOOK_REPO = "OTRF/ThreatHunter-Playbook"
+PLAYBOOK_COMMIT = "f7a58156dbfc9b019f17f638b8c62d22e557d350"
+PLAYBOOK_NOTEBOOKS = ("windows/09_collection/WIN-200609225055", "windows/06_credential_access/WIN-191030201010", "windows/05_defense_evasion/WIN-201012183248")
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 # one telemetry set per ATT&CK tactic folder, so the replay covers the kill chain rather than one technique
 TACTICS = ("initial_access", "execution", "persistence", "privilege_escalation", "defense_evasion", "credential_access",
@@ -150,6 +189,121 @@ def fetch_evtx(dest: Path) -> dict:
     return _fetch_github_files(dest, "sbousseaden/EVTX-ATTACK-SAMPLES", ".evtx", 8)
 
 
+def _raw_url(repo: str, commit: str, path: str) -> str:
+    return f"https://raw.githubusercontent.com/{repo}/{commit}/{urllib.parse.quote(path)}"
+
+
+def _mordor_pin(dest: Path) -> tuple[str, dict]:
+    """The commit the atomic Mordor sets were fetched at (recorded in MANIFEST.json), so every Mordor file in the store comes from one commit."""
+    mpath = dest.parent / "MANIFEST.json"
+    entry = json.loads(mpath.read_text()).get("otrf-mordor") if mpath.exists() else None
+    if not entry or entry.get("status") != "ok" or "@" not in str(entry.get("version", "")):
+        raise RuntimeError("fetch otrf-mordor first: its pinned commit is recorded in MANIFEST.json")
+    return entry["version"].split("@", 1)[1], entry
+
+
+def fetch_mordor_meta(dest: Path) -> dict:
+    commit, entry = _mordor_pin(dest)
+    zips = {Path(f["upstream_path"]).stem: f["upstream_path"] for f in entry["files"] if str(f.get("upstream_path", "")).endswith(".zip")}
+    files, urls = [], []
+    for stem, sid in MORDOR_METADATA.items():
+        up = zips.get(stem)
+        if up is None:
+            raise RuntimeError(f"{stem} is not among the fetched Mordor sets (re-fetch otrf-mordor)")
+        path = f"datasets/atomic/_metadata/{sid}.yaml"
+        url = _raw_url(MORDOR_REPO, commit, path)
+        body = http(url)
+        link = up.removeprefix("datasets/atomic/")  # e.g. windows/collection/host/msf_record_mic.zip
+        if link.encode() not in body:
+            raise RuntimeError(f"{sid}.yaml does not link {link}: refusing to pair it with {stem}")
+        files.append({**save(dest, f"{sid}.yaml", body), "upstream_path": path, "describes": up})
+        urls.append(url)
+    return {"urls": urls, "version": f"{MORDOR_REPO}@{commit}", "files": files, "note": f"{len(files)} metadata files; each names its capture in its own files: links"}
+
+
+def fetch_playbook(dest: Path) -> dict:
+    files, urls = [], []
+    for nb in PLAYBOOK_NOTEBOOKS:
+        path = f"docs/notebooks/{nb}.ipynb"
+        url = _raw_url(PLAYBOOK_REPO, PLAYBOOK_COMMIT, path)
+        body = http(url)
+        if not json.loads(body).get("cells"):
+            raise RuntimeError(f"{path} is not a notebook")
+        files.append({**save(dest, Path(nb).name + ".ipynb", body), "upstream_path": path})
+        urls.append(url)
+    return {"urls": urls, "version": f"{PLAYBOOK_REPO}@{PLAYBOOK_COMMIT}", "files": files,
+            "note": "pinned: the notebooks left the default branch in 2022; this is the last commit that holds them (MIT)"}
+
+
+def _safe_name(name: str) -> bool:
+    p = Path(name.replace("\\", "/"))
+    return not (p.is_absolute() or ".." in p.parts or name.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", name))
+
+
+def _extract(archive: Path, out: Path, budget: int) -> tuple[int, str | None]:
+    """Extract inside `out` only: names are checked (no absolute path, no ..), links are refused, and the uncompressed size must fit the budget and
+    leave MIN_FREE_GB free. Returns (bytes extracted, why it was NOT extracted or None)."""
+    def guard(total: int) -> str | None:
+        if total > budget:
+            return f"uncompressed {total / 1e6:.0f} MB exceeds the remaining extract budget {budget / 1e6:.0f} MB (TP_DATASETS_MAX_EXTRACT_MB)"
+        free = shutil.disk_usage(archive.parent).free
+        if free - total < MIN_FREE_GB * 1e9:
+            return f"uncompressed {total / 1e6:.0f} MB would leave {(free - total) / 1e9:.1f} GB free, below TP_DATASETS_MIN_FREE_GB={MIN_FREE_GB:.0f}"
+        return None
+
+    def present(names_sizes: list[tuple[str, int]]) -> bool:  # already extracted by an earlier run: every member exists with its exact size
+        return bool(names_sizes) and all((out / n).is_file() and (out / n).stat().st_size == s for n, s in names_sizes)
+
+    if archive.name.lower().endswith(".tar.gz"):
+        with tarfile.open(archive) as tf:
+            members = tf.getmembers()
+            if any(not _safe_name(m.name) or m.issym() or m.islnk() or m.isdev() for m in members):
+                raise RuntimeError(f"{archive.name}: unsafe member (absolute or .. path, link or device)")
+            files = [(m.name, m.size) for m in members if m.isfile()]
+            total = sum(s for _, s in files)
+            if present(files):
+                return total, None
+            if (why := guard(total)):
+                return 0, why
+            tf.extractall(out, members=members, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+            return total, None
+    with zipfile.ZipFile(archive) as z:
+        infos = z.infolist()
+        if any(not _safe_name(i.filename) for i in infos):
+            raise RuntimeError(f"{archive.name}: unsafe member name")
+        files = [(i.filename, i.file_size) for i in infos if not i.is_dir()]
+        total = sum(i.file_size for i in infos)
+        if present(files):
+            return total, None
+        if (why := guard(total)):
+            return 0, why
+        z.extractall(out)
+        return total, None
+
+
+def fetch_mordor_compound(dest: Path) -> dict:
+    commit, _ = _mordor_pin(dest)
+    files, urls, skipped = [], [], []
+    budget = int(MAX_EXTRACT_MB * 1024 * 1024)
+    for path in MORDOR_COMPOUND:
+        url = _raw_url(MORDOR_REPO, commit, path)
+        name = re.sub(r"[^A-Za-z0-9._-]+", "_", path.removeprefix("datasets/compound/"))
+        f = save(dest, name, http(url, timeout=600))
+        stem = name[: -len(".tar.gz")] if name.lower().endswith(".tar.gz") else Path(name).stem
+        extracted, why = _extract(dest / name, dest / stem, budget)
+        budget -= extracted
+        entry = {**f, "upstream_path": path, "extracted_bytes": extracted}
+        if why:
+            entry["not_extracted"] = why
+            skipped.append(f"{name}: {why}")
+        files.append(entry)
+        urls.append(url)
+    note = f"{len(files)} archives, {sum(e['extracted_bytes'] for e in files) / 1e6:.0f} MB extracted"
+    if skipped:
+        note += f"; NOT extracted: {'; '.join(skipped)}"
+    return {"urls": urls, "version": f"{MORDOR_REPO}@{commit}", "files": files, "note": note}
+
+
 def fetch_abusech(dest: Path) -> dict:
     key = os.environ.get("ABUSECH_AUTH_KEY", "").strip()
     if not key:
@@ -167,7 +321,8 @@ def fetch_abusech(dest: Path) -> dict:
 
 
 SOURCES = {"mitre-cti": fetch_mitre, "sigma": fetch_sigma, "cisa-kev": fetch_kev, "otrf-mordor": fetch_mordor,
-           "evtx-attack": fetch_evtx, "abusech": fetch_abusech}
+           "evtx-attack": fetch_evtx, "otrf-mordor-meta": fetch_mordor_meta, "otrf-mordor-compound": fetch_mordor_compound,
+           "threathunter-playbook": fetch_playbook, "abusech": fetch_abusech}
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:

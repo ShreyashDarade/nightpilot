@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { qk } from '@/api/hooks';
+import { qk } from '@/api/hooks/core';
 import { streamSse, type SseMessage } from '@/api/sse';
 import type { Claim, Evidence, RunStatus, RunStep } from '@/api/types';
 

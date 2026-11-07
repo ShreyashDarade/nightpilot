@@ -18,7 +18,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 from tp_telemetry import set_clock
 
-from .samples import PROFILES, TenantProfile
+from triagepilot_api.seed.tenant_profiles import PROFILES, TenantProfile
 
 PASSWORD = "demo1234"
 
@@ -289,8 +289,8 @@ class _Runner:
 
 
 def seed_history(anchor: datetime, days: int = 14, seed: int = 11) -> dict[str, dict[str, int]]:
-    from ..config import get_settings
-    from ..main import app
+    from triagepilot_api.core.config import get_settings
+    from triagepilot_api.main import app
 
     get_settings().run_executor = "sync"  # the history needs each investigation finished before the next step (and the simulated clock)
     client = TestClient(app)

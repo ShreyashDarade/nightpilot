@@ -3,12 +3,12 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { prefetchNav } from './prefetch';
 import { Check, ChevronsUpDown, Keyboard, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useActionRequests } from '@/api/hooks';
+import { useActionRequests } from '@/api/hooks/core';
 import { Button } from '@/components/ui/button';
 import { Dialog, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Tooltip } from '@/components/ui/overlay';
 import { Kbd } from '@/components/panel';
-import { cn } from '@/lib/cn';
-import { roleLabel } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { roleLabel } from '@/lib/auth/permissions';
 import { DegradedBanner } from './banners';
 import { NAV, type NavItem } from './nav';
 import { CommandPalette } from './palette';

@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { Network } from 'lucide-react';
 import { useMemo } from 'react';
 import { http } from '@/api/client';
-import { qk, useAlert, useAlertEvents, useAlerts } from '@/api/hooks';
+import { qk, useAlert, useAlertEvents, useAlerts } from '@/api/hooks/core';
 import type { AlertDetail, Entity } from '@/api/types';
 import { SeverityBadge } from '@/components/badges';
 import { EntityGraph, GraphLegend, RelationshipList, entityKey, type GraphEdge } from '@/components/entity-graph';

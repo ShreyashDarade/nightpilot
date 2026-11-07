@@ -1,6 +1,6 @@
 import { BellRing, CheckCircle2, Mail, Plus, RotateCcw, Send, Slack, Webhook, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useChannelMutations, useChannels, useDeliveries } from '@/api/hooks-p4';
+import { useChannelMutations, useChannels, useDeliveries } from '@/api/hooks/admin';
 import { CHANNEL_EVENTS, type ChannelEvent, type ChannelKind, type NotificationChannel } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 const KIND: Record<ChannelKind, { label: string; icon: typeof Webhook; secret: { name: string; label: string; hint: string } }> = {
   webhook: { label: 'Webhook', icon: Webhook, secret: { name: 'secret', label: 'HMAC signing secret', hint: 'Signs each delivery (X-TP-Signature). Write-only.' } },

@@ -1,7 +1,7 @@
 // Fails when a production bundle carries mock or demo artefacts.
 // Usage: node scripts/check-prod-bundle.mjs [distDir]   (default: dist)
 // Run by the production web image build (deploy/prod/web/Dockerfile) right after `npm run build`, by `npm run check:prod-bundle`,
-// and exercised with good and bad fixtures by src/lib/prod-bundle.test.ts.
+// and exercised with good and bad fixtures by src/lib/config/prod-bundle.test.ts.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

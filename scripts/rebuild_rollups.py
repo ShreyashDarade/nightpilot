@@ -26,10 +26,11 @@ def main() -> int:
     ap.add_argument("--verify", action="store_true", help="after rebuilding, compare rollup and live metrics for the last 14 days")
     a = ap.parse_args()
 
-    from triagepilot_api import reporting_calc, rollups
-    from triagepilot_api.config import get_settings
+    from triagepilot_api.core.config import get_settings
     from triagepilot_api.db.base import init_engine, system_session, tenant_session
     from triagepilot_api.db.models import TenantRow
+    from triagepilot_api.reporting import calculations as reporting_calc
+    from triagepilot_api.reporting import rollups
 
     init_engine(get_settings())
     with system_session() as db:

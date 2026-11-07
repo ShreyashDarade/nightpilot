@@ -1,13 +1,13 @@
 import { Copy, FileWarning, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '@/api/client';
-import { useEvidenceRaw } from '@/api/hooks-p4';
+import { useEvidenceRaw } from '@/api/hooks/admin';
 import { useSession } from '@/app/session';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/feedback';
-import { denyReason } from '@/lib/permissions';
-import { usePortalMode } from '@/lib/portal-mode';
+import { denyReason } from '@/lib/auth/permissions';
+import { usePortalMode } from '@/lib/auth/portal-mode';
 
 /**
  * "View raw payload" (FR-004): the original event as received, fetched on request (the read is audited).

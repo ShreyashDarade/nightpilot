@@ -16,8 +16,8 @@ import { LoginPage } from '@/features/login/login-page';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { phase15Routes } from '@/features/agentic/routes';
 import { EmptyState } from '@/components/ui/feedback';
-import { auth } from '@/lib/auth';
-import { USE_MOCKS } from '@/lib/env';
+import { auth } from '@/lib/auth/auth';
+import { USE_MOCKS } from '@/lib/config/env';
 import { RouteError } from './route-error';
 import { Shell } from './shell';
 

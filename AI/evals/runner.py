@@ -55,7 +55,7 @@ from evals.expanded import load_scenarios  # noqa: E402
 from evals.fake_tools import FakeEvidenceTools  # noqa: E402
 from evals.fixture_replay import fixtures_available, summarize  # noqa: E402
 from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
-from evals.phase2 import phase2_metrics  # noqa: E402
+from evals.narration_hunt_invariants import phase2_metrics  # noqa: E402
 from evals.provider_contract import run_contract  # noqa: E402
 from evals.pseudonymisation import run_pseudonymisation_eval  # noqa: E402
 from evals.redteam.run import run_redteam  # noqa: E402

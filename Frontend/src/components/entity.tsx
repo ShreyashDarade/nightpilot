@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { Cloud, FileDigit, Globe, Link2, Network, Server, Terminal, User, type LucideIcon } from 'lucide-react';
 import type { Entity, EntityKind } from '@/api/types';
-import { cn } from '@/lib/cn';
-import { entityKindLabel } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { entityKindLabel } from '@/lib/ui/meta';
 
 export const entityIcon: Record<EntityKind, LucideIcon> = {
   host: Server,

@@ -1,6 +1,6 @@
 import { Archive, BarChart3, Network, Scale, Database, Download, FileArchive, History, Link2, Play, RotateCcw, ShieldCheck, Timer } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { downloadExport, downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention, useRetentionRunMutations, useRetentionRuns } from '@/api/hooks-p4';
+import { downloadExport, downloadMeteringCsv, useAuditSink, useExports, useMetering, useOpsMutations, useRetention, useRetentionRunMutations, useRetentionRuns } from '@/api/hooks/admin';
 import { RETENTION_CLASSES, type AuditSinkKind, type AuditSinkVerify, type RetentionClass } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -11,10 +11,10 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { Sparkline } from '@/components/viz';
-import { humanize, shortHash } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
+import { humanize, shortHash } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
 import { useReauth } from '@/components/reauth';
-import { READ_ONLY_ADMIN, denyReason } from '@/lib/permissions';
+import { READ_ONLY_ADMIN, denyReason } from '@/lib/auth/permissions';
 import { ScoringPanel } from '@/features/ai/scoring-panel';
 import { ChainVerifyResult } from './chain-verify-result';
 import { SecretField } from './notifications-page';

@@ -1,5 +1,5 @@
 /** Demo accounts for dev and mock builds. Imported lazily by login-page.tsx and absent from production bundles. */
-import { USE_MOCKS } from '@/lib/env';
+import { USE_MOCKS } from '@/lib/config/env';
 
 const DEMO = [
   { email: 'l1@acme.test', label: 'Analyst L1', tenant: 'Acme' },

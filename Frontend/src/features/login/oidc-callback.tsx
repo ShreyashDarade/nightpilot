@@ -2,11 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { oidcCallback } from '@/api/hooks-p4';
+import { oidcCallback } from '@/api/hooks/admin';
 import { ErrorState } from '@/components/ui/feedback';
-import { auth } from '@/lib/auth';
-import { homeFor } from '@/lib/oidc-flow';
-import { takePending } from '@/lib/pkce';
+import { auth } from '@/lib/auth/auth';
+import { homeFor } from '@/lib/auth/oidc-flow';
+import { takePending } from '@/lib/auth/pkce';
 
 /**
  * /auth/callback: the IdP redirects here with ?code&state. The state must match a pending login started in this

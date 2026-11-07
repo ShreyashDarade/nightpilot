@@ -108,12 +108,12 @@ correctness property that is checked by a tool in this repository.
 | Deterministic risk engine (`Backend/risk_engine/tp_risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`AI/evals/expanded`, `AI/evals/reports`) |
 | Incremental scoring (`tp_risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
 | Attack-chain scoring (`tp_risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
-| Correlation at volume (`Backend/api/triagepilot_api/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`AI/evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
+| Correlation at volume (`Backend/api/triagepilot_api/detection/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`AI/evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
 | Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts on a 6-core node: batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
 | Evidence-cited investigations (`AI/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`AI/evals/redteam`, 0 obeyed) |
 | Hybrid retrieval (`AI/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
 | Model gateway (`AI/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
-| Admission control (`Backend/api/triagepilot_api/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
+| Admission control (`Backend/api/triagepilot_api/core/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
 | Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`AI/evals/audit_chain_scenarios.py`) |
 | Leader election (`leases.py`) | Exactly one scheduler, chainer and sweeper across API replicas | Row leases with TTL renewal and race handling in Postgres |
 
@@ -363,18 +363,18 @@ provider's was contacted:
 
 ```bash
 # Anthropic (the default)
-ANTHROPIC_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run --with anthropic pytest tests/ai/test_live_anthropic.py -v -s
+ANTHROPIC_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run --with anthropic pytest tests/ai/model_gateway/test_live_anthropic.py -v -s
 # OpenAI, Mistral or Moonshot: choose the provider and give that provider's key
-TRIAGEPILOT_LIVE_PROVIDER=openai OPENAI_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run pytest tests/ai/test_live_anthropic.py -v -s
+TRIAGEPILOT_LIVE_PROVIDER=openai OPENAI_API_KEY=... TRIAGEPILOT_LIVE_TESTS=1 uv run pytest tests/ai/model_gateway/test_live_anthropic.py -v -s
 ```
 
 (`MISTRAL_API_KEY` and `MOONSHOT_API_KEY` for the others; `TRIAGEPILOT_LIVE_MODEL` picks a model, default the catalog's
 fast one.) It needs both the key and `TRIAGEPILOT_LIVE_TESTS=1` on purpose: it spends real money (a few cents), and a
 key that happens to be set in your shell must not start paying for model calls by itself. Without them the test is
 skipped. The default test suite never calls a provider: each adapter is exercised against scripted fake servers
-(success, 401, 429, 5xx, malformed JSON, timeout) in `tests/ai/test_provider_contract.py`, the eval gate
+(success, 401, 429, 5xx, malformed JSON, timeout) in `tests/ai/model_gateway/test_provider_contract.py`, the eval gate
 `cross_provider_contract_failures` runs the same investigation, report and failure scripts through all four, and the
-smoke logic is exercised offline in `tests/ai/test_live_smoke_harness.py`. Those fakes follow the providers' documented
+smoke logic is exercised offline in `tests/ai/model_gateway/test_live_smoke_harness.py`. Those fakes follow the providers' documented
 response shapes, not recordings, so only the call to the real API is untested until you run the live test.
 
 **Live-verified (2026-10-28):** the smoke test passes fully hosted on OpenAI (`gpt-6-luna`, and the default
@@ -459,7 +459,7 @@ uv run python -m evals.runner --strict # AI quality gates
 cd Frontend && npm run typecheck && npm test
 cd Frontend && npx playwright test     # browser e2e on mock data
 # browser e2e against the live API (API on :8000, console in real-API mode):
-cd Frontend && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/real-api.spec.ts
+cd Frontend && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/live-core-flow.spec.ts
 ```
 
 The eval gates follow spec §6.6: high-priority precision ≥ 0.85, critical recall ≥ 0.90, citation
@@ -515,7 +515,7 @@ curl --cacert deploy/prod/certs/caddy-root.crt https://triagepilot.localhost:844
 
 **Step 1 after the first boot: create the first tenant.** A migrated database has no tenants, and nobody can sign in until one exists: OIDC creates a user at their first
 sign-in from the groups in their ID token, but only into tenants that already exist (otherwise the sign-in is refused with `no_mapped_groups`). The supported way is the `bootstrap`
-one-shot (`python -m triagepilot_api.bootstrap`; the API waits for it). Before `up`, set in `deploy/prod/.env`:
+one-shot (`python -m triagepilot_api.tenancy.bootstrap`; the API waits for it). Before `up`, set in `deploy/prod/.env`:
 
 ```bash
 TP_OIDC_ROLE_MAP='{"soc-admins":{"role":"admin","tenant":"tnt_acme"}}'   # IdP group -> role in a tenant (add the analyst/responder/... groups too)
@@ -665,7 +665,7 @@ ingest; the opt-in live tests
 Optional backends (all off by default, the laptop runs without them): `TP_SEARCH_BACKEND=elasticsearch` mirrors alert and
 event text into Elasticsearch 7.9+/8 (OpenSearch works, with the database answering terms that contain `*`, `?` or a
 backslash); the database stays the source of truth, a down cluster falls back to it, and
-`python -m triagepilot_api.search_index reindex` rebuilds the index. `TP_QUEUE_BACKEND=kafka` with `TP_KAFKA_BOOTSTRAP`
+`python -m triagepilot_api.detection.search_index reindex` rebuilds the index. `TP_QUEUE_BACKEND=kafka` with `TP_KAFKA_BOOTSTRAP`
 puts the intake queue on Redpanda or Apache Kafka (keyed by tenant, at-least-once, a dead-letter topic, SASL/TLS settings).
 An explicitly chosen backend never falls back silently.
 

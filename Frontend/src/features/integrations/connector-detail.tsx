@@ -1,6 +1,6 @@
 import { KeyRound, RadioTower, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { canPoll, configErrors, configValues, jobEvents, jobFinished, jobPercent, typedConfig, useConnectorAdmin, useConnectorJobs, useConnectorTypes } from '@/api/hooks-p4';
+import { canPoll, configErrors, configValues, jobEvents, jobFinished, jobPercent, typedConfig, useConnectorAdmin, useConnectorJobs, useConnectorTypes } from '@/api/hooks/admin';
 import { ConfigFieldInput } from './config-fields';
 import type { Connector } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -11,9 +11,9 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
-import { humanize } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { humanize } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 
 /** Editable settings: name and the manifest's non-secret config fields (poll interval included for polling types). */

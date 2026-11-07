@@ -5,7 +5,7 @@ import { Panel } from '@/components/panel';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 import {
   FILTER_KEYS,
   GROUP_BY,
@@ -18,7 +18,7 @@ import {
   type FormErrors,
   type HuntForm,
   type WindowPreset,
-} from '@/lib/hunt-query';
+} from '@/lib/domain/hunt-query';
 
 /** Examples only: always worded "e.g. ..." and drawn light and italic, so an empty field never looks pre-filled. */
 export const placeholders: Record<FilterKey, string> = {

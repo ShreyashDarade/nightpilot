@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import type { NetworkLabels, Role } from '@/api/types';
 import { TooltipProvider } from '@/components/ui/overlay';
-import { can } from '@/lib/permissions';
+import { can } from '@/lib/auth/permissions';
 import { permsFor } from '@/test/grants';
 
 const session: { role: Role } = { role: 'admin' };
@@ -30,8 +30,8 @@ const mk = (o: Partial<NetworkLabels> = {}): NetworkLabels => ({
 const state: { data: NetworkLabels } = { data: mk() };
 const save = { mutateAsync: vi.fn(), isPending: false };
 const sink = { data: { kind: 'none', config: {}, enabled: false, lag_events: 0, status: 'disabled' }, isLoading: false, isError: false, refetch: vi.fn() };
-vi.mock('@/api/hooks-p4', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks-p4')>()),
+vi.mock('@/api/hooks/admin', async (orig) => ({
+  ...(await orig<typeof import('@/api/hooks/admin')>()),
   useNetworkLabels: () => ({ data: state.data, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
   useSaveNetworkLabels: () => save,
   useAuditSink: () => sink,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { buttonStyles } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 /**
  * Deliberate "hold to confirm" control. Works with pointer and keyboard (hold Space/Enter).

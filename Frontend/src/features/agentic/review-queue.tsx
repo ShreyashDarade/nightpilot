@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { EyeOff, ScanSearch, ShieldCheck } from 'lucide-react';
-import { useReviewQueue } from '@/api/hooks-agentic';
+import { useReviewQueue } from '@/api/hooks/agentic';
 import { HatchSwatch } from '@/components/risk-ring';
 import { SeverityBadge } from '@/components/badges';
 import { PageHeader } from '@/components/panel';
 import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
-import { componentLabel } from '@/lib/meta';
+import { componentLabel } from '@/lib/ui/meta';
 import type { ScoreComponentName } from '@/api/types';
 
 const REVIEW_CODES: Record<string, string> = {

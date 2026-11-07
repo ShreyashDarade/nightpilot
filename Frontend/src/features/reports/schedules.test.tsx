@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ReportSchedule } from '@/api/types';
-import { scheduleAccess } from '@/lib/permissions';
+import { scheduleAccess } from '@/lib/auth/permissions';
 import { ScheduleCard } from './reports-page';
 import type { Role } from '@/api/types';
 import { permsFor } from '@/test/grants';

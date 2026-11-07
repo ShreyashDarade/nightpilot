@@ -6,8 +6,8 @@ import { ApiError, isReauthRequired } from '@/api/client';
 import type { AIProviderInfo, AISettings } from '@/api/types';
 import { NAV } from '@/app/nav';
 import { TooltipProvider } from '@/components/ui/overlay';
-import { UNMETERED, contextLabel, costDisplay, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/ai-format';
-import { aiAccess } from '@/lib/permissions';
+import { UNMETERED, contextLabel, costDisplay, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/domain/ai-format';
+import { aiAccess } from '@/lib/auth/permissions';
 import { paramErrorsOf } from '@/features/hunting/hunt-panels';
 import { permsFor } from '@/test/grants';
 
@@ -17,8 +17,8 @@ const mut = {
   test: { mutateAsync: vi.fn(), isPending: false },
   saveSettings: { mutateAsync: vi.fn(), isPending: false },
 };
-vi.mock('@/api/hooks-ai', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks-ai')>()),
+vi.mock('@/api/hooks/ai-models', async (orig) => ({
+  ...(await orig<typeof import('@/api/hooks/ai-models')>()),
   useAiMutations: () => mut,
   useAiModels: () => ({ data: [], isLoading: false, isError: false }),
 }));

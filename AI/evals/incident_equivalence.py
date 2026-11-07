@@ -135,13 +135,13 @@ def _deterministic_ids() -> None:
 
 
 def _load_hook(spec: str | None) -> tuple[Any, Any]:  # noqa: ANN401
-    """`--drain-hook builtin` (the candidate's `triagepilot_api.incident_refresh`: `maybe_drain(tenant_id)` after each chunk like the consumer does, `drain(tenant_id, force=True)` to run
+    """`--drain-hook builtin` (the candidate's `triagepilot_api.detection.incident_refresh`: `maybe_drain(tenant_id)` after each chunk like the consumer does, `drain(tenant_id, force=True)` to run
     to idle) or `--drain-hook package.module:callable` (a zero-argument callable that returns once the refresher has nothing pending, for every tenant; it serves both purposes).
     Returns (maybe, force): `maybe` is what the consumer would do after a chunk, `force` runs the refresher to idle."""
     import importlib  # noqa: PLC0415
 
     if spec == "builtin":
-        ir = importlib.import_module("triagepilot_api.incident_refresh")
+        ir = importlib.import_module("triagepilot_api.detection.incident_refresh")
         return (lambda: [ir.maybe_drain(t) for t in TENANTS]), (lambda: [ir.drain(t, force=True) for t in TENANTS])
     if not spec or ":" not in spec:
         raise SystemExit("--refresh drained|lagged needs --drain-hook builtin, or package.module:callable (a zero-argument callable that runs the incident refresher to idle)")
@@ -176,7 +176,8 @@ def record(args: argparse.Namespace) -> int:
         wrapper.__name__ = getattr(fn, "__name__", label)
         return wrapper
 
-    from triagepilot_api import incidents, pipeline  # noqa: PLC0415
+    from triagepilot_api.detection import incidents  # noqa: PLC0415
+    from triagepilot_api.intake import pipeline  # noqa: PLC0415
 
     for mod, names in ((incidents, ("refresh_incidents", "_components", "_member_event_ids", "_signature", "_score_incident", "_load_events", "open_member_sets")),
                        (pipeline, ("correlate_batch", "finalize_alerts", "score_alert", "process_raw", "finish_batch", "preload_batch"))):
@@ -185,11 +186,11 @@ def record(args: argparse.Namespace) -> int:
             if fn is not None:
                 setattr(mod, nme, timed(f"{mod.__name__.rsplit('.', 1)[-1]}.{nme}", fn))
     from tp_ingestion import InProcessQueue  # noqa: PLC0415
-    from triagepilot_api import intake  # noqa: PLC0415
     from triagepilot_api.db import models as M  # noqa: PLC0415
     from triagepilot_api.db.base import get_engine, tenant_session  # noqa: PLC0415
-    from triagepilot_api.pipeline import IdFactory  # noqa: PLC0415
-    from triagepilot_api.seed.seed import seed  # noqa: PLC0415
+    from triagepilot_api.intake import async_intake as intake  # noqa: PLC0415
+    from triagepilot_api.intake.pipeline import IdFactory  # noqa: PLC0415
+    from triagepilot_api.seed.demo_tenants import seed  # noqa: PLC0415
 
     if not args.random_ids:
         _deterministic_ids()
@@ -647,7 +648,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--database-url", default=None, help="default: a fresh SQLite file; a Postgres URL must point at a migrated, seeded database (a fresh copy of the same template for each tree)")
         p.add_argument("--refresh", choices=("inline", "drained", "lagged"), default="inline", help="how the CANDIDATE's incident refresh runs: inline (today), drained (a deferred refresher run to idle at every chunk "
                        "boundary: the correctness test), lagged (not drained mid-stream, drained before the final snapshot)")
-        p.add_argument("--drain-hook", default=None, help="builtin (the candidate's triagepilot_api.incident_refresh: maybe_drain / drain(force=True)), or package.module:callable, zero arguments, returns when the incident refresher has nothing pending "
+        p.add_argument("--drain-hook", default=None, help="builtin (the candidate's triagepilot_api.detection.incident_refresh: maybe_drain / drain(force=True)), or package.module:callable, zero arguments, returns when the incident refresher has nothing pending "
                        "(needed by --refresh drained|lagged)")
         if name == "record":
             p.add_argument("--out", required=True)

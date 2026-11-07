@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Compass, Database, Lock, Search, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useIntelLookup, useIocs } from '@/api/hooks-phase2';
+import { useIntelLookup, useIocs } from '@/api/hooks/hunting-intel-reports';
 import type { IntelLookup, IntelType } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Panel, Stat } from '@/components/panel';
@@ -9,8 +9,8 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
-import { cn } from '@/lib/cn';
-import { detectIocType, hashAlgo, iocTypeLabel, refang } from '@/lib/ioc';
+import { cn } from '@/lib/ui/cn';
+import { detectIocType, hashAlgo, iocTypeLabel, refang } from '@/lib/domain/ioc';
 import { ConfidenceBar, FreshnessPill, TlpChip, VerdictChip, freshness } from './intel-shared';
 
 /** Hunting filter that matches an indicator type, for the "Hunt for it" pivot. */

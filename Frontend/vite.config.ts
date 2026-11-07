@@ -48,7 +48,7 @@ export default defineConfig({
       { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },
       { find: /^@fixtures\//, replacement: `${fixtures}/` },
       // Strict CSP: Radix's scroll lock injects <style> tags; this shim uses constructable stylesheets instead.
-      { find: /^react-style-singleton$/, replacement: path.resolve(__dirname, 'src/lib/csp-style-singleton.ts') },
+      { find: /^react-style-singleton$/, replacement: path.resolve(__dirname, 'src/lib/ui/csp-style-singleton.ts') },
     ],
   },
   server: {

@@ -1,14 +1,14 @@
 import { KeyRound, Lock, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { isReauthRequired } from '@/api/client';
-import { useAiMutations } from '@/api/hooks-ai';
+import { useAiMutations } from '@/api/hooks/ai-models';
 import type { AIProviderInfo } from '@/api/types';
 import { clearReauth, useReauth } from '@/components/reauth';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/feedback';
 import { Field, Input, Textarea } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
-import { useIntentKey } from '@/lib/intent';
+import { useIntentKey } from '@/lib/domain/intent';
 
 export function SecurityNote({ provider }: { provider: AIProviderInfo }) {
   return (

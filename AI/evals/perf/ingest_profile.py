@@ -68,12 +68,12 @@ import threading  # noqa: E402
 
 from sqlalchemy import event  # noqa: E402
 from tp_ingestion import InProcessQueue  # noqa: E402
-from triagepilot_api import correlation_bound as _cb  # noqa: E402
-from triagepilot_api import incidents as _inc  # noqa: E402
-from triagepilot_api import intake  # noqa: E402
-from triagepilot_api import pipeline as _pl  # noqa: E402
 from triagepilot_api.db.base import get_engine, tenant_session  # noqa: E402
-from triagepilot_api.pipeline import IdFactory  # noqa: E402
+from triagepilot_api.detection import correlation_bound as _cb  # noqa: E402
+from triagepilot_api.detection import incidents as _inc  # noqa: E402
+from triagepilot_api.intake import async_intake as intake  # noqa: E402
+from triagepilot_api.intake import pipeline as _pl  # noqa: E402
+from triagepilot_api.intake.pipeline import IdFactory  # noqa: E402
 
 PH: dict = {}
 CHUNKS: list = []
@@ -151,8 +151,8 @@ _cb.FanoutBound.sources = _sources
 _cb.FanoutBound._times = _timed("hub:FanoutBound._times", _cb.FanoutBound._times)
 _cb.SizeBound.allow = _timed("hub:SizeBound.allow", _cb.SizeBound.allow)
 try:
-    from triagepilot_api import incident_refresh as _ir
-    from triagepilot_api import metrics as _mt
+    from triagepilot_api.core import metrics as _mt
+    from triagepilot_api.detection import incident_refresh as _ir
 except ImportError:
     _ir = None
 DRAINS: list = []
@@ -191,8 +191,8 @@ if _ir is not None:
 
 import random as _rnd  # noqa: E402
 
-from triagepilot_api import audit as _au  # noqa: E402
 from triagepilot_api.db.base import tenant_session as _ts  # noqa: E402
+from triagepilot_api.trust import audit as _au  # noqa: E402
 
 AW_LAT: list = []
 AW_WAIT: dict = {"consumer": [], "writer": [], "chainer": []}
@@ -651,7 +651,7 @@ if __name__ == "__main__":
             largest = max(sizes.values(), default=0)
             over200 = sum(v for v in sizes.values() if v > 200)
             try:
-                from triagepilot_api.metrics import REGISTRY
+                from triagepilot_api.core.metrics import REGISTRY
 
                 cap = {
                     n: REGISTRY.get_sample_value("tp_correlation_fanout_capped_total", {"entity_type": n})

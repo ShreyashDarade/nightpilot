@@ -1,12 +1,12 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Command } from 'cmdk';
 import { BriefcaseBusiness, Compass, CornerDownLeft, Keyboard, Library, LogOut, Moon, ShieldAlert, Users } from 'lucide-react';
-import { detectIocType, iocTypeLabel, refang } from '@/lib/ioc';
+import { detectIocType, iocTypeLabel, refang } from '@/lib/domain/ioc';
 import { useState, type ReactNode } from 'react';
-import { useAlerts, useCases } from '@/api/hooks';
+import { useAlerts, useCases } from '@/api/hooks/core';
 import type { Role } from '@/api/types';
 import { SeverityBadge } from '@/components/badges';
-import { USE_MOCKS } from '@/lib/env';
+import { USE_MOCKS } from '@/lib/config/env';
 import { useSession, useTheme } from './session';
 import { NAV } from './nav';
 

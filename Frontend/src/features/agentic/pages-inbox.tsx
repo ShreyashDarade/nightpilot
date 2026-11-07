@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { BellRing, CheckCircle2, Inbox } from 'lucide-react';
-import { useAgenticMutations, usePages } from '@/api/hooks-agentic';
+import { useAgenticMutations, usePages } from '@/api/hooks/agentic';
 import type { PageRecord } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, SeverityBadge } from '@/components/badges';
@@ -9,10 +9,10 @@ import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { useIntentKey } from '@/lib/intent';
-import { durationShort } from '@/lib/format';
-import { actorLabel } from '@/lib/people';
-import { denyReason } from '@/lib/permissions';
+import { useIntentKey } from '@/lib/domain/intent';
+import { durationShort } from '@/lib/ui/format';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason } from '@/lib/auth/permissions';
 
 function PageRow({ p }: { p: PageRecord }) {
   const s = useSession();

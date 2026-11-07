@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { AuditExportInfo } from '@/api/hooks-gap';
+import type { AuditExportInfo } from '@/api/hooks/operations';
 import type { AuditEvent, AuditSinkVerify } from '@/api/types';
 import { ChainIndicator, ExportVerification, PendingChainBadge, chainLinksConsistent, isoFromLocal } from './audit-page';
 import { ChainVerifyResult } from './chain-verify-result';

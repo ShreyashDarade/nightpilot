@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { logoutSession } from '@/api/client';
-import { switchTenant, useMe } from '@/api/hooks';
+import { switchTenant, useMe } from '@/api/hooks/core';
 import type { Me, Role, Tenant } from '@/api/types';
-import { auth, useToken } from '@/lib/auth';
-import { can, type Capability } from '@/lib/permissions';
+import { auth, useToken } from '@/lib/auth/auth';
+import { can, type Capability } from '@/lib/auth/permissions';
 
 export interface Session {
   me: Me | undefined;

@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock, Download, Link2, ScrollText, ShieldX, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useAuditEvents } from '@/api/hooks';
+import { useAuditEvents } from '@/api/hooks/core';
 import type { AuditEvent } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -8,10 +8,10 @@ import { PageHeader } from '@/components/panel';
 import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Button } from '@/components/ui/button';
-import { type AuditExportFilters, type AuditExportInfo, chainVerdict, exportAuditEvents } from '@/api/hooks-gap';
+import { type AuditExportFilters, type AuditExportInfo, chainVerdict, exportAuditEvents } from '@/api/hooks/operations';
 import { Input } from '@/components/ui/form';
-import { humanize, shortHash } from '@/lib/format';
-import { actorLabel } from '@/lib/people';
+import { humanize, shortHash } from '@/lib/ui/format';
+import { actorLabel } from '@/lib/domain/people';
 
 const resultMeta = {
   success: { tone: 'ok', icon: CheckCircle2, label: 'Success' },

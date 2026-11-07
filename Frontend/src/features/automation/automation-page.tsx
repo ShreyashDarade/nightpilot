@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Ban, CheckCheck, FlaskConical, Hourglass, Play, ShieldCheck, Undo2, UserX, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { isReauthRequired } from '@/api/client';
-import { useActionRequests, useApiMutations } from '@/api/hooks';
+import { useActionRequests, useApiMutations } from '@/api/hooks/core';
 import type { ActionRequest, DryRunResult } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -14,11 +14,11 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Textarea } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { useIntentKey } from '@/lib/intent';
-import { actionStatusLabel, actionTypeLabel } from '@/lib/meta';
-import { actorLabel, personLabel } from '@/lib/people';
-import { approvalBlock, denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { useIntentKey } from '@/lib/domain/intent';
+import { actionStatusLabel, actionTypeLabel } from '@/lib/ui/meta';
+import { actorLabel, personLabel } from '@/lib/domain/people';
+import { approvalBlock, denyReason } from '@/lib/auth/permissions';
 
 const blast: Record<string, string> = {
   isolate_host: 'One endpoint loses network access; its user is offline until released.',

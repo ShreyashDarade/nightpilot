@@ -2,8 +2,8 @@ import { Background, Controls, Handle, Position, ReactFlow, type Edge, type Node
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { useMemo } from 'react';
 import type { Entity } from '@/api/types';
-import { cn } from '@/lib/cn';
-import { entityKindLabel } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { entityKindLabel } from '@/lib/ui/meta';
 import { entityIcon } from './entity';
 
 export type EdgeKind = 'observed' | 'inferred' | 'analyst_confirmed';

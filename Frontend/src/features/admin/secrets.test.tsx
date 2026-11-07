@@ -12,8 +12,8 @@ const mut = {
   patch: { mutateAsync: vi.fn(), isPending: false },
   test: { mutateAsync: vi.fn(), isPending: false },
 };
-vi.mock('@/api/hooks-p4', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks-p4')>()),
+vi.mock('@/api/hooks/admin', async (orig) => ({
+  ...(await orig<typeof import('@/api/hooks/admin')>()),
   useChannels: () => ({ data: channels, isLoading: false, isError: false }),
   useDeliveries: () => ({ data: [], isLoading: false, isError: false }),
   useChannelMutations: () => mut,

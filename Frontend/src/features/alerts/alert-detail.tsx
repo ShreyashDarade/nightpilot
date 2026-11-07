@@ -16,7 +16,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useActionRequests, useAlert, useAlertEvents, useApiMutations, useAlerts, useAuditEvents, useCase, useRun, useRuns } from '@/api/hooks';
+import { useActionRequests, useAlert, useAlertEvents, useApiMutations, useAlerts, useAuditEvents, useCase, useRun, useRuns } from '@/api/hooks/core';
 import type { ActionProposal, AlertDetail, AlertStatus, Priority, Evidence } from '@/api/types';
 import { useSession } from '@/app/session';
 import { ForcedBadge, forcedRuleOf, Pill, SeverityBadge } from '@/components/badges';
@@ -30,11 +30,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { EmptyState, ErrorState, LoadingRows, Skeleton, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
-import { cn } from '@/lib/cn';
-import { humanize, utc } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
-import { actionStatusLabel, actionTypeLabel, alertStatusLabel, componentLabel, isRunActive, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/meta';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { humanize, utc } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
+import { actionStatusLabel, actionTypeLabel, alertStatusLabel, componentLabel, isRunActive, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
+import { denyReason } from '@/lib/auth/permissions';
 import { AdvisoryNote, SuggestedVerdict, VerdictDisposition } from '../investigations/disposition';
 import { FindingsBody, VerifierBadge } from '../investigations/findings';
 

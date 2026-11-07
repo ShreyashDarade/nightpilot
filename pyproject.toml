@@ -59,6 +59,7 @@ triagepilot-evals = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests/backend", "tests/ai", "tests/contract"]
+pythonpath = ["tests/backend/support", "tests/ai/support"]
 addopts = "-q"
 
 [tool.ruff]

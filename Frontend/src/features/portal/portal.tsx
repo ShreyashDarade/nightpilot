@@ -2,9 +2,9 @@ import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/
 import { Briefcase, FileBarChart, Gauge, LogOut, MessageSquare, Siren } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { useApiMutations, useCase, useCases, useOverview } from '@/api/hooks';
-import { useIncidents } from '@/api/hooks-agentic';
-import { useReports } from '@/api/hooks-phase2';
+import { useApiMutations, useCase, useCases, useOverview } from '@/api/hooks/core';
+import { useIncidents } from '@/api/hooks/agentic';
+import { useReports } from '@/api/hooks/hunting-intel-reports';
 import { useSession } from '@/app/session';
 import { SeverityBadge, Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button';
 import { BusyIndicator, EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { isShed } from '@/api/shed';
 import { Textarea } from '@/components/ui/form';
-import { cn } from '@/lib/cn';
-import { PortalMode } from '@/lib/portal-mode';
-import { PRIORITIES, caseStatusLabel, stageLabel } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { PortalMode } from '@/lib/auth/portal-mode';
+import { PRIORITIES, caseStatusLabel, stageLabel } from '@/lib/ui/meta';
 
 
 const REFUSED_KEY = 'tp_portal_comments_refused';

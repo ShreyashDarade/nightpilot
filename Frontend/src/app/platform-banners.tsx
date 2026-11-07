@@ -1,17 +1,17 @@
 import { Link } from '@tanstack/react-router';
 import { BellRing, OctagonX } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useAgenticMutations, usePages } from '@/api/hooks-agentic';
+import { useAgenticMutations, usePages } from '@/api/hooks/agentic';
 import { useSession } from './session';
 import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/feedback';
 import { ReleaseDialog, scopeText, useCanRelease, useKillSwitch } from '@/features/agentic/kill-switch';
-import { useIntentKey } from '@/lib/intent';
-import { actorLabel } from '@/lib/people';
-import { denyReason } from '@/lib/permissions';
-import { priorityMeta } from '@/lib/meta';
+import { useIntentKey } from '@/lib/domain/intent';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason } from '@/lib/auth/permissions';
+import { priorityMeta } from '@/lib/ui/meta';
 
 /**
  * Persistent, high-salience paging banner. Unmissable without relying on colour or motion alone:

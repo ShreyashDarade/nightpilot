@@ -1,7 +1,7 @@
 import { animate, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useState } from 'react';
 import type { Priority } from '@/api/types';
-import { priorityMeta } from '@/lib/meta';
+import { priorityMeta } from '@/lib/ui/meta';
 
 /** Counter that animates to its target (instant under reduced motion). */
 export function AnimatedNumber({ value, decimals = 0, className }: { value: number; decimals?: number; className?: string }) {

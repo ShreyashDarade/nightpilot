@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Archive, Crosshair, KeyRound, FileText, Plus, ShieldAlert, Sigma, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { useAgenticMutations, useDecoys } from '@/api/hooks-agentic';
+import { useAgenticMutations, useDecoys } from '@/api/hooks/agentic';
 import type { Decoy, DecoyKind, DecoyStatus } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -11,9 +11,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 const kindMeta: Record<DecoyKind, { label: string; icon: LucideIcon }> = {
   credential: { label: 'Credential', icon: KeyRound },

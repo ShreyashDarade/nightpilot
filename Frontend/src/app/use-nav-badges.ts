@@ -1,5 +1,5 @@
-import { useActionRequests } from '@/api/hooks';
-import { usePages, useReviewQueue } from '@/api/hooks-agentic';
+import { useActionRequests } from '@/api/hooks/core';
+import { usePages, useReviewQueue } from '@/api/hooks/agentic';
 
 /** Counts shown on nav items (approvals pending, unacknowledged pages, review queue). */
 export function useNavBadges(): Partial<Record<'approvals' | 'pages' | 'review', number>> {

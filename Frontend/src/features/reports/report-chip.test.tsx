@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Report } from '@/api/types';
 
-vi.mock('@/api/hooks', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks')>()),
+vi.mock('@/api/hooks/core', async (orig) => ({
+  ...(await orig<typeof import('@/api/hooks/core')>()),
   useSystemHealth: () => ({ data: { model_gateway: { status: 'ok', provider: 'deterministic', degraded: false, purposes: { report_narration: { provider: 'openai', model: 'gpt-6-luna', reason: null } } } } }),
 }));
 const { NarrationChip } = await import('./report-viewer');

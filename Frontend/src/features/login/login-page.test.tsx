@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OidcConfig } from '@/api/types';
 
 const env = vi.hoisted(() => ({ USE_MOCKS: true, IS_PROD: false, APP_ENV: 'dev', API_URL: '' }));
-vi.mock('@/lib/env', () => env);
+vi.mock('@/lib/config/env', () => env);
 let cfg: OidcConfig | undefined;
-vi.mock('@/api/hooks-p4', () => ({ useOidcConfig: () => ({ data: cfg, isLoading: !cfg }) }));
+vi.mock('@/api/hooks/admin', () => ({ useOidcConfig: () => ({ data: cfg, isLoading: !cfg }) }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => () => undefined }));
 const loginMock = vi.hoisted(() => vi.fn());
-vi.mock('@/api/hooks', () => ({ login: loginMock }));
+vi.mock('@/api/hooks/core', () => ({ login: loginMock }));
 
 const { LoginPage } = await import('./login-page');
 const renderLogin = () => render(<QueryClientProvider client={new QueryClient()}><LoginPage /></QueryClientProvider>);

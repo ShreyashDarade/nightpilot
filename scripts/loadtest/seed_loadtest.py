@@ -18,7 +18,7 @@ import time
 def main() -> int:
     from sqlalchemy import select
     from tp_authz import hash_password
-    from triagepilot_api.config import get_settings
+    from triagepilot_api.core.config import get_settings
     from triagepilot_api.db.base import init_engine, system_session
     from triagepilot_api.db.models import UserRow
     from triagepilot_api.seed import seed, seed_demo_case

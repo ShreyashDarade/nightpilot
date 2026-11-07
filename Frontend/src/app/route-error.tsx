@@ -3,7 +3,7 @@ import { Bug, Copy, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ApiError, getLastRequestId } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { APP_ENV } from '@/lib/env';
+import { APP_ENV } from '@/lib/config/env';
 
 export interface ErrorReport {
   message: string;

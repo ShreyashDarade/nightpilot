@@ -1,5 +1,5 @@
-import { auth } from '@/lib/auth';
-import { API_URL } from '@/lib/env';
+import { auth } from '@/lib/auth/auth';
+import { API_URL } from '@/lib/config/env';
 import type { Envelope, Tenant } from './types';
 
 export class ApiError extends Error {

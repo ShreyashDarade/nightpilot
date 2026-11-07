@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { http } from '@/api/client';
-import { qk } from '@/api/hooks';
-import { qka } from '@/api/hooks-agentic';
-import { qkAi } from '@/api/hooks-ai';
-import { qk2 } from '@/api/hooks-phase2';
+import { qk } from '@/api/hooks/core';
+import { qka } from '@/api/hooks/agentic';
+import { qkAi } from '@/api/hooks/ai-models';
+import { qk2 } from '@/api/hooks/hunting-intel-reports';
 
 /**
  * Nav-hover prefetch: the router already preloads route code on intent (defaultPreload: 'intent'); this warms the

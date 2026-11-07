@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { BrainCircuit, CheckSquare, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAlerts, useApiMutations } from '@/api/hooks';
+import { useAlerts, useApiMutations } from '@/api/hooks/core';
 import type { AlertStatus, AlertSummary, Priority } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, SeverityBadge } from '@/components/badges';
@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
 import { ScoreBar } from '@/components/viz';
-import { cn } from '@/lib/cn';
-import { alertStatusLabel, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { alertStatusLabel, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
 
 export interface AlertSearch {
   q?: string;

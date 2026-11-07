@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client';
 import type { DetectionRule, Role } from '@/api/types';
 import { NAV } from '@/app/nav';
 import { TooltipProvider } from '@/components/ui/overlay';
-import { can } from '@/lib/permissions';
+import { can } from '@/lib/auth/permissions';
 import { permsFor } from '@/test/grants';
 
 /**
@@ -40,8 +40,8 @@ const ruleQ = ok(rule);
 const ops = { saveSink: idle, verifySink: idle, saveRetention: idle, startExport: idle };
 const runMut = { run: idle, retry: idle };
 const ruleMut = { importYaml: idle, test: idle, promote: idle };
-vi.mock('@/api/hooks-p4', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks-p4')>()),
+vi.mock('@/api/hooks/admin', async (orig) => ({
+  ...(await orig<typeof import('@/api/hooks/admin')>()),
   useAuditSink: () => sink,
   useRetention: () => retention,
   useRetentionRuns: () => runs,

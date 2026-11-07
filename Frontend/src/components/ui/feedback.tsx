@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Construction, Copy, Hourglass, Info, Loade
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, isUnavailable } from '@/api/client';
 import { busyMessage, isBusy, isShed, type BusyQuery } from '@/api/shed';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 import { Button } from './button';
 
 export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('skeleton h-4 w-full', className)} />;

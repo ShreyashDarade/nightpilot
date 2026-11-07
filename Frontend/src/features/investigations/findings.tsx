@@ -2,9 +2,9 @@ import { AlertTriangle, CheckCircle2, HelpCircle, ListChecks, ShieldQuestion, Sp
 import type { Claim, Evidence, InvestigationResult, VerifierReport, Verdict } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { CitationChip } from '@/components/evidence';
-import { cn } from '@/lib/cn';
-import { pct } from '@/lib/format';
-import { supportLabel } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { pct } from '@/lib/ui/format';
+import { supportLabel } from '@/lib/ui/meta';
 
 export const verdictLabel: Record<Verdict, string> = {
   true_positive: 'True positive',

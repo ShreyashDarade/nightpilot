@@ -6,8 +6,8 @@ import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
 import { Time } from '@/components/time';
 import { LoadingRows, useToast } from '@/components/ui/feedback';
-import { actorLabel } from '@/lib/people';
-import { READ_ONLY_ADMIN } from '@/lib/permissions';
+import { actorLabel } from '@/lib/domain/people';
+import { READ_ONLY_ADMIN } from '@/lib/auth/permissions';
 import { Switch } from './ai-models-page';
 
 /** GET/PUT /v1/admin/scoring: the default scoring policy and opt-in rule packs (admin). */

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { CheckCircle2, Download, FileCode2, FlaskConical, Rocket, ScrollText, Upload, Users2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '@/api/client';
-import { exportRule, useRule, useRuleMutations, useRules } from '@/api/hooks-p4';
+import { exportRule, useRule, useRuleMutations, useRules } from '@/api/hooks/admin';
 import type { DetectionRule, RuleStatus } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -12,9 +12,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { useIntentKey } from '@/lib/intent';
-import { actorLabel } from '@/lib/people';
-import { denyReason, promotionBlock } from '@/lib/permissions';
+import { useIntentKey } from '@/lib/domain/intent';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason, promotionBlock } from '@/lib/auth/permissions';
 
 const statusMeta: Record<RuleStatus, { label: string; tone: Tone }> = {
   draft: { label: 'Draft', tone: 'neutral' },

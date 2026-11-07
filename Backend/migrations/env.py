@@ -6,7 +6,7 @@ import os
 
 from alembic import context
 from sqlalchemy import create_engine, pool
-from triagepilot_api.config import get_settings
+from triagepilot_api.core.config import get_settings
 from triagepilot_api.db import models  # noqa: F401  (register tables)
 from triagepilot_api.db.base import Base
 

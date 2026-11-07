@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Briefcase } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useCases } from '@/api/hooks';
+import { useCases } from '@/api/hooks/core';
 import type { CaseStatus } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, SeverityBadge } from '@/components/badges';
@@ -9,9 +9,9 @@ import { PageHeader } from '@/components/panel';
 import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
-import { cn } from '@/lib/cn';
-import { caseStatusLabel, priorityMeta } from '@/lib/meta';
-import { actorLabel } from '@/lib/people';
+import { cn } from '@/lib/ui/cn';
+import { caseStatusLabel, priorityMeta } from '@/lib/ui/meta';
+import { actorLabel } from '@/lib/domain/people';
 
 const FILTERS: { id: 'active' | 'all' | CaseStatus; label: string }[] = [
   { id: 'active', label: 'Active' },

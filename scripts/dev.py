@@ -107,7 +107,7 @@ def main() -> int:
     if not args.no_seed or args.reseed:
         reset = args.reset or args.reseed
         code = (
-            "from triagepilot_api.config import get_settings;from triagepilot_api.db.base import init_engine;"
+            "from triagepilot_api.core.config import get_settings;from triagepilot_api.db.base import init_engine;"
             "init_engine(get_settings());from triagepilot_api.seed import seed, seed_demo_case;"
             f"r=seed(reset={reset}, history={not args.no_history});print('seeded', r);"
             "seed_demo_case() if r else None"

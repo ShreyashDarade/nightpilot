@@ -1,6 +1,6 @@
 import { FileWarning, Inbox, RefreshCw, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { BULK_REPLAY_MAX, type DeadLetter, type DeadLetterFilter, replaySummary, useDeadLetter, useDeadLetterReplay, useDeadLetters } from '@/api/hooks-gap';
+import { BULK_REPLAY_MAX, type DeadLetter, type DeadLetterFilter, replaySummary, useDeadLetter, useDeadLetterReplay, useDeadLetters } from '@/api/hooks/operations';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 /** The API caps the stored payload at 64 KB; the console shows at most this much of it. */
 export const PAYLOAD_DISPLAY_CAP = 64 * 1024;

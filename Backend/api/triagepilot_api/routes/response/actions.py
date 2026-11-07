@@ -1,0 +1,275 @@
+"""Approval-gated response actions (FR-012). Create never executes; execute re-verifies from stored state."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from tp_actions import (
+    ACTION_POLICY_VERSION,
+    ActionState,
+    PolicyViolation,
+    check_approval,
+    check_executable,
+    check_proposal,
+    expiry_for,
+    required_approvals,
+)
+from tp_authz import Permission
+from tp_connectors import ConnectorUnavailable, TargetError, validate_target
+from tp_telemetry import new_id, utcnow
+from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
+
+from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
+from triagepilot_api.core.config import get_settings
+from triagepilot_api.core.envelope import Envelope
+from triagepilot_api.core.errors import ApiError, not_found
+from triagepilot_api.core.runtime_services import edr
+from triagepilot_api.core.serializers import action_out, people_for
+from triagepilot_api.db.models import (
+    ActionRequestRow,
+    CaseRow,
+    ConnectorRow,
+    EvidenceRow,
+    InvestigationRunRow,
+)
+from triagepilot_api.response import action_bridge
+from triagepilot_api.routes.helpers import (
+    MAX_LIMIT,
+    decode_cursor,
+    get_or_404,
+    idem_lookup,
+    idem_store,
+    idempotency_key,
+    ok,
+    paginate,
+    request_hash,
+)
+from triagepilot_api.routes.work.cases import add_case_event
+from triagepilot_api.work import notifications
+from triagepilot_api.work import ticketing as ticketing_runtime
+
+router = APIRouter(route_class=UnitOfWorkRoute, tags=["actions"])
+
+
+class ApprovalBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+class DryRunResult(BaseModel):
+    expected_effect: str
+    target_scope: str
+    warnings: list[str]
+
+
+def _state(r: ActionRequestRow) -> ActionState:
+    return ActionState(
+        id=r.id, tenant_id=r.tenant_id, action_type=r.action_type, proposed_by=r.proposed_by, status=r.status,
+        policy_version=r.policy_version, required_approvals=r.required_approvals, expires_at=r.expires_at,
+        approvals=list(r.approvals),
+    )
+
+
+def _violation(ctx: RequestContext, rid: str, action: str, exc: PolicyViolation) -> ApiError:
+    ctx.deferred_audits.append(dict(action=action, resource=f"action_request:{rid}", result="denied",
+                                    details={"code": exc.code, "reason": exc.message}))
+    return ApiError(exc.code, exc.message)
+
+
+@router.post("/cases/{case_id}/action-requests", response_model=Envelope[ActionRequest], status_code=201)
+def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ACTIONS_PROPOSE, f"case:{case_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash(body.model_dump(mode="json"))
+    cached = idem_lookup(ctx, f"action.create:{case_id}", key, h)
+    if cached is not None:
+        return cached
+    case = get_or_404(ctx.db, CaseRow, ctx, case_id, "case")
+    if case.status == "closed":
+        raise ApiError("CONFLICT", "cannot propose actions on a closed case")
+    try:
+        check_proposal(ctx.role, body.action_type.value, body.evidence_ids)
+        target = validate_target(body.action_type.value, body.target)
+    except PolicyViolation as exc:
+        raise _violation(ctx, "-", "action_request.propose", exc) from exc
+    except TargetError as exc:
+        raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+    if body.evidence_ids:
+        found = set(ctx.db.execute(
+            select(EvidenceRow.id).where(EvidenceRow.tenant_id == ctx.tenant_id, EvidenceRow.id.in_(body.evidence_ids))
+        ).scalars())
+        if found != set(body.evidence_ids):
+            raise ApiError("VALIDATION_ERROR", "one or more evidence_ids do not exist")
+    if body.from_run_id:
+        if ctx.db.execute(select(InvestigationRunRow.id).where(
+            InvestigationRunRow.tenant_id == ctx.tenant_id, InvestigationRunRow.id == body.from_run_id
+        )).first() is None:
+            raise not_found("investigation run")
+    now = utcnow()
+    row = ActionRequestRow(
+        id=new_id("act"), tenant_id=ctx.tenant_id, case_id=case.id, action_type=body.action_type.value, target=target,
+        rationale=body.rationale.strip()[:2000], evidence_ids=list(body.evidence_ids), risk_level=body.risk_level.value,
+        expected_effect=body.expected_effect.strip()[:1000], rollback=body.rollback, proposed_by=ctx.user_id,
+        from_run_id=body.from_run_id, status=ActionStatus.PENDING_APPROVAL.value, policy_version=ACTION_POLICY_VERSION,
+        required_approvals=required_approvals(body.action_type.value), approvals=[], expires_at=expiry_for(now),
+        execution_key=new_id("exk"), version=1, created_at=now,
+    )
+    ctx.db.add(row)
+    ctx.db.flush()
+    add_case_event(ctx, case.id, "action_requested", after={"action_request_id": row.id, "action_type": row.action_type,
+                                                            "target": row.target, "status": row.status})
+    ctx.audit("action_request.create", f"action_request:{row.id}",
+              {"action_type": row.action_type, "target": row.target, "case_id": case.id, "policy_version": row.policy_version})
+    notifications.emit(ctx.db, ctx.tenant_id, "action.pending_approval", {
+        "action_request_id": row.id, "case_id": case.id, "action_type": row.action_type, "target": row.target, "risk_level": row.risk_level,
+        "proposed_by": row.proposed_by, "expires_at": row.expires_at.isoformat().replace("+00:00", "Z"), "path": f"/v1/cases/{case.id}"},
+        dedup_key=f"action.pending_approval:{row.id}")
+    out = action_out(row, ctx.db)
+    idem_store(ctx, f"action.create:{case_id}", key, h, 201, out.model_dump(mode="json"))
+    return ok(ctx, out)
+
+
+@router.get("/action-requests", response_model=Envelope[list[ActionRequest]])
+def list_actions(ctx: RequestContext = Depends(current), status: ActionStatus | None = None,
+                 limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
+    ctx.require(Permission.ACTIONS_READ, "action_requests")
+    off = decode_cursor(cursor)
+    stmt = select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id)
+    rows = ctx.db.execute(stmt.order_by(ActionRequestRow.created_at.desc(), ActionRequestRow.id)).scalars().all()
+    people = people_for(ctx.db, ctx.tenant_id, [r.proposed_by for r in rows])
+    outs = [action_out(r, people=people) for r in rows]  # status may be derived "expired"
+    if status:
+        outs = [o for o in outs if o.status == status]
+    page, nxt = paginate(outs[off: off + limit + 1], off, limit)
+    return ok(ctx, page, nxt)
+
+
+@router.post("/action-requests/{action_id}/approvals", response_model=Envelope[ActionRequest])
+def decide(action_id: str, body: ApprovalBody, request: Request, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ACTIONS_APPROVE, f"action_request:{action_id}")
+    check_reauth(ctx, request, required=get_settings().require_reauth_for_approvals, resource=f"action_request:{action_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash({"id": action_id, **body.model_dump()})
+    cached = idem_lookup(ctx, f"action.approve:{action_id}", key, h)
+    if cached is not None:
+        return cached
+    row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request", for_update=True)
+    now = utcnow()
+    try:
+        check_approval(_state(row), ctx.user_id, ctx.role, body.decision, now)
+    except PolicyViolation as exc:
+        raise _violation(ctx, row.id, f"action_request.{body.decision}", exc) from exc
+    entry = {"approver": ctx.user_id, "approver_role": ctx.role, "decision": body.decision, "reason": body.reason.strip(),
+             "at": now.isoformat().replace("+00:00", "Z")}
+    row.approvals = [*row.approvals, entry]
+    before = row.status
+    if body.decision == "reject":
+        row.status = ActionStatus.REJECTED.value
+    elif len({a["approver"] for a in row.approvals if a["decision"] == "approve"}) >= row.required_approvals:
+        row.status = ActionStatus.APPROVED.value
+    row.version += 1
+    add_case_event(ctx, row.case_id, f"action_{body.decision}d" if body.decision == "approve" else "action_rejected",
+                   before={"status": before}, after={"status": row.status, "action_request_id": row.id}, reason=entry["reason"])
+    ctx.audit(f"action_request.{body.decision}", f"action_request:{row.id}",
+              {"before": before, "after": row.status, "policy_version": row.policy_version})
+    ctx.db.flush()
+    out = action_out(row, ctx.db)
+    idem_store(ctx, f"action.approve:{action_id}", key, h, 200, out.model_dump(mode="json"))
+    return ok(ctx, out)
+
+
+@router.post("/action-requests/{action_id}/dry-run", response_model=Envelope[DryRunResult])
+def dry_run(action_id: str, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ACTIONS_DRY_RUN, f"action_request:{action_id}")
+    row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request")
+    try:
+        result = edr().dry_run(row.action_type, row.target)
+    except TargetError as exc:
+        raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+    ctx.audit("action_request.dry_run", f"action_request:{row.id}", {})
+    scope = result["target_scope"]
+    return ok(ctx, DryRunResult(expected_effect=result["expected_effect"], warnings=result["warnings"],
+                                target_scope=f"{scope['kind']}: {scope['target']} ({scope['count']} object)"))
+
+
+@router.post("/action-requests/{action_id}/execute", response_model=Envelope[ActionRequest])
+def execute(action_id: str, request: Request, ctx: RequestContext = Depends(current)):
+    ctx.require(Permission.ACTIONS_EXECUTE, f"action_request:{action_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash({"id": action_id})
+    cached = idem_lookup(ctx, f"action.execute:{action_id}", key, h)
+    if cached is not None:
+        return cached
+    row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request", for_update=True)
+    now = utcnow()
+    if row.status == ActionStatus.EXECUTED.value:  # replay with a new key: report, never re-run
+        return ok(ctx, action_out(row, ctx.db))
+    try:
+        check_executable(_state(row), now)  # re-verify approval, SoD, expiry, policy version from STORED state
+    except PolicyViolation as exc:
+        raise _violation(ctx, row.id, "action_request.execute", exc) from exc
+    if ticketing_runtime.handles_action(ctx.db, ctx.tenant_id, row.action_type):  # create_ticket -> Jira/ServiceNow (executing until the ticket exists)
+        ticketing_runtime.execute_action(ctx, row)
+        out = action_out(row, ctx.db)
+        idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+        return ok(ctx, out)
+    try:
+        target = action_bridge.select_connector(ctx.db, ctx.tenant_id, row.action_type)
+    except ApiError:
+        ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}",
+                                        result="failure", details={"reason": "connector_unavailable"}))
+        raise
+    if target.kind == "webhook_action":
+        return _dispatch_to_bridge(ctx, request, row, target.row, key, h)
+    try:
+        result = edr().execute(row.action_type, row.target, row.execution_key)
+    except ConnectorUnavailable as exc:
+        ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}",
+                                        result="failure", details={"reason": "connector_unavailable"}))
+        raise ApiError("CONNECTOR_UNAVAILABLE", "response connector is unavailable; the action remains approved") from exc
+    except TargetError as exc:
+        raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+    row.status = ActionStatus.EXECUTED.value
+    row.executed_at = utcnow()
+    row.result = result
+    row.version += 1
+    add_case_event(ctx, row.case_id, "action_executed", before={"status": "approved"},
+                   after={"status": "executed", "action_request_id": row.id, "simulated": True}, actor=ctx.user_id)
+    ctx.audit("action_request.execute", f"action_request:{row.id}",
+              {"action_type": row.action_type, "target": row.target, "simulated": True, "replayed": result.get("replayed")})
+    ctx.db.flush()
+    out = action_out(row, ctx.db)
+    idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+    return ok(ctx, out)
+
+
+def _dispatch_to_bridge(ctx: RequestContext, request: Request, row: ActionRequestRow, connector: ConnectorRow, key: str, h: str) -> dict:
+    """webhook_action: sign and send; the action becomes ``executing`` and is only ever ``executed`` by the bridge's signed callback."""
+    try:
+        res = action_bridge.dispatch(ctx.db, row, connector, case_id=row.case_id, public_base=str(request.base_url))
+    except action_bridge.NotDelivered as exc:
+        ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}", result="failure",
+                                        details={"reason": "bridge_not_reached", "host": action_bridge.host_of((connector.config or {}).get("url"))}))
+        raise ApiError("CONNECTOR_UNAVAILABLE", f"the response bridge did not accept the request ({exc}); the action remains approved") from exc
+    row.status, row.dispatch, row.result = res["status"], res["dispatch"], res["result"]
+    row.version += 1
+    if row.status == ActionStatus.FAILED.value:
+        add_case_event(ctx, row.case_id, "action_failed", before={"status": "approved"}, after={"status": "failed", "action_request_id": row.id, "error": "bridge_rejected"},
+                       actor=ctx.user_id)
+        ctx.audit("action_request.execute", f"action_request:{row.id}", {"action_type": row.action_type, "target": row.target, "outcome": "bridge_rejected"}, result="failure")
+    else:
+        add_case_event(ctx, row.case_id, "action_dispatched", before={"status": "approved"},
+                       after={"status": "executing", "action_request_id": row.id, "connector": connector.id}, actor=ctx.user_id)
+        ctx.audit("action_request.dispatch", f"action_request:{row.id}",
+                  {"action_type": row.action_type, "target": row.target, "connector_id": connector.id, "attempts": row.dispatch["attempts"]})
+    ctx.db.flush()
+    out = action_out(row, ctx.db)
+    idem_store(ctx, f"action.execute:{row.id}", key, h, 200, out.model_dump(mode="json"))
+    return ok(ctx, out)

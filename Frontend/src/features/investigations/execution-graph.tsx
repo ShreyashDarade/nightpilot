@@ -2,8 +2,8 @@ import { Background, Handle, MarkerType, Position, ReactFlow, type Edge, type No
 import { Check, CircleDashed, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import type { RunStep } from '@/api/types';
-import { cn } from '@/lib/cn';
-import { GRAPH_NODES } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { GRAPH_NODES } from '@/lib/ui/meta';
 
 type NodeState = 'pending' | 'running' | 'ok' | 'skipped' | 'failed';
 

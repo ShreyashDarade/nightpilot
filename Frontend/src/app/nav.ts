@@ -25,7 +25,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import type { Capability } from '@/lib/permissions';
+import type { Capability } from '@/lib/auth/permissions';
 
 export interface NavItem {
   to: string;

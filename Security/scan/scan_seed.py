@@ -21,9 +21,9 @@ from pathlib import Path
 from sqlalchemy import select
 from tp_authz import PERMISSIONS_BY_ROLE, hash_password
 from tp_telemetry import utcnow
-from triagepilot_api.bootstrap import BootstrapError, bootstrap_tenant
 from triagepilot_api.db.base import system_session
 from triagepilot_api.db.models import MembershipRow, UserRow
+from triagepilot_api.tenancy.bootstrap import BootstrapError, bootstrap_tenant
 
 TENANTS = {"a": ("tnt_scan_a", "Scan Tenant A"), "b": ("tnt_scan_b", "Scan Tenant B")}
 SHORT = {"customer_viewer": "viewer", "analyst_l1": "analyst", "responder_l2": "responder", "soc_manager": "manager", "admin": "admin", "auditor": "auditor"}

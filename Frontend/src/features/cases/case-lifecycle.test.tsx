@@ -7,9 +7,9 @@ import { TooltipProvider } from '@/components/ui/overlay';
 
 const patchCase = { mutateAsync: vi.fn(), isPending: false };
 let openTasks = 0;
-vi.mock('@/api/hooks', async (orig) => ({ ...(await orig<typeof import('@/api/hooks')>()), useApiMutations: () => ({ patchCase }) }));
-vi.mock('@/api/hooks-gap', () => ({ useCaseTasks: () => ({ data: Array.from({ length: openTasks }, (_, i) => ({ id: `t${i}`, status: 'open' })) }) }));
-vi.mock('@/api/hooks-p4', () => ({ useAdminUsers: () => ({ data: [] }) }));
+vi.mock('@/api/hooks/core', async (orig) => ({ ...(await orig<typeof import('@/api/hooks/core')>()), useApiMutations: () => ({ patchCase }) }));
+vi.mock('@/api/hooks/operations', () => ({ useCaseTasks: () => ({ data: Array.from({ length: openTasks }, (_, i) => ({ id: `t${i}`, status: 'open' })) }) }));
+vi.mock('@/api/hooks/admin', () => ({ useAdminUsers: () => ({ data: [] }) }));
 vi.mock('@/app/session', () => ({ useSession: () => ({ role: 'responder_l2', userId: 'usr_l2', can: () => true, me: { user: { display_name: 'Lee' } } }) }));
 
 const { StatusDialog, SeverityDialog, OwnerDialog, isReopen, needsReason, openTaskWarning, slaDueFor, SLA_HOURS } = await import('./case-lifecycle');

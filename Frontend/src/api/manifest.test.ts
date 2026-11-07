@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canBackfill, canPoll, configErrors, configValues, normalizeManifest, typedConfig } from './hooks-p4';
+import { canBackfill, canPoll, configErrors, configValues, normalizeManifest, typedConfig } from './hooks/admin';
 
 // Shape served by the API's GET /v1/connector-types (trimmed).
 const WAZUH = {

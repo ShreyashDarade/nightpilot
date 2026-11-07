@@ -48,7 +48,7 @@
 		max_size 10MB
 	}
 
-	# API requests get the API's own default body limit at the edge (Backend/api/triagepilot_api/config.py max_body_bytes = 1 MiB).
+	# API requests get the API's own default body limit at the edge (Backend/api/triagepilot_api/core/config.py max_body_bytes = 1 MiB).
 	# Without this, a body between 1 MiB and 10 MB is forwarded, the API answers 413 and closes the connection before reading
 	# the rest, and Caddy turns that into an empty 502. Rejected here it is a clean 413 and the API never sees the bytes.
 	# "MiB" (1,048,576), not "MB" (1,000,000): the API accepts up to exactly 1 MiB. The paths below keep the 10 MB cap, as in

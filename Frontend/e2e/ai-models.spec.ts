@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Phase 3 against the mock API: Administration → AI models (src/mocks/ai.ts). */
+/** Phase 3 against the mock API: Administration → AI models (src/mocks/ai-models.ts). */
 async function login(page: Page, label: RegExp) {
   await page.goto('/login');
   await page.getByRole('button', { name: label }).first().click();

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useId } from 'react';
 import type { Priority, ScoreResult } from '@/api/types';
-import { componentLabel, priorityMeta } from '@/lib/meta';
+import { componentLabel, priorityMeta } from '@/lib/ui/meta';
 
 const GAP = 4; // degrees between segments
 const polar = (cx: number, cy: number, r: number, deg: number) => {

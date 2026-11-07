@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronLeft, ChevronRight, Globe2, History, Lock, ScrollText, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useApiMutations } from '@/api/hooks';
-import { canBackfill, configErrors, configValues, jobEvents, jobPercent, startBackfill, typedConfig, useBackfill, useConnectorTypes } from '@/api/hooks-p4';
+import { useApiMutations } from '@/api/hooks/core';
+import { canBackfill, configErrors, configValues, jobEvents, jobPercent, startBackfill, typedConfig, useBackfill, useConnectorTypes } from '@/api/hooks/admin';
 import { ConfigFieldInput } from './config-fields';
 import type { Connector, ConnectorType, ConnectorTypeManifest } from '@/api/types';
 import { Pill } from '@/components/badges';
@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { useIntentKey } from '@/lib/intent';
+import { cn } from '@/lib/ui/cn';
+import { useIntentKey } from '@/lib/domain/intent';
 
 const STEPS = ['Type', 'Review', 'Configure', 'Test', 'Backfill'] as const;
 

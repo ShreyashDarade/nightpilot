@@ -1,8 +1,8 @@
 import { Eye, Gavel, Sparkles, UserCheck, Waypoints, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Priority, Provenance } from '@/api/types';
-import { cn } from '@/lib/cn';
-import { priorityMeta } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { priorityMeta } from '@/lib/ui/meta';
 
 export type Tone = 'neutral' | 'cyan' | 'violet' | 'ok' | 'warn' | 'danger';
 const tones: Record<Tone, string> = {

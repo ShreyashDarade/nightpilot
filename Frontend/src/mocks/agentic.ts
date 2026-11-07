@@ -14,10 +14,10 @@ import type {
   PlatformAgents,
   ScopeViolation,
 } from '@/api/types';
-import { audit, db, fail, guarded, hasReauth, invalid, notFound, ok, body, reauthRequired, runs, toSummary } from './handlers';
-import { snapshotRun } from './engine';
-import { AGENTIC_FORCED_RULE, ago, fakeSha256, fromNow, USERS } from './seed';
-import { getKillSwitch, setKillSwitch } from './state';
+import { audit, db, fail, guarded, hasReauth, invalid, notFound, ok, body, reauthRequired, runs, toSummary } from './core';
+import { snapshotRun } from './investigation-engine';
+import { AGENTIC_FORCED_RULE, ago, fakeSha256, fromNow, USERS } from './seed-data';
+import { getKillSwitch, setKillSwitch } from './kill-switch-state';
 
 interface AgenticDB {
   incidents: IncidentDetail[];

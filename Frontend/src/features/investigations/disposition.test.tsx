@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/overlay';
 
 const feedback = { mutateAsync: vi.fn(), isPending: false };
-vi.mock('@/api/hooks', async (orig) => ({ ...(await orig<typeof import('@/api/hooks')>()), useApiMutations: () => ({ feedback }) }));
+vi.mock('@/api/hooks/core', async (orig) => ({ ...(await orig<typeof import('@/api/hooks/core')>()), useApiMutations: () => ({ feedback }) }));
 vi.mock('@/app/session', () => ({ useSession: () => ({ role: 'analyst_l1', userId: 'u1', can: () => true, me: {} }) }));
-vi.mock('@/api/hooks-p4', () => ({
+vi.mock('@/api/hooks/admin', () => ({
   useEvidenceRaw: () => ({ isLoading: false, isError: false, data: { evidence_id: 'ev1', source: 'wazuh', received_at: '2026-10-28T10:00:00Z', payload_sha256: 'ab'.repeat(32), retention_class: 'raw_events', parser_version: 'p1', payload: { message: '<img src=x onerror="alert(1)"><b>bold</b>' } } }),
 }));
 

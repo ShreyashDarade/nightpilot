@@ -1,7 +1,7 @@
 import { ChevronDown, RotateCcw, Ticket } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { type TicketDelivery, useRetryTicketDelivery, useTicketDeliveries } from '@/api/hooks-gap';
+import { type TicketDelivery, useRetryTicketDelivery, useTicketDeliveries } from '@/api/hooks/operations';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
@@ -10,10 +10,10 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Select } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { humanize } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { humanize } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 const tone = (s: string) => (s === 'delivered' ? 'ok' : s === 'dead' ? 'danger' : 'warn') as 'ok' | 'danger' | 'warn';
 /** A dead delivery can be re-queued; a retrying one already has its next attempt scheduled. */

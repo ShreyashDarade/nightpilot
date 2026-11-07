@@ -1,7 +1,7 @@
 import { OctagonX, Power, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { useSystemHealth } from '@/api/hooks';
-import { useAgenticMutations } from '@/api/hooks-agentic';
+import { useSystemHealth } from '@/api/hooks/core';
+import { useAgenticMutations } from '@/api/hooks/agentic';
 import type { KillSwitchState } from '@/api/types';
 import { useSession } from '@/app/session';
 import { HoldButton } from '@/components/hold-button';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
 import { Field, Textarea } from '@/components/ui/form';
 import { useToast } from '@/components/ui/feedback';
-import { useIntentKey } from '@/lib/intent';
+import { useIntentKey } from '@/lib/domain/intent';
 
 export const MIN_REASON = 10;
 

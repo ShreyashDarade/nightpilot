@@ -1,7 +1,7 @@
 import { CalendarClock, CheckCircle2, ExternalLink, ListChecks, Pencil, Plus, Ticket, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import { type CaseTask, sortTasks, useCaseTasks, useCaseTickets, useTaskMutations } from '@/api/hooks-gap';
-import { useAdminUsers } from '@/api/hooks-p4';
+import { type CaseTask, sortTasks, useCaseTasks, useCaseTickets, useTaskMutations } from '@/api/hooks/operations';
+import { useAdminUsers } from '@/api/hooks/admin';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
@@ -10,11 +10,11 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { humanize } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
-import { actorLabel } from '@/lib/people';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { humanize } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason } from '@/lib/auth/permissions';
 
 /** `datetime-local` (local time) <-> ISO with offset, as the API requires a timezone. */
 export const toLocalInput = (iso?: string | null) => {

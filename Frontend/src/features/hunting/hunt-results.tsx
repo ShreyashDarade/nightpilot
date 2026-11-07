@@ -9,11 +9,11 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
 import { Dialog } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { shortHash, utc } from '@/lib/format';
-import { describeQuery } from '@/lib/hunt-query';
-import { detectIocType } from '@/lib/ioc';
-import { actorLabel } from '@/lib/people';
+import { cn } from '@/lib/ui/cn';
+import { shortHash, utc } from '@/lib/ui/format';
+import { describeQuery } from '@/lib/domain/hunt-query';
+import { detectIocType } from '@/lib/domain/ioc';
+import { actorLabel } from '@/lib/domain/people';
 
 /** Values that should read as machine data (IPs, hashes, command lines, paths). */
 const monoValue = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : JSON.stringify(v));

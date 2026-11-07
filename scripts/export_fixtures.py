@@ -37,10 +37,10 @@ def main() -> None:
     from fastapi.testclient import TestClient
     from triagepilot_api.main import app
     from triagepilot_api.seed import seed, seed_demo_case
-    from triagepilot_api.seed.samples import PROFILES, build_events
+    from triagepilot_api.seed.tenant_profiles import PROFILES, build_events
 
     OUT.mkdir(parents=True, exist_ok=True)
-    can_regen_ticketing = (ROOT / "tests" / "backend" / "test_ticketing_engine.py").exists()  # its generator uses the fake Jira/ServiceNow of the ticketing tests
+    can_regen_ticketing = (ROOT / "tests" / "backend" / "work" / "test_ticketing_engine.py").exists()  # its generator uses the fake Jira/ServiceNow of the ticketing tests
     for old in OUT.glob("*.json"):
         if old.name in TICKETING_FIXTURES and not can_regen_ticketing:
             continue  # cannot regenerate them here (tests/ is not published): keep what is there rather than wipe it
@@ -285,13 +285,13 @@ def main() -> None:
 
         # ---- Phase 4: OIDC sign-in, sessions (a fake IdP signs real RS256 ID tokens; nothing leaves the machine)
         import json as _json
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend" / "support"))
         from oidc_fake import CLIENT_ID as _CID
         from oidc_fake import ISSUER as _ISS
         from oidc_fake import REDIRECT as _RED
         from oidc_fake import FakeIdP
-        from triagepilot_api import oidc as _oidc
-        from triagepilot_api.config import get_settings as _gs
+        from triagepilot_api.auth import oidc as _oidc
+        from triagepilot_api.core.config import get_settings as _gs
 
         _cfg = _gs()
         dump("auth.oidc_config.disabled.json", c.get("/v1/auth/oidc/config").json())
@@ -315,7 +315,7 @@ def main() -> None:
         dump("errors.local_login_disabled.json", c.post("/v1/auth/login", json={"email": "manager@acme.test", "password": "demo1234"}).json())
         _cfg.env = "test"
 
-        from triagepilot_api import ratelimit as _rl
+        from triagepilot_api.core import rate_limit as _rl
 
         _cfg.rate_limits_enabled, _cfg.rate_limits = True, '{"search": {"tenant": [1, 60], "ip": [1000, 60]}}'
         _rl.set_backend(_rl.MemoryBackend())
@@ -339,17 +339,17 @@ def main() -> None:
         dump("errors.examples.json", errs)
 
         # ---- Phase 4 item 6: connector catalogue, polling connectors (against an in-process fake source), backfill, signed-callback actions
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "backend" / "support"))
         import hashlib as _hl
         import hmac as _hm
 
         import httpx as _httpx
         from fake_search import FakeSearch, wazuh_docs
-        from triagepilot_api import action_bridge as _ab
-        from triagepilot_api import connector_runtime as _cr
         from triagepilot_api.db.base import system_session as _sys
         from triagepilot_api.db.models import MembershipRow as _M
         from triagepilot_api.db.models import TenantRow as _T
+        from triagepilot_api.intake import connector_runtime as _cr
+        from triagepilot_api.response import action_bridge as _ab
 
         dump("connector_types.json", get("/v1/connector-types", hm))
         with _sys() as _db:
@@ -401,7 +401,7 @@ def main() -> None:
         _ab.set_client_factory(None)
 
         # ---- Phase 4 item 7: notification channels, deliveries, signed webhook payload
-        from triagepilot_api import notifications as _nt
+        from triagepilot_api.work import notifications as _nt
 
         _sink: list = []
         _nt.set_client_factory(lambda: _httpx.Client(transport=_httpx.MockTransport(lambda r: (_sink.append(r), _httpx.Response(200, text="ok"))[1])))
@@ -432,7 +432,7 @@ def main() -> None:
 
         # ---- Phase 4 item 8: external audit sink (an in-process S3 stand-in; the same code ran against real MinIO), item 5b: scoring rule packs
         from test_audit_sink import FakeS3
-        from triagepilot_api import audit_sink as _as
+        from triagepilot_api.trust import audit_sink as _as
 
         _s3 = FakeS3()
         _as.set_client_factory(_s3.client)
@@ -568,7 +568,7 @@ Envelope shapes (`{data, meta}` / `{error, meta}`) are exactly what the API retu
   `errors.admin_user_self_change.json` and `errors.admin_user_email_exists.json` (409 CONFLICT, `details[0].reason` = SELF_CHANGE | LAST_ADMIN |
   IDP_MANAGED | EMAIL_EXISTS), `admin_scim_token.created.json` (token is a sentinel: the real one is shown once), `admin_scim_tokens.list.json`,
   `scim.user.created.json`, `scim.users.list.json`, `scim.groups.list.json` (groups = roles), `scim.error.{unauthorized,mutability}.json`.
-* `connector_types.json` - the connector manifest shape (STABLE; the console's setup wizard is built on it, pinned by `tests/backend/test_connector_manifest_shape.py`): one object
+* `connector_types.json` - the connector manifest shape (STABLE; the console's setup wizard is built on it, pinned by `tests/backend/intake/test_connector_manifest_shape.py`): one object
   per type with `type, version, title, category, description, capabilities[poll|backfill|push|...], required_scopes[], fields_collected[], egress_destinations[],
   supported_versions[], supported_actions[], rate_limit (text), retry_policy (text), licensing_note, data_classification, known_limitations[],
   secret {label, format} | null, config_fields[]`; each config field is `{name, label, type: url|string|enum|boolean|integer|multi, required, help?, default?, options? (enum/multi),

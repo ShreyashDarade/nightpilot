@@ -1,5 +1,5 @@
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 const field =
   'block w-full rounded-lg border border-line/[0.28] bg-void/40 px-3 py-2 text-sm text-fg placeholder:text-subtle shadow-none focus:border-cyan focus:ring-0';

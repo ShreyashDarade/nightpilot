@@ -1,4 +1,4 @@
-"""Re-encrypt every stored secret under the current master/data key (see triagepilot_api/rotation.py for the procedure).
+"""Re-encrypt every stored secret under the current master/data key (see triagepilot_api/trust/secrets_rotation.py for the procedure).
 
     uv run python scripts/rotate_secrets_key.py --dry-run     # report what would change
     uv run python scripts/rotate_secrets_key.py               # rotate (idempotent, safe while the API is running)
@@ -20,9 +20,9 @@ def main() -> int:
     ap.add_argument("--verify-only", action="store_true", help="change nothing; fail if any secret is not under the current key")
     a = ap.parse_args()
 
-    from triagepilot_api import rotation
-    from triagepilot_api.config import get_settings
+    from triagepilot_api.core.config import get_settings
     from triagepilot_api.db.base import init_engine
+    from triagepilot_api.trust import secrets_rotation as rotation
 
     init_engine(get_settings())
     r = rotation.rotate_all(dry_run=a.dry_run or a.verify_only)

@@ -1,16 +1,16 @@
 import { FileSearch, Hash, Link2 } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
-import { useEvidence } from '@/api/hooks';
+import { useEvidence } from '@/api/hooks/core';
 import type { Report, ReportSection, ReportStatus, ReportType } from '@/api/types';
 import { Pill, ProvenanceTag, type Tone } from '@/components/badges';
 import { EvidenceCard } from '@/components/evidence';
-import { usePortalMode } from '@/lib/portal-mode';
+import { usePortalMode } from '@/lib/auth/portal-mode';
 import { Time } from '@/components/time';
 import { ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Dialog } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { citedKeys, parseCitations, parseMarkdown, resolveMetric, resolvePath, type CitationKind } from '@/lib/citations';
-import { durationShort, humanize, pct, usd } from '@/lib/format';
+import { cn } from '@/lib/ui/cn';
+import { citedKeys, parseCitations, parseMarkdown, resolveMetric, resolvePath, type CitationKind } from '@/lib/domain/citations';
+import { durationShort, humanize, pct, usd } from '@/lib/ui/format';
 
 export const reportTypeLabel: Record<ReportType, string> = { soc_metrics: 'SOC metrics', incident: 'Incident', executive: 'Executive' };
 export const reportStatusMeta: Record<ReportStatus, { label: string; tone: Tone }> = {

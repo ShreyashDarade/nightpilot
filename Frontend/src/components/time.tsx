@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { timeAgo, utc } from '@/lib/format';
+import { timeAgo, utc } from '@/lib/ui/format';
 
 /** One shared 20s ticker so every freshness label re-renders together. */
 const subs = new Set<() => void>();

@@ -1,10 +1,10 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft, Braces, CalendarClock, FileBarChart, FileCode2, FileDown, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSystemHealth } from '@/api/hooks';
-import { exportReport, useReport, type ExportFormat } from '@/api/hooks-phase2';
+import { useSystemHealth } from '@/api/hooks/core';
+import { exportReport, useReport, type ExportFormat } from '@/api/hooks/hunting-intel-reports';
 import { ModelChip } from '@/components/model-chip';
-import { providerLabel, reasonText } from '@/lib/ai-format';
+import { providerLabel, reasonText } from '@/lib/domain/ai-format';
 import type { AIProviderId, Report, VerifierReport } from '@/api/types';
 import { useSession } from '@/app/session';
 import { AIBadge, Pill } from '@/components/badges';
@@ -13,10 +13,10 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { BusyIndicator, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Tooltip } from '@/components/ui/overlay';
-import { pct, utc } from '@/lib/format';
-import { actorLabel } from '@/lib/people';
-import { denyReason } from '@/lib/permissions';
-import { usePortalMode } from '@/lib/portal-mode';
+import { pct, utc } from '@/lib/ui/format';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason } from '@/lib/auth/permissions';
+import { usePortalMode } from '@/lib/auth/portal-mode';
 import { CitedValues, Narrative, ReportStatusPill, SectionBody, reportTypeLabel } from './report-parts';
 
 function VerifierBadge({ v }: { v?: VerifierReport | null }) {

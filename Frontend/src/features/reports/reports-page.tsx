@@ -1,8 +1,8 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { BellRing, BrainCircuit, CalendarClock, CheckCircle2, CircleDollarSign, FileBarChart, Gauge, Hourglass, Inbox, Play, Plus, Power, ShieldCheck, Table2, Timer } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useCases } from '@/api/hooks';
-import { useReportMutations, useReports, useSchedules, useSocMetrics } from '@/api/hooks-phase2';
+import { useCases } from '@/api/hooks/core';
+import { useReportMutations, useReports, useSchedules, useSocMetrics } from '@/api/hooks/hunting-intel-reports';
 import type { MetricSeriesPoint, ReportSchedule, ReportType, ScheduleFrequency, ScheduleWindow, SocMetrics } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, SeverityBadge } from '@/components/badges';
@@ -13,13 +13,13 @@ import { BusyIndicator, EmptyState, ErrorState, LoadingRows, Skeleton, useToast 
 import { isShed } from '@/api/shed';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { dispositionLabel, durationShort, humanize, pct, shortHash, usd } from '@/lib/format';
-import { useIntentKey } from '@/lib/intent';
-import { PRIORITIES, actionStatusLabel, alertStatusLabel, runStatusLabel } from '@/lib/meta';
-import { costDisplay } from '@/lib/ai-format';
-import { actorLabel } from '@/lib/people';
-import { denyReason, scheduleAccess } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { dispositionLabel, durationShort, humanize, pct, shortHash, usd } from '@/lib/ui/format';
+import { useIntentKey } from '@/lib/domain/intent';
+import { PRIORITIES, actionStatusLabel, alertStatusLabel, runStatusLabel } from '@/lib/ui/meta';
+import { costDisplay } from '@/lib/domain/ai-format';
+import { actorLabel } from '@/lib/domain/people';
+import { denyReason, scheduleAccess } from '@/lib/auth/permissions';
 import { ReportStatusPill, reportTypeLabel } from './report-parts';
 
 export type ReportsTab = 'dashboard' | 'reports' | 'schedules';

@@ -53,7 +53,7 @@ def _bootstrap(app_url: str, tree: str, stall_s: float) -> None:
 def run(app_url: str, owner_url: str, seconds: float, tree: str, writers: int, rate: float, stall_s: float) -> dict:
     _bootstrap(app_url, tree, stall_s)
     from sqlalchemy import create_engine, delete, func, select, text
-    from triagepilot_api import audit, audit_sink, metrics
+    from triagepilot_api.core import metrics
     from triagepilot_api.db.base import system_session, tenant_session
     from triagepilot_api.db.models import (
         AuditChainRow,
@@ -62,6 +62,7 @@ def run(app_url: str, owner_url: str, seconds: float, tree: str, writers: int, r
         AuditPendingRow,
         TenantRow,
     )
+    from triagepilot_api.trust import audit, audit_sink
 
     res: dict = {"writers": writers, "rate_tx_per_s": rate, "stall_bound_s": stall_s, "checks": {}}
     checks = res["checks"]

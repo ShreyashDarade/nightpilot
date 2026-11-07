@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, Bot, Cpu, Globe2, HardDrive, KeyRound, PlugZap, RefreshCw, Save, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { isStaleVersion, useAiMutations, useAiModels, useAiProviders, useAiRecommended, useAiSettings, useAiUsage } from '@/api/hooks-ai';
+import { isStaleVersion, useAiMutations, useAiModels, useAiProviders, useAiRecommended, useAiSettings, useAiUsage } from '@/api/hooks/ai-models';
 import type { AIModelInfo, AIProviderId, AIProviderInfo, AIPurpose, AIPurposeSetting, AIRecommended, AISettings, AISettingsUpdate } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -11,11 +11,11 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { useReauth } from '@/components/reauth';
-import { HIGHER_COST_FACTOR, MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, isHigherCost, maskedKey, priceLabel, providerLabel, purposeLabel, sortCheapestFirst, statusMeta } from '@/lib/ai-format';
-import { cn } from '@/lib/cn';
-import { usd } from '@/lib/format';
-import { actorLabel } from '@/lib/people';
-import { aiAccess, denyReason } from '@/lib/permissions';
+import { HIGHER_COST_FACTOR, MOONSHOT_REGIONS, PROVIDER_ORDER, costDisplay, PURPOSES, contextLabel, isHigherCost, maskedKey, priceLabel, providerLabel, purposeLabel, sortCheapestFirst, statusMeta } from '@/lib/domain/ai-format';
+import { cn } from '@/lib/ui/cn';
+import { usd } from '@/lib/ui/format';
+import { actorLabel } from '@/lib/domain/people';
+import { aiAccess, denyReason } from '@/lib/auth/permissions';
 import { RemoveKeyDialog, SetKeyDialog } from './key-dialogs';
 import { ScoringPanel } from './scoring-panel';
 

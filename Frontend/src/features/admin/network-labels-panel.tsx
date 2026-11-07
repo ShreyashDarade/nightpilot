@@ -1,7 +1,7 @@
 import { AlertTriangle, Clock, Info, Network, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, isReauthRequired } from '@/api/client';
-import { useNetworkLabels, useSaveNetworkLabels } from '@/api/hooks-p4';
+import { useNetworkLabels, useSaveNetworkLabels } from '@/api/hooks/admin';
 import { NETWORK_LABELS } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
@@ -10,9 +10,9 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
-import { cn } from '@/lib/cn';
-import { LABEL_HINT, MAX_ENTRIES, MAX_NOTE, blankDraft, isExpired, labelText, serverIssues, toDraft, toLocalInput, toEntries, validate, type Draft, type Field, type RowIssues } from '@/lib/network-labels';
-import { READ_ONLY_ADMIN } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { LABEL_HINT, MAX_ENTRIES, MAX_NOTE, blankDraft, isExpired, labelText, serverIssues, toDraft, toLocalInput, toEntries, validate, type Draft, type Field, type RowIssues } from '@/lib/domain/network-labels';
+import { READ_ONLY_ADMIN } from '@/lib/auth/permissions';
 
 const EXPIRED_TIP = 'Expired entries are ignored by detection. Extend the date or remove the row; the server rejects a past expiry on save.';
 

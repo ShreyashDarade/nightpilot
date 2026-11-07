@@ -74,7 +74,7 @@ x-api-env: &api-env
   TP_OTEL_SERVICE_NAME: triagepilot-api
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
   PYTHONDONTWRITEBYTECODE: "1"
-  # --- opt-in in-process sampling profiler (stdlib; Backend/api/triagepilot_api/profiler.py): off by default. TP_PROFILE_HZ=50 writes collapsed stacks under TP_PROFILE_DIR in the
+  # --- opt-in in-process sampling profiler (stdlib; Backend/api/triagepilot_api/core/profiler.py): off by default. TP_PROFILE_HZ=50 writes collapsed stacks under TP_PROFILE_DIR in the
   # container (read with `docker exec ... cat`); SIGUSR1 writes the window since the previous signal. No port, no endpoint.
   TP_PROFILE_HZ: ${TP_PROFILE_HZ:-0}
   TP_PROFILE_DIR: /tmp/tp-profile
@@ -202,11 +202,11 @@ services:
       migrate: {condition: service_completed_successfully}
     restart: "no"
 
-  bootstrap:  # one-shot: creates the first tenant of a bare database (python -m triagepilot_api.bootstrap); does nothing when TP_BOOTSTRAP_TENANT_ID/NAME are unset; idempotent, never overwrites, audited
+  bootstrap:  # one-shot: creates the first tenant of a bare database (python -m triagepilot_api.tenancy.bootstrap); does nothing when TP_BOOTSTRAP_TENANT_ID/NAME are unset; idempotent, never overwrites, audited
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
     pull_policy: never   # built locally by another service of this file; there is nothing to pull
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
-    command: ["python", "-m", "triagepilot_api.bootstrap"]
+    command: ["python", "-m", "triagepilot_api.tenancy.bootstrap"]
     environment:
       <<: *api-env
       TP_BOOTSTRAP_TENANT_ID: ${TP_BOOTSTRAP_TENANT_ID:-}
@@ -267,12 +267,12 @@ services:
       resources:
         limits: {cpus: "${TP_API_CPUS:-4.0}", memory: "${TP_API_MEMORY:-2G}"}
 
-  intake-worker:  # async intake consumers (python -m triagepilot_api.intake_worker): queue -> normalize, score, correlate
+  intake-worker:  # async intake consumers (python -m triagepilot_api.intake.worker): queue -> normalize, score, correlate
     <<: *hardening
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
     pull_policy: never   # built by the api service
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
-    command: ["python", "-m", "triagepilot_api.intake_worker"]
+    command: ["python", "-m", "triagepilot_api.intake.worker"]
     environment:
       <<: *api-env
       TP_INTAKE_CONSUMERS: ${TP_INTAKE_CONSUMERS:-2}   # consumer threads per worker container; scale with --scale intake-worker=N
@@ -292,7 +292,7 @@ services:
       migrate: {condition: service_completed_successfully}
       config-check: {condition: service_completed_successfully}
     healthcheck:   # no HTTP port: PID 1 must be the intake worker itself (with-secrets.sh execs into it)
-      test: ["CMD", "python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake_worker' in open('/proc/1/cmdline','rb').read() else 1)"]
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake.worker' in open('/proc/1/cmdline','rb').read() else 1)"]
       interval: 15s
       timeout: 5s
       retries: 3

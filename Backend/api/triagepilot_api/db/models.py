@@ -427,7 +427,7 @@ class NormalizedEventRow(Base):
 
 
 class AlertEntityRow(Base):
-    """One row per (alert, entity or technique): the posting table correlation reads candidates from (see triagepilot_api.posting). kind is a letter (h host, u user, i ip, d domain,
+    """One row per (alert, entity or technique): the posting table correlation reads candidates from (see triagepilot_api.detection.entity_postings). kind is a letter (h host, u user, i ip, d domain,
     x file hash, t technique); the value is normalized like the correlation facts (lowercase, except ip and technique)."""
 
     __tablename__ = "alert_entities"
@@ -969,7 +969,7 @@ class TenantSecretRow(Base):
 
 
 class MetricRollupRow(Base):
-    """Pre-aggregated metrics for one tenant and one 15-minute UTC bucket (see triagepilot_api.rollups)."""
+    """Pre-aggregated metrics for one tenant and one 15-minute UTC bucket (see triagepilot_api.reporting.rollups)."""
 
     __tablename__ = "metric_rollups"
     tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -978,7 +978,7 @@ class MetricRollupRow(Base):
 
 
 class TenantPartitionRow(Base):
-    """The intake-queue partition a tenant is pinned to (global table, no tenant RLS: it is routing metadata, written once per tenant). See triagepilot_api.tenant_partitions."""
+    """The intake-queue partition a tenant is pinned to (global table, no tenant RLS: it is routing metadata, written once per tenant). See triagepilot_api.tenancy.tenant_partitions."""
 
     __tablename__ = "tenant_partitions"
     tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -988,7 +988,7 @@ class TenantPartitionRow(Base):
 
 class MetricRollupDirtyRow(Base):
     """A write that changed source rows of one rollup bucket: an append-only mark (never updated, so concurrent writers never wait on each other). The rollup flusher
-    recomputes the bucket and deletes the marks it covered; a read computes marked buckets live (see triagepilot_api.rollups)."""
+    recomputes the bucket and deletes the marks it covered; a read computes marked buckets live (see triagepilot_api.reporting.rollups)."""
 
     __tablename__ = "metric_rollup_dirty"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -1001,7 +1001,7 @@ class MetricRollupDirtyRow(Base):
 
 class IncidentDirtyRow(Base):
     """An alert whose incident has not been recomputed since the alert (or one of its links) changed: the intake write turn marks it in the SAME transaction as the alert writes,
-    the debounced refresh (triagepilot_api.incident_refresh) drains the marks and recomputes each component once. ``marked_at`` is the EARLIEST unrefreshed touch (an upsert never moves
+    the debounced refresh (triagepilot_api.detection.incident_refresh) drains the marks and recomputes each component once. ``marked_at`` is the EARLIEST unrefreshed touch (an upsert never moves
     it: the debounce and the lag cap run from it); ``link_changed`` is OR-ed (a link was added or changed: the unchanged-component fast path must not be taken); ``routine`` is AND-ed
     (a technique-bearing or high-priority touch makes the seed ordinary for good); ``attempts`` / ``quarantined_at`` isolate a seed whose refresh keeps failing."""
 

@@ -2,7 +2,7 @@
 
 Response bodies follow each provider's DOCUMENTED shape (verified against the official docs on 2026-10-28; see
 tp_model_gateway.registry.UNCONFIRMED for what the docs did not pin down). They are not recordings of live traffic: a live
-smoke test (tests/ai/test_live_anthropic.py, TRIAGEPILOT_LIVE_PROVIDER) is what checks the real services.
+smoke test (tests/ai/model_gateway/test_live_anthropic.py, TRIAGEPILOT_LIVE_PROVIDER) is what checks the real services.
 
 Error bodies deliberately ECHO the API key where real providers have been seen to (OpenAI's 401 message quotes the key), so any
 code path that forwards provider text would leak it and fail the tests.

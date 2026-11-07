@@ -1,16 +1,16 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { BellRing, Check, Circle, Siren, TrendingUp, Waypoints } from 'lucide-react';
 import { useMemo } from 'react';
-import { useIncident, useIncidents, usePages } from '@/api/hooks-agentic';
+import { useIncident, useIncidents, usePages } from '@/api/hooks/agentic';
 import type { IncidentDetail, IncidentSummary, KillChainStage, ScorePoint } from '@/api/types';
 import { ForcedBadge, Pill, SeverityBadge } from '@/components/badges';
 import { EntityGraph, GraphLegend, RelationshipList, entityKey, type GraphEdge } from '@/components/entity-graph';
 import { PageHeader, Panel, Stat } from '@/components/panel';
 import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/feedback';
-import { cn } from '@/lib/cn';
-import { humanize, utc } from '@/lib/format';
-import { entityKindLabel, priorityMeta, stageLabel, stagesFor } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { humanize, utc } from '@/lib/ui/format';
+import { entityKindLabel, priorityMeta, stageLabel, stagesFor } from '@/lib/ui/meta';
 
 /** One pip per relevant kill-chain stage: filled = seen. Icon + text, so never colour-only. */
 export function StageProgress({ seen, reached }: { seen: KillChainStage[]; reached: KillChainStage | null }) {

@@ -1,6 +1,6 @@
 import { Activity, CircuitBoard, Cloud, Globe, OctagonX, ShieldCheck, ShieldX, Wallet, Wrench } from 'lucide-react';
 import { useState } from 'react';
-import { usePlatformAgents } from '@/api/hooks-agentic';
+import { usePlatformAgents } from '@/api/hooks/agentic';
 import type { PlatformAgents } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { Field, Select } from '@/components/ui/form';
 import { AnimatedNumber } from '@/components/viz';
-import { cn } from '@/lib/cn';
-import { actorLabel } from '@/lib/people';
+import { cn } from '@/lib/ui/cn';
+import { actorLabel } from '@/lib/domain/people';
 import { EngageDialog, ReleaseDialog, scopeText, useCanRelease, useKillSwitch } from './kill-switch';
 
 function Tile({ icon: Icon, label, value, tone, sub }: { icon: typeof Activity; label: string; value: number; tone?: 'warn' | 'danger'; sub: string }) {

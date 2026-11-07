@@ -5,7 +5,7 @@
 
 Signs in as a scan account (password from deploy/prod/out/security/.scan-password, never printed), then drives the product's own API:
   1. creates (or reuses) a `wazuh` connector pointed at the stack's Wazuh indexer,
-  2. polls it, waits for the real replayed telemetry (deploy/prod/bin/replay.py) to be pulled, normalized, scored and correlated,
+  2. polls it, waits for the real replayed telemetry (scripts/datasets/replay.py) to be pulled, normalized, scored and correlated,
   3. prints counts read back from the API: events, alerts, incidents, with real Sysmon fields from a sample event.
 Exit code 0 only when the telemetry actually arrived; any step that fails prints the HTTP status and the error envelope code (no secrets).
 The TLS certificate is Caddy's local CA, so verification is off here; this is a local-stack tool, not for a remote target.

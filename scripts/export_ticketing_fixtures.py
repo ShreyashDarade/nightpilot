@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path.cwd()
 OUT = ROOT / "Backend" / "schemas" / "fixtures"
-sys.path.insert(0, str(ROOT / "tests" / "backend"))
+sys.path.insert(0, str(ROOT / "tests" / "backend" / "support"))
 tmp = Path(tempfile.mkdtemp(prefix="tp-tkfix-"))
 os.environ.update({
     "TP_ENV": "test", "TP_DATABASE_URL": f"sqlite:///{(tmp / 'f.db').as_posix()}", "TP_BLOB_DIR": str(tmp / "blobs"),
@@ -29,9 +29,9 @@ from datetime import UTC, datetime  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from test_ticketing_engine import FakeJira, FakeServiceNow, client_for  # noqa: E402
 from tp_telemetry import utcnow  # noqa: E402
-from triagepilot_api import ticketing_runtime as tr  # noqa: E402
 from triagepilot_api.main import app  # noqa: E402
 from triagepilot_api.seed import seed, seed_demo_case  # noqa: E402
+from triagepilot_api.work import ticketing as tr  # noqa: E402
 
 ANCHOR = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
 JIRA_SENTINEL = "soc-bot@acme.example:FIXTURE-SENTINEL-not-a-real-token"

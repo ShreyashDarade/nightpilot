@@ -1,8 +1,8 @@
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { reauth } from '@/api/hooks';
-import { oidcReauth, useOidcConfig } from '@/api/hooks-p4';
-import { startOidc } from '@/lib/oidc-flow';
+import { reauth } from '@/api/hooks/core';
+import { oidcReauth, useOidcConfig } from '@/api/hooks/admin';
+import { startOidc } from '@/lib/auth/oidc-flow';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
 import { Field, Input } from '@/components/ui/form';

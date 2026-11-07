@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/app/providers';
-import { useOverview } from './hooks';
+import { useOverview } from './hooks/core';
 import { isBusy } from './shed';
 import type { Overview } from './types';
 

@@ -4,14 +4,14 @@ import { motion } from 'framer-motion';
 import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
-import { login } from '@/api/hooks';
-import { useOidcConfig } from '@/api/hooks-p4';
+import { login } from '@/api/hooks/core';
+import { useOidcConfig } from '@/api/hooks/admin';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
 import { RequestId, errorInfo } from '@/components/ui/feedback';
-import { auth } from '@/lib/auth';
-import { IS_PROD, USE_MOCKS } from '@/lib/env';
-import { homeFor, startOidc } from '@/lib/oidc-flow';
+import { auth } from '@/lib/auth/auth';
+import { IS_PROD, USE_MOCKS } from '@/lib/config/env';
+import { homeFor, startOidc } from '@/lib/auth/oidc-flow';
 
 // The demo logins live in their own chunk, imported only in non-production builds: with VITE_APP_ENV=prod IS_PROD is a build-time
 // constant, this is `null`, and neither the chunk nor the demo emails and password hint reach the bundle.

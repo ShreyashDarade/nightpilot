@@ -1,16 +1,16 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Briefcase, Cpu, Hourglass, ShieldAlert, Timer, TrendingUp, Workflow } from 'lucide-react';
 import { useMemo } from 'react';
-import { useAlerts, useOverview } from '@/api/hooks';
+import { useAlerts, useOverview } from '@/api/hooks/core';
 import { isShed } from '@/api/shed';
 import type { AlertSummary, Priority } from '@/api/types';
 import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
 import { BusyIndicator, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { AnimatedNumber, Sparkline } from '@/components/viz';
-import { cn } from '@/lib/cn';
-import { durationShort, usd } from '@/lib/format';
-import { PRIORITIES, priorityMeta } from '@/lib/meta';
+import { cn } from '@/lib/ui/cn';
+import { durationShort, usd } from '@/lib/ui/format';
+import { PRIORITIES, priorityMeta } from '@/lib/ui/meta';
 import { Time } from '@/components/time';
 
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0, 5381);

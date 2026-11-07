@@ -1,7 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowUpRight, CheckCircle2, Download, FileSearch, Flag, GitCommitVertical, History, ListChecks, MessageSquare, RotateCcw, Send, ShieldAlert, Tag, UserRound, Workflow, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import { useActionRequests, useAlerts, useApiMutations, useCase } from '@/api/hooks';
+import { useActionRequests, useAlerts, useApiMutations, useCase } from '@/api/hooks/core';
 import { http } from '@/api/client';
 import type { CaseEvent, CaseStatus } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -12,10 +12,10 @@ import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { ErrorState, Skeleton, useToast } from '@/components/ui/feedback';
 import { Textarea } from '@/components/ui/form';
-import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/meta';
-import { actorLabel, personLabel } from '@/lib/people';
-import { humanize } from '@/lib/format';
-import { denyReason } from '@/lib/permissions';
+import { actionStatusLabel, actionTypeLabel, caseStatusLabel } from '@/lib/ui/meta';
+import { actorLabel, personLabel } from '@/lib/domain/people';
+import { humanize } from '@/lib/ui/format';
+import { denyReason } from '@/lib/auth/permissions';
 import { OwnerDialog, SeverityDialog, StatusDialog } from './case-lifecycle';
 import { TasksPanel, TicketsPanel } from './case-tasks';
 

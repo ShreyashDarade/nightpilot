@@ -1,6 +1,6 @@
 import { Timer, TimerOff } from 'lucide-react';
-import { durationShort } from '@/lib/format';
-import { cn } from '@/lib/cn';
+import { durationShort } from '@/lib/ui/format';
+import { cn } from '@/lib/ui/cn';
 import { useTick } from './time';
 
 /** SLA countdown: icon + text, so breach is never colour-only. */

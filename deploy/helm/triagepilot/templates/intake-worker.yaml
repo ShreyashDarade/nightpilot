@@ -1,5 +1,5 @@
 {{- $fn := include "tp.fullname" . -}}
-# Async intake consumers (python -m triagepilot_api.intake_worker): the API stores + enqueues each accepted event (HTTP 202);
+# Async intake consumers (python -m triagepilot_api.intake.worker): the API stores + enqueues each accepted event (HTTP 202);
 # these pods normalize, score and correlate from the Kafka/Redis queue. Same image and configuration as the API, no Service
 # (only Prometheus connects, to /metrics on 9102), the shared blob volume (raw payloads), and a NetworkPolicy allowing only DNS + the data stores.
 apiVersion: apps/v1
@@ -34,7 +34,7 @@ spec:
         - name: intake-worker
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["python", "-m", "triagepilot_api.intake_worker"]
+          args: ["python", "-m", "triagepilot_api.intake.worker"]
           envFrom:
             - configMapRef: {name: {{ $fn }}-config}
           env:
@@ -47,7 +47,7 @@ spec:
           # the container's main process must be the intake worker
           livenessProbe:
             exec:
-              command: ["python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake_worker' in open('/proc/1/cmdline','rb').read() else 1)"]
+              command: ["python", "-c", "import sys; sys.exit(0 if b'triagepilot_api.intake.worker' in open('/proc/1/cmdline','rb').read() else 1)"]
             periodSeconds: 30
             timeoutSeconds: 5
           resources:

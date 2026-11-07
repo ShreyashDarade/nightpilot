@@ -14,48 +14,44 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse, Response
 from tp_telemetry import RedactingFilter, new_request_id
 
-from . import intake, metrics, openapi_extras, otel, perf, prod_config, readiness, runs
-from .config import Settings, get_settings
-from .db.base import init_engine, system_session
-from .errors import install_error_handlers
-from .metrics import MetricsMiddleware
-from .routes import (
-    action_callbacks,
-    actions,
-    admin_data,
-    admin_users,
-    agentic,
-    ai,
-    alerts,
-    audit_export,
-    audit_sink,
-    auth,
-    case_tasks,
-    cases,
-    connectors,
-    dead_letters,
-    hunts,
-    ingest,
-    intel,
-    internal,
-    investigations,
-    network_labels,
-    notifications,
-    platform,
-    reports,
-    rules,
-    scim,
-    scoring,
-    ticketing,
+from triagepilot_api.core import latency as perf
+from triagepilot_api.core import metrics, openapi_extras, otel, prod_config, readiness
+from triagepilot_api.core.config import Settings, get_settings
+from triagepilot_api.core.envelope import ERROR_RESPONSES
+from triagepilot_api.core.errors import install_error_handlers
+from triagepilot_api.core.http_hardening import (
+    BodyLimitMiddleware,
+    InflightLimitMiddleware,
+    QueryGuardMiddleware,
+    SecurityHeadersMiddleware,
 )
-from .envelope import ERROR_RESPONSES
-from .security import BodyLimitMiddleware, InflightLimitMiddleware, QueryGuardMiddleware, SecurityHeadersMiddleware
+from triagepilot_api.core.metrics import MetricsMiddleware
+from triagepilot_api.db.base import init_engine, system_session
+from triagepilot_api.intake import async_intake as intake
+from triagepilot_api.investigations import runs
+from triagepilot_api.routes.auth import login as auth
+from triagepilot_api.routes.auth import scim
+from triagepilot_api.routes.auth import users as admin_users
+from triagepilot_api.routes.core import platform
+from triagepilot_api.routes.detection import alerts, hunts, intel, rules
+from triagepilot_api.routes.detection import incidents_agents as agentic
+from triagepilot_api.routes.intake import connectors, dead_letters, ingest
+from triagepilot_api.routes.investigations import ai_models as ai
+from triagepilot_api.routes.investigations import investigations
+from triagepilot_api.routes.investigations import worker_internal as internal
+from triagepilot_api.routes.reporting import reports
+from triagepilot_api.routes.response import action_callbacks, actions
+from triagepilot_api.routes.tenancy import network_labels
+from triagepilot_api.routes.tenancy import scoring_policy as scoring
+from triagepilot_api.routes.trust import audit_export, audit_sink
+from triagepilot_api.routes.trust import data_lifecycle as admin_data
+from triagepilot_api.routes.work import case_tasks, cases, notifications, ticketing
 
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
     """In-process report scheduler tick. Creates due reports only; nothing is ever sent to recipients."""
-    from . import leases
-    from .report_service import run_due_schedules
+    from triagepilot_api.reporting.service import run_due_schedules
+    from triagepilot_api.trust import leases
 
     log = logging.getLogger("triagepilot.scheduler")
     ttl = interval_s * 2.5  # a holder that dies is replaced after at most this long
@@ -75,7 +71,7 @@ def boot_recovery() -> bool:
     """Re-enqueue the investigation runs a previous process left queued (no-op in sync/test mode). It is a sweep of the whole database, so ONE process of a (re)starting
     fleet does it: the holder of the ``boot-recovery`` lease, left to expire so the siblings that boot next to it skip it (every uvicorn child used to scan every tenant
     and re-queue the same runs). True when this process ran it."""
-    from . import leases
+    from triagepilot_api.trust import leases
 
     if not leases.try_acquire("boot-recovery", ttl_s=120.0):
         return False
@@ -86,7 +82,8 @@ def boot_recovery() -> bool:
 def _rollup_loop(stop: threading.Event, interval_s: float = 5.0) -> None:
     """Folds the write path's dirty-bucket marks into the metric rollups (and builds tenants that have none). Leader-only: one flusher at a time, and no request ever waits
     for it. While marks remain it runs back to back."""
-    from . import leases, rollups
+    from triagepilot_api.reporting import rollups
+    from triagepilot_api.trust import leases
 
     log = logging.getLogger("triagepilot.rollups")
     while not stop.is_set():
@@ -106,7 +103,7 @@ def _rollup_loop(stop: threading.Event, interval_s: float = 5.0) -> None:
 def _audit_chain_loop(stop: threading.Event) -> None:
     """Links the audit events that requests only INSERTed into each tenant's hash chain (audit.run_due), every ``audit_chain_interval_s``. Leader-only: ONE chainer at a time (lease
     ``audit-chainer``, short ttl so a dead leader is replaced within seconds); no request ever waits for it. While a tenant has more than a batch pending it keeps going."""
-    from . import audit, leases
+    from triagepilot_api.trust import audit, leases
 
     log = logging.getLogger("triagepilot.audit")
     s = get_settings()
@@ -128,19 +125,15 @@ def _audit_chain_loop(stop: threading.Event) -> None:
 
 def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
-    from . import (
-        action_callbacks,
-        audit_sink,
-        connector_runtime,
-        exports,
-        incident_refresh,
-        intake,
-        leases,
-        retention,
-        ticketing_runtime,
-    )
-    from . import notifications as notifier
-    from .search_index import searcher
+    from triagepilot_api.detection import incident_refresh
+    from triagepilot_api.detection.search_index import searcher
+    from triagepilot_api.intake import async_intake as intake
+    from triagepilot_api.intake import connector_runtime
+    from triagepilot_api.response import action_callbacks
+    from triagepilot_api.trust import audit_sink, leases, retention
+    from triagepilot_api.trust import tenant_export as exports
+    from triagepilot_api.work import notifications as notifier
+    from triagepilot_api.work import ticketing as ticketing_runtime
 
     log = logging.getLogger("triagepilot.connectors")
 
@@ -190,12 +183,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             boot_recovery()
         except Exception:  # noqa: BLE001 - a recovery problem (e.g. schema not migrated yet) must not stop the API from starting
             logging.getLogger("triagepilot.run_executor").warning("run recovery skipped", exc_info=True)
-        from . import profiler
+        from triagepilot_api.core import profiler
 
         profiler.start("api", settings)  # TP_PROFILE_HZ > 0 only
         stop = threading.Event()
         if intake.resolve_mode(settings) == "async" and settings.intake_consumers > 0:
-            intake.start_consumers(stop, settings.intake_consumers)  # normalize -> score -> correlate in batches (or run `python -m triagepilot_api.intake_worker` elsewhere)
+            intake.start_consumers(stop, settings.intake_consumers)  # normalize -> score -> correlate in batches (or run `python -m triagepilot_api.intake.worker` elsewhere)
         if settings.scheduler_enabled:
             threading.Thread(target=_scheduler_loop, args=(stop,), name="report-scheduler", daemon=True).start()
             threading.Thread(target=_connector_loop, args=(stop,), name="connector-poller", daemon=True).start()

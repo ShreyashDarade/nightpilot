@@ -1,6 +1,6 @@
 import { Bookmark, ChevronDown, ChevronRight, Globe2, History, Lock, Play, Sparkles, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useHunt, useHuntExecutions, useHuntSuggestions, useHunts } from '@/api/hooks-phase2';
+import { useHunt, useHuntExecutions, useHuntSuggestions, useHunts } from '@/api/hooks/hunting-intel-reports';
 import type { HuntExecution, HuntParam, HuntSuggestion, SavedHunt } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { describeQuery, WINDOW_PRESETS, type WindowPreset } from '@/lib/hunt-query';
-import { actorLabel } from '@/lib/people';
+import { cn } from '@/lib/ui/cn';
+import { describeQuery, WINDOW_PRESETS, type WindowPreset } from '@/lib/domain/hunt-query';
+import { actorLabel } from '@/lib/domain/people';
 
 /* ------------------------------------------------------------------ suggestions */
 export function SuggestionsPanel({ onLoad }: { onLoad: (s: HuntSuggestion) => void }) {

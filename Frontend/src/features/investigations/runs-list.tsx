@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { BrainCircuit } from 'lucide-react';
-import { useRuns, useAlerts } from '@/api/hooks';
+import { useRuns, useAlerts } from '@/api/hooks/core';
 import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader } from '@/components/panel';
 import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
-import { isRunActive, runStatusLabel } from '@/lib/meta';
+import { isRunActive, runStatusLabel } from '@/lib/ui/meta';
 import { VerdictPill } from './findings';
 import type { Verdict } from '@/api/types';
 

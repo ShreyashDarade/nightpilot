@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Compass, ExternalLink, Grid3x3, ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useTechnique, useTechniques } from '@/api/hooks-phase2';
+import { useTechnique, useTechniques } from '@/api/hooks/hunting-intel-reports';
 import type { TechniqueStat } from '@/api/types';
 import { SeverityBadge } from '@/components/badges';
 import { Panel, Stat } from '@/components/panel';
@@ -9,7 +9,7 @@ import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 /** Enterprise ATT&CK tactic order. Tactics not in this list are appended. */
 export const TACTICS = ['reconnaissance', 'resource-development', 'initial-access', 'execution', 'persistence', 'privilege-escalation', 'defense-evasion', 'credential-access', 'discovery', 'lateral-movement', 'collection', 'command-and-control', 'exfiltration', 'impact'];

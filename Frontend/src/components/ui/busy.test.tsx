@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useReportMutations } from '@/api/hooks-phase2';
+import { useReportMutations } from '@/api/hooks/hunting-intel-reports';
 import { makeQueryClient } from '@/app/providers';
 import { OverviewPage } from '@/features/overview/overview-page';
 import { ToastProvider, useToast } from './feedback';

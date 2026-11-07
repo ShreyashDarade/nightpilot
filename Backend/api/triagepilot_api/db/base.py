@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
-from ..config import Settings, get_settings
+from triagepilot_api.core.config import Settings, get_settings
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
 
@@ -121,7 +121,7 @@ def init_engine(settings: Settings | None = None, engine: Engine | None = None) 
     def _no_writes(session, flush_context, instances):  # noqa: ANN001, ARG001
         if session.new or session.dirty or session.deleted:
             raise RuntimeError("a read-only request session tried to write: the route must be marked as writing")
-    from . import _perf_hooks
+    from triagepilot_api.db import _perf_hooks
 
     _perf_hooks(_engine, _factory)
     return _engine

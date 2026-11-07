@@ -1,16 +1,16 @@
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
-import { useApiMutations } from '@/api/hooks';
-import { useCaseTasks } from '@/api/hooks-gap';
-import { useAdminUsers } from '@/api/hooks-p4';
+import { useApiMutations } from '@/api/hooks/core';
+import { useCaseTasks } from '@/api/hooks/operations';
+import { useAdminUsers } from '@/api/hooks/admin';
 import type { Case, CaseStatus, Priority } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
-import { PRIORITIES, caseStatusLabel, priorityMeta } from '@/lib/meta';
-import { actorLabel } from '@/lib/people';
+import { PRIORITIES, caseStatusLabel, priorityMeta } from '@/lib/ui/meta';
+import { actorLabel } from '@/lib/domain/people';
 
 /** SLA hours per severity (Backend/cases SLA_HOURS): a severity change recalculates the due time from the case's creation. */
 export const SLA_HOURS: Record<Priority, number> = { critical: 4, high: 8, medium: 24, low: 72, informational: 168 };

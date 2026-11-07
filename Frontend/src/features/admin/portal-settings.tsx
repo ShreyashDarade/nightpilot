@@ -1,10 +1,10 @@
 import { Building2, MessageSquare } from 'lucide-react';
-import { usePortalSettings, useSavePortalSettings } from '@/api/hooks-p4';
+import { usePortalSettings, useSavePortalSettings } from '@/api/hooks/admin';
 import { Pill } from '@/components/badges';
 import { Panel } from '@/components/panel';
 import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { cn } from '@/lib/cn';
-import { READ_ONLY_ADMIN } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { READ_ONLY_ADMIN } from '@/lib/auth/permissions';
 
 /** GET/PUT /v1/admin/portal: what this tenant's customer_viewer users can do in /portal. */
 export function PortalSettingsPanel({ readOnly = false }: { readOnly?: boolean } = {}) {

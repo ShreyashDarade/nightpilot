@@ -141,7 +141,7 @@ deploy/docker/docker-compose.yml : pgvector/pgvector:pg16 (PostgreSQL License), 
     7.4.x or later release = RSALv2/SSPLv1 today), nginx:1.27-alpine (BSD-2-Clause); the "full" profile adds api, egress, worker.
 scripts/loadtest/run.sh : grafana/k6:1.1.0 -> [AGPL] AGPL-3.0, TEST-ONLY (run by the owner; do not ship it).
 deploy/prod/docker-compose.loadtest.yml : overlay using only our API image (loadtest-seed); no extra third-party image.
-tests/backend/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26.0 (Apache-2.0).
+tests/backend/auth/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26.0 (Apache-2.0).
 
 
 2. PYTHON DEPENDENCIES
@@ -370,7 +370,7 @@ No JS dependency has an unknown or missing licence.
 4. SUPPORTED CONNECTOR AND INTEGRATION VERSIONS
 ===============================================
 Sources: Connectors-MCP/connectors/tp_connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
-console show), Backend/api/triagepilot_api/{notifications,oidc,audit_sink,search_index}.py, Backend/ingestion/tp_ingestion/kafka_queue.py,
+console show), Backend/api/triagepilot_api/work/notifications.py, Backend/api/triagepilot_api/auth/oidc.py, Backend/api/triagepilot_api/trust/audit_sink.py, Backend/api/triagepilot_api/detection/search_index.py, Backend/ingestion/tp_ingestion/kafka_queue.py,
 tests/backend/test_connectors_*.py, test_oidc_keycloak.py, deploy/prod/out/connector_e2e.txt, deploy/prod/docker-compose.yml pins,
 README.md ("Elasticsearch 7.9+/8", "Redpanda or Apache Kafka"), docs/supervisor/PHASE4_TRACKER.md (E2E heavy-profile walkthrough
 2026-11-01, 9/9 PASS against the compose pins below).

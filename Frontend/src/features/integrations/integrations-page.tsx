@@ -1,12 +1,12 @@
 import { CheckCircle2, CircleAlert, DatabaseBackup, Pause, Play, Plug, Plus, RefreshCw, Settings2, TestTube2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isUnavailable } from '@/api/client';
-import { canBackfill, useConnectorTypes } from '@/api/hooks-p4';
+import { canBackfill, useConnectorTypes } from '@/api/hooks/admin';
 import { Sparkline } from '@/components/viz';
 import { ConnectorDetailDialog } from './connector-detail';
 import { TicketDeliveriesPanel } from './ticket-deliveries';
 import { BackfillForm, ConnectorWizard } from './connector-wizard';
-import { useApiMutations, useConnectors } from '@/api/hooks';
+import { useApiMutations, useConnectors } from '@/api/hooks/core';
 import type { Connector, ConnectorType } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
-import { durationShort, humanize } from '@/lib/format';
-import { denyReason } from '@/lib/permissions';
+import { durationShort, humanize } from '@/lib/ui/format';
+import { denyReason } from '@/lib/auth/permissions';
 
 const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge', jira: 'Jira Cloud', servicenow: 'ServiceNow' };
 

@@ -1,5 +1,5 @@
 import { CloudOff } from 'lucide-react';
-import { useSystemHealth } from '@/api/hooks';
+import { useSystemHealth } from '@/api/hooks/core';
 
 /** Calm amber system banner when the model gateway is degraded; non-AI workflows stay usable. */
 export function DegradedBanner() {

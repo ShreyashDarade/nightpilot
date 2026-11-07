@@ -42,4 +42,4 @@ COPY --from=build /app /app
 USER worker
 WORKDIR /app
 EXPOSE 9000
-CMD ["python", "-m", "triagepilot_api.worker_main"]
+CMD ["python", "-m", "triagepilot_api.investigations.contained_worker"]

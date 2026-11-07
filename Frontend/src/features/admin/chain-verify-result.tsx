@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import type { AuditSinkVerify } from '@/api/types';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 export const CHAINER_STALLED_TEXT = 'Audit chaining stalled: newest events are not yet covered by the tamper-evident chain.';
 

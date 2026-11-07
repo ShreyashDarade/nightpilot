@@ -20,8 +20,8 @@ def main() -> int:
     ap.add_argument("--database", action="store_true", help="also connect to the database and check for demo users")
     a = ap.parse_args()
 
-    from triagepilot_api import prod_config
-    from triagepilot_api.config import Settings
+    from triagepilot_api.core import prod_config
+    from triagepilot_api.core.config import Settings
 
     settings = Settings(_env_file=a.env_file or None)
     problems = prod_config.validate(settings, os.environ)

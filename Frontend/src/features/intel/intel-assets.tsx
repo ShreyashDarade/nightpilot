@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Bug, Server } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useAsset, useAssets, useVulnerabilities } from '@/api/hooks-phase2';
+import { useAsset, useAssets, useVulnerabilities } from '@/api/hooks/hunting-intel-reports';
 import type { AssetRecord, ExploitedStatus, PatchState, VulnerabilityRecord } from '@/api/types';
 import { entityIcon } from '@/components/entity';
 import { SeverityBadge } from '@/components/badges';
@@ -10,7 +10,7 @@ import { Time } from '@/components/time';
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 import { CriticalityBar, CvssBadge, ExploitedChip, PatchPill, exploitedMeta, patchMeta } from './intel-shared';
 
 const kindLabel: Record<AssetRecord['kind'], string> = { host: 'Host', user: 'User', cloud_resource: 'Cloud resource' };

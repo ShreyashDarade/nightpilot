@@ -1,7 +1,7 @@
 import { Ban, CheckCircle2, CircleHelp, OctagonAlert, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ExploitedStatus, IntelVerdict, PatchState, Tlp } from '@/api/types';
 import { Pill, type Tone } from '@/components/badges';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 /** Verdict is a display aid, never proof: always rendered with that caveat next to it. */
 export const verdictMeta: Record<IntelVerdict, { label: string; tone: Tone; icon: LucideIcon }> = {

@@ -1,5 +1,5 @@
 import { Cpu, CornerDownRight, Globe2 } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { cn } from '@/lib/ui/cn';
 
 /**
  * Which provider/model produced generated content, e.g. "Claude · claude-sonnet-5-5" or "Deterministic".

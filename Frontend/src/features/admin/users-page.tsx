@@ -1,6 +1,6 @@
 import { Building2, Copy, KeyRound, LogOut, ShieldOff, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
-import { useAdminMutations, useAdminUsers, useScimTokens } from '@/api/hooks-p4';
+import { useAdminMutations, useAdminUsers, useScimTokens } from '@/api/hooks/admin';
 import type { AdminUser, Role, ScimToken } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -11,11 +11,11 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
-import { useIntentKey } from '@/lib/intent';
+import { useIntentKey } from '@/lib/domain/intent';
 import { PortalSettingsPanel } from './portal-settings';
-import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/permissions';
+import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/auth/permissions';
 import { ApiError } from '@/api/client';
-import { API_URL } from '@/lib/env';
+import { API_URL } from '@/lib/config/env';
 
 /** Where the IdP sends SCIM requests: <public URL>/scim/v2 (the API's origin; same-origin deployments use this one). */
 const scimBase = () => `${API_URL || window.location.origin}/scim/v2`;

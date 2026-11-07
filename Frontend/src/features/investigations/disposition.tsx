@@ -1,14 +1,14 @@
 import { Check, PencilLine, ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
-import { useApiMutations } from '@/api/hooks';
+import { useApiMutations } from '@/api/hooks/core';
 import type { FeedbackRating, Verdict } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/feedback';
 import { Field, Select, Textarea } from '@/components/ui/form';
 import { Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { denyReason } from '@/lib/auth/permissions';
 import { VerdictPill, verdictLabel } from './findings';
 
 /** AI verdicts are advisory (AISettings.ai_verdicts_advisory): a suggestion until an analyst records a disposition. */

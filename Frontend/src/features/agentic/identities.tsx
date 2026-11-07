@@ -1,7 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Bot, Fingerprint, KeyRound, Plus, ServerCog, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { useAgentIdentities, useAgenticMutations, useViolations } from '@/api/hooks-agentic';
+import { useAgentIdentities, useAgenticMutations, useViolations } from '@/api/hooks/agentic';
 import type { AgentIdentity, AgentIdentityKind } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -11,9 +11,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, Skeleton, useToast } from '@/components/ui/feedback';
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
-import { cn } from '@/lib/cn';
-import { useIntentKey } from '@/lib/intent';
-import { denyReason } from '@/lib/permissions';
+import { cn } from '@/lib/ui/cn';
+import { useIntentKey } from '@/lib/domain/intent';
+import { denyReason } from '@/lib/auth/permissions';
 
 const kindMeta: Record<AgentIdentityKind, { label: string; icon: LucideIcon }> = {
   ci_token: { label: 'CI token', icon: KeyRound },

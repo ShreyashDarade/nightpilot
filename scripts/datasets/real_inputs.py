@@ -10,7 +10,9 @@ raises ``DatasetUnavailable`` with the reason if a source is missing, so a test 
         ...                                   # ev is the dataset's own JSON object, unchanged
 
 Sources and what they give: ``otrf-mordor`` (Windows Security/Sysmon/PowerShell telemetry of real attack runs), ``evtx-attack-json``
-(EVTX-ATTACK-SAMPLES converted by ``datasets.py evtx-to-json``; it is derived from the checksummed .evtx files, not in the manifest),
+(8 EVTX-ATTACK-SAMPLES files converted by ``evtx_to_json.py``; derived from the checksummed .evtx files, not in the manifest),
+``otrf-mordor-atomic`` (the other 147 atomic Windows sets of the same commit: ``atomic_sets`` / ``atomic_events``), ``evtx-attack-all`` (all 278 .evtx
+of EVTX-ATTACK-SAMPLES, converted to ``evtx-attack-all-json`` whose sha256 the manifest records under ``derived``: ``evtx_all_sets`` / ``evtx_all_events``),
 ``cisa-kev`` (exploited CVEs), ``sigma`` (SigmaHQ rules), ``mitre-cti`` (ATT&CK STIX). ``observed_indicators`` lists the IPs, domains and
 hashes that actually appear in the Mordor events, for checks on indicator handling.
 
@@ -29,8 +31,8 @@ from xml.etree import ElementTree as ET  # noqa: S405 - only used on the checksu
 from tp_enrichment.datasets import DatasetUnavailable, Source, datasets_dir, manifest, source, verified_file
 
 __all__ = [
-    "DatasetUnavailable", "Source", "attack_objects", "attack_techniques", "bruteforce_events", "compound_events", "compound_sets", "datasets_dir", "evtx_events", "evtx_sets",
-    "kev_entries", "manifest",
+    "DatasetUnavailable", "Source", "atomic_events", "atomic_pcap_sets", "atomic_sets", "attack_objects", "attack_techniques", "bruteforce_events", "compound_events",
+    "compound_sets", "datasets_dir", "evtx_all_events", "evtx_all_sets", "evtx_events", "evtx_sets", "kev_entries", "manifest",
     "mordor_events", "mordor_sets", "observed_indicators", "provenance", "sigma_rule_paths", "sigma_rules", "source",
 ]
 
@@ -141,6 +143,83 @@ def evtx_events(name: str, *, event_ids: set[int] | None = None, channel: str | 
     sets = evtx_sets()
     if name not in sets:
         raise DatasetUnavailable(f"evtx-attack has no converted set {name!r}; available: {sorted(sets)}")
+    return _filtered(_jsonl(sets[name]), event_ids, channel, limit)
+
+
+# --------------------------------------------------------------------------------------------------- OTRF Security-Datasets: the other atomic Windows sets
+def _atomic_folder(src: Source, fname: str) -> Path:
+    return src.directory / src.files[fname].get("folder", Path(fname).stem)
+
+
+def atomic_sets() -> dict[str, Path]:
+    """Set name (the zip's short name, ``<stem>`` or ``<stem>__<folders>`` where the host and network capture share a stem) -> its JSON-lines telemetry file.
+    Every archive is checksum-verified. Pcap-only sets (no .json: see ``atomic_pcap_sets``) and sets the fetcher did not extract (manifest ``not_extracted``)
+    are not listed; macOS resource-fork files (``__MACOSX/._*.json``) are not telemetry and are ignored."""
+    src = source("otrf-mordor-atomic")
+    out: dict[str, Path] = {}
+    for fname in sorted(src.files):
+        verified_file(src, fname)
+        folder = _atomic_folder(src, fname)
+        files = sorted(p for p in folder.glob("*.json") if not p.name.startswith("._")) if folder.is_dir() else []
+        if files:
+            out[Path(fname).stem] = files[0]
+    if not out:
+        raise DatasetUnavailable("otrf-mordor-atomic: no extracted .json telemetry on disk (run `datasets.py fetch --only otrf-mordor-atomic`)")
+    return out
+
+
+def atomic_pcap_sets() -> dict[str, list[Path]]:
+    """The sets whose archive holds network captures only (``.cap`` / ``.pcapng``, no JSON) -> their capture files."""
+    src = source("otrf-mordor-atomic")
+    with_json = set(atomic_sets())
+    out: dict[str, list[Path]] = {}
+    for fname in sorted(src.files):
+        name = Path(fname).stem
+        folder = _atomic_folder(src, fname)
+        if name not in with_json and folder.is_dir():
+            caps = sorted(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith("._") and "__MACOSX" not in p.parts)
+            if caps:
+                out[name] = caps
+    return out
+
+
+def atomic_events(name: str, *, event_ids: set[int] | None = None, channel: str | None = None, limit: int | None = None) -> Iterator[dict]:
+    sets = atomic_sets()
+    if name not in sets:
+        raise DatasetUnavailable(f"otrf-mordor-atomic has no telemetry set {name!r}; available: {sorted(sets)}")
+    return _filtered(_jsonl(sets[name]), event_ids, channel, limit)
+
+
+# --------------------------------------------------------------------------------------------------- EVTX-ATTACK-SAMPLES, every file
+def _evtx_all_derived() -> tuple[Source, Source]:
+    """(the .evtx source, the converted-files view of its ``derived`` manifest record: same directory-and-sha256 check as any source)."""
+    src = source("evtx-attack-all")
+    derived = manifest().get("evtx-attack-all", {}).get("derived")
+    if not derived or not derived.get("files"):
+        raise DatasetUnavailable("evtx-attack-all-json: nothing converted/recorded (run scripts/datasets/evtx_to_json.py, see its docstring)")
+    view = Source(name=derived["name"], directory=datasets_dir() / derived["name"], urls=src.urls, version=src.version, fetched_at=src.fetched_at,
+                  files={f["file"]: f for f in derived["files"]})
+    return src, view
+
+
+def evtx_all_sets() -> dict[str, Path]:
+    """.evtx name (without extension; folders joined by ``_``) -> its converted JSON-lines file. The .evtx and the converted file are both checksum-verified."""
+    src, view = _evtx_all_derived()
+    out: dict[str, Path] = {}
+    for fname in sorted(src.files):
+        verified_file(src, fname)
+        j = Path(fname).stem + ".jsonl"
+        if j in view.files:
+            out[Path(fname).stem] = verified_file(view, j)
+    if not out:
+        raise DatasetUnavailable("evtx-attack-all-json: no converted file on disk")
+    return out
+
+
+def evtx_all_events(name: str, *, event_ids: set[int] | None = None, channel: str | None = None, limit: int | None = None) -> Iterator[dict]:
+    sets = evtx_all_sets()
+    if name not in sets:
+        raise DatasetUnavailable(f"evtx-attack-all has no converted set {name!r}; available: {sorted(sets)}")
     return _filtered(_jsonl(sets[name]), event_ids, channel, limit)
 
 

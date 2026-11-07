@@ -19,6 +19,8 @@ Sources (what feeds which part of the product):
   otrf-mordor-compound  OTRF multi-stage captures (APT29 day 1/2, APT3 Empire, GoldenSAML)  -> real multi-stage attack chains
   threathunter-playbook  three Threat Hunter Playbook notebooks (pinned commit)  -> the published hunting queries for three Mordor sets
   bruteforce-capture  Splunk attack_data T1110.003 PurpleSharp NTLM spray (pinned commit, Git LFS)  -> real password-spray Security events 4625/4776/4624
+  otrf-mordor-atomic  every other atomic Windows set of OTRF Security-Datasets at the otrf-mordor commit (tree minus the 8 already fetched) -> real attack telemetry, JSON lines
+  evtx-attack-all  all .evtx of sbousseaden/EVTX-ATTACK-SAMPLES at the evtx-attack commit; convert with scripts/datasets/evtx_to_json.py -> real Windows attack events
   abusech          URLhaus + ThreatFox IOCs; needs a free Auth-Key (env ABUSECH_AUTH_KEY, https://auth.abuse.ch/)
 
 The three otrf-mordor-* / playbook sources read the commit the atomic Mordor sets were fetched at from MANIFEST.json (run `fetch --only otrf-mordor`
@@ -26,7 +28,10 @@ first), so every Mordor file in the store comes from one upstream commit.
 
 Optional env: GITHUB_TOKEN (lifts the 60 requests/hour anonymous GitHub API limit), TP_DATASETS_MAX_MB (per file cap, default 12),
 TP_DATASETS_MAX_EXTRACT_MB (uncompressed budget per compound fetch, default 1500; an archive over it is kept, not extracted, and the manifest says so),
-TP_DATASETS_MIN_FREE_GB (an archive is not extracted if less than this stays free on the disk, default 20).
+TP_DATASETS_MIN_FREE_GB (an archive is not extracted if less than this stays free on the disk, default 20),
+TP_DATASETS_ATOMIC_EXTRACT_MB (uncompressed budget of the otrf-mordor-atomic source, default 4000).
+otrf-mordor-atomic and evtx-attack-all verify every download against the upstream tree (git blob sha1 at the pinned commit) before keeping it, and
+record per-archive skips (download error, blocked by Windows Defender, path too long, over budget) under `skipped` instead of failing the source.
 """
 
 from __future__ import annotations
@@ -308,6 +313,186 @@ def fetch_mordor_compound(dest: Path) -> dict:
 # One password-spray capture from Splunk's attack_data (Apache-2.0): PurpleSharp spraying 50 domain users over NTLM from one host against a domain controller,
 # recorded as XML Windows Security events (4625 / 4776 / 4624 ...). The repo stores datasets in Git LFS: the tree holds a 131-byte pointer whose sha256 `oid`
 # is the checksum of the real file, served from media.githubusercontent.com at the same commit. Pinned to one commit (full sha) so the bytes never move.
+def _pin(dest: Path, source_name: str) -> tuple[str, str, dict]:
+    """(repo, commit, manifest entry) a source was fetched at, from MANIFEST.json: so a derived source reads the very commit of its parent."""
+    mpath = dest.parent / "MANIFEST.json"
+    entry = json.loads(mpath.read_text()).get(source_name) if mpath.exists() else None
+    if not entry or entry.get("status") != "ok" or "@" not in str(entry.get("version", "")):
+        raise RuntimeError(f"fetch {source_name} first: its pinned commit is recorded in MANIFEST.json")
+    repo, commit = entry["version"].split("@", 1)
+    return repo, commit, entry
+
+
+def _tree_blobs(repo: str, commit: str) -> dict[str, dict]:
+    """path -> tree entry (with the git blob `sha` and `size`) of every file at one commit; refuses a truncated listing, so no blob id is ever missing."""
+    tree = jget(f"https://api.github.com/repos/{repo}/git/trees/{commit}?recursive=1")
+    if tree.get("truncated"):
+        raise RuntimeError(f"GitHub tree listing of {repo}@{commit[:10]} truncated: cannot verify blob ids")
+    return {t["path"]: t for t in tree["tree"] if t["type"] == "blob"}
+
+
+def _is_defender_block(e: BaseException) -> bool:
+    """Windows Defender removed or locked a file: 'contains a virus or potentially unwanted software', or Errno 22 on open."""
+    return isinstance(e, OSError) and (e.errno == 22 or "virus" in str(e).lower() or "unwanted software" in str(e).lower())
+
+
+def _is_apple_junk(p: Path) -> bool:
+    """macOS AppleDouble resource forks that some archives carry (``__MACOSX/._x.json``): binary metadata, not telemetry."""
+    return "__MACOSX" in p.parts or p.name.startswith("._")
+
+
+def _count_json_lines(folder: Path) -> tuple[int, int, int, int]:
+    """(telemetry .json files, lines that parse as JSON, non-empty lines that do not, macOS resource-fork files ignored) in a folder tree; read, never changed."""
+    files = ok = bad = junk = 0
+    for p in sorted(folder.rglob("*.json")):
+        if _is_apple_junk(p):
+            junk += 1
+            continue
+        files += 1
+        with p.open("rb") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    json.loads(line)
+                    ok += 1
+                except ValueError:
+                    bad += 1
+    return files, ok, bad, junk
+
+
+# Every other atomic Windows set of OTRF/Security-Datasets at the commit the first eight were fetched at: the tree is the list (nothing hard-coded), the eight
+# already in `otrf-mordor` are left out. Each zip is saved as <short name>.zip (the zip's stem; where two sets share a stem, e.g. the host and network capture
+# of one run, <stem>__<folders between windows/ and the file>) and extracted into a folder named like it when that is <= 20 characters, else <first 13>~<6 hex of
+# the git blob id> (the member names inside the zips reach 99 characters and the repo path is ~122 with the store folder, so a longer folder would push files over
+# Windows' 260-character limit). The folder of each set is recorded in the manifest (`folder`); members keep the names the archive gives them.
+FOLDER_MAX = 20
+ATOMIC_PREFIX = "datasets/atomic/windows/"
+ATOMIC_EXTRACT_MB = float(os.environ.get("TP_DATASETS_ATOMIC_EXTRACT_MB", "4000"))
+MAX_PATH_CHARS = 250  # an extracted file whose absolute path would be longer is not extracted (recorded), since Windows can fail to open it
+
+
+def _atomic_names(paths: list[str]) -> dict[str, str]:
+    stems: dict[str, list[str]] = {}
+    for p in paths:
+        stems.setdefault(Path(p).stem, []).append(p)
+    out: dict[str, str] = {}
+    for stem, group in stems.items():
+        for p in group:
+            if len(group) == 1:
+                out[p] = stem
+            else:
+                out[p] = f"{stem}__{'_'.join(Path(p.removeprefix(ATOMIC_PREFIX)).parent.parts)}"
+    if len(set(out.values())) != len(out):
+        raise RuntimeError("short names of the atomic sets are not unique")
+    return out
+
+
+def _atomic_folder(name: str, blob_sha1: str) -> str:
+    return name if len(name) <= FOLDER_MAX else f"{name[:FOLDER_MAX - 7]}~{blob_sha1[:6]}"
+
+
+def fetch_mordor_atomic(dest: Path) -> dict:
+    repo, commit, entry = _pin(dest, "otrf-mordor")
+    blobs = _tree_blobs(repo, commit)
+    have = {f["upstream_path"] for f in entry["files"]}
+    todo = sorted(p for p in blobs if p.startswith(ATOMIC_PREFIX) and p.lower().endswith(".zip") and p not in have)
+    if not todo:
+        raise RuntimeError(f"no atomic Windows zip beyond the {len(have)} already fetched in {repo}@{commit[:10]} (repo layout changed?)")
+    names = _atomic_names(todo)
+    cap = int(MAX_MB * 1024 * 1024)
+    budget = int(ATOMIC_EXTRACT_MB * 1024 * 1024)
+    files, urls, skipped = [], [], []
+    for path in todo:
+        name = names[path]
+        zname = f"{name}.zip"
+        sha1 = blobs[path]["sha"]
+        try:
+            if blobs[path]["size"] > cap:
+                raise RuntimeError(f"{blobs[path]['size'] / 1e6:.1f} MB exceeds TP_DATASETS_MAX_MB={MAX_MB:g}")
+            url = _raw_url(repo, commit, path)
+            local = dest / zname
+            body = local.read_bytes() if local.is_file() and _git_blob_sha1(local.read_bytes()) == sha1 else http(url, timeout=600)
+            if _git_blob_sha1(body) != sha1:
+                raise RuntimeError("git blob id of the download differs from the upstream tree: not kept")
+            rec = {**save(dest, zname, body), "upstream_path": path, "upstream_git_blob_sha1": sha1}
+        except Exception as e:  # noqa: BLE001 - one bad archive is recorded, the rest continue
+            skipped.append({"upstream_path": path, "reason": f"download: {type(e).__name__}: {e}"})
+            continue
+        urls.append(url)
+        folder = _atomic_folder(name, sha1)
+        rec["folder"] = folder
+        out = dest / folder
+        try:
+            with zipfile.ZipFile(dest / zname) as z:
+                longest = max((len(str((out / i.filename).resolve())) for i in z.infolist()), default=0)
+            if longest > MAX_PATH_CHARS:
+                rec.update(extracted_bytes=0, not_extracted=f"longest extracted path would be {longest} characters (limit {MAX_PATH_CHARS})")
+            else:
+                extracted, why = _extract(dest / zname, out, budget)
+                budget -= extracted
+                rec["extracted_bytes"] = extracted
+                if why:
+                    rec["not_extracted"] = why
+                else:
+                    n_json, ok, bad, junk = _count_json_lines(out)
+                    rec.update(json_files=n_json, events=ok, unparsed_lines=bad, pcap_only=n_json == 0)
+                    if junk:
+                        rec["macos_resource_fork_files_ignored"] = junk
+                    rec["longest_path_chars"] = longest
+        except Exception as e:  # noqa: BLE001
+            shutil.rmtree(out, ignore_errors=True)  # only what this run extracted of this archive
+            rec.update(extracted_bytes=0, not_extracted=f"{'BLOCKED by Windows Defender: ' if _is_defender_block(e) else ''}{type(e).__name__}: {e}")
+        if rec.get("not_extracted"):
+            skipped.append({"upstream_path": path, "reason": rec["not_extracted"]})
+        files.append(rec)
+    if not files:
+        raise RuntimeError(f"none of the {len(todo)} atomic archives could be fetched: {skipped[:3]}")
+    pcap_only = [Path(r["upstream_path"]).stem for r in files if r.get("pcap_only")]
+    note = (f"{len(files)}/{len(todo)} archives (all atomic windows sets not in otrf-mordor), {sum(r['extracted_bytes'] for r in files) / 1e6:.0f} MB extracted, "
+            f"{sum(r.get('events', 0) for r in files)} JSON events ({sum(r.get('unparsed_lines', 0) for r in files)} lines unparsed), "
+            f"{len(pcap_only)} without JSON (pcap-only)")
+    if skipped:
+        note += f"; {len(skipped)} NOT fetched/extracted: " + "; ".join(f"{Path(s['upstream_path']).stem}: {s['reason'][:120]}" for s in skipped)
+    return {"urls": urls, "version": f"{repo}@{commit}", "files": files, "skipped": skipped, "note": note}
+
+
+# The whole sbousseaden/EVTX-ATTACK-SAMPLES tree at the commit `evtx-attack` was fetched at: every .evtx, saved under the path-derived name (folders joined by _),
+# which is unique and the same naming `evtx-attack` uses. `scripts/datasets/evtx_to_json.py` converts them (derived data, recorded under `derived`).
+def fetch_evtx_all(dest: Path) -> dict:
+    repo, commit, _ = _pin(dest, "evtx-attack")
+    blobs = _tree_blobs(repo, commit)
+    todo = sorted(p for p in blobs if p.lower().endswith(".evtx"))
+    if not todo:
+        raise RuntimeError(f"no .evtx in {repo}@{commit[:10]} (repo layout changed?)")
+    names = {p: re.sub(r"[^A-Za-z0-9._-]+", "_", p) for p in todo}
+    if len(set(names.values())) != len(names):
+        raise RuntimeError("path-derived names of the .evtx files are not unique")
+    cap = int(MAX_MB * 1024 * 1024)
+    files, urls, skipped = [], [], []
+    for path in todo:
+        sha1 = blobs[path]["sha"]
+        try:
+            if blobs[path]["size"] > cap:
+                raise RuntimeError(f"{blobs[path]['size'] / 1e6:.1f} MB exceeds TP_DATASETS_MAX_MB={MAX_MB:g}")
+            url = _raw_url(repo, commit, path)
+            local = dest / names[path]
+            body = local.read_bytes() if local.is_file() and _git_blob_sha1(local.read_bytes()) == sha1 else http(url, timeout=300)
+            if _git_blob_sha1(body) != sha1:
+                raise RuntimeError("git blob id of the download differs from the upstream tree: not kept")
+            files.append({**save(dest, names[path], body), "upstream_path": path, "upstream_git_blob_sha1": sha1})
+            urls.append(url)
+        except Exception as e:  # noqa: BLE001
+            skipped.append({"upstream_path": path, "reason": f"{type(e).__name__}: {e}"})
+    if not files:
+        raise RuntimeError(f"none of the {len(todo)} .evtx files could be fetched: {skipped[:3]}")
+    note = f"{len(files)}/{len(todo)} .evtx files, every blob id verified against the upstream tree"
+    if skipped:
+        note += f"; {len(skipped)} NOT fetched: " + "; ".join(f"{s['upstream_path']}: {s['reason'][:100]}" for s in skipped)
+    return {"urls": urls, "version": f"{repo}@{commit}", "files": files, "skipped": skipped, "note": note}
+
+
 SPLUNK_REPO = "splunk/attack_data"
 SPLUNK_COMMIT = "c8af10d015d392fca97f9eb65181e9f06bc18e40"
 SPLUNK_SPRAY_DIR = "datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml"
@@ -370,7 +555,8 @@ def fetch_abusech(dest: Path) -> dict:
 
 SOURCES = {"mitre-cti": fetch_mitre, "sigma": fetch_sigma, "cisa-kev": fetch_kev, "otrf-mordor": fetch_mordor,
            "evtx-attack": fetch_evtx, "otrf-mordor-meta": fetch_mordor_meta, "otrf-mordor-compound": fetch_mordor_compound,
-           "threathunter-playbook": fetch_playbook, "bruteforce-capture": fetch_bruteforce_capture, "abusech": fetch_abusech}
+           "threathunter-playbook": fetch_playbook, "bruteforce-capture": fetch_bruteforce_capture,
+           "otrf-mordor-atomic": fetch_mordor_atomic, "evtx-attack-all": fetch_evtx_all, "abusech": fetch_abusech}
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:

@@ -34,7 +34,7 @@ from . import powershell, wazuh
 from .core import NormalizeResult, ParseIssue, parse_timestamp
 
 # winlog delegates to the Wazuh normalizer and the PowerShell extraction, so a change in either changes what it emits: the stamp names all three
-PARSER_VERSION = f"winlog-1.0.0+{wazuh.PARSER_VERSION}+{powershell.PARSER_VERSION}"
+PARSER_VERSION = f"winlog-1.1.0+{wazuh.PARSER_VERSION}+{powershell.PARSER_VERSION}"
 
 # the canonical casing of the classic channels (nxlog writes some of them lower-case); the Windows rule sets and Sigma logsources key on these names
 _CHANNELS = {"security": "Security", "system": "System", "application": "Application", "windows powershell": "Windows PowerShell"}
@@ -230,7 +230,15 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
         system.setdefault("message", text)
     label = _NAMES.get((channel, eid), f"Windows event {eid}")
     groups = ["windows", "winlog_telemetry", *_auth_group(channel, eid, eventdata)]
-    native = hashlib.sha256(f"{system.get('computer', '')}|{channel}|{system.get('eventRecordID', '')}|{eid}|{when.astimezone(UTC).isoformat()}".encode()).hexdigest()[:32]
+    record_id = system.get("eventRecordID")
+    # the identity of the event (the API's dedupe key): host, log, record number, id and time. Captures and some collectors carry NO record number, and then distinct events of the
+    # same type in the same millisecond (Sysmon 10 / Security 5156 bursts) would share one id and be dropped as "duplicates": the event's own content identifies it instead
+    # (the same event sent twice, byte for byte, still has one id). The whole raw event is hashed, not the normalized fields: events that differ only in a field the
+    # normalizer does not keep (a message text, a header the collector adds) are still different events.
+    identity = f"{system.get('computer', '')}|{channel}|{record_id or ''}|{eid}|{when.astimezone(UTC).isoformat()}"
+    if record_id in (None, ""):
+        identity += "|" + hashlib.sha256(json.dumps(raw, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+    native = hashlib.sha256(identity.encode()).hexdigest()[:32]
     doc = {
         "timestamp": when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "+0000", "id": native,
         "rule": {"id": f"winlog-{eid}", "level": 0, "description": f"{label} (Windows {channel} {eid})", "groups": groups},

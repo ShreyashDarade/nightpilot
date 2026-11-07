@@ -603,6 +603,206 @@ def elastic_replay(a: argparse.Namespace) -> int:
     return 0
 
 
+# ----------------------------------------------------------------------------------------------------------- --to-ingest
+# The raw captured events go to TriagePilot's own ingest (POST /v1/ingest/events, source winlog): the product's normalizer, rule runtime and risk engine decide.
+MAX_INGEST_EVENT_BYTES = 256 * 1024     # tp_ingestion.envelope.MAX_EVENT_BYTES: a larger event is refused by the API, so it is counted as oversize here, never cut
+MAX_INGEST_REQUEST_BYTES = 6 * 1024 * 1024   # under the API's 8 MiB request limit
+TOKEN_REFRESH_S = 600                    # access tokens live 15 minutes (TP_JWT_TTL_S=900)
+
+
+def _ingest_sets(root: Path, a: argparse.Namespace) -> list[tuple[str, Path]]:
+    """The same captures as --through-wazuh (Mordor, plus --compound), and on request the wider pools: --evtx (the 8 converted EVTX files), --atomic (otrf-mordor-atomic),
+    --evtx-all (all 278 converted EVTX-ATTACK-SAMPLES files). Names: `mordor:`, `compound:`, `evtx:`, `atomic:`, `evtx-all:`."""
+    sets = _through_sets(root, None, a.compound)
+    if a.evtx:
+        sets += [(n, p) for n, p in datasets(root) if n.startswith("evtx:")]
+    if a.atomic:
+        sets += [("atomic:" + p.parent.name, p) for p in sorted((root / "otrf-mordor-atomic").glob("*/*.json")) if "__MACOSX" not in p.parts]
+    if a.evtx_all:
+        sets += [("evtx-all:" + p.stem, p) for p in sorted((root / "evtx-attack-all-json").glob("*.jsonl"))]
+    return [(n, p) for n, p in sets if not a.only or any(o in n for o in a.only)]
+
+
+def _prepared_raw(name: str, path: Path, *, run_id: str, retime: bool, limit: int | None, anchor: datetime) -> tuple[list[dict], list[dict]]:
+    """([raw event], oversize) for one dataset in chronological order (ties by line): the capture's own record, unchanged except for what is listed here.
+    `@timestamp` is the re-timed time (the same shift as --through-wazuh: the dataset's LAST event lands on the anchor); four tag fields say what it is and make every alert
+    joinable to its capture line: tpReplayDataset, tpReplaySource (`<file>:<line>`, the 0-based line of the capture file), tpReplayOriginalTime, tpReplayRun.
+    winlogbeat-6 records carry the tags inside their `event_data`, as those records keep every Windows field there."""
+    evs = sorted(((n, e, ts) for n, e in read_events(path) if (ts := _ts_of(e)) is not None), key=lambda x: (x[2], x[0]))
+    if limit:
+        evs = evs[:limit]
+    shift = (anchor - max(x[2] for x in evs)) if (evs and retime) else timedelta(0)
+    out, oversize = [], []
+    for n, e, ts in evs:
+        raw = dict(e)
+        raw["@timestamp"] = (ts + shift).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        tags = {"tpReplayDataset": name, "tpReplaySource": f"{path.name}:{n}", "tpReplayOriginalTime": ts.isoformat(), "tpReplayRun": run_id}
+        if "event_id" in raw and "log_name" in raw:
+            raw["event_data"] = {**(raw.get("event_data") or {}), **tags}
+        else:
+            raw.update(tags)
+        size = len(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode())
+        if size > MAX_INGEST_EVENT_BYTES:
+            oversize.append({"line": n, "bytes": size, "reason": "event_bytes"})
+        else:
+            out.append(raw)
+    return out, oversize
+
+
+class _IngestClient:
+    """Minimal HTTPS client for the API: verified TLS (--ingest-ca-file, host name checked), a bearer token from --ingest-token-file or a local sign-in
+    (--ingest-email + --ingest-password-file: POST /v1/auth/login, re-done every 10 minutes and on a 401). Secrets are only read from files and only sent."""
+
+    def __init__(self, a: argparse.Namespace):
+        self.base = a.to_ingest.rstrip("/")
+        self.ctx = ssl.create_default_context(cafile=a.ingest_ca_file) if a.ingest_ca_file else None
+        self.token_file, self.email, self.pw_file = a.ingest_token_file, a.ingest_email, a.ingest_password_file
+        self.token, self.token_at = "", 0.0
+
+    def _open(self, req: urllib.request.Request, timeout: float = 120):
+        return urllib.request.urlopen(req, timeout=timeout, context=self.ctx)  # noqa: S310 - the API URL is the operator's
+
+    def login(self) -> None:
+        if self.token_file:
+            self.token = Path(self.token_file).read_text(encoding="utf-8").strip()
+        else:
+            pw = Path(self.pw_file).read_text(encoding="utf-8").strip()
+            req = urllib.request.Request(self.base + "/v1/auth/login", data=json.dumps({"email": self.email, "password": pw}).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            with self._open(req, 30) as r:
+                self.token = json.loads(r.read())["data"]["token"]
+        self.token_at = time.monotonic()
+
+    def post_events(self, source: str, events: list[dict], key: str) -> tuple[int, dict]:
+        """One batch. Returns (HTTP status, data). 429 honours Retry-After; 5xx / network errors back off (1, 2, 4, 8, 16 s) and then raise; a 401 signs in again once."""
+        body = json.dumps({"source": source, "events": events}, separators=(",", ":"), ensure_ascii=False).encode()
+        delay, relogin = 1.0, True
+        for attempt in range(40):
+            if not self.token or time.monotonic() - self.token_at > TOKEN_REFRESH_S:
+                self.login()
+            req = urllib.request.Request(self.base + "/v1/ingest/events", data=body, method="POST",
+                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.token}", "Idempotency-Key": key})
+            try:
+                with self._open(req) as r:
+                    return r.status, json.loads(r.read())["data"]
+            except urllib.error.HTTPError as e:
+                payload = e.read()[:400].decode("utf-8", "replace")
+                if e.code == 401 and relogin and (self.token_file or self.pw_file):
+                    relogin = False
+                    self.login()
+                    continue
+                if e.code == 429:
+                    time.sleep(min(float(e.headers.get("Retry-After") or 2), 30))
+                    continue
+                if e.code >= 500 and attempt < 5:
+                    time.sleep(delay)
+                    delay *= 2
+                    continue
+                raise RuntimeError(f"HTTP {e.code} {payload}") from None
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                if attempt >= 5:
+                    raise RuntimeError(f"{type(e).__name__}: {e}") from None
+                time.sleep(delay)
+                delay *= 2
+        raise RuntimeError("gave up after 40 attempts (rate limited?)")
+
+
+def _batches(events: list[dict], size: int):
+    """Slices of at most `size` events whose JSON stays under the request limit; yields (start index, slice)."""
+    start, cur, cur_bytes = 0, [], 0
+    for i, e in enumerate(events):
+        n = len(json.dumps(e, separators=(",", ":"), ensure_ascii=False).encode()) + 1
+        if cur and (len(cur) >= size or cur_bytes + n > MAX_INGEST_REQUEST_BYTES):
+            yield start, cur
+            start, cur, cur_bytes = i, [], 0
+        cur.append(e)
+        cur_bytes += n
+    if cur:
+        yield start, cur
+
+
+def to_ingest(a: argparse.Namespace) -> int:
+    """Feed the selected captures to POST /v1/ingest/events as `--ingest-source` (default winlog). Deterministic: the order is chronological (ties by line), the re-timing
+    anchor and the batch Idempotency-Keys derive from the run id, so the same run id sent again is answered as duplicates, never as new alerts. The run record
+    `<--run-dir>/<run-id>.ingest.json` keeps, per dataset, events / sent / accepted / duplicates / rejected (with the API's code and message), oversize, and the offset to
+    `--resume-from` after a failure. Needs INGEST_WRITE permission for the signed-in user's tenant: use a dedicated measurement tenant."""
+    if not (a.ingest_token_file or (a.ingest_email and a.ingest_password_file)):
+        print("--to-ingest needs --ingest-token-file, or --ingest-email with --ingest-password-file", file=sys.stderr)
+        return 2
+    sets = _ingest_sets(Path(a.data), a)
+    if not sets:
+        print(f"no captures under {a.data} match the selection (--only/--compound/--evtx/--atomic/--evtx-all)", file=sys.stderr)
+        return 2
+    resume = a.resume_from or 0
+    rec_path = Path(a.run_dir) / f"{a.run_id}.ingest.json" if a.run_id else None
+    if resume:
+        if not (rec_path and rec_path.is_file()):
+            print("--resume-from needs the --run-id of an existing ingest run record", file=sys.stderr)
+            return 2
+        if len(sets) != 1:
+            print(f"--resume-from applies to ONE dataset; {len(sets)} are selected (use --only)", file=sys.stderr)
+            return 2
+        record = json.loads(rec_path.read_text(encoding="utf-8"))
+    else:
+        run_id = a.run_id or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        rec_path = Path(a.run_dir) / f"{run_id}.ingest.json"
+        record = {"mode": "to-ingest", "run_id": run_id, "source": a.ingest_source, "api": a.to_ingest, "started_at": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+                  "anchor": (datetime.now(UTC) - timedelta(seconds=30)).isoformat(), "join_fields": ["tpReplayDataset", "tpReplaySource", "tpReplayOriginalTime", "tpReplayRun"],
+                  "selection": {"only": a.only, "compound": a.compound, "evtx": a.evtx, "atomic": a.atomic, "evtx_all": a.evtx_all, "limit": a.limit}, "datasets": {}}
+    run_id, anchor = record["run_id"], datetime.fromisoformat(record["anchor"])
+    client = None if a.dry_run else _IngestClient(a)
+    rec_path.parent.mkdir(parents=True, exist_ok=True)
+    for name, path in sets:
+        events, oversize = _prepared_raw(name, path, run_id=run_id, retime=not a.no_retime, limit=a.limit, anchor=anchor)
+        if not events and not oversize:
+            print(f"{name:62} SKIPPED: no event with a parseable timestamp", file=sys.stderr)
+            continue
+        if a.dry_run:
+            print(f"{name:62} would send {len(events):>7}  oversize {len(oversize)}", flush=True)
+            continue
+        info = record["datasets"].setdefault(name, {"events": len(events), "sent": 0, "accepted": 0, "duplicates": 0, "rejected": 0, "rejected_samples": [], "queued_batches": 0,
+                                                   "oversize": len(oversize), "oversize_events": oversize[:50], "segments": []})
+        if resume > len(events):
+            print(f"--resume-from {resume} is beyond the {len(events)} events of {name}", file=sys.stderr)
+            return 2
+        seg = {"from": resume, "state": "running", "error": None, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        info["segments"].append(seg)
+        rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")  # intent first: a crash leaves the offset
+        t0, sent = time.monotonic(), 0
+        try:
+            for start, batch in _batches(events[resume:], a.ingest_batch):
+                at = resume + start
+                key = hashlib.sha256(f"{run_id}|{name}|{at}|{len(batch)}".encode()).hexdigest()[:48]
+                status, data = client.post_events(a.ingest_source, batch, key)
+                sent += len(batch)
+                info["sent"] += len(batch)
+                info["accepted"] += int(data.get("accepted", 0))
+                info["duplicates"] += int(data.get("duplicates", 0))
+                info["queued_batches"] += 1 if data.get("queued") else 0
+                for r in data.get("rejected") or []:
+                    info["rejected"] += 1
+                    if len(info["rejected_samples"]) < 20:
+                        info["rejected_samples"].append({"line_index": at + int(r.get("index", 0)), "code": r.get("code"), "message": str(r.get("message"))[:160]})
+                seg["resume_from"] = at + len(batch)
+                if a.eps and a.eps > 0:
+                    wait = t0 + sent / a.eps - time.monotonic()
+                    if wait > 0:
+                        time.sleep(wait)
+            seg["state"] = "complete"
+        except RuntimeError as e:
+            seg.update(state="failed", error=str(e)[:300])
+        rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        if seg["state"] == "failed":
+            print(f"{name:62} FAILED after {info['sent']} sent: {seg['error']}. Resume with: --run-id {run_id} --resume-from {seg.get('resume_from', resume)} --only {name.split(':', 1)[1]}", file=sys.stderr, flush=True)
+            return 1
+        print(f"{name:62} sent {info['sent']:>7} of {len(events)}  accepted {info['accepted']}  duplicates {info['duplicates']}  rejected {info['rejected']}  oversize {len(oversize)}", flush=True)
+        resume = 0
+    if a.dry_run:
+        return 0
+    print(json.dumps({"mode": "to-ingest", "run_id": run_id, "record": str(rec_path), "source": a.ingest_source, "at": record["started_at"], "join": "alert evidence events carry tpReplaySource = <file>:<line>"}))
+    return 0
+
+
 def through_wazuh(a: argparse.Namespace) -> int:
     root = Path(a.data)
     if a.through_wazuh in ("readback", "export"):
@@ -642,7 +842,22 @@ def main(argv=None) -> int:
     ap.add_argument("--run-id", help="inject: name of this run (default: timestamp); readback: the run to read")
     ap.add_argument("--run-dir", default="data/replay", help="inject/readback: where run records live")
     ap.add_argument("--settle-s", type=float, default=90.0, help="readback: how long to wait for the alert count to stop moving")
+    ap.add_argument("--to-ingest", metavar="API_URL", help="send the raw events to TriagePilot's ingest (POST /v1/ingest/events) at this API URL, e.g. https://triagepilot.localhost:8443; same selection and re-timing as --through-wazuh")
+    ap.add_argument("--ingest-source", default="winlog", help="--to-ingest: the ingest `source` (default winlog: raw Windows events)")
+    ap.add_argument("--ingest-email", help="--to-ingest: sign in as this user (POST /v1/auth/login) with --ingest-password-file; a user of the measurement tenant that may write ingest")
+    ap.add_argument("--ingest-password-file", help="--to-ingest: file holding that user's password (read, never printed)")
+    ap.add_argument("--ingest-token-file", help="--to-ingest: file holding a bearer token instead of email + password")
+    ap.add_argument("--ingest-ca-file", help="--to-ingest: CA bundle for the API's HTTPS certificate (host name verified); default: the system store")
+    ap.add_argument("--ingest-batch", type=int, default=100, help="--to-ingest: events per request (the API takes at most 500)")
+    ap.add_argument("--evtx", action="store_true", help="--to-ingest: also the 8 converted EVTX files (evtx-attack-json)")
+    ap.add_argument("--atomic", action="store_true", help="--to-ingest: also the otrf-mordor-atomic sets")
+    ap.add_argument("--evtx-all", action="store_true", help="--to-ingest: also all converted EVTX-ATTACK-SAMPLES files (evtx-attack-all-json)")
     a = ap.parse_args(argv)
+    if a.to_ingest:
+        if not 1 <= a.ingest_batch <= 500:
+            print("--ingest-batch must be 1..500", file=sys.stderr)
+            return 2
+        return to_ingest(a)
     if a.indexer_password_file or a.indexer_user:
         pw = Path(a.indexer_password_file).read_text(encoding="utf-8").strip() if a.indexer_password_file else ""
         if not (a.indexer_user and pw):

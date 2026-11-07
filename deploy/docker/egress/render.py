@@ -78,10 +78,13 @@ def render(template: str, env: dict[str, str] | None = None) -> tuple[str, list[
     }}
   }}"""
         )
+    # the same lines also go to a file for the agent collector (read-only mount there) when the directory is mounted writable; the entrypoint rotates it by size
+    log_dir = (e.get("TP_EGRESS_LOG_DIR") or "/var/log/egress").strip()
+    file_log = f"  access_log {log_dir}/sni.log sni;\n" if os.path.isdir(log_dir) and os.access(log_dir, os.W_OK) and all(c.isalnum() or c in "/._-" for c in log_dir) else ""
     resolver = " ".join((env if env is not None else os.environ).get("TP_EGRESS_RESOLVER", "1.1.1.1 8.8.8.8").split())
     sni_map = "\n".join(f"    {h} {h}:443;" for h in [*tls, *repo])
     repo_rate = "\n".join(f"    {h} {rate};" for h in repo)
-    out = (template.replace("${PROVIDER_SERVERS}", "\n".join(http_blocks)).replace("${SNI_ALLOWLIST}", sni_map).replace("${RESOLVER}", resolver)
+    out = (template.replace("${PROVIDER_SERVERS}", "\n".join(http_blocks)).replace("${SNI_ALLOWLIST}", sni_map).replace("${RESOLVER}", resolver).replace("${SNI_FILE_LOG}", file_log)
            .replace("${REPO_RATE}", repo_rate).replace("${MAX_CONNS}", conns))
     return out, [*tls, *repo, *extra]
 

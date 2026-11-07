@@ -21,11 +21,13 @@ if command -v cygpath >/dev/null 2>&1; then SECRETS=$(cygpath -m "$SECRETS"); IN
 export MSYS_NO_PATHCONV=1
 obj=""; keep=0
 while [ $# -gt 0 ]; do case "$1" in --object) obj=$2; shift 2 ;; --keep) keep=1; shift ;; *) echo "unknown arg $1" >&2; exit 2 ;; esac; done
-now() { python -c 'import time; print(f"{time.time():.3f}")'; }
+PYB=$(command -v python3 || command -v python)   # the CI runner has python3 only when setup-python is not used; WSL has python3 only
+now() { "$PYB" -c 'import time; print(f"{time.time():.3f}")'; }
 
 NET="${P}_backend"
 DRILL_PG="tp-drill-pg-$$"
 TMP=$(mktemp -d)
+chmod 0755 "$TMP"   # mktemp makes it 0700: the Postgres container runs as the non-root user postgres and must be able to read the password files mounted from here
 cleanup() { [ $keep = 1 ] || $D rm -f "$DRILL_PG" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT INT TERM
 
@@ -55,7 +57,7 @@ $D run --rm --network "$NET" --user 0 \
   -e TP_S3_ENDPOINT=http://minio:9000 \
   -v "$TMPW:/run/drill:ro" -v "$SECRETS/backup_age_identity:/run/keys/backup_age_identity:ro" \
   -v "$SECRETS/minio_backup_secret_key:/run/keys/minio_backup_secret_key:ro" -v "$VERIFY:/usr/local/bin/restore_verify.sh:ro" \
-  --tmpfs /work:size=2g tp-prod-backup:local /usr/local/bin/restore_verify.sh | tee "$TMP/drill.out"
+  --tmpfs /work:size=2g tp-prod-backup:local /bin/sh /usr/local/bin/restore_verify.sh | tee "$TMP/drill.out"
 rc=$?
 set -e
 t_restored=$(now)
@@ -74,6 +76,6 @@ src_rows=$($D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" exec -T 
 dst_rows=$($D exec -i "$DRILL_PG" psql -X -q -U triagepilot -d triagepilot -f /dev/stdin < "$ROOT/deploy/prod/backup/manifest.sql" | awk '{s+=$2} END {print s+0}')
 echo "DRILL live_source_rows_now=$src_rows restored_rows=$dst_rows"
 
-rto=$(python -c "print(f'{$t_end-$t0:.1f}')")
+rto=$("$PYB" -c "print(f'{$t_end-$t0:.1f}')")
 echo "DRILL RTO_seconds=$rto (fetch + verify + decrypt + restore + manifest compare + migrations check)"
 if [ $rc = 0 ] && [ $mrc = 0 ]; then echo "RESULT: PASS"; exit 0; else echo "RESULT: FAIL"; exit 1; fi

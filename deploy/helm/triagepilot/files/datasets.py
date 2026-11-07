@@ -2,6 +2,7 @@
 """TriagePilot real-data tool: fetch open-source security datasets and record exactly where each came from.
 
     python scripts/datasets/datasets.py fetch [--only NAME ...] [--dest data/datasets]
+    python scripts/datasets/datasets.py fetch --lock scripts/datasets/sources.lock.json [--only NAME ...] [--dest data/datasets]   # CI: pinned + verified against the lock
     python scripts/datasets/datasets.py list  [--dest data/datasets]
 
 stdlib only, so it runs on a laptop, in CI or in a bare python container. Every source is downloaded over HTTPS from its upstream
@@ -559,7 +560,63 @@ SOURCES = {"mitre-cti": fetch_mitre, "sigma": fetch_sigma, "cisa-kev": fetch_kev
            "otrf-mordor-atomic": fetch_mordor_atomic, "evtx-attack-all": fetch_evtx_all, "abusech": fetch_abusech}
 
 
+def fetch_locked(args: argparse.Namespace) -> int:
+    """`fetch --lock FILE`: fetch exactly what the TRACKED lock file pins and verify every file against the LOCK, never against a local MANIFEST. The lock names, per source, the
+    version label and, per file, the immutable URL (a commit-pinned raw URL), the byte count and the sha256. A download whose size or sha256 differs from the lock is refused
+    (nothing is written for that source, the run exits 1, the message names the expected and the actual hash). A file already on disk is reused only when its sha256 equals the
+    lock's, so a cached directory (CI: actions/cache keyed on the lock's hash) can never stand in for different content. MANIFEST.json gets the same entry shape a normal fetch
+    writes (urls, version, files, status ok, fetched_at) plus `locked_by`, so tp_enrichment reads it unchanged."""
+    lock_path = Path(args.lock)
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    sources = lock.get("sources") or {}
+    names = args.only or list(sources)
+    unknown = [n for n in names if n not in sources]
+    if unknown:
+        print(f"not in {lock_path}: {', '.join(unknown)} (locked: {', '.join(sources)})", file=sys.stderr)
+        return 2
+    dest = Path(args.dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    mpath = dest / "MANIFEST.json"
+    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {}
+    failed = 0
+    for name in names:
+        spec = sources[name]
+        print(f"== {name} (locked)", flush=True)
+        try:
+            files, urls = [], []
+            for f in spec["files"]:
+                target = dest / name / f["file"]
+                body = target.read_bytes() if target.is_file() else None
+                if body is not None and hashlib.sha256(body).hexdigest() == f["sha256"] and len(body) == f["bytes"]:
+                    print(f"   cached  {f['file']}  sha256 {f['sha256'][:16]}")
+                else:
+                    body = http(f["url"], timeout=300)
+                    got = hashlib.sha256(body).hexdigest()
+                    if got != f["sha256"] or len(body) != f["bytes"]:
+                        raise RuntimeError(f"{f['file']} from {f['url']} does not match the lock: expected {f['bytes']} bytes sha256 {f['sha256']}, got {len(body)} bytes sha256 {got}")
+                    print(f"   fetched {f['file']}  {len(body) / 1e6:.1f} MB  sha256 {got[:16]} (equals the lock)")
+                    save(dest / name, f["file"], body)
+                files.append({"file": f["file"], "bytes": len(body), "sha256": f["sha256"]})
+                urls.append(f["url"])
+            entry = {"urls": urls, "version": spec["version"], "files": files, "status": "ok", "locked_by": lock_path.name,
+                     "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **({"note": spec["note"]} if spec.get("note") else {})}
+        except Exception as e:  # noqa: BLE001 - reported and fatal, never swallowed
+            print(f"   FAILED  {type(e).__name__}: {e}", file=sys.stderr)
+            failed += 1
+            continue
+        manifest[name] = entry
+        mpath.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(f"manifest: {mpath}")
+    return 1 if failed else 0
+
+
 def cmd_fetch(args: argparse.Namespace) -> int:
+    if args.lock:
+        return fetch_locked(args)
+    unknown = [n for n in args.only or [] if n not in SOURCES]
+    if unknown:
+        print(f"unknown source(s): {', '.join(unknown)} (choose from: {', '.join(SOURCES)})", file=sys.stderr)
+        return 2
     dest = Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)
     mpath = dest / "MANIFEST.json"
@@ -598,8 +655,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="download the datasets and write MANIFEST.json")
-    f.add_argument("--only", nargs="+", choices=list(SOURCES))
+    f.add_argument("--only", nargs="+", help="source names (with --lock: names in the lock file; otherwise one of the sources above)")
     f.add_argument("--dest", default="data/datasets")
+    f.add_argument("--lock", metavar="FILE", help="fetch exactly what this tracked lock file pins (commit-pinned URLs) and verify every sha256 against the LOCK, failing loudly on a mismatch (CI: scripts/datasets/sources.lock.json)")
     f.set_defaults(fn=cmd_fetch)
     lst = sub.add_parser("list", help="show what MANIFEST.json says is on disk")
     lst.add_argument("--dest", default="data/datasets")

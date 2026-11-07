@@ -20,7 +20,8 @@ NET=tp-mig-net-$id; PG=tp-mig-pg-$id
 OWNER_PW=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n'); APP_PW=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
 cleanup() { $D rm -f "$PG" >/dev/null 2>&1 || true; $D network rm "$NET" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM
-now() { python -c 'import time; print(f"{time.time():.3f}")' 2>/dev/null || date +%s; }
+PYB=$(command -v python3 || command -v python)
+now() { "$PYB" -c 'import time; print(f"{time.time():.3f}")' 2>/dev/null || date +%s; }
 
 $D network create --internal "$NET" >/dev/null
 $D run -d --name "$PG" --network "$NET" -e POSTGRES_USER=triagepilot -e POSTGRES_DB=triagepilot -e POSTGRES_PASSWORD="$OWNER_PW" \
@@ -63,6 +64,6 @@ if [ "$owner" = 0 ] && [ "$forced" -gt 0 ]; then echo "ok  ($forced tables FORCE
 step "   alembic check (models vs migrations)"
 if alembic check >/tmp/tp-mig-$id.log 2>&1; then echo "ok"; else echo "DRIFT (informational): $(grep -m1 -iE 'detected|error' /tmp/tp-mig-$id.log | cut -c1-110)"; fi
 rm -f /tmp/tp-mig-$id.*
-python -c "print(f'timings: upgrade {$t1-$t0:.1f}s, downgrade {$t2-$t1:.1f}s, re-upgrade {$t3-$t2:.1f}s')" 2>/dev/null || true
+"$PYB" -c "print(f'timings: upgrade {$t1-$t0:.1f}s, downgrade {$t2-$t1:.1f}s, re-upgrade {$t3-$t2:.1f}s')" 2>/dev/null || true
 [ $fail = 0 ] && echo "RESULT: PASS (upgrade -> downgrade base -> upgrade round-trip is clean)" || echo "RESULT: FAIL"
 exit $fail

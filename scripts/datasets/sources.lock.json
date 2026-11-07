@@ -1,0 +1,30 @@
+{
+  "lock_version": 1,
+  "about": "What `datasets.py fetch --lock scripts/datasets/sources.lock.json` fetches and verifies (CI: data/datasets is git-ignored). Every URL is pinned to an immutable commit; every file is checked against the bytes and sha256 below, so a changed upstream fails loudly instead of changing a result. `version` is the label the product records for the source (reports quote it). To move a pin: fetch the new file, update url, bytes, sha256 and version together, and re-run the eval gates.",
+  "sources": {
+    "mitre-cti": {
+      "version": "ATT&CK-v20.1 (collection ?)",
+      "note": "mitre/cti commit e79c7c53d13c08cc21ba3ad77d4f8f49bf64ff07 = tag ATT&CK-v20.1",
+      "files": [
+        {
+          "file": "enterprise-attack.json",
+          "url": "https://raw.githubusercontent.com/mitre/cti/e79c7c53d13c08cc21ba3ad77d4f8f49bf64ff07/enterprise-attack/enterprise-attack.json",
+          "bytes": 49257997,
+          "sha256": "f92e8ec8b0e6f56fa310063332ba8f7524330ef51286c1b7e5315f4d2ee0b042"
+        }
+      ]
+    },
+    "cisa-kev": {
+      "version": "catalogVersion 2026.11.04 released 2026-11-04T20:00:05.774Z",
+      "note": "cisagov/kev-data commit 7411529f9cf070b9c13a965fc6f3314a6b630c14 (the repository CISA publishes the catalog in; byte-identical to the live feed of 2026-11-04)",
+      "files": [
+        {
+          "file": "known_exploited_vulnerabilities.json",
+          "url": "https://raw.githubusercontent.com/cisagov/kev-data/7411529f9cf070b9c13a965fc6f3314a6b630c14/known_exploited_vulnerabilities.json",
+          "bytes": 1830574,
+          "sha256": "273b7e449828f0af92e012bf03270a6a6c3deb21dc7a50b46ebe0447ea196bff"
+        }
+      ]
+    }
+  }
+}

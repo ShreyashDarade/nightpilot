@@ -21,7 +21,8 @@ export MSYS_NO_PATHCONV=1
 dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" "$@"; }   # quoted: the repo path may contain spaces
 HEARTBEAT_S=${TP_PITR_HEARTBEAT_S:-150}
 KILL_AT_S=${TP_PITR_KILL_AT_S:-140}
-now() { python -c 'import time; print(f"{time.time():.3f}")'; }
+PYB=$(command -v python3 || command -v python)
+now() { "$PYB" -c 'import time; print(f"{time.time():.3f}")'; }
 src() { dc exec -T postgres psql -X -qAt -U triagepilot -d triagepilot "$@"; }
 id=$$
 cleanup() {
@@ -40,16 +41,16 @@ echo "== 2. heartbeat writer ($HEARTBEAT_S rows, one committed per second)"
 src -c "create schema if not exists tp_ops; drop table if exists tp_ops.pitr_heartbeat; create table tp_ops.pitr_heartbeat (n bigint primary key, ts timestamptz not null default clock_timestamp())"
 dc exec -d -T postgres psql -X -q -U triagepilot -d triagepilot -c "DO \$\$ BEGIN FOR i IN 1..$HEARTBEAT_S LOOP INSERT INTO tp_ops.pitr_heartbeat(n) VALUES (i); COMMIT; PERFORM pg_sleep(1); END LOOP; END \$\$;"
 t_start=$(now)
-python -c "import time; time.sleep(60)"
+"$PYB" -c "import time; time.sleep(60)"
 T=$(src -c "select to_char((select ts from tp_ops.pitr_heartbeat where n=(select max(n) from tp_ops.pitr_heartbeat)-2) + interval '500 milliseconds', 'YYYY-MM-DD HH24:MI:SS.MS+00')" | tr -d '\r')
 echo "   PITR target T = $T"
-python -c "import time; time.sleep(max(0, $KILL_AT_S - 60 - ($(now) - $t_start - 60)))"
+"$PYB" -c "import time; time.sleep(max(0, $KILL_AT_S - 60 - ($(now) - $t_start - 60)))"
 
 echo "== 3. crash: SIGKILL the source postgres"
 $D kill -s KILL "${P}-postgres-1" >/dev/null
 crashed=1
 t_crash=$(now)
-echo "   killed at $(python -c "import datetime; print(datetime.datetime.utcfromtimestamp($t_crash).isoformat(timespec='milliseconds'))")Z"
+echo "   killed at $("$PYB" -c "import datetime; print(datetime.datetime.utcfromtimestamp($t_crash).isoformat(timespec='milliseconds'))")Z"
 
 restore() {  # restore NAME [recovery_target_time]
   # hot-standby-critical settings (max_connections, ...) must be >= the primary's or recovery aborts: match the compose command
@@ -67,7 +68,7 @@ restore() {  # restore NAME [recovery_target_time]
     r=$($D exec "$name" psql -X -qAt -U triagepilot -d triagepilot -c "select pg_is_in_recovery()" 2>/dev/null | tr -d '\r' || true)
     [ "$r" = f ] && return 0
     [ "$($D inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" = true ] || { echo "   restore container exited:"; $D logs "$name" 2>&1 | tail -15; return 1; }
-    python -c "import time; time.sleep(0.5)"
+    "$PYB" -c "import time; time.sleep(0.5)"
   done
   return 1
 }
@@ -79,15 +80,15 @@ restore "tp-pitr-a-$id"
 a_n=$(q "tp-pitr-a-$id" "select coalesce(max(n),0) from tp_ops.pitr_heartbeat")
 a_ts=$(q "tp-pitr-a-$id" "select extract(epoch from max(ts)) from tp_ops.pitr_heartbeat")
 a_tables=$(q "tp-pitr-a-$id" "select count(*) from pg_tables where schemaname='public'")
-rto_a=$(python -c "print(f'{$(now) - $t0:.1f}')")
+rto_a=$("$PYB" -c "print(f'{$(now) - $t0:.1f}')")
 echo "   recovered heartbeat rows: $a_n (public tables: $a_tables), RTO_seconds=$rto_a"
 
 echo "== 5. restart the source; what had it committed before the crash?"
 dc start postgres >/dev/null 2>&1
-for _ in $(seq 1 120); do src -c "select 1" >/dev/null 2>&1 && break; python -c "import time; time.sleep(1)"; done
+for _ in $(seq 1 120); do src -c "select 1" >/dev/null 2>&1 && break; "$PYB" -c "import time; time.sleep(1)"; done
 s_n=$(src -c "select max(n) from tp_ops.pitr_heartbeat" | tr -d '\r')
 s_ts=$(src -c "select extract(epoch from max(ts)) from tp_ops.pitr_heartbeat" | tr -d '\r')
-rpo=$(python -c "print(f'{max(0.0, float(\"$s_ts\") - float(\"${a_ts:-0}\" or 0)):.1f}')")
+rpo=$("$PYB" -c "print(f'{max(0.0, float(\"$s_ts\") - float(\"${a_ts:-0}\" or 0)):.1f}')")
 echo "   source committed rows before crash: $s_n; lost in restore A: $((s_n - a_n)) rows; RPO_seconds=$rpo"
 
 echo "== 6. restore B: point in time T = $T"
@@ -96,14 +97,14 @@ restore "tp-pitr-b-$id" "$T"
 b_max=$(q "tp-pitr-b-$id" "select to_char(max(ts) at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS') from tp_ops.pitr_heartbeat")
 b_after=$(q "tp-pitr-b-$id" "select count(*) from tp_ops.pitr_heartbeat where ts > '$T'::timestamptz")
 b_gap=$(q "tp-pitr-b-$id" "select round(extract(epoch from ('$T'::timestamptz - max(ts)))::numeric, 3) from tp_ops.pitr_heartbeat")
-rto_b=$(python -c "print(f'{$(now) - $t0:.1f}')")
+rto_b=$("$PYB" -c "print(f'{$(now) - $t0:.1f}')")
 echo "   restored up to $b_max UTC; rows after T: $b_after; T - last restored row: ${b_gap}s; RTO_seconds=$rto_b"
 
 echo "== 7. cleanup"
 src -c "drop schema tp_ops cascade" >/dev/null
 ok=1
 [ "$b_after" = 0 ] || ok=0
-python -c "import sys; sys.exit(0 if 0 <= float('$b_gap') < 1.6 else 1)" || ok=0
-python -c "import sys; sys.exit(0 if float('$rpo') <= 15*60 else 1)" || ok=0
+"$PYB" -c "import sys; sys.exit(0 if 0 <= float('$b_gap') < 1.6 else 1)" || ok=0
+"$PYB" -c "import sys; sys.exit(0 if float('$rpo') <= 15*60 else 1)" || ok=0
 echo "PITR RPO_seconds=$rpo (target <= 900) RTO_latest_seconds=$rto_a RTO_pitr_seconds=$rto_b pitr_exact=$([ "$b_after" = 0 ] && echo yes || echo NO)"
 [ $ok = 1 ] && echo "RESULT: PASS" || { echo "RESULT: FAIL"; exit 1; }

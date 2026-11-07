@@ -66,6 +66,8 @@ def body_limit_for(path: str) -> int:
     s = get_settings()
     if path == "/v1/scans/repositories":
         return s.scan_archive_max_mb * 1024 * 1024 + 64 * 1024  # an uploaded archive (the multipart framing is a few hundred bytes)
+    if path == "/v1/rules":
+        return 2 * s.max_body_bytes  # an administrator's rule import: up to 512 KiB of YAML, which JSON escaping (every backslash, quote and newline) can double
     return s.max_ingest_body_bytes if path.startswith(("/v1/ingest", "/v1/rules/import", "/scim/")) else s.max_body_bytes
 
 

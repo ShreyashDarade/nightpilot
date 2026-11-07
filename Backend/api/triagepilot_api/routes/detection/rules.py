@@ -33,7 +33,8 @@ from triagepilot_api.routes.helpers import idem_lookup, idem_store, idempotency_
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["rules"])
 
-MAX_YAML = 128 * 1024
+MAX_YAML = 128 * 1024  # an ordinary rule (any caller that may import rules)
+MAX_YAML_ADMIN = 512 * 1024  # an administrator's import: SigmaHQ's largest rules (the Vulnerable Driver Load rule is 295 KB) validate in a few seconds, inside the request budget
 MAX_FIXTURES = 20
 MAX_EVENT_BYTES = 64 * 1024
 _FIXTURE_KEYS = {"name", "source", "expect", "event"}
@@ -41,7 +42,7 @@ _FIXTURE_KEYS = {"name", "source", "expect", "event"}
 
 class RuleImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    yaml: str = Field(min_length=1, max_length=MAX_YAML)
+    yaml: str = Field(min_length=1, max_length=MAX_YAML_ADMIN, description=f"The Sigma rule as YAML text: up to {MAX_YAML} characters, or up to {MAX_YAML_ADMIN} for an administrator's import")
 
 
 class FixtureOut(BaseModel):
@@ -205,6 +206,8 @@ def list_rules(ctx: RequestContext = Depends(current)):
 @router.post("/rules", response_model=Envelope[Rule], status_code=201)
 def import_rule(body: RuleImport, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.RULES_MANAGE, "rules")
+    if len(body.yaml) > MAX_YAML and Permission.ADMIN_SETTINGS not in ctx.permissions:
+        raise ApiError("PAYLOAD_TOO_LARGE", f"a rule over {MAX_YAML // 1024} KiB can be imported by an administrator only (the limit for an administrator is {MAX_YAML_ADMIN // 1024} KiB)")
     key = idempotency_key(request)
     assert key is not None
     h = request_hash({"yaml": body.yaml})

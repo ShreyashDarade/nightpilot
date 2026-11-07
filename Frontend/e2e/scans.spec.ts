@@ -105,3 +105,24 @@ test('repository scan: submit a real public repository, wait for the result, the
   for (const f of findings.slice(0, 20)) await expect(page.getByTestId('scan-finding').filter({ hasText: f.explanation.slice(0, 40) }).first()).toBeVisible();
   if (findings.length === 0) unverified('the scanned repository produced no findings: the findings list, the severity filter and the per-file grouping were not exercised on this stack');
 });
+
+test('repository scan: an auditor reads scan results but has no submit control, and a direct submit is refused (scans:run)', async ({ page }) => {
+  await signIn(page, 'auditor');
+  const probe = await api(page, 'GET', '/v1/scans');
+  skipIfMissing(probe, 'repository scans');
+  expect(probe.status, JSON.stringify(probe.error)).toBe(200);
+  const perms = await api<{ permissions: string[] }>(page, 'GET', '/v1/me');
+  if (!(perms.data?.permissions ?? []).length) { unverified('GET /v1/me returned no permissions'); return; }
+  test.skip(!(await api<{ permissions: string[] }>(page, 'GET', '/v1/me')).data!.permissions.includes('protection:read'), 'this stack does not give the auditor protection:read');
+
+  await goTo(page, '/protection/scans', /Repository scan/);
+  await expect(page.getByTestId('scans-readonly')).toContainText('Starting a repository scan');
+  await expect(page.getByRole('button', { name: 'Scan this address' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Scan this file' })).toHaveCount(0);
+  // the results list is still there
+  await expect(page.getByRole('table', { name: 'Recent scans' }).or(page.getByText('No scans yet. Submit a repository above.'))).toBeVisible();
+
+  const refused = await api(page, 'POST', '/v1/scans/repositories', { url: REPO_URL });
+  if (refused.status === 422) { unverified('the API checked the body before the permission on this image (422 before 403), so the 403 was not shown'); return; }
+  expect(refused.status, JSON.stringify(refused.error)).toBe(403);
+});

@@ -204,3 +204,11 @@ describe('who gets the console (principalKind)', () => {
     expect(NO_ACCESS_PAGE_TEXT).not.toMatch(/service account/);
   });
 });
+
+describe('starting a repository scan needs scans:run; reading results does not', () => {
+  it('follows the backend role table: auditors read, analysts and up start', () => {
+    for (const r of ['analyst_l1', 'responder_l2', 'soc_manager', 'admin'] as const) expect(can(permsFor(r), 'runScans'), r).toBe(true);
+    for (const r of ['auditor', 'customer_viewer', 'ingest_service'] as const) expect(can(permsFor(r), 'runScans'), r).toBe(false);
+    expect(denyReason.runScans).toMatch(/read scan results/);
+  });
+});

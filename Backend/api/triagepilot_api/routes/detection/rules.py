@@ -256,7 +256,7 @@ def get_rule(rule_id: str, ctx: RequestContext = Depends(current)):
     return ok(ctx, _with_runtime(ctx, _row(ctx, rule_id), with_yaml=True))
 
 
-@router.get("/rules/{rule_id}/export", response_class=Response, responses={200: {"description": "The rule as a Sigma YAML document", "content": {"application/x-yaml": {"schema": {"type": "string"}}}}})
+@router.get("/rules/{rule_id}/export", response_class=Response, responses={200: {"description": "The rule as a Sigma YAML document", "content": {"application/x-yaml": {"schema": {"type": "object", "additionalProperties": True}}}}})
 def export_rule(rule_id: str, ctx: RequestContext = Depends(current)) -> Response:
     ctx.require(Permission.RULES_READ, f"rule:{rule_id}")
     r = _row(ctx, rule_id)

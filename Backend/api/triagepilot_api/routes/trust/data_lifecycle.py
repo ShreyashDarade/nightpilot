@@ -228,7 +228,7 @@ class MeteringOut(BaseModel):
     daily: list[MeteringDay]
 
 
-@router.get("/usage/metering", response_model=None, description="A schema-valid window is always answered. A window longer than the limit (366 days) is cut to its newest days, and a `from` that is not before `to` is cut to the last second before `to`; every cut is reported in `meta.warnings`, never as an error.")
+@router.get("/usage/metering", response_model=None, responses={200: {"description": "The usage as the standard envelope (format=json) or as CSV (format=csv)", "content": {"application/json": {"schema": {"type": "object"}}, "text/csv": {"schema": {"type": "string"}}}}}, description="A schema-valid window is always answered. A window longer than the limit (366 days) is cut to its newest days, and a `from` that is not before `to` is cut to the last second before `to`; every cut is reported in `meta.warnings`, never as an error.")
 def usage_metering(ctx: RequestContext = Depends(current), from_: QueryFrom = None, to: QueryTime = None, format: Literal["json", "csv"] = "json"):  # noqa: A002
     ctx.require(Permission.ADMIN_SETTINGS_READ, "usage")
     start, end, warnings = bounded_window(from_, to, default_days=30, max_days=metering.MAX_WINDOW_DAYS)

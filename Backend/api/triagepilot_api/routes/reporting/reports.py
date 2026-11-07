@@ -67,6 +67,11 @@ def soc_metrics(ctx: RequestContext = Depends(current), from_: QueryFrom = None,
                 tz: str = "UTC"):
     ctx.require(Permission.REPORTS_READ, "reports")
     wf, wt, warnings = bounded_window(from_, to, default_days=7, max_days=reporting_calc.MAX_WINDOW_DAYS)
+    try:
+        reporting_calc.zone(tz)
+    except ApiError:  # a free string in the schema: an unknown zone is answered in UTC and says so (a report REQUEST with an unknown timezone is still refused)
+        warnings.append("the time zone was not recognised (use an IANA name such as 'Asia/Kolkata'): the metrics are in UTC")
+        tz = "UTC"
     key = f"soc:{from_.isoformat() if from_ else '-'}:{to.isoformat() if to else '-'}:{tz}"
     # default windows end at "now", so the TTL stays short; any committed write to a source table invalidates immediately
     return ok(ctx, perf.cached(ctx.tenant_id, key, reporting_calc.METRICS_DEPS, 10.0,

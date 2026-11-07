@@ -43,20 +43,21 @@ def iocs(ctx: RequestContext = Depends(current), type: str | None = None, q: str
          limit: int = Query(50, ge=1, le=200)):
     ctx.require(Permission.INTEL_READ, "intel")
     def build() -> list[IntelLookup]:
-        out: list[IntelLookup] = []
-        for ind in intel.tenant_indicators(ctx.db, ctx.tenant_id):  # up to 400 indicators, each with its own lookups: computed once per 30 s and per alert change, not per request
+        candidates: list[tuple[int, str]] = []
+        for ind in intel.tenant_indicators(ctx.db, ctx.tenant_id):  # up to 400 indicators
             if q and q.lower() not in ind.lower():
                 continue
             if type and intel.classify(ind) != type:
                 continue
-            obs, _ = intel.provider_lookup(ind)
-            if not obs:
-                continue
-            out.append(intel.build_lookup(ctx.db, ctx.tenant_id, ind))
+            obs, _ = intel.provider_lookup(ind)  # the offline provider: no database, no network
+            if obs:
+                candidates.append((max(o.confidence for o in obs), ind))
+        candidates.sort(key=lambda c: (-c[0], c[1]))
+        out = [intel.build_lookup(ctx.db, ctx.tenant_id, ind) for _, ind in candidates[:limit]]  # the database lookups (sightings) only for the indicators that can be returned
         out.sort(key=lambda r: (-max((o.confidence for o in r.observations), default=0), -r.sightings_event_count, r.indicator))
         return out
 
-    return ok(ctx, list(perf.cached(ctx.tenant_id, f"iocs:{type or ''}:{q or ''}", ("alerts",), 30.0, build))[:limit])
+    return ok(ctx, list(perf.cached(ctx.tenant_id, f"iocs:{type or ''}:{q or ''}:{limit}", ("alerts",), 30.0, build))[:limit])
 
 
 @router.get("/intel/techniques", response_model=Envelope[list[TechniqueStat]])

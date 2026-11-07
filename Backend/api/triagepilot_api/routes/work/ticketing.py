@@ -13,7 +13,7 @@ from tp_authz import Permission
 
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import Envelope
-from triagepilot_api.core.errors import ApiError, not_found
+from triagepilot_api.core.errors import not_found
 from triagepilot_api.db.models import CaseRow
 from triagepilot_api.db.ticketing_models import TicketAttemptRow, TicketDeliveryRow, TicketLinkRow
 from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, get_or_404, ok, paginate
@@ -98,11 +98,9 @@ def case_tickets(case_id: str, ctx: RequestContext = Depends(current)):
 
 @router.get("/ticket-deliveries", response_model=Envelope[list[TicketDelivery]])
 def list_deliveries(ctx: RequestContext = Depends(current), case_id: str | None = None, connector_id: str | None = None, status: Literal["queued", "retrying", "delivered", "dead"] | None = None,
-                    op: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
+                    op: Literal["create", "comment", "close"] | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
     # contract (gap-closure roles): soc_manager, admin and auditor read the delivery log -- the same audience as the notification delivery log
     ctx.require(Permission.NOTIFICATIONS_READ, "ticket_deliveries")
-    if op and op not in ("create", "comment", "close"):
-        raise ApiError("VALIDATION_ERROR", "op must be create, comment or close")
     off = decode_cursor(cursor)
     stmt = select(TicketDeliveryRow).where(TicketDeliveryRow.tenant_id == ctx.tenant_id)
     if case_id:

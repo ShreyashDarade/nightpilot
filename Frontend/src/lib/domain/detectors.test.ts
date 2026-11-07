@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  scanKindText, archiveIssue, categoryStatus, configPatch, enabledText, groupBySeverity, groupScanFindings, guardrailMeta, isScanActive, matchText, parseCategory, proofMeta, proofText, reasonIssue, repoUrlIssue, scanStage,
-  scanSummaryLine, severityCounts, settingFields, settingIssues, settingValues, splitList, thresholdLines, type ScanFinding,
+  scanKindText, archiveIssue, categoryStatus, collectorSourceLabel, collectorSourceMeta, collectorView, configPatch, enabledText, groupBySeverity, groupScanFindings, guardrailMeta, isScanActive, matchText, parseCategory, proofMeta, proofText, reasonIssue, repoUrlIssue, scanStage,
+  scanSummaryLine, severityCounts, settingFields, settingIssues, settingValues, splitList, thresholdLines, type CollectorStatus, type ScanFinding,
 } from './detectors';
 
 const sf = (file: string, severity: ScanFinding['severity'], line: number | null = 1): ScanFinding => ({ rule_id: 'r', kind: 'install_hook', severity, file, line, snippet: 's', explanation: 'e', package: null });
@@ -123,6 +123,27 @@ describe('notification rules and agents', () => {
     expect(guardrailMeta('enforced').tone).toBe('ok');
     expect(guardrailMeta('off').tone).toBe('danger');
     expect(guardrailMeta('maybe').label).toBe('Unknown');
+  });
+  it('shows the collector green only when connected, delivering and no source failing; never healthy when unknown', () => {
+    const base: CollectorStatus = { status: 'connected', connected: true, collector_id: 'c1', version: '1', last_seen_at: 't', last_event_at: 't', delivery: 'ok', queue_depth: 0, sources: [{ name: 'docker', state: 'ok', last_event_at: 't', events_total: 3, errors_total: 0, last_error: null }] };
+    expect(collectorView(base).meta.tone).toBe('ok');
+    expect(collectorView({ ...base, delivery: 'retrying' }).meta.tone).toBe('warn');
+    expect(collectorView({ ...base, sources: [{ ...base.sources[0]!, state: 'error', last_error: 'stream_failed' }] }).meta.tone).toBe('warn');
+    expect(collectorView({ ...base, status: 'stale', connected: false }).meta.tone).toBe('warn');
+    expect(collectorView({ ...base, delivery: 'auth_failed' }).meta.tone).toBe('danger');
+    expect(collectorView({ ...base, delivery: 'forbidden' }).meta.tone).toBe('danger');
+    expect(collectorView({ ...base, delivery: null }).meta.tone).toBe('warn');
+    expect(collectorView({ ...base, delivery: 'idle' }).meta.label).toBe('Connected, nothing delivered yet');
+    const none = collectorView({ ...base, status: 'never_seen', connected: false, delivery: null, sources: [] });
+    expect(none).toMatchObject({ meta: { label: 'No collector connected', tone: 'neutral' } });
+    expect(none.note).toMatch(/only see agent actions that a collector delivers/);
+    expect(collectorView(null).meta.tone).toBe('neutral');
+    expect(collectorView(undefined).meta.label).toBe('Not reported');
+    expect(collectorSourceLabel('docker')).toBe('Docker events');
+    expect(collectorSourceLabel('egress_gateway')).toBe('Egress gateway log');
+    expect(collectorSourceLabel('x')).toBe('x');
+    expect(collectorSourceMeta('error').tone).toBe('warn');
+    expect(collectorSourceMeta('weird').label).toBe('Unknown');
   });
   it('splits a typed list without blanks or duplicates', () => {
     expect(splitList('read_alerts, search_knowledge,,read_alerts\n lookup ')).toEqual(['read_alerts', 'search_knowledge', 'lookup']);

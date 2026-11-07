@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Bot, Copy, KeyRound, Plus, ScanSearch, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Bot, Copy, KeyRound, Plus, Radar, ScanSearch, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useAgentMutations, useAgents, useAiAgentSafety, useFindings } from '@/api/hooks/detectors';
 import { useSession } from '@/app/session';
@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog } from '@/components/ui/overlay';
 import { denyReason } from '@/lib/auth/permissions';
-import { AGENT_ACTIONS_HELP, REASON_MIN, guardrailMeta, reasonIssue, severityLabel, splitList, thresholdLines, type AgentCreated, type AgentIdentity, type DecoyMarker, type Finding } from '@/lib/domain/detectors';
+import { AGENT_ACTIONS_HELP, REASON_MIN, collectorSourceLabel, collectorSourceMeta, collectorView, guardrailMeta, reasonIssue, severityLabel, splitList, thresholdLines, type AgentCreated, type AgentIdentity, type DecoyMarker, type Finding } from '@/lib/domain/detectors';
 import { useIntentKey } from '@/lib/domain/intent';
 
 const KIND_TEXT: Record<string, string> = { external: 'External agent', triagepilot: "TriagePilot's own" };
@@ -198,6 +198,45 @@ export function AgentSafetyPage() {
               })}
             </ul>
           )}
+        </Panel>
+
+        <Panel title="Agent activity collector" icon={Radar} id="agent-collector">
+          {safety.isLoading ? <LoadingRows rows={2} /> : safety.isError ? <ErrorState error={safety.error} onRetry={() => void safety.refetch()} /> : (() => {
+            const c = safety.data?.collector ?? null;
+            const v = collectorView(c);
+            return (
+              <div data-testid="collector-status" data-collector-status={c?.status ?? 'unreported'}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Pill tone={v.meta.tone} icon={v.meta.icon}>{v.meta.label}</Pill>
+                  <p className="min-w-0 flex-1 text-sm">{v.headline}</p>
+                </div>
+                <p className="mt-2 text-sm text-muted">{v.note}</p>
+                {c && c.status !== 'never_seen' && (
+                  <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                    <div><dt className="label-caps">Last heartbeat</dt><dd>{c.last_seen_at ? <Time iso={c.last_seen_at} /> : 'Never'}</dd></div>
+                    <div><dt className="label-caps">Last event delivered</dt><dd data-testid="collector-last-event">{c.last_event_at ? <Time iso={c.last_event_at} /> : 'None yet'}</dd></div>
+                    <div><dt className="label-caps">Waiting to send</dt><dd>{c.queue_depth} event{c.queue_depth === 1 ? '' : 's'}</dd></div>
+                    <div className="min-w-0"><dt className="label-caps">Collector</dt><dd className="break-words">{c.collector_id ?? 'Unnamed'}{c.version ? ` · version ${c.version}` : ''}</dd></div>
+                  </dl>
+                )}
+                {c && (c.sources ?? []).length > 0 && (
+                  <ul aria-label="Collector sources" className="mt-3 divide-y divide-line/10 rounded-lg border border-line/15">
+                    {(c.sources ?? []).map((x) => {
+                      const m = collectorSourceMeta(x.state);
+                      return (
+                        <li key={x.name} data-source={x.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                          <span className="font-medium">{collectorSourceLabel(x.name)}</span>
+                          <Pill tone={m.tone} icon={m.icon}>{m.label}</Pill>
+                          <span className="text-xs text-muted">{x.events_total} event{x.events_total === 1 ? '' : 's'}{x.errors_total > 0 ? `, ${x.errors_total} error${x.errors_total === 1 ? '' : 's'}` : ''}{x.last_error ? ` (last: ${x.last_error})` : ''}</span>
+                          <span className="ml-auto text-xs text-subtle">{x.last_event_at ? <Time iso={x.last_event_at} prefix="last event " /> : 'no event yet'}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })()}
         </Panel>
 
         <Panel title={`AI agents in your estate${agents.data ? ` (${rows.length})` : ''}`} icon={Bot} id="agent-identities" bodyClassName="p-0"

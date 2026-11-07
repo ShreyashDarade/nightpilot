@@ -129,10 +129,31 @@ export interface DecoyMarker {
 export interface AgentCreated extends AgentIdentity {
   decoy_markers?: DecoyMarker[];
 }
+export interface CollectorSource {
+  name: string;
+  state: string;
+  last_event_at: string | null;
+  events_total: number;
+  errors_total: number;
+  last_error: string | null;
+}
+/** The agent-telemetry collector: the only way the AI agent detectors see what an agent does. Always present in the answer, but every field is read defensively. */
+export interface CollectorStatus {
+  status: string;
+  connected: boolean;
+  collector_id: string | null;
+  version: string | null;
+  last_seen_at: string | null;
+  last_event_at: string | null;
+  delivery: string | null;
+  queue_depth: number;
+  sources: CollectorSource[];
+}
 export interface AiAgentSafety {
   guardrails: { id: string; title: string; status: 'enforced' | 'off'; evidence: string }[];
   agents: AgentIdentity[];
   findings_7d: number;
+  collector?: CollectorStatus | null;
 }
 
 export interface Meta {
@@ -337,6 +358,57 @@ export const GUARDRAIL_STATUS: Record<string, Meta> = {
   off: { label: 'Off', tone: 'danger', icon: TriangleAlert },
 };
 export const guardrailMeta = (status: string): Meta => GUARDRAIL_STATUS[status] ?? { label: 'Unknown', tone: 'neutral', icon: CircleHelp };
+
+const SOURCE_LABEL: Record<string, string> = { docker: 'Docker events', egress_gateway: 'Egress gateway log' };
+export const collectorSourceLabel = (name: string): string => SOURCE_LABEL[name] ?? name;
+const SOURCE_STATE: Record<string, Meta> = {
+  ok: { label: 'Delivering', tone: 'ok', icon: CheckCircle2 },
+  idle: { label: 'Idle, nothing to report yet', tone: 'neutral', icon: CircleHelp },
+  error: { label: 'Error', tone: 'warn', icon: TriangleAlert },
+  disabled: { label: 'Switched off', tone: 'neutral', icon: CircleHelp },
+};
+export const collectorSourceMeta = (state: string): Meta => SOURCE_STATE[state] ?? { label: 'Unknown', tone: 'neutral', icon: CircleHelp };
+
+const DELIVERY_TEXT: Record<string, string> = {
+  ok: 'Its deliveries to TriagePilot are being accepted.',
+  idle: 'It has not had anything to deliver yet.',
+  retrying: 'Its deliveries are failing and it is retrying; events are waiting in its queue.',
+  auth_failed: 'TriagePilot rejects its credentials, so none of its events are accepted. Re-issue the collector key and restart it.',
+  forbidden: 'TriagePilot refuses its deliveries because the collector is not allowed to send them. Check the collector role.',
+};
+
+export interface CollectorView {
+  meta: Meta;
+  headline: string;
+  /** What the status means for the AI agent detectors, always stated so a missing collector never reads as "all quiet". */
+  note: string;
+}
+
+/**
+ * Green only when connected, delivering and no source is in error. Amber for retrying, a source error or a collector that went quiet. Red when the platform rejects it.
+ * A missing or unreadable collector block is never shown as healthy.
+ */
+export function collectorView(c: CollectorStatus | null | undefined): CollectorView {
+  const blind = 'The AI agent detectors only see agent actions that a collector delivers.';
+  if (!c) return { meta: { label: 'Not reported', tone: 'neutral', icon: CircleHelp }, headline: 'The platform did not report on the collector.', note: `${blind} Nothing is claimed about it.` };
+  const delivery = c.delivery ?? null;
+  if (delivery === 'auth_failed' || delivery === 'forbidden') {
+    return { meta: { label: delivery === 'auth_failed' ? 'Rejected: bad credentials' : 'Rejected: not allowed', tone: 'danger', icon: TriangleAlert }, headline: DELIVERY_TEXT[delivery]!, note: `${blind} Right now none arrive.` };
+  }
+  if (c.status === 'never_seen') {
+    return { meta: { label: 'No collector connected', tone: 'neutral', icon: CircleHelp }, headline: 'No collector has ever reported to this platform.', note: `${blind} Until one is connected, an agent can act without TriagePilot seeing it.` };
+  }
+  const sourceError = (c.sources ?? []).some((x) => x.state === 'error');
+  if (c.status === 'stale' || !c.connected) {
+    return { meta: { label: 'Went quiet', tone: 'warn', icon: TriangleAlert }, headline: 'The collector reported before but has stopped sending heartbeats.', note: `${blind} While it is silent, agent actions are not seen.` };
+  }
+  if (delivery === 'retrying' || sourceError) {
+    return { meta: { label: 'Connected, with problems', tone: 'warn', icon: TriangleAlert }, headline: delivery === 'retrying' ? DELIVERY_TEXT.retrying! : 'The collector is connected, but one of its sources is failing.', note: `${blind} Some may be missing.` };
+  }
+  if (delivery === 'ok') return { meta: { label: 'Connected', tone: 'ok', icon: CheckCircle2 }, headline: DELIVERY_TEXT.ok!, note: blind };
+  const idle = delivery === 'idle';
+  return { meta: { label: idle ? 'Connected, nothing delivered yet' : 'Connected, delivery unknown', tone: 'warn', icon: TriangleAlert }, headline: idle ? DELIVERY_TEXT.idle! : 'The platform did not say whether its deliveries succeed.', note: `${blind} Nothing is claimed about what has arrived.` };
+}
 
 export const AGENT_ACTIONS_HELP = 'Comma-separated names of what the agent may do, for example read_alerts, search_knowledge.';
 export const splitList = (raw: string): string[] => [...new Set(raw.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean))];

@@ -32,7 +32,8 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError
-from triagepilot_api.db.models import AgentRow, AuditSinkRow, DecoyRow, FindingRow
+from triagepilot_api.core.rate_limit import limit
+from triagepilot_api.db.models import AgentCollectorRow, AgentRow, AuditSinkRow, DecoyRow, FindingRow
 from triagepilot_api.detection import agent_tripwires as agentic
 from triagepilot_api.routes.helpers import (
     get_or_404,
@@ -178,10 +179,68 @@ class Guardrail(BaseModel):
     evidence: str
 
 
+COLLECTOR_STALE_S = 90  # three missed heartbeats (the collector sends one every 30 s): the collector is no longer "connected"
+_SOURCE_NAME = r"^[a-z][a-z0-9_]{0,31}$"
+_COLLECTOR_ID = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+_INT_MAX = 2_147_483_647
+
+
+class CollectorSourceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(pattern=_SOURCE_NAME)
+    state: Literal["idle", "ok", "error", "disabled"]
+    last_event_at: str | None = Field(default=None, max_length=40, description="ISO-8601 event time of the newest event this producer shipped; an unreadable value is stored as none")
+    events_total: int = Field(default=0, ge=0)
+    errors_total: int = Field(default=0, ge=0)
+    last_error: str | None = Field(default=None, max_length=40, description="a short category, never a message")
+
+
+class CollectorHeartbeat(BaseModel):
+    """What the agent-telemetry collector reports about itself every 30 s."""
+
+    model_config = ConfigDict(extra="forbid")
+    collector_id: str = Field(pattern=_COLLECTOR_ID)
+    version: str = Field(min_length=1, max_length=64)
+    started_at: str | None = Field(default=None, max_length=40)
+    ship_state: Literal["idle", "ok", "retrying", "auth_failed", "forbidden"] = "idle"
+    last_ship_at: str | None = Field(default=None, max_length=40)
+    queue_depth: int = Field(default=0, ge=0)
+    shipped_total: int = Field(default=0, ge=0)
+    sources: list[CollectorSourceIn] = Field(default_factory=list, max_length=10)
+
+
+class CollectorAck(BaseModel):
+    received_at: datetime
+
+
+class CollectorSourceOut(BaseModel):
+    name: str
+    state: Literal["idle", "ok", "error", "disabled"]
+    last_event_at: datetime | None
+    events_total: int
+    errors_total: int
+    last_error: str | None
+
+
+class CollectorStatus(BaseModel):
+    """The agent-telemetry collector as the safety page shows it: the most recently seen collector of the tenant."""
+
+    status: Literal["never_seen", "connected", "stale"] = Field(description=f"connected = a heartbeat within {COLLECTOR_STALE_S} s; stale = seen before, silent now; never_seen = no collector has reported")
+    connected: bool
+    collector_id: str | None
+    version: str | None
+    last_seen_at: datetime | None
+    last_event_at: datetime | None = Field(description="event time of the newest event any producer shipped")
+    delivery: Literal["idle", "ok", "retrying", "auth_failed", "forbidden"] | None = Field(description="whether the collector's deliveries to intake are succeeding")
+    queue_depth: int
+    sources: list[CollectorSourceOut]
+
+
 class AiAgentSafety(BaseModel):
     guardrails: list[Guardrail]
     agents: list[AgentOut]
     findings_7d: int
+    collector: CollectorStatus
 
 
 # ------------------------------------------------------------------ the registry
@@ -361,4 +420,49 @@ def ai_agent_safety(ctx: RequestContext = Depends(current)):
     since = utcnow() - timedelta(days=7)
     findings = ctx.db.execute(select(func.count()).select_from(FindingRow).where(
         FindingRow.tenant_id == ctx.tenant_id, FindingRow.category == "ai_agent", FindingRow.created_at >= since)).scalar_one()
-    return ok(ctx, AiAgentSafety(guardrails=_guardrails(ctx), agents=_list(ctx), findings_7d=int(findings)))
+    return ok(ctx, AiAgentSafety(guardrails=_guardrails(ctx), agents=_list(ctx), findings_7d=int(findings), collector=_collector_status(ctx)))
+
+
+# ------------------------------------------------------------------ the agent-telemetry collector
+
+
+def _when(text: str | None) -> datetime | None:
+    """An ISO-8601 time the collector sent, as UTC; anything unreadable is none (a heartbeat is never refused over a timestamp)."""
+    if not text:
+        return None
+    try:
+        d = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def _collector_status(ctx: RequestContext) -> CollectorStatus:
+    row = ctx.db.execute(select(AgentCollectorRow).where(AgentCollectorRow.tenant_id == ctx.tenant_id).order_by(AgentCollectorRow.last_seen_at.desc()).limit(1)).scalar_one_or_none()
+    if row is None:
+        return CollectorStatus(status="never_seen", connected=False, collector_id=None, version=None, last_seen_at=None, last_event_at=None, delivery=None, queue_depth=0, sources=[])
+    seen = _utc(row.last_seen_at)
+    assert seen is not None
+    connected = (utcnow() - seen).total_seconds() <= COLLECTOR_STALE_S
+    sources = [CollectorSourceOut(name=str(s.get("name", "")), state=s.get("state", "idle"), last_event_at=_when(s.get("last_event_at")), events_total=int(s.get("events_total") or 0),
+                                  errors_total=int(s.get("errors_total") or 0), last_error=s.get("last_error")) for s in (row.sources or [])]
+    newest = max((s.last_event_at for s in sources if s.last_event_at is not None), default=None)
+    return CollectorStatus(status="connected" if connected else "stale", connected=connected, collector_id=row.collector_id, version=row.version, last_seen_at=seen, last_event_at=newest,
+                           delivery=row.ship_state, queue_depth=row.queue_depth, sources=sources)  # type: ignore[arg-type]
+
+
+@router.post("/agents/collector/heartbeat", response_model=Envelope[CollectorAck], dependencies=[Depends(limit("ingest"))])
+def collector_heartbeat(body: CollectorHeartbeat, ctx: RequestContext = Depends(current)):
+    """The collector's own report (every 30 s). It needs the same permission as the events it ships (``ingest:write``); the heartbeat itself is not audited (it would be one row every 30 s)."""
+    ctx.require(Permission.INGEST_WRITE, "agent_collector")
+    now = utcnow()
+    row = ctx.db.get(AgentCollectorRow, (ctx.tenant_id, body.collector_id))
+    if row is None:
+        row = AgentCollectorRow(tenant_id=ctx.tenant_id, collector_id=body.collector_id)
+        ctx.db.add(row)
+    row.version, row.started_at, row.last_seen_at = body.version, _when(body.started_at), now
+    row.ship_state, row.last_ship_at = body.ship_state, _when(body.last_ship_at)
+    row.queue_depth, row.shipped_total = min(body.queue_depth, _INT_MAX), min(body.shipped_total, _INT_MAX)
+    row.sources = [{"name": s.name, "state": s.state, "last_event_at": (d.isoformat() if (d := _when(s.last_event_at)) else None), "events_total": s.events_total,
+                    "errors_total": s.errors_total, "last_error": s.last_error} for s in body.sources]
+    return ok(ctx, CollectorAck(received_at=now))

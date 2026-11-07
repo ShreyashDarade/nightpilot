@@ -10,7 +10,9 @@ test.setTimeout(300_000);
 test.use({ trace: 'off' });
 
 interface Guardrail { id: string; title: string; status: 'enforced' | 'off'; evidence: string }
-interface Safety { guardrails: Guardrail[]; agents: unknown[]; findings_7d: number }
+interface CollectorSource { name: string; state: string }
+interface Collector { status: 'never_seen' | 'connected' | 'stale'; delivery: string | null; last_event_at: string | null; sources: CollectorSource[] }
+interface Safety { guardrails: Guardrail[]; agents: unknown[]; findings_7d: number; collector?: Collector }
 interface Agent { id: string; name: string; kind: string; allowed_actions: string[]; allowed_egress: string[]; decoy_count: number; disabled: boolean }
 
 test('AI agent safety: an analyst sees every guardrail and every agent the API returns, and no admin button', async ({ page }) => {
@@ -36,6 +38,26 @@ test('AI agent safety: an analyst sees every guardrail and every agent the API r
     await expect(row).toContainText(g.evidence);
   }
   await expect(guardrails.locator('li[data-guardrail-id]')).toHaveCount(safety.data!.guardrails.length);
+
+  // the collector panel says what the API says about the agent-telemetry collector, and never shows an unknown or silent collector as healthy
+  const collector = safety.data!.collector;
+  if (!collector) {
+    test.info().annotations.push({ type: 'unverified', description: 'GET /v1/protection/ai-agent-safety returned no collector block on this stack (older API image), so the collector panel was not compared with it' });
+  } else {
+    const panel = page.getByTestId('collector-status');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-collector-status', collector.status);
+    await expect(panel).toContainText('only see agent actions that a collector delivers');
+    if (collector.status === 'never_seen') await expect(panel).toContainText('No collector connected');
+    if (collector.status === 'stale') await expect(panel).toContainText('Went quiet');
+    if (collector.status === 'connected' && collector.delivery === 'ok' && !collector.sources.some((x) => x.state === 'error')) await expect(panel).toContainText('Connected');
+    if (collector.delivery === 'auth_failed' || collector.delivery === 'forbidden') await expect(panel).toContainText('Rejected');
+    if (collector.status !== 'never_seen') {
+      await expect(page.getByTestId('collector-last-event')).toContainText(collector.last_event_at ? /\S/ : 'None yet');
+      const sources = panel.getByRole('list', { name: 'Collector sources' });
+      for (const x of collector.sources) await expect(sources.locator(`li[data-source="${x.name}"]`)).toContainText(x.name === 'docker' ? 'Docker events' : x.name === 'egress_gateway' ? 'Egress gateway log' : x.name);
+    }
+  }
 
   // the agents table lists exactly the agents of the API
   if (list.length === 0) {

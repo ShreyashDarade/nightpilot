@@ -122,4 +122,21 @@ class AgentRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
-DETECTOR_TABLES = ("detector_configs", "detector_state", "detector_findings", "repo_scans", "notification_rules", "agents")
+class AgentCollectorRow(Base):
+    """The last heartbeat of an agent-telemetry collector (``tp_connectors.agent_collector``): what it reads, how fresh each producer is and whether its deliveries succeed.
+    One row per (tenant, collector); the AI agent safety page reads it. Written only by ``POST /v1/agents/collector/heartbeat``."""
+
+    __tablename__ = "agent_collectors"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    collector_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    version: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    ship_state: Mapped[str] = mapped_column(String(16), default="idle")  # idle | ok | retrying | auth_failed | forbidden
+    last_ship_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    queue_depth: Mapped[int] = mapped_column(Integer, default=0)
+    shipped_total: Mapped[int] = mapped_column(Integer, default=0)
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)  # [{name, state, last_event_at, events_total, errors_total, last_error}]
+
+
+DETECTOR_TABLES = ("detector_configs", "detector_state", "detector_findings", "repo_scans", "notification_rules", "agents", "agent_collectors")

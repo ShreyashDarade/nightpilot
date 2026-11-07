@@ -34,23 +34,24 @@ GET cases tested: 20; identical true/false: 20
 
 All 20 GET cases identical: the typed parameters answer 422 VALIDATION_ERROR before any query is built; the free-text parameters answer 200 with the same empty list for all three variants.
 
-PART 2: THE 36 POST/PUT/PATCH INSTANCES, REPLAYED ON A THROWAWAY TENANT (2026-11-07, lane OPS; scratchpad sqli_replay_nonget.py, raw output below)
+PART 2: THE 36 POST/PUT/PATCH INSTANCES, REPLAYED ON A THROWAWAY TENANT (2026-11-07, lane OPS; scratchpad sqli_replay_nonget.py, raw output below; third and last run)
 The API has no tenant create/delete call, so tenant tnt_scan_c was created through the product's own bootstrap path (deploy/scan/scan_seed.py with TP_SCAN_EXTRA_TENANTS=c) and all writes went there; tnt_scan_a and tnt_scan_b were not touched.
-METHOD. For each distinct (method, path, field): build a VALID baseline request from the live OpenAPI schema (real parent entities created in tnt_scan_c: case, hunt, connector, task; a real tenant user; the
-Idempotency-Key, X-Reauth-Token and If-Match headers the operations require; unique names per call), then send the flagged field as ZAP's TRUE injected condition, the same payload with the condition FALSE, and a nonsense value.
-Compared: status, error code and the JSON shape (ids and timestamps differ per call). PROVEN = the valid baseline was accepted (2xx: 200, 201 or 202) AND TRUE and FALSE were answered identically (accepted alike, or rejected alike at the schema for a typed
-field such as an enum or number). Not proven = a baseline that was not accepted (409/404/422/403: the request never reached the code that uses the field, or my generated baseline was not valid) or an instance that was not replayed.
-RESULT: 26 proven, 4 identical but not proven, 3 inconclusive, 3 not replayed, 0 differing. Raw table (format: method path field verdict baseline/true/false/nonsense as (status, error code)):
+Tenant c holds real data for this: 120 real events from two non-TEST OTRF Mordor datasets (credential-access LSASS dump, PowerShell execution) ingested through POST /v1/ingest/events as manager@c (11 alerts), plus the entities the
+requests need, created through the API: a case, a hunt, a connector, a task, an investigation run and an action request (created by the responder, approved by the admin, so separation of duties holds).
+METHOD. For each distinct (method, path, field): build a VALID baseline request from the live OpenAPI schema (real parent ids; the Idempotency-Key, X-Reauth-Token and If-Match headers the operations require; unique names per call; real evidence ids; an
+e-mail notification channel on the lab's MailHog), then send the flagged field as ZAP's TRUE injected condition, the same payload with the condition FALSE, and a nonsense value. Compared: status, error code and the JSON shape (ids and timestamps differ per call).
+PROVEN = the valid baseline was accepted (2xx: 200, 201 or 202) AND TRUE and FALSE were answered identically (accepted alike, or rejected alike at the schema for a typed field such as an enum or number). 
+RESULT: 33 proven, 0 differing, 3 not replayed. Raw table (format: method path field verdict baseline/true/false/nonsense as (status, error code)):
 PATCH  /v1/admin/users/user_id                          status                     IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
-PATCH  /v1/alerts/alert_id                              status                     IDENTICAL (true/false)  baseline=(404, 'NOT_FOUND') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')  [unknown id used for: alert_id]
-POST   /v1/action-requests/action_id/approvals          decision                   IDENTICAL (true/false)  baseline=(404, 'NOT_FOUND') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')  [unknown id used for: action_id]
+PATCH  /v1/alerts/alert_id                              status                     IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
+POST   /v1/action-requests/action_id/approvals          decision                   IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/admin/dead-letters/replay                    ids[0]                     IDENTICAL (true/false)  baseline=(200, None) true=(200, None) false=(200, None) nonsense=(200, None)
 POST   /v1/admin/dead-letters/replay                    limit                      IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/agent-identities                             declared_purpose           IDENTICAL (true/false)  baseline=(201, None) true=(201, None) false=(201, None) nonsense=(201, None)
 POST   /v1/agent-identities                             kind                       IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/cases                                        tags[0]                    IDENTICAL (true/false)  baseline=(201, None) true=(201, None) false=(201, None) nonsense=(201, None)
-POST   /v1/cases/case_id/action-requests                risk_level                 INCONCLUSIVE (a valid baseline request was itself rejected 422)  baseline=(422, 'VALIDATION_ERROR') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
-POST   /v1/cases/case_id/action-requests                target                     INCONCLUSIVE (a valid baseline request was itself rejected 422)  baseline=(422, 'VALIDATION_ERROR') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
+POST   /v1/cases/case_id/action-requests                risk_level                 IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
+POST   /v1/cases/case_id/action-requests                target                     IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(201, None)
 POST   /v1/cases/case_id/tasks/task_id/complete         John Doe                   IDENTICAL (true/false)  baseline=(200, None) true=(409, 'CONFLICT') false=(409, 'CONFLICT') nonsense=(409, 'CONFLICT')
 POST   /v1/connectors                                   name                       IDENTICAL (true/false)  baseline=(201, None) true=(201, None) false=(201, None) nonsense=(201, None)
 POST   /v1/connectors/connector_id/backfill             to                         IDENTICAL (true/false)  baseline=(202, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
@@ -62,12 +63,12 @@ POST   /v1/hunts                                        technique               
 POST   /v1/hunts/hunt_id/execute                        John Doe                   IDENTICAL (true/false)  baseline=(200, None) true=(200, None) false=(200, None) nonsense=(200, None)
 POST   /v1/hunts/hunt_id/versions                       description                IDENTICAL (true/false)  baseline=(201, None) true=(201, None) false=(201, None) nonsense=(201, None)
 POST   /v1/hunts/hunt_id/versions                       source                     IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
-POST   /v1/investigations/run_id/feedback               categories[0]              IDENTICAL (true/false)  baseline=(404, 'NOT_FOUND') true=(404, 'NOT_FOUND') false=(404, 'NOT_FOUND') nonsense=(404, 'NOT_FOUND')  [unknown id used for: run_id]
-POST   /v1/investigations/run_id/feedback               rating                     IDENTICAL (true/false)  baseline=(404, 'NOT_FOUND') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')  [unknown id used for: run_id]
+POST   /v1/investigations/run_id/feedback               categories[0]              IDENTICAL (true/false)  baseline=(200, None) true=(200, None) false=(200, None) nonsense=(200, None)
+POST   /v1/investigations/run_id/feedback               rating                     IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/knowledge-docs                               John Doe                   IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/knowledge-docs                               text                       IDENTICAL (true/false)  baseline=(201, None) true=(409, 'CONFLICT') false=(409, 'CONFLICT') nonsense=(409, 'CONFLICT')
 POST   /v1/knowledge-docs                               title                      IDENTICAL (true/false)  baseline=(201, None) true=(201, None) false=(201, None) nonsense=(201, None)
-POST   /v1/notification-channels                        kind                       INCONCLUSIVE (a valid baseline request was itself rejected 422)  baseline=(422, 'VALIDATION_ERROR') true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
+POST   /v1/notification-channels                        kind                       IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 POST   /v1/platform/kill-switch                         scope                      NOT REPLAYED (code review only)  halts runs for a tenant or the whole platform (scope, tenant_id could target other tenants)
 POST   /v1/platform/kill-switch                         tenant_id                  NOT REPLAYED (code review only)  halts runs for a tenant or the whole platform (scope, tenant_id could target other tenants)
 POST   /v1/report-schedules                             timezone                   IDENTICAL (true/false)  baseline=(201, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
@@ -77,20 +78,11 @@ PUT    /v1/admin/network-labels                         label                   
 PUT    /v1/admin/network-labels                         note                       IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
 PUT    /v1/admin/retention                              John Doe                   IDENTICAL (true/false)  baseline=(200, None) true=(200, None) false=(200, None) nonsense=(200, None)
 PUT    /v1/ai/settings                                  max_cost_per_run_usd       IDENTICAL (true/false)  baseline=(200, None) true=(422, 'VALIDATION_ERROR') false=(422, 'VALIDATION_ERROR') nonsense=(422, 'VALIDATION_ERROR')
-PROVEN (26) are on the allow-list entry zap-sql-injection-openapi-scan-replayed (match = this exact list).
-NOT PROVEN, OPEN (10), each with its reason:
-  PATCH /v1/alerts/alert_id status  -> baseline 404: unknown parent id, 404 before the field is used
-  POST /v1/action-requests/action_id/approvals decision  -> baseline 404: unknown parent id, 404 before the field is used
-  POST /v1/cases/case_id/action-requests risk_level  -> my generated baseline was rejected 422 (needs real evidence ids)
-  POST /v1/cases/case_id/action-requests target  -> my generated baseline was rejected 422 (needs real evidence ids)
-  POST /v1/investigations/run_id/feedback categories[0]  -> baseline 404: unknown parent id, 404 before the field is used
-  POST /v1/investigations/run_id/feedback rating  -> baseline 404: unknown parent id, 404 before the field is used
-  POST /v1/notification-channels kind  -> my generated baseline was rejected 422 (needs a webhook url)
-  POST /v1/platform/kill-switch scope  -> not replayed (code review only)
-  POST /v1/platform/kill-switch tenant_id  -> not replayed (code review only)
-  PUT /v1/admin/audit-sink kind  -> not replayed (code review only)
-NOT REPLAYED, code review only, named one by one: POST /v1/platform/kill-switch scope and tenant_id (halts runs for a tenant or the whole platform; tenant_id could target other tenants); PUT /v1/admin/audit-sink kind (reconfigures the
-external audit sink). Retention PUT and dead-letter replay WERE replayed (tenant c only); a retention PURGE was not triggered.
+PROVEN (33) are on the allow-list entry zap-sql-injection-openapi-scan-replayed (match = this exact list).
+NOT REPLAYED, code review only, named one by one (3): POST /v1/platform/kill-switch scope and tenant_id (halts runs for a tenant or the whole platform; tenant_id could target other tenants); PUT /v1/admin/audit-sink kind (reconfigures the external audit
+sink). Retention PUT and dead-letter replay WERE replayed (tenant c only); a retention PURGE was not triggered.
+Earlier runs of the same replay that left more instances open (alerts/approvals/feedback with unknown parent ids; action-requests without evidence ids; notification-channels without a valid e-mail config) were gaps of my generated baselines, not findings; they are closed by the real data above.
 
-SCOPE AND LIMIT. The allow-list covers: the 20 GET instances proven above (entry ...-get, match method GET, max 20) and the 26 replayed non-GET instances (entry ...-replayed, match = the exact list, max 26). The remaining 10 are NOT
-excluded: the alert stays an OPEN high finding in the posture and the report until each is proven or accepted; kill-switch and audit-sink stay code review only. Review: 2026-12-07, or earlier if detection/hunting.py or intel.py change.
+SCOPE AND LIMIT. The allow-list covers: the 20 GET instances proven above (entry ...-get, method GET, max 20) and the 33 replayed non-GET instances (entry ...-replayed, match = the exact list, max 33): 53 of 56. The remaining 3 (kill-switch scope and
+tenant_id, audit-sink kind) are NOT excluded: the alert stays an OPEN high finding in the posture and the report ("code review only", named) until the product owner accepts them or a safe way to replay them exists. Review: 2026-12-07, or earlier if
+detection/hunting.py or intel.py change.

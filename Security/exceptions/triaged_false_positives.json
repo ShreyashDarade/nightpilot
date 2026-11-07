@@ -24,11 +24,15 @@
         "alert": "SQL Injection",
         "instances": [
           "PATCH /v1/admin/users/user_id status",
+          "PATCH /v1/alerts/alert_id status",
+          "POST /v1/action-requests/action_id/approvals decision",
           "POST /v1/admin/dead-letters/replay ids[0]",
           "POST /v1/admin/dead-letters/replay limit",
           "POST /v1/agent-identities declared_purpose",
           "POST /v1/agent-identities kind",
           "POST /v1/cases tags[0]",
+          "POST /v1/cases/case_id/action-requests risk_level",
+          "POST /v1/cases/case_id/action-requests target",
           "POST /v1/cases/case_id/tasks/task_id/complete John Doe",
           "POST /v1/connectors name",
           "POST /v1/decoys name",
@@ -39,9 +43,12 @@
           "POST /v1/hunts/hunt_id/execute John Doe",
           "POST /v1/hunts/hunt_id/versions description",
           "POST /v1/hunts/hunt_id/versions source",
+          "POST /v1/investigations/run_id/feedback categories[0]",
+          "POST /v1/investigations/run_id/feedback rating",
           "POST /v1/knowledge-docs John Doe",
           "POST /v1/knowledge-docs text",
           "POST /v1/knowledge-docs title",
+          "POST /v1/notification-channels kind",
           "POST /v1/report-schedules timezone",
           "POST /v1/report-schedules title",
           "PUT /v1/admin/network-labels label",
@@ -51,13 +58,13 @@
           "POST /v1/connectors/connector_id/backfill to"
         ]
       },
-      "max_instances": 26,
+      "max_instances": 33,
       "title": "SQL Injection (ZAP API scan), POST/PUT/PATCH instances replayed on a throwaway tenant",
       "evidence": "Security/exceptions/evidence/zap-sql-injection-differential-r3-8c92564-2026-11-07.txt",
       "triaged_by": "lane OPS (T)",
       "date": "2026-11-07",
       "review_by": "2026-12-07",
-      "note": "only instances where a VALID baseline request was accepted (2xx) and the TRUE/FALSE injected variants were answered identically (accepted alike, or rejected alike at the schema for a typed field) on tnt_scan_c; the rest stay open"
+      "note": "instances where a VALID baseline request was accepted (2xx) and the TRUE/FALSE injected variants were answered identically (accepted alike, or rejected alike at the schema for a typed field) on tnt_scan_c, which holds real Mordor alerts, a case, a hunt, a connector, a task, a run and an action; the 3 destructive ones are NOT here"
     },
     {
       "id": "nuclei-cve-2019-5544-slp-port-427",

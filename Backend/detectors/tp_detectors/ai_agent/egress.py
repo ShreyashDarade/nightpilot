@@ -39,7 +39,7 @@ class Egress(Detector):
     description = "A registered AI agent connected to a host that is not on its allow-list."
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=3 findings, precision 3/3: a registered agent's TLS connection to a non-allow-listed host refused by the real egress gateway (proof-collector-agent -> exfil.not-allowed.example, fnd_01M6W44BBPJ0H0CGJP3FX30A90), the real investigation worker's refused connection (triagepilot-worker -> exfil2.not-allowed.example, fnd_01M6W44M93SWVN0SJH73NHPY3Z) and an agent API call to api:8000 that its policy does not allow (fnd_01M6W4JFFX55YJC4HAXPTYPF6Y; its title renders the audit target 'get http://api:8000/v1/me' as the host, a display defect). The test agent's actions were produced by the proof script, not by an autonomous agent platform. Production false-positive rate not measured.")
+    proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=3 findings, precision 3/3: a registered agent's TLS connection to a non-allow-listed host refused by the real egress gateway (proof-collector-agent -> exfil.not-allowed.example, fnd_01M6W44BBPJ0H0CGJP3FX30A90), the real investigation worker's refused connection (triagepilot-worker -> exfil2.not-allowed.example, fnd_01M6W44M93SWVN0SJH73NHPY3Z) and an agent API call to api:8000 that its policy does not allow (fnd_01M6W4JFFX55YJC4HAXPTYPF6Y; its stored title showed the audit target 'get http://api:8000/v1/me' as the host; fixed afterwards, new findings name the host). The test agent's actions were produced by the proof script, not by an autonomous agent platform. Production false-positive rate not measured.")
     attack_ids = ("T1041", "T1567", "T1071")
     required_sources = (SRC_AGENT, SRC_NETWORK)
     event_types = frozenset({"network_conn", "agent_action"})
@@ -76,8 +76,14 @@ class Egress(Detector):
                 explanation=(f"The registered agent {name} opened an outbound connection that the egress gateway refused (status {status}; the connection carried no server name, so the destination "
                              f"cannot be compared with the allow-list). An agent trying to reach a host the gateway does not forward is acting outside its allowed egress."),
                 first_seen=event.event_time, last_seen=event.event_time, fingerprint_key="refused-no-host", details={"status": str(status), "src_ip": field_of(event, "src_ip"), "bytes": field_of(event, "bytes")})]
-        host_part = (urlparse(dest).hostname if "://" in dest else dest.split(":")[0] if dest.count(":") == 1 else dest) or dest
+        url = dest
+        if " " in url:  # an audit-entry target is "<METHOD> <url>" ("GET http://api:8000/v1/me"): the destination is the URL, never the verb
+            parts = url.split()
+            url = next((p for p in parts if "://" in p), parts[-1])
+        parsed = urlparse(url) if "://" in url else None
+        host_part = (parsed.hostname if parsed else url.split(":")[0] if url.count(":") == 1 else url) or url
         host_part = host_part.lower().strip("[]")
+        url_port = parsed.port if parsed is not None else None
         allowed = [str(p) for p in policy.get("allowed_egress", [])] + [str(p) for p in config["allowed_hosts"]]
         if host_part in LOOPBACK or glob_any(host_part, allowed):
             return []
@@ -90,4 +96,4 @@ class Egress(Detector):
             evidence=[event.id], threshold=Threshold(name="allowed_egress", limit=len(allowed), observed=0, unit="allow-list patterns matching the destination"),
             explanation=(f"The registered agent {name} connected to {host_part}, which matches none of its {len(allowed)} allowed destination pattern(s). "
                          f"An agent that reaches hosts outside its allow-list may be sending data out or fetching instructions."),
-            first_seen=event.event_time, last_seen=event.event_time, fingerprint_key=host_part, details={"destination": dest, "port": field_of(event, "dest_port"), "allowed": allowed[:50], "gateway_status": str(status) if status is not None else None})]
+            first_seen=event.event_time, last_seen=event.event_time, fingerprint_key=host_part, details={"destination": dest, "port": field_of(event, "dest_port") or url_port, "allowed": allowed[:50], "gateway_status": str(status) if status is not None else None})]

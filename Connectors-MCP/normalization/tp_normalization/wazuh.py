@@ -136,7 +136,7 @@ def normalize(raw: Any, *, tenant_id: str, raw_event_id: str, event_id: str) -> 
     if _is_manager_local(agent_id):
         # agent 000 is the manager itself (manager-local files, syslog forwarded to it): agent.name / agent.ip describe the MANAGER (its container id, its address), never the
         # machine the event is about, so the host comes from the syslog header instead and the manager's own identity is never a host entity
-        local = _local_host(predecoder_host, agent_name, manager, full_log)
+        local = _local_host(predecoder_host, agent_name, manager, full_log, get_path(data, "win.system.computer"))
         add_entity(entities, "host", local)
         if local and isinstance(predecoder_host, str) and local == predecoder_host.strip():
             pop_path(rest, "predecoder.hostname")
@@ -317,12 +317,13 @@ _CONTAINER_ID = re.compile(r"^(?:[0-9a-f]{12}|[0-9a-f]{64})$")  # a Docker conta
 _SYSLOG_HEADER = re.compile(r"^(?:<\d{1,3}>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+(\S{1,253})\s")
 
 
-def _local_host(predecoder_host: Any, agent_name: Any, manager: Any, full_log: Any) -> str | None:
-    """The machine an agent-000 event is about: `predecoder.hostname`, else the host in a syslog line header, else `agent.name`, never the manager's own name (the platform's
-    Wazuh manager reports its container id there). A value that is not a plausible host name is skipped; no candidate means no host entity (the event still carries its
-    source address and user)."""
+def _local_host(predecoder_host: Any, agent_name: Any, manager: Any, full_log: Any, win_computer: Any = None) -> str | None:
+    """The machine an agent-000 event is about: the Windows event's own `win.system.computer` (the machine that logged it, set by the eventchannel decoder when a Windows
+    event reaches the manager through a collector rather than an enrolled agent), else `predecoder.hostname`, else the host in a syslog line header, else `agent.name`, never
+    the manager's own name (the platform's Wazuh manager reports its container id there). A value that is not a plausible host name is skipped; no candidate means no host
+    entity (the event still carries its source address and user)."""
     mgr = str(manager).strip().lower() if isinstance(manager, str) else None
-    candidates: list[Any] = [predecoder_host]
+    candidates: list[Any] = [win_computer, predecoder_host]
     if isinstance(full_log, str):
         m = _SYSLOG_HEADER.match(full_log)
         if m:

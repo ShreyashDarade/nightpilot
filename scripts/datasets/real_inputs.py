@@ -24,11 +24,12 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from xml.etree import ElementTree as ET  # noqa: S405 - only used on the checksum-verified bruteforce-capture file
 
 from tp_enrichment.datasets import DatasetUnavailable, Source, datasets_dir, manifest, source, verified_file
 
 __all__ = [
-    "DatasetUnavailable", "Source", "attack_objects", "attack_techniques", "compound_events", "compound_sets", "datasets_dir", "evtx_events", "evtx_sets",
+    "DatasetUnavailable", "Source", "attack_objects", "attack_techniques", "bruteforce_events", "compound_events", "compound_sets", "datasets_dir", "evtx_events", "evtx_sets",
     "kev_entries", "manifest",
     "mordor_events", "mordor_sets", "observed_indicators", "provenance", "sigma_rule_paths", "sigma_rules", "source",
 ]
@@ -141,6 +142,31 @@ def evtx_events(name: str, *, event_ids: set[int] | None = None, channel: str | 
     if name not in sets:
         raise DatasetUnavailable(f"evtx-attack has no converted set {name!r}; available: {sorted(sets)}")
     return _filtered(_jsonl(sets[name]), event_ids, channel, limit)
+
+
+# --------------------------------------------------------------------------------------------------- Splunk attack_data password spray
+_EVT = "{http://schemas.microsoft.com/win/2004/08/events/event}"
+
+
+def bruteforce_events(*, event_ids: set[int] | None = None, channel: str | None = None, limit: int | None = None) -> Iterator[dict]:
+    """Events of the ``bruteforce-capture`` source (Splunk attack_data T1110.003 PurpleSharp NTLM spray: 4625/4776/4648/4624/...), in file order.
+
+    The file is XML Windows events, one ``<Event>`` per record; each is flattened without changing a value: ``EventID`` (int), ``Channel``, ``Computer``,
+    ``TimeCreated`` (the SystemTime string) plus every ``<Data Name=...>`` of EventData under its own name. The file's sha256 is verified first."""
+    src = source("bruteforce-capture")
+    text = verified_file(src, "windows-security.log").read_text(encoding="utf-8")
+
+    def _all() -> Iterator[dict]:
+        for m in re.finditer(r"<Event .*?</Event>", text, re.S):
+            e = ET.fromstring(m.group(0))  # noqa: S314 - checksum-verified file pinned to one upstream commit; it holds no DTD or entity
+            sysel = e.find(f"{_EVT}System")
+            rec: dict = {"EventID": int(sysel.findtext(f"{_EVT}EventID")), "Channel": sysel.findtext(f"{_EVT}Channel"),
+                         "Computer": sysel.findtext(f"{_EVT}Computer"), "TimeCreated": sysel.find(f"{_EVT}TimeCreated").get("SystemTime")}
+            for d in e.iter(f"{_EVT}Data"):
+                rec[d.get("Name")] = d.text or ""
+            yield rec
+
+    return _filtered(_all(), event_ids, channel, limit)
 
 
 # --------------------------------------------------------------------------------------------------- CISA KEV

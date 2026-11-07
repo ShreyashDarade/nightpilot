@@ -18,6 +18,7 @@ Sources (what feeds which part of the product):
   otrf-mordor-meta OTRF Security-Datasets metadata YAML of each atomic set that has one -> the capture's documented technique mapping
   otrf-mordor-compound  OTRF multi-stage captures (APT29 day 1/2, APT3 Empire, GoldenSAML)  -> real multi-stage attack chains
   threathunter-playbook  three Threat Hunter Playbook notebooks (pinned commit)  -> the published hunting queries for three Mordor sets
+  bruteforce-capture  Splunk attack_data T1110.003 PurpleSharp NTLM spray (pinned commit, Git LFS)  -> real password-spray Security events 4625/4776/4624
   abusech          URLhaus + ThreatFox IOCs; needs a free Auth-Key (env ABUSECH_AUTH_KEY, https://auth.abuse.ch/)
 
 The three otrf-mordor-* / playbook sources read the commit the atomic Mordor sets were fetched at from MANIFEST.json (run `fetch --only otrf-mordor`
@@ -304,6 +305,53 @@ def fetch_mordor_compound(dest: Path) -> dict:
     return {"urls": urls, "version": f"{MORDOR_REPO}@{commit}", "files": files, "note": note}
 
 
+# One password-spray capture from Splunk's attack_data (Apache-2.0): PurpleSharp spraying 50 domain users over NTLM from one host against a domain controller,
+# recorded as XML Windows Security events (4625 / 4776 / 4624 ...). The repo stores datasets in Git LFS: the tree holds a 131-byte pointer whose sha256 `oid`
+# is the checksum of the real file, served from media.githubusercontent.com at the same commit. Pinned to one commit (full sha) so the bytes never move.
+SPLUNK_REPO = "splunk/attack_data"
+SPLUNK_COMMIT = "c8af10d015d392fca97f9eb65181e9f06bc18e40"
+SPLUNK_SPRAY_DIR = "datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml"
+
+
+def _git_blob_sha1(body: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()  # noqa: S324 - git object id, not a security hash
+
+
+def fetch_bruteforce_capture(dest: Path) -> dict:
+    tree = jget(f"https://api.github.com/repos/{SPLUNK_REPO}/git/trees/{SPLUNK_COMMIT}?recursive=1")
+    if tree.get("truncated"):
+        raise RuntimeError("GitHub tree listing truncated: cannot verify blob ids")
+    git_sha = {t["path"]: t["sha"] for t in tree["tree"] if t["type"] == "blob"}
+    cap = int(MAX_MB * 1024 * 1024)
+    files, urls = [], []
+    for path, name in ((f"{SPLUNK_SPRAY_DIR}/windows-security.log", "windows-security.log"),
+                       (f"{SPLUNK_SPRAY_DIR}/purplesharp_remote_spray_xml.yml", "purplesharp_remote_spray_xml.yml"),
+                       ("LICENSE", "LICENSE")):
+        if path not in git_sha:
+            raise RuntimeError(f"{path} is not in {SPLUNK_REPO}@{SPLUNK_COMMIT[:10]} (repo layout changed?)")
+        raw_url = _raw_url(SPLUNK_REPO, SPLUNK_COMMIT, path)
+        raw = http(raw_url)
+        if _git_blob_sha1(raw) != git_sha[path]:
+            raise RuntimeError(f"{path}: git blob id of the download differs from the upstream tree")
+        extra: dict = {"upstream_path": path, "upstream_git_blob_sha1": git_sha[path]}
+        url, body = raw_url, raw
+        if raw.startswith(b"version https://git-lfs.github.com/spec/v1"):
+            ptr = dict(line.split(" ", 1) for line in raw.decode().splitlines() if " " in line)
+            oid, size = ptr["oid"].removeprefix("sha256:"), int(ptr["size"])
+            if size > cap:
+                raise RuntimeError(f"{path}: {size / 1e6:.1f} MB exceeds TP_DATASETS_MAX_MB={MAX_MB:g}")
+            url = f"https://media.githubusercontent.com/media/{SPLUNK_REPO}/{SPLUNK_COMMIT}/{urllib.parse.quote(path)}"
+            body = http(url, timeout=300)
+            if len(body) != size or hashlib.sha256(body).hexdigest() != oid:
+                raise RuntimeError(f"{path}: download does not match its Git LFS pointer (size {size}, sha256 {oid})")
+            extra.update(lfs_oid_sha256=oid, lfs_pointer_bytes=len(raw))
+        files.append({**save(dest, name, body), **extra})
+        urls.append(url)
+    return {"urls": urls, "version": f"{SPLUNK_REPO}@{SPLUNK_COMMIT}", "files": files,
+            "note": "Splunk attack_data T1110.003 purplesharp_remote_spray_xml: PurpleSharp NTLM password spray of 50 users (attack_range lab); Apache-2.0 (LICENSE saved); "
+                    "sourcetype XmlWinEventLog:Security; ground truth is only the YAML's technique id, not per-event labels"}
+
+
 def fetch_abusech(dest: Path) -> dict:
     key = os.environ.get("ABUSECH_AUTH_KEY", "").strip()
     if not key:
@@ -322,7 +370,7 @@ def fetch_abusech(dest: Path) -> dict:
 
 SOURCES = {"mitre-cti": fetch_mitre, "sigma": fetch_sigma, "cisa-kev": fetch_kev, "otrf-mordor": fetch_mordor,
            "evtx-attack": fetch_evtx, "otrf-mordor-meta": fetch_mordor_meta, "otrf-mordor-compound": fetch_mordor_compound,
-           "threathunter-playbook": fetch_playbook, "abusech": fetch_abusech}
+           "threathunter-playbook": fetch_playbook, "bruteforce-capture": fetch_bruteforce_capture, "abusech": fetch_abusech}
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:

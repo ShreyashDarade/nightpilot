@@ -1,6 +1,16 @@
 """Offline threat-intel enrichment from the real fetched datasets: CISA KEV lookup with a verdict helper, and the MITRE ATT&CK catalog."""
 
-from .attack_data import TECHNIQUES, Resolution, Technique, attack_source, resolve, tactics, tactics_of
+from .attack_data import (
+    TECHNIQUES,
+    Resolution,
+    Technique,
+    aliases,
+    attack_source,
+    resolve,
+    revoked_ids_for,
+    tactics,
+    tactics_of,
+)
 from .datasets import DatasetUnavailable
 from .indicators import (
     infer_indicator_type,
@@ -42,6 +52,8 @@ __all__ = [
     "tactics",
     "Resolution",
     "resolve",
+    "aliases",
+    "revoked_ids_for",
     "TACTICS",
     "ATTACK_VERSION",
     "TECHNIQUES",

@@ -116,6 +116,10 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
         config_fields=(
             {"name": "manager_url", "label": "Wazuh manager API URL", "type": "url", "required": True, "help": "https://<manager>:55000"},
             {"name": "indexer_url", "label": "Wazuh indexer URL (to confirm the effect)", "type": "url", "required": True, "help": "http(s)://<indexer>:9200"},
+            {"name": "ca_pem", "label": "Manager CA certificate (PEM, public certificate only)", "type": "pem", "required": False,
+             "help": "Needed when the Wazuh manager uses a private or self-signed certificate. Paste the manager's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, "
+                     "never a private key). The certificate must carry a subject alternative name (SAN) for the host name in manager_url, because host name verification stays on. "
+                     "It is validated when saved and shown back only as a fingerprint and expiry date."},
             {"name": "username", "label": "Wazuh API user", "type": "string", "required": True, "help": "the API user whose password is the secret"},
             {"name": "agent_ids", "label": "Agent ids that enforce block_ip / disable_account", "type": "string", "required": False,
              "help": "comma separated Wazuh agent ids, e.g. 001,002; leave empty if the connector only isolates hosts"},

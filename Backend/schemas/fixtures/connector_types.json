@@ -355,6 +355,13 @@
           "help": "http(s)://<indexer>:9200"
         },
         {
+          "name": "ca_pem",
+          "label": "Manager CA certificate (PEM, public certificate only)",
+          "type": "pem",
+          "required": false,
+          "help": "Needed when the Wazuh manager uses a private or self-signed certificate. Paste the manager's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, never a private key). The certificate must carry a subject alternative name (SAN) for the host name in manager_url, because host name verification stays on. It is validated when saved and shown back only as a fingerprint and expiry date."
+        },
+        {
           "name": "username",
           "label": "Wazuh API user",
           "type": "string",

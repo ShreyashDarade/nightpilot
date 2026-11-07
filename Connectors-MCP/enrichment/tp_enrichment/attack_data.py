@@ -200,6 +200,43 @@ def resolve(technique_id: str) -> Resolution:
     return Resolution(tid, "unknown", None, None, (), None)
 
 
+_revoked_index: dict[str, tuple[str, ...]] | None = None
+
+
+def _revoked_by_current() -> dict[str, tuple[str, ...]]:
+    """current technique id -> every revoked id that resolves to it, built once from the same ``revoked-by`` data as ``resolve``."""
+    global _revoked_index
+    with _lock:
+        if _revoked_index is not None:
+            return _revoked_index
+    c = _load()
+    grouped: dict[str, list[str]] = {}
+    for old in c.replaced_by:
+        r = resolve(old)
+        if r.status == "revoked" and r.current_id:
+            grouped.setdefault(r.current_id, []).append(old)
+    index = {cur: tuple(sorted(olds)) for cur, olds in grouped.items()}
+    with _lock:
+        _revoked_index = index
+    return index
+
+
+def revoked_ids_for(current_id: str) -> tuple[str, ...]:
+    """Every revoked ATT&CK id that now resolves to ``current_id`` (through any chain of ``revoked-by`` relationships), sorted; empty when none, or when the id
+    is not a current technique. ``revoked_ids_for("T1685.005")`` is ``("T1070.001",)``: the ids an older rule, alert or report may still carry for it."""
+    return _revoked_by_current().get((current_id or "").strip().upper(), ())
+
+
+def aliases(technique_id: str) -> tuple[str, ...]:
+    """Every id the same technique goes by in the loaded release: the current id first, then the revoked ids that resolve to it. Any member of the set gives the
+    same answer, so a filter can match on ``aliases(x)`` whichever generation of ATT&CK the data was written against. A deprecated or unknown id is its own only alias."""
+    tid = (technique_id or "").strip().upper()
+    r = resolve(tid)
+    if r.status in ("current", "revoked") and r.current_id:
+        return (r.current_id, *revoked_ids_for(r.current_id))
+    return (tid,)
+
+
 def tactics_of(technique_id: str) -> tuple[str, ...]:
     """Tactics for a technique id. A revoked id uses its replacement's tactics (see ``resolve``); a sub-technique the catalog does not list falls
     back to its parent's."""

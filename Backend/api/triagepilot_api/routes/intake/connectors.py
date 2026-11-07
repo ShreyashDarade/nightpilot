@@ -234,6 +234,15 @@ def list_connectors(ctx: RequestContext = Depends(current)):
     return ok(ctx, [_with_live_health(ctx, r, refs) for r in rows])
 
 
+@router.get("/connectors/{connector_id}", response_model=Envelope[Connector])
+def get_connector(connector_id: str, ctx: RequestContext = Depends(current)):
+    """One connector as the list shows it (secrets never returned, a pinned certificate only as its summary): what to read before editing its config."""
+    ctx.require(Permission.CONNECTORS_READ, f"connector:{connector_id}")
+    row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector")
+    refs = {r for r in secret_store.list_refs(ctx.db, ctx.tenant_id) if r.endswith(".indexer")}
+    return ok(ctx, _with_live_health(ctx, row, refs))
+
+
 @router.post("/connectors", response_model=Envelope[Connector], status_code=201)
 def create_connector(body: ConnectorCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_MANAGE, "connectors")
@@ -263,7 +272,11 @@ def update_connector(connector_id: str, body: ConnectorUpdate, request: Request,
     if body.name is None and body.config is None:
         raise ApiError("VALIDATION_ERROR", "nothing to change: send name and/or config")
     row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
-    if row.type in ticketing_runtime.TYPES and body.config is not None and any(body.config.get(k) != (row.config or {}).get(k) for k in ("base_url", "auth")):
+    merged: dict[str, Any] | None = None
+    if body.config is not None:  # MERGE semantics: a key that is absent keeps its stored value, an explicit null removes the key; every resulting setting is validated as on create
+        merged = {**(row.config or {}), **body.config}
+        merged = {k: v for k, v in merged.items() if v is not None}
+    if row.type in ticketing_runtime.TYPES and merged is not None and any(merged.get(k) != (row.config or {}).get(k) for k in ("base_url", "auth")):
         check_reauth(ctx, request, required=True, resource=f"connector:{connector_id}")  # ticketing: the stored credential would go to a new destination
     changed: list[str] = []
     if body.name is not None and body.name.strip() != row.name:
@@ -272,7 +285,7 @@ def update_connector(connector_id: str, body: ConnectorUpdate, request: Request,
     if body.config is not None:
         if redact(_without_pem(body.config)) != _without_pem(body.config):
             raise ApiError("VALIDATION_ERROR", "config must not contain secrets; use rotate-secret")
-        incoming = dict(body.config)
+        incoming = dict(merged or {})
         stored_pem = (row.config or {}).get("ca_pem")
         if stored_pem and incoming.get("ca_pem") == pem.summary(stored_pem):  # the console sends back what a listing showed (the summary): that means 'keep the certificate'
             incoming["ca_pem"] = stored_pem

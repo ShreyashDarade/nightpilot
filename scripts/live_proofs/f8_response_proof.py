@@ -207,7 +207,7 @@ def stage_prepare(pw: str) -> None:
     check(st == 403, "the requester cannot approve (no approver permission)")
     st, d = approve(mgr, aid, "Evidence reviewed in the F8 live proof; isolation of the lab agent is proportionate.")
     check(st == 200 and d["data"]["status"] == "approved", "a different person approves")
-    put_state({"connector_id": cid, "case_id": case, "evidence": evidence, "action_id": aid, "exec_key": "f8-" + uuid.uuid4().hex})
+    put_state({"connector_id": cid, "case_id": case, "evidence": evidence, "action_id": aid, "exec_key": "f8-" + uuid.uuid4().hex, "release_id": None, "release_key": None, "refuse_id": None})  # a new run forgets the release and refusal of the previous one
     print("\nREADY. Lane OPS: capture BEFORE (iptables -S, active-responses.log, alerts.json count), then run the 'execute' stage.")
 
 

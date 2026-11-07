@@ -333,7 +333,7 @@ def normalize_cloudtrail(raw: Any, *, tenant_id: str, raw_event_id: str, event_i
     if name in _LOG_TAMPER_EVENTS:
         event_type, title, severity = "audit_log_deleted", f"Audit logging disabled or deleted: {name}", "critical"
         fields.update(log_source="cloudtrail", audit_log_tampered=True)
-        techniques = ["T1070", "T1562.008"]
+        techniques = ["T1070", "T1685.002"]
     elif name in _DATA_EVENTS and actor_org and target_org and str(actor_org) != str(target_org):
         event_type, title, severity = "cross_org_data_access", f"Cross-organization data access: {name} on {resource}", "high"
         fields.update(actor_org=str(actor_org), target_org=str(target_org))

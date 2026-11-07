@@ -33,8 +33,9 @@ from triagepilot_schemas import (
 )
 
 from . import components as C
+from .attack_ids import UNRESOLVED, technique_status
 from .components import Derived, _clamp, _dedupe, _first, _num, _truthy
-from .policy import DEFAULT_POLICY, priority_rank
+from .policy import DEFAULT_POLICY, priority_rank, resolves_techniques
 from .rules import _EVENT_KEYS, _event_matches, validate_dampening, validate_rule
 from .spray import SprayAgg
 
@@ -461,6 +462,13 @@ class AlertScoreState:
             else:
                 num += w * d.value
                 den += w
+
+        if resolves_techniques(policy):  # risk-policy-1.5+: an id the ATT&CK release cannot place is named, never silently scored
+            for t in self.techniques:
+                st = technique_status(t)
+                if st in UNRESOLVED:
+                    missing.append(f"attack_technique:{t}:{st}")
+                    reasons.append(f"unresolved_technique:{t}:{st}")
 
         if den > 0:
             raw = num / den

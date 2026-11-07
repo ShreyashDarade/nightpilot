@@ -1,6 +1,6 @@
-.PHONY: dev test lint fixtures migrate seed db-up db-down
+.PHONY: dev test lint migrate db-up db-down capture
 
-dev:            ## boot DB (docker if available), migrate, seed, run API on :8000
+dev:            ## boot DB (docker if available), migrate, run API on :8000 (empty database: data comes from scripts/datasets)
 	uv run python scripts/dev.py
 
 test:           ## backend + AI tests
@@ -9,8 +9,8 @@ test:           ## backend + AI tests
 lint:
 	uv run ruff check Backend AI Connectors-MCP Security scripts tests
 
-fixtures:       ## regenerate Backend/schemas/fixtures from the real API
-	uv run python scripts/export_fixtures.py
+capture:        ## capture real responses from a running stack and check them against /openapi.json (needs --email etc.)
+	uv run python scripts/capture_live_responses.py $(ARGS)
 
 migrate:
 	uv run alembic upgrade head

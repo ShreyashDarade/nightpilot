@@ -212,9 +212,9 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--only", nargs="+", choices=list(SOURCES))
     f.add_argument("--dest", default="data/datasets")
     f.set_defaults(fn=cmd_fetch)
-    l = sub.add_parser("list", help="show what MANIFEST.json says is on disk")
-    l.add_argument("--dest", default="data/datasets")
-    l.set_defaults(fn=cmd_list)
+    lst = sub.add_parser("list", help="show what MANIFEST.json says is on disk")
+    lst.add_argument("--dest", default="data/datasets")
+    lst.set_defaults(fn=cmd_list)
     a = p.parse_args(argv)
     return a.fn(a)
 

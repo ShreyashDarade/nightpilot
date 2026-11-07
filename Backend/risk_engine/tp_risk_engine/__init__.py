@@ -16,10 +16,12 @@ from .agent_scope import (
 from .chain import is_incident_reproducible, score_incident
 from .chain_policy import (
     CHAIN_POLICIES,
+    CHAIN_POLICY_V1_1_VERSION,
     CHAIN_POLICY_VERSION,
     DEFAULT_CHAIN_POLICY,
     ChainPolicy,
     chain_policy_from_dict,
+    chain_policy_v1_1,
     get_chain_policy,
     register_chain_policy,
 )
@@ -33,12 +35,14 @@ from .policy import (
     POLICY_V1_2_VERSION,
     POLICY_V1_3_VERSION,
     POLICY_V1_4_VERSION,
+    POLICY_V1_5_VERSION,
     POLICY_V1_VERSION,
     RULE_PACKS,
     SPRAY_SIGNAL_PACK,
     default_policy,
     get_policy,
     policy_v1_4,
+    policy_v1_5,
     with_rule_pack,
 )
 from .rules import validate_dampening, validate_rule
@@ -55,6 +59,7 @@ __all__ = [
     "POLICY_V1_2_VERSION",
     "POLICY_V1_3_VERSION",
     "POLICY_V1_4_VERSION",
+    "POLICY_V1_5_VERSION",
     "AgentScopePolicy",
     "ScopeEvaluator",
     "ScopeReport",
@@ -65,7 +70,9 @@ __all__ = [
     "chain_policy_from_dict",
     "get_chain_policy",
     "register_chain_policy",
+    "CHAIN_POLICY_V1_1_VERSION",
     "CHAIN_POLICY_VERSION",
+    "chain_policy_v1_1",
     "DEFAULT_CHAIN_POLICY",
     "CANDIDATE_CRITICAL_PACK",
     "DEFAULT_POLICY",
@@ -79,6 +86,7 @@ __all__ = [
     "default_policy",
     "get_policy",
     "policy_v1_4",
+    "policy_v1_5",
     "is_incident_reproducible",
     "is_reproducible",
     "needs_human_review",

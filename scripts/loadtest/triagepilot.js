@@ -4,6 +4,11 @@
 // MODE=steady  mixed load: ingest at EPS + hot reads + investigation kickoffs (deterministic provider) + hunts + reports,
 //              then a 2x ingest burst (BURST_S), then back to EPS for RECOVER_S (recovery time is computed by analyze.py)
 //
+// Data: every ingested event is a REAL event from the OTRF Mordor datasets (EVENT_FILES, mounted read-only from data/datasets), converted to the Wazuh alert
+// format exactly as scripts/datasets/replay.py does (same rule table, windows_event_rules.json) and walked in order, one per send, with the send time as
+// its timestamp and a unique id so the API does not de-duplicate a second pass. Nothing is generated. Sign-in is the console's: Keycloak authorization
+// code + PKCE for real users that exist in the realm (MGR_EMAIL, L2_EMAIL, MGR2_EMAIL), password from /secrets/loadtest_password.
+//
 // Ingest is synchronous in the API (an event is durable and its alert visible when POST /v1/ingest/events returns), so
 // the event lag IS the ingest request latency. constant-arrival-rate with enough VUs means requests start on schedule:
 // when the server falls behind the backlog shows up as latency (and as dropped_iterations if even maxVUs run out).
@@ -11,6 +16,9 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
+import { SharedArray } from 'k6/data';
+import crypto from 'k6/crypto';
+import encoding from 'k6/encoding';
 
 const BASE = __ENV.BASE_URL || 'https://triagepilot.localhost:8443';
 const MODE = __ENV.MODE || 'steady';
@@ -26,6 +34,10 @@ const REPORT_PER_MIN = Number(__ENV.REPORT_PER_MIN || 2);
 const STEPS = (__ENV.STEPS || '100,200,300,400,500,600').split(',').map(Number);
 const STEP_S = Number(__ENV.STEP_S || 60);
 const PASSWORD = open('/secrets/loadtest_password').trim();
+const EMAILS = { mgr: __ENV.MGR_EMAIL, l2: __ENV.L2_EMAIL, mgr2: __ENV.MGR2_EMAIL };   // Keycloak users (soc_manager, analyst_l2, a second tenant's manager)
+if (!EMAILS.mgr || !EMAILS.l2) throw new Error('set MGR_EMAIL and L2_EMAIL (users that exist in the Keycloak realm)');
+const EVENT_FILES = (__ENV.EVENT_FILES || '').split(',').filter(Boolean);   // container paths of Mordor JSON-lines files, see run.sh
+if (!EVENT_FILES.length) throw new Error('set EVENT_FILES (run.sh passes the fetched Mordor telemetry)');
 
 const ingestEvents = new Counter('tp_ingest_events');
 const ingestAccepted = new Counter('tp_ingest_accepted');
@@ -35,7 +47,7 @@ const runComplete = new Trend('tp_investigation_complete_ms', true);
 // end-to-end lag: ingest one uniquely tagged event, poll until its alert is visible (async intake: ack != processed)
 const ingestLag = new Trend('tp_ingest_lag_ms', true);
 const LAG_PER_MIN = Number(__ENV.LAG_PER_MIN || 12);
-const TENANTS = Number(__ENV.TENANTS || 2);   // ingest spread over acme (+ globex)
+const TENANTS = EMAILS.mgr2 ? Number(__ENV.TENANTS || 2) : 1;   // ingest spread over the first tenant (+ a second one when MGR2_EMAIL is set)
 const TERMINAL = ['completed', 'degraded', 'needs_review', 'failed', 'cancelled', 'timed_out'];
 
 const ratePerSec = (eps) => Math.max(1, Math.round(eps / BATCH));
@@ -89,30 +101,44 @@ export const options = {
   noConnectionReuse: false,
 };
 
+const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 function login(email) {
-  const r = http.post(`${BASE}/v1/auth/login`, JSON.stringify({ email, password: PASSWORD }),
-    { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /auth/login' } });
-  if (r.status !== 200) throw new Error(`login ${email} -> HTTP ${r.status} ${r.body && r.body.slice(0, 200)}`);
+  const cfg = http.get(`${BASE}/v1/auth/oidc/config`, { tags: { name: 'GET /auth/oidc/config' } }).json('data');
+  if (!cfg || !cfg.enabled) throw new Error('the API reports OIDC sign-in is not configured');
+  const verifier = encoding.b64encode(crypto.randomBytes(48), 'rawurl');
+  const challenge = encoding.b64encode(crypto.sha256(verifier, 'binary'), 'rawurl');
+  const nonce = encoding.b64encode(crypto.randomBytes(16), 'rawurl');
+  const params = { redirects: 0, jar: new http.CookieJar(), tags: { name: 'IdP login' } };
+  const auth = http.get(`${cfg.authorization_endpoint}?${q({ client_id: cfg.client_id, response_type: 'code', scope: cfg.scopes || 'openid profile email',
+    redirect_uri: cfg.redirect_uri, state: nonce.slice(0, 8), nonce, code_challenge: challenge, code_challenge_method: 'S256' })}`, params);
+  const form = auth.body && auth.body.match(/<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"/);
+  if (!form) throw new Error(`IdP showed no login form for ${email} (HTTP ${auth.status})`);
+  const post = http.post(form[1].replace(/&amp;/g, '&'), { username: email, password: PASSWORD, credentialId: '' }, params);
+  const loc = post.headers.Location || post.headers.location || '';
+  const code = (loc.match(/[?&]code=([^&]+)/) || [])[1];
+  if (!code) throw new Error(`IdP refused the login for ${email} (HTTP ${post.status})`);
+  const r = http.post(`${BASE}/v1/auth/oidc/callback`, JSON.stringify({ code: decodeURIComponent(code), code_verifier: verifier, redirect_uri: cfg.redirect_uri, nonce }),
+    { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /auth/oidc/callback' } });
+  if (r.status !== 200) throw new Error(`oidc callback ${email} -> HTTP ${r.status} ${r.body && r.body.slice(0, 200)}`);
   return r.json('data.token');
 }
 
 export function setup() {
-  const mgr = login('manager+load@acme.test');
-  const l2 = login('l2+load@acme.test');
-  const mgr2 = login('manager+load@globex.test');
+  const mgr = login(EMAILS.mgr);
+  const l2 = login(EMAILS.l2);
+  const mgr2 = TENANTS > 1 ? login(EMAILS.mgr2) : mgr;
   const h = { headers: { Authorization: `Bearer ${mgr}` } };
   const alerts = http.get(`${BASE}/v1/alerts?limit=200`, h).json('data') || [];
   const detail = alerts.filter((a) => ['critical', 'high'].includes(a.priority)).map((a) => a.id);
   const fresh = alerts.filter((a) => ['new', 'triaging'].includes(a.status)).map((a) => a.id);
   const cases = http.get(`${BASE}/v1/cases?limit=20`, h).json('data') || [];
-  if (!alerts.length) throw new Error('no alerts visible: is the load-test seed loaded?');
+  if (!alerts.length) throw new Error('no alerts visible: load real data first (scripts/datasets/replay.py, then let the Wazuh connector poll)');
   console.log(`setup: ${alerts.length} alerts, ${detail.length} high/critical, ${fresh.length} kickoff candidates, ${cases.length} cases`);
   return { mgr, l2, mgr2, t0: Date.now(), detail: detail.length ? detail : alerts.map((a) => a.id), fresh: fresh.length ? fresh : alerts.map((a) => a.id) };
 }
 
 // Access tokens live 15 min (TP_JWT_TTL_S=900) and a gate run is longer: after 12 min each VU signs in again (once per role).
 const TOKEN_REFRESH_MS = Number(__ENV.TOKEN_REFRESH_MIN || 55) * 60 * 1000;
-const EMAILS = { mgr: 'manager+load@acme.test', l2: 'l2+load@acme.test', mgr2: 'manager+load@globex.test' };
 const vuTokens = {};
 function tok(d, role) {
   if (Date.now() - d.t0 < TOKEN_REFRESH_MS) return d[role];
@@ -126,32 +152,53 @@ function tok(d, role) {
 const auth = (t, extra = {}) => ({ Authorization: `Bearer ${t}`, 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip', ...extra });
 const uid = () => `${exec.vu.idInTest}-${exec.scenario.iterationInTest}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
 
-const RULES = [
-  ['5710', 'sshd: Attempt to login using a non-existent user', 5, ['authentication_failed']],
-  ['5503', 'PAM: User login failed.', 5, ['authentication_failed']],
-  ['92057', 'Powershell process spawned with encoded command', 12, ['windows', 'powershell']],
-  ['60106', 'Windows logon success: possible lateral movement', 9, ['windows', 'authentication_success']],
-  ['31103', 'SQL injection attempt', 7, ['web', 'attack']],
-  ['87105', 'VirusTotal: malicious file detected', 12, ['virustotal']],
-  ['550', 'Integrity checksum changed', 7, ['ossec', 'syscheck']],
-  ['18152', 'Multiple Windows logon failures', 10, ['windows', 'authentication_failures']],
-];
+// the same table and field skip-list replay.py uses (scripts/datasets/windows_event_rules.json)
+const RULES = JSON.parse(open('/replay/windows_event_rules.json'));
+const INTERESTING = new Map(RULES.interesting.map(([ch, id, what, level]) => [`${ch}|${id}`, [what, level]]));
+const SKIP = new Set(RULES.skip_fields);
+const camel = (k) => (k ? k[0].toLowerCase() + k.slice(1) : k);
+const keyOf = (ev) => `${ev.Channel || ev.channel || ''}|${parseInt(ev.EventID, 10)}`;
+const EVENTS = new SharedArray('real-events', () => {   // parsed once, shared by every VU
+  const out = [];
+  for (const f of EVENT_FILES) {
+    for (const line of open(f).split('\n')) {
+      if (!line.trim()) continue;
+      let ev;
+      try { ev = JSON.parse(line); } catch (e) { continue; }   // a truncated upstream line: skipped, not repaired
+      if (ev && typeof ev === 'object' && INTERESTING.has(keyOf(ev))) out.push(ev);
+    }
+  }
+  if (!out.length) throw new Error('no usable events in EVENT_FILES');
+  return out;
+});
 
-function wazuhEvent(i) {
-  const [rid, desc, level, groups] = RULES[Math.floor(Math.random() * RULES.length)];
-  const host = `lt-host-${Math.floor(Math.random() * 400)}`;
+// The n-th real event as a Wazuh alert (replay.py's to_alert): content from the dataset, timestamp = now, id unique per send.
+function wazuhEvent(n) {
+  const ev = EVENTS[n % EVENTS.length];
+  const [what, level] = INTERESTING.get(keyOf(ev));
+  const host = ev.Hostname || ev.Computer || 'unknown-host';
+  const now = new Date().toISOString();
+  const eventdata = {};
+  for (const [k, v] of Object.entries(ev)) {
+    if (SKIP.has(k) || v === null || v === '') continue;
+    eventdata[camel(k)] = ['string', 'number', 'boolean'].includes(typeof v) ? v : JSON.stringify(v);
+  }
+  const chan = ev.Channel || ev.channel || '';
+  const eid = parseInt(ev.EventID, 10);
   return {
-    timestamp: new Date().toISOString().replace('Z', '+0000'),
-    id: `lt-${uid()}-${i}`,
-    rule: { level, id: rid, description: desc, groups },
-    agent: { id: String(100 + Math.floor(Math.random() * 400)), name: host, ip: `10.20.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` },
-    data: { srcip: `203.0.113.${Math.floor(Math.random() * 250)}`, srcuser: `user${Math.floor(Math.random() * 50)}` },
-    full_log: `load-test event ${i} ${desc}`,
+    timestamp: now.replace('Z', '+0000'), '@timestamp': now, id: `lt-${uid()}-${n}`,
+    agent: { id: '000', name: host }, manager: { name: 'tp-loadtest' },
+    rule: { id: `tp-replay-${eid}`, level, description: `${what} (Windows ${chan} ${eid}) from otrf-mordor`, groups: ['windows', 'replay', 'otrf-mordor'], firedtimes: 1, mail: false },
+    decoder: { name: 'windows_eventchannel' }, location: 'EventChannel',
+    data: { win: { system: { eventID: String(eid), channel: chan, computer: host, providerName: ev.SourceName || ev.ProviderName || '', systemTime: now }, eventdata } },
+    full_log: String(ev.Message || '').slice(0, 2000),
+    replay: { dataset: 'otrf-mordor', original_timestamp: ev['@timestamp'] || null, source: 'loadtest', index: n % EVENTS.length },
   };
 }
 
 export function ingest(d) {
-  const events = Array.from({ length: BATCH }, (_, i) => wazuhEvent(i));
+  const base = exec.scenario.iterationInTest * BATCH;   // walk the real events in order, one per send
+  const events = Array.from({ length: BATCH }, (_, i) => wazuhEvent(base + i));
   const r = http.post(`${BASE}/v1/ingest/events`, JSON.stringify({ source: 'wazuh', events }),
     { headers: auth(tok(d, TENANTS > 1 && exec.scenario.iterationInTest % 2 ? 'mgr2' : 'mgr'), { 'Idempotency-Key': `lt-${uid()}` }),
       tags: { name: 'POST /ingest/events' }, timeout: '60s',
@@ -224,10 +271,12 @@ export function report(d) {
 }
 
 export function lagprobe(d) {
-  // one event on a host name nobody else uses; lag = from sending it until its alert is listed (ingest + queue + processing)
+  // a real event whose host name is replaced by a tag nobody else uses, so its alert can be found; lag = from sending it until that alert is listed
+  // (ingest + queue + processing). The tag is the only edit: the probe measures latency, not detection quality.
   const host = `lagprobe-${uid()}`;
-  const ev = wazuhEvent(0);
+  const ev = wazuhEvent(exec.scenario.iterationInTest);
   ev.agent.name = host;
+  ev.data.win.system.computer = host;
   ev.id = `lp-${uid()}`;
   const t0 = Date.now();
   const r = http.post(`${BASE}/v1/ingest/events`, JSON.stringify({ source: 'wazuh', events: [ev] }),

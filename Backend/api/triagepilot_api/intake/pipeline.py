@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
+from tp_enrichment import DatasetUnavailable
 from tp_ingestion import BlobIntegrityError, BlobStore
 from tp_normalization import normalize
 from tp_telemetry import canonical_json, new_id, utcnow
@@ -41,6 +43,8 @@ from triagepilot_api.investigations import ai_plane
 from triagepilot_api.tenancy import network_labels
 from triagepilot_api.tenancy import scoring_policy as tenant_policy
 from triagepilot_api.trust import audit
+
+log = logging.getLogger("triagepilot.pipeline")
 
 _ORDER = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
@@ -176,9 +180,11 @@ MAX_REBUILD_EVENTS = 1000  # when the state has to be rebuilt from stored events
 
 
 def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: dict[tuple[str, str], Any] | None = None,
-                  net_labels: list[tuple[Any, str]] | None = None) -> tuple[list[Entity], list[Any]]:
+                  net_labels: list[tuple[Any, str]] | None = None, intel_status: dict[str, Any] | None = None) -> tuple[list[Entity], list[Any]]:
     """The asset criticality and threat-intel matches a score of this alert uses (observed-only assets have no criticality: a missing input, never 0). ``net_labels``: the
-    tenant's labelled address ranges in force (``network_labels.compile_labels``); every ip entity of the alert inside one is added as a labelled ip entity (no criticality)."""
+    tenant's labelled address ranges in force (``network_labels.compile_labels``); every ip entity of the alert inside one is added as a labelled ip entity (no criticality).
+    ``intel_status``: when the intel datasets are unavailable the alert is still scored (ingest must not stop), WITHOUT intel, and ``intel_status["unavailable"]`` is set so the
+    caller records it on the alert: a score made without intel says so, it is never presented as "no matches"."""
     assets: list[Entity] = []
     intel = []
     seen_ind: set[str] = set()
@@ -198,7 +204,15 @@ def score_context(db: Session, enrich: Enrichment, alert: AlertRow, assets_by: d
                 assets.append(Entity(kind=ent.kind, value=ent.value, criticality=a.criticality, labels=a.labels))
         elif ent.kind in {"ip", "domain", "file_hash", "url"} and _is_public(ent.value) and ent.value not in seen_ind:
             seen_ind.add(ent.value)
-            intel.extend(enrich.intel.lookup(ent.value))
+            if intel_status is not None and intel_status.get("unavailable"):
+                continue  # one failure per alert is enough: the datasets do not come back mid-loop
+            try:
+                intel.extend(enrich.intel.lookup(ent.value))
+            except DatasetUnavailable as exc:
+                if intel_status is None:
+                    raise  # a caller that cannot record it (a live-context read) gets the 503 from the central handler
+                intel_status["unavailable"] = True
+                log.error("scoring alert %s without threat intel: %s", alert.id, exc)
     return assets, intel
 
 
@@ -234,7 +248,8 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
         events = [event_out(r) for r in rows]
     if net_labels is None:  # only a tenant whose policy has the spray rule has any use for the labels: nobody else pays for the lookup
         net_labels = network_labels.load_compiled(db, alert.tenant_id, now) if network_labels.policy_has_spray(policy) else []
-    assets, intel = score_context(db, enrich, alert, assets_by, net_labels)
+    intel_status: dict[str, Any] = {}
+    assets, intel = score_context(db, enrich, alert, assets_by, net_labels, intel_status)
     if incremental:
         if state is None:
             from tp_risk_engine import AlertScoreState
@@ -247,7 +262,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
             ScoreInputs(tenant_id=alert.tenant_id, alert_id=alert.id, events=events, asset_context=assets, intel_matches=intel), policy)
     alert.score = result.model_dump(mode="json")
     alert.score_inputs = {"asset_context": [a.model_dump(mode="json") for a in assets], "intel_matches": [i.model_dump(mode="json") for i in intel],
-                          "occurrence_count": alert.occurrence_count, "recorded_at": now.isoformat().replace("+00:00", "Z")}
+                          "intel_status": "unavailable" if intel_status.get("unavailable") else "ok", "occurrence_count": alert.occurrence_count, "recorded_at": now.isoformat().replace("+00:00", "Z")}
     alert.needs_review = "route:human_review" in result.reason_codes
     alert.risk_score = result.score
     override = alert.priority_override

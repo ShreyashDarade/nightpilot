@@ -1,9 +1,9 @@
 {
  "source": "tests/contract/rbac_expectations.json vs tests/contract/rbac_probe.py",
- "operations": 155,
+ "operations": 159,
  "cells": {
-  "allow": 446,
-  "deny": 576,
+  "allow": 450,
+  "deny": 600,
   "unspecified": 0,
   "exempt": 63
  },

@@ -1,0 +1,85 @@
+{{- if .Values.pdfRenderer.enabled }}
+{{- $fn := include "tp.fullname" . -}}
+# Server-side PDF for case and report exports: the WeasyPrint render service built from deploy/prod/pdf (no browser engine).
+# Basic auth with the shared pdfRendererPassword secret key (the API sends it, this pod reads it from a file); the document can load nothing (data: URIs only).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-pdf-renderer
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: pdf-renderer
+spec:
+  replicas: {{ .Values.pdfRenderer.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tp.selector" (dict "root" . "component" "pdf-renderer") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "pdf-renderer") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 1001
+        runAsGroup: 1001
+      containers:
+        - name: pdf-renderer
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.pdf) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: PDF_RENDERER_USER, value: tp-api}
+            - {name: PDF_RENDERER_PASSWORD_FILE, value: /run/secrets/tp/pdf_renderer_password}
+            - {name: PDF_RENDER_TIMEOUT_S, value: {{ .Values.pdfRenderer.timeoutSeconds | quote }}}
+            - {name: PDF_MAX_CONCURRENCY, value: {{ .Values.pdfRenderer.maxConcurrency | quote }}}
+            - {name: PDF_QUEUE_WAIT_S, value: {{ .Values.pdfRenderer.queueWaitSeconds | quote }}}
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          resources:
+            {{- toYaml .Values.pdfRenderer.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: secret, mountPath: /run/secrets/tp, readOnly: true}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 512Mi}
+        - name: secret
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            items:
+              - {key: {{ .Values.existingSecretKeys.pdfRendererPassword }}, path: pdf_renderer_password}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-pdf-renderer
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: pdf-renderer
+spec:
+  selector:
+    {{- include "tp.selector" (dict "root" . "component" "pdf-renderer") | nindent 4 }}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+{{- end }}

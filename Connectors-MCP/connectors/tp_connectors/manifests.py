@@ -94,11 +94,26 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
             {"name": "sources", "label": "Sources covered by the signature", "type": "string", "required": False, "help": "Comma separated ingest sources (wazuh, elastic, proxy, ...). Empty = every pushed source."},
         ),
     ),
-    "mock_edr": ConnectorManifest(
-        "mock_edr", "1.0", title="Simulated EDR", category="response",
-        description="A simulated response connector for demos and tests; no real system is touched.",
+    "wazuh_response": ConnectorManifest(
+        "wazuh_response", "1.0", title="Wazuh active response", category="response",
+        description="Runs approved actions as Wazuh active response through the manager's API: firewall-drop for block_ip, disable-account for disable_account, "
+                    "isolate-host (TriagePilot's script; Wazuh ships none) for isolate_host. An action is reported executed only after the manager's own "
+                    "active-response alert confirms the agent ran it.",
         supported_actions=_ACTIONS, capabilities=("actions",),
-        required_scopes=("response:execute",), known_limitations=("simulated: no real infrastructure is touched",),
+        required_scopes=("Wazuh API user allowed to run active response (role: active-response)",), egress_destinations=("your Wazuh manager API", "your Wazuh indexer"),
+        required_config=("manager_url", "indexer_url"), fields_collected=("action type, target, approval record, idempotency key (no evidence content)",),
+        supported_versions=("Wazuh 4.12",), secret_label="Wazuh API password",
+        secret_format="the password of the Wazuh API user (stored by reference only)",
+        rate_limit="One API call per approved action.",
+        retry_policy="The command is queued once per execute call; the Wazuh API does not de-duplicate, so a repeat call for the same idempotency key must be prevented by the caller.",
+        known_limitations=("block_ip and disable_account run on the configured agent_ids only", "isolate_host needs the isolate-host script installed on the agent",
+                           "the manager API confirms queueing, not execution: confirmation comes from the agent's active-response alert"),
+        config_fields=(
+            {"name": "manager_url", "label": "Wazuh manager API URL", "type": "url", "required": True, "help": "https://<manager>:55000"},
+            {"name": "indexer_url", "label": "Wazuh indexer URL (to confirm the effect)", "type": "url", "required": True, "help": "http(s)://<indexer>:9200"},
+            {"name": "username", "label": "Wazuh API user", "type": "string", "required": True, "help": "the API user whose password is the secret"},
+            {"name": "agent_ids", "label": "Agent ids that enforce block_ip / disable_account", "type": "string", "required": True, "help": "comma separated Wazuh agent ids, e.g. 001,002"},
+        ),
     ),
     "webhook_action": ConnectorManifest(
         "webhook_action", "1.0", title="Response bridge (signed webhook)", category="response",
@@ -122,8 +137,8 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
         ),
     ),
     "threat_intel": ConnectorManifest(
-        "threat_intel", "1.0", title="Threat intelligence", category="intel", egress_destinations=("offline-bundle",),
-        known_limitations=("offline sample IOC bundle only in Phase 1",),
+        "threat_intel", "1.0", title="Threat intelligence", category="intel", egress_destinations=("local copy of the CISA KEV catalog and MITRE ATT&CK",),
+        known_limitations=("answers from the fetched CISA KEV catalog and ATT&CK release only; no IP/domain/hash reputation feed is configured",),
     ),
 }
 
@@ -139,11 +154,9 @@ def run_connection_test(connector_type: str, config: dict, has_secret: bool) -> 
         if not config.get(key):
             ok = False
             diag.append(f"Missing required setting '{key}'.")
-    if connector_type in {"wazuh", "elastic", "webhook_action", "jira", "servicenow"} and not has_secret:
+    if connector_type in {"wazuh", "elastic", "webhook_action", "wazuh_response", "jira", "servicenow"} and not has_secret:
         ok = False
         diag.append("No credential configured. Provide a secret (it is stored by reference only).")
     if ok:
         diag.append("Configuration is valid.")
-        if connector_type == "mock_edr":
-            diag.append("Simulated connector ready; actions are not executed against real systems.")
     return ok, diag

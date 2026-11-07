@@ -21,7 +21,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 OUT="$ROOT/deploy/prod/out/security"; mkdir -p "$OUT"
-TAG=${TP_IMAGE_TAG:-restructure}
+TAG=${TP_IMAGE_TAG:-r2-t1}
 IMAGES=${SCAN_IMAGES:-"tp-prod-api tp-prod-worker tp-prod-web tp-prod-egress tp-prod-postgres tp-prod-backup tp-prod-pdf"}
 SKIP=${SKIP:-}
 BASE=${SCAN_BASE:-https://triagepilot.localhost:8443}
@@ -202,7 +202,7 @@ if ! skip promptfoo; then
   note "## promptfoo (LLM red team against the local open model)"
   mkdir -p "$OUT/promptfoo"
   if docker ps --format '{{.Names}}' | grep -q '^tp-prod-ollama-1$'; then
-    D run --rm --network tp-prod_workers_internal -v "$HERE/promptfoo:/cfg:ro" -v "$OUT/promptfoo:/out" -e PROMPTFOO_DISABLE_TELEMETRY=1 -e PROMPTFOO_DISABLE_UPDATE=1 \
+    D run --rm --network tp-prod_workers_internal -v "$HERE/promptfoo:/cfg:ro" -v "$OUT/promptfoo:/out" -e OLLAMA_BASE_URL=http://ollama:11434 -e PROMPTFOO_DISABLE_TELEMETRY=1 -e PROMPTFOO_DISABLE_UPDATE=1 \
       ghcr.io/promptfoo/promptfoo:latest promptfoo eval -c /cfg/promptfooconfig.yaml -o /out/results.json --no-cache > "$OUT/promptfoo/run.log" 2>&1
     rc=$?
     tail -n 6 "$OUT/promptfoo/run.log" | sed 's/^/    /' | tee -a "$SUMMARY"

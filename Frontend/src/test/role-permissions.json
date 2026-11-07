@@ -137,6 +137,7 @@
     "investigations:read",
     "investigations:start",
     "kill_switch:tenant",
+    "knowledge:manage",
     "notifications:manage",
     "notifications:read",
     "overview:read",

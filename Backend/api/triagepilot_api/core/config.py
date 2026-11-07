@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     secrets_key_file: str | None = None  # TP_SECRETS_PROVIDER=file: path of a mounted secret (first line = current key)
     kms_adapter: str | None = None  # TP_SECRETS_PROVIDER=kms: "package.module:Class" implementing secrets_box.Kms
     ollama_url: str | None = None  # local model endpoint (no key, no hosted egress); unset = Ollama unavailable
+    embed_model: str = "nomic-embed-text"  # TP_EMBED_MODEL: the Ollama embedding model the knowledge search embeds documents and queries with
     worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     run_deadline_s: int = 90
@@ -144,8 +145,8 @@ class Settings(BaseSettings):
     ingest_queue_wait_ms: int = 3000  # a batch waits at most this long for its tenant's turn (ingest of one tenant is serialized); then 503 + Retry-After
     chromium_path: str | None = None  # TP_CHROMIUM_PATH: the Chromium/Chrome/Edge binary for server-side PDF (unset = look it up)
     chromium_no_sandbox: bool = False  # TP_CHROMIUM_NO_SANDBOX=1 only when the container runs as root without user namespaces
-    pdf_timeout_s: float = 30.0
-    pdf_renderer_url: str | None = None  # TP_PDF_RENDERER_URL: a Gotenberg-compatible sidecar (http://pdf-renderer:3000); when set it is used INSTEAD of a local Chromium
+    pdf_timeout_s: float = 60.0  # TP_PDF_TIMEOUT_S: how long one PDF render may take (the WeasyPrint service in deploy/prod/pdf is set to 55 s, so this one outlasts it)
+    pdf_renderer_url: str | None = None  # TP_PDF_RENDERER_URL: the WeasyPrint PDF render service (deploy/prod/pdf, http://pdf-renderer:3000, POST /convert/html); when set it is used INSTEAD of a local Chromium
     pdf_renderer_user: str | None = None  # TP_PDF_RENDERER_USER / TP_PDF_RENDERER_PASSWORD (or _FILE): HTTP basic auth for the sidecar
     pdf_renderer_password: str | None = None
     pdf_max_concurrency: int = 2

@@ -23,6 +23,7 @@ from typing import Any, get_args
 from triagepilot_schemas import ChainStageName, Priority
 
 CHAIN_POLICY_VERSION = "chain-policy-1.0"
+CHAIN_POLICY_V1_1_VERSION = "chain-policy-1.1"
 
 # stage -> (rank in the kill chain, bonus points when the stage is observed)
 STAGES: dict[str, tuple[int, float]] = {
@@ -205,6 +206,59 @@ def register_chain_policy(policy: ChainPolicy) -> None:
     CHAIN_POLICIES[policy.version] = policy
 
 
+def chain_policy_v1_1() -> ChainPolicy:
+    """1.0 with ATT&CK as the loaded release defines it (NOT the default until adopted; 1.0 is untouched so recorded incident scores reproduce).
+
+    Two things change, both derived from the release through tp_enrichment.resolve() (no copied table):
+      * ids: every technique rule whose id the release revoked gets a twin rule on the replacement id, so `T1562` (revoked, now `T1685`) keeps mapping for sensors that already emit the new
+        ids. A twin is a separate rule on purpose: a technique rule records WHICH technique matched, and that stays true.
+      * stage: the release split the "defense evasion" tactic into "stealth" and "defense impairment" (ChainStageName carries both beside the readable legacy name). Each rule that 1.0
+        sent to defense_evasion goes to the stage(s) that the technique's current tactics name; the audit-log rules (event types, no technique) are log clearing, which the release places by T1070.001's
+        current tactic. Both new stages keep the old stage's rank and bonus. Consequence, stated: a chain that held one defense_evasion stage can now hold two distinct stages (stealth and defense_impairment),
+        so min_stages shapes can fire on it. An unknown/deprecated id in the policy raises instead of being silently dropped.
+    """
+    from tp_enrichment import resolve
+
+    from .attack_ids import aliases
+
+    legacy = "defense_evasion"
+    new_stages = ("stealth", "defense_impairment")
+
+    def stages_for(technique: str) -> list[str]:
+        found = [t.replace("-", "_") for t in resolve(technique).tactics if t.replace("-", "_") in new_stages]
+        if not found:
+            raise ValueError(f"{technique} is a defense_evasion rule in chain-policy-1.0 but the loaded ATT&CK release gives it no stealth or defense-impairment tactic")
+        return found
+
+    rules: list[dict[str, Any]] = []
+    for r in DEFAULT_CHAIN_POLICY.stage_rules:
+        if r.get("stage") != legacy:
+            rules.append(dict(r))
+            if "technique" in r:
+                rules.extend({**r, "technique": alias} for alias in aliases(r["technique"])[1:])
+            continue
+        if "technique" in r:
+            for alias in aliases(r["technique"]):
+                rules.extend({**r, "technique": alias, "stage": st} for st in stages_for(alias))
+        else:  # audit_log_deleted / audit_log_tampered: log clearing
+            rules.extend({**r, "stage": st} for st in stages_for("T1070.001"))
+    base = DEFAULT_CHAIN_POLICY
+    rank, bonus = base.stages[legacy]
+    stages = {k: v for k, v in base.stages.items() if k != legacy} | {st: (rank, bonus) for st in new_stages}
+    chain_rules = []
+    for cr in base.chain_rules:
+        cr = dict(cr)
+        for key in ("requires_any", "and_any", "stages_all"):
+            if legacy in cr.get(key, []):
+                cr[key] = [x for x in cr[key] if x != legacy] + (list(new_stages) if key != "stages_all" else [])
+        chain_rules.append(cr)
+    return ChainPolicy(version=CHAIN_POLICY_V1_1_VERSION, stages=stages, stage_rules=rules, chain_rules=chain_rules, anchor_weight=base.anchor_weight,
+                       contribution_floor=base.contribution_floor, progression_per_stage=base.progression_per_stage, progression_cap=base.progression_cap,
+                       link_points=dict(base.link_points), exempt_fields=base.exempt_fields)
+
+
 def get_chain_policy(version: str) -> ChainPolicy:
     """The exact policy a recorded incident score was computed with."""
+    if version == CHAIN_POLICY_V1_1_VERSION and version not in CHAIN_POLICIES:
+        register_chain_policy(chain_policy_v1_1())  # built on first use: it needs the ATT&CK release, which is not loaded at import
     return CHAIN_POLICIES[version]

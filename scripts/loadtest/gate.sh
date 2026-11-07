@@ -1,5 +1,5 @@
 #!/bin/sh
-# Release gate 5 in one command: boot the prod stack with the load-test overlay (seeded data, audited break-glass login),
+# Release gate 5 in one command: boot the prod stack (real replayed data and Keycloak users, see run.sh),
 # wait until it is healthy, run the mixed steady-state + 2x burst + recovery test over TLS, and print PASS/FAIL against the
 # SLOs (spec 14.1, docs/contracts/api.md). Exit code 0 = gate passed.
 #
@@ -17,7 +17,7 @@ P=${TP_COMPOSE_PROJECT:-tp-prod}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 command -v cygpath >/dev/null 2>&1 && ROOT=$(cygpath -m "$ROOT")
 export MSYS_NO_PATHCONV=1
-dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" -f "$ROOT/deploy/prod/docker-compose.loadtest.yml" "$@"; }
+dc() { $D compose -p "$P" -f "$ROOT/deploy/prod/docker-compose.yml" "$@"; }
 [ -s "$ROOT/deploy/prod/secrets/jwt_secret" ] || sh "$ROOT/deploy/prod/init-secrets.sh"
 if [ "${BUILD:-1}" = 1 ]; then
   echo "== build our images"
@@ -28,7 +28,7 @@ if [ "${RESET:-1}" = 1 ]; then
   echo "== reset: remove the ${P} load-test volumes (RESET=0 keeps them)"
   dc down -v --remove-orphans
 fi
-echo "== boot (seed; the first seed takes a few minutes)"
+echo "== boot"
 dc up -d --wait --wait-timeout 900 --scale intake-worker="${INTAKE_WORKERS:-1}" --scale api="${API_REPLICAS:-1}"
 echo "== load test: EPS=${EPS:-500} BATCH=${BATCH:-25} steady=${STEADY_S:-300}s burst=${BURST_S:-60}s recovery=${RECOVER_S:-600}s"
 set +e

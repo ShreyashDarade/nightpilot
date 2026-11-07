@@ -51,6 +51,9 @@ spec:
             - configMapRef: {name: {{ $fn }}-config}
           env:
             {{- include "tp.apiEnv" . | nindent 12 }}
+            {{- if .Values.pdfRenderer.enabled }}
+            {{- include "tp.secretEnv" (dict "root" . "env" "TP_PDF_RENDERER_PASSWORD" "key" .Values.existingSecretKeys.pdfRendererPassword) | nindent 12 }}
+            {{- end }}
           readinessProbe:
             httpGet: {path: /readyz, port: http}
             periodSeconds: 10
@@ -73,9 +76,18 @@ spec:
             - {name: tmp, mountPath: /tmp}
             - {name: data, mountPath: /app/data}
             - {name: secrets-key, mountPath: /run/secrets/tp, readOnly: true}
+{{- if .Values.datasets.enabled }}
+            - {name: datasets, mountPath: /app/datasets, readOnly: true}
+{{- end }}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 64Mi}
+{{- if .Values.datasets.enabled }}
+        - name: datasets   # real threat-intel datasets, read-only: see `datasets` in values.yaml
+          persistentVolumeClaim:
+            claimName: {{ include "tp.datasetsClaim" . }}
+            readOnly: true
+{{- end }}
         - name: data   # shared with the intake workers (raw payloads + evidence): see dataVolume in values.yaml
           persistentVolumeClaim:
             claimName: {{ include "tp.dataClaim" . }}

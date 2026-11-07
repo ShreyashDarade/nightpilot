@@ -11,6 +11,7 @@ image:
   worker: tp-prod-worker
   web: tp-prod-web
   egress: tp-prod-egress
+  pdf: tp-prod-pdf             # WeasyPrint render service (deploy/prod/pdf), no browser engine
 
 existingSecret: triagepilot-secrets
 existingSecretKeys:
@@ -22,6 +23,7 @@ existingSecretKeys:
   redisPassword: redis_password
   metricsToken: metrics_token
   oidcClientSecret: oidc_client_secret
+  pdfRendererPassword: pdf_renderer_password   # shared by the API and the PDF render service (basic auth between them)
 
 publicUrl: https://triagepilot.example.com
 
@@ -111,6 +113,38 @@ egressGateway:
   resources:
     requests: {cpu: 20m, memory: 32Mi}
     limits: {cpu: 500m, memory: 64Mi}
+
+# Server-side PDF (case and report exports): the WeasyPrint service from deploy/prod/pdf. Reachable only from the API pods (NetworkPolicy), no egress at all.
+pdfRenderer:
+  enabled: true
+  replicas: 1
+  timeoutSeconds: 60          # wall-clock kill per render
+  maxConcurrency: 2           # renders at once per pod; the rest wait up to queueWaitSeconds, then the API answers 503 RENDERER_UNAVAILABLE
+  queueWaitSeconds: 5
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+# Real threat-intelligence datasets the API, the intake workers and the AI worker read at /app/datasets (read-only): CISA KEV, MITRE ATT&CK STIX, Sigma rules,
+# and the OTRF Mordor / EVTX-ATTACK-SAMPLES telemetry. They are NOT in the images. Two ways to fill the volume:
+#   1. fetch (default): a Helm hook Job runs scripts/datasets/datasets.py (a copy is in files/datasets.py) and then files/datasets_verify.py, which recomputes every
+#      sha256 in MANIFEST.json; the Job fails, and the release with it, if any file does not match. It needs outbound HTTPS to github.com and www.cisa.gov.
+#   2. offline / air-gapped: set fetch.enabled=false and datasets.existingClaim to a claim you filled yourself. On a connected host run
+#        python scripts/datasets/datasets.py fetch --dest datasets && python deploy/helm/triagepilot/files/datasets_verify.py datasets && tar czf datasets.tgz datasets
+#      move datasets.tgz across, copy it into the claim (for example `kubectl cp` into a pod that mounts it, then `tar xzf` into the claim's root), and run
+#      `python datasets_verify.py <mount>` there before installing. The chart never fetches when fetch.enabled=false.
+datasets:
+  enabled: true
+  existingClaim: ""
+  storageClassName: ""
+  accessMode: ReadWriteMany      # mounted read-only by several pods; ReadWriteOnce works with a single node
+  size: 2Gi
+  fetch:
+    enabled: true
+    only: [mitre-cti, sigma, cisa-kev, otrf-mordor, evtx-attack]   # abusech needs your own Auth-Key (a Secret named by authKeySecret), so it is not in the default set
+    authKeySecret: ""            # optional Secret with key ABUSECH_AUTH_KEY; add `abusech` to `only` to use it
+    image: public.ecr.aws/docker/library/python:3.11.18-slim-trixie
+    backoffLimit: 2
 
 migrations:
   enabled: true              # Helm pre-install/pre-upgrade hook: alembic upgrade head (schema owner)

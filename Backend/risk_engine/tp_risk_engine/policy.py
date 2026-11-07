@@ -13,6 +13,7 @@ POLICY_V1_1_VERSION = "risk-policy-1.1"
 POLICY_V1_2_VERSION = "risk-policy-1.2"
 POLICY_V1_3_VERSION = "risk-policy-1.3"
 POLICY_V1_4_VERSION = "risk-policy-1.4"
+POLICY_V1_5_VERSION = "risk-policy-1.5"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -229,6 +230,30 @@ def policy_v1_4(*, guard: float | None = V1_4_COMPLETENESS_GUARD, rules: list[di
     )
 
 
+# risk-policy-1.5 (NOT the default until the supervisor adopts it; 1.4 stays frozen so every stored score reproduces): the ATT&CK v20 matrix revoked ids the rules key on.
+#   * every rule technique that the loaded ATT&CK release revoked also matches its replacement (derived through tp_enrichment.resolve(), no copied table): log_clearing keys on
+#     T1070.001, which the release revoked in favour of T1685.005, so 1.4 silently stops forcing High for sensors that already emit the new id.
+#   * a technique an alert carries that the release reports as unknown or deprecated is listed in `missing_inputs` and `reason_codes` (`unresolved_technique:<id>:<status>`); it never scores silently.
+# Weights, thresholds, guard and dampening are exactly 1.4's, so any score difference between 1.4 and 1.5 comes from the technique ids and nothing else.
+def policy_v1_5() -> ScorePolicy:
+    from .attack_ids import with_current_technique_ids
+
+    p = policy_v1_4()
+    return ScorePolicy(
+        version=POLICY_V1_5_VERSION, weights=p.weights, thresholds=p.thresholds,
+        min_priority_rules=[with_current_technique_ids(r) for r in p.min_priority_rules],
+        high_requires_completeness=p.high_requires_completeness, dampening_rules=[dict(r) for r in p.dampening_rules],
+    )
+
+
+def resolves_techniques(policy: ScorePolicy) -> bool:
+    """True for policy versions that report technique ids the ATT&CK release cannot place (1.5 and later; a rule-pack suffix does not change it)."""
+    return policy.version.split("+")[0] in _RESOLVING_VERSIONS
+
+
+_RESOLVING_VERSIONS = {POLICY_V1_5_VERSION}
+
+
 def default_policy() -> ScorePolicy:
     return policy_v1_4()
 
@@ -249,6 +274,10 @@ def get_policy(version: str) -> ScorePolicy:
     if version in POLICIES:
         return POLICIES[version].model_copy(deep=True)
     base, *packs = version.split("+")
+    if base == POLICY_V1_5_VERSION and base not in POLICIES:
+        POLICIES[base] = policy_v1_5()  # built on first use: it needs the ATT&CK release (tp_enrichment), which is not loaded at import
+        if not packs:
+            return POLICIES[base].model_copy(deep=True)
     policy = POLICIES[base].model_copy(deep=True)
     for pack in packs:
         policy = with_rule_pack(policy, pack)

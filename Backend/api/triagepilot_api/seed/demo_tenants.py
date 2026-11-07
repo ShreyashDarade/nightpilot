@@ -6,6 +6,7 @@ password (see docs/contracts/api.md); they are hashed on write and never logged.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -129,7 +130,7 @@ def seed(anchor: datetime | None = None, reset: bool = False, history: bool = Tr
     with tenant_session("global") as db:  # shared corpus: RLS only lets the 'global' scope write these rows
         for d in _runbooks():
             db.merge(KnowledgeDocRow(id=d["id"], tenant_id="global", title=d["title"], text=d["text"], kind=d["kind"],
-                                     doc_metadata=d["metadata"]))
+                                     doc_metadata=d["metadata"], text_sha256=hashlib.sha256(d["text"].encode("utf-8")).hexdigest(), created_by="system:seed", created_at=utcnow()))
     counts: dict[str, int] = {}
     ids = SeqIds()
     for tid, profile in PROFILES.items():
@@ -143,7 +144,7 @@ def seed(anchor: datetime | None = None, reset: bool = False, history: bool = Tr
                                 labels=["service-account"] if user.startswith("svc-") else ["employee"],
                                 owner=None, source="idp", updated_at=now))
             for ctype, cname in [("wazuh", f"Wazuh ({profile.short})"), ("elastic", f"Elastic Security ({profile.short})"),
-                                 ("mock_edr", "Simulated EDR"), ("threat_intel", "Offline IOC sample feed")]:
+                                 ("threat_intel", "Offline IOC sample feed")]:
                 db.add(ConnectorRow(
                     id=f"con_{profile.short}_{ctype}", tenant_id=tid, type=ctype, name=cname,
                     secret_ref=f"secret://{tid}/{ctype}" if ctype in {"wazuh", "elastic"} else None,

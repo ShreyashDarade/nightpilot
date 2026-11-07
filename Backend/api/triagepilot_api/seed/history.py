@@ -273,10 +273,9 @@ class _Runner:
             self.at(decide_t, lambda: self.reject(act["id"]))
 
     def approve_and_execute(self, aid: str) -> None:
+        """Approve and stop there: executing needs a real response connector (a signed bridge or Wazuh active response), and a seeder must not invent one or its effect."""
         self.call("mgr", "POST", f"/v1/action-requests/{aid}/approvals", json={"decision": "approve", "reason": "Evidence reviewed; isolation is proportionate."})
-        self.cur[0] += timedelta(minutes=20)
-        self.call("l2", "POST", f"/v1/action-requests/{aid}/execute")
-        self.stats["executed"] += 1
+        self.stats["approved"] = self.stats.get("approved", 0) + 1
 
     def reject(self, aid: str) -> None:
         self.call("mgr", "POST", f"/v1/action-requests/{aid}/approvals", json={"decision": "reject", "reason": "Not enough evidence for a disruptive action yet."})

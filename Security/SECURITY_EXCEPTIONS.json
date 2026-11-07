@@ -1,49 +1,67 @@
 {
   "schema": "triagepilot.security-exceptions/v1",
-  "generated": "2026-10-29",
+  "generated": "2026-11-07",
   "scanner": "trivy 0.64.1 (HIGH, CRITICAL; OS + language packages)",
+  "exception_set_sha256": "f0005eb9f0b71051f32b424d43e57ea6cb0c475988060ae4d0d55951a3fd394a",
   "approval": {
     "proposed_by": "platform",
     "accepted_by": {
       "name": "Shreyashdarade555@gmail.com",
       "role": "product owner",
-      "date": "2026-10-29",
+      "date": "2026-11-07",
       "decision": "accepted",
-      "scope": "all 77 exceptions in this file (generated 2026-10-29)",
-      "exception_set_sha256": "46991675aa3ece803ce62cf1ebea122619e2dab3e0e9db07ac5ceb5736ec61ff",
-      "review_by": "2026-11-12"
+      "scope": "all 67 accepted exceptions in this file (generated 2026-11-07); entries with status 'proposed' are NOT covered",
+      "exception_set_sha256": "f0005eb9f0b71051f32b424d43e57ea6cb0c475988060ae4d0d55951a3fd394a",
+      "review_by": "2026-12-07",
+      "evidence": {
+        "how_recorded": "Recorded by lane T (Security/scan) from the product owner's answer as relayed by the supervisor session 'proj-hit-bc'. Lane T did not receive the answer from the owner directly and cannot verify the relay; the owner can confirm or revoke it by editing this file and regenerating (deploy/prod/bin/build_security_exceptions.py --acceptance).",
+        "same_signatory_as": "approval.previous_acceptance (2026-10-29, product owner)",
+        "question": "Six smaller groups (libexpat, libsqlite3, zlib, libminizip, libxi6 in base images; 13 HIGH, no upstream fix) and the existing 77 exceptions (your sign-off from 2026-10-29, review due 2026-11-12) need a decision. What should lane T do?",
+        "answer": "Record them, I sign off (Recommended)",
+        "answer_option_description": "Lane T writes each with its evidence and mitigation, renews the 77 for another review cycle, regenerates the signed hash; you approve the register as product owner.",
+        "given_in": "the supervisor session, in answer to the question above",
+        "scope_note": "The sign-off covers the exception set as generated on 2026-11-07 (see accepted_by.exception_set_sha256). Anything with status 'proposed' is outside it. libminizip and libxi6 disappeared with the Chromium renderer, so they no longer need an exception."
+      }
     },
-    "note": "Release gate 2 requires an owner's sign-off: set accepted_by (name, date) after review."
+    "note": "Release gate 2 requires an owner's sign-off on this exact exception set: accepted_by {name, role, date, decision, scope, exception_set_sha256, review_by}. A regeneration keeps the sign-off while the set is unchanged and clears it (keeping previous_acceptance) when findings are added or removed.",
+    "previous_acceptance": {
+      "name": "Shreyashdarade555@gmail.com",
+      "role": "product owner",
+      "date": "2026-10-29",
+      "exception_set_sha256": "46991675aa3ece803ce62cf1ebea122619e2dab3e0e9db07ac5ceb5736ec61ff",
+      "cleared_on": "2026-11-07",
+      "reason": "the exception set changed: new or removed findings need a fresh sign-off"
+    }
   },
   "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the review_by date or as soon as a fix is published, whichever is first.",
   "totals_by_image": {
-    "tp-prod-api:local": {
+    "tp-prod-api:r2-t1": {
       "CRITICAL": 0,
-      "HIGH": 44
+      "HIGH": 49
     },
-    "tp-prod-backup:local": {
-      "CRITICAL": 0,
-      "HIGH": 0
-    },
-    "tp-prod-egress:local": {
+    "tp-prod-backup:r2-t1": {
       "CRITICAL": 0,
       "HIGH": 0
     },
-    "tp-prod-pdf:local": {
-      "CRITICAL": 1,
-      "HIGH": 73
-    },
-    "tp-prod-postgres:local": {
-      "CRITICAL": 1,
-      "HIGH": 56
-    },
-    "tp-prod-web:local": {
+    "tp-prod-egress:r2-t1": {
       "CRITICAL": 0,
-      "HIGH": 1
+      "HIGH": 0
     },
-    "tp-prod-worker:local": {
+    "tp-prod-pdf:r2-t1": {
       "CRITICAL": 0,
-      "HIGH": 44
+      "HIGH": 53
+    },
+    "tp-prod-postgres:r2-t1": {
+      "CRITICAL": 1,
+      "HIGH": 61
+    },
+    "tp-prod-web:r2-t1": {
+      "CRITICAL": 0,
+      "HIGH": 2
+    },
+    "tp-prod-worker:r2-t1": {
+      "CRITICAL": 0,
+      "HIGH": 49
     }
   },
   "exceptions": [
@@ -56,14 +74,13 @@
       "fixed_version": null,
       "title": "libxml2: mingw-libxml2: libxml2: Denial of Service via crafted XML input due to use-after-free",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-12"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -74,16 +91,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -94,16 +111,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -114,16 +131,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -134,50 +151,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-12064",
-      "severity": "HIGH",
-      "package": "curl",
-      "package_type": "debian",
-      "installed_version": "8.14.1-2+deb13u7",
-      "fixed_version": null,
-      "title": "curl: curl: SSH host verification bypass when using schemeless URLs with SFTP/SCP",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "Only the container healthcheck calls curl, against http://127.0.0.1:3000/health.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; no egress from the renderer network.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-8458",
-      "severity": "HIGH",
-      "package": "curl",
-      "package_type": "debian",
-      "installed_version": "8.14.1-2+deb13u7",
-      "fixed_version": null,
-      "title": "curl: libcurl: Unauthorized connection reuse due to a logical error",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "Only the container healthcheck calls curl, against http://127.0.0.1:3000/health.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; no egress from the renderer network.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-116587",
@@ -186,15 +169,15 @@
       "package_type": "gobinary",
       "installed_version": "v3.0.5",
       "fixed_version": null,
-      "title": "Go JOSE: DoS when parsing JWKs that contain RSA keys",
+      "title": "github.com/go-jose/go-jose: go-jose: Denial of Service via crafted RSA parameters in JWKs",
       "images": [
-        "tp-prod-web:local"
+        "tp-prod-web:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Pulled into Caddy by its ACME/smallstep dependencies. The DoS needs an attacker-supplied JWK with RSA keys; Caddy parses JWKs only from the ACME CA it is configured to use (Let's Encrypt / its own local CA). No client request is parsed as a JWK.",
       "mitigation": "Caddy is rebuilt from source with patched modules (deploy/prod/web/Dockerfile); bump when go-jose v3 ships a fix or Caddy drops v3. non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2021-38599",
@@ -205,13 +188,13 @@
       "fixed_version": "1.1",
       "title": "Improper use of cryptographic key in wal-g",
       "images": [
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "false_positive",
       "reachable_in_our_runtime": false,
       "analysis": "False positive: CVE-2021-38599 was fixed in wal-g 1.1 (2021). Our WAL-G is v3.0.9 built from its release tag; a source build carries a Go pseudo-version (v0.0.0-<date>-<commit>) that the scanner compares as < 1.1.",
       "mitigation": "None needed. Verified version: `wal-g --version` -> v3.0.9.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-54369",
@@ -222,16 +205,16 @@
       "fixed_version": null,
       "title": "acl: Symlink traversal privilege escalation via libacl functions",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -242,16 +225,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -262,16 +245,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -282,16 +265,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -302,84 +285,84 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-34980",
+      "id": "CVE-2026-113351",
       "severity": "HIGH",
-      "package": "libcups2t64",
+      "package": "libexpat1",
       "package_type": "debian",
-      "installed_version": "2.4.10-3+deb13u2",
+      "installed_version": "2.9.0-1~deb13u1",
       "fixed_version": null,
-      "title": "cups: OpenPrinting CUPS: Shared PostScript queue lets anonymous Print-Job requests reach `lp` code execution over the network",
+      "title": "expat: expat: Denial of Service via improper memory tracking in XML_ParserReset",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-pdf:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "CUPS client library linked by Chromium for printing to printers; PDF output uses Chromium's print-to-PDF, no CUPS server exists and the network has no egress.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "Expat is linked only by Fontconfig in the PDF render image (libfontconfig.so.1 -> libexpat.so.1; checked by scanning every file of the image for the library name), where it parses the static /etc/fonts configuration shipped in the image, never a document or request. The PDF service's HTML parser is pure Python (tinyhtml5), not Expat. The api, worker and postgres images do not link libexpat.so.1 at all.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; the render network is internal and shared only with the API; every render is a forked child with a wall-clock kill. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-55453",
+      "id": "CVE-2026-115506",
       "severity": "HIGH",
-      "package": "libcups2t64",
+      "package": "libexpat1",
       "package_type": "debian",
-      "installed_version": "2.4.10-3+deb13u2",
+      "installed_version": "2.9.0-1~deb13u1",
       "fixed_version": null,
-      "title": "cups: cups: Arbitrary code execution via newline injection in printer status messages",
+      "title": "expat: expat: Denial of Service via delayed entity amplification detection",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-pdf:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "CUPS client library linked by Chromium for printing to printers; PDF output uses Chromium's print-to-PDF, no CUPS server exists and the network has no egress.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "Expat is linked only by Fontconfig in the PDF render image (libfontconfig.so.1 -> libexpat.so.1; checked by scanning every file of the image for the library name), where it parses the static /etc/fonts configuration shipped in the image, never a document or request. The PDF service's HTML parser is pure Python (tinyhtml5), not Expat. The api, worker and postgres images do not link libexpat.so.1 at all.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; the render network is internal and shared only with the API; every render is a forked child with a wall-clock kill. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-12064",
+      "id": "CVE-2026-117610",
       "severity": "HIGH",
-      "package": "libcurl4t64",
+      "package": "libexpat1",
       "package_type": "debian",
-      "installed_version": "8.14.1-2+deb13u7",
+      "installed_version": "2.9.0-1~deb13u1",
       "fixed_version": null,
-      "title": "curl: curl: SSH host verification bypass when using schemeless URLs with SFTP/SCP",
+      "title": "expat: expat: Denial of Service via NULL pointer dereference in external entity parsing",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-pdf:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "Linked by curl (healthcheck to localhost only); Gotenberg is Go and does not use libcurl.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "Expat is linked only by Fontconfig in the PDF render image (libfontconfig.so.1 -> libexpat.so.1; checked by scanning every file of the image for the library name), where it parses the static /etc/fonts configuration shipped in the image, never a document or request. The PDF service's HTML parser is pure Python (tinyhtml5), not Expat. The api, worker and postgres images do not link libexpat.so.1 at all.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; the render network is internal and shared only with the API; every render is a forked child with a wall-clock kill. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-8458",
+      "id": "CVE-2026-118370",
       "severity": "HIGH",
-      "package": "libcurl4t64",
+      "package": "libexpat1",
       "package_type": "debian",
-      "installed_version": "8.14.1-2+deb13u7",
+      "installed_version": "2.9.0-1~deb13u1",
       "fixed_version": null,
-      "title": "curl: libcurl: Unauthorized connection reuse due to a logical error",
+      "title": "expat: expat: Denial of Service via integer overflow during XML attribute parsing",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-pdf:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "Linked by curl (healthcheck to localhost only); Gotenberg is Go and does not use libcurl.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "Expat is linked only by Fontconfig in the PDF render image (libfontconfig.so.1 -> libexpat.so.1; checked by scanning every file of the image for the library name), where it parses the static /etc/fonts configuration shipped in the image, never a document or request. The PDF service's HTML parser is pure Python (tinyhtml5), not Expat. The api, worker and postgres images do not link libexpat.so.1 at all.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; the render network is internal and shared only with the API; every render is a forked child with a wall-clock kill. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -390,16 +373,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -410,16 +393,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -430,16 +413,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -450,16 +433,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -470,16 +453,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -490,16 +473,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -510,16 +493,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -530,16 +513,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2025-69720",
@@ -550,33 +533,16 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Terminal-handling library and terminfo data. Services run without a TTY and never parse terminfo input from users; nothing in the request path uses curses.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-16742",
-      "severity": "HIGH",
-      "package": "libpam-systemd",
-      "package_type": "debian",
-      "installed_version": "257.13-1~deb13u1",
-      "fixed_version": null,
-      "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-9538",
@@ -587,14 +553,13 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres / Chromium processes only) and no user input reaches a Perl script.",
+      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres processes only) and no user input reaches a Perl script.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -605,16 +570,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -625,16 +590,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -645,16 +610,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -665,50 +630,76 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-37555",
+      "id": "CVE-2026-119373",
       "severity": "HIGH",
-      "package": "libsndfile1",
+      "package": "libsqlite3-0",
       "package_type": "debian",
-      "installed_version": "1.2.2-2+deb13u1",
+      "installed_version": "3.46.1-7+deb13u2",
       "fixed_version": null,
-      "title": "libsndfile: integer overflow in ima_reader_init()",
+      "title": "sqlite: sqlite: Denial of service via heap-based buffer overflow in FTS5",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "Audio file decoding. JavaScript is disabled and media/URLs other than the uploaded HTML are denied, so no audio is ever decoded.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "The findings are in FTS5 and in session changesets, both needing an SQLite database file to be opened. Production never opens one: prod_config.py:130 refuses any database URL that is not postgresql, so the API and worker run on PostgreSQL only. The library is linked by Python's _sqlite3 module (present in the python images, not imported by the PDF service: sys.modules after a render shows no sqlite3) and by liblastlog2 (util-linux `login`, not run). The postgres image only has it via liblastlog2.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2026-16742",
+      "id": "CVE-2026-119374",
       "severity": "HIGH",
-      "package": "libsystemd-shared",
+      "package": "libsqlite3-0",
       "package_type": "debian",
-      "installed_version": "257.13-1~deb13u1",
+      "installed_version": "3.46.1-7+deb13u2",
       "fixed_version": null,
-      "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
+      "title": "sqlite: sqlite: Arbitrary code execution via corrupted FTS5 index",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "The findings are in FTS5 and in session changesets, both needing an SQLite database file to be opened. Production never opens one: prod_config.py:130 refuses any database URL that is not postgresql, so the API and worker run on PostgreSQL only. The library is linked by Python's _sqlite3 module (present in the python images, not imported by the PDF service: sys.modules after a render shows no sqlite3) and by liblastlog2 (util-linux `login`, not run). The postgres image only has it via liblastlog2.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
+    },
+    {
+      "id": "CVE-2026-119379",
+      "severity": "HIGH",
+      "package": "libsqlite3-0",
+      "package_type": "debian",
+      "installed_version": "3.46.1-7+deb13u2",
+      "fixed_version": null,
+      "title": "sqlite: sqlite: Arbitrary code execution via crafted session changesets",
+      "images": [
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
+      ],
+      "status": "accepted_no_upstream_fix",
+      "reachable_in_our_runtime": false,
+      "analysis": "The findings are in FTS5 and in session changesets, both needing an SQLite database file to be opened. Production never opens one: prod_config.py:130 refuses any database URL that is not postgresql, so the API and worker run on PostgreSQL only. The library is linked by Python's _sqlite3 module (present in the python images, not imported by the PDF service: sys.modules after a render shows no sqlite3) and by liblastlog2 (util-linux `login`, not run). The postgres image only has it via liblastlog2.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-16742",
@@ -719,50 +710,16 @@
       "fixed_version": null,
       "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
+      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-36849",
-      "severity": "HIGH",
-      "package": "libtiff6",
-      "package_type": "debian",
-      "installed_version": "4.7.0-3+deb13u3",
-      "fixed_version": null,
-      "title": "[Denial of Service via large SamplesPerPixel tag]",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "TIFF decoding. The API's print HTML carries a CSP of default-src 'none' (images only as data: URIs it generates itself) and the renderer denies every URL but the uploaded file.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; renderer URL deny-list.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-52490",
-      "severity": "HIGH",
-      "package": "libtiff6",
-      "package_type": "debian",
-      "installed_version": "4.7.0-3+deb13u3",
-      "fixed_version": null,
-      "title": "libtiff: libtiff: Arbitrary code execution via process_command_opts() function",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "TIFF decoding. The API's print HTML carries a CSP of default-src 'none' (images only as data: URIs it generates itself) and the renderer denies every URL but the uploaded file.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; renderer URL deny-list.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2025-69720",
@@ -773,16 +730,16 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Terminal-handling library and terminfo data. Services run without a TTY and never parse terminfo input from users; nothing in the request path uses curses.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-16742",
@@ -793,16 +750,16 @@
       "fixed_version": null,
       "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
+      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -813,16 +770,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -833,16 +790,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -853,16 +810,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -873,67 +830,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-88806",
-      "severity": "HIGH",
-      "package": "libx11-6",
-      "package_type": "debian",
-      "installed_version": "2:1.8.12-1",
-      "fixed_version": null,
-      "title": "libX11: libX11: Heap-based buffer overflow via malicious X server",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "X11 client libraries linked by Chromium; it runs headless with no X server and no X11 socket.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-88806",
-      "severity": "HIGH",
-      "package": "libx11-data",
-      "package_type": "debian",
-      "installed_version": "2:1.8.12-1",
-      "fixed_version": null,
-      "title": "libX11: libX11: Heap-based buffer overflow via malicious X server",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "X11 client libraries linked by Chromium; it runs headless with no X server and no X11 socket.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-88806",
-      "severity": "HIGH",
-      "package": "libx11-xcb1",
-      "package_type": "debian",
-      "installed_version": "2:1.8.12-1",
-      "fixed_version": null,
-      "title": "libX11: libX11: Heap-based buffer overflow via malicious X server",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "X11 client libraries linked by Chromium; it runs headless with no X server and no X11 socket.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-74860",
@@ -944,14 +850,13 @@
       "fixed_version": null,
       "title": "libxml2: double-free/UAF in libxml2 Python bindings",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86138",
@@ -962,14 +867,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Arbitrary code execution via heap-based buffer overflow",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86139",
@@ -980,14 +884,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Integer overflow in xmlURIEscapeStr may lead to arbitrary code execution",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86140",
@@ -998,14 +901,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Arbitrary code execution via stack-based buffer overflow in xmlSnprintfElements",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86142",
@@ -1016,14 +918,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Heap-based buffer overflow in xmlXPtrEval due to xpointer length saturation",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86143",
@@ -1034,14 +935,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Data integrity issues due to integer overflow in write callbacks",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-86144",
@@ -1052,48 +952,13 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Information disclosure, SSRF, or denial of service due to improper parseFlags propagation.",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. pdf-renderer: Chromium parses HTML with its own parser; libxml2 is used for XML/XSLT documents only, and the renderer receives just the API-generated HTML, with JavaScript disabled and every URL other than the uploaded file denied.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks; pdf-renderer: own internal network shared only with the API, basic auth, --chromium-disable-javascript, URL deny-list, no egress.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-88807",
-      "severity": "HIGH",
-      "package": "libxrender1",
-      "package_type": "debian",
-      "installed_version": "1:0.9.12-1",
-      "fixed_version": null,
-      "title": "libXrender: libXrender: Code injection via heap overflow in RenderQueryPictFormats",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "X11 client libraries linked by Chromium; it runs headless with no X server and no X11 socket.",
+      "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-94286",
-      "severity": "HIGH",
-      "package": "libxtst6",
-      "package_type": "debian",
-      "installed_version": "2:1.2.5-1",
-      "fixed_version": null,
-      "title": "libXtst: libXtst: Denial of Service via out-of-bounds read in RECORD reply parser",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "X11 client libraries linked by Chromium; it runs headless with no X server and no X11 socket.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -1104,16 +969,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -1124,16 +989,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -1144,16 +1009,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -1164,16 +1029,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -1184,16 +1049,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -1204,16 +1069,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -1224,16 +1089,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -1244,16 +1109,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2025-69720",
@@ -1264,16 +1129,16 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Terminal-handling library and terminfo data. Services run without a TTY and never parse terminfo input from users; nothing in the request path uses curses.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2025-69720",
@@ -1284,16 +1149,16 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Terminal-handling library and terminfo data. Services run without a TTY and never parse terminfo input from users; nothing in the request path uses curses.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-9538",
@@ -1304,14 +1169,13 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres / Chromium processes only) and no user input reaches a Perl script.",
+      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres processes only) and no user input reaches a Perl script.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-9538",
@@ -1322,16 +1186,16 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres / Chromium processes only) and no user input reaches a Perl script.",
+      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres processes only) and no user input reaches a Perl script.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-9538",
@@ -1342,14 +1206,13 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres / Chromium processes only) and no user input reaches a Perl script.",
+      "analysis": "perl-base is Essential in Debian; the interpreter is not used by any service at run time (Python / Postgres processes only) and no user input reaches a Perl script.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-103484",
@@ -1360,47 +1223,13 @@
       "fixed_version": null,
       "title": "pgvector: pgvector: Arbitrary code execution via out-of-bounds write during IVFFlat index build",
       "images": [
-        "tp-prod-postgres:local"
+        "tp-prod-postgres:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "The out-of-bounds write is in the IVFFlat index build. The schema has no IVFFlat (or HNSW) index, and only the schema-owner role used by migrations can create indexes; the runtime role (triagepilot_app) cannot.",
       "mitigation": "Code review gate: a migration that adds an IVFFlat index must wait for the pgvector fix. non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-16742",
-      "severity": "HIGH",
-      "package": "systemd",
-      "package_type": "debian",
-      "installed_version": "257.13-1~deb13u1",
-      "fixed_version": null,
-      "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
-    },
-    {
-      "id": "CVE-2026-16742",
-      "severity": "HIGH",
-      "package": "systemd-sysv",
-      "package_type": "debian",
-      "installed_version": "257.13-1~deb13u1",
-      "fixed_version": null,
-      "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
-      "images": [
-        "tp-prod-pdf:local"
-      ],
-      "status": "accepted_no_upstream_fix",
-      "reachable_in_our_runtime": false,
-      "analysis": "systemd libraries/binaries pulled in as dependencies; containers do not run systemd (PID 1 is the service or tini/s6), there is no D-Bus system bus and no udev. In the PDF image they cannot be removed without removing Chromium (apt dependency).",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-76642",
@@ -1411,16 +1240,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78408",
@@ -1431,16 +1260,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78409",
@@ -1451,16 +1280,16 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
       "id": "CVE-2026-78410",
@@ -1471,33 +1300,56 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:local",
-        "tp-prod-pdf:local",
-        "tp-prod-postgres:local",
-        "tp-prod-worker:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "Essential Debian base-system package (util-linux family). The vulnerable code is in command-line tools and libraries for mounting, filesystem probing, terminal login and table formatting. No service in our images invokes these tools; no shell is exposed; mount needs CAP_SYS_ADMIN, which every container drops.",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan).",
-      "review_by": "2026-11-28"
+      "review_by": "2026-12-07"
     },
     {
-      "id": "CVE-2022-4055",
+      "id": "CVE-2026-76844",
       "severity": "HIGH",
-      "package": "xdg-utils",
+      "package": "zlib1g",
       "package_type": "debian",
-      "installed_version": "1.2.1-2",
+      "installed_version": "1:1.3.dfsg+really1.3.1-1+b1",
       "fixed_version": null,
-      "title": "xdg-utils: improper parse of mailto URIs allows bypass of Thunderbird security mechanism for attachments",
+      "title": "webpack-dev-middleware: webpack-dev-middleware: Information Disclosure via Path Traversal",
       "images": [
-        "tp-prod-pdf:local"
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
+      ],
+      "status": "false_positive",
+      "reachable_in_our_runtime": false,
+      "analysis": "False positive: the advisory behind this CVE is titled \"webpack-dev-middleware: Information Disclosure via Path Traversal\" (Trivy's own Title field for it), an npm package, matched here to Debian's zlib1g, a C library. None of the api, worker, postgres or pdf images contains webpack or node; the Debian zlib has no such component.",
+      "mitigation": "None needed. Evidence: the Title in deploy/prod/out/security/trivy-*.json for this finding.",
+      "review_by": "2026-12-07"
+    },
+    {
+      "id": "CVE-2026-85091",
+      "severity": "HIGH",
+      "package": "zlib1g",
+      "package_type": "debian",
+      "installed_version": "1:1.3.dfsg+really1.3.1-1+b1",
+      "fixed_version": null,
+      "title": "zlib: zlib: Heap buffer overflow in gz_vacate() allows arbitrary code execution",
+      "images": [
+        "tp-prod-api:r2-t1",
+        "tp-prod-pdf:r2-t1",
+        "tp-prod-postgres:r2-t1",
+        "tp-prod-worker:r2-t1"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
-      "analysis": "Desktop integration scripts (xdg-open); never invoked by headless Chromium in Gotenberg; cannot be removed without removing Chromium.",
-      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-11-28"
+      "analysis": "CVE-2026-85091 is a heap overflow in gz_vacate(), which is part of zlib's gzFile API (gzopen/gzdopen/gzwrite/gzread/...). Python's zlib module and gzip module do not call that API (they use deflate/inflate streams), and a scan of every file in the api, worker, postgres and pdf images for the gz* symbols finds only: Python's tarfile.py (its own method name, not zlib's), dpkg-deb and libapt-pkg (package tooling, not run), libxml2 (postgres: XML functions unused, see libxml2), pg_receivewal/pg_recvlogical (client tools, not run) and Perl's Compress::Zlib (Perl not used). LIMIT OF THIS EVIDENCE: it is a static search by symbol name and a reading of how the services call zlib, not a proof that no path reaches gz_vacate, and it was not tested by exploiting it.",
+      "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks. Rebuild picks up the Debian security update when released (weekly CI scan); review again at review_by.",
+      "review_by": "2026-12-07"
     }
   ]
 }

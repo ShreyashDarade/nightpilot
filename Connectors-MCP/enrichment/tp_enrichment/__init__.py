@@ -1,6 +1,7 @@
-"""Offline threat-intel enrichment: IOC lookup with verdict helper, and the ATT&CK technique catalog."""
+"""Offline threat-intel enrichment from the real fetched datasets: CISA KEV lookup with a verdict helper, and the MITRE ATT&CK catalog."""
 
-from .attack_data import ATTACK_VERSION, TACTICS, TECHNIQUES, Technique, tactics_of
+from .attack_data import TECHNIQUES, Resolution, Technique, attack_source, resolve, tactics, tactics_of
+from .datasets import DatasetUnavailable
 from .indicators import (
     infer_indicator_type,
     is_allowlisted,
@@ -36,8 +37,13 @@ __all__ = [
     "SigmaValidation",
     "sigma_tags_to_attack",
     "validate_sigma",
-    "ATTACK_VERSION",
+    "DatasetUnavailable",
+    "attack_source",
+    "tactics",
+    "Resolution",
+    "resolve",
     "TACTICS",
+    "ATTACK_VERSION",
     "TECHNIQUES",
     "CachedIntelProvider",
     "OfflineIntelProvider",
@@ -54,3 +60,11 @@ __all__ = [
     "valid_observations",
     "verdict_for",
 ]
+
+
+def __getattr__(name: str):  # lazy, so `import tp_enrichment` never reads the 49 MB ATT&CK bundle
+    if name == "TACTICS":
+        return tactics()
+    if name == "ATTACK_VERSION":
+        return attack_source().version
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

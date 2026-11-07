@@ -121,3 +121,74 @@ def rrf_fuse(rankings: dict[str, list[str]], *, k: int = 60) -> list[tuple[str, 
         for rank, cid in enumerate(ranked_ids, start=1):
             fused[cid] = fused.get(cid, 0.0) + 1.0 / (k + rank)
     return sorted(fused.items(), key=lambda x: (-x[1], x[0]))
+
+
+class EmbedderUnavailable(RuntimeError):
+    """The embedding service did not answer usefully (down, timed out, wrong model, malformed reply). Callers fall back to lexical-only and say so."""
+
+
+class OllamaEmbedder:
+    """Dense vectors from a local Ollama (`POST /api/embed`), default model ``nomic-embed-text``. Stdlib only, no redirects, bounded by a timeout.
+
+    ``name`` is what the retrieval version stamp shows (``dense:nomic-embed-text``). Any failure raises :class:`EmbedderUnavailable`; this class never
+    returns made-up vectors. nomic-embed-text expects task prefixes, so documents and queries are embedded differently (``embed`` / ``embed_query``).
+    """
+
+    def __init__(self, base_url: str, model: str = "nomic-embed-text", *, timeout: float = 10.0, batch: int = 32) -> None:
+        if not base_url.lower().startswith(("http://", "https://")):
+            raise ValueError("Ollama URL must be http(s)")
+        self.base_url = base_url.rstrip("/")
+        self.model, self.timeout, self.batch = model, timeout, max(1, batch)
+        self.name = f"dense:{model}"
+
+    def _post(self, texts: list[str]) -> list[list[float]]:
+        import json
+        import urllib.error
+        import urllib.request
+
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):  # noqa: ANN002, ANN003
+                return None
+
+        req = urllib.request.Request(f"{self.base_url}/api/embed", data=json.dumps({"model": self.model, "input": texts}).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
+                body = json.loads(r.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError) as exc:  # URLError and timeouts are OSError; bad JSON is ValueError
+            raise EmbedderUnavailable(f"ollama embed failed: {type(exc).__name__}") from exc
+        vecs = body.get("embeddings") if isinstance(body, dict) else None
+        if not isinstance(vecs, list) or len(vecs) != len(texts) or not all(isinstance(v, list) and v for v in vecs):
+            raise EmbedderUnavailable("ollama embed returned an unexpected shape")
+        out = []
+        for v in vecs:
+            try:
+                f = [float(x) for x in v]
+            except (TypeError, ValueError) as exc:
+                raise EmbedderUnavailable("ollama embed returned non-numeric values") from exc
+            norm = math.sqrt(sum(x * x for x in f)) or 1.0
+            out.append([x / norm for x in f])
+        return out
+
+    def _embed(self, texts: list[str], prefix: str) -> list[list[float]]:
+        out: list[list[float]] = []
+        for i in range(0, len(texts), self.batch):
+            out.extend(self._post([prefix + t for t in texts[i : i + self.batch]]))
+        return out
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return self._embed(texts, "search_document: ")
+
+    def embed_query(self, query: str) -> list[float]:
+        return self._embed([query], "search_query: ")[0]
+
+
+def ollama_embedder_from_env() -> OllamaEmbedder | None:
+    """Configured by env only: TRIAGEPILOT_OLLAMA_URL (or TP_OLLAMA_URL), TRIAGEPILOT_EMBED_OLLAMA_MODEL, TRIAGEPILOT_EMBED_TIMEOUT. None when no URL is set."""
+    url = os.getenv("TRIAGEPILOT_OLLAMA_URL") or os.getenv("TP_OLLAMA_URL")
+    if not url or os.getenv("TRIAGEPILOT_DENSE", "auto").lower() == "off":
+        return None
+    try:
+        return OllamaEmbedder(url, os.getenv("TRIAGEPILOT_EMBED_OLLAMA_MODEL") or "nomic-embed-text", timeout=float(os.getenv("TRIAGEPILOT_EMBED_TIMEOUT") or "10"))
+    except ValueError:
+        return None

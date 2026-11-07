@@ -56,9 +56,18 @@ spec:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+{{- if .Values.datasets.enabled }}
+            - {name: datasets, mountPath: /app/datasets, readOnly: true}
+{{- end }}
       volumes:
         - name: tmp
           emptyDir: {medium: Memory, sizeLimit: 16Mi}
+{{- if .Values.datasets.enabled }}
+        - name: datasets   # real threat-intel datasets, read-only: see `datasets` in values.yaml
+          persistentVolumeClaim:
+            claimName: {{ include "tp.datasetsClaim" . }}
+            readOnly: true
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

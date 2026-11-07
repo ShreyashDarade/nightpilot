@@ -1,0 +1,41 @@
+# Root build-context allow-list, read by EVERY image built with the repository root as its context. The classic builder reads
+# only this file (the per-Dockerfile <name>.dockerignore files are BuildKit-only), so without it the whole repository was
+# uploaded for each of these builds, including the git-ignored root .env, .git, the virtualenvs, docs, tests and data.
+#
+# It is the union of what the five root-context images COPY (deploy/prod/docker-compose.yml, deploy/docker/docker-compose.yml):
+#   api, worker   deploy/docker/Dockerfile.api, Dockerfile.worker  (Python workspace + AI/Connectors/Security packages)
+#   egress        deploy/docker/Dockerfile.egress                  (deploy/docker/egress/nginx.conf.template, render.py)
+#   web           deploy/prod/web/Dockerfile                       (Frontend/, postbuild.mjs, Caddyfile)
+#   backup        deploy/prod/backup/Dockerfile                    (five scripts under deploy/prod/backup)
+# postgres builds from deploy/prod/postgres and pdf from deploy/prod/pdf (their own contexts, not affected by this file).
+# Add a path here only together with the COPY that needs it. Everything not listed is not sent.
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!Backend/**
+!AI/model_gateway/**
+!AI/investigations/**
+!AI/retrieval/**
+# uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
+!AI/evals/pyproject.toml
+!Connectors-MCP/**
+!Security/authz/**
+!Frontend/**
+!deploy/docker/egress/**
+!deploy/prod/web/postbuild.mjs
+!deploy/prod/caddy/Caddyfile
+!deploy/prod/backup/**
+# inside the allowed trees
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.venv*
+**/node_modules
+**/tests
+Frontend/dist
+Frontend/test-results
+Frontend/playwright-report
+Frontend/.env
+Frontend/.env.*

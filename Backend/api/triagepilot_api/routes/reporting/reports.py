@@ -124,7 +124,7 @@ def export_report(report_id: str, format: Literal["json", "csv", "html", "pdf"] 
     if r.status != "ready":
         raise ApiError("CONFLICT", f"report is {r.status}; export is available once it is ready")
     headers: dict[str, str] = {}
-    if format == "pdf":  # the same print HTML, rendered by a locked-down headless Chromium; the report content hash still identifies what it was rendered from
+    if format == "pdf":  # the same print HTML, rendered by the WeasyPrint PDF service (TP_PDF_RENDERER_URL) or, where none is configured, a locked-down local Chromium; the report content hash still identifies what it was rendered from
         html_text, _m, _e = svc.export_html(svc.report_out(r), for_pdf=True)
         try:
             body, media, ext = pdf_render.render_pdf(html_text), "application/pdf", "pdf"

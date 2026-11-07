@@ -3,7 +3,7 @@ name = "triagepilot-risk-engine"
 version = "0.1.0"
 description = "Deterministic, explainable 0-100 alert risk scoring (spec section 7)"
 requires-python = ">=3.11"
-dependencies = ["triagepilot-schemas"]
+dependencies = ["triagepilot-schemas", "triagepilot-enrichment"]
 
 [build-system]
 requires = ["hatchling"]
@@ -14,3 +14,4 @@ packages = ["tp_risk_engine"]
 
 [tool.uv.sources]
 triagepilot-schemas = { workspace = true }
+triagepilot-enrichment = { workspace = true }

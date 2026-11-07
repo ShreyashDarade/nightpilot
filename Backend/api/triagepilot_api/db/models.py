@@ -639,12 +639,16 @@ class KnowledgeDocRow(Base):
     """Runbooks / approved case notes. ``tenant_id == 'global'`` is visible to every tenant."""
 
     __tablename__ = "knowledge_docs"
+    __table_args__ = (UniqueConstraint("tenant_id", "text_sha256", name="uq_knowledge_docs_tenant_sha"),)
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     title: Mapped[str] = mapped_column(String(300))
     text: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(32), default="runbook")
     doc_metadata: Mapped[dict[str, Any]] = mapped_column("metadata", JSONType, default=dict)
+    text_sha256: Mapped[str] = mapped_column(String(64))  # of the UTF-8 text; unique per tenant, so a document is never stored twice
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # user id, or system:<tool> for an operator import
 
 
 class AuditEventRow(Base):

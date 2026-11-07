@@ -246,6 +246,17 @@ class Evidence(Model):
 # ---------------------------------------------------------------- alerts
 
 
+class TechniqueRef(Model):
+    """A technique id as the sensor reported it, and what it means in the loaded ATT&CK release (MITRE ATT&CK v20 revoked or replaced several ids: T1562.001 is now T1685).
+    ``status`` ``unavailable`` means the ATT&CK dataset could not be read, so the id could not be checked; ``unknown`` ids are kept as given and never dropped."""
+
+    requested_id: str
+    current_id: str | None = None
+    status: Literal["current", "revoked", "deprecated", "unknown", "unavailable"]
+    name: str | None = None
+    tactics: list[str] = []
+
+
 class AlertSummary(Model):
     id: str
     tenant_id: str
@@ -260,7 +271,8 @@ class AlertSummary(Model):
     occurrence_count: int
     owner_id: str | None = None
     case_id: str | None = None
-    attack_techniques: list[str] = []
+    attack_techniques: list[str] = []  # as stored: the ids the sensors reported
+    technique_refs: list[TechniqueRef] = []  # the same ids resolved against the loaded ATT&CK release (read time; nothing is rewritten in storage)
     latest_run_status: RunStatus | None = None
 
 
@@ -285,7 +297,9 @@ ChainStageName = Literal[
     "escape_attempt",
     "privilege_escalation",
     "lateral_movement",
-    "defense_evasion",
+    "defense_evasion",  # ATT&CK v19+ split this tactic: stored rows keep reading as defense_evasion, new chain stages use stealth / defense_impairment
+    "stealth",
+    "defense_impairment",
     "collection",
     "exfiltration",
     "impact",
@@ -960,7 +974,7 @@ class ConnectorHealth(Model):
 class Connector(Model):
     id: str
     tenant_id: str
-    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel", "jira", "servicenow"]
+    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "wazuh_response", "threat_intel", "jira", "servicenow"]
     name: str
     secret_ref: str | None = None  # reference only, never the secret
     config: dict[str, Any] = {}
@@ -970,7 +984,7 @@ class Connector(Model):
 
 
 class ConnectorCreate(Model):
-    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "mock_edr", "threat_intel", "jira", "servicenow"]
+    type: Literal["wazuh", "elastic", "webhook", "webhook_action", "wazuh_response", "threat_intel", "jira", "servicenow"]
     name: str
     config: dict[str, Any] = {}
     secret: str | None = Field(default=None, json_schema_extra={"writeOnly": True})

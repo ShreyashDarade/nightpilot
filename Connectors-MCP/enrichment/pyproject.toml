@@ -1,7 +1,7 @@
 [project]
 name = "triagepilot-enrichment"
 version = "0.1.0"
-description = "Offline threat-intel enrichment (bundled ATT&CK subset + sample IOCs) behind IntelProvider"
+description = "Offline threat-intel enrichment from the fetched real datasets (CISA KEV, MITRE ATT&CK, SigmaHQ) behind IntelProvider"
 requires-python = ">=3.11"
 dependencies = ["triagepilot-schemas"]
 

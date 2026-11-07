@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from tp_enrichment import DatasetUnavailable, resolve
 from triagepilot_schemas import (
     ActionRequest,
     AlertDetail,
@@ -23,6 +24,7 @@ from triagepilot_schemas import (
     NormalizedEvent,
     RunStep,
     ScoreResult,
+    TechniqueRef,
     Tenant,
     User,
 )
@@ -95,13 +97,27 @@ def latest_run_statuses(db: Session, tenant_id: str, alert_ids: list[str]) -> di
     return out
 
 
+def technique_refs(ids: list[str]) -> list[TechniqueRef]:
+    """Each stored technique id resolved against the loaded ATT&CK release. Never raises and never drops an id: an id the release does not know is ``unknown``, and when the dataset
+    itself cannot be read every id is ``unavailable`` (a listing of alerts must not fail because the reference data did)."""
+    out: list[TechniqueRef] = []
+    for tid in ids:
+        try:
+            r = resolve(tid)
+        except DatasetUnavailable:
+            out.append(TechniqueRef(requested_id=tid, status="unavailable"))
+            continue
+        out.append(TechniqueRef(requested_id=tid, current_id=r.current_id, status=r.status, name=r.name, tactics=list(r.tactics)))
+    return out
+
+
 def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
     return AlertSummary(
         id=r.id, tenant_id=r.tenant_id, title=r.title, priority=r.priority, risk_score=r.risk_score,  # type: ignore[arg-type]
         status=r.status, source=r.source,  # type: ignore[arg-type]
         primary_entity=Entity(**r.primary_entity) if r.primary_entity else None,
         first_seen=r.first_seen, last_seen=r.last_seen, occurrence_count=r.occurrence_count,
-        owner_id=r.owner_id, case_id=r.case_id, attack_techniques=r.attack_techniques,
+        owner_id=r.owner_id, case_id=r.case_id, attack_techniques=r.attack_techniques, technique_refs=technique_refs(r.attack_techniques),
         latest_run_status=run_status,  # type: ignore[arg-type]
     )
 

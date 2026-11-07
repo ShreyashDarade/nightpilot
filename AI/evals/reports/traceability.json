@@ -1,6 +1,6 @@
 {
- "created_at": "2026-11-07T00:56:48.472404+00:00",
- "inputs_hash": "43090e420dc457c0",
+ "created_at": "2026-11-07T07:07:56.049739+00:00",
+ "inputs_hash": "e9b543b6d4ae5a8b",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -1810,10 +1810,10 @@
      "tests_run": 1
     },
     {
-     "node": "tests/backend/response/test_actions_gate.py::test_connector_outage_leaves_action_approved_and_retryable",
+     "node": "tests/backend/response/test_actions_gate.py::test_an_approved_action_with_no_response_connector_is_refused_and_stays_approved",
      "kind": "pytest",
      "lane": "default",
-     "reason": "With the EDR connector unavailable, executing an approved action returns 503 CONNECTOR_UNAVAILABLE; after recovery the same action executes to status executed (accepted action not dropped).",
+     "reason": "With no response connector available, executing an approved action returns 503 CONNECTOR_UNAVAILABLE for every role and the action stays approved, with no action_executed timeline event (accepted action not dropped). The recovery half (same action executes once a real connector exists) was proven only against the deleted mock_edr simulator; it is NOT proven until the live Wazuh active-response proof (F8) runs.",
      "status": "passed",
      "tests_run": 1
     },
@@ -2346,10 +2346,10 @@
      "tests_run": 1
     },
     {
-     "node": "web:vitest:Frontend/src/features/investigations/disposition.test.tsx::records the disposition with the run, never an alert status change",
+     "node": "web:playwright:Frontend/e2e/ai-run-evidence.spec.ts::investigation disposition: records the disposition with the run, never an alert status change",
      "kind": "web",
      "lane": "default",
-     "reason": "Rejecting an AI verdict calls the feedback mutation with {runId: 'run_1', rating: 'incorrect'} and categories containing 'disposition:rejected' and no status field: the UI ties the analyst's final disposition to the run via feedback (mutation mocked, so backend persistence is not covered).",
+     "reason": "Live stack: rejecting an AI verdict in the console records audit event investigation.feedback on run:<id> with rating incorrect and disposition:rejected; the API then shows the alert status unchanged and no alert status-change event (replaces the mocked vitest, so backend persistence is now covered).",
      "status": "exists",
      "tests_run": 1
     },

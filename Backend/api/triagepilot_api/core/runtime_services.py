@@ -1,10 +1,9 @@
-"""Process-wide singletons: blob store, intake queue, mock EDR, enrichment. Built lazily from settings."""
+"""Process-wide singletons: blob store, intake queue, enrichment. Built lazily from settings."""
 
 from __future__ import annotations
 
 import threading
 
-from tp_connectors import MockEDR
 from tp_ingestion import BlobStore, IntakeQueue, KafkaSettings, LocalBlobStore, make_queue
 
 from triagepilot_api.core.config import get_settings
@@ -13,7 +12,6 @@ from triagepilot_api.intake.pipeline import Enrichment
 _lock = threading.Lock()
 _blobs: BlobStore | None = None
 _queue: IntakeQueue | None = None
-_edr: MockEDR | None = None
 _enrich: Enrichment | None = None
 
 
@@ -41,14 +39,6 @@ def queue() -> IntakeQueue:
         return _queue
 
 
-def edr() -> MockEDR:
-    global _edr
-    with _lock:
-        if _edr is None:
-            _edr = MockEDR()
-        return _edr
-
-
 def enrichment() -> Enrichment:
     global _enrich
     with _lock:
@@ -58,6 +48,6 @@ def enrichment() -> Enrichment:
 
 
 def reset_for_tests() -> None:
-    global _blobs, _queue, _edr, _enrich
+    global _blobs, _queue, _enrich
     with _lock:
-        _blobs = _queue = _edr = _enrich = None
+        _blobs = _queue = _enrich = None

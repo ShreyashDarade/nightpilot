@@ -241,7 +241,7 @@ flowchart LR
 
 | Layer | Stack |
 |---|---|
-| Web console | React 18, TypeScript (strict), Vite, Tailwind, Radix, TanStack Query/Router, Framer Motion, React Flow, MSW |
+| Web console | React 18, TypeScript (strict), Vite, Tailwind, Radix, TanStack Query/Router, Framer Motion, React Flow |
 | API & services | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL (RLS), Redis |
 | AI plane | Constrained state-machine workflow, hybrid retrieval (BM25 + optional dense + RRF), model gateway, verifier, evals |
 | Infra | Docker Compose (dev), uv workspace, GitHub Actions |
@@ -255,7 +255,7 @@ Backend/          the API and the services behind it
   schemas/          shared Pydantic contracts + fixtures
   telemetry/        ids, redaction, hash-chained audit
   migrations/       Alembic migrations (alembic.ini stays at the root)
-Frontend/         the React console (Vite, runs standalone on mock data)
+Frontend/         the React console (Vite; always talks to a real API, no mock layer)
 AI/               the AI plane
   investigations/ model_gateway/ retrieval/
   evals/            labelled scenarios, runner, reports, and redteam/
@@ -272,17 +272,22 @@ tests/            backend/ and ai/ suites
 
 **Prerequisites:** Python 3.11+, [uv](https://docs.astral.sh/uv/), Node 22+. Docker is optional (dev falls back to SQLite).
 
-### Web console (runs standalone on mock data)
+### Web console (talks to a real API)
+
+The console has no mock layer, no demo accounts and no mock identity provider: it always talks to a running API, so start
+the API first (below), then:
 
 ```bash
 cd Frontend
 npm install
-npm run dev            # http://localhost:5173, mock API via MSW
+cp .env.example .env   # VITE_API_URL= (empty)
+npm run dev            # http://localhost:5173, /v1 proxied to the API
 ```
 
-To use the real API, put `VITE_USE_MOCKS=false` in `Frontend/.env.local` and leave `VITE_API_URL` empty: the dev
-server then proxies `/v1` to `http://127.0.0.1:8000` (override with `API_PROXY_TARGET`), so any port works. Setting
-`VITE_API_URL=http://localhost:8000` also works when the console runs on :5173 (the API's CORS origin).
+With `VITE_API_URL` empty the dev server proxies `/v1` to `http://127.0.0.1:8000` (override with `API_PROXY_TARGET`), so any
+port works. Setting `VITE_API_URL=http://localhost:8000` also works when the console runs on :5173 (the API's CORS origin).
+Sign in with a real account of that API (the dev seed's users are listed below). Console tests are Playwright runs against a
+live stack with real sign-in and real data (`E2E_BASE_URL=<edge> npm run e2e`, see `Frontend/README.md`).
 
 ### API
 
@@ -457,9 +462,7 @@ make test                              # backend + AI suites (uv run pytest)
 make lint                              # ruff
 uv run python -m evals.runner --strict # AI quality gates
 cd Frontend && npm run typecheck && npm test
-cd Frontend && npx playwright test     # browser e2e on mock data
-# browser e2e against the live API (API on :8000, console in real-API mode):
-cd Frontend && E2E_REAL_API=1 E2E_BASE_URL=http://localhost:5173 npx playwright test e2e/live-core-flow.spec.ts
+cd Frontend && E2E_BASE_URL=https://triagepilot.localhost:8443 npx playwright test   # browser e2e on the LIVE stack (real sign-in, real data)
 ```
 
 The eval gates follow spec §6.6: high-priority precision ≥ 0.85, critical recall ≥ 0.90, citation
@@ -537,10 +540,10 @@ The console is at `https://triagepilot.localhost:8443`. What runs:
 | Layer | Services |
 |---|---|
 | Edge | Caddy 2.11.7, built from source with a current Go (TLS: its own CA for `*.localhost`, ACME for a real `TP_DOMAIN`; HSTS, strict CSP with no `unsafe-inline`, Brotli/gzip precompressed assets, `/metrics` and the API docs never exposed) |
-| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies; ingest is async: stored + queued, HTTP 202), `intake-worker` (consumes the queue: normalizes, scores, correlates; `TP_INTAKE_CONSUMERS` threads, scale with `--scale intake-worker=N`), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist), `pdf-renderer` (headless Chromium, see below) |
+| App | `migrate` (owner role, then exits), `config-check` (the API's prod validation, fails the deploy on any problem), `api` (`TP_ENV=prod`, non-owner role so RLS applies; ingest is async: stored + queued, HTTP 202), `intake-worker` (consumes the queue: normalizes, scores, correlates; `TP_INTAKE_CONSUMERS` threads, scale with `--scale intake-worker=N`), `investigation-worker` + `egress-gateway` (internal-only network, SNI allowlist), `pdf-renderer` (WeasyPrint, no browser engine; see below) |
 | Data | Postgres 16.15 + pgvector with continuous WAL archiving (WAL-G), Redpanda (Kafka API: the durable intake queue, `TP_QUEUE_BACKEND=kafka`), Redis 7 (password), MinIO (S3: `tp-backups` versioned, `tp-audit` object-locked, `tp-exports`), MailHog (SMTP) |
 | Ops | `backup` (scheduled encrypted pg_dump), `walg-basebackup` (daily WAL-G base backups + retention), OpenTelemetry collector, Prometheus, Alertmanager (mails via MailHog), Grafana, postgres-exporter |
-| Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API) and Wazuh indexer (`siem`) |
+| Profiles | Keycloak 26 (`idp`); Elasticsearch 8 with security on, Wazuh manager 4.12 (API), Wazuh indexer and a real Wazuh agent (`siem`) |
 
 `docker compose ... --profile heavy up -d --wait` (everything: `idp` + `siem`) succeeds: the Elasticsearch setup service reports healthy once it has finished and then idles, instead of exiting,
 because a one-shot container that nothing waits for makes `up --wait` fail ("exited (0)"). Every other one-shot (`migrate`, `bootstrap`, `config-check`, `ca-bundle`, `minio-setup`, `volume-init`) is
@@ -596,20 +599,39 @@ These are small databases; RTO grows with data size and is dominated by WAL repl
 
 **Security exceptions.** `Security/SECURITY_EXCEPTIONS.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
 each has a reachability analysis, a mitigation and a review date, and CI fails on any finding that is fixable or not listed
-(`build_security_exceptions.py --verify`). As of 2026-10-29 that is 77 entries: **1 CRITICAL** (libxml2 CVE-2026-6653, in the
-postgres and pdf-renderer images; not reachable, since no SQL XML functions are used and Chromium parses HTML without libxml2;
-review by 2026-11-12), 75 HIGH in Debian base packages (util-linux, ncurses, perl, systemd libraries, pgvector's IVFFlat build,
-X11/CUPS/TIFF libraries in the renderer, go-jose v3 in Caddy), and 1 false positive (WAL-G built from source). The edge, backup
-and egress images have none. An owner must sign off by filling `approval.accepted_by`.
+(`build_security_exceptions.py --verify`). As of 2026-11-07 (Trivy 0.64.1, images `r2-t1`) that is 67 entries, all due for review by
+2026-12-07: **1 CRITICAL** (libxml2 CVE-2026-6653 in the postgres image; not reachable, since no SQL XML functions are used), 64 HIGH in
+Debian base packages (util-linux, ncurses, perl, systemd libraries, libexpat1, libsqlite3, zlib1g, pgvector's IVFFlat build, go-jose v3 in
+Caddy) and 2 false positives (WAL-G built from source; a webpack-dev-middleware advisory matched to zlib1g). The edge, backup and egress
+images have none. The libexpat, libsqlite3 and zlib entries carry the evidence behind "not reachable" and, for zlib, the limit of that
+evidence. The product owner signed this set off on 2026-11-07 (answer relayed through the supervisor session, recorded verbatim in
+`Security/exceptions-acceptance.json`; the signed sha256 binds `approval.accepted_by` to the exact set). One finding is NOT accepted
+because it has a fix: golang.org/x/net CVE-2026-78661 in the Caddy build of the web image (fix 0.62.0; the rebuild is open).
 
-**PDF renderer.** `pdf-renderer` (Gotenberg 8.39, Chromium only) sits on its own internal network shared only with the API: no
-internet, no database, non-root, read-only, 1.5 CPU / 1 GB, JavaScript disabled, and a URL deny-list that blocks every fetch
-except the uploaded document (probes against the API, the internet, cloud metadata and `file:///etc/passwd` are all refused;
-`deploy/prod/pdf/pdf_check.py`). Contract for the API: `POST http://pdf-renderer:3000/forms/chromium/convert/html` with basic auth
-(`tp-api` / `secrets/pdf_renderer_password`, exposed to the API as `TP_PDF_RENDERER_URL`, `TP_PDF_RENDERER_USER`,
-`TP_PDF_RENDERER_PASSWORD`), a multipart body with the print HTML as `files=index.html` (plus any CSS/images as more `files`)
-and optional form fields `paperWidth`, `paperHeight`, `marginTop`... (inches), `printBackground`, `preferCssPageSize`;
-the answer is `200 application/pdf`, or 4xx/5xx with a text error and a `Gotenberg-Trace` id. `GET /health` reports Chromium's state.
+**Wazuh agent and active response.** The `siem` profile also runs a real Wazuh agent (`wazuh-agent`, `deploy/prod/wazuh/agent/`: Debian plus the
+signature-verified official package, key fingerprint pinned in the Dockerfile) enrolled to `wazuh-manager`, with TriagePilot's `isolate-host`
+active-response script installed at `/var/ossec/active-response/bin/isolate-host`. `NET_ADMIN` is granted to that one container only (the script
+drives iptables: it keeps loopback, the manager on 1514/1515 and DNS, drops the rest, and `delete` restores the firewall exactly). The one-shot
+`wazuh-setup` (`deploy/prod/wazuh/setup.py`, idempotent) merges the `isolate-host` `<command>` into the manager's `ossec.conf` (checked with the manager's own
+`-t` parsers before the restart), turns on the agent enrollment password (`wazuh_authd_password`; it was off, so any container on the backend network could
+register an agent), and creates the Wazuh API user `tp-ar` (`wazuh_ar_password`) bound to a role that allows `active-response:command` on agents and
+nothing else: it cannot read agents, rules, users or the configuration and cannot restart the manager (checked on every run). Live proof: as `tp-ar`,
+`PUT /active-response` with `!isolate-host` on agent 001 isolates the agent's network and the agent stays connected to the manager.
+
+**PDF renderer.** `pdf-renderer` is WeasyPrint 70 behind a small HTTP service (`deploy/prod/pdf/`; there is no browser engine, so no Chromium
+dependency tree to patch: the image is 325 MB against 2.29 GB before, and Trivy went from 1 CRITICAL + 255 HIGH to 0 CRITICAL + 53 HIGH, all
+Debian base packages with no upstream fix). It sits on its own internal network shared only with the API: no internet, no database, non-root,
+read-only root, `cap_drop ALL`, `no-new-privileges`, 1.5 CPU / 1 GB / 128 pids. Every render runs in a forked, killable child of the warm
+service process (wall-clock deadline, CPU rlimit, no inherited sockets, stderr discarded) and the document can load nothing: only `data:` URIs
+resolve (probes against a canary server, the API, the internet, cloud metadata and `file:///etc/passwd` are all refused and the canary
+receives zero requests; `deploy/prod/pdf/pdf_check.py`). Contract for the API: `POST http://pdf-renderer:3000/convert/html` with basic auth
+(`tp-api` / `secrets/pdf_renderer_password`, exposed to the API as `TP_PDF_RENDERER_URL`, `TP_PDF_RENDERER_USER`, `TP_PDF_RENDERER_PASSWORD`),
+a multipart body with the print HTML as `files=index.html`; the answer is `200 application/pdf`, or 4xx/5xx with a text error and an
+`X-Request-Id` that identifies the request in the service's JSON log. `GET /health` reports the engine and version. Live proof
+(`Security/scan/pdf_live.py`): an incident report on a case built from real replayed alerts exports as an 11-page PDF whose text carries the
+case id and the alert titles; the executive and SOC-metrics reports export as 3 pages each (about 2 s; the incident report takes about 12 s,
+inside the API's 30 s `TP_PDF_TIMEOUT_S` budget). The Helm chart ships the same service (`pdfRenderer` values, NetworkPolicy: ingress from the
+API pods only, no egress).
 
 **Observability** (loopback only): Grafana `http://127.0.0.1:3300` (user `admin`, password in `secrets/grafana_admin_password`;
 dashboards: API RED per route and SLOs, pipeline/queues/connectors/audit sink, AI model latency and cost, Postgres and backups),

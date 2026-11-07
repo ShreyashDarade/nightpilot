@@ -6,7 +6,7 @@
 
 Refuses to run unless TRIAGEPILOT_LIVE_TESTS=1. The provider key is read from the repo-root ``.env`` (OPENAI_API_KEY /
 MOONSHOT_API_KEY) at run time, handed only to ``PUT /v1/ai/providers/{p}/key`` and NEVER printed: every line this script emits goes
-through ``scrub``. Per provider (max 2 attempts, and a second attempt only if the first failed), as admin@northstar.test on tnt_acme:
+through ``scrub``. Per provider (max 2 attempts, and a second attempt only if the first failed), as a tenant admin who signs in through the stack's Keycloak (--email, password from --password-file or $TP_LIVE_PASSWORD):
 
   reauth -> PUT key -> POST test -> GET models -> PUT settings (allow_hosted, investigation + report_narration on that provider)
   -> ONE investigation and ONE executive report -> assertions -> (always, in ``finally``) restore deterministic settings and remove the key.
@@ -30,9 +30,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
+from keycloak_login import SignInError, reauth, sign_in
 
 ROOT = Path(__file__).resolve().parents[1]
-PASSWORD = "demo1234"  # documented dev seed password
 ENV_KEYS = {"openai": "OPENAI_API_KEY", "moonshot": "MOONSHOT_API_KEY"}
 DEFAULT_MODEL = {"openai": "gpt-6-luna", "moonshot": "kimi-k3.1-pro-highspeed"}
 MAX_ATTEMPTS = 2
@@ -75,19 +75,24 @@ def read_env_key(env_file: Path, name: str) -> str | None:
 
 
 class Api:
-    def __init__(self, base: str):
-        self.c = httpx.Client(base_url=base, timeout=60.0)
+    def __init__(self, base: str, email: str, password: str, verify: bool | str):
+        self.base, self.email, self._password, self._verify = base, email, password, verify
+        self.c = httpx.Client(base_url=base, timeout=60.0, verify=verify)
         self.h: dict[str, str] = {}
+        self._session = None
 
     def login(self) -> None:
-        r = self.c.post("/v1/auth/login", json={"email": "admin@northstar.test", "password": PASSWORD})
-        require(r.status_code == 200, f"login failed ({r.status_code})")
-        self.h = {"Authorization": f"Bearer {r.json()['data']['token']}"}
+        try:
+            self._session = sign_in(self.base, self.email, self._password, verify=self._verify)
+        except SignInError as e:
+            raise Check(f"login failed: {e}") from e
+        self.h = self._session.headers
 
     def reauth(self) -> dict[str, str]:
-        r = self.c.post("/v1/auth/reauth", headers=self.h, json={"password": PASSWORD})
-        require(r.status_code == 200, f"reauth failed ({r.status_code})")
-        return {**self.h, "X-Reauth-Token": r.json()["data"]["reauth_token"]}
+        try:
+            return reauth(self.base, self._session, self.email, self._password, verify=self._verify)
+        except SignInError as e:
+            raise Check(f"reauth failed: {e}") from e
 
     def get(self, path: str, **kw) -> httpx.Response:  # noqa: ANN003
         return self.c.get(path, headers=self.h, **kw)
@@ -152,7 +157,7 @@ def check_selection(sel: dict | None, provider: str, what: str, priced: bool) ->
 def one_attempt(api: Api, provider: str, model: str, priced: bool, key: str, report_rows: list[dict]) -> None:
     # ONE investigation on a fresh alert
     alerts = [a for a in api.get("/v1/alerts?limit=200").json()["data"] if a["status"] in ("new", "triaging") and a["latest_run_status"] is None]
-    require(alerts, "no alert without an investigation is left; run `scripts/dev.py --reseed --no-history` first")
+    require(alerts, "no alert without an investigation is left; load real data first (scripts/datasets/replay.py) and let the Wazuh connector ingest it")
     t0 = time.monotonic()
     r = api.post(f"/v1/alerts/{alerts[-1]['id']}/investigations", {})
     require(r.status_code == 202, f"investigation kickoff failed ({r.status_code})")
@@ -282,7 +287,10 @@ def main() -> int:
     ap.add_argument("--provider", choices=sorted(ENV_KEYS), help="one provider (default: both)")
     ap.add_argument("--model", help="override the default model for --provider")
     ap.add_argument("--dry-run", action="store_true", help="everything except PUT key and the runs")
-    ap.add_argument("--base-url", default="http://127.0.0.1:8000")
+    ap.add_argument("--base-url", default="https://triagepilot.localhost:8443")
+    ap.add_argument("--ca-file", help="CA bundle to trust (the stack's local CA root)")
+    ap.add_argument("--email", required=True, help="a tenant admin user that exists in the Keycloak realm")
+    ap.add_argument("--password-file", help="file holding that user's Keycloak password (else $TP_LIVE_PASSWORD)")
     ap.add_argument("--env-file", type=Path, default=ROOT / ".env")
     ap.add_argument("--api-log", type=Path, help="API log file to scan for the key afterwards")
     a = ap.parse_args()
@@ -293,7 +301,13 @@ def main() -> int:
         print("--model needs --provider", file=sys.stderr)
         return 2
     providers = [a.provider] if a.provider else sorted(ENV_KEYS)
-    api = Api(a.base_url)
+    try:
+        password = a.password_file and Path(a.password_file).read_text(encoding="utf-8").strip() or os.environ["TP_LIVE_PASSWORD"]
+    except (KeyError, OSError):
+        print("no password: pass --password-file or set TP_LIVE_PASSWORD", file=sys.stderr)
+        return 2
+    _SECRETS.append(password)  # every line this script prints goes through scrub
+    api = Api(a.base_url, a.email, password, a.ca_file or True)
     try:
         api.login()
     except (Check, httpx.HTTPError) as e:

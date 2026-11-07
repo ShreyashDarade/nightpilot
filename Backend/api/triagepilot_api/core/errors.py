@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from tp_enrichment import DatasetUnavailable
 
 log = logging.getLogger("triagepilot.api")
 
@@ -25,8 +26,9 @@ STATUS_BY_CODE = {
     "SCHEMA_VALIDATION_FAILED": 422,
     "RATE_LIMITED": 429,
     "CONNECTOR_UNAVAILABLE": 503,
+    "INTEL_UNAVAILABLE": 503,  # a threat-intel dataset (CISA KEV, ATT&CK) is missing or fails its checksum: no stub data is served in its place
     "SERVICE_BUSY": 503,  # database pool exhausted, lock wait or statement timeout: retry shortly
-    "RENDERER_UNAVAILABLE": 503,  # no usable headless Chromium for PDF export (other formats still work)
+    "RENDERER_UNAVAILABLE": 503,  # no usable PDF renderer (the WeasyPrint service is unreachable and there is no local Chromium): other export formats still work
     "ACTION_APPROVAL_REQUIRED": 409,
     "MODEL_PROVIDER_UNAVAILABLE": 503,
     "RESOURCE_EXPIRED": 410,
@@ -87,6 +89,11 @@ def install_error_handlers(app: FastAPI) -> None:
             err.headers["Retry-After"] = "2"
             return error_response(request, err, err.headers)
         raise exc
+
+    @app.exception_handler(DatasetUnavailable)
+    async def _intel_unavailable(request: Request, exc: DatasetUnavailable) -> JSONResponse:
+        log.error("threat-intel dataset unavailable request_id=%s: %s", request_id_of(request), exc)  # the reason names files: it goes to the log, never to the caller
+        return error_response(request, ApiError("INTEL_UNAVAILABLE", "The threat-intel data set is unavailable; no substitute data is served"))
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:

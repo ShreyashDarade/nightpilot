@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import { KeyRound, LogIn, ShieldCheck } from 'lucide-react';
-import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/api/client';
 import { login } from '@/api/hooks/core';
 import { useOidcConfig } from '@/api/hooks/admin';
@@ -10,12 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
 import { RequestId, errorInfo } from '@/components/ui/feedback';
 import { auth } from '@/lib/auth/auth';
-import { IS_PROD, USE_MOCKS } from '@/lib/config/env';
+import { IS_PROD } from '@/lib/config/env';
 import { homeFor, startOidc } from '@/lib/auth/oidc-flow';
-
-// The demo logins live in their own chunk, imported only in non-production builds: with VITE_APP_ENV=prod IS_PROD is a build-time
-// constant, this is `null`, and neither the chunk nor the demo emails and password hint reach the bundle.
-const DemoAccounts = IS_PROD ? null : lazy(() => import('./demo-accounts').then((m) => ({ default: m.DemoAccounts })));
 
 function Radar() {
   return (
@@ -54,8 +50,6 @@ export function LoginPage() {
   // The API refusing a password login (403 LOCAL_LOGIN_DISABLED) also hides the form.
   const [localRefused, setLocalRefused] = useState(false);
   const localLogin = !localRefused && (cfg ? cfg.local_login_enabled : !IS_PROD);
-  // Demo users are never offered in a production build, or when the API disables local login.
-  const showDemo = !IS_PROD && localLogin;
   const returnTo = new URLSearchParams(window.location.search).get('return_to') ?? '/';
 
   async function sso() {
@@ -142,11 +136,6 @@ export function LoginPage() {
           </Button>
         </form>}
 
-        {showDemo && DemoAccounts && (
-          <Suspense fallback={null}>
-            <DemoAccounts mock={USE_MOCKS} onPick={(email, pw) => { setEmail(email); setPassword(pw); }} />
-          </Suspense>
-        )}
       </motion.main>
     </div>
   );

@@ -296,34 +296,75 @@
       ]
     },
     {
-      "type": "mock_edr",
+      "type": "wazuh_response",
       "version": "1.0",
-      "title": "Simulated EDR",
+      "title": "Wazuh active response",
       "category": "response",
-      "description": "A simulated response connector for demos and tests; no real system is touched.",
+      "description": "Runs approved actions as Wazuh active response through the manager's API: firewall-drop for block_ip, disable-account for disable_account, isolate-host (TriagePilot's script; Wazuh ships none) for isolate_host. An action is reported executed only after the manager's own active-response alert confirms the agent ran it.",
       "capabilities": [
         "actions"
       ],
       "required_scopes": [
-        "response:execute"
+        "Wazuh API user allowed to run active response (role: active-response)"
       ],
-      "fields_collected": [],
-      "egress_destinations": [],
-      "supported_versions": [],
+      "fields_collected": [
+        "action type, target, approval record, idempotency key (no evidence content)"
+      ],
+      "egress_destinations": [
+        "your Wazuh manager API",
+        "your Wazuh indexer"
+      ],
+      "supported_versions": [
+        "Wazuh 4.12"
+      ],
       "supported_actions": [
         "isolate_host",
         "disable_account",
         "block_ip"
       ],
-      "rate_limit": "",
-      "retry_policy": "",
+      "rate_limit": "One API call per approved action.",
+      "retry_policy": "The command is queued once per execute call; the Wazuh API does not de-duplicate, so a repeat call for the same idempotency key must be prevented by the caller.",
       "licensing_note": "",
       "data_classification": "internal",
       "known_limitations": [
-        "simulated: no real infrastructure is touched"
+        "block_ip and disable_account run on the configured agent_ids only",
+        "isolate_host needs the isolate-host script installed on the agent",
+        "the manager API confirms queueing, not execution: confirmation comes from the agent's active-response alert"
       ],
-      "secret": null,
-      "config_fields": []
+      "secret": {
+        "label": "Wazuh API password",
+        "format": "the password of the Wazuh API user (stored by reference only)"
+      },
+      "config_fields": [
+        {
+          "name": "manager_url",
+          "label": "Wazuh manager API URL",
+          "type": "url",
+          "required": true,
+          "help": "https://<manager>:55000"
+        },
+        {
+          "name": "indexer_url",
+          "label": "Wazuh indexer URL (to confirm the effect)",
+          "type": "url",
+          "required": true,
+          "help": "http(s)://<indexer>:9200"
+        },
+        {
+          "name": "username",
+          "label": "Wazuh API user",
+          "type": "string",
+          "required": true,
+          "help": "the API user whose password is the secret"
+        },
+        {
+          "name": "agent_ids",
+          "label": "Agent ids that enforce block_ip / disable_account",
+          "type": "string",
+          "required": true,
+          "help": "comma separated Wazuh agent ids, e.g. 001,002"
+        }
+      ]
     },
     {
       "type": "webhook_action",
@@ -417,7 +458,7 @@
       "required_scopes": [],
       "fields_collected": [],
       "egress_destinations": [
-        "offline-bundle"
+        "local copy of the CISA KEV catalog and MITRE ATT&CK"
       ],
       "supported_versions": [],
       "supported_actions": [],
@@ -426,7 +467,7 @@
       "licensing_note": "",
       "data_classification": "internal",
       "known_limitations": [
-        "offline sample IOC bundle only in Phase 1"
+        "answers from the fetched CISA KEV catalog and ATT&CK release only; no IP/domain/hash reputation feed is configured"
       ],
       "secret": null,
       "config_fields": []

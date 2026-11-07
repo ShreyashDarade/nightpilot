@@ -1,7 +1,6 @@
 # BuildKit reads this (Dockerfile-specific ignore file) instead of a root .dockerignore.
 **
 !Frontend/**
-!Backend/schemas/fixtures/**
 !deploy/prod/web/postbuild.mjs
 !deploy/prod/caddy/Caddyfile
 Frontend/node_modules

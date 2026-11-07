@@ -1,0 +1,107 @@
+{{- if .Values.datasets.enabled }}
+{{- $fn := include "tp.fullname" . -}}
+# Real threat-intel datasets (read-only at /app/datasets in the api, intake-worker and worker pods). See `datasets` in values.yaml for the two ways to fill the volume:
+# the fetch Job below (default) or an offline import into datasets.existingClaim.
+{{- if not .Values.datasets.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tp.datasetsClaim" . }}
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+  annotations:
+    # a hook, so it exists BEFORE the fetch Job needs it, and `keep`, so an upgrade or uninstall never deletes the datasets
+    "helm.sh/hook": pre-install
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/resource-policy": keep
+spec:
+  accessModes: [{{ .Values.datasets.accessMode }}]
+  {{- if .Values.datasets.storageClassName }}
+  storageClassName: {{ .Values.datasets.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.datasets.size }}
+{{- end }}
+{{- if .Values.datasets.fetch.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fn }}-datasets-scripts
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+data:
+  datasets.py: |
+{{ .Files.Get "files/datasets.py" | indent 4 }}
+  datasets_verify.py: |
+{{ .Files.Get "files/datasets_verify.py" | indent 4 }}
+---
+# Fetch the datasets, then recompute every sha256 in MANIFEST.json. The Job (and so the release) fails if anything does not match.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $fn }}-datasets-fetch
+  labels:
+    {{- include "tp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: datasets-fetch
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.datasets.fetch.backoffLimit }}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "tp.selector" (dict "root" . "component" "datasets-fetch") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: fetch
+          image: {{ .Values.datasets.fetch.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c", "python -I /scripts/datasets.py fetch --only {{ join " " .Values.datasets.fetch.only }} --dest /datasets && python -I /scripts/datasets_verify.py /datasets"]
+          {{- if .Values.datasets.fetch.authKeySecret }}
+          env:
+            - name: ABUSECH_AUTH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.datasets.fetch.authKeySecret }}
+                  key: ABUSECH_AUTH_KEY
+          {{- end }}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: datasets, mountPath: /datasets}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: scripts
+          configMap: {name: {{ $fn }}-datasets-scripts}
+        - name: datasets
+          persistentVolumeClaim:
+            claimName: {{ include "tp.datasetsClaim" . }}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+{{- end }}
+{{- end }}

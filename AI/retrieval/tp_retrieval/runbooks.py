@@ -154,11 +154,26 @@ Audit actions taken during the suspicious session, including mailbox rules, file
 ]
 
 
+def _current_ids(techniques: list[str]) -> list[str]:
+    """Each technique as the loaded ATT&CK release names it (tp_enrichment.resolve(): revoked ids follow the bundle's revoked-by chain; no table is kept here).
+    A bundled runbook must not cite an id the release cannot place, so that raises instead of shipping a stale reference."""
+    from tp_enrichment import resolve
+
+    out: list[str] = []
+    for t in techniques:
+        r = resolve(t)
+        if r.status in ("unknown", "deprecated") or not r.current_id:
+            raise ValueError(f"bundled runbook cites {t!r}, which the loaded ATT&CK release reports as {r.status}")
+        if r.current_id not in out:
+            out.append(r.current_id)
+    return out
+
+
 def load_sample_runbooks() -> list[Document]:
     return [
         Document(
             id=doc_id, tenant_id="global", title=title, text=text, kind="runbook",
-            metadata={"techniques": techniques, "source": "bundled-sample"}, version="1",
+            metadata={"techniques": _current_ids(techniques), "techniques_as_written": list(techniques), "source": "bundled-sample"}, version="1",
         )
         for doc_id, title, techniques, text in _RUNBOOKS
     ]

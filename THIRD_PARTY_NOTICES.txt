@@ -105,20 +105,26 @@ tp-prod-egress  (deploy/docker/Dockerfile.egress)
 
 tp-prod-web  (deploy/prod/web/Dockerfile)
     build stages (BUILD-ONLY): node 22.17.0-alpine, golang 1.27.3-alpine
-    runtime: caddy 2.11.7-alpine base; Caddy v2.11.7 rebuilt from source with the standard modules, golang.org/x/net v0.60.0,
+    runtime: caddy 2.11.7-alpine base; Caddy v2.11.7 rebuilt from source with the standard modules, golang.org/x/net v0.62.0,
     go-jose v4.1.6; the web console bundle Frontend/dist
     licences: Caddy Apache-2.0 plus about 220 Go modules (mostly Apache-2.0/MIT/BSD; VERIFY MPL and others with go-licenses);
     Go runtime BSD-3-Clause; JavaScript bundle: section 3; fonts: SIL OFL-1.1 [OFL]; Alpine packages (mixed)
 
 tp-prod-postgres  (deploy/prod/postgres/Dockerfile; runs postgres and postgres-wal)
     base: postgres:16.15-trixie (Debian 13) + postgresql-16-pgvector (apt) + libsodium23
-    WAL-G v3.0.9 built from source (golang 1.27.3-trixie, BUILD-ONLY) with grpc v1.83.2, x/net v0.60.0, go-jose v4.1.6
+    WAL-G v3.0.9 built from source (golang 1.27.3-trixie, BUILD-ONLY) with grpc v1.83.2, x/net v0.62.0, go-jose v4.1.6
     licences: PostgreSQL License (Postgres, pgvector); WAL-G Apache-2.0 (VERIFY); libsodium ISC; Debian packages (mixed)
 
-tp-prod-pdf  (deploy/prod/pdf/Dockerfile)
-    base: gotenberg/gotenberg:8.39.0-chromium (Debian 13)
-    licences: Gotenberg MIT; Chromium BSD-3-Clause plus many bundled third-party licences; the image also carries Debian
-    PDF tooling (for example pdftk GPL, ExifTool Artistic/GPL) - VERIFY
+tp-prod-pdf  (deploy/prod/pdf/Dockerfile; replaces the Gotenberg/Chromium image: there is no browser engine in it)
+    base: python:3.11.18-slim-trixie (Debian 13) + Debian packages libpango-1.0-0, libpangoft2-1.0-0, libharfbuzz-subset0, fontconfig, fonts-dejavu-core, fonts-liberation
+    Python (hash-pinned in deploy/prod/pdf/requirements.txt, installed with --require-hashes): WeasyPrint 70.0 BSD-3-Clause; pydyf 0.13.0 BSD-3-Clause; tinycss2 1.5.1 BSD-3-Clause;
+    cssselect2 0.10.1 BSD-3-Clause; tinyhtml5 2.1.0 MIT; webencodings 0.6.1 BSD-3-Clause; fonttools 4.68.0 MIT; Pillow 13.0.0 MIT-CMU (HPND); cffi 2.1.1 MIT-0;
+    pycparser 3.12 BSD-3-Clause; brotli 1.2.1 MIT; zopfli 0.4.3 Apache-2.0; Pyphen 0.18.1 GPL-2.0+ OR LGPL-2.1+ OR MPL-1.1 (used unmodified, under the LGPL / MPL option)
+    Debian libraries, unmodified, dynamically loaded (source: Debian, `apt-get source <package>`): Pango LGPL-2+, GLib LGPL-2.1+, FriBidi LGPL-2.1+, libthai LGPL-2.1+,
+    Graphite2 LGPL-2.1+ / MPL-2.0 / GPL-2+, HarfBuzz MIT, FreeType FTL (portions of this software are copyright The FreeType Project, www.freetype.org),
+    Fontconfig MIT-style, Expat MIT; fonts: DejaVu (Bitstream Vera licence, public-domain additions), Liberation (SIL OFL-1.1)
+    own code: deploy/prod/pdf/render_service.py, render_worker.py (Python standard library only, same licence as TriagePilot)
+    nothing is fetched or linked at run time; checked 2026-11-07 against the installed package metadata and /usr/share/doc/*/copyright of the built image
 
 tp-prod-backup  (deploy/prod/backup/Dockerfile; runs volume-init, minio-setup and backup)
     base: postgres:16.15-alpine3.24 + apk packages age, minio-client (mc), busybox-extras, ca-certificates (apk versions unpinned)

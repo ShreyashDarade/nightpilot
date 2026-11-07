@@ -3130,9 +3130,11 @@ dependencies = [
     { name = "triagepilot-cases" },
     { name = "triagepilot-connectors" },
     { name = "triagepilot-correlation" },
+    { name = "triagepilot-enrichment" },
     { name = "triagepilot-ingestion" },
     { name = "triagepilot-normalization" },
     { name = "triagepilot-reporting" },
+    { name = "triagepilot-retrieval" },
     { name = "triagepilot-schemas" },
     { name = "triagepilot-telemetry" },
     { name = "uvicorn", extra = ["standard"] },
@@ -3162,9 +3164,11 @@ requires-dist = [
     { name = "triagepilot-cases", editable = "Backend/cases" },
     { name = "triagepilot-connectors", editable = "Connectors-MCP/connectors" },
     { name = "triagepilot-correlation", editable = "Backend/correlation" },
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
     { name = "triagepilot-ingestion", editable = "Backend/ingestion" },
     { name = "triagepilot-normalization", editable = "Connectors-MCP/normalization" },
     { name = "triagepilot-reporting", editable = "Backend/reporting" },
+    { name = "triagepilot-retrieval", editable = "AI/retrieval" },
     { name = "triagepilot-schemas", editable = "Backend/schemas" },
     { name = "triagepilot-telemetry", editable = "Backend/telemetry" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
@@ -3319,6 +3323,7 @@ name = "triagepilot-retrieval"
 version = "0.1.0"
 source = { editable = "AI/retrieval" }
 dependencies = [
+    { name = "triagepilot-enrichment" },
     { name = "triagepilot-schemas" },
 ]
 
@@ -3330,6 +3335,7 @@ dense = [
 [package.metadata]
 requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'dense'", specifier = ">=3.0" },
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
     { name = "triagepilot-schemas", editable = "Backend/schemas" },
 ]
 provides-extras = ["dense"]
@@ -3339,11 +3345,15 @@ name = "triagepilot-risk-engine"
 version = "0.1.0"
 source = { editable = "Backend/risk_engine" }
 dependencies = [
+    { name = "triagepilot-enrichment" },
     { name = "triagepilot-schemas" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "triagepilot-schemas", editable = "Backend/schemas" }]
+requires-dist = [
+    { name = "triagepilot-enrichment", editable = "Connectors-MCP/enrichment" },
+    { name = "triagepilot-schemas", editable = "Backend/schemas" },
+]
 
 [[package]]
 name = "triagepilot-schemas"

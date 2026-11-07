@@ -23,6 +23,8 @@ dependencies = [
   "triagepilot-cases",
   "triagepilot-actions",
   "triagepilot-reporting",
+  "triagepilot-retrieval",
+  "triagepilot-enrichment",
   "cryptography>=50.0.2",
   "orjson>=3.13.0",
   "prometheus-client>=0.26.0",
@@ -52,3 +54,5 @@ triagepilot-connectors = { workspace = true }
 triagepilot-cases = { workspace = true }
 triagepilot-actions = { workspace = true }
 triagepilot-reporting = { workspace = true }
+triagepilot-retrieval = { workspace = true }
+triagepilot-enrichment = { workspace = true }

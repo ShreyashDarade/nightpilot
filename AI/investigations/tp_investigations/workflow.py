@@ -36,7 +36,7 @@ from .verifier import injection_flags, verify
 
 log = logging.getLogger("tp.investigations")
 
-RETRIEVAL_VERSION_DEFAULT = "hybrid-rrf-1"
+RETRIEVAL_VERSION_DEFAULT = "unreported"  # never a retrieval method the run did not use: the tools (or the evidence they return) name the version that ranked results
 RESERVE_FOR_SYNTHESIS = 2  # one synthesis call + one bounded repair
 MAX_EVIDENCE = 60
 MAX_PROMPT_EVIDENCE = 40
@@ -127,6 +127,7 @@ class _Run:
         self.called: list[dict[str, Any]] = []
         self.raw_output: str | None = None
         self.retrieval_records: list[dict[str, Any]] = []
+        self.retrieval_version: str | None = None  # learned from runbook evidence (works over HTTP tools too)
 
     # ---- budget & control
 
@@ -216,6 +217,8 @@ class _Run:
 
     def _learn(self, ev: Evidence) -> None:
         f = ev.fields or {}
+        if ev.source_type == "runbook" and f.get("retrieval_version"):
+            self.retrieval_version = str(f["retrieval_version"])
         if ev.source_type in ("event", "raw_event"):
             if not self.title:
                 self.title = str(f.get("title") or ev.title)
@@ -298,12 +301,11 @@ def run_investigation_full(
 ) -> InvestigationOutcome:
     gw = gateway or get_default_gateway()
     run = _Run(ctx, tools, gw, on_step, is_cancelled, clock or gw._clock)
-    retrieval_version = getattr(tools, "retrieval_version", None) or RETRIEVAL_VERSION_DEFAULT
 
     def outcome(status: RunStatus, result: InvestigationResult | None = None, error: str | None = None) -> InvestigationOutcome:
         return InvestigationOutcome(
             status=status, result=result, steps=run.steps, usage=run.usage, evidence=list(run.evidence.values()),
-            prompt_version=prompts.PROMPT_VERSION, retrieval_version=str(retrieval_version), error=error,
+            prompt_version=prompts.PROMPT_VERSION, retrieval_version=str(run.retrieval_version or getattr(tools, "retrieval_version", None) or RETRIEVAL_VERSION_DEFAULT), error=error,
             notes=run.notes, security_events=run.security, raw_model_output=run.raw_output,
             retrieval_records=run.retrieval_records,
         )
@@ -525,10 +527,25 @@ def _views(run: _Run) -> list[dict[str, Any]]:
     return [prompts.evidence_view(e) for e in evs]
 
 
+def technique_info(techniques: list[str]) -> dict[str, dict[str, Any]]:
+    """Each technique id an event carried, resolved ONCE against the loaded ATT&CK release (tp_enrichment.resolve: STIX revoked-by chains and kill-chain phases, no table kept here):
+    status, current id, tactics in matrix order, and the label to show (``T1562.001 (now T1685)`` when the release revoked it; the id as written is always kept)."""
+    from tp_enrichment import resolve, tactics_of
+    from tp_enrichment import tactics as matrix
+
+    order = {t: i for i, t in enumerate(matrix())}
+    out: dict[str, dict[str, Any]] = {}
+    for t in techniques:
+        r = resolve(t)
+        tac = sorted(tactics_of(t), key=lambda x: order.get(x, 99))
+        out[t] = {"status": r.status, "current_id": r.current_id, "tactics": tac, "label": t if r.status == "current" or not r.current_id else f"{t} (now {r.current_id})"}
+    return out
+
+
 def _synthesize(run: _Run) -> InvestigationResult | None:
     st = run.begin("synthesize")
     views = _views(run)
-    payload = {"alert_id": run.ctx.alert_id, "tenant_id": run.ctx.tenant_id, "evidence": views, "unavailable": run.unavailable}
+    payload = {"alert_id": run.ctx.alert_id, "tenant_id": run.ctx.tenant_id, "evidence": views, "unavailable": run.unavailable, "technique_info": technique_info(run.techniques)}
     try:  # the rules-based reading of the same evidence, used by the verifier as a floor against silent de-escalation
         run.reference_verdict = det.synthesize(payload).verdict
     except Exception:  # never let the reference break the run

@@ -1,13 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { api, requireLiveStack, signIn } from './support/live';
 
-/** axe-core on every main page, in both themes: zero serious or critical violations (WCAG 2.1 A/AA rules). */
+/** axe-core on every main page, in both themes, against the live stack: zero serious or critical violations (WCAG 2.1 A/AA rules). */
+requireLiveStack();
 // Long multi-page tests: a retained trace is hundreds of MB and adds nothing to an axe report.
 test.use({ trace: 'off' });
 const STAFF: [string, RegExp][] = [
   ['/', /Overview/],
   ['/alerts', /Alert/],
-  ['/alerts/al_chain_3', /./],
   ['/incidents', /Incidents/],
   ['/pages', /Pages/],
   ['/review', /review/i],
@@ -36,15 +37,6 @@ const PORTAL: [string, RegExp][] = [
   ['/portal/cases', /Cases/],
   ['/portal/reports', /Reports/],
 ];
-
-async function signIn(page: Page, label: RegExp) {
-  await page.goto('/login');
-  // first load after a restart compiles on demand: give the login page time
-  await page.getByRole('button', { name: label }).first().click({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 }); // the login page has an h1 too
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
-}
 
 async function go(page: Page, path: string, h: RegExp) {
   await page.evaluate((to) => {
@@ -80,12 +72,18 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
     await page.waitForTimeout(1200);
     const login = await audit(page, `${theme} /login`);
-    await signIn(page, /Platform admin/);
+    await signIn(page, 'admin');
     await setTheme(page, theme);
     const found: string[] = [...login];
     for (const [p, h] of STAFF) {
       await go(page, p, h);
       found.push(...(await audit(page, `${theme} ${p}`)));
+    }
+    // an alert detail page, for a real alert of this tenant
+    const first = (await api<{ id: string }[]>(page, 'GET', '/v1/alerts?limit=1')).data?.[0];
+    if (first) {
+      await go(page, `/alerts/${first.id}`, /./);
+      found.push(...(await audit(page, `${theme} /alerts/<id>`)));
     }
     expect(found, found.join('\n')).toEqual([]);
   });
@@ -93,7 +91,7 @@ for (const theme of ['dark', 'light'] as const) {
   test(`customer portal pages have no serious/critical axe violations (${theme})`, async ({ page }) => {
     await page.goto('/login');
     await setTheme(page, theme);
-    await signIn(page, /Customer \(portal\)/);
+    await signIn(page, 'viewer');
     const found: string[] = [];
     for (const [p, h] of PORTAL) {
       await go(page, p, h);

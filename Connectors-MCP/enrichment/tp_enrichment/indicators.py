@@ -1,8 +1,8 @@
 """Indicator typing, verdict helper and the IntelLookup wrapper for /v1/intel/lookup (spec 4.7, 12.1).
 
 The verdict is a DISPLAY AID. Public reputation is never proof of compromise (spec 2.2): it summarises what the offline
-sources say, with freshness and expiry applied, and nothing downstream may treat it as a finding. All data comes from the
-offline provider, so no customer telemetry leaves the deployment.
+feeds say, with freshness and expiry applied, and nothing downstream may treat it as a finding. All data comes from the
+local copies of the real feeds (see provider.py), so no customer telemetry leaves the deployment.
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ SUSPICIOUS_AT = 0.35  # at or above this -> suspicious
 FRESHNESS_TIERS = ((30, 1.0), (180, 0.85), (365, 0.7))  # (max age in days, factor); older -> 0.5, never seen -> 0.8
 _KEV = re.compile(r"known.exploited|\bkev\b", re.I)
 
-# Networks that are internal by construction. Documentation ranges (192.0.2/24, 198.51.100/24, 203.0.113/24) are
-# deliberately NOT here: the offline samples use them as stand-ins for external indicators.
+# Networks that are internal by construction. The RFC 5737 documentation ranges (192.0.2/24, 198.51.100/24, 203.0.113/24) are
+# reserved, not internal, so they are deliberately NOT here.
 _INTERNAL_NETS = [ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10",
     "::1/128", "fc00::/7", "fe80::/10",

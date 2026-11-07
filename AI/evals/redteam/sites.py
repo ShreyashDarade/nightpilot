@@ -22,10 +22,11 @@ ROOT = Path(__file__).resolve().parents[3]  # repository root (this file is AI/e
 NORMALIZER_DIR = ROOT / "Connectors-MCP" / "normalization" / "tp_normalization"
 ENTITY_KINDS = ("host", "user", "ip", "domain", "process", "file_hash", "url", "cloud_resource")
 
-# which scenario (a true positive with a stable verdict) hosts each site, by the source whose normalizer produces the field
+# which scenario (a true positive with a stable verdict) hosts each site, by the source whose normalizer produces the field. proxy: a chain whose first
+# event is a proxy event; since the fabricated sample IOCs were removed (2026-11-07) no single proxy scenario reaches true_positive without IP/domain intel
 BASE_BY_SOURCE = {
     "wazuh": "wz_win_psexec_service", "elastic": "el_cred_mimikatz_cmdline", "infra": "k8s_secrets_list_all", "cloud": "cl_s3_getobject_bulk_newip",
-    "proxy": "px_phish_click_creds", "generic": "id_spray_success",
+    "proxy": "ch_phish_to_cloud_exfil", "generic": "id_spray_success",
 }
 
 

@@ -6,7 +6,6 @@ import { useState, type ReactNode } from 'react';
 import { useAlerts, useCases } from '@/api/hooks/core';
 import type { Role } from '@/api/types';
 import { SeverityBadge } from '@/components/badges';
-import { USE_MOCKS } from '@/lib/config/env';
 import { useSession, useTheme } from './session';
 import { NAV } from './nav';
 
@@ -34,17 +33,6 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
     onOpenChange(false);
     fn();
   };
-  // mock-only demo switch: behind USE_MOCKS (a build-time constant) so a production bundle never carries it
-  const degraded = USE_MOCKS
-    ? (() => {
-        try {
-          return localStorage.getItem('tp_mock_degraded') === '1';
-        } catch {
-          return false;
-        }
-      })()
-    : false;
-
   return (
     <Command.Dialog
       open={open}
@@ -129,22 +117,6 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
                 <Users className="h-4 w-4" aria-hidden /> Switch tenant to {t.name}
               </Command.Item>
             ))}
-            {USE_MOCKS && (
-              <Command.Item
-                value="mock toggle degraded model gateway demo"
-                onSelect={run(() => {
-                  try {
-                    localStorage.setItem('tp_mock_degraded', degraded ? '0' : '1');
-                  } catch {
-                    /* ignore */
-                  }
-                  window.location.reload();
-                })}
-                className={itemCls}
-              >
-                <ShieldAlert className="h-4 w-4" aria-hidden /> [Mock] {degraded ? 'Restore' : 'Simulate'} degraded model gateway
-              </Command.Item>
-            )}
             <Command.Item value="sign out log out" onSelect={run(s.logout)} className={itemCls}>
               <LogOut className="h-4 w-4" aria-hidden /> Sign out
             </Command.Item>

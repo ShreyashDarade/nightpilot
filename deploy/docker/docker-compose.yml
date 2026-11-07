@@ -65,7 +65,9 @@ services:
       migrate: {condition: service_completed_successfully}
     ports: ["127.0.0.1:${TP_API_PORT:-8000}:8000"]
     networks: [backend, workers_internal, default]
-    volumes: [apidata:/app/data]
+    volumes:
+      - apidata:/app/data
+      - ../../data/datasets:/app/datasets:ro   # the real CISA KEV + MITRE ATT&CK files the intel provider reads (scripts/datasets/datasets.py fetch)
 
   egress-gateway:
     profiles: ["full"]
@@ -93,6 +95,8 @@ services:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000
     networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
+    volumes:
+      - ../../data/datasets:/app/datasets:ro   # ATT&CK catalog for hunt planning (read-only data, no secrets)
     read_only: true
     tmpfs: ["/tmp:size=16m,noexec,nosuid"]
     cap_drop: [ALL]

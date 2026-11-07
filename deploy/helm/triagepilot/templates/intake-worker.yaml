@@ -58,9 +58,18 @@ spec:
             - {name: tmp, mountPath: /tmp}
             - {name: data, mountPath: /app/data}
             - {name: secrets-key, mountPath: /run/secrets/tp, readOnly: true}
+{{- if .Values.datasets.enabled }}
+            - {name: datasets, mountPath: /app/datasets, readOnly: true}
+{{- end }}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 64Mi}
+{{- if .Values.datasets.enabled }}
+        - name: datasets   # real threat-intel datasets, read-only: see `datasets` in values.yaml
+          persistentVolumeClaim:
+            claimName: {{ include "tp.datasetsClaim" . }}
+            readOnly: true
+{{- end }}
         - name: data
           persistentVolumeClaim:
             claimName: {{ include "tp.dataClaim" . }}

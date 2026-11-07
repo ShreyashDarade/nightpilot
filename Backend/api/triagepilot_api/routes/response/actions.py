@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,7 +18,7 @@ from tp_actions import (
     required_approvals,
 )
 from tp_authz import Permission
-from tp_connectors import ConnectorUnavailable, TargetError, validate_target
+from tp_connectors import ResponseError, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
 from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
 
@@ -26,7 +26,6 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
-from triagepilot_api.core.runtime_services import edr
 from triagepilot_api.core.serializers import action_out, people_for
 from triagepilot_api.db.models import (
     ActionRequestRow,
@@ -35,7 +34,7 @@ from triagepilot_api.db.models import (
     EvidenceRow,
     InvestigationRunRow,
 )
-from triagepilot_api.response import action_bridge
+from triagepilot_api.response import action_bridge, wazuh_runtime
 from triagepilot_api.routes.helpers import (
     MAX_LIMIT,
     decode_cursor,
@@ -184,14 +183,43 @@ def decide(action_id: str, body: ApprovalBody, request: Request, ctx: RequestCon
     return ok(ctx, out)
 
 
+_EFFECTS = {
+    "isolate_host": "Host {t} would be cut off from the network except the management channel.",
+    "disable_account": "Account {t} would be disabled and its active sessions revoked.",
+    "block_ip": "Traffic to and from {t} would be blocked.",
+}
+
+
+def _describe(action_type: str, target: str, connector: Any) -> dict:  # noqa: ANN401 - ConnectorRow | None
+    """A dry run for a connector that has no way to ask the target system (a signed bridge, or none configured): what the request says, and who decides the rest."""
+    warnings = []
+    if connector is None:
+        warnings.append("No response connector is configured: executing this action will be refused until one is.")
+        where = "no connector"
+    else:
+        where = f"the response bridge at {action_bridge.host_of((connector.config or {}).get('url'))}"
+        warnings.append("The bridge decides what runs; the action is reported executed only after the bridge's signed callback.")
+    if action_type == "isolate_host":
+        warnings.append("Isolation interrupts user work and running jobs on the host.")
+    effect = _EFFECTS.get(action_type, "The action would be carried out on the target.").format(t=target)
+    return {"expected_effect": f"{effect} (sent to {where})", "target_scope": {"kind": action_type, "target": target, "count": 1}, "warnings": warnings}
+
+
 @router.post("/action-requests/{action_id}/dry-run", response_model=Envelope[DryRunResult])
 def dry_run(action_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_DRY_RUN, f"action_request:{action_id}")
     row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request")
     try:
-        result = edr().dry_run(row.action_type, row.target)
-    except TargetError as exc:
-        raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+        target = action_bridge.select_connector(ctx.db, ctx.tenant_id, row.action_type)
+    except ApiError:
+        target = None
+    try:
+        if target is not None and target.kind == "wazuh_response":
+            result = wazuh_runtime.dry_run(ctx.db, target.row, row.action_type, row.target)
+        else:
+            result = _describe(row.action_type, validate_target(row.action_type, row.target), target.row if target is not None else None)
+    except (TargetError, ResponseError, wazuh_runtime.NotConfigured) as exc:
+        raise wazuh_runtime.api_error(exc) from exc
     ctx.audit("action_request.dry_run", f"action_request:{row.id}", {})
     scope = result["target_scope"]
     return ok(ctx, DryRunResult(expected_effect=result["expected_effect"], warnings=result["warnings"],
@@ -228,23 +256,7 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
         raise
     if target.kind == "webhook_action":
         return _dispatch_to_bridge(ctx, request, row, target.row, key, h)
-    try:
-        result = edr().execute(row.action_type, row.target, row.execution_key)
-    except ConnectorUnavailable as exc:
-        ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}",
-                                        result="failure", details={"reason": "connector_unavailable"}))
-        raise ApiError("CONNECTOR_UNAVAILABLE", "response connector is unavailable; the action remains approved") from exc
-    except TargetError as exc:
-        raise ApiError("VALIDATION_ERROR", str(exc)) from exc
-    row.status = ActionStatus.EXECUTED.value
-    row.executed_at = utcnow()
-    row.result = result
-    row.version += 1
-    add_case_event(ctx, row.case_id, "action_executed", before={"status": "approved"},
-                   after={"status": "executed", "action_request_id": row.id, "simulated": True}, actor=ctx.user_id)
-    ctx.audit("action_request.execute", f"action_request:{row.id}",
-              {"action_type": row.action_type, "target": row.target, "simulated": True, "replayed": result.get("replayed")})
-    ctx.db.flush()
+    wazuh_runtime.execute_action(ctx, row, target.row)  # wazuh_response: executing until the manager confirms the agent ran it (never "executed" on send)
     out = action_out(row, ctx.db)
     idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
     return ok(ctx, out)

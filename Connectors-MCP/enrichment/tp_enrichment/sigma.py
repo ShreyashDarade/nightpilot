@@ -7,7 +7,7 @@
 What "valid" means here (a rule that passes can actually be evaluated against TriagePilot's normalized events):
   1. Structure: title, a logsource with at least one of category/product/service, a detection with a condition and at least one selection,
      a known `level` and `status` if present, tags as a list of strings. The condition may only name selections that exist.
-  2. ATT&CK: every `attack.tNNNN[.NNN]` tag is a technique in the bundled catalog (a sub-technique we do not ship but whose parent we do is a
+  2. ATT&CK: every `attack.tNNNN[.NNN]` tag is a technique in the ATT&CK catalog (a sub-technique it does not list but whose parent it does is a
      WARNING with the parent applied; an unknown id is an ERROR), every `attack.<tactic>` tag is a real tactic, and a tactic tag that does
      not belong to a tagged technique is a warning. Group (`attack.gNNNN`) and software (`attack.sNNNN`) tags are accepted but not mapped.
   3. Logsource: the (category, product, service) triple must be served by a connector's normalizer (SUPPORTED_LOGSOURCES), so the rule has a
@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .attack_data import TACTICS, TECHNIQUES, Technique
+from .attack_data import TECHNIQUES, Technique, resolve, tactics
 
 SIGMA_LEVELS = ("informational", "low", "medium", "high", "critical")
 SIGMA_STATUSES = ("stable", "test", "experimental", "deprecated", "unsupported")
@@ -180,10 +180,15 @@ def sigma_tags_to_attack(tags: list[str] | None) -> SigmaAttackMapping:
             tid = f"T{tm.group(1)}" + (f".{tm.group(2)}" if tm.group(2) else "")
             t = _tech_of(tid)
             exact = True
+            if t is None:  # an id the loaded ATT&CK release revoked: use its replacement and say so
+                r = resolve(tid)
+                if r.status == "revoked" and r.current_id in TECHNIQUES:
+                    t = TECHNIQUES[r.current_id]
+                    m.warnings.append(f"{tid} was revoked in the loaded ATT&CK release; mapped to its replacement {t.id}")
             if t is None and tm.group(2):  # a sub-technique we do not ship: fall back to its parent, with a warning
                 t, exact = _tech_of(f"T{tm.group(1)}"), False
                 if t is not None:
-                    m.warnings.append(f"{tid} is not in the bundled catalog; mapped to its parent {t.id}")
+                    m.warnings.append(f"{tid} is not in the ATT&CK catalog; mapped to its parent {t.id}")
             if t is None:
                 m.unknown_techniques.append(tid)
                 continue
@@ -196,14 +201,14 @@ def sigma_tags_to_attack(tags: list[str] | None) -> SigmaAttackMapping:
         tc = _TACTIC_TAG.match(low)
         if tc:
             name = tc.group(1).replace("_", "-")
-            if name in TACTICS:
+            if name in tactics():
                 tagged_tactics.append(name)
                 continue
         m.unknown_tags.append(tag)
     for tac in tagged_tactics:
         if m.techniques and not any(tac in t.tactics for t in m.techniques):
             m.warnings.append(f"tactic tag attack.{tac} does not belong to any of the tagged techniques")
-    m.tactics = sorted({*tagged_tactics, *(x for t in m.techniques for x in t.tactics)}, key=TACTICS.index)
+    m.tactics = sorted({*tagged_tactics, *(x for t in m.techniques for x in t.tactics)}, key=tactics().index)
     return m
 
 
@@ -302,7 +307,7 @@ def validate_sigma(rule: Any, *, strict: bool = False) -> SigmaValidation:
         errors.append("tags must be a list of strings")
         tags = []
     attack = sigma_tags_to_attack(tags)
-    errors += [f"unknown ATT&CK technique {t} (not in the bundled catalog)" for t in attack.unknown_techniques]
+    errors += [f"unknown ATT&CK technique {t} (not in the ATT&CK catalog)" for t in attack.unknown_techniques]
     errors += [f"unrecognised attack tag {t}" for t in attack.unknown_tags]
     warnings += attack.warnings
     if not attack.techniques and not attack.unknown_techniques:

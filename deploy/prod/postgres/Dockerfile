@@ -11,7 +11,7 @@ ARG WALG_VERSION=v3.0.9
 RUN apt-get update && apt-get install -y --no-install-recommends libsodium-dev && rm -rf /var/lib/apt/lists/* \
  && git clone --depth 1 --branch "${WALG_VERSION}" https://github.com/wal-g/wal-g.git /src/wal-g
 WORKDIR /src/wal-g
-RUN go get google.golang.org/grpc@v1.83.2 golang.org/x/net@v0.60.0 github.com/go-jose/go-jose/v4@v4.1.6 \
+RUN go get google.golang.org/grpc@v1.83.2 golang.org/x/net@v0.62.0 github.com/go-jose/go-jose/v4@v4.1.6 \
  && go mod tidy \
  && cd main/pg && CGO_ENABLED=1 go build -mod=mod -trimpath -tags libsodium \
       -ldflags "-s -w -X github.com/wal-g/wal-g/cmd/pg.walgVersion=${WALG_VERSION} -X github.com/wal-g/wal-g/cmd/pg.gitRevision=release" \

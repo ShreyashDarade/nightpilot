@@ -25,6 +25,10 @@ data:
   TP_KAFKA_PARTITIONS: {{ .Values.config.kafkaPartitions | quote }}
   TP_QUEUE_BACKEND: {{ .Values.config.queueBackend | quote }}
   TP_INGEST_MODE: {{ .Values.config.ingestMode | quote }}
+  {{- if .Values.pdfRenderer.enabled }}
+  TP_PDF_RENDERER_URL: {{ printf "http://%s-pdf-renderer:3000" (include "tp.fullname" .) | quote }}
+  TP_PDF_RENDERER_USER: tp-api
+  {{- end }}
   TP_INTAKE_CONSUMERS: "0"   # the API only accepts; the intake-worker Deployment consumes
   PYTHONDONTWRITEBYTECODE: "1"
   {{- range $k, $v := .Values.config.extraEnv }}

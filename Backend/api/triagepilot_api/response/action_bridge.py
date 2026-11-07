@@ -68,24 +68,25 @@ def verify_signature(secret: str, timestamp: str | None, signature: str | None, 
 
 @dataclass
 class Target:
-    kind: str  # webhook_action | mock_edr
+    kind: str  # webhook_action | wazuh_response
     row: ConnectorRow
 
 
+RESPONSE_TYPES = ("webhook_action", "wazuh_response")
+ALL_ACTIONS = ["isolate_host", "disable_account", "block_ip"]
+
+
 def select_connector(db: Session, tenant_id: str, action_type: str) -> Target:
-    """A real bridge wins over the simulator. If the tenant HAS a bridge for this action but it is paused, the action is not silently
-    "executed" by the simulator: it is refused (CONNECTOR_UNAVAILABLE)."""
-    rows = list(db.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == tenant_id, ConnectorRow.type.in_(["webhook_action", "mock_edr"]))
-                           .order_by(ConnectorRow.created_at)).scalars())
-    bridges = [r for r in rows if r.type == "webhook_action" and action_type in ((r.config or {}).get("supported_actions") or ["isolate_host", "disable_account", "block_ip"])]
-    if bridges:
-        live = [r for r in bridges if not r.paused]
-        if not live:
-            raise ApiError("CONNECTOR_UNAVAILABLE", "the response bridge is paused; resume it to execute this action")
-        return Target("webhook_action", live[0])
-    sims = [r for r in rows if r.type == "mock_edr" and not r.paused]
-    if sims:
-        return Target("mock_edr", sims[0])
+    """The tenant's response connector for this action: a signed webhook bridge first, then a Wazuh active-response connector. There is no simulator and no
+    fallback: if the tenant HAS a connector for this action but it is paused, the action is refused (CONNECTOR_UNAVAILABLE) rather than handed to another one."""
+    rows = list(db.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == tenant_id, ConnectorRow.type.in_(RESPONSE_TYPES)).order_by(ConnectorRow.created_at)).scalars())
+    for kind in RESPONSE_TYPES:
+        mine = [r for r in rows if r.type == kind and action_type in ((r.config or {}).get("supported_actions") or ALL_ACTIONS)]
+        if mine:
+            live = [r for r in mine if not r.paused]
+            if not live:
+                raise ApiError("CONNECTOR_UNAVAILABLE", "the response connector is paused; resume it to execute this action")
+            return Target(kind, live[0])
     raise ApiError("CONNECTOR_UNAVAILABLE", "no active response connector is configured")
 
 

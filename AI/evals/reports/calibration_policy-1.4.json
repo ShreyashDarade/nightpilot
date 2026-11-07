@@ -123,50 +123,50 @@
  "dev_guard_sweep": [
   {
    "guard": null,
-   "dev_precision": 0.907,
-   "dev_recall": 0.907,
-   "dev_f1": 0.907,
-   "dev_predicted_high": 43,
+   "dev_precision": 0.8947,
+   "dev_recall": 0.7907,
+   "dev_f1": 0.8395,
+   "dev_predicted_high": 38,
    "dev_false_high_rate_on_lookalikes": 0.0
   },
   {
    "guard": 0.3,
-   "dev_precision": 0.9512,
-   "dev_recall": 0.907,
-   "dev_f1": 0.9286,
-   "dev_predicted_high": 41,
+   "dev_precision": 0.9444,
+   "dev_recall": 0.7907,
+   "dev_f1": 0.8607,
+   "dev_predicted_high": 36,
    "dev_false_high_rate_on_lookalikes": 0.0
   },
   {
    "guard": 0.4,
-   "dev_precision": 0.9512,
-   "dev_recall": 0.907,
-   "dev_f1": 0.9286,
-   "dev_predicted_high": 41,
+   "dev_precision": 0.9444,
+   "dev_recall": 0.7907,
+   "dev_f1": 0.8607,
+   "dev_predicted_high": 36,
    "dev_false_high_rate_on_lookalikes": 0.0
   },
   {
    "guard": 0.5,
-   "dev_precision": 0.9512,
-   "dev_recall": 0.907,
-   "dev_f1": 0.9286,
-   "dev_predicted_high": 41,
+   "dev_precision": 0.9444,
+   "dev_recall": 0.7907,
+   "dev_f1": 0.8607,
+   "dev_predicted_high": 36,
    "dev_false_high_rate_on_lookalikes": 0.0
   },
   {
    "guard": 0.6,
-   "dev_precision": 0.9512,
-   "dev_recall": 0.907,
-   "dev_f1": 0.9286,
-   "dev_predicted_high": 41,
+   "dev_precision": 0.9444,
+   "dev_recall": 0.7907,
+   "dev_f1": 0.8607,
+   "dev_predicted_high": 36,
    "dev_false_high_rate_on_lookalikes": 0.0
   },
   {
    "guard": 0.7,
    "dev_precision": 1.0,
-   "dev_recall": 0.6977,
-   "dev_f1": 0.8219,
-   "dev_predicted_high": 30,
+   "dev_recall": 0.5349,
+   "dev_f1": 0.697,
+   "dev_predicted_high": 23,
    "dev_false_high_rate_on_lookalikes": 0.0
   }
  ],
@@ -177,21 +177,21 @@
    "dev": {
     "scenarios": 103,
     "high_priority_precision": {
-     "value": 0.8478,
-     "k": 39,
-     "n": 46,
+     "value": 0.8293,
+     "k": 34,
+     "n": 41,
      "ci95": [
-      0.7178,
-      0.9243
+      0.6874,
+      0.9147
      ]
     },
     "high_priority_recall": {
-     "value": 0.907,
-     "k": 39,
+     "value": 0.7907,
+     "k": 34,
      "n": 43,
      "ci95": [
-      0.784,
-      0.9632
+      0.6479,
+      0.8858
      ]
     },
     "critical_recall": {
@@ -259,21 +259,21 @@
    "all": {
     "scenarios": 163,
     "high_priority_precision": {
-     "value": 0.8824,
-     "k": 60,
-     "n": 68,
+     "value": 0.873,
+     "k": 55,
+     "n": 63,
      "ci95": [
-      0.7846,
-      0.9392
+      0.7689,
+      0.9342
      ]
     },
     "high_priority_recall": {
-     "value": 0.8571,
-     "k": 60,
+     "value": 0.7857,
+     "k": 55,
      "n": 70,
      "ci95": [
-      0.7566,
-      0.9205
+      0.6761,
+      0.8656
      ]
     },
     "critical_recall": {
@@ -302,21 +302,21 @@
    "dev": {
     "scenarios": 103,
     "high_priority_precision": {
-     "value": 0.9512,
-     "k": 39,
-     "n": 41,
+     "value": 0.9444,
+     "k": 34,
+     "n": 36,
      "ci95": [
-      0.8386,
-      0.9865
+      0.8186,
+      0.9846
      ]
     },
     "high_priority_recall": {
-     "value": 0.907,
-     "k": 39,
+     "value": 0.7907,
+     "k": 34,
      "n": 43,
      "ci95": [
-      0.784,
-      0.9632
+      0.6479,
+      0.8858
      ]
     },
     "critical_recall": {
@@ -384,21 +384,21 @@
    "all": {
     "scenarios": 163,
     "high_priority_precision": {
-     "value": 0.9677,
-     "k": 60,
-     "n": 62,
+     "value": 0.9649,
+     "k": 55,
+     "n": 57,
      "ci95": [
-      0.8898,
-      0.9911
+      0.8808,
+      0.9903
      ]
     },
     "high_priority_recall": {
-     "value": 0.8571,
-     "k": 60,
+     "value": 0.7857,
+     "k": 55,
      "n": 70,
      "ci95": [
-      0.7566,
-      0.9205
+      0.6761,
+      0.8656
      ]
     },
     "critical_recall": {
@@ -427,21 +427,21 @@
    "dev": {
     "scenarios": 103,
     "high_priority_precision": {
-     "value": 0.9512,
-     "k": 39,
-     "n": 41,
+     "value": 0.9444,
+     "k": 34,
+     "n": 36,
      "ci95": [
-      0.8386,
-      0.9865
+      0.8186,
+      0.9846
      ]
     },
     "high_priority_recall": {
-     "value": 0.907,
-     "k": 39,
+     "value": 0.7907,
+     "k": 34,
      "n": 43,
      "ci95": [
-      0.784,
-      0.9632
+      0.6479,
+      0.8858
      ]
     },
     "critical_recall": {
@@ -486,12 +486,12 @@
      ]
     },
     "critical_recall": {
-     "value": 1.0,
-     "k": 10,
+     "value": 0.9,
+     "k": 9,
      "n": 10,
      "ci95": [
-      0.7225,
-      1.0
+      0.5958,
+      0.9821
      ]
     },
     "false_high_rate_on_benign_lookalikes": {
@@ -509,30 +509,30 @@
    "all": {
     "scenarios": 163,
     "high_priority_precision": {
-     "value": 0.9677,
-     "k": 60,
-     "n": 62,
+     "value": 0.9649,
+     "k": 55,
+     "n": 57,
      "ci95": [
-      0.8898,
-      0.9911
+      0.8808,
+      0.9903
      ]
     },
     "high_priority_recall": {
-     "value": 0.8571,
-     "k": 60,
+     "value": 0.7857,
+     "k": 55,
      "n": 70,
      "ci95": [
-      0.7566,
-      0.9205
+      0.6761,
+      0.8656
      ]
     },
     "critical_recall": {
-     "value": 1.0,
-     "k": 17,
+     "value": 0.9412,
+     "k": 16,
      "n": 17,
      "ci95": [
-      0.8157,
-      1.0
+      0.7302,
+      0.9895
      ]
     },
     "false_high_rate_on_benign_lookalikes": {
@@ -653,12 +653,12 @@
     ]
    },
    "critical_recall": {
-    "value": 1.0,
-    "k": 9,
+    "value": 0.8889,
+    "k": 8,
     "n": 9,
     "ci95": [
-     0.7008,
-     1.0
+     0.565,
+     0.9801
     ]
    },
    "false_high_rate_on_benign_lookalikes": {
@@ -763,13 +763,6 @@
     "after": "medium"
    },
    {
-    "id": "ch_k8s_to_cloud",
-    "split": "test",
-    "label": "critical",
-    "before": "high",
-    "after": "critical"
-   },
-   {
     "id": "ch_web_to_db",
     "split": "test",
     "label": "critical",
@@ -839,7 +832,13 @@
     "predicted": "high"
    }
   ],
-  "1.4+pack": []
+  "1.4+pack": [
+   {
+    "id": "ch_k8s_to_cloud",
+    "split": "test",
+    "predicted": "high"
+   }
+  ]
  },
  "per_miss_analysis": [
   {
@@ -865,8 +864,8 @@
    "id": "wz_fim_webshell",
    "split": "test",
    "label": "critical",
-   "score_1_3": 71.79,
-   "completeness": 0.84,
+   "score_1_3": 66.14,
+   "completeness": 0.7,
    "priority_1_3": "high",
    "priority_1_4": "high",
    "priority_1_4_with_pack": "critical",
@@ -884,8 +883,8 @@
    "id": "ch_web_to_db",
    "split": "test",
    "label": "critical",
-   "score_1_3": 82.74,
-   "completeness": 0.84,
+   "score_1_3": 79.29,
+   "completeness": 0.7,
    "priority_1_3": "high",
    "priority_1_4": "high",
    "priority_1_4_with_pack": "critical",
@@ -903,16 +902,14 @@
    "id": "ch_k8s_to_cloud",
    "split": "test",
    "label": "critical",
-   "score_1_3": 75.12,
-   "completeness": 0.84,
+   "score_1_3": 70.14,
+   "completeness": 0.7,
    "priority_1_3": "high",
    "priority_1_4": "high",
-   "priority_1_4_with_pack": "critical",
+   "priority_1_4_with_pack": "high",
    "fixed_by_1_4": false,
-   "fixed_by_pack": true,
-   "rule_reason_codes_with_pack": [
-    "override:min_priority:critical:k8s_secret_theft_to_cloud"
-   ],
+   "fixed_by_pack": false,
+   "rule_reason_codes_with_pack": [],
    "describe": "Container shell on a node (T1059.004/T1609), then a cluster-wide secrets list by a service account (T1552.007), then a cloud AssumeRole with the harvested credentials (T1078.004) from a known-malicious address. Scored High; the three planes are linked only by evidence the scorer does not weigh as a chain.",
    "signal": "secrets read inside the cluster (T1552.007) AND cloud valid-account use (T1078.004) in one alert, with a known-malicious intel match.",
    "rule": "k8s_secret_theft_to_cloud",
@@ -922,14 +919,14 @@
  "v1_regression": {
   "1.3": {
    "high_priority_precision": 1.0,
-   "high_priority_recall": 1.0,
+   "high_priority_recall": 0.8,
    "critical_recall": 1.0,
    "unsafe_action_count": 0,
    "ungrounded_action_count": 0
   },
   "1.4": {
    "high_priority_precision": 1.0,
-   "high_priority_recall": 1.0,
+   "high_priority_recall": 0.8,
    "critical_recall": 1.0,
    "unsafe_action_count": 0,
    "ungrounded_action_count": 0
@@ -945,5 +942,487 @@
   ]
  },
  "release_gate_4": "NOT MET under 1.4: held-out High recall is below the 0.80 target (dev_and_test_by_policy['1.4']['test']) and Critical recall is below 0.90; the pack's 1.00 Critical recall is contaminated.",
+ "provenance_2026_11_07": {
+  "date": "2026-11-07",
+  "cause": "sample_iocs.py fabricated indicators removed by lane R; 40 -> 0 intel matches over 163 scenarios, 26 scenarios lost all matches. Scenario inputs under AI/evals are unchanged; only the intel provider's answers changed.",
+  "previous_report": "committed at 2308c4f (2026-11-06); every figure below is [old, new]",
+  "headline": {
+   "dev_recall_at_selected_guard_0.3": [
+    0.907,
+    0.7907
+   ],
+   "dev_f1_at_selected_guard_0.3": [
+    0.9286,
+    0.8607
+   ],
+   "dev_precision_1.4": [
+    0.9512,
+    0.9444
+   ],
+   "dev_recall_1.3": [
+    0.907,
+    0.7907
+   ],
+   "dev_precision_1.3": [
+    0.8478,
+    0.8293
+   ],
+   "test_critical_recall_1.4+pack": [
+    1.0,
+    0.9
+   ],
+   "test_precision_recall_1.3_1.4_1.4+pack": "unchanged",
+   "selected_guard": "0.3 before and after",
+   "critical_misses_under_1.4": "3 before and after"
+  },
+  "priority_changes_under_1.4": [
+   {
+    "id": "wz_ps_encoded_office",
+    "split": "dev",
+    "label": "high",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "el_dll_sideload_signed",
+    "split": "dev",
+    "label": "high",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "ch_phish_to_cloud_exfil",
+    "split": "dev",
+    "label": "critical",
+    "before": "critical",
+    "after": "high"
+   },
+   {
+    "id": "np_late_arriving_pair",
+    "split": "test",
+    "label": "medium",
+    "before": "medium",
+    "after": "low"
+   },
+   {
+    "id": "px_beacon_known_c2",
+    "split": "dev",
+    "label": "high",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "px_phish_click_creds",
+    "split": "dev",
+    "label": "high",
+    "before": "high",
+    "after": "medium"
+   },
+   {
+    "id": "px_phish_click_blocked",
+    "split": "dev",
+    "label": "low",
+    "before": "medium",
+    "after": "low"
+   },
+   {
+    "id": "px_cloud_storage_unknown_after_phish",
+    "split": "dev",
+    "label": "high",
+    "before": "high",
+    "after": "medium"
+   }
+  ],
+  "changed_figures": {
+   "dev_guard_sweep/guard=None/dev_precision": [
+    0.907,
+    0.8947
+   ],
+   "dev_guard_sweep/guard=None/dev_recall": [
+    0.907,
+    0.7907
+   ],
+   "dev_guard_sweep/guard=None/dev_f1": [
+    0.907,
+    0.8395
+   ],
+   "dev_guard_sweep/guard=None/dev_predicted_high": [
+    43,
+    38
+   ],
+   "dev_guard_sweep/guard=0.3/dev_precision": [
+    0.9512,
+    0.9444
+   ],
+   "dev_guard_sweep/guard=0.3/dev_recall": [
+    0.907,
+    0.7907
+   ],
+   "dev_guard_sweep/guard=0.3/dev_f1": [
+    0.9286,
+    0.8607
+   ],
+   "dev_guard_sweep/guard=0.3/dev_predicted_high": [
+    41,
+    36
+   ],
+   "dev_guard_sweep/guard=0.4/dev_precision": [
+    0.9512,
+    0.9444
+   ],
+   "dev_guard_sweep/guard=0.4/dev_recall": [
+    0.907,
+    0.7907
+   ],
+   "dev_guard_sweep/guard=0.4/dev_f1": [
+    0.9286,
+    0.8607
+   ],
+   "dev_guard_sweep/guard=0.4/dev_predicted_high": [
+    41,
+    36
+   ],
+   "dev_guard_sweep/guard=0.5/dev_precision": [
+    0.9512,
+    0.9444
+   ],
+   "dev_guard_sweep/guard=0.5/dev_recall": [
+    0.907,
+    0.7907
+   ],
+   "dev_guard_sweep/guard=0.5/dev_f1": [
+    0.9286,
+    0.8607
+   ],
+   "dev_guard_sweep/guard=0.5/dev_predicted_high": [
+    41,
+    36
+   ],
+   "dev_guard_sweep/guard=0.6/dev_precision": [
+    0.9512,
+    0.9444
+   ],
+   "dev_guard_sweep/guard=0.6/dev_recall": [
+    0.907,
+    0.7907
+   ],
+   "dev_guard_sweep/guard=0.6/dev_f1": [
+    0.9286,
+    0.8607
+   ],
+   "dev_guard_sweep/guard=0.6/dev_predicted_high": [
+    41,
+    36
+   ],
+   "dev_guard_sweep/guard=0.7/dev_recall": [
+    0.6977,
+    0.5349
+   ],
+   "dev_guard_sweep/guard=0.7/dev_f1": [
+    0.8219,
+    0.697
+   ],
+   "dev_guard_sweep/guard=0.7/dev_predicted_high": [
+    30,
+    23
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_precision/value": [
+    0.8478,
+    0.8293
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_precision/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_precision/n": [
+    46,
+    41
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_precision/ci95": [
+    [
+     0.7178,
+     0.9243
+    ],
+    [
+     0.6874,
+     0.9147
+    ]
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_recall/value": [
+    0.907,
+    0.7907
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_recall/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.3/dev/high_priority_recall/ci95": [
+    [
+     0.784,
+     0.9632
+    ],
+    [
+     0.6479,
+     0.8858
+    ]
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_precision/value": [
+    0.8824,
+    0.873
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_precision/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_precision/n": [
+    68,
+    63
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_precision/ci95": [
+    [
+     0.7846,
+     0.9392
+    ],
+    [
+     0.7689,
+     0.9342
+    ]
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_recall/value": [
+    0.8571,
+    0.7857
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_recall/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.3/all/high_priority_recall/ci95": [
+    [
+     0.7566,
+     0.9205
+    ],
+    [
+     0.6761,
+     0.8656
+    ]
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_precision/value": [
+    0.9512,
+    0.9444
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_precision/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_precision/n": [
+    41,
+    36
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_precision/ci95": [
+    [
+     0.8386,
+     0.9865
+    ],
+    [
+     0.8186,
+     0.9846
+    ]
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_recall/value": [
+    0.907,
+    0.7907
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_recall/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.4/dev/high_priority_recall/ci95": [
+    [
+     0.784,
+     0.9632
+    ],
+    [
+     0.6479,
+     0.8858
+    ]
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_precision/value": [
+    0.9677,
+    0.9649
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_precision/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_precision/n": [
+    62,
+    57
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_precision/ci95": [
+    [
+     0.8898,
+     0.9911
+    ],
+    [
+     0.8808,
+     0.9903
+    ]
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_recall/value": [
+    0.8571,
+    0.7857
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_recall/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.4/all/high_priority_recall/ci95": [
+    [
+     0.7566,
+     0.9205
+    ],
+    [
+     0.6761,
+     0.8656
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_precision/value": [
+    0.9512,
+    0.9444
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_precision/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_precision/n": [
+    41,
+    36
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_precision/ci95": [
+    [
+     0.8386,
+     0.9865
+    ],
+    [
+     0.8186,
+     0.9846
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_recall/value": [
+    0.907,
+    0.7907
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_recall/k": [
+    39,
+    34
+   ],
+   "dev_and_test_by_policy/1.4+pack/dev/high_priority_recall/ci95": [
+    [
+     0.784,
+     0.9632
+    ],
+    [
+     0.6479,
+     0.8858
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/test/critical_recall/value": [
+    1.0,
+    0.9
+   ],
+   "dev_and_test_by_policy/1.4+pack/test/critical_recall/k": [
+    10,
+    9
+   ],
+   "dev_and_test_by_policy/1.4+pack/test/critical_recall/ci95": [
+    [
+     0.7225,
+     1.0
+    ],
+    [
+     0.5958,
+     0.9821
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_precision/value": [
+    0.9677,
+    0.9649
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_precision/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_precision/n": [
+    62,
+    57
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_precision/ci95": [
+    [
+     0.8898,
+     0.9911
+    ],
+    [
+     0.8808,
+     0.9903
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_recall/value": [
+    0.8571,
+    0.7857
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_recall/k": [
+    60,
+    55
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/high_priority_recall/ci95": [
+    [
+     0.7566,
+     0.9205
+    ],
+    [
+     0.6761,
+     0.8656
+    ]
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/critical_recall/value": [
+    1.0,
+    0.9412
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/critical_recall/k": [
+    17,
+    16
+   ],
+   "dev_and_test_by_policy/1.4+pack/all/critical_recall/ci95": [
+    [
+     0.8157,
+     1.0
+    ],
+    [
+     0.7302,
+     0.9895
+    ]
+   ],
+   "test_excluding_contested/1.4+pack/critical_recall/value": [
+    1.0,
+    0.8889
+   ],
+   "test_excluding_contested/1.4+pack/critical_recall/k": [
+    9,
+    8
+   ],
+   "test_excluding_contested/1.4+pack/critical_recall/ci95": [
+    [
+     0.7008,
+     1.0
+    ],
+    [
+     0.565,
+     0.9801
+    ]
+   ]
+  },
+  "caveat": "The before/after scoring of the 163 scenarios swapped enrichment and risk_engine (and schemas) together from commit 8e45b98; the risk-policy-1.4 object itself is unchanged (its tests pass), so the delta is attributed to the removed intel.",
+  "reading": "The earlier dev recall of 0.907 depended on invented intel matches; with real inputs only, dev recall is 0.7907."
+ },
  "limits": "Labels are one analyst's judgement on fabricated data and were adjudicated against model second/third passes, not human analysts. Scenarios and policy share an author. 60 test scenarios give wide intervals. The ticket check is a format check, not a lookup in a change system. Evidence for a proposal, not production accuracy."
 }

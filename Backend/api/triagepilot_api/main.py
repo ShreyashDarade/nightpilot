@@ -25,6 +25,7 @@ from triagepilot_api.core.http_hardening import (
     QueryGuardMiddleware,
     SecurityHeadersMiddleware,
 )
+from triagepilot_api.core.input_guard import InputGuardMiddleware
 from triagepilot_api.core.metrics import MetricsMiddleware
 from triagepilot_api.db.base import init_engine, system_session
 from triagepilot_api.intake import async_intake as intake
@@ -37,7 +38,7 @@ from triagepilot_api.routes.detection import alerts, hunts, intel, rules
 from triagepilot_api.routes.detection import incidents_agents as agentic
 from triagepilot_api.routes.intake import connectors, dead_letters, ingest
 from triagepilot_api.routes.investigations import ai_models as ai
-from triagepilot_api.routes.investigations import investigations
+from triagepilot_api.routes.investigations import investigations, knowledge_docs
 from triagepilot_api.routes.investigations import worker_internal as internal
 from triagepilot_api.routes.reporting import reports
 from triagepilot_api.routes.response import action_callbacks, actions
@@ -129,7 +130,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     from triagepilot_api.detection.search_index import searcher
     from triagepilot_api.intake import async_intake as intake
     from triagepilot_api.intake import connector_runtime
-    from triagepilot_api.response import action_callbacks
+    from triagepilot_api.response import action_callbacks, wazuh_runtime
     from triagepilot_api.trust import audit_sink, leases, retention
     from triagepilot_api.trust import tenant_export as exports
     from triagepilot_api.work import notifications as notifier
@@ -140,6 +141,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     def tick() -> None:
         connector_runtime.run_due()
         action_callbacks.sweep()
+        wazuh_runtime.settle_due()  # Wazuh active response: executed only once the manager's own alert confirms the agent ran it
         notifier.run_due()
         audit_sink.run_due()
         retention.sweep_all()
@@ -206,13 +208,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="TriagePilot AI API", version="1.0.0", lifespan=lifespan,
         redirect_slashes=False,  # a 307 to an absolute URL breaks behind the dev proxy; /v1/x/ is simply 404
-        description="Phase 1 REST API. Contract: docs/contracts/api.md",
+        description=("Phase 1 REST API. Contract: docs/contracts/api.md. "
+                     "Contract change 2026-11-07 (MITRE ATT&CK v20): the chain stage 'defense_evasion' is split into 'stealth' and 'defense_impairment'; 'defense_evasion' stays readable "
+                     "on stored incidents but is no longer produced. Technique ids are shown as the current ATT&CK id with the id the sensor reported (revoked ids resolve to their "
+                     "replacement, unknown ids are kept as given). Threat-intel endpoints answer 503 INTEL_UNAVAILABLE when the CISA KEV / ATT&CK datasets are missing or fail "
+                     "their checksum; no substitute data is served."),
         docs_url="/docs" if expose else None, redoc_url=None, openapi_url="/openapi.json" if expose else None,
         responses=ERROR_RESPONSES,  # every operation declares the error statuses it can answer, all in the one error envelope
     )
     openapi_extras.install(app)  # facts the handlers enforce but FastAPI cannot see (the Idempotency-Key header)
     app.add_middleware(InflightLimitMiddleware)  # requests in flight <= DB pool size: no connection-held-while-waiting-for-a-thread deadlock
     app.add_middleware(MetricsMiddleware)  # RED per route template; sits inside the security headers so it times the real handler work
+    app.add_middleware(InputGuardMiddleware)  # 422 on NUL / C0 control characters and lone surrogates in the path, query or JSON body (Q-9), before routing and auth
     app.add_middleware(QueryGuardMiddleware)  # 400 on a repeated or excessive query parameter, before routing and auth
     app.add_middleware(BodyLimitMiddleware)  # innermost of ours: 413 on the streamed byte count, not only on Content-Length
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)  # responses >= 1 KB; SSE streams are skipped by Starlette
@@ -238,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

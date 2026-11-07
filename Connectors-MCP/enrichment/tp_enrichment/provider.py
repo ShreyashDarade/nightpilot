@@ -1,8 +1,9 @@
 """IntelProvider implementations.
 
-OfflineIntelProvider answers only from bundled local data: no network, so no customer telemetry can
-leave the deployment (spec 10.3). Any future online provider must sit behind an explicit tenant
-policy gate; none ships in Phase 1.
+OfflineIntelProvider answers only from the real open-source datasets fetched into ``data/datasets`` (CISA KEV and MITRE ATT&CK): no
+network at lookup time, so no customer telemetry can leave the deployment (spec 10.3). It holds no samples and no invented indicators:
+an indicator no feed lists gets no observations (verdict ``no_intel``). If a dataset is missing or fails its checksum the constructor
+raises ``DatasetUnavailable``. Any future online provider must sit behind an explicit tenant policy gate; none ships in Phase 1.
 """
 
 from __future__ import annotations
@@ -11,26 +12,29 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 
 from triagepilot_schemas import IntelObservation
 from triagepilot_schemas.protocols import IntelProvider
 
-from .attack_data import ATTACK_LICENSE, ATTACK_SOURCE, TECHNIQUES, Technique
-from .sample_iocs import sample_observations
+from .attack_data import ATTACK_LICENSE, ATTACK_SOURCE, TECHNIQUES, Technique, attack_source
+from .kev import KEV_SOURCE, kev_observations, kev_source
 
 _TECH_RE = re.compile(r"^T\d{4}(\.\d{3})?$", re.I)
 _CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.I)
 
 
 def normalize_indicator(raw: str) -> str:
-    """Lowercase, trim, and undo common defanging (hxxp, [.], (.)). CVE and technique IDs uppercase."""
+    """Lowercase, trim, and undo common defanging (hxxp, [.], (.)). CVE and technique IDs uppercase; a host name's trailing root dot is dropped."""
     s = (raw or "").strip()
     s = s.replace("[.]", ".").replace("(.)", ".").replace("[:]", ":")
     s = re.sub(r"^hxxp", "http", s, flags=re.I)
     if _TECH_RE.match(s) or _CVE_RE.match(s):
         return s.upper()
-    return s.lower()
+    s = s.lower()
+    if s.endswith(".") and len(s) > 1 and "/" not in s and ":" not in s:  # DNS logs carry the root label ("host.example.com."): same name
+        s = s.rstrip(".")
+    return s
 
 
 def technique_info(technique_id: str) -> Technique | None:
@@ -46,17 +50,26 @@ def technique_card(technique_id: str) -> dict[str, object] | None:
 
 
 class OfflineIntelProvider:
-    """Bundled ATT&CK subset + synthetic sample IOCs. Optionally extended with caller-supplied observations."""
+    """CISA KEV observations plus the MITRE ATT&CK technique reference, both read from the fetched real datasets."""
 
-    def __init__(self, extra: Iterable[IntelObservation] = ()) -> None:
+    def __init__(self) -> None:
         self._by_indicator: dict[str, list[IntelObservation]] = {}
-        for o in [*sample_observations(), *extra]:
+        for o in kev_observations():
             self._by_indicator.setdefault(normalize_indicator(o.indicator), []).append(o)
+        TECHNIQUES.get("T1059")  # load (and checksum-verify) the ATT&CK bundle now, so a missing dataset fails at construction
 
     @property
     def sources(self) -> list[str]:
         """Every source this provider answers from (what `sources_checked` reports)."""
-        return sorted({o.source for obs in self._by_indicator.values() for o in obs} | {ATTACK_SOURCE})
+        return sorted({KEV_SOURCE, ATTACK_SOURCE})
+
+    @property
+    def provenance(self) -> list[dict[str, str]]:
+        """Where each source's data came from: upstream URL, release/catalog version and fetch time, as recorded in MANIFEST.json."""
+        out = []
+        for name, src in ((KEV_SOURCE, kev_source()), (ATTACK_SOURCE, attack_source())):
+            out.append({"source": name, "dataset": src.name, "version": src.version, "url": src.urls[0], "fetched_at": src.fetched_at})
+        return out
 
     def lookup(self, indicator: str) -> list[IntelObservation]:
         key = normalize_indicator(indicator)
@@ -72,7 +85,7 @@ class OfflineIntelProvider:
                     confidence=0.5,
                     tlp="clear",
                     summary=f"{tech.name} ({', '.join(tech.tactics)}): {tech.summary}",
-                    license_ref=ATTACK_LICENSE,
+                    license_ref=f"{ATTACK_LICENSE}; {attack_source().version}",
                 )
             )
         return out

@@ -14,6 +14,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
+import tp_investigations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from tp_authz import issue_run_token
@@ -36,7 +37,7 @@ log = logging.getLogger("triagepilot.runs")
 
 ALLOWED_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge", "get_evidence"]
 TERMINAL = {"completed", "degraded", "needs_review", "failed", "cancelled", "timed_out"}
-TEMPLATES = {"default_triage", "identity_compromise", "malware_execution", "phishing"}
+TEMPLATES = set(tp_investigations.TEMPLATE_NAMES)
 MAX_STEPS = 12
 
 

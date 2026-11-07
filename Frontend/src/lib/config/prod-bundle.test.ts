@@ -46,7 +46,7 @@ describe('check-prod-bundle', () => {
     ['the demo accounts panel', { 'assets/a.js': 'children:"Demo accounts"' }, 'Demo accounts'],
     ['the MSW setup call', { 'assets/a.js': 'setupWorker(...h)' }, 'setupWorker'],
     ['the demo switch', { 'assets/a.js': 'localStorage.setItem("tp_mock_degraded","1")' }, 'tp_mock_degraded'],
-    ['a source map that bundles a mock module', { 'assets/a.js.map': '{"sources":["../../mocks/core.ts"]}' }, 'src/mocks'],
+    ['a source map that bundles a mock module', { 'assets/a.js.map': '{"sources":["../../src/mocks/core.ts"]}' }, 'src/mocks'],
     ['a source map that bundles MSW', { 'assets/a.js.map': '{"sources":["../../node_modules/msw/lib/index.js"]}' }, 'msw'],
   ])('rejects %s', (_n, extra, needle) => {
     const r = run(dist({ ...CLEAN, ...extra }));

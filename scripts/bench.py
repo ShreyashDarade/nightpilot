@@ -1,14 +1,16 @@
-"""Latency benchmark for the hot API paths (spec 14.1). Async httpx against a running, seeded API.
+"""Latency benchmark for the hot API paths (spec 14.1). Async httpx against a running stack that holds real data (see scripts/datasets/replay.py).
 
-    uv run python scripts/bench.py                         # http://127.0.0.1:8000, 20 warmup + 100 measured per endpoint
-    uv run python scripts/bench.py --measured 200 --concurrency 4 --json out.json
-    uv run python scripts/bench.py --strict                # also fail when the p95 TARGET (not just the SLO) is missed
+    uv run python scripts/bench.py --base-url https://triagepilot.localhost:8443 --ca-file deploy/prod/certs/caddy-root.crt         --manager-email <soc_manager user> --l2-email <analyst_l2 user> --password-file <file with the Keycloak password>
+    uv run python scripts/bench.py ... --measured 200 --concurrency 4 --json out.json
+    uv run python scripts/bench.py ... --strict            # also fail when the p95 TARGET (not just the SLO) is missed
+
+Both users sign in through the stack's Keycloak (authorization code + PKCE, scripts/keycloak_login.py): no local passwords, no demo accounts.
 
 Prints a p50/p95/p99 table and exits non-zero if any SLO is missed. Two thresholds per endpoint:
   * SLO    - the contract's hard limit (non-AI p95 < 500 ms; alert detail < 2 s; kickoff < 300 ms; 7-day hunt < 1 s)
   * target - the stretch goal for the hot paths (p95 < 150 ms), reported always, enforced only with --strict
-Kickoff POSTs create real investigation runs: run against a dev/seeded database (``scripts/dev.py --reseed``) afterwards.
-Nothing here needs a secret beyond the documented dev seed password.
+Kickoff POSTs create real investigation runs on the tenant's real alerts. The password is read from --password-file or $TP_BENCH_PASSWORD and
+is never printed.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import statistics
 import sys
 import time
@@ -24,8 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
-
-PASSWORD = "demo1234"  # documented dev seed password
+from keycloak_login import SignInError, sign_in
 
 
 @dataclass
@@ -48,12 +50,6 @@ def pct(vals: list[float], q: float) -> float:
         return float("nan")
     s = sorted(vals)
     return s[min(len(s) - 1, int(round(q * (len(s) - 1))))]
-
-
-async def login(client: httpx.AsyncClient, email: str) -> dict[str, str]:
-    r = await client.post("/v1/auth/login", json={"email": email, "password": PASSWORD})
-    r.raise_for_status()
-    return {"Authorization": f"Bearer {r.json()['data']['token']}"}
 
 
 async def discover(client: httpx.AsyncClient, hdr: dict[str, str]) -> tuple[str, list[str]]:
@@ -153,13 +149,18 @@ def render(cases: list[Case], strict: bool) -> str:
 
 
 async def main_async(a: argparse.Namespace) -> int:
-    async with httpx.AsyncClient(base_url=a.base_url, timeout=30.0, headers={"Accept-Encoding": "gzip"}) as client:
-        try:
-            mgr = await login(client, "manager@acme.test")
-            l2 = await login(client, "l2@acme.test")
-        except httpx.HTTPError as exc:
-            print(f"cannot reach/seed-login against {a.base_url}: {type(exc).__name__}", file=sys.stderr)
-            return 2
+    verify: bool | str = a.ca_file or True
+    try:
+        password = open(a.password_file, encoding="utf-8").read().strip() if a.password_file else os.environ["TP_BENCH_PASSWORD"]
+        mgr = sign_in(a.base_url, a.manager_email, password, verify=verify).headers
+        l2 = sign_in(a.base_url, a.l2_email, password, verify=verify).headers
+    except (KeyError, OSError):
+        print("no password: pass --password-file or set TP_BENCH_PASSWORD", file=sys.stderr)
+        return 2
+    except (SignInError, httpx.HTTPError) as exc:
+        print(f"cannot sign in through Keycloak at {a.base_url}: {exc}", file=sys.stderr)
+        return 2
+    async with httpx.AsyncClient(base_url=a.base_url, timeout=30.0, headers={"Accept-Encoding": "gzip"}, verify=verify) as client:
         detail_id, fresh = await discover(client, mgr)
         cases = build_cases(detail_id, fresh, a.kickoff)
         for case in cases:
@@ -192,7 +193,11 @@ async def main_async(a: argparse.Namespace) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base-url", default="http://127.0.0.1:8000")
+    ap.add_argument("--base-url", default="https://triagepilot.localhost:8443")
+    ap.add_argument("--ca-file", help="CA bundle to trust (the stack's local CA root, deploy/prod/certs/caddy-root.crt)")
+    ap.add_argument("--manager-email", required=True, help="a soc_manager user of the tenant, as it exists in Keycloak")
+    ap.add_argument("--l2-email", required=True, help="an analyst_l2 user of the same tenant (investigation kickoff)")
+    ap.add_argument("--password-file", help="file holding the users' Keycloak password (else $TP_BENCH_PASSWORD)")
     ap.add_argument("--warmup", type=int, default=20)
     ap.add_argument("--measured", type=int, default=100)
     ap.add_argument("--concurrency", type=int, default=1, help="1 = sequential latency; >1 measures under load")

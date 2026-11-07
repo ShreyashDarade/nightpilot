@@ -17,17 +17,18 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
+import threading
 from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tp_authz import RunTokenError, decode_run_token
+from tp_retrieval import Document, KnowledgeSearch, OllamaEmbedder
 from tp_telemetry import canonical_json, utcnow
 from triagepilot_schemas import Evidence
 
-from triagepilot_api.core.config import run_token_secret
+from triagepilot_api.core.config import get_settings, run_token_secret
 from triagepilot_api.core.serializers import evidence_out
 from triagepilot_api.db.base import tenant_session
 from triagepilot_api.db.models import (
@@ -59,8 +60,21 @@ def _hash(obj: Any) -> str:
     return hashlib.sha256(canonical_json(obj).encode("utf-8")).hexdigest()
 
 
-def _tokens(text: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9_.\-]{3,}", text.lower())}
+_KNOWLEDGE: KnowledgeSearch | None = None
+_KNOWLEDGE_LOCK = threading.Lock()
+
+
+def _knowledge_search() -> KnowledgeSearch:
+    """One retriever per process: the embedder (if installed) is loaded once, and indexes are cached per tenant and corpus."""
+    global _KNOWLEDGE
+    with _KNOWLEDGE_LOCK:
+        if _KNOWLEDGE is None:
+            settings = get_settings()  # configured from Settings only (no TRIAGEPILOT_* env in the API): TP_OLLAMA_URL and TP_EMBED_MODEL
+            url = settings.ollama_url
+            model = settings.embed_model
+            # no URL = lexical-only, stated in every version stamp; with a URL the dense half is used while Ollama answers and dropped (stamped) while it does not
+            _KNOWLEDGE = KnowledgeSearch(embedder=OllamaEmbedder(url, model) if url else None)
+        return _KNOWLEDGE
 
 
 class EvidenceService:
@@ -196,24 +210,24 @@ class EvidenceService:
             return out
 
     def search_knowledge(self, query: str, limit: int) -> list[Evidence]:
+        """Hybrid retrieval (BM25 + dense when an embedder is loaded, fused with RRF) over this tenant's documents and the global runbooks.
+        Every evidence record carries the retrieval version that ranked it, so a run is stamped with what really ran."""
         limit = max(1, min(int(limit), 20))
+        search = _knowledge_search()
         with tenant_session(self.tenant_id) as db:
             self._ensure_active(db)
-            docs = db.execute(
+            rows = db.execute(
                 select(KnowledgeDocRow).where(KnowledgeDocRow.tenant_id.in_([self.tenant_id, "global"]))
-            ).scalars().all()  # tenant filter applied BEFORE ranking
-            qt = _tokens(query)
-            scored = []
-            for d in docs:
-                overlap = len(qt & _tokens(d.title + " " + d.text))
-                if overlap:
-                    scored.append((overlap, d))
-            scored.sort(key=lambda x: (-x[0], x[1].id))
+            ).scalars().all()  # tenant filter applied BEFORE ranking (and again inside the retriever)
+            docs = [Document(id=d.id, tenant_id=d.tenant_id, title=d.title, text=d.text, kind=d.kind, metadata=dict(d.doc_metadata or {})) for d in rows]
+            result = search.search(tenant_id=self.tenant_id, docs=docs, query=query, limit=limit)
+            version = result.record["config"]["version"]  # what THIS search really used (lexical-only when the embedder was down)
             out = []
-            for score, d in scored[:limit]:
-                fields = {"doc_id": d.id, "kind": d.kind, "title": d.title, "text": d.text[:2000], "score": score,
-                          "metadata": d.doc_metadata}
-                out.append(self._run_scoped(db, "runbook", f"kb:{d.id}", d.title, d.text[:300], fields, "observed"))
+            for h in result.hits:
+                title = h.title if h.section == h.title else f"{h.title}: {h.section}"
+                fields = {"doc_id": h.doc_id, "chunk_id": h.chunk_id, "kind": h.kind, "title": h.title, "section": h.section, "text": h.text[:2000],
+                          "score": h.score, "rank": h.rank, "ranks": h.ranks, "retrieval_version": version, "metadata": h.metadata}
+                out.append(self._run_scoped(db, "runbook", f"kb:{h.chunk_id}", title, h.text[:300], fields, "observed"))
             return out
 
     def get_evidence(self, evidence_id: str) -> Evidence | None:

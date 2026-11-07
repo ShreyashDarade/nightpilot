@@ -1,77 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ApiError, isReauthRequired } from '@/api/client';
-import type { AIProviderInfo, AISettings } from '@/api/types';
 import { NAV } from '@/app/nav';
-import { TooltipProvider } from '@/components/ui/overlay';
-import { UNMETERED, contextLabel, costDisplay, costLabel, maskedKey, priceLabel, reasonText, runModel } from '@/lib/domain/ai-format';
+import { UNMETERED, contextLabel, costDisplay, costLabel, priceLabel, reasonText, runModel } from '@/lib/domain/ai-format';
 import { aiAccess } from '@/lib/auth/permissions';
 import { paramErrorsOf } from '@/features/hunting/hunt-panels';
 import { permsFor } from '@/test/grants';
 
-const mut = {
-  setKey: { mutateAsync: vi.fn(), isPending: false },
-  removeKey: { mutateAsync: vi.fn(), isPending: false },
-  test: { mutateAsync: vi.fn(), isPending: false },
-  saveSettings: { mutateAsync: vi.fn(), isPending: false },
-};
-vi.mock('@/api/hooks/ai-models', async (orig) => ({
-  ...(await orig<typeof import('@/api/hooks/ai-models')>()),
-  useAiMutations: () => mut,
-  useAiModels: () => ({ data: [], isLoading: false, isError: false }),
-}));
-// Re-auth always succeeds instantly in these tests.
-vi.mock('@/components/reauth', () => ({ useReauth: () => ({ ensure: () => Promise.resolve('reauth_tok'), dialog: null }), clearReauth: () => undefined }));
-
-const { SetKeyDialog } = await import('./key-dialogs');
-const { ProviderCard, SettingsForm } = await import('./ai-models-page');
-
-const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient()}><TooltipProvider>{ui}</TooltipProvider></QueryClientProvider>);
-const claude: AIProviderInfo = { id: 'anthropic', name: 'Claude (Anthropic)', hosted: true, api_host: 'api.anthropic.com', key_required: true, key_configured: false, status: 'not_configured' };
-const SECRET = 'sk-ant-test-0123456789abcdefWXYZ';
-
-beforeEach(() => Object.values(mut).forEach((m) => m.mutateAsync.mockReset()));
-
-describe('API key entry', () => {
-  it('is a password field, never pre-filled, cleared on submit, and the key is never rendered back', async () => {
-    mut.setKey.mutateAsync.mockResolvedValue({ ...claude, key_configured: true, key_last4: 'WXYZ', status: 'untested' });
-    wrap(<SetKeyDialog provider={claude} onClose={() => undefined} />);
-    const input = screen.getByLabelText('API key') as HTMLInputElement;
-    expect(input.type).toBe('password');
-    expect(input.value).toBe('');
-    fireEvent.change(input, { target: { value: SECRET } });
-    fireEvent.click(screen.getByRole('button', { name: /Save key/ }));
-    expect(input.value).toBe(''); // cleared synchronously, before re-auth and the PUT
-    await waitFor(() => expect(mut.setKey.mutateAsync).toHaveBeenCalledWith({ provider: 'anthropic', apiKey: SECRET, reauthToken: 'reauth_tok' }));
-    expect(document.body.innerHTML).not.toContain(SECRET);
-    expect(document.body.innerHTML).not.toContain('0123456789');
-  });
-
-  it('shows only "•••• last4" on the provider card after saving', () => {
-    wrap(<ul><ProviderCard p={{ ...claude, key_configured: true, key_last4: 'WXYZ', key_set_by: 'usr_admin', key_set_at: '2026-10-28T10:00:00Z', status: 'ok' }} canTest canEdit /></ul>);
-    expect(screen.getByText('•••• WXYZ')).toBeInTheDocument();
-    expect(maskedKey(null)).toBe('No key');
-  });
-});
-
-describe('AI models role gating', () => {
-  it('admin edits; soc_manager reads and tests; everyone else cannot see it', () => {
-    expect(aiAccess(permsFor('admin'))).toEqual({ view: true, test: true, edit: true });
-    expect(aiAccess(permsFor('soc_manager'))).toEqual({ view: true, test: true, edit: false });
-    (['analyst_l1', 'responder_l2', 'auditor', undefined] as const).forEach((r) => expect(aiAccess(permsFor(r))).toEqual({ view: false, test: false, edit: false }));
-  });
-  it('the nav entry is gated on viewAi', () => {
-    const item = NAV.flatMap((g) => g.items).find((i) => i.to === '/admin/ai');
-    expect(item?.cap).toBe('viewAi');
-  });
-  it('a read-only card has Test connection but no key controls', () => {
-    wrap(<ul><ProviderCard p={{ ...claude, key_configured: true, key_last4: 'WXYZ', status: 'ok' }} canTest canEdit={false} /></ul>);
-    expect(screen.getByRole('button', { name: /Test connection to Claude/ })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Replace .* key|Remove .* key/ })).toBeNull();
-  });
-});
+// Pure functions only: no API, hook, session or fetch is faked here. Anything that needs the API is a live e2e spec.
 
 describe('model pricing display', () => {
   it('renders an unknown price as "unmetered · capped by max output tokens", never a number', () => {
@@ -88,27 +23,15 @@ describe('model pricing display', () => {
   });
 });
 
-describe('settings save with If-Match', () => {
-  const settings: AISettings = {
-    tenant_id: 'tnt_acme', allow_hosted: false, fallback_to_deterministic: true, max_cost_per_run_usd: 0.5, monthly_budget_usd: null, redact_before_hosted: true, version: 3, updated_by: 'usr_admin', updated_at: '2026-10-28T10:00:00Z',
-    purposes: { investigation: { provider: 'deterministic', model: 'rules-v1', max_output_tokens: 2048, timeout_s: 30 }, report_narration: { provider: 'deterministic', model: 'rules-v1', max_output_tokens: 2048, timeout_s: 30 }, hunt_ranking: { provider: 'deterministic', model: 'rules-v1', max_output_tokens: 2048, timeout_s: 30 } },
-  };
-  it('sends the loaded version and shows "settings changed, reload" on 409 without saving', async () => {
-    mut.saveSettings.mutateAsync.mockRejectedValue(new ApiError({ code: 'CONFLICT', message: 'Settings changed since version 3 (now 4).', status: 409 }));
-    const onReload = vi.fn();
-    wrap(<SettingsForm settings={settings} providers={[claude]} canEdit onReload={onReload} />);
-    fireEvent.click(screen.getByRole('switch', { name: 'Allow hosted models' }));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Save settings/ })));
-    expect(mut.saveSettings.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ version: 3, body: expect.objectContaining({ allow_hosted: true }) }));
-    expect(await screen.findByText(/Settings changed, reload/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save settings/ })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /Reload settings/ }));
-    expect(onReload).toHaveBeenCalled();
+describe('AI models role gating', () => {
+  it('admin edits; soc_manager reads and tests; everyone else cannot see it', () => {
+    expect(aiAccess(permsFor('admin'))).toEqual({ view: true, test: true, edit: true });
+    expect(aiAccess(permsFor('soc_manager'))).toEqual({ view: true, test: true, edit: false });
+    (['analyst_l1', 'responder_l2', 'auditor', undefined] as const).forEach((r) => expect(aiAccess(permsFor(r))).toEqual({ view: false, test: false, edit: false }));
   });
-  it('is read-only for a non-admin (no save bar, inputs disabled)', () => {
-    wrap(<SettingsForm settings={settings} providers={[claude]} canEdit={false} onReload={() => undefined} />);
-    expect(screen.queryByRole('button', { name: /Save settings/ })).toBeNull();
-    expect(screen.getByRole('switch', { name: 'Allow hosted models' })).toBeDisabled();
+  it('the nav entry is gated on viewAi', () => {
+    const item = NAV.flatMap((g) => g.items).find((i) => i.to === '/admin/ai');
+    expect(item?.cap).toBe('viewAi');
   });
 });
 

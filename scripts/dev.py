@@ -1,7 +1,11 @@
-"""One-command dev boot: secrets -> database (Docker Postgres if reachable, else SQLite) -> migrate -> seed -> uvicorn :8000.
+"""One-command dev boot: secrets -> database (Docker Postgres if reachable, else SQLite) -> migrate -> uvicorn :8000.
 
     uv run python scripts/dev.py            # same as `make dev`
-    uv run python scripts/dev.py --no-docker --no-seed --port 8000
+    uv run python scripts/dev.py --no-docker --port 8000
+
+The database starts EMPTY: no demo tenants, users or events are created. Data comes from the real datasets (scripts/datasets/datasets.py fetch, then
+scripts/datasets/replay.py into a Wazuh indexer that a TriagePilot connector reads) and people sign in through Keycloak, so a usable console needs the
+full stack (Security/scan/stack.sh); this boot is for backend work against the API and its OpenAPI document.
 
 Generated secrets are written to the git-ignored ``.env`` (never committed, never printed).
 """
@@ -71,12 +75,6 @@ def wait_for_postgres(env: dict[str, str], timeout: float = 60) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-docker", action="store_true", help="use SQLite instead of Docker Postgres/Redis")
-    ap.add_argument("--no-seed", action="store_true")
-    ap.add_argument("--reset", action="store_true", help="wipe and reseed demo data, then start the API")
-    ap.add_argument("--reseed", action="store_true",
-                    help="wipe and reseed demo data, then EXIT without starting the API (for repeatable e2e runs; "
-                         "a running dev API on SQLite keeps serving the fresh data)")
-    ap.add_argument("--no-history", action="store_true", help="with --reseed/--reset: skip the 14-day history (fastest)")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--no-reload", action="store_true")
     args = ap.parse_args()
@@ -104,19 +102,6 @@ def main() -> int:
     uv = ["uv", "run", "--no-sync"]
     print(f"database: {backend}; migrating...")
     subprocess.run([*uv, "alembic", "upgrade", "head"], cwd=ROOT, env=run_env, check=True)
-    if not args.no_seed or args.reseed:
-        reset = args.reset or args.reseed
-        code = (
-            "from triagepilot_api.core.config import get_settings;from triagepilot_api.db.base import init_engine;"
-            "init_engine(get_settings());from triagepilot_api.seed import seed, seed_demo_case;"
-            f"r=seed(reset={reset}, history={not args.no_history});print('seeded', r);"
-            "seed_demo_case() if r else None"
-        )
-        started = time.time()
-        subprocess.run([*uv, "python", "-c", code], cwd=ROOT, env=run_env, check=True)
-        if args.reseed:
-            print(f"reseeded in {time.time() - started:.0f}s (history={'off' if args.no_history else 'on'})")
-            return 0
     cmd = [*uv, "uvicorn", "triagepilot_api.main:app", "--host", "127.0.0.1", "--port", str(args.port)]
     if not args.no_reload:
         cmd += ["--reload", *(a for d in ("Backend", "AI", "Connectors-MCP", "Security") for a in ("--reload-dir", str(ROOT / d)))]

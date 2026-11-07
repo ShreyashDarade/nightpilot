@@ -1,7 +1,7 @@
 """SIEM connector end-to-end check against the running prod stack (profile siem + load-test overlay), over TLS via Caddy:
 
     Elastic detection alert (.alerts-security.alerts-default)  -> backend Elastic connector (/test, /poll)  -> TriagePilot alert
-    Wazuh manager alert -> Filebeat -> wazuh-indexer (wazuh-alerts-*) -> backend Wazuh connector (/test, /poll, /backfill) -> alert
+    replayed real telemetry (scripts/datasets/replay.py) in wazuh-indexer (wazuh-alerts-*) -> backend Wazuh connector (/test, /poll, /backfill) -> alert
 
 Run inside the edge network with the API image (httpx available):
     docker run --rm --network tp-prod_edge -e SSL_CERT_FILE=/ca/root.crt -v <caddy-root.crt>:/ca/root.crt:ro \
@@ -113,12 +113,16 @@ print("\n== Wazuh manager -> Filebeat -> indexer -> connector -> alert")
 wcid = connector("wazuh", "Wazuh (stand-in indexer)", {
     "base_url": "http://wazuh-indexer:9200", "index": "wazuh-alerts-*", "auth": "basic", "poll_interval_s": 60},
     "triagepilot:lab-indexer-without-auth")
-# Wazuh puts the sending host in predecoder.hostname (agent = the manager itself); the attacker IP of the injected sshd
-# lines (deploy/prod/wazuh/inject_events.py, TP_INJECT_SRCIP) is unique per run, so search for it
-WAZUH_IP = os.environ.get("TP_E2E_WAZUH_SRCIP", "100.64.77.77")
-alert = wait_alert("wazuh", wcid, WAZUH_IP)
-res(alert is not None, "wazuh: the manager's alert became a TriagePilot alert")
+# The alerts come from a REAL replay (scripts/datasets/replay.py: documents of OTRF Mordor / EVTX-ATTACK-SAMPLES telemetry in the wazuh-alerts index, each carrying
+# replay.dataset and the dataset's own host name); nothing is injected here. The alert title names the dataset ("... from mordor:<set>" / "evtx:<set>"), so wait for one.
+# Override the search text with TP_E2E_WAZUH_QUERY (for example a Mordor host name or a dataset name from the replay output).
+WAZUH_QUERY = os.environ.get("TP_E2E_WAZUH_QUERY", "mordor:")
+alert = wait_alert("wazuh", wcid, WAZUH_QUERY)
+res(alert is not None, f"wazuh: a real replayed event ({WAZUH_QUERY!r}) became a TriagePilot alert")
+if alert is None:
+    print("  no replayed alert found: run `sh Security/scan/stack.sh replay` first (it indexes the fetched datasets into wazuh-alerts-*), then re-run this check")
 if alert:
+    res(alert.get("source") == "wazuh", f"wazuh: the alert's source is the wazuh connector ({alert.get('source')!r})")
     evidence("wazuh", alert)
 
 print("\n== Wazuh backfill (last 2 h)")

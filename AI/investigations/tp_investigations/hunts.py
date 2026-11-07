@@ -120,11 +120,28 @@ def _clean(value: Any) -> str | None:
     return value
 
 
+_ALIAS_KEYS: dict[str, str] | None = None
+
+
+def _alias_keys() -> dict[str, str]:
+    """current ATT&CK id -> template key, for template keys the loaded release revoked (T1562 -> T1685). Derived from tp_enrichment.resolve() on first use; no table is kept here."""
+    global _ALIAS_KEYS
+    if _ALIAS_KEYS is None:
+        from tp_enrichment import resolve
+
+        _ALIAS_KEYS = {r.current_id: k for k in _TEMPLATES if (r := resolve(k)).status == "revoked" and r.current_id}
+    return _ALIAS_KEYS
+
+
 def _template_for(technique: str) -> tuple[str, dict[str, Any]] | None:
     t = technique.upper()
     parts = t.split(".")
     for key in (t, parts[0]):
         if key in _TEMPLATES:
+            return key, _TEMPLATES[key]
+    for cand in (t, parts[0]):  # an id of the current release that replaced a revoked template key
+        key = _alias_keys().get(cand)
+        if key is not None:
             return key, _TEMPLATES[key]
     return None
 
@@ -144,8 +161,8 @@ def _technique_suggestion(tech: str, now: datetime, score: float, based_on: list
     if found:
         key, tpl = found
         title, why, days, group_by, text = tpl["title"], tpl["why"], tpl["days"], tpl["group_by"], tpl.get("text")
-        # keep the specific technique asked about, not just the template's key
-        focus = tech if tech.startswith(key) else key
+        # keep the specific technique asked about (the id the events carry), not the template's key: a template written for a revoked id also serves its replacement
+        focus = tech
     else:
         tactics = tactics_of(tech)
         group_by = next((_TACTIC_GROUP[x] for x in tactics if x in _TACTIC_GROUP), "host")

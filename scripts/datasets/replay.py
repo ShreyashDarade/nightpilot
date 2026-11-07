@@ -31,27 +31,10 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-# Windows event id -> (what it is, wazuh rule level). Only events a SOC rule would look at; the rest are skipped.
-INTERESTING: dict[tuple[str, int], tuple[str, int]] = {
-    ("Microsoft-Windows-Sysmon/Operational", 1): ("Process creation", 5),
-    ("Microsoft-Windows-Sysmon/Operational", 3): ("Network connection", 4),
-    ("Microsoft-Windows-Sysmon/Operational", 7): ("Image loaded", 3),
-    ("Microsoft-Windows-Sysmon/Operational", 8): ("CreateRemoteThread", 8),
-    ("Microsoft-Windows-Sysmon/Operational", 10): ("Process access", 7),
-    ("Microsoft-Windows-Sysmon/Operational", 11): ("File created", 4),
-    ("Microsoft-Windows-Sysmon/Operational", 12): ("Registry object create/delete", 4),
-    ("Microsoft-Windows-Sysmon/Operational", 13): ("Registry value set", 5),
-    ("Microsoft-Windows-Sysmon/Operational", 17): ("Pipe created", 5),
-    ("Microsoft-Windows-Sysmon/Operational", 22): ("DNS query", 4),
-    ("Security", 4624): ("Logon success", 3), ("Security", 4625): ("Logon failure", 5), ("Security", 4648): ("Explicit-credential logon", 6),
-    ("Security", 4662): ("Directory service object operation", 6), ("Security", 4672): ("Special privileges assigned", 4),
-    ("Security", 4688): ("Process creation (Security)", 4), ("Security", 4697): ("Service installed", 8), ("Security", 4698): ("Scheduled task created", 7),
-    ("Security", 4720): ("Account created", 8), ("Security", 4768): ("Kerberos TGT requested", 4), ("Security", 4769): ("Kerberos service ticket", 4),
-    ("Security", 5140): ("Network share accessed", 5), ("Security", 1102): ("Audit log cleared", 12),
-    ("Microsoft-Windows-PowerShell/Operational", 4104): ("PowerShell script block", 6),
-    ("Windows PowerShell", 800): ("PowerShell pipeline execution", 4),
-    ("System", 7045): ("Service installed", 8),
-}
+_RULES = json.loads((Path(__file__).with_name("windows_event_rules.json")).read_text(encoding="utf-8"))
+# Windows (channel, event id) -> (what it is, wazuh rule level). Only events a SOC rule would look at; the rest are skipped.
+INTERESTING: dict[tuple[str, int], tuple[str, int]] = {(ch, eid): (what, lvl) for ch, eid, what, lvl in _RULES["interesting"]}
+_SKIP_FIELDS = frozenset(_RULES["skip_fields"])
 
 
 def camel(k: str) -> str:
@@ -92,9 +75,7 @@ def to_alert(ev: dict, *, dataset: str, src: str, line: int, ts: datetime, origi
     host = ev.get("Hostname") or ev.get("Computer") or "unknown-host"
     system = {"eventID": str(eid), "channel": chan, "computer": host, "providerName": ev.get("SourceName") or ev.get("ProviderName") or "",
               "systemTime": ts.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"}
-    skip = {"Message", "EventID", "SourceName", "TimeCreated", "Hostname", "Task", "Level", "Keywords", "Channel", "ProviderGuid", "@timestamp", "EventTime",
-            "Opcode", "RecordNumber", "ThreadID", "ProcessID", "Version", "EventType", "SeverityValue", "Severity", "Domain", "AccountName", "AccountType",
-            "UserID", "ExecutionProcessID", "ExecutionThreadID", "EventReceivedTime", "SourceModuleName", "SourceModuleType", "port", "tags", "type", "@version"}
+    skip = _SKIP_FIELDS
     eventdata = {camel(k): (v if isinstance(v, (str, int, float, bool)) else json.dumps(v)) for k, v in ev.items() if k not in skip and v not in (None, "")}
     doc_id = hashlib.sha256(f"{src}:{line}".encode()).hexdigest()[:32]
     return {

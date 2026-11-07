@@ -11,7 +11,14 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from .index import BM25Index, Embedder, cosine_rank, rrf_fuse, try_sentence_transformers
+from .index import (
+    BM25Index,
+    Embedder,
+    cosine_rank,
+    ollama_embedder_from_env,
+    rrf_fuse,
+    try_sentence_transformers,
+)
 from .text import Chunk, Document, chunk_document
 
 GLOBAL_TENANT = "global"
@@ -124,7 +131,8 @@ class HybridRetriever:
         dense: list[tuple[int, float]] = []
         if self.embedder and sc.vecs:
             idxs = sorted(allowed)
-            qv = self.embedder.embed([query])[0]
+            embed_query = getattr(self.embedder, "embed_query", None)
+            qv = embed_query(query) if embed_query else self.embedder.embed([query])[0]
             dense = [(idxs[j], s) for j, s in cosine_rank(qv, [sc.vecs[i] for i in idxs], n)]
 
         rankings = {"bm25": [sc.chunks[i].id for i, _ in bm]}
@@ -178,6 +186,10 @@ def _passes(c: Chunk, filters: dict[str, Any]) -> bool:
 
 
 def _auto_embedder() -> Embedder | None:
+    """An Ollama embedder when a URL is configured (reachability is checked per search, with an honest fallback), else sentence-transformers if installed."""
+    ollama = ollama_embedder_from_env()
+    if ollama is not None:
+        return ollama
     try:
         import sentence_transformers  # noqa: F401
     except ImportError:

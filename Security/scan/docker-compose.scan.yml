@@ -20,6 +20,7 @@ services:
       TP_LOCAL_LOGIN: ${TP_SCAN_LOCAL_LOGIN:-0}
       TP_EXPOSE_OPENAPI: ${TP_SCAN_EXPOSE_OPENAPI:-false}
       TP_RATE_LIMITS: ${TP_SCAN_RATE_LIMITS:-}
+      TP_OLLAMA_URL: ${TP_OLLAMA_URL:-}   # llm profile: knowledge search (embeddings) runs in the API and reads Settings.ollama_url; empty = Ollama unavailable
 
   investigation-worker:
     environment:

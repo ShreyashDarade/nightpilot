@@ -10,10 +10,9 @@ WORKDIR /src/Frontend
 COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY Frontend/ ./
-COPY Backend/schemas/fixtures /src/Backend/schemas/fixtures
-# real API, same origin (Caddy proxies /v1); never the MSW mocks in a prod build
-ENV VITE_USE_MOCKS=false VITE_API_URL= VITE_APP_ENV=prod
-# the build fails here if any mock or demo artefact (MSW worker, mock-idp chunk, demo logins) reached the bundle
+# the console has no mock mode: same-origin /v1 (Caddy proxies it to the API)
+ENV VITE_API_URL= VITE_APP_ENV=prod
+# the build fails here if a mock or demo artefact (MSW worker, mock-idp chunk, demo logins) ever finds its way back into the bundle
 RUN rm -f .env .env.local .env.*.local && npm run build && node scripts/check-prod-bundle.mjs dist && find dist -name '*.map' -delete
 COPY deploy/prod/web/postbuild.mjs /tmp/postbuild.mjs
 RUN node /tmp/postbuild.mjs dist /tmp/csp.caddy
@@ -27,7 +26,7 @@ WORKDIR /src/caddy
 RUN printf 'package main\n\nimport (\n\tcaddycmd "github.com/caddyserver/caddy/v2/cmd"\n\t_ "github.com/caddyserver/caddy/v2/modules/standard"\n)\n\nfunc main() { caddycmd.Main() }\n' > main.go \
  && go mod init triagepilot/caddy \
  && go get github.com/caddyserver/caddy/v2@${CADDY_VERSION} \
- && go get golang.org/x/net@v0.60.0 github.com/go-jose/go-jose/v4@v4.1.6 \
+ && go get golang.org/x/net@v0.62.0 github.com/go-jose/go-jose/v4@v4.1.6 \
  && go mod tidy \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/caddy . \
  && /tmp/caddy version

@@ -102,6 +102,8 @@ secrets:
   elastic_password: {file: ./secrets/elastic_password}
   elastic_triagepilot_password: {file: ./secrets/elastic_triagepilot_password}
   wazuh_api_password: {file: ./secrets/wazuh_api_password}
+  wazuh_ar_password: {file: ./secrets/wazuh_ar_password}
+  wazuh_authd_password: {file: ./secrets/wazuh_authd_password}
 
 services:
   # ------------------------------------------------------------------ edge
@@ -245,6 +247,7 @@ services:
     volumes:
       - apidata:/app/data
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ../../data/datasets:/app/datasets:ro   # real threat-intel datasets (scripts/datasets/datasets.py fetch): CISA KEV, MITRE ATT&CK STIX, Sigma, ...
     read_only: true
     tmpfs: ["/tmp:size=64m"]
     networks: [public, edge, backend, workers_internal, render]
@@ -282,6 +285,7 @@ services:
     volumes:
       - apidata:/app/data   # the raw payloads accepted by the API (hash-addressed blob store)
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ../../data/datasets:/app/datasets:ro
     read_only: true
     tmpfs: ["/tmp:size=64m"]
     networks: [backend]   # postgres, redis, redpanda only: no edge, no internet, no worker network
@@ -313,6 +317,7 @@ services:
     environment:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000
+    volumes: ["../../data/datasets:/app/datasets:ro"]
     networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
     read_only: true
     tmpfs: ["/tmp:size=16m,noexec,nosuid"]
@@ -418,42 +423,29 @@ services:
       resources:
         limits: {cpus: "1.0", memory: 256M}
 
-  pdf-renderer:  # headless Chromium (Gotenberg, Chromium-only build) for server-side PDF; reachable only by the API
+  pdf-renderer:  # WeasyPrint render service (deploy/prod/pdf, no browser engine) for server-side PDF; reachable only by the API
     <<: *hardening
     image: tp-prod-pdf:${TP_IMAGE_TAG:-local}
     build: {context: ./pdf}
-    entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/usr/bin/tini", "--"]
-    command:
-      - gotenberg
-      - --api-port=3000
-      - --api-timeout=60s
-      - --api-enable-basic-auth
-      - --api-body-limit=26MB
-      - --webhook-disable
-      - --chromium-disable-javascript
-      - --chromium-max-queue-size=8
-      - --chromium-restart-after=50
-      # only the uploaded document under /tmp may load: no http(s)/ws/ftp fetches, no other local files (SSRF + LFI guard)
-      - --chromium-deny-list=^(?:https?|wss?|ftp|data|blob|chrome|about)(?::|$).*|^file:(?!//\/tmp/).*
-      - --log-format=json
+    user: "1001:1001"
     environment:
-      GOTENBERG_API_BASIC_AUTH_USERNAME: tp-api
-      GOTENBERG_API_BASIC_AUTH_PASSWORD_FILE: /run/secrets/pdf_renderer_password
+      PDF_RENDERER_USER: tp-api
+      PDF_RENDERER_PASSWORD_FILE: /run/secrets/pdf_renderer_password
+      PDF_RENDER_TIMEOUT_S: "60"
+      PDF_MAX_CONCURRENCY: ${TP_PDF_CONCURRENCY:-2}
     secrets: [pdf_renderer_password]
-    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro"]
     read_only: true
-    tmpfs: ["/tmp:size=512m,uid=1001,gid=1001", "/home/gotenberg:size=64m,uid=1001,gid=1001"]
-    shm_size: 256m
+    tmpfs: ["/tmp:size=256m,uid=1001,gid=1001"]
     networks: [render]   # internal-only network shared with the API: no internet, no database
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://127.0.0.1:3000/health"]
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=3).status == 200 else 1)"]
       interval: 15s
       timeout: 5s
       retries: 10
       start_period: 20s
     deploy:
       resources:
-        limits: {cpus: "${TP_PDF_CPUS:-1.5}", memory: "${TP_PDF_MEMORY:-1G}", pids: 256}
+        limits: {cpus: "${TP_PDF_CPUS:-1.5}", memory: "${TP_PDF_MEMORY:-1G}", pids: 128}
 
   redis:
     <<: *hardening
@@ -819,6 +811,59 @@ services:
       resources:
         limits: {cpus: "2.0", memory: 1536M}
 
+  wazuh-setup:  # one-shot (lane T): isolate-host command + agent enrollment password in the manager's ossec.conf, and the active-response-only API user `tp-ar` (deploy/prod/wazuh/setup.py)
+    <<: *hardening
+    restart: "no"
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-manager:4.12.0
+    pull_policy: never
+    user: root
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID, SYS_CHROOT]   # SETUID/SETGID/SYS_CHROOT: the daemons' `-t` config test switches user and group like the manager does
+    entrypoint: ["/var/ossec/framework/python/bin/python3", "/opt/tp/setup.py"]
+    environment:
+      API_USERNAME: wazuh-wui
+      API_PASSWORD_FILE: /run/secrets/wazuh_api_password
+      TP_AR_PASSWORD_FILE: /run/secrets/wazuh_ar_password
+      TP_AUTHD_PASSWORD_FILE: /run/secrets/wazuh_authd_password
+      WAZUH_API_URL: https://wazuh-manager:55000
+    secrets: [wazuh_api_password, wazuh_ar_password, wazuh_authd_password]
+    volumes:
+      - wazuh_etc:/var/ossec/etc
+      - ./wazuh/setup.py:/opt/tp/setup.py:ro
+      - ./wazuh/active-response/ossec-commands.xml:/opt/tp/ossec-commands.xml:ro
+    depends_on:
+      wazuh-manager: {condition: service_healthy}
+    networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+
+  wazuh-agent:  # a real Wazuh agent enrolled to wazuh-manager, with TriagePilot's isolate-host active-response script installed (deploy/prod/wazuh/agent)
+    <<: *hardening
+    profiles: [siem, heavy]
+    image: tp-prod-wazuh-agent:${TP_IMAGE_TAG:-local}
+    build: {context: ./wazuh, dockerfile: agent/Dockerfile}
+    hostname: tp-lab-agent
+    # NET_ADMIN only here: isolate-host drives iptables. The other capabilities are what the agent daemons need to start and drop privileges.
+    cap_add: [NET_ADMIN, CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL, SYS_CHROOT]
+    environment:
+      WAZUH_MANAGER: wazuh-manager
+      WAZUH_AGENT_NAME: tp-lab-agent
+      WAZUH_REGISTRATION_PASSWORD_FILE: /run/secrets/wazuh_authd_password
+    secrets: [wazuh_authd_password]
+    volumes: [wazuh_agent_etc:/var/ossec/etc]   # keeps the enrollment key across restarts (a new key each start would register a new agent each time)
+    depends_on:
+      wazuh-setup: {condition: service_completed_successfully}
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'wazuh-agentd is running'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M, pids: 128}
+
   redpanda:  # Kafka API: the durable intake queue (TP_QUEUE_BACKEND=kafka); core since async intake
     <<: *hardening
     image: docker.redpanda.com/redpandadata/redpanda:v24.3.11
@@ -873,4 +918,5 @@ volumes:
   wazuh_logs: {}
   wazuh_queue: {}
   wazuh_api_config: {}
+  wazuh_agent_etc: {}
   wazuh_indexer_data: {}

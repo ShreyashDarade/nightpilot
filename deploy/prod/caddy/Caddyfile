@@ -52,13 +52,30 @@
 	# Without this, a body between 1 MiB and 10 MB is forwarded, the API answers 413 and closes the connection before reading
 	# the rest, and Caddy turns that into an empty 502. Rejected here it is a clean 413 and the API never sees the bytes.
 	# "MiB" (1,048,576), not "MB" (1,000,000): the API accepts up to exactly 1 MiB. The paths below keep the 10 MB cap, as in
-	# security.py body_limit_for (max_ingest_body_bytes = 10 MiB): event ingest, Sigma rule import, SCIM. Keep both in step.
+	# core/http_hardening.py body_limit_for (max_ingest_body_bytes = 10 MiB): event ingest, Sigma rule import, SCIM. Keep both in step.
 	@api_default {
 		path /v1/*
 		not path /v1/ingest* /v1/rules/import*
 	}
 	request_body @api_default {
 		max_size 1MiB
+	}
+
+	# A request that DECLARES a body over the limit is answered here, before anything is proxied. The request_body cap above only
+	# trips once 1 MiB has been read, and by then the API may already have answered 413 and closed the connection, which Caddy
+	# reports as an empty 502 (measured: 12 of 40 PUTs of 1,499,981 bytes with the cap alone, 0 with this matcher). Content-Length is
+	# at most 7 digits for a body of 1,048,576 bytes or less, so the test is a length check plus one integer comparison
+	# (CEL short-circuits: int() only runs on a 7-character value, never on a missing header).
+	@api_declared_too_large {
+		path /v1/*
+		not path /v1/ingest* /v1/rules/import*
+		expression `{http.request.header.Content-Length}.size() > 7 || ({http.request.header.Content-Length}.size() == 7 && int({http.request.header.Content-Length}) > 1048576)`
+	}
+	handle @api_declared_too_large {
+		header Content-Type application/json
+		respond `{"error":{"code":"PAYLOAD_TOO_LARGE","message":"request body exceeds 1048576 bytes","details":[]},"meta":{"request_id":"edge_rejected"}}` 413 {
+			close
+		}
 	}
 
 	# CSP violation reports (report-uri / report-to in the policy above). Browsers POST a small JSON document here; the edge

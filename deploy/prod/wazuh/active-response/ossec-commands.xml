@@ -1,0 +1,7 @@
+<!-- Manager ossec.conf additions for TriagePilot's response connector (merge into the manager's ossec.conf).
+     firewall-drop and disable-account are Wazuh's stock commands (already defined); only isolate-host is ours. -->
+<command>
+  <name>isolate-host</name>
+  <executable>isolate-host</executable>
+  <timeout_allowed>yes</timeout_allowed>
+</command>

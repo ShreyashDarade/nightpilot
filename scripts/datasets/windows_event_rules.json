@@ -1,0 +1,196 @@
+{
+ "_note": "Shared by replay.py and scripts/loadtest/triagepilot.js: which Windows events become Wazuh-format alerts (and at what rule level), and which source fields are not copied into data.win.eventdata. Both replay the real dataset events; nothing is invented.",
+ "interesting": [
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   1,
+   "Process creation",
+   5
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   3,
+   "Network connection",
+   4
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   7,
+   "Image loaded",
+   3
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   8,
+   "CreateRemoteThread",
+   8
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   10,
+   "Process access",
+   7
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   11,
+   "File created",
+   4
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   12,
+   "Registry object create/delete",
+   4
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   13,
+   "Registry value set",
+   5
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   17,
+   "Pipe created",
+   5
+  ],
+  [
+   "Microsoft-Windows-Sysmon/Operational",
+   22,
+   "DNS query",
+   4
+  ],
+  [
+   "Security",
+   4624,
+   "Logon success",
+   3
+  ],
+  [
+   "Security",
+   4625,
+   "Logon failure",
+   5
+  ],
+  [
+   "Security",
+   4648,
+   "Explicit-credential logon",
+   6
+  ],
+  [
+   "Security",
+   4662,
+   "Directory service object operation",
+   6
+  ],
+  [
+   "Security",
+   4672,
+   "Special privileges assigned",
+   4
+  ],
+  [
+   "Security",
+   4688,
+   "Process creation (Security)",
+   4
+  ],
+  [
+   "Security",
+   4697,
+   "Service installed",
+   8
+  ],
+  [
+   "Security",
+   4698,
+   "Scheduled task created",
+   7
+  ],
+  [
+   "Security",
+   4720,
+   "Account created",
+   8
+  ],
+  [
+   "Security",
+   4768,
+   "Kerberos TGT requested",
+   4
+  ],
+  [
+   "Security",
+   4769,
+   "Kerberos service ticket",
+   4
+  ],
+  [
+   "Security",
+   5140,
+   "Network share accessed",
+   5
+  ],
+  [
+   "Security",
+   1102,
+   "Audit log cleared",
+   12
+  ],
+  [
+   "Microsoft-Windows-PowerShell/Operational",
+   4104,
+   "PowerShell script block",
+   6
+  ],
+  [
+   "Windows PowerShell",
+   800,
+   "PowerShell pipeline execution",
+   4
+  ],
+  [
+   "System",
+   7045,
+   "Service installed",
+   8
+  ]
+ ],
+ "skip_fields": [
+  "@timestamp",
+  "@version",
+  "AccountName",
+  "AccountType",
+  "Channel",
+  "Domain",
+  "EventID",
+  "EventReceivedTime",
+  "EventTime",
+  "EventType",
+  "ExecutionProcessID",
+  "ExecutionThreadID",
+  "Hostname",
+  "Keywords",
+  "Level",
+  "Message",
+  "Opcode",
+  "ProcessID",
+  "ProviderGuid",
+  "RecordNumber",
+  "Severity",
+  "SeverityValue",
+  "SourceModuleName",
+  "SourceModuleType",
+  "SourceName",
+  "Task",
+  "ThreadID",
+  "TimeCreated",
+  "UserID",
+  "Version",
+  "port",
+  "tags",
+  "type"
+ ]
+}

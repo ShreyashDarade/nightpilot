@@ -2,12 +2,13 @@
 
 Real modules (when present): ``tp_risk_engine.score``, ``tp_investigations.run_investigation_full``,
 ``tp_enrichment.OfflineIntelProvider``. Until they are installed the stubs below keep the API fully
-functional: a valid ScoreResult, a deterministic investigation, and a tiny built-in IOC list.
+functional: a valid ScoreResult and a deterministic investigation. Threat intel has no stub: it is the real offline datasets or an explicit 'unavailable'.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -18,7 +19,6 @@ from triagepilot_schemas import (
     Claim,
     Entity,
     Evidence,
-    IntelObservation,
     InvestigationResult,
     ModelUsage,
     Priority,
@@ -110,48 +110,34 @@ def get_scorer() -> tuple[Callable[[ScoreInputs, ScorePolicy], ScoreResult], Sco
 
 # ----------------------------------------------------------------------------- enrichment (intel)
 
-_SAMPLE_IOCS: dict[str, IntelObservation] = {
-    "198.51.100.23": IntelObservation(
-        indicator="198.51.100.23", type="ip", source="sample-feed", confidence=0.92,
-        summary="Known phishing-kit C2 (sample data)", license_ref="CC0-sample"),
-    "203.0.113.77": IntelObservation(
-        indicator="203.0.113.77", type="ip", source="sample-feed", confidence=0.85,
-        summary="Credential-stuffing source (sample data)", license_ref="CC0-sample"),
-    "login-acme-secure.example": IntelObservation(
-        indicator="login-acme-secure.example", type="domain", source="sample-feed", confidence=0.9,
-        summary="Phishing domain impersonating a login portal (sample data)", license_ref="CC0-sample"),
-}
 
+class _LazyOfflineIntel:
+    """``tp_enrichment.OfflineIntelProvider`` built on FIRST LOOKUP, not at start-up. The provider verifies its datasets when it is constructed, so building it eagerly would make a
+    missing dataset fail every caller that merely holds an ``Enrichment`` (the ingest path) instead of only the lookups that need intel. A failed construction is not remembered: the
+    next lookup tries again, so restoring the dataset heals the process without a restart."""
 
-class FallbackIntel:
-    def lookup(self, indicator: str) -> list[IntelObservation]:
-        hit = _SAMPLE_IOCS.get(indicator.lower())
-        return [hit] if hit else []
+    def __init__(self) -> None:
+        self._provider: Any = None
+        self._lock = threading.Lock()
+
+    def _get(self) -> Any:  # noqa: ANN401
+        if self._provider is None:
+            with self._lock:
+                if self._provider is None:
+                    from tp_enrichment import OfflineIntelProvider
+
+                    self._provider = OfflineIntelProvider()  # raises tp_enrichment.DatasetUnavailable when a dataset is missing or fails its checksum
+        return self._provider
+
+    def lookup(self, indicator: str) -> list[Any]:
+        return self._get().lookup(indicator)
 
 
 def get_intel_provider() -> Any:
-    try:
-        from tp_enrichment import OfflineIntelProvider  # type: ignore[import-not-found]
-
-        return _Chain(OfflineIntelProvider(), FallbackIntel())
-    except ImportError:
-        return FallbackIntel()
-
-
-class _Chain:
-    def __init__(self, *providers: Any):
-        self.providers = providers
-
-    def lookup(self, indicator: str) -> list[IntelObservation]:
-        out: list[IntelObservation] = []
-        seen: set[tuple[str, str]] = set()
-        for p in self.providers:
-            for o in p.lookup(indicator):
-                key = (o.indicator, o.source)
-                if key not in seen:
-                    seen.add(key)
-                    out.append(o)
-        return out
+    """The offline intel provider over the fetched, checksummed datasets (CISA KEV, ATT&CK). There is no stub and no sample list behind it: when a dataset is missing or does not match
+    its recorded checksum a lookup raises ``tp_enrichment.DatasetUnavailable``, and the API answers 503 ``INTEL_UNAVAILABLE`` (see ``core.errors``) or, while scoring an alert,
+    records that the score was made without intel (``score_inputs.intel_status``)."""
+    return _LazyOfflineIntel()
 
 
 # ----------------------------------------------------------------------------- investigations
@@ -245,7 +231,7 @@ def get_investigator() -> tuple[Investigator, str]:
 
 
 __all__ = [
-    "ActionProposal", "Entity", "FallbackIntel", "Outcome", "get_intel_provider", "get_investigator",
+    "ActionProposal", "Entity", "Outcome", "get_intel_provider", "get_investigator",
     "get_scorer", "stub_investigation", "stub_score",
 ]
 

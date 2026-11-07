@@ -54,6 +54,7 @@ from evals.expanded.calibrate import _f1, quick_rows, v1_regression
 from evals.scenarios import T0
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "calibration_policy-1.4.json"
+PROVENANCE = Path(__file__).with_name("calibration_1_4_provenance.json")  # why the figures moved on 2026-11-07 (old -> new); carried in the report
 GUARDS: tuple[float | None, ...] = (None, 0.3, 0.4, 0.5, 0.6, 0.7)
 RANK = {p: i for i, p in enumerate(("informational", "low", "medium", "high", "critical"))}
 REJECTED = {
@@ -208,6 +209,7 @@ def calibrate() -> dict[str, Any]:
         "rule_pack": {"id": CANDIDATE_CRITICAL_PACK, "status": P.RULE_PACKS[CANDIDATE_CRITICAL_PACK]["status"], "rules": [r["id"] for r in pack_rules]},
         "release_gate_4": ("NOT MET under 1.4: held-out High recall is below the 0.80 target (dev_and_test_by_policy['1.4']['test']) and Critical recall is below 0.90; "
                            "the pack's 1.00 Critical recall is contaminated."),
+        "provenance_2026_11_07": json.loads(PROVENANCE.read_text("utf-8")),
         "limits": ("Labels are one analyst's judgement on fabricated data and were adjudicated against model second/third passes, not human analysts. Scenarios and policy share an author. 60 test "
                    "scenarios give wide intervals. The ticket check is a format check, not a lookup in a change system. Evidence for a proposal, not production accuracy."),
     }

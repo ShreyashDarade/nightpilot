@@ -30,19 +30,6 @@ from .types import LLMRequest, LLMResponse, ProviderError
 
 DETERMINISTIC_MODEL = "rules-v1"
 
-_TACTIC_OF = {
-    "T1566": "initial-access", "T1190": "initial-access", "T1133": "initial-access",
-    "T1078": "defense-evasion", "T1204": "execution", "T1059": "execution", "T1569": "execution",
-    "T1053": "persistence", "T1547": "persistence", "T1136": "persistence", "T1098": "persistence",
-    "T1548": "privilege-escalation", "T1055": "defense-evasion", "T1027": "defense-evasion",
-    "T1218": "defense-evasion", "T1562": "defense-evasion", "T1070": "defense-evasion",
-    "T1003": "credential-access", "T1110": "credential-access", "T1558": "credential-access",
-    "T1552": "credential-access", "T1556": "credential-access", "T1087": "discovery", "T1083": "discovery",
-    "T1021": "lateral-movement", "T1550": "lateral-movement", "T1570": "lateral-movement",
-    "T1105": "command-and-control", "T1071": "command-and-control", "T1219": "command-and-control",
-    "T1041": "exfiltration", "T1567": "exfiltration", "T1530": "collection",
-    "T1486": "impact", "T1490": "impact", "T1496": "impact",
-}
 _CRED_TECH = ("T1003", "T1110", "T1558", "T1552", "T1556", "T1078", "T1550")
 _RANSOM_TECH = ("T1486", "T1490")
 _LATERAL_TECH = ("T1021", "T1570", "T1550")
@@ -70,8 +57,10 @@ _NEXT_STEPS = {
 }
 
 
-def _tactic(tech: str) -> str:
-    return _TACTIC_OF.get(tech.split(".")[0], "unknown")
+def _first_tactic(info: dict[str, Any], tech: str) -> str:
+    """The earliest ATT&CK tactic (matrix order) of a technique, from the technique_info the caller resolved against the loaded ATT&CK release (no table is kept here)."""
+    tactics = (info.get(tech) or {}).get("tactics") or []
+    return tactics[0] if tactics else "unknown"
 
 
 # ------------------------------------------------------------------ evidence views
@@ -245,11 +234,16 @@ def synthesize(payload: dict[str, Any]) -> InvestigationResult:
 
     # 2. Technique chain (inferred from mapped events).
     tech_events = [e for e in f.events if _techniques(e)]
-    tactics = list(dict.fromkeys(_tactic(t) for t in f.techniques))
+    info: dict[str, Any] = payload.get("technique_info") or {}
+    tactics = list(dict.fromkeys(_first_tactic(info, t) for t in f.techniques))
+    shown = ", ".join(str((info.get(t) or {}).get("label") or t) for t in f.techniques[:6])  # "T1562.001 (now T1685)" for an id the release revoked
+    unplaced = [f"{t} ({(info.get(t) or {}).get('status')})" for t in f.techniques if (info.get(t) or {}).get("status") in ("unknown", "deprecated")]
+    if unplaced:
+        unknowns.append(f"ATT&CK technique(s) the loaded release cannot place: {', '.join(unplaced[:6])}; they are not used to order the tactics.")
     if tech_events and len(f.techniques) >= 2:
         claims.append(
             Claim(
-                text=f"Events map to ATT&CK techniques {', '.join(f.techniques[:6])} spanning {' -> '.join(tactics[:6])}, consistent with a multi-stage sequence.",
+                text=f"Events map to ATT&CK techniques {shown} spanning {' -> '.join(tactics[:6])}, consistent with a multi-stage sequence.",
                 evidence_ids=[e["id"] for e in tech_events],
                 support=SupportLabel.CORROBORATING,
                 provenance=Provenance.INFERRED,

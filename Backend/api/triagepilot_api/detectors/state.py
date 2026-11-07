@@ -104,6 +104,8 @@ def flush(db: Session, now: datetime) -> int:
         else:
             db.add(DetectorStateRow(tenant_id=tenant_id, detector_id=detector_id, key=key, value=e.value, expires_at=e.expires_at, updated_at=now))
         written += 1
+    if written:
+        db.flush()  # pending rows must be visible to the next read of this transaction: a nested ingest (a decoy's own event) flushes the overlay mid-request and the outer step then reads the same keys
     return written
 
 

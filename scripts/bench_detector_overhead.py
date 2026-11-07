@@ -63,7 +63,7 @@ def load_events() -> list:
             z = zipfile.ZipFile(MSBUILD)
             member = z.namelist()[0]
             z.extract(member, tmp)
-            raws, _ = replay._prepared_raw("atomic:msbuild", Path(tmp) / member, run_id="bench", retime=False, limit=None, anchor=datetime.now(UTC))
+            raws = list(replay.RawFeed("atomic:msbuild", Path(tmp) / member, run_id="bench", retime=False, limit=None, anchor=datetime.now(UTC)).iter_events())
         for i, r in enumerate(raws):
             if str(r.get("EventID", r.get("event_id"))) in ("1", "3", "4688"):
                 ev = normalize("winlog", r, tenant_id="tnt_bench", raw_event_id=f"raw_msb_{i}", event_id=f"evt_msb_{i}").event

@@ -19,7 +19,7 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
@@ -52,6 +52,15 @@ PLACEMENT_PREFIX = "agent registry: "
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _EGRESS = re.compile(rf"^(?:\*\.)?{_LABEL}(?:\.{_LABEL})*(?::[0-9]{{1,5}})?$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# The schema each list item declares is a SUBSET of what the cleaners below accept (no surrounding blanks, a wildcard with at least two labels behind it, ports 1-65535),
+# so an input the OpenAPI document allows is never refused by a validator the document does not describe.
+_L = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_PORT = r"(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?"
+_C = r"[^\x00-\x1f\x7f-\x9f]"
+_EDGE = r"[^\s\x00-\x1f\x7f-\x9f]"
+EgressEntry = Annotated[str, Field(min_length=1, max_length=260, pattern=rf"(?i)^(?:\*\.{_L}(?:\.{_L})+|{_L}(?:\.{_L})*){_PORT}$",
+                                   description="host, host:port or *.suffix (the wildcard needs at least two labels behind it)")]
+ActionEntry = Annotated[str, Field(min_length=1, max_length=100, pattern=rf"^{_EDGE}(?:{_C}*{_EDGE})?$")]
 
 
 # ------------------------------------------------------------------ models
@@ -88,8 +97,8 @@ class AgentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=MAX_NAME)
     kind: Literal["triagepilot", "external"]
-    allowed_actions: list[str] = Field(default_factory=list, max_length=MAX_ACTIONS)
-    allowed_egress: list[str] = Field(default_factory=list, max_length=MAX_EGRESS)
+    allowed_actions: list[ActionEntry] = Field(default_factory=list, max_length=MAX_ACTIONS)
+    allowed_egress: list[EgressEntry] = Field(default_factory=list, max_length=MAX_EGRESS)
     decoys: bool = False
 
     @field_validator("name")
@@ -113,8 +122,8 @@ class AgentCreate(BaseModel):
 class AgentPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     disabled: bool | None = None
-    allowed_actions: list[str] | None = Field(default=None, max_length=MAX_ACTIONS)
-    allowed_egress: list[str] | None = Field(default=None, max_length=MAX_EGRESS)
+    allowed_actions: list[ActionEntry] | None = Field(default=None, max_length=MAX_ACTIONS)
+    allowed_egress: list[EgressEntry] | None = Field(default=None, max_length=MAX_EGRESS)
     reason: str = Field(min_length=10, max_length=500)
 
     @field_validator("reason")

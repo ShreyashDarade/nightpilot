@@ -243,11 +243,14 @@ services:
       - --forwarded-allow-ips=*
       - --no-server-header
       - --timeout-graceful-shutdown=25
-    environment: *api-env
+    environment:
+      <<: *api-env
+      TP_SECURITY_REPORT_FILE: /security-report/posture.json   # GET /v1/admin/security-posture re-reads it on every request; written by Security/scanners/write_posture.py
     secrets: *api-secrets
     volumes:
       - apidata:/app/data
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./out/security/posture:/security-report:ro   # a DIRECTORY mount: write_posture.py replaces the file by atomic rename
       - ../../data/datasets:/app/datasets:ro   # real threat-intel datasets (scripts/datasets/datasets.py fetch): CISA KEV, MITRE ATT&CK STIX, Sigma, ...
     read_only: true
     tmpfs: ["/tmp:size=64m"]

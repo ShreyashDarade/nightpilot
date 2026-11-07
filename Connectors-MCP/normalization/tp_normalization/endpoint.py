@@ -253,8 +253,41 @@ _KIND_CHECKS = {"path": path_text, "text": long_text, "short": short_text, "int"
 _PIPE_EVENTS = {"createpipe": "created", "connectpipe": "connected"}
 
 
+def _hex_int(v: Any) -> int | None:
+    """A Windows hexadecimal id (`0x1554`, as Security 4688 writes process ids) as an int; None for anything else (a plain decimal id is not this function's business)."""
+    v = scalar(v)
+    if isinstance(v, bool) or not isinstance(v, str) or not re.fullmatch(r"0[xX][0-9a-fA-F]{1,16}", v.strip()):
+        return None
+    return int(v.strip(), 16)
+
+
+def _extract_process_audit(ed: CIDict, fields: dict[str, Any], entities: list[Entity], new_process: str) -> None:
+    """Windows Security 4688 (a process was created): `NewProcessName` is the process (Sysmon's Image), `ParentProcessName` its parent (Sysmon's ParentImage; Windows 10 / Server 2016+),
+    `NewProcessId` its pid and `ProcessId` the CREATOR's pid (hexadecimal in this event, unlike Sysmon's decimal ProcessId), SubjectDomain\\SubjectUserName, the account that started it.
+    The Sigma names (Image, ParentImage, User) and the detectors read process_name / parent_process / pid / parent_pid / user, so 4688 is mapped to the same fields Sysmon 1 fills."""
+    fields.setdefault("process_name", new_process)
+    add_entity(entities, "process", new_process)
+    parent = ed.pop("parentProcessName", check=path_text)
+    if parent:
+        fields.setdefault("parent_process", parent)
+        add_entity(entities, "process", parent)
+    for src, name in (("newProcessId", "pid"), ("processId", "parent_pid")):
+        n = ed.pop(src, check=_hex_int)  # CIDict.pop returns what `check` returned: the int
+        if n is not None:
+            fields.setdefault(name, n)
+    account = ed.pop("subjectUserName", check=short_text)
+    domain = ed.pop("subjectDomainName", check=short_text)
+    if account:
+        user = f"{domain}\\{account}" if domain and domain not in ("-", "") else account
+        fields.setdefault("user", user)
+        add_entity(entities, "user", user)
+
+
 def extract_sysmon(ed: CIDict, fields: dict[str, Any], entities: list[Entity]) -> None:
     """Fields of a Sysmon event from a Wazuh `data.win.eventdata` object. Existing fields keep their names; everything here is additive."""
+    new_process = ed.pop("newProcessName", check=path_text)  # Security 4688 carries the process under another name: read it first, before the generic loop sees its hexadecimal ids
+    if new_process:
+        _extract_process_audit(ed, fields, entities, new_process)
     source_image = ed.pop("sourceImage", check=path_text)  # Sysmon 8 / 10: the process that created the thread / opened the handle (also the event's process_name, as before)
     image = ed.pop("image", check=path_text) or source_image
     if source_image:

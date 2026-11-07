@@ -1,0 +1,20 @@
+EVIDENCE (code reading, mechanical part): where the Python code builds SQL text, 2026-11-07, commit 4f1483b+ working tree (lane OPS)
+Supports the ZAP "SQL Injection" triage for the 36 POST/PUT/PATCH instances that were NOT replayed (Security/exceptions/evidence/zap-sql-injection-differential-r3-8c92564-2026-11-07.txt).
+This does not turn those instances into "proven false positives"; it is the code-review half, kept next to the test half.
+
+METHOD. Python `ast` walk (no regex) over Backend, AI, Connectors-MCP, deploy/scan, scripts (tests excluded): every call to sqlalchemy text(), exec_driver_sql() and connection/session .execute() whose first
+argument is a string-like expression; the argument is classified as constant string, f-string, concatenation/format, variable or other.
+RESULT (all of that code, incl. migrations, evals and scripts): constant 152 calls; f-string 72; variable 6. Non-constant calls (78) by place:
+  - Backend/migrations/versions (about 60): DDL for fixed table and role names inside migrations; not reachable from any request.
+  - AI/evals, scripts/traceability_report.py (about 10): tooling, never in an image's request path.
+  - Backend/api (the request path), 11 call sites, each read in context:
+    detection/hunting.py:239  text(full): SQL text is assembled from constant fragments in the same function; every request value is bound (bindparam for each :name used; the id list is an expanding bindparam).
+    detection/intel.py:89, 92, 132, 240: the SQL is a constant chosen by the database dialect (two constant strings); the one .format(col=...) puts a CONSTANT column expression into a constant WHERE fragment;
+      the indicator values go in as bound parameters (:t, :v, :pat with LIKE escaping).
+    intake/ingest_service.py:44, 54, 56: `SET LOCAL lock_timeout = {int(setting)}`: an integer from the server's settings, not from the request.
+    trust/retention.py:255: flagged by the heuristic but it is a plain Python function call `execute(tid, rid, now)` (the retention run), not SQL.
+  Everything else in Backend/api goes through SQLAlchemy Core/ORM expressions (select/insert/update with bound values) or constant text() with bound parameters.
+CONCLUSION. The request-reachable dynamic SQL is confined to hunting.py and intel.py, built from constants with bound values: there is no path from a request field to SQL text. A future edit that
+adds a request value to one of these f-strings or .format calls would be caught by Bandit B608 (it flags them today; they are listed in the security report A3) and by this inventory.
+LIMIT. Reading, not execution: it does not replace a differential test of the 36 non-GET instances (planned on a throwaway tenant for the non-destructive ones; kill-switch, retention purge,
+audit-sink and dead-letter replay stay "code review only").

@@ -110,7 +110,7 @@ services:
   # ------------------------------------------------------------------ edge
   caddy:
     <<: *hardening
-    image: tp-prod-web:${TP_IMAGE_TAG:-local}
+    image: tp-prod-web:${TP_WEB_TAG:-${TP_IMAGE_TAG:-local}}   # TP_WEB_TAG: rebuild and roll out only the console without touching the api/worker tag
     build:
       context: ../..
       dockerfile: deploy/prod/web/Dockerfile

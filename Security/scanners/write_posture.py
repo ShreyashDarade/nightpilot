@@ -207,12 +207,12 @@ def _text(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
-def build_exceptions(reports: Path) -> tuple[dict[str, Any] | None, str]:
+def build_exceptions(reports: Path, tag: str = "") -> tuple[dict[str, Any] | None, str]:
     """(part, note). The part is None, with the reason in the note, unless the exceptions gate proves 0 open findings."""
     if not reports.is_dir():
         return None, f"reports directory {reports.name!r} does not exist"
     proc = subprocess.run(
-        [sys.executable, str(GENERATOR), str(reports), "--verify"],
+        [sys.executable, str(GENERATOR), str(reports), "--verify", *(["--tag", tag] if tag else [])],
         capture_output=True, text=True, cwd=ROOT, check=False,
     )
     match = next((m for line in proc.stdout.splitlines() if (m := re.match(r"(\d+) open HIGH/CRITICAL finding", line))), None)
@@ -429,9 +429,24 @@ def tool_zap(sec: Path, run_start: float | None) -> Tool:
                     continue   # riskcode 0 = informational: dropped
                 sev = {"3": "high", "2": "medium", "1": "low"}[code]
                 total[sev] += 1   # type: ignore[literal-required]
+                insts = al.get("instances") or []
+                by_method = Counter(str(i.get("method")) for i in insts)
                 entry = _fp_match("zap", alert=str(al.get("name")))
                 if entry and sev == "high" and _fp_apply("zap", entry, sev, int(al.get("count") or 1)):
                     excluded_high += 1
+                    continue
+                # an entry that also names a METHOD covers only that method's instances (e.g. the GET instances that were replayed); the alert stays an open
+                # finding while any other instance remains, and the report says how many
+                part = next((e for e in ALLOW.get("zap", []) if e["match"].get("alert") == str(al.get("name")) and "method" in e["match"]), None)
+                if part and sev == "high" and by_method.get(str(part["match"]["method"]), 0) and insts:
+                    covered = by_method[str(part["match"]["method"])]
+                    if _fp_apply("zap", part, sev, covered):
+                        left = len(insts) - covered
+                        if left == 0:
+                            excluded_high += 1
+                        else:
+                            FP_NOTES.setdefault("zap", []).append(
+                                f"{al.get('name')}: {covered} {part['match']['method']} instance(s) triaged false positive; {left} other instance(s) OPEN (not replayed, code review only): the alert still counts as a high finding")
     if excluded_high:
         FP_NOTES.setdefault("zap", []).append(f"{excluded_high} high = triaged false positive")
     return _tool("zap", total, total["high"] - excluded_high > 0)
@@ -561,7 +576,7 @@ def main() -> int:
     doc: dict[str, Any] = {"schema": 1}
     lines: list[str] = []
 
-    part, note = build_exceptions(reports)
+    part, note = build_exceptions(reports, a.tag)
     if part is None:
         lines.append(f"security_exceptions OMITTED: {note}")
     else:

@@ -15,6 +15,7 @@ ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/p
 [ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
 export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r3-8c92564}   # the images are built from `git archive <commit>`; set TP_IMAGE_TAG when you build another tag
 export COMPOSE_PROJECT_NAME=tp-prod
+export TP_WEB_TAG=${TP_WEB_TAG:-$TP_IMAGE_TAG}   # the console image may be newer than the rest: set TP_WEB_TAG to its tag
 export TP_SCAN_DIR=$HERE TP_ROOT=$ROOT
 OUTDIR="$ROOT/deploy/prod/out/security"; mkdir -p "$OUTDIR"
 # one random password per machine for the scan accounts (never printed, never committed: out/ is git-ignored)

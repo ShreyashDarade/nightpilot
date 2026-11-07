@@ -1,0 +1,81 @@
+EVIDENCE (second run): ZAP "SQL Injection" (riskcode 3) on the OpenAPI scan of the r3-8c92564 stack is a false positive
+Captured 2026-11-07 by lane OPS, live, against the stack running images tagged r3-8c92564 (HTTPS through the edge, signed in as the scan admin of tenant tnt_scan_a).
+ZAP report examined: deploy/prod/out/security/zap/api.json from the scan of 2026-11-07 14:24Z to 14:55Z: alert "SQL Injection", 56 instances (20 GET, 36 POST/PUT/PATCH).
+It supersedes the first evidence file (zap-sql-injection-differential-2026-11-07.txt, 21 instances on r2-t1); the instance count rose because more endpoints and parameters exist now and the scan found data.
+
+METHOD (differential test, read-only requests). For each GET instance ZAP reported, send the request exactly as ZAP built it (same path and other query parameters) three times with the
+flagged parameter set to: the injected condition TRUE (ZAP's own attack string), the same payload with the condition FALSE ("1=2" / "'1'='2'"), and a nonsense value. A real boolean SQL
+injection answers TRUE and FALSE differently; a bound or validated parameter answers all three alike. Compared answer: status code plus a hash of the JSON body without the per-request metadata
+(or the error code and size for a 422). Script: scratchpad sqli_verify2.py (reads api.json, prints this table).
+
+RESULT (raw output of the run; format: true=(status, hash-or-error-code, size) false=(...) nonsense=(...)):
+ZAP SQL Injection instances: 56 (GET 20, other 36)
+/v1/action-requests                  limit          true=(422, 'VALIDATION_ERROR', 403) false=(422, 'VALIDATION_ERROR', 403) nonsense=(422, 'VALIDATION_ERROR', 403)  IDENTICAL (true/false)
+/v1/admin/dead-letters               source         true=(422, 'VALIDATION_ERROR', 225) false=(422, 'VALIDATION_ERROR', 225) nonsense=(422, 'VALIDATION_ERROR', 225)  IDENTICAL (true/false)
+/v1/admin/retention/runs             limit          true=(422, 'VALIDATION_ERROR', 246) false=(422, 'VALIDATION_ERROR', 246) nonsense=(422, 'VALIDATION_ERROR', 246)  IDENTICAL (true/false)
+/v1/admin/users                      q              true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/alerts                           source         true=(422, 'VALIDATION_ERROR', 561) false=(422, 'VALIDATION_ERROR', 561) nonsense=(422, 'VALIDATION_ERROR', 561)  IDENTICAL (true/false)
+/v1/assets                           kind           true=(422, 'VALIDATION_ERROR', 256) false=(422, 'VALIDATION_ERROR', 256) nonsense=(422, 'VALIDATION_ERROR', 256)  IDENTICAL (true/false)
+/v1/audit-events                     actor          true=(422, 'VALIDATION_ERROR', 328) false=(422, 'VALIDATION_ERROR', 328) nonsense=(422, 'VALIDATION_ERROR', 328)  IDENTICAL (true/false)
+/v1/cases                            status         true=(422, 'VALIDATION_ERROR', 360) false=(422, 'VALIDATION_ERROR', 360) nonsense=(422, 'VALIDATION_ERROR', 360)  IDENTICAL (true/false)
+/v1/cases/case_id/tasks              overdue        true=(422, 'VALIDATION_ERROR', 318) false=(422, 'VALIDATION_ERROR', 318) nonsense=(422, 'VALIDATION_ERROR', 318)  IDENTICAL (true/false)
+/v1/cases/case_id/tasks              status         true=(422, 'VALIDATION_ERROR', 318) false=(422, 'VALIDATION_ERROR', 318) nonsense=(422, 'VALIDATION_ERROR', 318)  IDENTICAL (true/false)
+/v1/hunts/executions                 hunt_id        true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/incidents                        min_priority   true=(422, 'VALIDATION_ERROR', 254) false=(422, 'VALIDATION_ERROR', 254) nonsense=(422, 'VALIDATION_ERROR', 254)  IDENTICAL (true/false)
+/v1/intel/iocs                       limit          true=(422, 'VALIDATION_ERROR', 246) false=(422, 'VALIDATION_ERROR', 246) nonsense=(422, 'VALIDATION_ERROR', 246)  IDENTICAL (true/false)
+/v1/intel/iocs                       type           true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/intel/techniques                 tactic         true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/knowledge-docs                   kind           true=(422, 'VALIDATION_ERROR', 229) false=(422, 'VALIDATION_ERROR', 229) nonsense=(422, 'VALIDATION_ERROR', 229)  IDENTICAL (true/false)
+/v1/knowledge-docs                   limit          true=(422, 'VALIDATION_ERROR', 333) false=(422, 'VALIDATION_ERROR', 333) nonsense=(422, 'VALIDATION_ERROR', 333)  IDENTICAL (true/false)
+/v1/review-queue                     limit          true=(422, 'VALIDATION_ERROR', 246) false=(422, 'VALIDATION_ERROR', 246) nonsense=(422, 'VALIDATION_ERROR', 246)  IDENTICAL (true/false)
+/v1/ticket-deliveries                case_id        true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/usage/metering                   from           true=(422, 'VALIDATION_ERROR', 335) false=(422, 'VALIDATION_ERROR', 335) nonsense=(422, 'VALIDATION_ERROR', 335)  IDENTICAL (true/false)
+GET cases tested: 20; identical true/false: 20
+
+All 20 GET cases identical: the typed parameters answer 422 VALIDATION_ERROR before any query is built; the free-text parameters answer 200 with the same empty list for all three variants.
+
+NOT REPLAYED: the 36 POST/PUT/PATCH instances (they would change data; kill-switch, retention and audit-sink among them), listed here so the scope is visible:
+  POST   /v1/action-requests/action_id/approvals  param=decision
+  PUT    /v1/admin/audit-sink  param=kind
+  POST   /v1/admin/dead-letters/replay  param=ids[0]
+  POST   /v1/admin/dead-letters/replay  param=limit
+  PUT    /v1/admin/network-labels  param=label
+  PUT    /v1/admin/network-labels  param=note
+  PUT    /v1/admin/retention  param=John Doe
+  PATCH  /v1/admin/users/user_id  param=status
+  POST   /v1/agent-identities  param=declared_purpose
+  POST   /v1/agent-identities  param=kind
+  PUT    /v1/ai/settings  param=max_cost_per_run_usd
+  PATCH  /v1/alerts/alert_id  param=status
+  POST   /v1/cases  param=tags[0]
+  POST   /v1/cases/case_id/action-requests  param=risk_level
+  POST   /v1/cases/case_id/action-requests  param=target
+  POST   /v1/cases/case_id/tasks/task_id/complete  param=John Doe
+  POST   /v1/connectors  param=name
+  POST   /v1/connectors/connector_id/backfill  param=to
+  POST   /v1/decoys  param=name
+  POST   /v1/hunts  param=description
+  POST   /v1/hunts  param=event_type
+  POST   /v1/hunts  param=name
+  POST   /v1/hunts  param=technique
+  POST   /v1/hunts/hunt_id/execute  param=John Doe
+  POST   /v1/hunts/hunt_id/versions  param=description
+  POST   /v1/hunts/hunt_id/versions  param=source
+  POST   /v1/investigations/run_id/feedback  param=categories[0]
+  POST   /v1/investigations/run_id/feedback  param=rating
+  POST   /v1/knowledge-docs  param=John Doe
+  POST   /v1/knowledge-docs  param=text
+  POST   /v1/knowledge-docs  param=title
+  POST   /v1/notification-channels  param=kind
+  POST   /v1/platform/kill-switch  param=scope
+  POST   /v1/platform/kill-switch  param=tenant_id
+  POST   /v1/report-schedules  param=timezone
+  POST   /v1/report-schedules  param=title
+These are typed request models (pydantic, extra fields forbidden); the only dynamic SQL text in the API is in detection/hunting.py and detection/intel.py, where every request value is a bound
+parameter (security report addendum A3, Bandit B608 triage, read in context). The hunts instances (name, description, event_type, technique, source) are the ones nearest to hunting.py; they
+are covered by that reading, not by an equivalent differential test.
+
+SCOPE AND LIMIT. The allow-list entry zap-sql-injection-openapi-scan-get covers ONLY the 20 GET instances proven above (max_instances 20, match method GET). The 36 POST/PUT/PATCH instances listed above
+are NOT excluded: they stay an OPEN finding ("code review only, not replayed") in the posture and the report until each non-destructive one is replayed with the same differential method on a
+throwaway tenant; the destructive ones (kill-switch, retention purge, audit-sink, dead-letter replay) stay "code review only" and are named one by one. Review: 2026-12-07, or earlier if
+detection/hunting.py or intel.py change.

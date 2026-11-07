@@ -26,6 +26,7 @@ from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.serializers import event_out
+from triagepilot_api.db.detector_models import FindingRow
 from triagepilot_api.db.models import (
     AlertLinkRow,
     AlertRow,
@@ -39,6 +40,8 @@ from triagepilot_api.detection import agent_tripwires as agentic
 from triagepilot_api.detection import correlation_bound, facts_cache, incident_refresh, rule_runtime
 from triagepilot_api.detection import entity_postings as posting
 from triagepilot_api.detection.correlation_bound import FanoutBound, is_routine, without_hubs
+from triagepilot_api.detectors import runtime as detector_runtime
+from triagepilot_api.detectors import state as detector_state
 from triagepilot_api.intake import dispositions
 from triagepilot_api.investigations import ai_plane
 from triagepilot_api.tenancy import network_labels
@@ -486,6 +489,79 @@ def _run_rules(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: RawEven
     return out
 
 
+def after_finding(db: Session, tenant_id: str, row: Any, now: datetime) -> None:  # noqa: ANN401
+    """What follows a NEW finding: a proposed response (never executed: two-person approval) and the notification rules. Each is isolated: a failure here is logged and never stops ingest."""
+    try:
+        from triagepilot_api.work import finding_notifications as fn
+    except ImportError:
+        return
+    propose = getattr(fn, "propose_response", None)
+    if propose is None:
+        try:
+            from triagepilot_api.work import finding_response
+
+            propose = finding_response.propose_response
+        except (ImportError, AttributeError):
+            propose = None
+    for name, call in (("propose_response", propose), ("notify_finding", getattr(fn, "notify_finding", None))):
+        if call is None:
+            continue
+        try:
+            result = call(db, tenant_id, row, now)
+            if name == "propose_response" and result:
+                row.proposed_action_id = result
+        except Exception:  # noqa: BLE001
+            log.exception("%s failed for finding %s", name, row.id)
+
+
+def _run_detectors(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: RawEventRow, ev: NormalizedEvent, now: datetime) -> list[tuple[AlertRow, bool, NormalizedEvent, dict[str, Any] | None]]:
+    """The tenant's enabled threat detectors against this event (see ``detectors.runtime``): a finding raises (or updates) the alert of its fingerprint, with the detector id, version and
+    explanation; a NEW finding (not a repeat inside the cooldown) is stored, audited, may get a proposed response, and goes to the notification rules."""
+    tenant_id = raw.tenant_id
+    out: list[tuple[AlertRow, bool, NormalizedEvent, dict[str, Any] | None]] = []
+    for f in detector_runtime.evaluate(db, tenant_id, ev):
+        fp = detector_runtime.fingerprint(tenant_id, f)
+        dev = detector_runtime.finding_event(ev, f, ids.new("evt", tenant_id))
+        dedup = f"{tenant_id}:detector:{f.detector_id}:{fp.value}:{ev.id}"
+        alert, created = _store_under_alert(db, batch, ids, raw, dev, fp, dedup, now, detection=detector_runtime.detection_meta(f))
+        info: dict[str, Any] | None = {"fingerprint": fp.value, "source": ev.source, "detector_id": f.detector_id, "detector_version": f.detector_version} if created else None
+        if detector_runtime.due(db, tenant_id, f, fp):
+            row = FindingRow(id=ids.new("fnd", tenant_id), tenant_id=tenant_id, detector_id=f.detector_id, detector_version=f.detector_version, category=f.category, severity=f.severity,
+                             title=f.title, explanation=f.explanation, entity=f.entity.model_dump(), evidence_event_ids=list(f.evidence_event_ids), threshold=f.threshold.model_dump(mode="json"),
+                             attack_ids=list(f.attack_ids), fingerprint=fp.value, alert_id=alert.id, created_at=now)
+            db.add(row)
+            db.flush()
+            audit.record(db, tenant_id=tenant_id, actor="system:detector", action="detector.finding", resource=f"finding:{row.id}", correlation_id="-",
+                         details={"detector_id": f.detector_id, "detector_version": f.detector_version, "severity": f.severity, "alert_id": alert.id, "entity": f.entity.model_dump()})
+            after_finding(db, tenant_id, row, now)
+        out.append((alert, created, dev, info))
+    return out
+
+
+def _decoy_tripped_findings(db: Session, ids: IdFactory, raw: RawEventRow, ev: NormalizedEvent, decoy: Any, actor_name: str | None, alert_id: str | None, now: datetime) -> None:  # noqa: ANN401
+    """A tripped decoy is also a ``decoy_tripped`` event for the detectors (the ai_agent decoy detector reads it): the marker as the raw payload carried it, the registered agent when the payload is
+    attributable to one, and the id of the event that carried it as the evidence. Its findings are linked to the decoy alert that already exists (no second alert)."""
+    tenant_id = raw.tenant_id
+    agents = detector_runtime.agent_policies(db, tenant_id)
+    fields: dict[str, Any] = {"decoy": decoy.marker, "decoy_id": decoy.id, "decoy_name": decoy.name, "decoy_kind": decoy.kind, "tripped_event_id": ev.id, "observed_in": raw.source}
+    if actor_name and actor_name in agents:
+        fields["agent"] = actor_name
+    dev = NormalizedEvent(id=ev.id, tenant_id=tenant_id, raw_event_id=raw.id, source=raw.source, source_event_id=None, event_time=ev.event_time, event_type="decoy_tripped",
+                          title=f"Decoy tripped: {decoy.name} ({decoy.marker})", entities=list(ev.entities), fields=fields, extensions={}, attack_techniques=[], parser_version=ev.parser_version)
+    for f in detector_runtime.evaluate(db, tenant_id, dev):
+        fp = detector_runtime.fingerprint(tenant_id, f)
+        if not detector_runtime.due(db, tenant_id, f, fp):
+            continue
+        row = FindingRow(id=ids.new("fnd", tenant_id), tenant_id=tenant_id, detector_id=f.detector_id, detector_version=f.detector_version, category=f.category, severity=f.severity,
+                         title=f.title, explanation=f.explanation, entity=f.entity.model_dump(), evidence_event_ids=list(f.evidence_event_ids), threshold=f.threshold.model_dump(mode="json"),
+                         attack_ids=list(f.attack_ids), fingerprint=fp.value, alert_id=alert_id, created_at=now)
+        db.add(row)
+        db.flush()
+        audit.record(db, tenant_id=tenant_id, actor="system:detector", action="detector.finding", resource=f"finding:{row.id}", correlation_id="-",
+                     details={"detector_id": f.detector_id, "detector_version": f.detector_version, "severity": f.severity, "alert_id": alert_id, "entity": f.entity.model_dump(), "via": "decoy_tripped"})
+        after_finding(db, tenant_id, row, now)
+
+
 def process_raw(
     db: Session, blobs: BlobStore, enrich: Enrichment, ids: IdFactory, raw: RawEventRow, *, actor: str = "system:ingest",
     correlation_id: str = "-", defer_scoring: bool = False, prepared: tuple[Any, Any] | None = None, batch: BatchCtx | None = None,
@@ -532,7 +608,7 @@ def process_raw(
         alert, created = _store_under_alert(db, batch, ids, raw, ev, fp, dedup, now)
     else:
         _store_telemetry(db, batch, raw, ev, dedup)
-    derived = _run_rules(db, batch, ids, raw, ev, now)
+    derived = [*_run_rules(db, batch, ids, raw, ev, now), *_run_detectors(db, batch, ids, raw, ev, now)]
     if not defer_scoring:
         if alert is not None:
             score_alert(db, enrich, alert, now, new_events=[ev])
@@ -550,6 +626,7 @@ def process_raw(
                 audit.record(db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{r_alert.id}", correlation_id=correlation_id,
                              details={**(r_info or {}), "priority": r_alert.priority, "score": r_alert.risk_score})
         rule_runtime.flush_stats(db, now)
+        detector_state.flush(db, now)
     _observe_assets(db, tenant_id, ev, now, batch)
     touched = ({alert.id} if alert is not None else set()) | {d[0].id for d in derived}
     anchor_id = alert.id if alert is not None else (derived[0][0].id if derived else None)
@@ -567,6 +644,7 @@ def process_raw(
             decoy.alert_id = dout.alert_id
             if dout.alert_id:
                 touched.add(dout.alert_id)
+            _decoy_tripped_findings(db, ids, raw, ev, decoy, actor_name, dout.alert_id, now)
             audit.record(db, tenant_id=tenant_id, actor="system:decoy", action="decoy.tripped", resource=f"decoy:{decoy.id}",
                          correlation_id=correlation_id, result="denied",
                          details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
@@ -728,6 +806,7 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
     rule_runtime.flush_stats(db, now)  # the hit-rate counters of the batch, one upsert per key
+    detector_state.flush(db, now)  # the detectors' state of the batch, one row per changed key
     scored: list[AlertRow] = []
     found = {a.id: a for a in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(sorted(touched)))).scalars()} if touched else {}  # one query, not one per alert
     # a DETERMINISTIC order: the size cap refuses links in the order the alerts are correlated, so an order that follows the random ids made two identical streams build different

@@ -9,6 +9,7 @@ from triagepilot_schemas import (
     ActionRequest,
     AlertDetail,
     AlertDetection,
+    AlertDetectorInfo,
     AlertSummary,
     AuditEvent,
     Case,
@@ -114,9 +115,16 @@ def technique_refs(ids: list[str]) -> list[TechniqueRef]:
 
 def _detection(r: AlertRow, title: str) -> AlertDetection | None:
     d = r.detection
-    if not d:
+    if not d or d.get("kind") != "sigma":  # a detector's alert carries ``detector`` instead
         return None
     return AlertDetection(rule_id=d["rule_id"], sigma_id=d["sigma_id"], rule_version=int(d["rule_version"]), rule_title=title, level=d["level"], runtime_version=d["runtime_version"])
+
+
+def _detector(r: AlertRow) -> AlertDetectorInfo | None:
+    d = r.detection
+    if not d or d.get("kind") != "detector":
+        return None
+    return AlertDetectorInfo(detector_id=d["detector_id"], detector_version=d["detector_version"], category=d["category"], severity=d["severity"], explanation=d["explanation"])
 
 
 def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
@@ -126,7 +134,7 @@ def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
         primary_entity=Entity(**r.primary_entity) if r.primary_entity else None,
         first_seen=r.first_seen, last_seen=r.last_seen, occurrence_count=r.occurrence_count,
         owner_id=r.owner_id, case_id=r.case_id, attack_techniques=r.attack_techniques, technique_refs=technique_refs(r.attack_techniques),
-        detection=_detection(r, r.title), latest_run_status=run_status,  # type: ignore[arg-type]
+        detection=_detection(r, r.title), detector=_detector(r), latest_run_status=run_status,  # type: ignore[arg-type]
     )
 
 

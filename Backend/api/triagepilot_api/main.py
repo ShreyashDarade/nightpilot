@@ -34,7 +34,7 @@ from triagepilot_api.routes.auth import login as auth
 from triagepilot_api.routes.auth import scim, sessions_me
 from triagepilot_api.routes.auth import users as admin_users
 from triagepilot_api.routes.core import platform, security_posture
-from triagepilot_api.routes.detection import alerts, hunts, intel, rules
+from triagepilot_api.routes.detection import agents, alerts, detectors, hunts, intel, rules, scans
 from triagepilot_api.routes.detection import incidents_agents as agentic
 from triagepilot_api.routes.intake import connectors, dead_letters, ingest
 from triagepilot_api.routes.investigations import ai_models as ai
@@ -46,7 +46,7 @@ from triagepilot_api.routes.tenancy import network_labels
 from triagepilot_api.routes.tenancy import scoring_policy as scoring
 from triagepilot_api.routes.trust import audit_export, audit_sink
 from triagepilot_api.routes.trust import data_lifecycle as admin_data
-from triagepilot_api.routes.work import case_tasks, cases, notifications, ticketing
+from triagepilot_api.routes.work import case_tasks, cases, notification_rules, notifications, ticketing
 
 
 def _scheduler_loop(stop: threading.Event, interval_s: float = 60.0) -> None:
@@ -245,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs, sessions_me, security_posture):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs, sessions_me, security_posture, detectors, scans, agents, notification_rules):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

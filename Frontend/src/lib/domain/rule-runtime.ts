@@ -5,9 +5,10 @@ import type { Tone } from '@/components/badges';
 export const DETECTION_SOURCES = [
   { value: 'siem', label: 'SIEM rule' },
   { value: 'triagepilot_rule', label: 'TriagePilot rule' },
+  { value: 'triagepilot_detector', label: 'TriagePilot detector' },
 ] as const;
 export type DetectionSource = (typeof DETECTION_SOURCES)[number]['value'];
-export const parseDetectionSource = (v: unknown): DetectionSource | undefined => (v === 'siem' || v === 'triagepilot_rule' ? v : undefined);
+export const parseDetectionSource = (v: unknown): DetectionSource | undefined => (v === 'siem' || v === 'triagepilot_rule' || v === 'triagepilot_detector' ? v : undefined);
 export const detectionSourceLabel = (v: string): string => DETECTION_SOURCES.find((d) => d.value === v)?.label ?? v;
 
 /** "Detected by rule <title> (v3)". The title is on the alert, so no second lookup is needed to say it. */

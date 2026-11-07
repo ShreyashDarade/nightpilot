@@ -3,6 +3,8 @@
 Inputs, for a registered agent (see ``_agents``): ``network_conn`` events attributable to the agent, and ``agent_action`` events with an egress action (egress / http_request / fetch / connect) whose
 destination is ``dest_host`` / ``dest_ip`` / ``target``. The destination is allowed when it matches (case-insensitive glob) the agent's own ``allowed_egress``, the global ``allowed_hosts``, or is
 loopback. An agent with no ``allowed_egress`` may reach nothing but loopback. Severity: high. One finding per (agent, destination) per hour of event time.
+A gateway line with NO server name (``sni=-``, which is what a refused connection looks like on the real gateway: status 500, not 403) and a non-2xx ``status`` is reported as an attempted connection
+the gateway refused (fingerprint key ``refused-no-host``); a nameless line that was forwarded (2xx) is not.
 """
 
 from __future__ import annotations
@@ -61,9 +63,19 @@ class Egress(Detector):
             if field_of(event, "initiated") is False:
                 return []
             dest = field_of(event, "dest_host", "dest_ip", "dst_ip")
-        if dest is None:
-            return []
-        dest = str(dest)
+        status = field_of(event, "status")
+        refused = status is not None and not str(status).strip().startswith("2")  # the egress gateway answers 200 when it forwards; a refused host shows as 500 (observed), not 403
+        dest = "" if dest is None else str(dest).strip()
+        if dest in ("", "-"):
+            # the real gateway log of a refused connection has no server name (sni=-): the attempt is the signal, there is nothing to compare with the allow-list
+            if event.event_type != "agent_action" or not refused or not once(state, f"seen:{name.lower()}:refused-no-host", 3600):
+                return []
+            return [self.finding(
+                severity="high", title=f"Agent {name} tried a connection the egress gateway refused", entity=EntityRef(kind="agent", value=name), evidence=[event.id],
+                threshold=Threshold(name="egress_gateway_status", limit="2xx (forwarded)", observed=str(status), unit="gateway status"),
+                explanation=(f"The registered agent {name} opened an outbound connection that the egress gateway refused (status {status}; the connection carried no server name, so the destination "
+                             f"cannot be compared with the allow-list). An agent trying to reach a host the gateway does not forward is acting outside its allowed egress."),
+                first_seen=event.event_time, last_seen=event.event_time, fingerprint_key="refused-no-host", details={"status": str(status), "src_ip": field_of(event, "src_ip"), "bytes": field_of(event, "bytes")})]
         host_part = (urlparse(dest).hostname if "://" in dest else dest.split(":")[0] if dest.count(":") == 1 else dest) or dest
         host_part = host_part.lower().strip("[]")
         allowed = [str(p) for p in policy.get("allowed_egress", [])] + [str(p) for p in config["allowed_hosts"]]
@@ -78,4 +90,4 @@ class Egress(Detector):
             evidence=[event.id], threshold=Threshold(name="allowed_egress", limit=len(allowed), observed=0, unit="allow-list patterns matching the destination"),
             explanation=(f"The registered agent {name} connected to {host_part}, which matches none of its {len(allowed)} allowed destination pattern(s). "
                          f"An agent that reaches hosts outside its allow-list may be sending data out or fetching instructions."),
-            first_seen=event.event_time, last_seen=event.event_time, fingerprint_key=host_part, details={"destination": dest, "port": field_of(event, "dest_port"), "allowed": allowed[:50]})]
+            first_seen=event.event_time, last_seen=event.event_time, fingerprint_key=host_part, details={"destination": dest, "port": field_of(event, "dest_port"), "allowed": allowed[:50], "gateway_status": str(status) if status is not None else None})]

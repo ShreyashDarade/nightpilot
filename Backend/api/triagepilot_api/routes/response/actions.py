@@ -27,6 +27,7 @@ from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.serializers import action_out, people_for
+from triagepilot_api.db.detector_models import AgentRow
 from triagepilot_api.db.models import (
     ActionRequestRow,
     CaseRow,
@@ -119,6 +120,43 @@ def _release_context(ctx: RequestContext, row: ActionRequestRow) -> tuple[Action
     return parent, conn
 
 
+AGENT_ACTIONS = (ActionType.DISABLE_AGENT.value, ActionType.ENABLE_AGENT.value)
+
+
+def _agent_target(ctx: RequestContext, target: str) -> str:
+    """The id of the registered agent a disable_agent proposal names (id or name); there is nothing to disable for an unregistered one."""
+    ref = target.strip()
+    agent = ctx.db.execute(select(AgentRow).where(AgentRow.tenant_id == ctx.tenant_id, AgentRow.id == ref)).scalar_one_or_none() or ctx.db.execute(
+        select(AgentRow).where(AgentRow.tenant_id == ctx.tenant_id, AgentRow.name == ref)).scalar_one_or_none()
+    if agent is None:
+        raise ApiError("VALIDATION_ERROR", "target must be a registered agent (id or name)")
+    return agent.id
+
+
+def _enable_parent(ctx: RequestContext, case: CaseRow, body: ActionRequestCreate) -> ActionRequestRow:
+    """The executed disable_agent action an enable_agent proposal undoes (same rules as release_host for isolate_host)."""
+    if not body.parent_action_id:
+        raise ApiError("VALIDATION_ERROR", "enable_agent needs parent_action_id: the executed disable_agent action to undo")
+    parent = ctx.db.execute(select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.id == body.parent_action_id,
+                                                           ActionRequestRow.case_id == case.id)).scalar_one_or_none()
+    if parent is None:
+        raise not_found("action request")
+    if parent.action_type != ActionType.DISABLE_AGENT.value:
+        raise ApiError("CONFLICT", "enable_agent undoes a disable_agent action only")
+    if parent.status != ActionStatus.EXECUTED.value:
+        raise ApiError("CONFLICT", "only an executed disable_agent action can be undone")
+    if body.target.strip() != parent.target:
+        raise ApiError("VALIDATION_ERROR", "target must be the id of the agent that was disabled")
+    if (parent.result or {}).get("undone_by_action_id"):
+        raise ApiError("CONFLICT", "this agent has already been re-enabled by an undo action")
+    now = utcnow()
+    for rid, status, expires in ctx.db.execute(select(ActionRequestRow.id, ActionRequestRow.status, ActionRequestRow.expires_at).where(
+            ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.parent_action_id == parent.id, ActionRequestRow.action_type == ActionType.ENABLE_AGENT.value)).all():
+        if status in (ActionStatus.EXECUTING.value, ActionStatus.EXECUTED.value) or (status in (ActionStatus.PENDING_APPROVAL.value, ActionStatus.APPROVED.value) and expires > now):
+            raise ApiError("CONFLICT", f"an undo of this action is already in progress ({rid})")
+    return parent
+
+
 @router.post("/cases/{case_id}/action-requests", response_model=Envelope[ActionRequest], status_code=201)
 def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_PROPOSE, f"case:{case_id}")
@@ -134,11 +172,18 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
     parent: ActionRequestRow | None = None
     if body.action_type == ActionType.RELEASE_HOST:
         parent = _release_parent(ctx, case, body)
+    elif body.action_type == ActionType.ENABLE_AGENT:
+        parent = _enable_parent(ctx, case, body)
     elif body.parent_action_id:
-        raise ApiError("VALIDATION_ERROR", "parent_action_id is only for release_host")
+        raise ApiError("VALIDATION_ERROR", "parent_action_id is only for release_host and enable_agent")
     try:
         check_proposal(ctx.role, body.action_type.value, body.evidence_ids)
-        target = parent.target if parent is not None else validate_target(body.action_type.value, body.target)
+        if parent is not None:
+            target = parent.target
+        elif body.action_type == ActionType.DISABLE_AGENT:
+            target = _agent_target(ctx, body.target)
+        else:
+            target = validate_target(body.action_type.value, body.target)
     except PolicyViolation as exc:
         raise _violation(ctx, "-", "action_request.propose", exc) from exc
     except TargetError as exc:
@@ -232,7 +277,39 @@ _EFFECTS = {
     "isolate_host": "Host {t} would be cut off from the network except the management channel.",
     "disable_account": "Account {t} would be disabled and its active sessions revoked.",
     "block_ip": "Traffic to and from {t} would be blocked.",
+    "disable_agent": "Agent {t} would be marked disabled in the agent registry, and nothing else would change.",
+    "enable_agent": "Agent {t} would be marked enabled again in the agent registry, and nothing else would change.",
 }
+
+
+def _agent_row(ctx: RequestContext, agent_id: str, *, for_update: bool = False) -> AgentRow:
+    stmt = select(AgentRow).where(AgentRow.tenant_id == ctx.tenant_id, AgentRow.id == agent_id)
+    agent = ctx.db.execute(stmt.with_for_update() if for_update else stmt).scalar_one_or_none()
+    if agent is None:
+        raise ApiError("CONFLICT", "the agent no longer exists in the agent registry")
+    return agent
+
+
+def _execute_agent_action(ctx: RequestContext, row: ActionRequestRow) -> None:
+    """disable_agent / enable_agent: the whole effect is one flag of the registry row (``disabled`` and its reason), changed in this transaction. No connector, no other side effect."""
+    agent = _agent_row(ctx, row.target, for_update=True)
+    now = utcnow()
+    if row.action_type == ActionType.DISABLE_AGENT.value:
+        agent.disabled, agent.disabled_reason = True, f"disabled by approved action {row.id}"
+        detail = "the agent was marked disabled in the registry; nothing else was changed"
+    else:
+        agent.disabled, agent.disabled_reason = False, None
+        detail = "the agent was marked enabled in the registry; nothing else was changed"
+        parent = ctx.db.execute(select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.id == row.parent_action_id).with_for_update()).scalar_one_or_none()
+        if parent is not None:
+            parent.result = {**(parent.result or {}), "undone_by_action_id": row.id, "undone_at": now.isoformat().replace("+00:00", "Z")}
+            parent.version += 1
+    row.status, row.executed_at, row.version = ActionStatus.EXECUTED.value, now, row.version + 1
+    row.result = {"connector": "agent_registry", "simulated": False, "status": "succeeded", "confirmed": True, "awaiting_confirmation": False, "detail": detail, "agent_id": agent.id,
+                  **({"undoes_action_id": row.parent_action_id} if row.parent_action_id else {})}
+    add_case_event(ctx, row.case_id, "action_executed", before={"status": "approved"}, after={"status": "executed", "action_request_id": row.id, "simulated": False}, actor=ctx.user_id)
+    ctx.audit("action_request.execute", f"action_request:{row.id}", {"action_type": row.action_type, "target": row.target, "outcome": "succeeded", "connector": "agent_registry"})
+    ctx.db.flush()
 
 
 def _describe(action_type: str, target: str, connector: Any) -> dict:  # noqa: ANN401 - ConnectorRow | None
@@ -254,6 +331,16 @@ def _describe(action_type: str, target: str, connector: Any) -> dict:  # noqa: A
 def dry_run(action_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_DRY_RUN, f"action_request:{action_id}")
     row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request")
+    if row.action_type in AGENT_ACTIONS:
+        agent = _agent_row(ctx, row.target)
+        what = "marked disabled" if row.action_type == ActionType.DISABLE_AGENT.value else "marked enabled again"
+        ctx.audit("action_request.dry_run", f"action_request:{row.id}", {})
+        undo = "Undo: a separate approved enable_agent action (parent_action_id = this action)." if row.action_type == ActionType.DISABLE_AGENT.value else "The agent may act again after this."
+        return ok(ctx, DryRunResult(
+            expected_effect=(f"Agent {agent.name} would be {what} in the agent registry (the flag 'disabled' and its reason). This is the only thing the action does: "
+                             "no connector is called and nothing is executed on any host."),
+            warnings=["Detectors and the agent runtime treat a disabled agent as not allowed to act; it takes effect for new activity only.", undo],
+            target_scope=f"agent: {agent.id} (1 object)"))
     if row.action_type == ActionType.RELEASE_HOST.value:
         _parent, rel_conn = _release_context(ctx, row)
         try:
@@ -297,6 +384,11 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
         check_executable(_state(row), now)  # re-verify approval, SoD, expiry, policy version from STORED state
     except PolicyViolation as exc:
         raise _violation(ctx, row.id, "action_request.execute", exc) from exc
+    if row.action_type in AGENT_ACTIONS:  # the agent registry's own flag: no connector, executed in this transaction
+        _execute_agent_action(ctx, row)
+        out = action_out(row, ctx.db)
+        idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+        return ok(ctx, out)
     if ticketing_runtime.handles_action(ctx.db, ctx.tenant_id, row.action_type):  # create_ticket -> Jira/ServiceNow (executing until the ticket exists)
         ticketing_runtime.execute_action(ctx, row)
         out = action_out(row, ctx.db)

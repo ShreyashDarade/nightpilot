@@ -64,6 +64,7 @@ export const denyReason: Record<Capability, string> = {
   readRawEvidence: 'Raw event payloads need the L2 responder role or higher.',
   viewSchedules: 'Report schedules are internal operations: SOC staff and auditors only.',
   manageAdminSettings: 'The security posture review is limited to administrators.',
+  manageDetectors: 'Changing detectors, AI agents and notification rules is limited to administrators.',
   manageKnowledge: 'Knowledge documents (runbooks and reference text) are managed by administrators.',
 };
 

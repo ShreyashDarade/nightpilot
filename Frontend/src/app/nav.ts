@@ -16,9 +16,11 @@ import {
   FileBarChart,
   Fingerprint,
   Gauge,
+  GitBranch,
   Library,
   Network,
   Plug,
+  Radar,
   ScrollText,
   ShieldAlert,
   ShieldCheck,
@@ -62,6 +64,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Protection',
+    items: [
+      { to: '/protection', label: 'Threat protection', icon: Radar, shortcut: 'g d', keywords: 'threat detectors intrusion rat remote access trojan implant supply chain repository malicious code rogue ai agent protection coverage findings' },
+      { to: '/protection/scans', label: 'Repository scan', icon: GitBranch, keywords: 'scan repository git clone npm pypi package install script malicious supply chain' },
+      { to: '/protection/agents', label: 'AI agent safety', icon: Bot, keywords: 'ai agent safety guardrails identities decoys tripwires rogue agent' },
+    ],
+  },
+  {
     label: 'Hunt & analyze',
     items: [
       { to: '/hunting', label: 'Threat hunting', icon: Compass, shortcut: 'g h', keywords: 'hunt search query saved hunts history evidence export' },
@@ -84,6 +94,7 @@ export const NAV: NavGroup[] = [
       { to: '/integrations', label: 'Integrations', icon: Plug, shortcut: 'g t', keywords: 'connectors health' },
       { to: '/admin/audit', label: 'Administration · Audit', icon: ScrollText, shortcut: 'g u', keywords: 'audit log admin' },
       { to: '/admin/users', label: 'Administration · Users', icon: Users, cap: 'manageUsers', keywords: 'users roles invite disable sessions scim provisioning token sso' },
+      { to: '/admin/notification-rules', label: 'Administration · Notification rules', icon: BellRing, cap: 'manageNotifications', keywords: 'notification rules detector finding category severity channel webhook signed trigger test delivery' },
       { to: '/admin/notifications', label: 'Administration · Notifications', icon: Megaphone, cap: 'viewNotifications', keywords: 'notification channel webhook email slack delivery log' },
       { to: '/admin/ingestion', label: 'Administration · Ingestion', icon: Inbox, cap: 'manageDeadLetters', keywords: 'dead letters dlq replay rejected events intake failed parse' },
       { to: '/admin/compliance', label: 'Administration · Compliance', icon: Archive, cap: 'viewAdminSettings', keywords: 'audit sink syslog s3 retention data export metering usage csv network labels shared egress scanner spray' },

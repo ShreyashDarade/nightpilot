@@ -50,6 +50,7 @@ export type Capability =
   | 'viewSchedules'
   // security posture (admin:settings) and the runbook / reference text the investigation search retrieves (knowledge:manage)
   | 'manageAdminSettings'
+  | 'manageDetectors'
   | 'manageKnowledge';
 
 /** allOf: every permission is needed. noneOf: the user must hold none of these (the customer portal has no alerts:read). */
@@ -95,5 +96,6 @@ export const CAPABILITY_PERMISSION: Record<Capability, Requirement> = {
   readRawEvidence: { allOf: ['evidence:read_raw'] },
   viewSchedules: { allOf: ['alerts:read'] },
   manageAdminSettings: { allOf: ['admin:settings'] },
+  manageDetectors: { allOf: ['admin:settings'] },
   manageKnowledge: { allOf: ['knowledge:manage'] },
 };

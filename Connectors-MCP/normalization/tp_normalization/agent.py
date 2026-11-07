@@ -17,7 +17,7 @@ POST /v1/ingest/events with `"source": "agent"`. Four raw shapes are understood 
    container_create, `exec_create` of a shell -> shell_spawn, other exec -> exec, anything else -> the daemon's own verb (`<Type>_<Action>` for non-container objects).
 3. EGRESS GATEWAY ACCESS LINE (the SNI allow-list gateway's nginx log, `$remote_addr sni=$ssl_preread_server_name status=$status bytes=$bytes_sent`): an object whose `message` / `log` /
    `line` holds that text, plus the `@timestamp` / `timestamp` of the shipper and, when the shipper knows it, `agent`. Action `egress`, dest_host = the SNI name, `status` = the
-   gateway's status (`200` forwarded, `403` refused by the allow-list).
+   gateway's status: `200` when the connection was forwarded; anything else is a refusal or a failure (the real gateway logs a host that is not on its allow-list as `status=500`, "no host in upstream", not 403), so detectors key on "not 2xx", never on one refusal code.
 4. A record with `Type` + `Actor` is shape 2, one with an access line is shape 3, everything else is shape 1.
 
 Never raises on bad input: a record without a usable time, or with no agent in any shape that needs one for attribution, comes back `partial` or `failed` with the reason.
@@ -150,6 +150,7 @@ def _egress(rest: dict[str, Any], line: str, *, tenant_id: str, raw_event_id: st
         return NormalizeResult("failed", issues=[_time_issue(raw_time)])
     agent = _first(rest, _AGENT)
     sni, status = m.group("sni"), int(m.group("status"))
+    sni = "" if sni in ("-", "") else sni  # nginx writes `-` when the client sent no SNI: there is no host name to compare with an allow-list
     fields = {"agent": str(agent) if agent else None, "action": "egress", "dest_host": sni or None, "status": status, "bytes": int(m.group("bytes")) if m.group("bytes") else None,
               "src_ip": m.group("client")}
     entities: list[Entity] = []
@@ -157,7 +158,7 @@ def _egress(rest: dict[str, Any], line: str, *, tenant_id: str, raw_event_id: st
     add_entity(entities, "ip", m.group("client"))
     add_entity(entities, "domain", sni)
     return _result(tenant_id=tenant_id, raw_event_id=raw_event_id, event_id=event_id, when=when, event_type="agent_action",
-                   title=f"Egress {'forwarded' if 200 <= status < 300 else 'refused' if status in (401, 403) else 'status ' + str(status)}: {agent or m.group('client')} -> {sni or '(no SNI)'}",
+                   title=f"Egress {'forwarded' if 200 <= status < 300 else 'refused or failed (status ' + str(status) + ')'}: {agent or m.group('client')} -> {sni or '(no SNI)'}",
                    entities=entities, fields=fields, rest=rest, native_id=None, issues=[])
 
 

@@ -89,6 +89,8 @@ class ActionType(StrEnum):
     RESET_CREDENTIALS = "reset_credentials"
     CREATE_TICKET = "create_ticket"
     RELEASE_HOST = "release_host"  # releases an executed isolate_host (its own action: proposed, approved and executed like any other)
+    DISABLE_AGENT = "disable_agent"  # sets AgentRow.disabled for a registered AI agent (its executor does nothing else)
+    ENABLE_AGENT = "enable_agent"  # re-enables an agent a disable_agent action disabled (the undo; parent_action_id = that action)
 
 
 class ActionStatus(StrEnum):
@@ -271,6 +273,16 @@ class AlertDetection(Model):
     runtime_version: str
 
 
+class AlertDetectorInfo(Model):
+    """Set on an alert that one of the threat detectors raised: which detector (and version) and why, in plain English."""
+
+    detector_id: str
+    detector_version: str
+    category: Literal["intrusion", "implant", "supply_chain", "ai_agent"]
+    severity: Literal["informational", "low", "medium", "high", "critical"]
+    explanation: str
+
+
 class AlertSummary(Model):
     id: str
     tenant_id: str
@@ -288,6 +300,7 @@ class AlertSummary(Model):
     attack_techniques: list[str] = []  # as stored: the ids the sensors reported
     technique_refs: list[TechniqueRef] = []  # the same ids resolved against the loaded ATT&CK release (read time; nothing is rewritten in storage)
     detection: AlertDetection | None = None  # the tenant's own rule that raised this alert; null when it comes from a SIEM source
+    detector: AlertDetectorInfo | None = None  # set when a threat detector raised the alert
     latest_run_status: RunStatus | None = None
 
 
@@ -975,7 +988,7 @@ class ActionRequestCreate(Model):
     expected_effect: str
     rollback: str | None = None
     from_run_id: str | None = None  # set when created from an AI ActionProposal
-    parent_action_id: str | None = Field(default=None, max_length=64)  # release_host only: the executed isolate_host action to release
+    parent_action_id: str | None = Field(default=None, max_length=64)  # release_host / enable_agent only: the executed isolate_host / disable_agent action to undo
 
 
 # ---------------------------------------------------------------- connectors & overview

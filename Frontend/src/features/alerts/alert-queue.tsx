@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { BrainCircuit, CheckSquare, ScrollText, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
+import { BrainCircuit, CheckSquare, Radar, ScrollText, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAlerts, useApiMutations } from '@/api/hooks/core';
 import type { AlertStatus, AlertSummary, Priority } from '@/api/types';
@@ -264,6 +264,11 @@ export function AlertQueuePage() {
                           <span className="truncate font-mono">{a.primary_entity?.value ?? '—'}</span>
                           <span aria-hidden>·</span>
                           <span className="font-mono uppercase">{a.source}</span>
+                          {a.detector && (
+                            <span title={`Detected by ${a.detector.detector_id} (v${a.detector.detector_version})`} className="inline-flex shrink-0 items-center gap-1 rounded bg-violet/15 px-1 text-violet-text">
+                              <Radar className="h-3 w-3" aria-hidden /> TriagePilot detector
+                            </span>
+                          )}
                           {a.detection && (
                             <span title={detectedByText(a.detection)} className="inline-flex shrink-0 items-center gap-1 rounded bg-violet/15 px-1 text-violet-text">
                               <ScrollText className="h-3 w-3" aria-hidden /> TriagePilot rule

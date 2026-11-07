@@ -12,6 +12,7 @@ import { cn } from '@/lib/ui/cn';
 import { durationShort, usd } from '@/lib/ui/format';
 import { PRIORITIES, priorityMeta } from '@/lib/ui/meta';
 import { Time } from '@/components/time';
+import { ProtectionStrip } from '@/features/protection/protection-strip';
 
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0, 5381);
 
@@ -129,6 +130,7 @@ export function OverviewPage() {
     <>
       <PageHeader eyebrow="Command deck" title="Overview" subtitle="Live posture for this tenant · last 24 hours" />
       <BusyIndicator queries={[ov, alertsQ]} className="-mt-3 mb-3 empty:hidden" />
+      <div className="mb-4"><ProtectionStrip /></div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)]">
         <Panel title="Threat radar" icon={ShieldAlert} delay={0.02} bodyClassName="p-3">
           {alertsQ.isLoading ? <Skeleton className="mx-auto aspect-square w-full max-w-[460px] rounded-full" /> : <ThreatRadar alerts={open} />}

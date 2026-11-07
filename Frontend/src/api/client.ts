@@ -94,7 +94,8 @@ export async function toApiError(res: Response): Promise<ApiError> {
 
 export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<Envelope<T>> {
   const sentToken = auth.getToken();
-  const headers = authHeaders(opts.body !== undefined ? { 'Content-Type': 'application/json' } : undefined);
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // multipart: the browser sets the boundary itself
+  const headers = authHeaders(opts.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : undefined);
   if (wantsIdempotency(method, path)) headers['Idempotency-Key'] = opts.idempotencyKey ?? crypto.randomUUID();
   if (opts.reauthToken) headers['X-Reauth-Token'] = opts.reauthToken;
   if (opts.headers) Object.assign(headers, opts.headers);
@@ -105,7 +106,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
       headers,
       // auth routes set/rotate the httpOnly refresh cookie
       credentials: path.startsWith('/v1/auth/') ? 'include' : 'same-origin',
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
       signal: opts.signal,
     });
   } catch (e) {
@@ -238,6 +239,8 @@ export const http = {
     request<T>('POST', path, { body: body ?? {}, ...o }),
   patch: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PATCH', path, { body, ...o }),
   put: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PUT', path, { body, ...o }),
+  /** multipart upload (an archive): the form is sent as is, with an Idempotency-Key like any POST */
+  postForm: <T>(path: string, form: FormData, o?: { idempotencyKey?: string }) => request<T>('POST', path, { body: form, ...o }),
   /** DELETE routes answer 204 with an empty body; the resolved data is undefined. */
   delete: (path: string) => request<undefined>('DELETE', path),
 };

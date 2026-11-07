@@ -145,6 +145,15 @@ export interface AlertDetection {
   runtime_version: string;
 }
 
+/** Set on an alert raised by one of TriagePilot's threat detectors (the detectors subsystem); `detection` stays rule-only. */
+export interface AlertDetectorRef {
+  detector_id: string;
+  detector_version: string;
+  category: 'intrusion' | 'implant' | 'supply_chain' | 'ai_agent';
+  severity: 'informational' | 'low' | 'medium' | 'high' | 'critical';
+  explanation: string;
+}
+
 export interface AlertSummary {
   id: string;
   tenant_id: string;
@@ -162,6 +171,7 @@ export interface AlertSummary {
   attack_techniques: string[];
   technique_refs?: TechniqueRef[];
   detection?: AlertDetection | null;
+  detector?: AlertDetectorRef | null;
   latest_run_status?: RunStatus | null;
 }
 
@@ -1181,6 +1191,8 @@ export interface NotificationDelivery {
   last_error_category?: string | null;
   created_at: string;
   delivered_at?: string | null;
+  /** a test delivery (sent by a person to check a channel or rule): never retried in the background */
+  test?: boolean;
 }
 /** The answer to "Send a test": one synchronous attempt, never retried in the background. */
 export interface ChannelTestResult {

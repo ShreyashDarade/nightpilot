@@ -8,6 +8,7 @@ describe('rule runtime view', () => {
   it('only sends detection_source values the API accepts', () => {
     expect(parseDetectionSource('siem')).toBe('siem');
     expect(parseDetectionSource('triagepilot_rule')).toBe('triagepilot_rule');
+    expect(parseDetectionSource('triagepilot_detector')).toBe('triagepilot_detector');
     expect(parseDetectionSource('SIEM')).toBeUndefined();
     expect(parseDetectionSource('')).toBeUndefined();
     expect(parseDetectionSource(undefined)).toBeUndefined();

@@ -24,6 +24,7 @@ from tp_normalization import normalize, supported_sources
 from tp_telemetry import new_id, utcnow
 
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
+from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import DetectionRuleRow
@@ -122,7 +123,6 @@ def _out(r: DetectionRuleRow, *, with_yaml: bool = False) -> Rule:
 def _runtime_for(ctx: RequestContext, rows: list[DetectionRuleRow]) -> dict[str, RuleRuntime]:
     from tp_telemetry import utcnow
 
-    from triagepilot_api.core.config import get_settings
     from triagepilot_api.detection import rule_runtime
 
     info = rule_runtime.runtime_info(ctx.db, ctx.tenant_id, rows, utcnow(), get_settings().rule_noisy_threshold)

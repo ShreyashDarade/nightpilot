@@ -49,7 +49,9 @@ export function emailConfig(v: { to: string; smtpHost: string; smtpPort: string;
 
 /** The API's delivery states are queued, retrying, delivered and dead (given up). Only a dead delivery of a real event can be put back in the queue (a test is never retried). */
 export const deliveryTone = (status: string): 'ok' | 'warn' | 'danger' => (status === 'delivered' ? 'ok' : status === 'retrying' || status === 'queued' ? 'warn' : 'danger');
-export const canRetryDelivery = (d: { status: string; event: string }): boolean => d.status === 'dead' && d.event !== 'test';
+/** A test delivery: flagged by the API (`test`), the old event name, or the "[TEST]" label every test message carries in its summary. */
+export const isTestDelivery = (d: { event: string; test?: boolean; summary?: string }): boolean => d.test === true || d.event === 'test' || (d.summary ?? '').startsWith('[TEST]');
+export const canRetryDelivery = (d: { status: string; event: string; test?: boolean; summary?: string }): boolean => d.status === 'dead' && !isTestDelivery(d);
 
 function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; onClose: () => void }) {
   const m = useChannelMutations();
@@ -216,7 +218,7 @@ function DeliveryLog() {
                 <tr key={d.id} className="border-b border-line/10">
                   <td className="whitespace-nowrap px-4 py-1.5 text-xs text-subtle"><Time iso={d.created_at} /></td>
                   <td className="px-4 py-1.5 font-mono text-xs">{d.channel_id}</td>
-                  <td className="px-4 py-1.5 font-mono text-xs">{d.event}</td>
+                  <td className="px-4 py-1.5 font-mono text-xs">{d.event}{isTestDelivery(d) && <Pill tone="cyan" className="ml-2">Test</Pill>}</td>
                   <td className="px-4 py-1.5">
                     <Pill tone={deliveryTone(d.status)} title={deliveryStateText(d.status, d.attempts)}>{d.status}</Pill>
                     {d.status === 'retrying' && d.next_attempt_at && <span className="block text-[11px] text-subtle">next attempt <Time iso={d.next_attempt_at} /></span>}
@@ -226,7 +228,7 @@ function DeliveryLog() {
                   <td className="px-4 py-1.5 text-xs text-muted">
                     {d.summary && <span className="block text-fg">{d.summary}</span>}
                     {d.status !== 'delivered' && failureText(d.last_error_category)}{d.last_http_status ? ` HTTP ${d.last_http_status}` : ''}
-                    {d.status === 'dead' && d.event !== 'test' && <span className="block text-subtle">Given up. Retry it once the destination works again.</span>}
+                    {d.status === 'dead' && !isTestDelivery(d) && <span className="block text-subtle">Given up. Retry it once the destination works again.</span>}
                   </td>
                   <td className="px-2 py-1.5 text-right">{canRetryDelivery(d) && <RetryButton id={d.id} />}</td>
                 </tr>

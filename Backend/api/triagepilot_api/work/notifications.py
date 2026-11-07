@@ -6,6 +6,9 @@
   ``queued`` -> ``delivered`` | ``retrying`` -> ... -> ``dead``. 4xx answers (other than 408/425/429) and configuration problems are permanent (no retry storm).
 * Payloads carry ids, titles, priorities and API paths; never raw evidence, never secrets. Webhooks are signed: ``X-TP-Timestamp`` and
   ``X-TP-Signature: sha256=HMAC(secret, "<timestamp>.<body>")`` (the same scheme as the response-bridge protocol, so one verifier serves both).
+* ``detection.finding`` (a threat-detector finding routed by a notification RULE, see work/finding_notifications.py) is delivered through the same outbox and runner. Its webhook body is
+  ``{"type": "detection.finding", "finding": {...}, "tenant_id", "sent_at"}`` and it carries the same signature under BOTH header pairs: ``X-TP-*`` (as every event) and
+  ``X-TriagePilot-Timestamp`` / ``X-TriagePilot-Signature``. It is not a channel-subscribable event (RULE_EVENTS, not EVENTS): the rule names the channel.
 * Every destination goes through the SSRF guard (HTTP and SMTP); the validated address is pinned for the connection.
 """
 
@@ -37,6 +40,7 @@ from triagepilot_api.trust import audit, secret_store
 log = logging.getLogger("triagepilot.notifications")
 
 EVENTS = ("page.created", "page.unacked_sla", "incident.critical", "action.pending_approval", "report.ready", "connector.failing")
+RULE_EVENTS = ("detection.finding",)  # delivered because a notification rule routes a finding to a channel, never through a channel's own ``events`` subscription
 KINDS = ("webhook", "email", "slack")
 BACKOFF_S = (30, 120, 600, 1800, 7200)  # after attempt 1..5; a 6th failure is final
 MAX_ATTEMPTS = len(BACKOFF_S) + 1
@@ -63,7 +67,7 @@ def set_smtp_factory(factory) -> None:  # noqa: ANN001
 
 def emit(db: Session, tenant_id: str, event: str, data: dict[str, Any], *, dedup_key: str, now=None) -> int:  # noqa: ANN001
     """Queue ``event`` for every enabled channel of the tenant that subscribes to it. Idempotent per (channel, dedup_key). Returns how many were queued."""
-    if event not in EVENTS:
+    if event not in EVENTS:  # (rule events are queued by work/finding_notifications.py, one delivery per rule and finding)
         raise ValueError(f"unknown notification event {event}")
     channels = db.execute(select(NotificationChannelRow).where(NotificationChannelRow.tenant_id == tenant_id, NotificationChannelRow.enabled.is_(True))).scalars().all()
     now = now or utcnow()
@@ -107,12 +111,24 @@ def headline(event: str, data: dict[str, Any]) -> str:
         "report.ready": f"Report ready: {_one_line(d.get('title'), 160)}",
         "connector.failing": f"Connector failing: {_one_line(d.get('name'), 80)} ({_one_line(d.get('last_error_category'), 40) or 'unknown'})",
         "test": "Test notification from TriagePilot",
+        "detection.finding": finding_headline(d),
     }.get(event, event)
+
+
+def finding_headline(d: dict[str, Any]) -> str:
+    f = d.get("finding") or {}
+    label = "[TEST] " if d.get("test") else ""
+    return f"{label}Detection ({_one_line(f.get('severity'), 20)}, {_one_line(f.get('category'), 20)}): {_one_line(f.get('title'), 160)}"
 
 
 def body_text(payload: dict[str, Any]) -> str:
     d = payload.get("data", {})
     lines = [headline(payload["event"], d), ""]
+    if payload["event"] == "detection.finding":  # a nested finding does not read well as "key: value": show its parts
+        f = d.get("finding") or {}
+        ent = f.get("entity") or {}
+        d = {"detector": f"{f.get('detector_id')} {f.get('detector_version')}", "entity": f"{ent.get('kind')}: {ent.get('value')}", "explanation": f.get("explanation"),
+             "attack_ids": ", ".join(f.get("attack_ids") or []), "finding": f.get("id"), "alert": f.get("alert_id"), "proposed_action": f.get("proposed_action_id"), "rule": d.get("rule_name")}
     for k, v in d.items():
         if k == "message":
             lines.append(_one_line(v, 300))
@@ -166,10 +182,19 @@ def send_webhook(config: dict[str, Any], secret: str | None, payload: dict[str, 
     url = config.get("url")
     if not url or not secret:
         return SendResult(False, category="config_invalid", permanent=True)
-    body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
     ts = str(int(time.time()))
+    if payload["event"] == "detection.finding":  # the finding contract: its own body shape and header names (the X-TP-* pair is sent as well, so one verifier still serves every event)
+        sent = {"type": "detection.finding", "finding": (payload.get("data") or {}).get("finding"), "tenant_id": payload["tenant_id"], "sent_at": _now_iso()}
+        if (payload.get("data") or {}).get("test"):
+            sent["test"] = True
+        body = json.dumps(sent, separators=(",", ":"), sort_keys=True).encode()
+        sig = sign(secret, ts, body)
+        extra = {"X-TriagePilot-Timestamp": ts, "X-TriagePilot-Signature": sig}
+    else:
+        body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+        sig, extra = sign(secret, ts, body), {}
     headers = {"Content-Type": "application/json", "User-Agent": "TriagePilot-Notifier/1", "X-TP-Event": payload["event"], "X-TP-Delivery": payload["id"],
-               "X-TP-Timestamp": ts, "X-TP-Signature": sign(secret, ts, body)}
+               "X-TP-Timestamp": ts, "X-TP-Signature": sig, **extra}
     timeout = float(config.get("timeout_s") or DEFAULT_TIMEOUT_S)
     try:
         return _after_http(_http_client(timeout).post(url, content=body, headers=headers, timeout=timeout))
@@ -177,11 +202,15 @@ def send_webhook(config: dict[str, Any], secret: str | None, payload: dict[str, 
         return _classify_http_error(e)
 
 
+def _now_iso() -> str:
+    return utcnow().isoformat().replace("+00:00", "Z")
+
+
 def send_slack(config: dict[str, Any], secret: str | None, payload: dict[str, Any]) -> SendResult:
     if not secret:
         return SendResult(False, category="config_invalid", permanent=True)
     text = f"*[TriagePilot]* {headline(payload['event'], payload.get('data', {}))}"
-    body = {"text": text, "username": "TriagePilot", "attachments": [{"text": body_text(payload)[:2500], "color": "#c0392b" if "critical" in payload["event"] else "#2c7be5"}]}
+    body = {"text": text, "username": "TriagePilot", "attachments": [{"text": body_text(payload)[:2500], "color": "#c0392b" if "critical" in payload["event"] or ((payload.get("data") or {}).get("finding") or {}).get("severity") in ("critical", "high") else "#2c7be5"}]}
     try:
         return _after_http(_http_client(DEFAULT_TIMEOUT_S).post(secret, json=body, headers={"User-Agent": "TriagePilot-Notifier/1"}, timeout=DEFAULT_TIMEOUT_S))
     except Exception as e:  # noqa: BLE001

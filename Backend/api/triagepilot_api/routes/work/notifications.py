@@ -20,6 +20,7 @@ from triagepilot_api.core import net_guard
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.rate_limit import limit
+from triagepilot_api.db.detector_models import NotificationRuleRow
 from triagepilot_api.db.models import NotificationChannelRow, NotificationDeliveryRow
 from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, ok, paginate
 from triagepilot_api.trust import secret_store
@@ -98,6 +99,7 @@ class Delivery(BaseModel):
     last_error_category: str | None = None
     created_at: datetime
     delivered_at: datetime | None = None
+    test: bool = False  # a test send (a channel's or a rule's): never retried in the background
 
 
 class TestOut(BaseModel):
@@ -116,7 +118,7 @@ def _out(r: NotificationChannelRow) -> Channel:
 def _delivery_out(r: NotificationDeliveryRow) -> Delivery:
     return Delivery(id=r.id, channel_id=r.channel_id, kind=r.kind, event=r.event, summary=notifications.headline(r.event, (r.payload or {}).get("data", {}))[:300], status=r.status,
                     attempts=r.attempts, next_attempt_at=r.next_attempt_at, last_http_status=r.last_http_status, last_error_category=r.last_error_category,
-                    created_at=r.created_at, delivered_at=r.delivered_at)
+                    created_at=r.created_at, delivered_at=r.delivered_at, test=r.event == "test" or bool(((r.payload or {}).get("data") or {}).get("test")))
 
 
 def _dest(ctx: RequestContext, url: str, kind: str) -> None:
@@ -276,7 +278,8 @@ def delete_channel(channel_id: str, request: Request, ctx: RequestContext = Depe
     row = _row(ctx, channel_id, for_update=True)
     if row.secret_ref:
         secret_store.delete(ctx.db, ctx.tenant_id, row.secret_ref)
-    ctx.audit("notification_channel.delete", f"notification_channel:{row.id}", {"kind": row.kind, "name": row.name})
+    removed_rules = ctx.db.query(NotificationRuleRow).filter(NotificationRuleRow.tenant_id == ctx.tenant_id, NotificationRuleRow.channel_id == row.id).delete(synchronize_session=False)  # a rule without its channel routes nowhere
+    ctx.audit("notification_channel.delete", f"notification_channel:{row.id}", {"kind": row.kind, "name": row.name, **({"rules_removed": removed_rules} if removed_rules else {})})
     ctx.db.delete(row)
     ctx.db.flush()
     return ok(ctx, {"id": channel_id, "deleted": True})

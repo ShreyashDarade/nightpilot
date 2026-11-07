@@ -120,6 +120,11 @@ class Settings(BaseSettings):
     rate_limits_enabled: bool | None = None  # default: on everywhere except env=test (set it to test the limiter)
     max_body_bytes: int = 1 * 1024 * 1024  # request body limit (streamed, so chunked bodies cannot dodge it)
     max_ingest_body_bytes: int = 10 * 1024 * 1024  # ingest and bulk-import endpoints
+    scan_max_mb: int = 200  # TP_SCAN_MAX_MB: the largest repository archive a scan downloads (the job stops and fails the scan beyond it)
+    scan_archive_max_mb: int = 32  # TP_SCAN_ARCHIVE_MAX_MB: the largest uploaded archive (the request is refused 413 beyond it)
+    scan_timeout_s: int = 300  # TP_SCAN_TIMEOUT_S: wall-clock cap of one scan job, fetching included
+    scan_workers: int = 2  # TP_SCAN_WORKERS: scan jobs that run at once in one API process
+    scan_repo_hosts: str = "github.com,gitlab.com"  # TP_SCAN_REPO_HOSTS: the repository hosts a scan may fetch from (the egress gateway holds the matching network allow-list)
     expose_openapi: bool | None = None  # default: on in dev/test, off in prod
     # ---- observability
     metrics_token: str | None = None  # TP_METRICS_TOKEN: if set, /metrics requires "Authorization: Bearer <token>" (else private peer only)

@@ -55,6 +55,7 @@ class Permission(StrEnum):
     # Phase 4: administration
     NOTIFICATIONS_READ = "notifications:read"  # channels (never secrets) and the delivery log
     NOTIFICATIONS_MANAGE = "notifications:manage"  # create/change/delete channels, retry deliveries (admin; destination changes need re-authentication)
+    PROTECTION_READ = "protection:read"  # the threat-protection use cases (status, mapped rules, gaps) and the AI-agent-safety view: every staff role, not the customer viewer
     RULES_READ = "rules:read"  # detection rules (Sigma): list, view, export
     RULES_MANAGE = "rules:manage"  # import, test, request promotion (L2 and up)
     KNOWLEDGE_MANAGE = "knowledge:manage"  # runbooks / reference text the investigation search retrieves: add, list, read, delete (admin only)
@@ -70,6 +71,7 @@ P = Permission
 
 _READ = {
     P.RULES_READ,
+    P.PROTECTION_READ,
     P.INCIDENTS_READ,
     P.HUNTS_READ,
     P.INTEL_READ,

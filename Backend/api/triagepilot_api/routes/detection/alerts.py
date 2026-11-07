@@ -69,7 +69,7 @@ def list_alerts(
     from_: QueryFrom = None,
     to: QueryTime = None,
     case_id: str | None = None,
-    detection_source: Literal["siem", "triagepilot_rule"] | None = None,
+    detection_source: Literal["siem", "triagepilot_rule", "triagepilot_detector"] | None = None,
     limit: int = Query(50, ge=1, le=MAX_LIMIT),
     cursor: Cursor = None,
 ):
@@ -87,8 +87,8 @@ def list_alerts(
     if case_id:
         stmt = stmt.where(AlertRow.case_id == case_id)
     if detection_source:  # triagepilot_rule: raised by one of the tenant's own production rules; siem: raised by the source (an alert without a rule reference)
-        rule_ref = AlertRow.detection["rule_id"].as_string()
-        stmt = stmt.where(rule_ref.is_not(None) if detection_source == "triagepilot_rule" else rule_ref.is_(None))
+        kind = AlertRow.detection["kind"].as_string()
+        stmt = stmt.where(kind == "sigma" if detection_source == "triagepilot_rule" else kind == "detector" if detection_source == "triagepilot_detector" else kind.is_(None))
     terms =[t for t in (asset, technique, q) if t]
     ids = searcher().match_ids(ctx.tenant_id, "alert", terms, since=from_, until=to) if terms else None
     if ids is not None:  # answered by the search backend (Elasticsearch); the database still orders, pages and filters the rest

@@ -15,7 +15,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, bindparam, select, text
+from sqlalchemy import String, and_, bindparam, select, text
 from sqlalchemy.orm import Session
 from tp_telemetry import canonical_json, new_id, utcnow
 from triagepilot_schemas import (
@@ -238,7 +238,7 @@ def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids
         full = cte + " " + sql
         stmt = text(full).bindparams(*[bindparam(k, value=v) for k, v in params.items() if f":{k}" in full and k != "ids"])
         if ids is not None and ":ids" in full:
-            stmt = stmt.bindparams(bindparam("ids", value=ids, expanding=True))
+            stmt = stmt.bindparams(bindparam("ids", value=ids, expanding=True, type_=String))  # typed: an EMPTY list renders CAST(NULL AS VARCHAR); untyped it is INTEGER and PostgreSQL refuses varchar = integer
         return db.execute(stmt)
 
     scanned, total = run(f"SELECT count(*), count(*) FILTER (WHERE {cond}) FROM e").one()

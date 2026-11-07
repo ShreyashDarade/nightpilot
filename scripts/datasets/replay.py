@@ -624,30 +624,63 @@ def _ingest_sets(root: Path, a: argparse.Namespace) -> list[tuple[str, Path]]:
     return [(n, p) for n, p in sets if not a.only or any(o in n for o in a.only)]
 
 
-def _prepared_raw(name: str, path: Path, *, run_id: str, retime: bool, limit: int | None, anchor: datetime) -> tuple[list[dict], list[dict]]:
-    """([raw event], oversize) for one dataset in chronological order (ties by line): the capture's own record, unchanged except for what is listed here.
-    `@timestamp` is the re-timed time (the same shift as --through-wazuh: the dataset's LAST event lands on the anchor); four tag fields say what it is and make every alert
-    joinable to its capture line: tpReplayDataset, tpReplaySource (`<file>:<line>`, the 0-based line of the capture file), tpReplayOriginalTime, tpReplayRun.
-    winlogbeat-6 records carry the tags inside their `event_data`, as those records keep every Windows field there."""
-    evs = sorted(((n, e, ts) for n, e in read_events(path) if (ts := _ts_of(e)) is not None), key=lambda x: (x[2], x[0]))
-    if limit:
-        evs = evs[:limit]
-    shift = (anchor - max(x[2] for x in evs)) if (evs and retime) else timedelta(0)
-    out, oversize = [], []
-    for n, e, ts in evs:
-        raw = dict(e)
-        raw["@timestamp"] = (ts + shift).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
-        tags = {"tpReplayDataset": name, "tpReplaySource": f"{path.name}:{n}", "tpReplayOriginalTime": ts.isoformat(), "tpReplayRun": run_id}
-        if "event_id" in raw and "log_name" in raw:
-            raw["event_data"] = {**(raw.get("event_data") or {}), **tags}
-        else:
-            raw.update(tags)
-        size = len(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode())
-        if size > MAX_INGEST_EVENT_BYTES:
-            oversize.append({"line": n, "bytes": size, "reason": "event_bytes"})
-        else:
-            out.append(raw)
-    return out, oversize
+class RawFeed:
+    """The events of one capture for --to-ingest, in chronological order (ties by line), streamed from disk: a first pass indexes (time, line, byte offset) of every event (about 100 bytes
+    each, so a 600,000-event capture needs ~60 MB, not the gigabytes the events themselves occupy), the events are then read back one by one as they are sent. Each event is the capture's
+    own record, unchanged except for what is listed here. `@timestamp` is the re-timed time (the same shift as --through-wazuh: the dataset's LAST event lands on the anchor); four tag fields
+    say what it is and make every alert joinable to its capture line: tpReplayDataset, tpReplaySource (`<file>:<line>`, the 0-based line of the capture file), tpReplayOriginalTime,
+    tpReplayRun. winlogbeat-6 records carry the tags inside their `event_data`, as those records keep every Windows field there. An event whose JSON exceeds the API's per-event limit is
+    NOT sent and is listed in `oversize` (filled while iterating)."""
+
+    def __init__(self, name: str, path: Path, *, run_id: str, retime: bool, limit: int | None, anchor: datetime):
+        self.name, self.path, self.run_id = name, path, run_id
+        self.oversize: list[dict] = []
+        index: list[tuple[datetime, int, int]] = []
+        with path.open("rb") as fh:
+            offset = 0
+            for n, line in enumerate(fh):
+                size = len(line)
+                text = line.decode("utf-8", errors="replace").strip()
+                if text:
+                    try:
+                        e = json.loads(text)
+                    except ValueError:
+                        e = None
+                    if isinstance(e, dict) and (ts := _ts_of(e)) is not None:
+                        index.append((ts, n, offset))
+                offset += size
+        index.sort(key=lambda x: (x[0], x[1]))
+        if limit:
+            index = index[:limit]
+        self.index = index
+        self.shift = (anchor - max(x[0] for x in index)) if (index and retime) else timedelta(0)
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def iter_events(self, skip: int = 0):
+        """Yield the SENDABLE events in order, after skipping the first `skip` sendable ones (the resume offset counts sendable events, as it always did)."""
+        skipped = 0
+        with self.path.open("rb") as fh:
+            for ts, n, offset in self.index:
+                fh.seek(offset)
+                e = json.loads(fh.readline().decode("utf-8", errors="replace"))
+                raw = dict(e)
+                raw["@timestamp"] = (ts + self.shift).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+                tags = {"tpReplayDataset": self.name, "tpReplaySource": f"{self.path.name}:{n}", "tpReplayOriginalTime": ts.isoformat(), "tpReplayRun": self.run_id}
+                if "event_id" in raw and "log_name" in raw:
+                    raw["event_data"] = {**(raw.get("event_data") or {}), **tags}
+                else:
+                    raw.update(tags)
+                size = len(json.dumps(raw, separators=(",", ":"), ensure_ascii=False).encode())
+                if size > MAX_INGEST_EVENT_BYTES:
+                    if not any(o["line"] == n for o in self.oversize):
+                        self.oversize.append({"line": n, "bytes": size, "reason": "event_bytes"})
+                    continue
+                if skipped < skip:
+                    skipped += 1
+                    continue
+                yield raw
 
 
 class _IngestClient:
@@ -838,7 +871,7 @@ def to_ingest_export(a: argparse.Namespace) -> int:
                                    "busy_waits_after_resume": nxt.get("busy_waits") if nxt else None})
     manifest = {"run_id": a.run_id, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "api": a.to_ingest, "ingest_record": str(rec_path), "file": out.name,
                 "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "rows": len(rows), "alerts_in_tenant": len(alerts), "findings_in_tenant": len(findings),
-                "findings_of_other_runs": other_run, "findings_without_capture_tag": untagged, "feed_interruptions": disclosure,
+                "findings_of_other_runs": other_run, "findings_without_capture_tag": untagged, "feed_interruptions": disclosure, "notes": list(a.export_note or []),
                 "per_capture": {n: {**{k: v for k, v in d.items() if k not in ("alerts", "rules")}, "alerts": len(d["alerts"]), "rules": len(d["rules"])} for n, d in sorted(per.items())},
                 "format": "one JSON object per line: one per (rule alert, matched capture line); capture_line is the 0-based physical line of capture_file; alert_id is the product's alert"}
     (Path(a.run_dir) / f"{a.run_id}.rule-alerts.manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -846,8 +879,8 @@ def to_ingest_export(a: argparse.Namespace) -> int:
     return 0
 
 
-def _batches(events: list[dict], size: int):
-    """Slices of at most `size` events whose JSON stays under the request limit; yields (start index, slice)."""
+def _batches(events, size: int):
+    """Slices of at most `size` events (any iterable) whose JSON stays under the request limit; yields (start index, slice)."""
     start, cur, cur_bytes = 0, [], 0
     for i, e in enumerate(events):
         n = len(json.dumps(e, separators=(",", ":"), ensure_ascii=False).encode()) + 1
@@ -897,17 +930,18 @@ def to_ingest(a: argparse.Namespace) -> int:
     client = None if a.dry_run else _IngestClient(a)
     rec_path.parent.mkdir(parents=True, exist_ok=True)
     for name, path in sets:
-        events, oversize = _prepared_raw(name, path, run_id=run_id, retime=not a.no_retime, limit=a.limit, anchor=anchor)
-        if not events and not oversize:
+        feed = RawFeed(name, path, run_id=run_id, retime=not a.no_retime, limit=a.limit, anchor=anchor)
+        if not len(feed):
             print(f"{name:62} SKIPPED: no event with a parseable timestamp", file=sys.stderr)
             continue
         if a.dry_run:
-            print(f"{name:62} would send {len(events):>7}  oversize {len(oversize)}", flush=True)
+            sendable = sum(1 for _ in feed.iter_events())
+            print(f"{name:62} would send {sendable:>7}  oversize {len(feed.oversize)}", flush=True)
             continue
-        info = record["datasets"].setdefault(name, {"events": len(events), "sent": 0, "accepted": 0, "duplicates": 0, "rejected": 0, "rejected_samples": [], "queued_batches": 0,
-                                                   "oversize": len(oversize), "oversize_events": oversize[:50], "segments": []})
-        if resume > len(events):
-            print(f"--resume-from {resume} is beyond the {len(events)} events of {name}", file=sys.stderr)
+        info = record["datasets"].setdefault(name, {"events": len(feed), "sent": 0, "accepted": 0, "duplicates": 0, "rejected": 0, "rejected_samples": [], "queued_batches": 0,
+                                                   "oversize": 0, "oversize_events": [], "segments": []})
+        if resume > len(feed):
+            print(f"--resume-from {resume} is beyond the {len(feed)} events of {name}", file=sys.stderr)
             return 2
         seg = {"from": resume, "state": "running", "error": None, "eps": a.eps, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         busy0 = client.busy_waits
@@ -915,7 +949,7 @@ def to_ingest(a: argparse.Namespace) -> int:
         rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")  # intent first: a crash leaves the offset
         t0, sent = time.monotonic(), 0
         try:
-            for start, batch in _batches(events[resume:], a.ingest_batch):
+            for start, batch in _batches(feed.iter_events(skip=resume), a.ingest_batch):
                 at = resume + start
                 key = hashlib.sha256(f"{run_id}|{name}|{at}|{len(batch)}".encode()).hexdigest()[:48]
                 status, data = client.post_events(a.ingest_source, batch, key)
@@ -939,11 +973,12 @@ def to_ingest(a: argparse.Namespace) -> int:
         except RuntimeError as e:
             seg.update(state="failed", error=str(e)[:300])
         seg["busy_waits"] = client.busy_waits - busy0
+        info["oversize"], info["oversize_events"] = len(feed.oversize), feed.oversize[:50]
         rec_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
         if seg["state"] == "failed":
             print(f"{name:62} FAILED after {info['sent']} sent: {seg['error']}. Resume with: --run-id {run_id} --resume-from {seg.get('resume_from', resume)} --only {name.split(':', 1)[1]}", file=sys.stderr, flush=True)
             return 1
-        print(f"{name:62} sent {info['sent']:>7} of {len(events)}  accepted {info['accepted']}  duplicates {info['duplicates']}  rejected {info['rejected']}  oversize {len(oversize)}", flush=True)
+        print(f"{name:62} sent {info['sent']:>7} of {len(feed)}  accepted {info['accepted']}  duplicates {info['duplicates']}  rejected {info['rejected']}  oversize {len(feed.oversize)}", flush=True)
         resume = 0
     if a.dry_run:
         return 0
@@ -999,6 +1034,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ingest-resolve", metavar="HOST=IP", help="--to-ingest: connect to HOST at IP (like curl --resolve): for a name the machine cannot resolve, e.g. triagepilot.localhost=127.0.0.1; TLS still verifies the certificate for HOST")
     ap.add_argument("--ingest-batch", type=int, default=100, help="--to-ingest: events per request (the API takes at most 500)")
     ap.add_argument("--ingest-export", action="store_true", help="--to-ingest with --run-id: write <run-dir>/<run-id>.rule-alerts.jsonl (+ .manifest.json with sha256): every rule alert of the tenant joined to the capture lines that raised it")
+    ap.add_argument("--export-note", action="append", metavar="TEXT", help="--ingest-export: a disclosure line copied into the manifest's `notes` (repeatable), e.g. what happened to an earlier attempt")
     ap.add_argument("--evtx", action="store_true", help="--to-ingest: also the 8 converted EVTX files (evtx-attack-json)")
     ap.add_argument("--atomic", action="store_true", help="--to-ingest: also the otrf-mordor-atomic sets")
     ap.add_argument("--evtx-all", action="store_true", help="--to-ingest: also all converted EVTX-ATTACK-SAMPLES files (evtx-attack-all-json)")

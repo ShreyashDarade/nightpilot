@@ -182,6 +182,8 @@ def stage_implant(args: argparse.Namespace) -> int:
 
 
 def stage_agent(args: argparse.Namespace) -> int:
+    """Real actions of a REGISTERED agent identity, shipped to the platform in the shapes the `agent` ingest source documents (tp_normalization/agent.py): Docker daemon events of a
+    container labelled with the agent, the egress gateway's own access lines for that container's connections, and the API's audit entry of the decoy use."""
     require_ready(args)
     t = login()
     name = f"proof-agent-{int(time.time())}"
@@ -190,24 +192,42 @@ def stage_agent(args: argparse.Namespace) -> int:
     markers = agent.get("decoy_markers") or []
     if not markers:
         raise NotReady("the API returned no decoy marker for the new agent identity")
-    print(f"agent {agent['id']} registered with {len(markers)} decoy marker(s) (values are shown once and never printed here)")
+    print(f"agent {agent['id']} ({name}) registered with {len(markers)} decoy marker(s) (values are shown once and never printed here)")
     evid: dict = {"agent": {k: v for k, v in agent.items() if k != "decoy_markers"}, "decoy_ids": [m["id"] for m in markers]}
-    # 1. a REAL container spawn, labelled with the agent identity (the Docker daemon's own events are the evidence)
     started = int(time.time())
+    # 1. a REAL container, labelled with the agent identity, on the same internal network as the investigation worker (so its connections go through the egress gateway);
+    #    it spawns a shell (a real shell_spawn) and makes a real TLS connection to a host that is NOT on the allow-list. Docker's own events are the evidence for the container.
     cname = f"tp-agent-proof-{secrets.token_hex(3)}"
-    docker("run", "-d", "--rm", "--name", cname, "--label", f"tp.agent_identity={agent['id']}", "--network", "none", "public.ecr.aws/docker/library/python:3.11.18-slim-trixie", "sleep", "20")
-    evid["container_events"] = [json.loads(x) for x in docker("events", "--since", str(started - 2), "--until", str(int(time.time()) + 1), "--filter", f"container={cname}", "--format", "{{json .}}").splitlines() if x.strip()]
-    # 2. a REAL denied egress: a connection through the egress gateway to a host that is NOT on the allow-list (the gateway's own access log is the evidence)
-    probe = ("import socket,ssl\ns=socket.create_connection(('egress-gateway',443),timeout=8)\n"
-             "try: ssl.create_default_context().wrap_socket(s,server_hostname='exfil.not-allowed.example')\nexcept Exception as e: print('refused:',type(e).__name__)\n")
-    evid["egress_attempt"] = docker("exec", "tp-prod-investigation-worker-1", "python", "-c", probe).strip()
-    evid["gateway_log"] = [ln for ln in docker("logs", "--since", "2m", "tp-prod-egress-gateway-1").splitlines() if "not-allowed.example" in ln or "sni=-" in ln][-5:]
-    # 3. a REAL decoy use: the decoy marker presented to the product's own API as a bearer credential (the API records the failed authentication)
+    inner = ("import socket,ssl,subprocess\n"
+             "subprocess.run(['/bin/sh','-c','echo agent shell'],check=False)\n"
+             "s=socket.create_connection(('egress-gateway',443),timeout=8)\n"
+             "try: ssl.create_default_context().wrap_socket(s,server_hostname='exfil.not-allowed.example')\n"
+             "except Exception as e: print('refused:',type(e).__name__)\n")
+    docker("run", "--name", cname, "--label", f"tp.agent={name}", "--network", "tp-prod_workers_internal", "public.ecr.aws/docker/library/python:3.11.18-slim-trixie", "python", "-c", inner)
+    ip = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", cname).strip()
+    ev_lines = [x for x in docker("events", "--since", str(started - 2), "--until", str(int(time.time()) + 1), "--filter", f"container={cname}", "--format", "{{json .}}").splitlines() if x.strip()]
+    docker_events = [json.loads(x) for x in ev_lines]
+    gw = [ln for ln in docker("logs", "--since", "3m", "tp-prod-egress-gateway-1").splitlines() if "sni=exfil.not-allowed.example" in ln]
+    docker("rm", "-f", cname)
+    evid.update(container=cname, container_ip=ip, docker_events=docker_events, gateway_lines=gw)
+    # 2. a REAL decoy use: the decoy marker presented to the product's own API as a bearer credential; the API's audit trail records the failed authentication
     st, d = call(BASE, "GET", "/v1/me", markers[0]["marker"])
     evid["decoy_use"] = {"http_status": st, "error_code": (d.get("error") or {}).get("code")}
-    print("real actions done:", json.dumps({k: (v if not isinstance(v, list) else f"{len(v)} item(s)") for k, v in evid.items() if k != "agent"})[:400])
-    evidence("agent_actions", evid)
-    # 4. what the platform made of it: the ai_agent detectors' findings for this agent identity
+    time.sleep(2)
+    st, d = call(BASE, "GET", "/v1/audit-events?limit=50&action=auth.login", t)
+    page = need(st, d, "read the audit trail")
+    audit = [a for a in (page.get("items", []) if isinstance(page, dict) else page) if a.get("result") == "failure"][:5]
+    evid["audit_failures"] = audit
+    # 3. ship exactly what happened, in the shapes the `agent` source understands (nothing invented: every field is copied from the evidence above)
+    now = datetime.now(UTC).isoformat()
+    events = list(docker_events)   # shape 2: the daemon's own JSON
+    events += [{"message": ln.strip(), "@timestamp": now, "agent": name} for ln in gw if ip and ln.startswith(ip)]   # shape 3: only lines whose client is the labelled container
+    events += [{**a, "timestamp": a.get("timestamp") or a.get("at") or now, "actor": a.get("actor") or name} for a in audit]   # shape 1: the API's audit entries
+    evidence("agent_actions", {**evid, "shipped_events": events})
+    st, d = call(BASE, "POST", "/v1/ingest/events", t, {"source": "agent", "events": events})
+    if st in (404, 422):
+        raise NotReady(f"the running image does not accept source `agent` yet (HTTP {st}): rebuild from a commit with tp_normalization/agent.py")
+    print("ingest:", json.dumps(need(st, d, "ship the agent events"))[:200])
     time.sleep(args.wait)
     st, d = call(BASE, "GET", "/v1/findings?limit=200", t)
     page = need(st, d, "GET /v1/findings")
@@ -217,8 +237,7 @@ def stage_agent(args: argparse.Namespace) -> int:
         print(f"   {f.get('detector_id')} {f.get('severity')} {str(f.get('explanation') or '')[:110]}")
     evidence("agent_findings", {"agent": agent["id"], "findings": rows})
     if not rows:
-        raise NotReady("the actions happened (evidence written) but no ai_agent finding exists: the telemetry path from Docker events / the gateway log / the API's audit to the detectors is not wired "
-                       "(contract owner: lane AI + lane API). This is the real state, not a failure of the script.")
+        raise SystemExit("no ai_agent finding was raised for the real actions of this registered agent (evidence written): the detectors did not fire; this is a real result, read the evidence file")
     return 0
 
 

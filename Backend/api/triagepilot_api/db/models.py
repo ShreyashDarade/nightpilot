@@ -1091,4 +1091,12 @@ LEAN_RUN = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.result),
 LEAN_RUN_KEEP_RESULT = (defer(InvestigationRunRow.steps), defer(InvestigationRunRow.error))  # metrics read result.verifier
 
 # Ticketing connector tables (FR-017) live in their own module; importing them here registers them on Base.metadata.
+from .detector_models import (  # noqa: E402, F401  (threat detectors; migration 0045)
+    AgentRow,
+    DetectorConfigRow,
+    DetectorStateRow,
+    FindingRow,
+    NotificationRuleRow,
+    ScanRow,
+)
 from .ticketing_models import TicketAttemptRow, TicketDeliveryRow, TicketLinkRow  # noqa: E402, F401

@@ -30,6 +30,14 @@ const STAFF: [string, RegExp][] = [
   ['/admin/ingestion', /Ingestion/],
   ['/admin/ai', /AI/],
   ['/admin/agent-safety', /safety/i],
+  ['/protection', /Threat protection/],
+  ['/protection/intrusion', /Intrusion/],
+  ['/protection/scans', /Repository scan/],
+  ['/protection/agents', /AI agent safety/],
+  ['/admin/notification-rules', /Notification rules/],
+  ['/admin/security-posture', /Security posture/],
+  ['/admin/knowledge', /Knowledge documents/],
+  ['/account', /Account/],
 ];
 const PORTAL: [string, RegExp][] = [
   ['/portal', /Overview/],

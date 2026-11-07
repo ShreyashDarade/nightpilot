@@ -15,6 +15,7 @@ TELEMETRY = "telemetry"
 
 SOURCE_DISPOSITION: dict[str, str] = {
     "winlog": TELEMETRY,  # raw Windows event log records (Security, Sysmon, PowerShell)
+    "agent": TELEMETRY,  # what AI agents do (container spawns, egress, tool calls, auth attempts): raw activity, an alert comes only from a detector or a rule
 }
 
 

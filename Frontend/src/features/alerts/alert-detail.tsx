@@ -506,6 +506,15 @@ export function AlertDetailPage() {
         <Stat label="Source">
           <span className="font-mono uppercase">{a.source}</span>
         </Stat>
+        {a.detector && (
+          <Stat label="Detector">
+            <span data-testid="detected-by-detector">
+              Detected by <span className="font-mono text-xs">{a.detector.detector_id}</span> (v{a.detector.detector_version}){' '}
+              <Link to="/protection/$category" params={{ category: a.detector.category }} className="font-medium text-cyan-text hover:underline">See this category</Link>
+              <span className="mt-1 block text-xs text-muted">{a.detector.explanation}</span>
+            </span>
+          </Stat>
+        )}
         {a.detection && (
           <Stat label="Detection">
             <span data-testid="detected-by">

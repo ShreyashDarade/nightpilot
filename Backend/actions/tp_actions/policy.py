@@ -12,10 +12,12 @@ from typing import Any
 
 ACTION_POLICY_VERSION = "action-policy-1.0.0"
 
-DISRUPTIVE_ACTIONS = {"isolate_host", "disable_account", "block_ip", "reset_credentials"}
+DISRUPTIVE_ACTIONS = {"isolate_host", "disable_account", "block_ip", "reset_credentials", "disable_agent"}
 PROPOSER_ROLES = {"responder_l2", "soc_manager", "admin"}
 APPROVER_ROLES = {"soc_manager", "admin"}
 EXPIRY_HOURS = 24
+SYSTEM_PROPOSER_PREFIX = "system:"  # a response playbook (detector finding) proposes as "system:<name>"; it can propose, never approve or execute
+SYSTEM_PROPOSAL_APPROVALS = 2  # nobody on the human side proposed it, so TWO distinct people must approve it (a user proposal has one proposer and one approver: also two people)
 
 
 class PolicyViolation(Exception):
@@ -55,6 +57,14 @@ def check_proposal(role: str, action_type: str, evidence_ids: list[str]) -> None
         raise PolicyViolation("PERMISSION_DENIED", "your role cannot propose response actions")
     if action_type in DISRUPTIVE_ACTIONS and not evidence_ids:
         raise PolicyViolation("VALIDATION_ERROR", "disruptive actions must cite supporting evidence")
+
+
+def check_system_proposal(proposer: str, action_type: str, basis: str) -> None:
+    """The playbook's counterpart of ``check_proposal``: a system actor (not a role) proposes a disruptive action, and instead of evidence ids it must name the finding that justifies it."""
+    if not proposer.startswith(SYSTEM_PROPOSER_PREFIX) or len(proposer) <= len(SYSTEM_PROPOSER_PREFIX):
+        raise PolicyViolation("PERMISSION_DENIED", "only a system actor can propose through a response playbook")
+    if action_type in DISRUPTIVE_ACTIONS and not basis.strip():
+        raise PolicyViolation("VALIDATION_ERROR", "disruptive actions must cite what justifies them (the finding id)")
 
 
 def check_approval(state: ActionState, approver_id: str, approver_role: str, decision: str, now: datetime) -> None:

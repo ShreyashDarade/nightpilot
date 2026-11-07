@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canRetryDelivery, deliveryTone, emailConfig } from './notifications-page';
+import { canRetryDelivery, deliveryTone, emailConfig, isTestDelivery } from './notifications-page';
 
 describe('e-mail channel config', () => {
   const base = { to: 'a@x.test, b@x.test  c@x.test', smtpHost: ' mailhog ', smtpPort: '1025', tls: 'none', from: ' tp@x.test ', username: '' };
@@ -19,6 +19,10 @@ describe('delivery log', () => {
   it('offers a retry only for a dead delivery of a real event, as the API does', () => {
     expect(canRetryDelivery({ status: 'dead', event: 'page.created' })).toBe(true);
     expect(canRetryDelivery({ status: 'dead', event: 'test' })).toBe(false);
+    expect(canRetryDelivery({ status: 'dead', event: 'report.ready', test: true })).toBe(false);
+    expect(isTestDelivery({ event: 'page.created', test: true })).toBe(true);
+    expect(isTestDelivery({ event: 'page.created' })).toBe(false);
+    expect(isTestDelivery({ event: 'detection.finding', summary: '[TEST] notification rule x' })).toBe(true);
     for (const status of ['queued', 'retrying', 'delivered', 'failed']) expect(canRetryDelivery({ status, event: 'page.created' })).toBe(false);
   });
   it('colours queued and retrying as waiting, dead as failed', () => {

@@ -1,4 +1,4 @@
-import { KeyRound, RadioTower, Save } from 'lucide-react';
+import { CheckCircle2, Info, KeyRound, RadioTower, Save, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { canPoll, configErrors, configValues, jobEvents, jobFinished, jobPercent, typedConfig, clearedConfig, useConnectorAdmin, useConnectorJobs, useConnectorTypes } from '@/api/hooks/admin';
 import { ConfigFieldInput } from './config-fields';
@@ -12,6 +12,7 @@ import { ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { humanize } from '@/lib/ui/format';
+import { credentialRows } from '@/lib/domain/connector-credentials';
 import { useIntentKey } from '@/lib/domain/intent';
 import { denyReason } from '@/lib/auth/permissions';
 
@@ -48,6 +49,34 @@ function SettingsTab({ c, can }: { c: Connector; can: boolean }) {
 }
 
 /** Write-only: the new value goes straight to the request and the field is cleared; nothing is shown back. */
+const levelIcon = { ok: CheckCircle2, warn: TriangleAlert, bad: ShieldAlert, info: Info } as const;
+const levelTone = { ok: 'text-ok', warn: 'text-warn', bad: 'text-sev-critical', info: 'text-subtle' } as const;
+
+/** Where this connector's credentials and TLS settings stand. References and summaries only: no secret and no certificate is ever shown. */
+function CredentialSummary({ c }: { c: Connector }) {
+  const rows = credentialRows(c);
+  return (
+    <section aria-label="Credentials and TLS" className="mb-4 rounded-lg border border-line/20 bg-fg/[0.03] p-3">
+      <h4 className="label-caps mb-2">Credentials and TLS</h4>
+      <dl className="space-y-2 text-sm">
+        {rows.map((r) => {
+          const Icon = levelIcon[r.level];
+          return (
+            <div key={r.id} className="flex items-start gap-2" data-row={r.id} data-level={r.level}>
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${levelTone[r.level]}`} aria-hidden />
+              <div>
+                <dt className="inline font-medium">{r.label}: </dt>
+                <dd className="inline">{r.value}</dd>
+                {r.hint && <p className="text-xs text-muted">{r.hint}</p>}
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
 function RotateTab({ c, can }: { c: Connector; can: boolean }) {
   const m = useConnectorAdmin();
   const { toast, fromError } = useToast();
@@ -69,6 +98,8 @@ function RotateTab({ c, can }: { c: Connector; can: boolean }) {
     }
   }
   return (
+    <>
+    <CredentialSummary c={c} />
     <form className="space-y-3" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void rotate(); }}>
       <p className="text-sm text-muted">The current credential {c.secret_ref ? <>is stored as <span className="font-mono">{c.secret_ref}</span></> : 'is not set'}. Its value is never shown.</p>
       <Field label="New credential" hint="Write-only. Rotating asks you to re-authenticate and is audited (the value never is).">
@@ -77,6 +108,7 @@ function RotateTab({ c, can }: { c: Connector; can: boolean }) {
       <Button type="submit" variant="primary" disabled={!can || !has} loading={m.rotateSecret.isPending}><KeyRound className="h-4 w-4" aria-hidden /> Rotate credential</Button>
       {dialog}
     </form>
+    </>
   );
 }
 
@@ -138,7 +170,7 @@ export function ConnectorDetailDialog({ c, onClose }: { c: Connector; onClose: (
         <TabsList aria-label="Connector views">
           <TabsTrigger value="jobs">Job history</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
-          <TabsTrigger value="credential">Rotate credential</TabsTrigger>
+          <TabsTrigger value="credential">Credentials and TLS</TabsTrigger>
         </TabsList>
         <TabsContent value="jobs" className="pt-4 outline-none"><JobHistory connectorId={c.id} /></TabsContent>
         <TabsContent value="settings" className="pt-4 outline-none"><SettingsTab c={c} can={can} /></TabsContent>

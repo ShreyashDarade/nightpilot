@@ -125,6 +125,13 @@ const NotificationsPage = lazyRouteComponent(() => import('@/features/admin/noti
 const CompliancePage = lazyRouteComponent(() => import('@/features/admin/compliance-page'), 'CompliancePage');
 const IngestionPage = lazyRouteComponent(() => import('@/features/admin/dead-letters-page'), 'IngestionPage');
 const RulesPage = lazyRouteComponent(() => import('@/features/rules/rules-page'), 'RulesPage');
+// Threat detectors: the hub, a page per category, repository scans, AI agent safety and the notification rules that trigger on findings
+const ThreatProtectionPage = lazyRouteComponent(() => import('@/features/protection/hub-page'), 'ThreatProtectionPage');
+const ProtectionCategoryPage = lazyRouteComponent(() => import('@/features/protection/category-page'), 'CategoryPage');
+const ScansPage = lazyRouteComponent(() => import('@/features/protection/scans-page'), 'ScansPage');
+const ScanDetailPage = lazyRouteComponent(() => import('@/features/protection/scan-detail-page'), 'ScanDetailPage');
+const AgentSafetyPage = lazyRouteComponent(() => import('@/features/protection/agents-page'), 'AgentSafetyPage');
+const NotificationRulesPage = lazyRouteComponent(() => import('@/features/admin/notification-rules-page'), 'NotificationRulesPage');
 const SecurityPosturePage = lazyRouteComponent(() => import('@/features/admin/security-posture-page'), 'SecurityPosturePage');
 const KnowledgePage = lazyRouteComponent(() => import('@/features/admin/knowledge-page'), 'KnowledgePage');
 // "Your sessions": every signed-in role, so the same page is reachable from the console and from the customer portal.
@@ -167,6 +174,12 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/compliance', component: CompliancePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/rules', component: RulesPage, validateSearch: (s: Record<string, unknown>): RulesSearch => ({ rule: typeof s.rule === 'string' && s.rule ? s.rule : undefined }) }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/ingestion', component: IngestionPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/protection', component: ThreatProtectionPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/protection/scans', component: ScansPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/protection/scans/$scanId', component: ScanDetailPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/protection/agents', component: AgentSafetyPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/protection/$category', component: ProtectionCategoryPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/notification-rules', component: NotificationRulesPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/security-posture', component: SecurityPosturePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/knowledge', component: KnowledgePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/account', component: AccountSessionsPage }),

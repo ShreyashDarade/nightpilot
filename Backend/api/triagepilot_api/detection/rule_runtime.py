@@ -50,6 +50,7 @@ class ProdRule:
     techniques: tuple[str, ...]
     event_types: frozenset[str] | None  # None: the logsource names no event type, the rule is tried on every event
     predicate: Callable[[Any], bool] = field(compare=False, repr=False)
+    required: Callable[[Any], bool] | None = field(default=None, compare=False, repr=False)  # necessary-condition prefilter (sigma_engine.Compiled.required); None = always run the predicate
 
 
 @dataclass
@@ -116,7 +117,8 @@ def _compile(row: DetectionRuleRow) -> ProdRule:
         raise sigma_engine.UnsupportedRule(["the stored rule is not a mapping"])
     compiled = sigma_engine.compile_rule(doc)
     return ProdRule(id=row.id, sigma_id=row.sigma_id, title=row.title, level=_level(row.level), version=row.version,
-                    techniques=_current_techniques(list(row.techniques or [])), event_types=_event_types(doc), predicate=compiled.predicate)
+                    techniques=_current_techniques(list(row.techniques or [])), event_types=_event_types(doc), predicate=compiled.predicate,
+                    required=compiled.required)
 
 
 def ruleset(db: Session, tenant_id: str) -> RuleSet:
@@ -232,19 +234,36 @@ def forget(tenant_id: str | None = None) -> None:
             _cache.pop(tenant_id, None)
 
 
-def evaluate(rs: RuleSet, ev: NormalizedEvent) -> list[ProdRule]:
-    """The production rules that match this event. Detection events are never evaluated again (a rule cannot fire on another rule's finding)."""
+# Speed switches (on). ``evaluate(..., cache=False, prefilter=False)`` is the reference path the equivalence test compares against: every candidate rule's predicate, no shared
+# field cache, no required-literal check. Both paths return the same rules in the same order.
+FIELD_CACHE = True
+PREFILTER = True
+
+
+def evaluate(rs: RuleSet, ev: NormalizedEvent, *, cache: bool | None = None, prefilter: bool | None = None) -> list[ProdRule]:
+    """The production rules that match this event. Detection events are never evaluated again (a rule cannot fire on another rule's finding).
+
+    ``cache``: every mapped field is resolved once for the event and shared by all rules. ``prefilter``: a rule whose required literals are not all possible for this event is not
+    run (it could not match); the result is identical either way. Both default to the module switches."""
     if ev.event_type == DETECTION_EVENT_TYPE or not rs.count:
         return []
+    use_filter = PREFILTER if prefilter is None else prefilter
+    view = sigma_engine.begin_event(ev) if (FIELD_CACHE if cache is None else cache) or use_filter else None
     hits: list[ProdRule] = []
-    for rule in rs.candidates(ev.event_type):
-        try:
-            if rule.predicate(ev):
-                hits.append(rule)
-        except Exception as exc:  # noqa: BLE001 - one rule failing on one event never fails the ingest
-            if (rule.id, rule.version) not in _warned and len(_warned) < 10_000:
-                _warned.add((rule.id, rule.version))
-                log.warning("production rule %s v%s raised %s on an event; skipped for it", rule.id, rule.version, type(exc).__name__)
+    try:
+        for rule in rs.candidates(ev.event_type):
+            try:
+                if use_filter and rule.required is not None and not rule.required(view):
+                    continue
+                if rule.predicate(ev):
+                    hits.append(rule)
+            except Exception as exc:  # noqa: BLE001 - one rule failing on one event never fails the ingest
+                if (rule.id, rule.version) not in _warned and len(_warned) < 10_000:
+                    _warned.add((rule.id, rule.version))
+                    log.warning("production rule %s v%s raised %s on an event; skipped for it", rule.id, rule.version, type(exc).__name__)
+    finally:
+        if view is not None:
+            sigma_engine.end_event()
     return hits
 
 

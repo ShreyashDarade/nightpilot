@@ -1,0 +1,661 @@
+{
+ "schema": "real-data-spray-1",
+ "parser_versions": {
+  "wazuh": "wazuh-1.3.0",
+  "winlog": "winlog-1.0.0+wazuh-1.3.0+powershell-1.0.0",
+  "elastic": "elastic-1.1.0",
+  "infra": "infra-1.0.0"
+ },
+ "provenance": {
+  "dataset": "bruteforce-capture",
+  "version": "splunk/attack_data@c8af10d015d392fca97f9eb65181e9f06bc18e40",
+  "urls": [
+   "https://media.githubusercontent.com/media/splunk/attack_data/c8af10d015d392fca97f9eb65181e9f06bc18e40/datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml/windows-security.log",
+   "https://raw.githubusercontent.com/splunk/attack_data/c8af10d015d392fca97f9eb65181e9f06bc18e40/datasets/attack_techniques/T1110.003/purplesharp_remote_spray_xml/purplesharp_remote_spray_xml.yml",
+   "https://raw.githubusercontent.com/splunk/attack_data/c8af10d015d392fca97f9eb65181e9f06bc18e40/LICENSE"
+  ],
+  "fetched_at": "2026-11-07T09:12:17Z"
+ },
+ "ground_truth": "capture-level: the recording is one documented spray run (PurpleSharp NTLM spray of 50 users); nothing is labelled per event",
+ "raw_events": 232,
+ "alerts": 8,
+ "events_by_type": {
+  "auth_success": 21,
+  "process_start": 36,
+  "alert": 125,
+  "auth_failed": 50
+ },
+ "columns": {
+  "1.4": {
+   "policy": "risk-policy-1.4",
+   "priority_counts": {
+    "informational": 8
+   },
+   "highest_priority": "informational",
+   "reached_medium_or_above": false,
+   "alerts": [
+    {
+     "alert": "fp2:edd58a00",
+     "title": "Logon success (Windows Security 4624)",
+     "event_type": "auth_success",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:42bfd773",
+     "title": "Process creation (Security) (Windows Security 4688)",
+     "event_type": "process_start",
+     "events": 36,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:35dba1a2",
+     "title": "Logoff (Windows Security 4634)",
+     "event_type": "alert",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:fb8815dc",
+     "title": "Windows event 4719 (Windows Security 4719)",
+     "event_type": "alert",
+     "events": 1,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:25724882",
+     "title": "Special privileges assigned (Windows Security 4672)",
+     "event_type": "alert",
+     "events": 3,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp2:2f288062",
+     "title": "Logon failure (Windows Security 4625)",
+     "event_type": "auth_failed",
+     "events": 50,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    }
+   ]
+  },
+  "1.5": {
+   "policy": "risk-policy-1.5",
+   "priority_counts": {
+    "informational": 8
+   },
+   "highest_priority": "informational",
+   "reached_medium_or_above": false,
+   "alerts": [
+    {
+     "alert": "fp2:edd58a00",
+     "title": "Logon success (Windows Security 4624)",
+     "event_type": "auth_success",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:42bfd773",
+     "title": "Process creation (Security) (Windows Security 4688)",
+     "event_type": "process_start",
+     "events": 36,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:35dba1a2",
+     "title": "Logoff (Windows Security 4634)",
+     "event_type": "alert",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:fb8815dc",
+     "title": "Windows event 4719 (Windows Security 4719)",
+     "event_type": "alert",
+     "events": 1,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:25724882",
+     "title": "Special privileges assigned (Windows Security 4672)",
+     "event_type": "alert",
+     "events": 3,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp2:2f288062",
+     "title": "Logon failure (Windows Security 4625)",
+     "event_type": "auth_failed",
+     "events": 50,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    }
+   ]
+  },
+  "1.6": {
+   "policy": "risk-policy-1.6",
+   "priority_counts": {
+    "low": 8
+   },
+   "highest_priority": "low",
+   "reached_medium_or_above": false,
+   "alerts": [
+    {
+     "alert": "fp2:edd58a00",
+     "title": "Logon success (Windows Security 4624)",
+     "event_type": "auth_success",
+     "events": 21,
+     "priority": "low",
+     "score": 35.8,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:42bfd773",
+     "title": "Process creation (Security) (Windows Security 4688)",
+     "event_type": "process_start",
+     "events": 36,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:35dba1a2",
+     "title": "Logoff (Windows Security 4634)",
+     "event_type": "alert",
+     "events": 21,
+     "priority": "low",
+     "score": 35.8,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:fb8815dc",
+     "title": "Windows event 4719 (Windows Security 4719)",
+     "event_type": "alert",
+     "events": 1,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:25724882",
+     "title": "Special privileges assigned (Windows Security 4672)",
+     "event_type": "alert",
+     "events": 3,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp2:2f288062",
+     "title": "Logon failure (Windows Security 4625)",
+     "event_type": "auth_failed",
+     "events": 50,
+     "priority": "low",
+     "score": 35.8,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    }
+   ]
+  },
+  "1.4+spray pack": {
+   "policy": "risk-policy-1.4+spray-signal-1.5",
+   "priority_counts": {
+    "informational": 7,
+    "medium": 1
+   },
+   "highest_priority": "medium",
+   "reached_medium_or_above": true,
+   "alerts": [
+    {
+     "alert": "fp2:2f288062",
+     "title": "Logon failure (Windows Security 4625)",
+     "event_type": "auth_failed",
+     "events": 50,
+     "priority": "medium",
+     "score": 14.5,
+     "spray_or_floor_reasons": [
+      "override:min_priority:medium:password_spray_or_stuffing"
+     ],
+     "reason_codes": [
+      "priority:medium",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "override:min_priority:medium:password_spray_or_stuffing"
+     ]
+    },
+    {
+     "alert": "fp2:edd58a00",
+     "title": "Logon success (Windows Security 4624)",
+     "event_type": "auth_success",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:42bfd773",
+     "title": "Process creation (Security) (Windows Security 4688)",
+     "event_type": "process_start",
+     "events": 36,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:35dba1a2",
+     "title": "Logoff (Windows Security 4634)",
+     "event_type": "alert",
+     "events": 21,
+     "priority": "informational",
+     "score": 14.5,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:fb8815dc",
+     "title": "Windows event 4719 (Windows Security 4719)",
+     "event_type": "alert",
+     "events": 1,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:25724882",
+     "title": "Special privileges assigned (Windows Security 4672)",
+     "event_type": "alert",
+     "events": 3,
+     "priority": "informational",
+     "score": 13.12,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:informational",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    }
+   ]
+  },
+  "1.6+spray pack": {
+   "policy": "risk-policy-1.6+spray-signal-1.5",
+   "priority_counts": {
+    "low": 7,
+    "medium": 1
+   },
+   "highest_priority": "medium",
+   "reached_medium_or_above": true,
+   "alerts": [
+    {
+     "alert": "fp2:2f288062",
+     "title": "Logon failure (Windows Security 4625)",
+     "event_type": "auth_failed",
+     "events": 50,
+     "priority": "medium",
+     "score": 35.8,
+     "spray_or_floor_reasons": [
+      "override:min_priority:medium:password_spray_or_stuffing"
+     ],
+     "reason_codes": [
+      "priority:medium",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "override:min_priority:medium:password_spray_or_stuffing"
+     ]
+    },
+    {
+     "alert": "fp2:edd58a00",
+     "title": "Logon success (Windows Security 4624)",
+     "event_type": "auth_success",
+     "events": 21,
+     "priority": "low",
+     "score": 35.8,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:42bfd773",
+     "title": "Process creation (Security) (Windows Security 4688)",
+     "event_type": "process_start",
+     "events": 36,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:35dba1a2",
+     "title": "Logoff (Windows Security 4634)",
+     "event_type": "alert",
+     "events": 21,
+     "priority": "low",
+     "score": 35.8,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "low_data_completeness",
+      "review:low_score_low_completeness",
+      "route:human_review"
+     ]
+    },
+    {
+     "alert": "fp1:fb8815dc",
+     "title": "Windows event 4719 (Windows Security 4719)",
+     "event_type": "alert",
+     "events": 1,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    },
+    {
+     "alert": "fp1:25724882",
+     "title": "Special privileges assigned (Windows Security 4672)",
+     "event_type": "alert",
+     "events": 3,
+     "priority": "low",
+     "score": 38.2,
+     "spray_or_floor_reasons": [],
+     "reason_codes": [
+      "priority:low",
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk",
+      "low_data_completeness",
+      "review:low_score_low_completeness"
+     ]
+    }
+   ]
+  }
+ },
+ "grounding_on_the_capture": {
+  "users_in_guess_only_events": 50,
+  "of_them_corroborated_elsewhere": 50,
+  "guess_only": 0,
+  "accounts_corroborated_in_total": 52
+ },
+ "reading": "Reported as found. The spray pack is opt-in (it is not part of any default policy); 'reached_medium_or_above' is the question it was designed to answer."
+}

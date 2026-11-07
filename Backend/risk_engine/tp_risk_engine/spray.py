@@ -3,7 +3,7 @@
 A feed delivers one event per failed authentication, so "many accounts from one address" is only visible ACROSS the events of an alert. This module keeps just enough to answer it in
 O(1) per event and in bounded memory (the state is persisted beside the alert row):
   * time is cut into 15-minute buckets (aligned to the epoch); the window is 4 consecutive buckets = one aligned hour; no sliding, so a burst split across an hour boundary needs
-    its larger half to qualify (documented limit, measured in evals/spray_feed);
+    its larger half to qualify (a documented limit, shown by the boundary tests in tests/ai/risk_engine/test_spray_signal.py);
   * per source address: the set of failing accounts per bucket (crc32 hashes, at most MAX_HASHES), the 8 busiest addresses kept (the one with the fewest accounts is evicted);
   * per account: the set of source addresses and the failure count per bucket, the 8 busiest accounts kept;
   * a hit is STICKY (monotone, like a forced-rule flag), so order of arrival does not matter beyond the bounded history: late data older than KEEP_BUCKETS (2 h) behind the newest is

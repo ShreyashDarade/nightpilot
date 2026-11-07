@@ -330,12 +330,13 @@ def priority_rank(p: Priority) -> int:
 
 # OPT-IN candidate pack (2026-10-30), NOT part of any default: a Medium floor for password spraying / credential stuffing that only exists ACROSS the events of an alert (a feed sends one
 # event per failed logon, so no single event carries the count). Needs the alerts to hold the users rolled up (fp2 grouping); under today's per-user fingerprint it can never fire.
-# Procedure and results: evals/spray_feed (labels written before this pack existed, dev-only tuning, one test evaluation), report evals/reports/spray_feed_v1.json.
+# History: the thresholds were tuned on the SYNTHETIC spray-feed-v1 dev set (a generator, now retired: no synthetic data is kept). The one evaluation on REAL data is evals/real_data/spray_real.py on a Splunk attack_data
+# password spray (report evals/reports/real_data_spray.json): the default policies leave every alert of the spray at Informational or Low, this pack raises one alert to Medium.
 SPRAY_SIGNAL_PACK = "spray-signal-1.5"
 from .spray import SOURCE_LABELS as SPRAY_SOURCE_LABELS  # noqa: E402 - the one list of labels a tenant may put on a source address
 
 RULE_PACKS[SPRAY_SIGNAL_PACK] = {
-    "status": "candidate: tuned on the spray-feed-v1 DEV split only; one author wrote the data, the labels and the rule; no human review",
+    "status": "candidate: thresholds tuned on a synthetic dev set (retired), evaluated on one real spray capture (one alert reached Medium); one author wrote the rule; no human review",
     "why": ("A spray (many accounts from one address) or distributed guessing (one account from many addresses) is invisible to an event-level rule when each failure is its own event. "
             "The rule raises the alert to AT LEAST Medium and never to High (High needs a success, which is a different alert: spray_then_success is a separate work item). "
             "Addresses a tenant labels shared_egress / authorized_scanner are exempt for the per-address condition."),

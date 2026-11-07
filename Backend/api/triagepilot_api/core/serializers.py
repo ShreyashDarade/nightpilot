@@ -243,7 +243,7 @@ def action_out(r: ActionRequestRow, db: Session | None = None, people: dict[str,
         expected_effect=r.expected_effect, rollback=r.rollback, proposed_by=r.proposed_by,
         proposed_by_name=who[0] if who else None, proposed_by_role=who[1] if who else None,
         status=status, policy_version=r.policy_version, required_approvals=r.required_approvals,  # type: ignore[arg-type]
-        approvals=list(r.approvals), expires_at=r.expires_at, executed_at=r.executed_at, result=r.result,
+        approvals=list(r.approvals), expires_at=r.expires_at, executed_at=r.executed_at, result=r.result, parent_action_id=r.parent_action_id,
     )
 
 
@@ -280,7 +280,12 @@ def connector_out(r: ConnectorRow) -> Connector:
 def _safe_config(config: dict) -> dict:
     from tp_telemetry import redact
 
-    return redact(config)
+    from triagepilot_api.core import pem
+
+    shown = redact({k: v for k, v in config.items() if k != "ca_pem"})
+    if config.get("ca_pem"):  # a certificate is never shown back, only a one-line summary (fingerprint and expiry)
+        shown["ca_pem"] = pem.summary(str(config["ca_pem"]))
+    return shown
 
 
 def audit_out(r: AuditEventRow, prev_hash: str | None, hash_: str | None) -> AuditEvent:

@@ -94,16 +94,29 @@ class RedisQueue:
 
     def __init__(self, url: str, namespace: str = "triagepilot:intake", maxlen: int = 100_000):
         import redis  # local import: optional dependency at runtime
+        from redis.backoff import NoBackoff
+        from redis.maint_notifications import MaintNotificationsConfig
+        from redis.retry import Retry
 
-        self._r = redis.Redis.from_url(url, decode_responses=True, socket_timeout=2)
+        # A plain Redis: no maintenance-notification handshake (an extra round trip at every connection setup that timed out under CPU throttling), a real connect timeout,
+        # one retry of a failed connect/command, and a clean QueueUnavailable (a retryable 503 at the API) instead of a raw redis exception.
+        self._r = redis.Redis.from_url(url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2, retry=Retry(NoBackoff(), 1),
+                                       maint_notifications_config=MaintNotificationsConfig(enabled=False), protocol=2)
         self._key = f"{namespace}:q"
         self._dead_key = f"{namespace}:dead"
         self._maxlen = maxlen
 
     def publish(self, message: IntakeMessage) -> None:
-        if self._r.llen(self._key) >= self._maxlen:
-            raise QueueFull()
-        self._r.rpush(self._key, message.dumps())
+        import redis
+
+        try:
+            if self._r.llen(self._key) >= self._maxlen:
+                raise QueueFull()
+            self._r.rpush(self._key, message.dumps())
+        except redis.RedisError as exc:
+            from .kafka_queue import QueueUnavailable
+
+            raise QueueUnavailable(f"redis queue unavailable ({type(exc).__name__})") from exc
 
     def poll(self, timeout: float = 0.0) -> IntakeMessage | None:
         if timeout:

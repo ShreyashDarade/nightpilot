@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_ingestion import BlobIntegrityError, IntakeMessage
@@ -57,7 +57,7 @@ class ReplayResult(BaseModel):
 
 class BulkReplay(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    ids: list[str] | None = Field(default=None, max_length=MAX_BULK)
+    ids: list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] | None = Field(default=None, max_length=MAX_BULK)  # ids are at most 64 characters: MAX_BULK of them stay far below the body cap
     reason_code: str | None = Field(default=None, max_length=64)
     source: str | None = Field(default=None, max_length=32)
     limit: int = Field(default=100, ge=1, le=MAX_BULK)

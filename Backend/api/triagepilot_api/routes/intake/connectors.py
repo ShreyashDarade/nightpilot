@@ -13,7 +13,7 @@ from tp_telemetry import new_id, redact, utcnow
 from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
-from triagepilot_api.core import net_guard
+from triagepilot_api.core import net_guard, pem
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.serializers import connector_out
@@ -25,7 +25,7 @@ from triagepilot_api.work import ticketing as ticketing_runtime
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["connectors"])
 
-CONFIGURED_TYPES = ("wazuh", "elastic", "webhook_action", *ticketing_runtime.TYPES)  # connectors whose config is validated field by field
+CONFIGURED_TYPES = ("wazuh", "elastic", "webhook_action", "wazuh_response", *ticketing_runtime.TYPES)  # connectors whose config is validated field by field
 MAX_BACKFILL_DAYS = 31
 
 
@@ -125,6 +125,14 @@ def _check_dest(ctx: RequestContext, kind: str, url: str) -> None:
         raise ApiError("VALIDATION_ERROR", f"the destination is not allowed ({e.reason}); ask an administrator to allow-list it (TP_OUTBOUND_ALLOW)") from None
 
 
+LONG_STRING_FIELDS = {"agent_ids": 2000, "host_agent_ids": 2000}  # lists of ids (about 20 characters per host): a fleet does not fit in 200
+
+
+def _without_pem(config: dict[str, Any]) -> dict[str, Any]:
+    """A certificate is public data and base64 text: keep it out of the secret-looking-value check (a run of capitals and digits in it could match a key pattern by chance)."""
+    return {k: v for k, v in config.items() if k != "ca_pem"}
+
+
 def validate_config(ctx: RequestContext, ctype: str, config: dict[str, Any]) -> dict[str, Any]:
     """Field-by-field validation for the connectors that have a manifest-described config. Unknown keys are refused so a typo cannot silently
     leave a setting at its default; values that ARE given must be valid; destinations go through the SSRF guard. Required-but-missing settings
@@ -156,8 +164,15 @@ def validate_config(ctx: RequestContext, ctype: str, config: dict[str, Any]) -> 
         elif kind == "multi":
             if not isinstance(v, list) or not v or any(x not in f["options"] for x in v):
                 raise ApiError("VALIDATION_ERROR", f"'{name}' must be a non-empty list drawn from {', '.join(f['options'])}")
-        elif kind == "string" and (not isinstance(v, str) or len(v) > 200):
-            raise ApiError("VALIDATION_ERROR", f"'{name}' must be a string up to 200 characters")
+        elif kind == "pem":
+            if not isinstance(v, str):
+                raise ApiError("VALIDATION_ERROR", f"'{name}' must be PEM text")
+            try:
+                config = {**config, name: pem.validate(v)}
+            except pem.PemError as e:
+                raise ApiError("VALIDATION_ERROR", f"'{name}': {e}") from None
+        elif kind == "string" and (not isinstance(v, str) or len(v) > LONG_STRING_FIELDS.get(name, 200)):
+            raise ApiError("VALIDATION_ERROR", f"'{name}' must be a string up to {LONG_STRING_FIELDS.get(name, 200)} characters")
     if config.get("verify_tls") is False:
         from triagepilot_api.core.config import get_settings
 
@@ -200,7 +215,7 @@ def create_connector(body: ConnectorCreate, request: Request, ctx: RequestContex
     ctx.require(Permission.CONNECTORS_MANAGE, "connectors")
     if body.type in ticketing_runtime.TYPES and body.secret:  # ticketing: storing a credential that will be sent to a destination is a re-authentication moment
         check_reauth(ctx, request, required=True, resource="connectors")
-    if redact(body.config) != body.config:  # secret-looking keys/values must go through `secret`
+    if redact(_without_pem(body.config)) != _without_pem(body.config):  # secret-looking keys/values must go through `secret`
         raise ApiError("VALIDATION_ERROR", "config must not contain secrets; pass credentials via the write-only 'secret' field")
     config = validate_config(ctx, body.type, body.config)
     cid = new_id("con")
@@ -228,9 +243,13 @@ def update_connector(connector_id: str, body: ConnectorUpdate, request: Request,
         row.name = body.name.strip()[:200]
         changed.append("name")
     if body.config is not None:
-        if redact(body.config) != body.config:
+        if redact(_without_pem(body.config)) != _without_pem(body.config):
             raise ApiError("VALIDATION_ERROR", "config must not contain secrets; use rotate-secret")
-        config = validate_config(ctx, row.type, body.config)
+        incoming = dict(body.config)
+        stored_pem = (row.config or {}).get("ca_pem")
+        if stored_pem and incoming.get("ca_pem") == pem.summary(stored_pem):  # the console sends back what a listing showed (the summary): that means 'keep the certificate'
+            incoming["ca_pem"] = stored_pem
+        config = validate_config(ctx, row.type, incoming)
         if config != row.config:
             changed += sorted({k for k in set(config) | set(row.config or {}) if config.get(k) != (row.config or {}).get(k)})
             row.config = config

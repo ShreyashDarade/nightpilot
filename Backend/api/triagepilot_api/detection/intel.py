@@ -168,12 +168,33 @@ def technique_stats(db: Session, tenant_id: str) -> list[TechniqueStat]:
     for tid in sorted(set(catalog) | set(counts)):
         c = counts.get(tid, {"n": 0, "open": 0, "last": None})
         info = catalog.get(tid)
+        if info:
+            name, tactics, description, status, current, url_id = info["name"], info["tactics"], info["summary"], "current", tid, tid
+        else:
+            name, tactics, description, status, current, url_id = _unlisted(tid)
         out.append(TechniqueStat(
-            technique=tid, name=info["name"] if info else f"{tid} (not in bundled ATT&CK subset)",
-            tactics=info["tactics"] if info else [], description=info["summary"] if info else "",
-            alert_count=c["n"], open_alert_count=c["open"], last_seen=c["last"], url=technique_url(tid),
+            technique=tid, name=name, tactics=tactics, description=description, alert_count=c["n"], open_alert_count=c["open"], last_seen=c["last"],
+            url=technique_url(url_id), status=status, current_id=current if status in ("current", "revoked") else None,  # type: ignore[arg-type]
         ))
     return out
+
+
+def _unlisted(tid: str) -> tuple[str, list[str], str, str, str | None, str]:
+    """An id the catalog does not list, labelled by what the loaded ATT&CK release says about it: revoked ids name their replacement, deprecated ones say there is none, and only a
+    genuinely unknown id is 'not in this ATT&CK release'. (name, tactics, description, status, current id, id for the link)"""
+    try:
+        from tp_enrichment import attack_source, resolve
+
+        r = resolve(tid)
+        m = re.search(r"(\d+(?:\.\d+)*)", str(attack_source().version))  # the manifest's own text is "ATT&CK-v20.1 (collection ...)": keep only the number
+        release = f"ATT&CK v{m.group(1)}" if m else "this ATT&CK release"
+    except Exception:  # noqa: BLE001 - DatasetUnavailable or an enrichment package that is not installed: the id cannot be checked, which is not the same as unknown
+        return f"{tid} (ATT&CK data unavailable: not checked)", [], "", "unavailable", None, tid
+    if r.status == "revoked" and r.current_id:
+        return (f"{tid} (revoked in {release}, now {r.current_id} {r.name})", list(r.tactics), f"{tid} was revoked; its replacement is {r.current_id}, {r.name}.", "revoked", r.current_id, r.current_id)
+    if r.status == "deprecated":
+        return f"{tid} (deprecated in {release}, no replacement)", [], f"{tid} was withdrawn from {release} without a replacement.", "deprecated", None, tid
+    return f"{tid} (not in this ATT&CK release)", [], "", "unknown", None, tid
 
 
 # ---------------------------------------------------------------- assets & vulnerabilities

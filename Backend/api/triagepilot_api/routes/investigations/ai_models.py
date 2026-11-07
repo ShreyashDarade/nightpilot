@@ -17,7 +17,7 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import AIProviderKeyRow
-from triagepilot_api.investigations import ai_service
+from triagepilot_api.investigations import ai_service, ollama_probe
 from triagepilot_api.routes.helpers import ok
 from triagepilot_api.trust import secrets_box
 
@@ -126,6 +126,14 @@ def remove_key(provider: str, body: RemoveBody, request: Request, ctx: RequestCo
 def test_provider(provider: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.AI_TEST, f"ai_provider:{provider}")
     spec = _provider(ctx, provider)
+    if provider == "ollama":  # a real call to the local endpoint (through the SSRF guard), not the bundled stand-in
+        ctx.db.rollback()  # never hold a transaction across the call
+        found = ollama_probe.probe()
+        ollama_probe.remember(ctx.tenant_id, found)
+        res = AIProviderTestResult(provider="ollama", ok=found.ok, latency_ms=found.latency_ms, status=found.status, models_found=len(found.models),  # type: ignore[arg-type]
+                                   error_category=found.category, tested_at=found.at)
+        ctx.audit("ai.provider.test", f"ai_provider:{provider}", {"provider": provider, "ok": res.ok, "status": res.status, "latency_ms": res.latency_ms, "category": res.error_category})
+        return ok(ctx, res)
     if not spec["hosted"]:
         res = ai_service._gw().test_connection(provider, None)  # noqa: SLF001 - local/deterministic: no network, no key
         ctx.audit("ai.provider.test", f"ai_provider:{provider}", {"provider": provider, "ok": res.ok, "status": res.status})
@@ -150,6 +158,13 @@ def list_models(provider: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.AI_READ, f"ai_provider:{provider}")
     spec = _provider(ctx, provider)
     g = ai_service._gw()  # noqa: SLF001
+    if provider == "ollama":  # the models the local Ollama really has (GET /api/tags); an empty list with a warning when it cannot be reached
+        ctx.db.rollback()
+        found = ollama_probe.probe()
+        ollama_probe.remember(ctx.tenant_id, found)
+        if found.ok:
+            return ok(ctx, found.models)
+        return ok(ctx, [], warnings=[f"Ollama could not be reached ({found.category}); no models are listed"])
     if not spec["hosted"]:
         return ok(ctx, g.catalog_models(provider))
     cached = ai_service.cached_models(ctx.tenant_id, provider)

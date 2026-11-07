@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from tp_enrichment import DatasetUnavailable
@@ -105,9 +105,17 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         if exc.status_code == 404:
             return error_response(request, not_found("route"))
-        if exc.status_code == 405:  # RFC 9110 15.5.6: a 405 names the methods the resource does allow
-            allow = dict(exc.headers or {}).get("Allow") or dict(exc.headers or {}).get("allow")
-            return error_response(request, ApiError("VALIDATION_ERROR", "method not allowed", status=405), {"Allow": allow} if allow else None)
+        if exc.status_code == 405:  # RFC 9110 15.5.6: a 405 names ALL the methods the resource allows (the union over every route at that path)
+            from triagepilot_api.core.openapi_extras import allowed_methods
+
+            union = allowed_methods(request.app, request.url.path)
+            if not union:  # no route knows the path: fall back to what the router itself said
+                allow = dict(exc.headers or {}).get("Allow") or dict(exc.headers or {}).get("allow")
+                union = [m.strip() for m in allow.split(",")] if allow else []
+            header = {"Allow": ", ".join(union)} if union else None
+            if request.method == "OPTIONS" and union:  # RFC 9110 9.3.7: say what the resource supports; nothing else is revealed
+                return Response(status_code=204, headers=header)
+            return error_response(request, ApiError("VALIDATION_ERROR", "method not allowed", status=405), header)
         code = {401: "AUTHENTICATION_REQUIRED", 403: "PERMISSION_DENIED"}.get(exc.status_code, "VALIDATION_ERROR")
         return error_response(request, ApiError(code, "request rejected", status=exc.status_code))
 

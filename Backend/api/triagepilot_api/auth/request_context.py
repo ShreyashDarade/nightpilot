@@ -4,13 +4,16 @@ permission checks, audit helper and the unit-of-work route class."""
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -143,6 +146,9 @@ def authenticate(request: Request) -> Iterator[RequestContext]:
             session_id=claims.sid,
         )
         otel.annotate_request(ctx.tenant_id, ctx.user_id, ctx.role)
+        problem = request.scope.get("state", {}).get("input_problem")  # recorded by InputGuardMiddleware: answered only now, to a caller that has proved who they are
+        if problem:
+            raise ApiError("VALIDATION_ERROR", "Request validation failed", problem)
         request.state.ctx = ctx
         yield ctx
     finally:
@@ -170,6 +176,35 @@ def check_reauth(ctx: RequestContext, request: Request, *, required: bool, resou
         raise ApiError("REAUTH_REQUIRED", "Re-authentication token is invalid or expired")
 
 
+_PERMISSION_CALL = re.compile(r"ctx\.require\(\s*Permission\.([A-Z_0-9]+)")
+_ROUTE_PERMISSION: dict[int, Permission | None] = {}
+
+
+def route_permission(route: APIRoute) -> Permission | None:
+    """The ONE permission a handler requires (``ctx.require(Permission.X, ...)``), read from its source and that of the helpers of its own module it calls (one level). None when it requires
+    none, or several (a conditional rule): such a route keeps judging the permission where it always did. Used to answer 403 instead of 422 when a caller without the permission sends an
+    invalid body (see UnitOfWorkRoute): a role that may not use a route must not learn its request schema from the validation errors."""
+    key = id(route.endpoint)
+    if key in _ROUTE_PERMISSION:
+        return _ROUTE_PERMISSION[key]
+    try:
+        source = inspect.getsource(route.endpoint)
+    except (OSError, TypeError):
+        source = ""
+    found = set(_PERMISSION_CALL.findall(source))
+    module_globals = getattr(route.endpoint, "__globals__", {})
+    for name in set(re.findall(r"\b(_\w+)\(", source)):
+        helper = module_globals.get(name)
+        if inspect.isfunction(helper) and helper.__module__ == route.endpoint.__module__:
+            try:
+                found |= set(_PERMISSION_CALL.findall(inspect.getsource(helper)))
+            except (OSError, TypeError):
+                pass
+    perm = Permission[next(iter(found))] if len(found) == 1 and next(iter(found)) in Permission.__members__ else None
+    _ROUTE_PERMISSION[key] = perm
+    return perm
+
+
 class UnitOfWorkRoute(APIRoute):
     """Commit the request transaction after a successful handler, roll back on any error, then
     persist deferred audit events for denied attempts (so denials survive the rollback)."""
@@ -182,6 +217,13 @@ class UnitOfWorkRoute(APIRoute):
                 response = await original(request)
             except Exception as exc:
                 ctx: RequestContext | None = getattr(request.state, "ctx", None)
+                if isinstance(exc, RequestValidationError) and ctx is not None:  # authentication ran first; now the permission, BEFORE the caller is told what is wrong with the body
+                    perm = route_permission(self)
+                    if perm is not None:
+                        try:
+                            ctx.require(perm, f"route:{self.path_format}")
+                        except ApiError as denied:
+                            exc = denied
                 if ctx is not None:
                     await run_in_threadpool(ctx.db.rollback)
                     await run_in_threadpool(ctx.flush_deferred_audits)

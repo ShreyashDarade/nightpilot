@@ -619,6 +619,7 @@ class ActionRequestRow(Base):
     dispatch: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # webhook_action: {connector_id, token_hash, dispatched_at, callback_expires_at, attempts}
     version: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    parent_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # release_host: the executed isolate_host action it releases
 
 
 class AssetRow(Base):

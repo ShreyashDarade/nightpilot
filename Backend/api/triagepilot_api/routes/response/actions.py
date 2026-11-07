@@ -20,7 +20,7 @@ from tp_actions import (
 from tp_authz import Permission
 from tp_connectors import ResponseError, TargetError, validate_target
 from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus
+from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus, ActionType
 
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core.config import get_settings
@@ -79,6 +79,45 @@ def _violation(ctx: RequestContext, rid: str, action: str, exc: PolicyViolation)
     return ApiError(exc.code, exc.message)
 
 
+def _release_parent(ctx: RequestContext, case: CaseRow, body: ActionRequestCreate) -> ActionRequestRow:
+    """The executed isolate_host action a release_host proposal refers to, after every check that makes the release meaningful (see the 409 messages)."""
+    if not body.parent_action_id:
+        raise ApiError("VALIDATION_ERROR", "release_host needs parent_action_id: the executed isolate_host action to release")
+    parent = ctx.db.execute(select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.id == body.parent_action_id,
+                                                           ActionRequestRow.case_id == case.id)).scalar_one_or_none()
+    if parent is None:
+        raise not_found("action request")
+    if parent.action_type != ActionType.ISOLATE_HOST.value:
+        raise ApiError("CONFLICT", "release is only available for isolate_host: Wazuh 4.12 has no undo route for block_ip or disable_account (their reversal is the manager's own timeout)")
+    if parent.status != ActionStatus.EXECUTED.value:
+        raise ApiError("CONFLICT", "only an executed isolate_host action can be released")
+    if not (((parent.dispatch or {}).get("wazuh") or {}).get("sent")) or (parent.result or {}).get("connector") != "wazuh_response":
+        raise ApiError("CONFLICT", "the action did not run through a Wazuh response connector, so there is no recorded command to reverse")
+    if body.target.strip() != parent.target:
+        raise ApiError("VALIDATION_ERROR", "target must be the host that was isolated")
+    if (parent.result or {}).get("released_by_action_id"):
+        raise ApiError("CONFLICT", "this host has already been released")
+    now = utcnow()
+    for rid, status, expires in ctx.db.execute(select(ActionRequestRow.id, ActionRequestRow.status, ActionRequestRow.expires_at).where(
+            ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.parent_action_id == parent.id, ActionRequestRow.action_type == ActionType.RELEASE_HOST.value)).all():
+        if status in (ActionStatus.EXECUTING.value, ActionStatus.EXECUTED.value) or (status in (ActionStatus.PENDING_APPROVAL.value, ActionStatus.APPROVED.value) and expires > now):
+            raise ApiError("CONFLICT", f"a release of this host is already in progress ({rid})")
+    return parent
+
+
+def _release_context(ctx: RequestContext, row: ActionRequestRow) -> tuple[ActionRequestRow, ConnectorRow]:
+    """The action being released and the Wazuh connector that isolated the host: a release goes to the SAME connector, never to another one."""
+    parent = ctx.db.execute(select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id, ActionRequestRow.id == row.parent_action_id).with_for_update()).scalar_one_or_none()
+    if parent is None:
+        raise not_found("action request")
+    conn = ctx.db.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == ctx.tenant_id, ConnectorRow.id == (parent.dispatch or {}).get("connector_id"))).scalar_one_or_none()
+    if conn is None or conn.type != wazuh_runtime.TYPE:
+        raise ApiError("CONNECTOR_UNAVAILABLE", "the Wazuh connector that isolated the host no longer exists; the action remains approved")
+    if conn.paused:
+        raise ApiError("CONNECTOR_UNAVAILABLE", "the response connector is paused; resume it to execute this action")
+    return parent, conn
+
+
 @router.post("/cases/{case_id}/action-requests", response_model=Envelope[ActionRequest], status_code=201)
 def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_PROPOSE, f"case:{case_id}")
@@ -91,9 +130,14 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
     case = get_or_404(ctx.db, CaseRow, ctx, case_id, "case")
     if case.status == "closed":
         raise ApiError("CONFLICT", "cannot propose actions on a closed case")
+    parent: ActionRequestRow | None = None
+    if body.action_type == ActionType.RELEASE_HOST:
+        parent = _release_parent(ctx, case, body)
+    elif body.parent_action_id:
+        raise ApiError("VALIDATION_ERROR", "parent_action_id is only for release_host")
     try:
         check_proposal(ctx.role, body.action_type.value, body.evidence_ids)
-        target = validate_target(body.action_type.value, body.target)
+        target = parent.target if parent is not None else validate_target(body.action_type.value, body.target)
     except PolicyViolation as exc:
         raise _violation(ctx, "-", "action_request.propose", exc) from exc
     except TargetError as exc:
@@ -116,7 +160,7 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
         expected_effect=body.expected_effect.strip()[:1000], rollback=body.rollback, proposed_by=ctx.user_id,
         from_run_id=body.from_run_id, status=ActionStatus.PENDING_APPROVAL.value, policy_version=ACTION_POLICY_VERSION,
         required_approvals=required_approvals(body.action_type.value), approvals=[], expires_at=expiry_for(now),
-        execution_key=new_id("exk"), version=1, created_at=now,
+        execution_key=new_id("exk"), version=1, created_at=now, parent_action_id=parent.id if parent is not None else None,
     )
     ctx.db.add(row)
     ctx.db.flush()
@@ -209,6 +253,15 @@ def _describe(action_type: str, target: str, connector: Any) -> dict:  # noqa: A
 def dry_run(action_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.ACTIONS_DRY_RUN, f"action_request:{action_id}")
     row = get_or_404(ctx.db, ActionRequestRow, ctx, action_id, "action request")
+    if row.action_type == ActionType.RELEASE_HOST.value:
+        _parent, rel_conn = _release_context(ctx, row)
+        try:
+            result = wazuh_runtime.dry_run_release(ctx.db, rel_conn, row.target)
+        except (TargetError, ResponseError, wazuh_runtime.NotConfigured) as exc:
+            raise wazuh_runtime.api_error(exc) from exc
+        ctx.audit("action_request.dry_run", f"action_request:{row.id}", {})
+        scope = result["target_scope"]
+        return ok(ctx, DryRunResult(expected_effect=result["expected_effect"], warnings=result["warnings"], target_scope=f"{scope['kind']}: {scope['target']} ({scope['count']} object)"))
     try:
         target = action_bridge.select_connector(ctx.db, ctx.tenant_id, row.action_type)
     except ApiError:
@@ -245,6 +298,18 @@ def execute(action_id: str, request: Request, ctx: RequestContext = Depends(curr
         raise _violation(ctx, row.id, "action_request.execute", exc) from exc
     if ticketing_runtime.handles_action(ctx.db, ctx.tenant_id, row.action_type):  # create_ticket -> Jira/ServiceNow (executing until the ticket exists)
         ticketing_runtime.execute_action(ctx, row)
+        out = action_out(row, ctx.db)
+        idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
+        return ok(ctx, out)
+    if row.action_type == ActionType.RELEASE_HOST.value:  # the reversal goes to the connector that isolated the host, through the same intent-before-send path
+        try:
+            parent, rel_conn = _release_context(ctx, row)
+        except ApiError:
+            ctx.deferred_audits.append(dict(action="action_request.execute", resource=f"action_request:{row.id}", result="failure", details={"reason": "connector_unavailable"}))
+            raise
+        if (parent.result or {}).get("released_by_action_id") not in (None, row.id):
+            raise ApiError("CONFLICT", "this host has already been released")
+        wazuh_runtime.execute_action(ctx, row, rel_conn, release_of=parent)
         out = action_out(row, ctx.db)
         idem_store(ctx, f"action.execute:{action_id}", key, h, 200, out.model_dump(mode="json"))
         return ok(ctx, out)

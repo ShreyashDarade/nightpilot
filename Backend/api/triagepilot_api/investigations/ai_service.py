@@ -167,7 +167,15 @@ def provider_infos(db: Session, tenant_id: str) -> list[AIProviderInfo]:
     for c in _gw().provider_catalog():
         k = keys.get(c["id"])
         if not c["hosted"]:
-            status = "ok" if c["id"] == "deterministic" else ("untested" if get_settings().ollama_url else "not_configured")
+            if c["id"] == "deterministic":
+                status = "ok"
+            elif not get_settings().ollama_url:
+                status = "not_configured"
+            else:  # the tenant's last real probe of Ollama (remembered for a few minutes), else 'untested'
+                from triagepilot_api.investigations import ollama_probe
+
+                last = ollama_probe.last(tenant_id)
+                status = "untested" if last is None else ("ok" if last.ok else "unreachable")
         else:
             status = "not_configured" if k is None else k.status
         out.append(AIProviderInfo(

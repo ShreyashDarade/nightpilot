@@ -69,10 +69,21 @@ class MemoryBackend:
 class RedisBackend:
     """Shared fixed-window counters: INCR + EXPIRE (atomic enough for rate limiting; a crash between the two leaves a key with a TTL set next hit)."""
 
+    CONNECT_TIMEOUT_S = 1.5  # connection SETUP may be slow under CPU throttling (a stall of ~100 ms was seen); only a command that stalls after that fails fast
+    COMMAND_TIMEOUT_S = 0.25
+
     def __init__(self, url: str):
         import redis
+        from redis.backoff import NoBackoff
 
-        self._r = redis.Redis.from_url(url, socket_timeout=0.2, socket_connect_timeout=0.5)
+        # A plain Redis: switch off redis-py 8's maintenance-notification handshake (an extra round trip at every connection setup, which is where the timeouts were seen),
+        # retry a failed connect/command once, and fail fast after that: the limiter falls back to its own counters (see ResilientBackend).
+        from redis.maint_notifications import MaintNotificationsConfig
+        from redis.retry import Retry
+
+        self._r = redis.Redis.from_url(url, socket_timeout=self.COMMAND_TIMEOUT_S, socket_connect_timeout=self.CONNECT_TIMEOUT_S,
+                                       retry=Retry(NoBackoff(), 1), maint_notifications_config=MaintNotificationsConfig(enabled=False),
+                                       protocol=2)  # RESP2: no HELLO round trip at setup
 
     def hit(self, key: str, limit: int, window_s: int) -> Decision:
         rk = f"tp:rl:{key}:{int(time.time() // window_s)}"
@@ -88,6 +99,64 @@ class RedisBackend:
             self._r.delete(k)
 
 
+class ResilientBackend:
+    """The shared Redis counters with a safety net: when Redis fails (down, throttled, slow), the decision is made from this process's own counters (MemoryBackend) instead of an error, and
+    Redis is tried again after ``COOLDOWN_S``. A limiter that answers 500 during a Redis blip would lock everybody out of signing in, and one that lets everything through would let a
+    brute-force run during the outage: this one still limits, per process (N processes = N times the limit while Redis is out). ``in_fallback`` and the metrics expose the state."""
+
+    COOLDOWN_S = 5.0
+
+    def __init__(self, shared: Any, local: Any | None = None):  # noqa: ANN401
+        self._shared = shared
+        self._local = local or MemoryBackend()
+        self._down_until = 0.0
+        self._lock = threading.Lock()
+
+    @property
+    def in_fallback(self) -> bool:
+        return time.monotonic() < self._down_until
+
+    def hit(self, key: str, limit: int, window_s: int) -> Decision:
+        if time.monotonic() >= self._down_until:
+            try:
+                d = self._shared.hit(key, limit, window_s)
+                self._mark_up()
+                return d
+            except Exception as exc:  # noqa: BLE001 - redis.RedisError, OSError, anything from the client: never a 500 for a limiter
+                self._mark_down(exc)
+        from triagepilot_api.core import metrics
+
+        metrics.RATE_LIMIT_FALLBACK.inc()
+        return self._local.hit(key, limit, window_s)
+
+    def _mark_down(self, exc: Exception) -> None:
+        import logging
+
+        from triagepilot_api.core import metrics
+
+        with self._lock:
+            first = not self.in_fallback
+            self._down_until = time.monotonic() + self.COOLDOWN_S
+        metrics.RATE_LIMIT_IN_FALLBACK.set(1)
+        if first:
+            logging.getLogger("triagepilot.ratelimit").warning("rate limiter: Redis failed (%s); using this process's own counters, retrying in %.0f s", type(exc).__name__, self.COOLDOWN_S)
+
+    def _mark_up(self) -> None:
+        if self._down_until:
+            from triagepilot_api.core import metrics
+
+            with self._lock:
+                self._down_until = 0.0
+            metrics.RATE_LIMIT_IN_FALLBACK.set(0)
+
+    def reset(self) -> None:
+        self._local.reset()
+        try:
+            self._shared.reset()
+        except Exception:  # noqa: BLE001 - tests only
+            pass
+
+
 _backend: Any = None
 _backend_lock = threading.Lock()
 _audit_seen: dict[str, float] = {}
@@ -100,10 +169,8 @@ def backend(settings: Settings | None = None) -> Any:  # noqa: ANN401
             s = settings or get_settings()
             if s.redis_url:
                 try:
-                    b = RedisBackend(s.redis_url)
-                    b._r.ping()
-                    _backend = b
-                except Exception:  # noqa: BLE001 - limits must still work (per process) if Redis is down
+                    _backend = ResilientBackend(RedisBackend(s.redis_url))  # no ping here: a Redis that is down at start-up is retried like any later failure, not given up on for the process's life
+                except Exception:  # noqa: BLE001 - a malformed URL: limits must still work (per process)
                     _backend = MemoryBackend()
             else:
                 _backend = MemoryBackend()

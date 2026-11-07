@@ -106,6 +106,27 @@ def _is_json(scope: Scope) -> bool:
     return False
 
 
+_AUTH_TABLES: dict[int, list[tuple[Any, frozenset[str]]]] = {}
+
+
+def _uses_authenticate(dependant: Any, target: Any) -> bool:  # noqa: ANN401
+    return any(d.call is target or _uses_authenticate(d, target) for d in getattr(dependant, "dependencies", []))
+
+
+def authenticates_before_handler(app: Any, method: str, path: str) -> bool:  # noqa: ANN401
+    """True when the route that serves (method, path) authenticates the caller through ``auth.request_context.authenticate`` before its handler runs. For such a route the guard does not
+    answer by itself: it records the problem and ``authenticate`` raises the 422 once the caller is known, so an anonymous caller always gets 401 and learns nothing about what the guard
+    rejects. Any route that does not (login, token refresh, SCIM, callbacks, the worker's per-run endpoints) and any unknown path keeps the immediate 422: the safe default."""
+    table = _AUTH_TABLES.get(id(app))
+    if table is None:
+        from triagepilot_api.auth.request_context import authenticate
+        from triagepilot_api.core.openapi_extras import _api_routes, _template_regex
+
+        table = [(_template_regex(template), frozenset(route.methods or ())) for route, template in _api_routes(app) if _uses_authenticate(route.dependant, authenticate)]
+        _AUTH_TABLES[id(app)] = table
+    return any(rx.match(path) and method in methods for rx, methods in table)
+
+
 class InputGuardMiddleware:
     """422 for control characters in the path, the query string or a JSON body, before routing, authentication or any handler runs (see the module docstring)."""
 
@@ -116,10 +137,15 @@ class InputGuardMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        defer = False  # leave the 422 to authenticate() (see authenticates_before_handler)
         problem = path_problem(scope.get("path", "")) or query_problem(scope.get("query_string", b""))
         if problem:
-            await self._reject(scope, send, problem)
-            return
+            app = scope.get("app")
+            if app is None or not authenticates_before_handler(app, scope["method"], scope.get("path", "")):
+                await self._reject(scope, send, problem)
+                return
+            defer = True
+            scope.setdefault("state", {})["input_problem"] = problem
         if scope["method"] in _BODY_METHODS and _is_json(scope):
             chunks: list[bytes] = []
             more = True
@@ -132,8 +158,13 @@ class InputGuardMiddleware:
             raw = b"".join(chunks)
             problem = body_problem(raw)
             if problem:
-                await self._reject(scope, send, problem)
-                return
+                app = scope.get("app")
+                if defer or app is None or not authenticates_before_handler(app, scope["method"], scope.get("path", "")):
+                    if not defer:
+                        await self._reject(scope, send, problem)
+                        return
+                else:
+                    scope.setdefault("state", {})["input_problem"] = problem
             sent = False
 
             async def replay() -> Message:
@@ -150,6 +181,11 @@ class InputGuardMiddleware:
     @staticmethod
     async def _reject(scope: Scope, send: Send, details: list[dict[str, Any]]) -> None:
         rid = (scope.get("state") or {}).get("request_id") or "req_rejected"
+        if scope.get("path", "").startswith("/scim/"):  # RFC 7644 3.12: a SCIM client gets a SCIM error (400 invalidValue, application/scim+json), never the console's envelope
+            body = json.dumps({"schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"], "status": "400", "scimType": "invalidValue", "detail": MESSAGE}).encode()
+            await send({"type": "http.response.start", "status": 400, "headers": [(b"content-type", b"application/scim+json"), (b"content-length", str(len(body)).encode())]})
+            await send({"type": "http.response.body", "body": body})
+            return
         body = json.dumps({"error": {"code": "VALIDATION_ERROR", "message": "Request validation failed", "details": details}, "meta": {"request_id": rid}}).encode()
         await send({"type": "http.response.start", "status": 422, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})

@@ -75,26 +75,13 @@ ROLE_ACCOUNTS: dict[tuple[str, str], str] = {
     ("tnt_globex", "manager"): "manager@globex.test", ("tnt_globex", "admin"): "admin@globex.test", ("tnt_globex", "auditor"): "auditor@globex.test",
 }
 ROLE_NAMES = {"viewer": "customer_viewer", "analyst": "analyst_l1", "responder": "responder_l2", "manager": "soc_manager", "admin": "admin", "auditor": "auditor"}
-_FALLBACK_RUNBOOKS = [
-    ("rb_phishing", "Phishing and credential harvesting response", "Verify the clicked URL and recipient, reset credentials for "
-     "the affected user, review sign-ins from unusual geolocations, search for the same URL across mailboxes, then isolate the "
-     "workstation if PowerShell or lateral movement follows. Techniques: T1566 T1078 T1059.001."),
-    ("rb_powershell", "Suspicious PowerShell execution triage", "Decode the encoded command, check the parent process, look "
-     "for download cradles and outbound connections, correlate with authentication events. Techniques: T1059.001."),
-    ("rb_bruteforce", "Brute force and credential stuffing triage", "Check source reputation, success after failures, "
-     "lockout policy and whether the account is privileged. Techniques: T1110."),
-]
 
 
 def _runbooks() -> list[dict]:
-    try:
-        from tp_retrieval import load_sample_runbooks  # type: ignore[import-not-found]
+    """The runbooks bundled with the product (tp_retrieval.bundled_runbooks). No fallback text: a missing package or a renamed function fails the seed loudly instead of loading different, invented runbooks."""
+    from tp_retrieval import bundled_runbooks
 
-        return [{"id": d.id, "tenant_id": d.tenant_id, "title": d.title, "text": d.text, "kind": d.kind,
-                 "metadata": dict(d.metadata)} for d in load_sample_runbooks()]
-    except Exception:  # noqa: BLE001
-        return [{"id": i, "tenant_id": "global", "title": t, "text": x, "kind": "runbook", "metadata": {"source": "seed"}}
-                for i, t, x in _FALLBACK_RUNBOOKS]
+    return [{"id": d.id, "tenant_id": d.tenant_id, "title": d.title, "text": d.text, "kind": d.kind, "metadata": dict(d.metadata)} for d in bundled_runbooks()]
 
 
 def create_schema_if_needed() -> None:

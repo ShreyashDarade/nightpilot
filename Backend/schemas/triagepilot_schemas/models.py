@@ -88,6 +88,7 @@ class ActionType(StrEnum):
     BLOCK_IP = "block_ip"
     RESET_CREDENTIALS = "reset_credentials"
     CREATE_TICKET = "create_ticket"
+    RELEASE_HOST = "release_host"  # releases an executed isolate_host (its own action: proposed, approved and executed like any other)
 
 
 class ActionStatus(StrEnum):
@@ -521,6 +522,8 @@ class TechniqueStat(Model):
     open_alert_count: int
     last_seen: datetime | None = None
     url: str | None = None  # attack.mitre.org reference
+    status: Literal["current", "revoked", "deprecated", "unknown", "unavailable"] = "current"  # what the loaded ATT&CK release says about this id
+    current_id: str | None = None  # the id that replaces a revoked one (e.g. T1562.001 -> T1685)
 
 
 class AssetRecord(Model):
@@ -725,8 +728,8 @@ class NetworkLabelEntry(Model):
     NAT/VPN/SSO/proxy egress and ``authorized_scanner`` for sanctioned scanners); an unknown label is a 422, not a no-op.
     ``cidr`` is an address or CIDR no wider than /16 (IPv4) or /48 (IPv6); an expired entry is ignored."""
 
-    cidr: str
-    label: str
+    cidr: str = Field(min_length=1, max_length=64)  # the longest textual IPv6 network is 43 characters
+    label: str = Field(min_length=1, max_length=64)
     note: str | None = Field(default=None, max_length=200)
     expires_at: datetime | None = None
 
@@ -938,6 +941,7 @@ class ActionRequest(Model):
     expires_at: datetime
     executed_at: datetime | None = None
     result: dict[str, Any] | None = None
+    parent_action_id: str | None = None  # release_host: the executed isolate_host action it releases
 
 
 class CaseCreate(Model):
@@ -957,6 +961,7 @@ class ActionRequestCreate(Model):
     expected_effect: str
     rollback: str | None = None
     from_run_id: str | None = None  # set when created from an AI ActionProposal
+    parent_action_id: str | None = Field(default=None, max_length=64)  # release_host only: the executed isolate_host action to release
 
 
 # ---------------------------------------------------------------- connectors & overview

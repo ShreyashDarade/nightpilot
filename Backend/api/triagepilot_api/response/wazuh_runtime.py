@@ -16,13 +16,14 @@ Nothing here simulates an effect. No credential is ever put in a response, an au
 from __future__ import annotations
 
 import logging
+import ssl
 from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_connectors import ResponseError, TargetError, WazuhActiveResponse
+from tp_connectors import ResponseError, TargetError, WazuhActiveResponse, parse_host_agent_ids
 from tp_telemetry import new_id, utcnow
 
 from triagepilot_api.core import net_guard
@@ -71,10 +72,23 @@ def build(db: Session, conn: ConnectorRow) -> tuple[WazuhActiveResponse, httpx.C
     secret = secret_store.get(db, conn.tenant_id, conn.secret_ref)
     if not secret or not cfg.get("manager_url") or not cfg.get("username"):
         raise NotConfigured("the connector has no API password, manager URL or user configured")
-    client = net_guard.guarded_client(timeout=float(cfg.get("timeout_s") or 15))
+    try:
+        host_agent_ids = parse_host_agent_ids(cfg.get("host_agent_ids"))
+    except ValueError as exc:
+        raise NotConfigured("host_agent_ids is not name=id pairs") from exc
+    timeout = float(cfg.get("timeout_s") or 15)
+    pem = str(cfg.get("ca_pem") or "").strip()
+    if pem:  # a manager with a private or self-signed certificate: trust exactly this certificate, hostname verification stays ON (SNI is preserved by the guarded transport)
+        try:
+            context = ssl.create_default_context(cadata=pem)
+        except (ssl.SSLError, ValueError) as exc:
+            raise NotConfigured("the connector's CA certificate is not usable") from exc
+        client = net_guard.guarded_client(timeout=timeout, transport=httpx.HTTPTransport(verify=context, retries=0))
+    else:
+        client = net_guard.guarded_client(timeout=timeout)
     agent_ids = [a.strip() for a in str(cfg.get("agent_ids") or "").split(",") if a.strip()]
     exe = WazuhActiveResponse(client, manager_url=str(cfg["manager_url"]), username=str(cfg["username"]), password=secret,
-                              indexer_url=str(cfg["indexer_url"]) if cfg.get("indexer_url") else None, agent_ids=agent_ids)
+                              indexer_url=str(cfg["indexer_url"]) if cfg.get("indexer_url") else None, agent_ids=agent_ids, host_agent_ids=host_agent_ids)
     return exe, client
 
 
@@ -105,6 +119,15 @@ def dry_run(db: Session, conn: ConnectorRow, action_type: str, target: str) -> d
         client.close()
 
 
+def dry_run_release(db: Session, conn: ConnectorRow, target: str) -> dict[str, Any]:
+    """What releasing an isolated host would do: the executor's own read-only lookup (agent scope and warnings), described as the release it is."""
+    result = dry_run(db, conn, "isolate_host", target)
+    result["expected_effect"] = f"Releases the network isolation of host {target}: the isolate-host script removes its firewall restrictions (command argument 'delete')."
+    result["warnings"] = [w for w in result.get("warnings", []) if "Isolation interrupts" not in w] + ["Releasing a possibly compromised host lets whatever runs on it reach the network again."]
+    result["target_scope"] = {**result["target_scope"], "kind": "release_host"}
+    return result
+
+
 def _case_event(db: Session, row: ActionRequestRow, event_type: str, actor: str, before: str, after: dict[str, Any], reason: str | None = None) -> None:
     db.add(CaseEventRow(id=new_id("cev"), tenant_id=row.tenant_id, case_id=row.case_id, event_type=event_type, actor=actor, timestamp=utcnow(),
                         before={"status": before}, after=after, body=None, reason=reason))
@@ -114,22 +137,27 @@ def _definitely_not_sent(exc: Exception) -> bool:
     if isinstance(exc, (TargetError, NotConfigured)):
         return True
     if isinstance(exc, ResponseError):
-        if exc.category == "rejected":  # "status 4xx" = the API refused the request; "N of M agents accepted the command" = it was queued for some
-            return exc.detail.startswith("status 4")
+        if exc.category == "rejected":  # "status 4xx" = the API refused the request; "no agent accepted the command" = nothing was queued; "N of M agents accepted the command" = queued for some
+            return exc.detail.startswith("status 4") or exc.detail == "no agent accepted the command"
         return exc.category in NOT_SENT or (exc.category == "unavailable" and exc.detail in NOT_SENT_TRANSPORT)
     return getattr(exc, "reason", None) is not None  # the SSRF guard refusing the destination: nothing left the process
 
 
-def execute_action(ctx: Any, row: ActionRequestRow, conn: ConnectorRow) -> None:  # noqa: ANN401 - RequestContext (not imported: no route dependency here)
-    """Run an APPROVED action. On return the action is ``executing`` (sent, or sent-and-unknown); on a refusal it is back to ``approved`` and ApiError is raised."""
+def execute_action(ctx: Any, row: ActionRequestRow, conn: ConnectorRow, release_of: ActionRequestRow | None = None) -> None:  # noqa: ANN401 - RequestContext (not imported: no route dependency here)
+    """Run an APPROVED action. On return the action is ``executing`` (sent, or sent-and-unknown); on a refusal it is back to ``approved`` and ApiError is raised.
+    ``release_of``: the executed isolate_host action this one releases; the executor then sends the reversal (``undo``) of what that action sent."""
     db = ctx.db
+    parent_sent = dict(((release_of.dispatch or {}).get("wazuh") or {}).get("sent") or {}) if release_of is not None else None
+    if release_of is not None and not parent_sent:
+        raise ApiError("CONFLICT", "the action to release has no recorded command to reverse")
     if (row.dispatch or {}).get("wazuh"):  # at most once per action: an intent or a sent command is already on record
         return
     now = utcnow()
     window = int((conn.config or {}).get("confirm_window_s") or DEFAULT_CONFIRM_WINDOW_S)
     row.status = "executing"
     row.dispatch = {"connector_id": conn.id, "connector": TYPE, "dispatched_at": _iso(now), "confirm_deadline_at": _iso(now + timedelta(seconds=window)), "attempts": 1,
-                    "wazuh": {"state": "sending", "idempotency_key": row.execution_key, "target": row.target}}
+                    "wazuh": {"state": "sending", "idempotency_key": row.execution_key, "target": row.target,
+                              **({"kind": "release", "parent_id": release_of.id, "parent_sent": parent_sent} if release_of is not None else {})}}
     row.version += 1
     db.flush()
     db.commit()  # the intent is durable BEFORE the manager is called (see the module docstring)
@@ -138,7 +166,7 @@ def execute_action(ctx: Any, row: ActionRequestRow, conn: ConnectorRow) -> None:
     try:
         exe, client = build(db, conn)
         try:
-            sent = exe.execute(row.action_type, row.target, row.execution_key)
+            sent = exe.undo(parent_sent, row.execution_key) if parent_sent is not None else exe.execute(row.action_type, row.target, row.execution_key)
         finally:
             client.close()
     except Exception as exc:  # noqa: BLE001
@@ -155,7 +183,8 @@ def execute_action(ctx: Any, row: ActionRequestRow, conn: ConnectorRow) -> None:
     if sent is not None:
         wz.update(state="sent", sent=sent)
         row.result = {"connector": TYPE, "simulated": False, "status": "sent", "confirmed": False, "awaiting_confirmation": True, "command": sent["command"],
-                      "agents": sent["agents"], "sent_at": sent["sent_at"], "detail": sent["detail"]}
+                      "agents": sent["agents"], "sent_at": sent["sent_at"], "detail": sent["detail"], "effect": sent.get("effect", "add"),
+                      **({"warnings": list(sent["warnings"])} if sent.get("warnings") else {}), **({"releases_action_id": release_of.id} if release_of is not None else {})}
     else:
         row.result = {"connector": TYPE, "simulated": False, "status": "sent_unknown", "confirmed": False, "awaiting_confirmation": True,
                       "detail": "the manager did not answer the command request; waiting for the agent's confirmation, the command is not repeated"}
@@ -171,6 +200,9 @@ def _confirm_input(exe: WazuhActiveResponse, row: ActionRequestRow, wz: dict[str
     if wz.get("sent"):
         return dict(wz["sent"])
     # state "sending": the process died, or the answer was lost, after the intent was recorded. Look for the effect; never send again.
+    if wz.get("kind") == "release":  # the agents are the ones the original command went to; the effect to look for is the reversal
+        original = dict(wz.get("parent_sent") or {})
+        return {**original, "effect": "delete", "sent_at": (row.dispatch or {})["dispatched_at"], "idempotency_key": row.execution_key}
     scope = exe.dry_run(row.action_type, row.target)["target_scope"]
     return {"connector": TYPE, "action_type": row.action_type, "target": scope["target"], "agents": scope["agents"], "sent_at": (row.dispatch or {})["dispatched_at"],
             "idempotency_key": row.execution_key}
@@ -200,6 +232,12 @@ def _settle_one(db: Session, row: ActionRequestRow, now: datetime) -> bool:
         row.dispatch = {**row.dispatch, "wazuh": {**wz, "state": "confirmed"}}
         row.version += 1
         _case_event(db, row, "action_executed", "system", "executing", {"status": "executed", "action_request_id": row.id, "simulated": False})
+        if wz.get("kind") == "release" and wz.get("parent_id"):
+            parent = db.execute(select(ActionRequestRow).where(ActionRequestRow.tenant_id == row.tenant_id, ActionRequestRow.id == wz["parent_id"]).with_for_update()).scalar_one_or_none()
+            if parent is not None:
+                parent.result = {**(parent.result or {}), "released_by_action_id": row.id, "released_at": _iso(now)}
+                parent.version += 1
+                _case_event(db, parent, "host_released", "system", "executed", {"status": "executed", "action_request_id": parent.id, "released_by": row.id})
         audit.record(db, tenant_id=row.tenant_id, actor="system", action="action_request.confirm", resource=f"action_request:{row.id}", correlation_id=new_id("req"),
                      details={"action_type": row.action_type, "target": row.target, "evidence": confirmed["evidence"], "connector_id": conn.id if conn else None})
         return True

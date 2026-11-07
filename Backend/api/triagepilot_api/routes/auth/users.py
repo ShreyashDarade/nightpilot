@@ -46,7 +46,7 @@ class AdminUser(BaseModel):
 
 class CreateUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    email: str = Field(max_length=320)
+    email: str = Field(max_length=320, json_schema_extra={"pattern": r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}$"})  # the handler strips and lower-cases first, then applies this format
     display_name: str = Field(default="", max_length=200)
     role: Role
     password: str | None = Field(default=None, max_length=256, repr=False)  # optional break-glass local password (>= 12 characters)

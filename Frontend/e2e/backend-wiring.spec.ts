@@ -54,7 +54,7 @@ test.describe('wired backend routes', () => {
     const after = (await admin.get<{ id: string; config?: { poll_interval_s?: number } }[]>('/v1/connectors')).data!.find((c) => c.id === conn!.id)!;
     expect(JSON.stringify(after)).toContain('120');
 
-    await d.getByRole('tab', { name: 'Rotate credential' }).click();
+    await d.getByRole('tab', { name: 'Credentials and TLS' }).click();
     const field = d.getByLabel('New credential');
     await expect(field).toHaveAttribute('type', 'password');
     await field.fill(ROTATED);

@@ -11,6 +11,8 @@ product's own validator, engine and normalizer accept and that matches a real ev
 pre-registration (docs/audit/plan-AI.txt UPDATE 10) are refused by name, the same list lane AI's fixture generator uses (AI/evals/real_data/rule_fixtures.py), so no e2e check
 ever draws events from the held-out set.
 
+The choice of pair is made against the working tree's engine, which may be NEWER than the deployed stack (an uncommitted normalizer change, say): with --candidates N the spec gets N distinct rules and asks the live API which one it matches.
+
 Run with the repository's Python (``.venv``). ``--host NAME`` renames the capture's host in every string of the alerts (the captures name hosts like ``WORKSTATION5``), so the alert
 for this run is new and the spec repeats on one stack; the renamed alerts are checked again against the rule before they are printed, and the spec fails if they no longer match.
 """
@@ -72,6 +74,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="")
     ap.add_argument("--stamp", default="x")
+    ap.add_argument("--candidates", type=int, default=1, help="how many distinct real rules to offer; the spec picks the first the DEPLOYED API matches")
     args = ap.parse_args()
 
     import time
@@ -97,9 +100,10 @@ def main() -> int:
         if types:
             rules.append((path, text, doc, compiled, types))
 
-    best = None
+    highs: list = []
+    mediums: list = []
+    seen_rules: set = set()
     t0 = time.monotonic()
-    scanned = 0
     done = False
     for pool in POOLS:
         files = pool_files(pool)
@@ -110,7 +114,6 @@ def main() -> int:
                 done = True
                 break
             docs = set_alerts(name, path, replay)
-            scanned += 1
             events = []
             for i, d in enumerate(docs):
                 res = normalize("wazuh", d, tenant_id="tnt_pair", raw_event_id=f"raw_{i}", event_id=f"evt_{i}")
@@ -120,6 +123,8 @@ def main() -> int:
             for d, e in events:
                 by_type.setdefault(e.event_type, []).append((d, e))
             for path_, text, doc, compiled, types in rules:
+                if str(path_) in seen_rules:
+                    continue
                 pool_ev = [x for t in types for x in by_type.get(t, [])]
                 hits = [(d, e) for d, e in pool_ev if compiled.predicate(e)]
                 misses = [(d, e) for d, e in pool_ev if not compiled.predicate(e)]
@@ -128,38 +133,47 @@ def main() -> int:
                     by_host.setdefault(_host(e), []).append((d, e))
                 multi = [v for v in by_host.values() if len(v) >= 2]
                 if multi and misses:
+                    seen_rules.add(str(path_))
                     cand = (path_, text, doc, compiled, f"{pool}:{name}", multi[0][:2], misses[0])
-                    if str(doc.get("level", "")).lower() in ("high", "critical"):
-                        best, done = cand, True
+                    (highs if str(doc.get("level", "")).lower() in ("high", "critical") else mediums).append(cand)
+                    if len(highs) >= args.candidates:
+                        done = True
                         break
-                    best = best or cand
         if done:
             break
-    if best is None:
+    ordered = (highs + mediums)[: args.candidates]
+    if not ordered:
         print(json.dumps({"error": "no real SigmaHQ rule matches a real event twice on one host in the DEV captures scanned"}))
         return 2
 
-    path, text, doc, compiled, capture, hits, miss = best
-    old_host = _host(hits[0][1])
-    out_hits = [d for d, _ in hits]
-    out_miss = miss[0]
-    if args.host and old_host != "-":
-        out_hits = [_rename(d, old_host, args.host) for d in out_hits]
-        out_miss = _rename(out_miss, old_host, args.host)
-    for i, d in enumerate(out_hits + [out_miss]):  # unique ids: the stack drops an alert id it has already stored
-        d["id"] = f"{d.get('id', 'e2e')}.{args.stamp}-{i}"
-    # the renamed alerts are what the spec ingests: they must still behave as the real ones did
-    for i, d in enumerate(out_hits):
-        res = normalize("wazuh", d, tenant_id="tnt_pair", raw_event_id=f"raw_h{i}", event_id=f"evt_h{i}")
-        if res.event is None or not compiled.predicate(res.event):
-            print(json.dumps({"error": "a renamed alert no longer matches the rule"}))
-            return 3
-    res = normalize("wazuh", out_miss, tenant_id="tnt_pair", raw_event_id="raw_m", event_id="evt_m")
-    if res.event is None or compiled.predicate(res.event):
-        print(json.dumps({"error": "the renamed non-matching alert matches the rule"}))
+    built = []
+    for k, (path, text, doc, compiled, capture, hits, miss) in enumerate(ordered):
+        old_host = _host(hits[0][1])
+        out_hits = [d for d, _ in hits]
+        out_miss = miss[0]
+        if args.host and old_host != "-":
+            out_hits = [_rename(d, old_host, args.host) for d in out_hits]
+            out_miss = _rename(out_miss, old_host, args.host)
+        for i, d in enumerate(out_hits + [out_miss]):  # unique ids: the stack drops an alert id it has already stored
+            d["id"] = f"{d.get('id', 'e2e')}.{args.stamp}-{k}-{i}"
+        # the renamed alerts are what the spec ingests: they must still behave as the real ones did (by THIS working tree's engine; the spec then asks the DEPLOYED API)
+        ok = True
+        for i, d in enumerate(out_hits):
+            res = normalize("wazuh", d, tenant_id="tnt_pair", raw_event_id=f"raw_h{i}", event_id=f"evt_h{i}")
+            if res.event is None or not compiled.predicate(res.event):
+                ok = False
+        res = normalize("wazuh", out_miss, tenant_id="tnt_pair", raw_event_id="raw_m", event_id="evt_m")
+        if res.event is None or compiled.predicate(res.event):
+            ok = False
+        if not ok:
+            continue
+        built.append({"rule_yaml": text, "hits": out_hits, "miss": out_miss, "capture": capture, "sigma_path": str(path.relative_to(ROOT)) if path.is_absolute() else str(path),
+                      "level": str(doc.get("level")), "title": str(doc.get("title"))})
+    if not built:
+        print(json.dumps({"error": "a renamed alert no longer behaves as the real one did, for every candidate"}))
         return 3
-    print(json.dumps({"rule_yaml": text, "hits": out_hits, "miss": out_miss, "capture": capture, "sigma_path": str(path.relative_to(ROOT)) if path.is_absolute() else str(path),
-                      "level": str(doc.get("level")), "title": str(doc.get("title"))}))
+    # the first candidate keeps the old top-level shape; the others follow as alternatives. The DEPLOYED API, not this working tree, decides which one the spec uses.
+    print(json.dumps({**built[0], "alternatives": built[1:]}))
     return 0
 
 

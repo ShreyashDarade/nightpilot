@@ -73,22 +73,22 @@ function DecoyCard({ d }: { d: Decoy }) {
     }
   }
   return (
-    <li className={cn('glass p-4', tripped && 'border-2 border-sev-critical shadow-[0_0_30px_-10px_rgb(var(--sev-critical))]', d.status === 'retired' && 'border-dashed bg-transparent')}>
+    <li className={cn('glass min-w-0 p-4', tripped && 'border-2 border-sev-critical shadow-[0_0_30px_-10px_rgb(var(--sev-critical))]', d.status === 'retired' && 'border-dashed bg-transparent')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">
             <K.icon className="h-4 w-4 text-cyan-text" aria-hidden />
-            <span className="font-medium">{d.name}</span>
+            <span className="font-medium [overflow-wrap:anywhere]">{d.name}</span>
             <Pill>{K.label}</Pill>
           </p>
-          <p className="mt-1 text-xs text-subtle">Placed at <span className="font-mono">{d.placement}</span> · <span className="font-mono">{d.id}</span></p>
+          <p className="mt-1 text-xs text-subtle [overflow-wrap:anywhere]">Placed at <span className="font-mono">{d.placement}</span> · <span className="font-mono">{d.id}</span></p>
         </div>
         <Pill tone={st.tone} icon={tripped ? ShieldAlert : undefined}>{st.label}</Pill>
       </div>
       {tripped && (
         <div role="alert" className="mt-3 rounded-lg border border-sev-critical/50 bg-sev-critical/10 p-3 text-sm">
           <p className="font-semibold text-sev-critical">Top-severity event: a decoy was used.</p>
-          <p className="mt-0.5">Touched by <span className="font-mono">{d.tripped_by}</span> <Time iso={d.tripped_at} />. No legitimate workflow reads this, so confidence is high.</p>
+          <p className="mt-0.5">Touched by <span className="font-mono [overflow-wrap:anywhere]">{d.tripped_by}</span> <Time iso={d.tripped_at} />. No legitimate workflow reads this, so confidence is high.</p>
           {d.alert_id && <Link to="/alerts/$alertId" params={{ alertId: d.alert_id }} className="mt-1 inline-block font-medium text-cyan-text underline">Open linked alert {d.alert_id}</Link>}
         </div>
       )}

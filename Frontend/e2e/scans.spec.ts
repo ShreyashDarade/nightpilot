@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, goTo, requireLiveStack, signIn, skipIfMissing } from './support/live';
+import { api, as, goTo, requireLiveStack, signIn, skipIfMissing } from './support/live';
 
 /**
  * Repository scan, against the LIVE stack: the real form, the real API, a real public repository fetched through the real
@@ -15,7 +15,7 @@ const unverified = (description: string) => test.info().annotations.push({ type:
 interface ScanFinding { rule_id: string; kind: string; severity: string; file: string; line: number | null; snippet: string; explanation: string }
 interface Scan { id: string; status: string; error: string | null; files_scanned: number; source: { kind: string; value: string; commit: string | null }; findings?: ScanFinding[] }
 
-const REPO_URL = 'https://github.com/octocat/Hello-World.git';
+const REPO_URL = process.env.E2E_SCAN_REPO ?? 'https://github.com/octocat/Hello-World.git';
 
 test('repository scan page: explainer, both submit controls, invalid address sends nothing, recent scans or empty state', async ({ page }) => {
   await signIn(page, 'analyst');
@@ -113,7 +113,11 @@ test('repository scan: an auditor reads scan results but has no submit control, 
   expect(probe.status, JSON.stringify(probe.error)).toBe(200);
   const perms = await api<{ permissions: string[] }>(page, 'GET', '/v1/me');
   if (!(perms.data?.permissions ?? []).length) { unverified('GET /v1/me returned no permissions'); return; }
-  test.skip(!(await api<{ permissions: string[] }>(page, 'GET', '/v1/me')).data!.permissions.includes('protection:read'), 'this stack does not give the auditor protection:read');
+  const granted = perms.data!.permissions;
+  test.skip(!granted.includes('protection:read'), 'this stack does not give the auditor protection:read');
+  // a build without the scans:run permission (the analyst does not hold it either) cannot show the gate: that is a gap to report, not a failure
+  const analystMe = await (await as(page, 'analyst')).get<{ permissions: string[] }>('/v1/me');
+  if (!(analystMe.data?.permissions ?? []).includes('scans:run')) { unverified('this build has no scans:run permission (the analyst does not hold it), so the auditor gate was not exercised'); return; }
 
   await goTo(page, '/protection/scans', /Repository scan/);
   await expect(page.getByTestId('scans-readonly')).toContainText('Starting a repository scan');

@@ -136,17 +136,17 @@ function PillList({ items, none }: { items: string[]; none: string }) {
 function FindingCard({ f }: { f: Finding }) {
   const lines = thresholdLines(f.threshold);
   return (
-    <li className="space-y-1.5 py-3" data-finding-id={f.id}>
+    <li className="min-w-0 space-y-1.5 py-3" data-finding-id={f.id}>
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={sevTone(f.severity)} icon={TriangleAlert}>{severityLabel(f.severity)}</Pill>
         <span className="font-medium">{f.title}</span>
         <Time iso={f.created_at} className="ml-auto text-xs text-subtle" />
       </div>
-      <p className="text-sm text-muted">{f.explanation}</p>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
-        <span>{f.entity.kind}: <span className="font-mono">{f.entity.value}</span></span>
-        {lines.length > 0 && <span>{lines.join(' · ')}</span>}
-        {f.alert_id && <Link to="/alerts/$alertId" params={{ alertId: f.alert_id }} className="font-mono text-cyan-text hover:underline">alert {f.alert_id}</Link>}
+      <p className="text-sm text-muted [overflow-wrap:anywhere]">{f.explanation}</p>
+      <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{f.entity.kind}: <span className="font-mono">{f.entity.value}</span></span>
+        {lines.length > 0 && <span className="min-w-0 [overflow-wrap:anywhere]">{lines.join(' · ')}</span>}
+        {f.alert_id && <Link to="/alerts/$alertId" params={{ alertId: f.alert_id }} className="font-mono text-cyan-text hover:underline [overflow-wrap:anywhere]">alert {f.alert_id}</Link>}
       </p>
     </li>
   );

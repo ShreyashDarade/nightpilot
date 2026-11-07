@@ -45,7 +45,7 @@ function FindingRow({ f, detectorTitle }: { f: Finding; detectorTitle: string })
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-subtle">
             <span>{detectorTitle}</span>
-            <span className="font-mono">{f.entity.kind}: {f.entity.value}</span>
+            <span className="font-mono [overflow-wrap:anywhere]">{f.entity.kind}: {f.entity.value}</span>
             <Time iso={f.created_at} />
           </span>
         </span>
@@ -54,17 +54,17 @@ function FindingRow({ f, detectorTitle }: { f: Finding; detectorTitle: string })
         <div className="space-y-3 px-4 pb-4 pl-11 text-sm">
           <section aria-label="Why this was flagged">
             <h4 className="label-caps mb-1">Why this was flagged</h4>
-            <p>{f.explanation}</p>
+            <p className="[overflow-wrap:anywhere]">{f.explanation}</p>
           </section>
           {lines.length > 0 && (
             <section aria-label="The threshold that was crossed">
               <h4 className="label-caps mb-1">The threshold that was crossed</h4>
-              <ul className="list-disc pl-5 text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+              <ul className="list-disc pl-5 text-muted [overflow-wrap:anywhere]">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
             </section>
           )}
           <section aria-label="Evidence">
             <h4 className="label-caps mb-1">Events behind it ({f.evidence_event_ids.length})</h4>
-            {f.evidence_event_ids.length ? <p className="flex flex-wrap gap-1.5">{f.evidence_event_ids.slice(0, 30).map((id) => <span key={id} className="rounded bg-cyan/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-text">{id}</span>)}{f.evidence_event_ids.length > 30 && <span className="text-xs text-subtle">and {f.evidence_event_ids.length - 30} more</span>}</p> : <p className="text-subtle">The detector did not attach event ids.</p>}
+            {f.evidence_event_ids.length ? <p className="flex flex-wrap gap-1.5">{f.evidence_event_ids.slice(0, 30).map((id) => <span key={id} className="rounded bg-cyan/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-text [overflow-wrap:anywhere]">{id}</span>)}{f.evidence_event_ids.length > 30 && <span className="text-xs text-subtle">and {f.evidence_event_ids.length - 30} more</span>}</p> : <p className="text-subtle">The detector did not attach event ids.</p>}
           </section>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {f.alert_id ? <Link to="/alerts/$alertId" params={{ alertId: f.alert_id }} className="font-medium text-cyan-text hover:underline">Open the alert</Link> : <span className="text-subtle">No alert was raised for this finding.</span>}

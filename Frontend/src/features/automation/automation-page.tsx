@@ -162,13 +162,13 @@ function ApprovalCard({ a, all = [] }: { a: ActionRequest; all?: ActionRequest[]
 
   const riskTone = a.risk_level === 'high' ? 'danger' : a.risk_level === 'medium' ? 'warn' : 'neutral';
   return (
-    <article aria-labelledby={`ar-${a.id}`} className={cn('glass p-4', pending && a.risk_level === 'high' && 'border-sev-high/40')}>
+    <article aria-labelledby={`ar-${a.id}`} className={cn('glass min-w-0 p-4', pending && a.risk_level === 'high' && 'border-sev-high/40')}>
       <header className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h3 id={`ar-${a.id}`} className="flex flex-wrap items-center gap-x-2 font-display text-lg font-semibold">
-            <span className="text-fg">{actionTypeLabel[a.action_type]}</span> <span className="font-mono text-cyan-text">{a.target}</span>
+            <span className="text-fg">{actionTypeLabel[a.action_type]}</span> <span className="font-mono text-cyan-text [overflow-wrap:anywhere]">{a.target}</span>
           </h3>
-          <p className="mt-0.5 text-xs text-subtle">
+          <p className="mt-0.5 text-xs text-subtle [overflow-wrap:anywhere]">
             {a.id} · case <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="font-mono text-cyan-text hover:underline">{a.case_id}</Link> · proposed by {personLabel(a.proposed_by, a.proposed_by_name, a.proposed_by_role, s.userId)} · policy {a.policy_version}
           </p>
         </div>

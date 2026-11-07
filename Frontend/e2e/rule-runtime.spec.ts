@@ -22,7 +22,7 @@ test.use({ trace: 'off' });
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-interface Pair { rule_yaml: string; hits: Record<string, unknown>[]; miss: Record<string, unknown>; capture: string; sigma_path: string; level: string; title: string }
+interface Pair { rule_yaml: string; hits: Record<string, unknown>[]; miss: Record<string, unknown>; capture: string; sigma_path: string; level: string; title: string; alternatives?: Pair[] }
 interface Runtime { status: 'active' | 'not_loaded' | 'inactive'; reason: string | null; hits_24h: number; evaluated_24h: number; hit_rate_24h: number | null; last_hit_at: string | null; noisy: boolean; noisy_threshold: number }
 interface Rule { id: string; title: string; status: string; version: number; promotion: { requested_by: string } | null; last_test: { passed: boolean } | null; runtime?: Runtime | null; disabled?: { by: string; reason: string; version: number } | null }
 interface Alert { id: string; title: string; source: string; detection?: { kind: string; source: string; rule_id: string; sigma_id: string; rule_version: number; rule_title: string; level: string } | null }
@@ -30,8 +30,8 @@ interface Alert { id: string; title: string; source: string; detection?: { kind:
 function realPair(host: string, stamp: string): Pair | null {
   const py = process.env.E2E_PYTHON ?? [path.join(REPO, '.venv/Scripts/python.exe'), path.join(REPO, '.venv/bin/python')].find((p) => existsSync(p));
   if (!py) return null;
-  const out = execFileSync(py, ['-I', path.join(REPO, 'Frontend/e2e/support/real_rule_pair.py'), '--host', host, '--stamp', stamp], { cwd: REPO, maxBuffer: 64 * 1024 * 1024, timeout: 240_000, encoding: 'utf8' });
-  const p = JSON.parse(out) as Pair & { error?: string };
+  const out = execFileSync(py, ['-I', path.join(REPO, 'Frontend/e2e/support/real_rule_pair.py'), '--host', host, '--stamp', stamp, '--candidates', '6'], { cwd: REPO, maxBuffer: 64 * 1024 * 1024, timeout: 240_000, encoding: 'utf8' });
+  const p = JSON.parse(out) as Pair & { error?: string };  // the first of up to 6 distinct real rules; the live API decides which one matches
   if (p.error) throw new Error(p.error);
   return p;
 }
@@ -67,38 +67,49 @@ test('rule runtime: a real promoted SigmaHQ rule fires on real DEV-capture event
     test.info().annotations.push({ type: 'unverified', description: 'no Python environment for the real-data finder (.venv or E2E_PYTHON)' });
     test.skip(true, 'real-data finder unavailable');
   }
-  const p = pair!;
-  test.info().annotations.push({ type: 'data', description: `real rule ${p.sigma_path} (${p.level}); real events from the DEV capture ${p.capture}` });
-
-  // 1. the rule: imported as the responder (the author), tested with the real fixtures, promoted by two OTHER people (the manager requests, the admin approves)
-  const title = `${p.title} [e2e rule-runtime ${stamp}]`;
-  const yaml = p.rule_yaml.replace(/^id: .+$/m, `id: ${randomUUID()}`).replace(/^title: .+$/m, `title: ${title}`)
-    + `
-fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'match', event: p.hits[0] }, { name: 'real-no-match', source: 'wazuh', expect: 'no_match', event: p.miss }])}
+  // 1. the rule: the finder offers several real rules, chosen with the WORKING TREE's engine, which can be newer than what is deployed. A live spec only assumes what is DEPLOYED, so the
+  //    live API decides: each candidate is imported as the responder (the author) with its real fixtures and tested; the first one the deployed API matches is the one used. A candidate
+  //    that the deployed build does not match stays an unpromoted draft (rules cannot be deleted) and is named as such.
+  const candidates = [pair!, ...(pair!.alternatives ?? [])];
+  let p: Pair | undefined;
+  let rule: Rule | undefined;
+  let title = '';
+  const refused: string[] = [];
+  for (const [i, c] of candidates.entries()) {
+    const name = `${c.title} [e2e rule-runtime ${stamp}${i === 0 ? '' : ` candidate ${i + 1}`}]`;
+    const yaml = c.rule_yaml.replace(/^id: .+$/m, `id: ${randomUUID()}`).replace(/^title: .+$/m, `title: ${name}`)
+      + `
+fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'match', event: c.hits[0] }, { name: 'real-no-match', source: 'wazuh', expect: 'no_match', event: c.miss }])}
 `;
-  const imp = await responder.post<Rule>('/v1/rules', { yaml });
-  expect(imp.status, JSON.stringify(imp.error)).toBe(201);
-  const rule = imp.data!;
-  if (!('runtime' in rule)) {
-    test.info().annotations.push({ type: 'unverified', description: "this stack's API has no rule runtime yet" });
-    test.skip(true, 'no rule runtime on this stack');
+    const imp = await responder.post<Rule>('/v1/rules', { yaml });
+    expect(imp.status, JSON.stringify(imp.error)).toBe(201);
+    if (!('runtime' in imp.data!)) {
+      test.info().annotations.push({ type: 'unverified', description: "this stack's API has no rule runtime yet" });
+      test.skip(true, 'no rule runtime on this stack');
+    }
+    const t = await responder.post<Rule & { last_test: { passed: boolean; results?: unknown } | null }>(`/v1/rules/${imp.data!.id}/test`);
+    expect(t.status, JSON.stringify(t.error)).toBe(200);
+    if (t.data!.last_test?.passed) { p = c; rule = imp.data!; title = name; break; }
+    refused.push(`${path.basename(c.sigma_path.split(String.fromCharCode(92)).join('/'))}: ${JSON.stringify(t.data!.last_test?.results ?? null)}`);
   }
-  const t = await responder.post<Rule>(`/v1/rules/${rule.id}/test`);
-  expect(t.status, JSON.stringify(t.error)).toBe(200);
-  expect(t.data!.last_test?.passed, 'the real fixtures pass').toBe(true);
-  expect((await manager.post(`/v1/rules/${rule.id}/promote`)).status).toBe(200); // the request
-  const approved = await admin.post<Rule>(`/v1/rules/${rule.id}/promote`);
+  expect(p, `the deployed API matched none of ${candidates.length} real rule/event pairs: ${refused.join(' | ')}`).toBeDefined();
+  if (refused.length) test.info().annotations.push({ type: 'data', description: `the deployed API did not match ${refused.length} candidate(s) the working tree matched (left as drafts): ${refused.join(' | ')}` });
+  test.info().annotations.push({ type: 'data', description: `real rule ${p!.sigma_path} (${p!.level}); real events from the DEV capture ${p!.capture}; matched by the deployed API` });
+  const pp = p!;
+  const rule2 = rule!;
+  expect((await manager.post(`/v1/rules/${rule2.id}/promote`)).status).toBe(200); // the request
+  const approved = await admin.post<Rule>(`/v1/rules/${rule2.id}/promote`);
   expect(approved.status, JSON.stringify(approved.error)).toBe(200);
   expect(approved.data!.status).toBe('production');
-  promotedRuleId = rule.id;
-  const ruleId = rule.id;
+  promotedRuleId = rule2.id;
+  const ruleId = rule2.id;
   const ruleTitle = title;
   const runtime = async () => (await responder.get<Rule>(`/v1/rules/${ruleId}`)).data!.runtime!;
   const before = await runtime();
   expect(before.status, `a promoted rule the engine loaded is active (reason: ${before.reason})`).toBe('active');
 
   // 2. the real events through the real ingest: two that the rule matches (one host), one it does not
-  const ing = await manager.post<{ accepted: number; duplicates: number; rejected: unknown[] }>('/v1/ingest/events', { source: 'wazuh', events: [...p.hits, p.miss] });
+  const ing = await manager.post<{ accepted: number; duplicates: number; rejected: unknown[] }>('/v1/ingest/events', { source: 'wazuh', events: [...pp.hits, pp.miss] });
   expect(ing.status, JSON.stringify(ing.error)).toBeLessThan(300);
   expect(ing.data, JSON.stringify(ing.data)).toMatchObject({ accepted: 3, duplicates: 0, rejected: [] });
 

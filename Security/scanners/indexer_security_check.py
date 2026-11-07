@@ -7,7 +7,6 @@ import base64
 import http.client
 import json
 import secrets
-import socket
 import ssl
 import sys
 import time
@@ -71,7 +70,7 @@ try:
     c.request("GET", "/")
     r = c.getresponse()
     check("plain HTTP on 9200 gets no answer from the API", r.status not in (200, 401, 403), f"HTTP {r.status}")
-except (http.client.HTTPException, ConnectionError, socket.timeout, OSError):
+except (TimeoutError, http.client.HTTPException, ConnectionError, OSError):
     check("plain HTTP on 9200 gets no answer from the API", True)
 s, _ = call("GET", "/", "admin", secrets.token_hex(16))
 check("admin with a random wrong password -> 401", s == 401, f"got {s}")

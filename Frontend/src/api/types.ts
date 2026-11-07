@@ -122,6 +122,16 @@ export interface Evidence {
   provenance: Provenance;
 }
 
+/** A technique id as the sensor reported it, resolved against the loaded ATT&CK release (read time; stored ids are never rewritten). */
+export interface TechniqueRef {
+  requested_id: string;
+  current_id?: string | null;
+  /** unavailable: the ATT&CK dataset could not be read, so the id was not checked; unknown ids are kept as given */
+  status: 'current' | 'revoked' | 'deprecated' | 'unknown' | 'unavailable';
+  name?: string | null;
+  tactics: string[];
+}
+
 export interface AlertSummary {
   id: string;
   tenant_id: string;
@@ -137,6 +147,7 @@ export interface AlertSummary {
   owner_id?: string | null;
   case_id?: string | null;
   attack_techniques: string[];
+  technique_refs?: TechniqueRef[];
   latest_run_status?: RunStatus | null;
 }
 
@@ -353,7 +364,7 @@ export interface ActionRequestCreate {
   from_run_id?: string | null;
 }
 
-export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'mock_edr' | 'threat_intel' | 'webhook_action' | 'jira' | 'servicenow';
+export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'webhook_action' | 'wazuh_response' | 'threat_intel' | 'jira' | 'servicenow';
 
 export interface ConnectorHealth {
   status: 'healthy' | 'degraded' | 'failing' | 'paused';
@@ -493,6 +504,8 @@ export type KillChainStage =
   | 'privilege_escalation'
   | 'lateral_movement'
   | 'defense_evasion'
+  | 'stealth'
+  | 'defense_impairment'
   | 'collection'
   | 'exfiltration'
   | 'impact'

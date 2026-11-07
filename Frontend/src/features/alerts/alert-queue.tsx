@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Input, Select } from '@/components/ui/form';
 import { ScoreBar } from '@/components/viz';
 import { cn } from '@/lib/ui/cn';
+import { alertTechniqueRefs, techniqueLabel } from '@/lib/ui/technique';
 import { alertStatusLabel, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
 
 export interface AlertSearch {
@@ -253,9 +254,9 @@ export function AlertQueuePage() {
                           <span className="truncate font-mono">{a.primary_entity?.value ?? '—'}</span>
                           <span aria-hidden>·</span>
                           <span className="font-mono uppercase">{a.source}</span>
-                          {a.attack_techniques.slice(0, 2).map((t) => (
-                            <span key={t} className="hidden rounded bg-fg/[0.07] px-1 font-mono lg:inline">
-                              {t}
+                          {alertTechniqueRefs(a).slice(0, 2).map((r) => (
+                            <span key={r.requested_id} title={techniqueLabel(r).text} className="hidden rounded bg-fg/[0.07] px-1 font-mono lg:inline">
+                              {techniqueLabel(r).id}
                             </span>
                           ))}
                           {a.occurrence_count > 1 && <span className="num">×{a.occurrence_count}</span>}

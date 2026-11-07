@@ -12,7 +12,7 @@ import { Dialog } from '@/components/ui/overlay';
 import { cn } from '@/lib/ui/cn';
 
 /** Enterprise ATT&CK tactic order. Tactics not in this list are appended. */
-export const TACTICS = ['reconnaissance', 'resource-development', 'initial-access', 'execution', 'persistence', 'privilege-escalation', 'defense-evasion', 'credential-access', 'discovery', 'lateral-movement', 'collection', 'command-and-control', 'exfiltration', 'impact'];
+export const TACTICS = ['reconnaissance', 'resource-development', 'initial-access', 'execution', 'persistence', 'privilege-escalation', 'stealth', 'defense-impairment', 'defense-evasion', 'credential-access', 'discovery', 'lateral-movement', 'collection', 'command-and-control', 'exfiltration', 'impact'];
 export const tacticLabel = (t: string) => t.split('-').map((w) => (w === 'and' ? 'and' : w[0]!.toUpperCase() + w.slice(1))).join(' ');
 
 /** Groups techniques into matrix columns by tactic, highest alert count first. */

@@ -25,7 +25,9 @@ import { EvidenceCard, EvidenceHighlightProvider } from '@/components/evidence';
 import { PageHeader, Panel, Stat } from '@/components/panel';
 import { HatchSwatch, RiskRing } from '@/components/risk-ring';
 import { ScoreReproduce } from './score-reproduce';
+import { TechniqueChip } from '@/components/technique-chip';
 import { Time } from '@/components/time';
+import { alertTechniqueRefs } from '@/lib/ui/technique';
 import { Button } from '@/components/ui/button';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { EmptyState, ErrorState, LoadingRows, Skeleton, useToast } from '@/components/ui/feedback';
@@ -523,7 +525,7 @@ export function AlertDetailPage() {
         <Stat label="Linked case">{a.case_id ? <Link to="/cases/$caseId" params={{ caseId: a.case_id }} className="break-all font-mono text-xs text-cyan-text hover:underline">{a.case_id}</Link> : 'None'}</Stat>
         <Stat label="ATT&CK">
           <span className="flex flex-wrap gap-1">
-            {a.attack_techniques.length ? a.attack_techniques.map((t) => <Link key={t} to="/alerts" search={{ technique: t }} className="rounded bg-fg/[0.07] px-1.5 font-mono text-xs hover:bg-cyan/15">{t}</Link>) : '—'}
+            {a.attack_techniques.length ? alertTechniqueRefs(a).map((r) => <TechniqueChip key={r.requested_id} tech={r} full />) : '—'}
           </span>
         </Stat>
         <Stat label="Fingerprint">

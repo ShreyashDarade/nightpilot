@@ -32,8 +32,10 @@ const csp = [
   "form-action 'self'",
   "frame-ancestors 'none'",
   'upgrade-insecure-requests',
-  // Violations are POSTed to the edge itself (Caddyfile: handle /csp-report). report-uri is the legacy directive every
-  // browser honours; report-to names the Reporting-Endpoints header below for browsers that prefer the Reporting API.
+  // Violations are POSTed to the edge itself (Caddyfile: handle /csp-report). BOTH directives stay on purpose: report-to
+  // (with the Reporting-Endpoints header below) is what Chromium uses, and report-uri is still the only one Firefox and
+  // Safari honour for CSP. ZAP reports "report-uri is deprecated in favor of report-to" while both are present; that
+  // alert is recorded as informational, not fixed by dropping report-uri (supervisor decision 2026-11-07).
   'report-uri /csp-report',
   'report-to csp',
 ].join('; ');

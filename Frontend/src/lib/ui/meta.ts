@@ -128,14 +128,16 @@ export const KILL_CHAIN: { id: KillChainStage; label: string; blurb: string }[] 
   { id: 'escape_attempt', label: 'Escape attempt', blurb: 'Leaving the sandbox boundary' },
   { id: 'privilege_escalation', label: 'Privilege escalation', blurb: 'Gaining broader access' },
   { id: 'lateral_movement', label: 'Lateral movement', blurb: 'Moving to other systems' },
-  { id: 'defense_evasion', label: 'Defense evasion', blurb: 'Hiding or disabling telemetry' },
+  { id: 'defense_evasion', label: 'Defense evasion (legacy, ATT&CK <=v18)', blurb: 'Stored before ATT&CK v19 split this tactic into stealth and defense impairment' },
+  { id: 'stealth', label: 'Stealth', blurb: 'Avoiding detection and staying hidden' },
+  { id: 'defense_impairment', label: 'Defense impairment', blurb: 'Disabling or degrading security tooling' },
   { id: 'collection', label: 'Collection', blurb: 'Gathering target data' },
   { id: 'exfiltration', label: 'Exfiltration', blurb: 'Moving data out' },
   { id: 'impact', label: 'Impact', blurb: 'Disrupting or destroying' },
   { id: 'decoy_access', label: 'Decoy access', blurb: 'Touched a planted tripwire' },
 ];
 /** The four agentic-threat stages (docs: AGENTIC_THREATS). Shown as the full lane when an incident stays within them. */
-export const AGENTIC_STAGES: KillChainStage[] = ['discovery', 'escape_attempt', 'privilege_escalation', 'defense_evasion'];
+export const AGENTIC_STAGES: KillChainStage[] = ['discovery', 'escape_attempt', 'privilege_escalation', 'defense_evasion', 'stealth', 'defense_impairment'];
 export const stageLabel = (s: KillChainStage | string | null | undefined) => (s ? (KILL_CHAIN.find((k) => k.id === s)?.label ?? s.replace(/_/g, ' ')) : '—');
 /**
  * Stages to draw for an incident: the agentic lane (with "not seen" gaps) when every observed stage is agentic,

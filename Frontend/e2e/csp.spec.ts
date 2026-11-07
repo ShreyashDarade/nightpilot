@@ -38,8 +38,9 @@ test('the edge sends a strict CSP with report-uri, the console raises no violati
   expect(csp).toContain("script-src 'self'");
   expect(csp).not.toMatch(/unsafe-eval/);
   expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
-  expect(csp).toContain('report-uri /csp-report');
-  expect(res?.headers()['reporting-endpoints']).toContain('/csp-report');
+  expect(csp).toContain('report-uri /csp-report'); // Firefox and Safari
+  expect(csp).toContain('report-to csp'); // Chromium: names the endpoint in the Reporting-Endpoints header
+  expect(res?.headers()['reporting-endpoints']).toBe('csp="/csp-report"');
 
   await signIn(page, 'admin');
   const pages: [string, RegExp][] = [

@@ -8,6 +8,7 @@ import type { Role } from '@/api/types';
 import { SeverityBadge } from '@/components/badges';
 import { useSession, useTheme } from './session';
 import { NAV } from './nav';
+import { techniqueSearchText } from '@/lib/ui/technique';
 
 function Group({ heading, children }: { heading: string; children: ReactNode }) {
   return (
@@ -71,7 +72,7 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
           {q.length > 0 && alerts.data && (
             <Group heading="Alerts">
               {alerts.data.slice(0, 60).map((a) => (
-                <Command.Item key={a.id} value={`alert ${a.id} ${a.title} ${a.primary_entity?.value ?? ''} ${a.attack_techniques.join(' ')}`} onSelect={() => go(`/alerts/${a.id}`)} className={itemCls}>
+                <Command.Item key={a.id} value={`alert ${a.id} ${a.title} ${a.primary_entity?.value ?? ''} ${techniqueSearchText(a)}`} onSelect={() => go(`/alerts/${a.id}`)} className={itemCls}>
                   <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{a.title}</span>
                   <span className="hidden font-mono text-xs text-subtle sm:block">{a.primary_entity?.value}</span>

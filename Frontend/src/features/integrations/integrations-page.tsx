@@ -19,7 +19,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { durationShort, humanize } from '@/lib/ui/format';
 import { denyReason } from '@/lib/auth/permissions';
 
-const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', mock_edr: 'Simulated EDR', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge', jira: 'Jira Cloud', servicenow: 'ServiceNow' };
+const typeLabel: Record<ConnectorType, string> = { wazuh: 'Wazuh', elastic: 'Elastic Security', webhook: 'Webhook intake', threat_intel: 'Threat intel feed', webhook_action: 'SOAR / EDR bridge', wazuh_response: 'Wazuh active response', jira: 'Jira Cloud', servicenow: 'ServiceNow' };
 
 /** Lag history: the API's `health.history` when present, else samples gathered while this page is open. */
 type LagPoint = { at: string; lag_seconds: number | null };

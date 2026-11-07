@@ -25,8 +25,8 @@ class IdentityPolicy(Detector):
     title = "Agent acted outside its policy"
     description = "A registered AI-agent identity performed an action, used a tool or reached a target that its declared policy does not allow."
     version = "1.0.0"
-    proof_state = "not_yet_proven"
-    proof_note = ('Active; not yet proven: it needs real agent actions on the live stack (a registered agent identity acting through the real worker path), which have not been produced yet. No real Windows event can stand in for an agent action.')
+    proof_state = "proven_real_data"
+    proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=12 findings, precision 12/12: each is an action the daemon or the egress gateway recorded for a registered agent (container_create, start, exec, shell_spawn, egress; 4 agents/runs, incl. the real investigation worker's egress) that none of its registered allowed_actions permits; exec and shell_spawn are High, the rest Medium. The policies were registered by the proof script with deliberately narrow allow-lists, so this shows the detector matches real actions against a declared policy, not that real agents violate real policies. Ids include fnd_01M6W44B1Y8GDDHE296YZJ7A82, fnd_01M6W44B72XXV6MMV34T064V8Y, fnd_01M6W44B9XDK9GG7Y9G1HTFTW8. Production false-positive rate not measured.")
     attack_ids = ("T1078", "T1098")
     required_sources = (SRC_AGENT,)
     event_types = frozenset({"agent_action"})

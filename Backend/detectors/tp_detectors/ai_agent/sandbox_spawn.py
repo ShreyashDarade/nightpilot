@@ -37,8 +37,8 @@ class SandboxSpawn(Detector):
     title = "Agent created a container, VM or shell"
     description = "A process owned by a registered AI agent started a container, a virtual machine, a shell or a scheduled task: ways to run work outside the agent's sandbox."
     version = "1.0.0"
-    proof_state = "not_yet_proven"
-    proof_note = ('Active; not yet proven: it needs real agent actions on the live stack (a registered agent identity acting through the real worker path), which have not been produced yet. No real Windows event can stand in for an agent action.')
+    proof_state = "proven_real_data"
+    proof_note = ('Proven live on the real stack (tnt_scan_a, 2026-11-07): n=7 findings from 3 real runs of a registered agent container (label tp.agent) whose Docker daemon events the real agent collector delivered: container_create x3, exec x3, shell_spawn x1; precision 7/7 (each is an event the daemon recorded for the registered agent). Ids: fnd_01M6W44B4D88C5RXQSFK2CTXCV, fnd_01M6W44B8QQQ9C2KB0Q30ZR40R, fnd_01M6W44BAR2C2B6X1WGN7BTRB2 (+4 more in later runs). The containers were started by the proof script, not by an autonomous agent platform (none is integrated). Production false-positive rate not measured.')
     attack_ids = ("T1610", "T1611", "T1059", "T1053")
     required_sources = (SRC_AGENT, SRC_PROCESS)
     event_types = frozenset({"process_start", "agent_action"})

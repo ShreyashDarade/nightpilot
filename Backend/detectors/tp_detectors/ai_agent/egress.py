@@ -38,8 +38,8 @@ class Egress(Detector):
     title = "Agent called a non-allow-listed host"
     description = "A registered AI agent connected to a host that is not on its allow-list."
     version = "1.0.0"
-    proof_state = "not_yet_proven"
-    proof_note = ('Active; not yet proven: it needs real agent actions on the live stack (a registered agent identity acting through the real worker path), which have not been produced yet. No real Windows event can stand in for an agent action.')
+    proof_state = "proven_real_data"
+    proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=3 findings, precision 3/3: a registered agent's TLS connection to a non-allow-listed host refused by the real egress gateway (proof-collector-agent -> exfil.not-allowed.example, fnd_01M6W44BBPJ0H0CGJP3FX30A90), the real investigation worker's refused connection (triagepilot-worker -> exfil2.not-allowed.example, fnd_01M6W44M93SWVN0SJH73NHPY3Z) and an agent API call to api:8000 that its policy does not allow (fnd_01M6W4JFFX55YJC4HAXPTYPF6Y; its title renders the audit target 'get http://api:8000/v1/me' as the host, a display defect). The test agent's actions were produced by the proof script, not by an autonomous agent platform. Production false-positive rate not measured.")
     attack_ids = ("T1041", "T1567", "T1071")
     required_sources = (SRC_AGENT, SRC_NETWORK)
     event_types = frozenset({"network_conn", "agent_action"})

@@ -75,6 +75,13 @@
           "default": true
         },
         {
+          "name": "ca_pem",
+          "label": "Indexer CA certificate (PEM, public certificate only)",
+          "type": "pem",
+          "required": false,
+          "help": "Needed when the Wazuh indexer uses a private or self-signed certificate. Paste the indexer's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, never a private key). The certificate must carry a subject alternative name (SAN) for the host name in base_url, because host name verification stays on. It is validated when saved and shown back only as a fingerprint and expiry date."
+        },
+        {
           "name": "poll_enabled",
           "label": "Poll this source",
           "type": "boolean",
@@ -356,10 +363,10 @@
         },
         {
           "name": "ca_pem",
-          "label": "Manager CA certificate (PEM, public certificate only)",
+          "label": "CA certificate for the manager and the indexer (PEM, public certificates only)",
           "type": "pem",
           "required": false,
-          "help": "Needed when the Wazuh manager uses a private or self-signed certificate. Paste the manager's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, never a private key). The certificate must carry a subject alternative name (SAN) for the host name in manager_url, because host name verification stays on. It is validated when saved and shown back only as a fingerprint and expiry date."
+          "help": "Needed when the Wazuh manager or indexer uses a private or self-signed certificate. One bundle secures both connections: paste the manager's and the indexer's certificates (or their CA) together (BEGIN CERTIFICATE blocks only, up to 5, never a private key). Each certificate must carry a subject alternative name (SAN) for the host name in manager_url and indexer_url respectively, because host name verification stays on. It is validated when saved and shown back only as a fingerprint and expiry date."
         },
         {
           "name": "username",
@@ -367,6 +374,13 @@
           "type": "string",
           "required": true,
           "help": "the API user whose password is the secret"
+        },
+        {
+          "name": "indexer_username",
+          "label": "Wazuh indexer user (to confirm the effect)",
+          "type": "string",
+          "required": false,
+          "help": "the indexer user whose password is the connector's second secret (indexer_secret)"
         },
         {
           "name": "agent_ids",

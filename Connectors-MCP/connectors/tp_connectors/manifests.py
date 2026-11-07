@@ -59,6 +59,10 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
             {"name": "index", "label": "Alert index pattern", "type": "string", "required": False, "default": "wazuh-alerts-*"},
             {"name": "auth", "label": "Authentication", "type": "enum", "required": False, "default": "basic", "options": ["basic", "bearer", "api_key"]},
             {"name": "verify_tls", "label": "Verify TLS certificate", "type": "boolean", "required": False, "default": True},
+            {"name": "ca_pem", "label": "Indexer CA certificate (PEM, public certificate only)", "type": "pem", "required": False,
+             "help": "Needed when the Wazuh indexer uses a private or self-signed certificate. Paste the indexer's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, "
+                     "never a private key). The certificate must carry a subject alternative name (SAN) for the host name in base_url, because host name verification stays on. "
+                     "It is validated when saved and shown back only as a fingerprint and expiry date."},
             *_POLL_FIELDS,
         ),
     ),
@@ -116,11 +120,14 @@ CONNECTOR_MANIFESTS: dict[str, ConnectorManifest] = {
         config_fields=(
             {"name": "manager_url", "label": "Wazuh manager API URL", "type": "url", "required": True, "help": "https://<manager>:55000"},
             {"name": "indexer_url", "label": "Wazuh indexer URL (to confirm the effect)", "type": "url", "required": True, "help": "http(s)://<indexer>:9200"},
-            {"name": "ca_pem", "label": "Manager CA certificate (PEM, public certificate only)", "type": "pem", "required": False,
-             "help": "Needed when the Wazuh manager uses a private or self-signed certificate. Paste the manager's certificate or its CA (BEGIN CERTIFICATE blocks only, up to 5, "
-                     "never a private key). The certificate must carry a subject alternative name (SAN) for the host name in manager_url, because host name verification stays on. "
+            {"name": "ca_pem", "label": "CA certificate for the manager and the indexer (PEM, public certificates only)", "type": "pem", "required": False,
+             "help": "Needed when the Wazuh manager or indexer uses a private or self-signed certificate. One bundle secures both connections: paste the manager's and the indexer's "
+                     "certificates (or their CA) together (BEGIN CERTIFICATE blocks only, up to 5, never a private key). Each certificate must carry a subject alternative name (SAN) "
+                     "for the host name in manager_url and indexer_url respectively, because host name verification stays on. "
                      "It is validated when saved and shown back only as a fingerprint and expiry date."},
             {"name": "username", "label": "Wazuh API user", "type": "string", "required": True, "help": "the API user whose password is the secret"},
+            {"name": "indexer_username", "label": "Wazuh indexer user (to confirm the effect)", "type": "string", "required": False,
+             "help": "the indexer user whose password is the connector's second secret (indexer_secret)"},
             {"name": "agent_ids", "label": "Agent ids that enforce block_ip / disable_account", "type": "string", "required": False,
              "help": "comma separated Wazuh agent ids, e.g. 001,002; leave empty if the connector only isolates hosts"},
             {"name": "host_agent_ids", "label": "Agent of each host that may be isolated", "type": "string", "required": False,

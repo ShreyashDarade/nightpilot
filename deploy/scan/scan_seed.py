@@ -28,8 +28,10 @@ from triagepilot_api.tenancy.bootstrap import BootstrapError, bootstrap_tenant
 TENANTS = {"a": ("tnt_scan_a", "Scan Tenant A"), "b": ("tnt_scan_b", "Scan Tenant B")}
 # TP_SCAN_EXTRA_TENANTS=c,meas-a,meas-b (comma separated; none by default): extra tenants that are never created unless asked for.
 #   c        a THROWAWAY tenant for tests that write data (e.g. the replay of POST/PUT/PATCH requests for the SQL-injection triage)
-#   meas-a   tnt_meas_a, meas-b  tnt_meas_b: clean tenants for the one-shot detection measurement (no earlier replays, no promoted rules); accounts <role>@meas-a.scan.example
-EXTRA = {"c": ("tnt_scan_c", "Scan Tenant C (throwaway)"), "meas-a": ("tnt_meas_a", "Measurement Tenant A"), "meas-b": ("tnt_meas_b", "Measurement Tenant B")}
+#   meas-a/b tnt_meas_a, tnt_meas_b: clean tenants for the one-shot detection measurement (no earlier replays, no promoted rules); accounts <role>@meas-a.scan.example
+#   meas-c/d tnt_meas_c, tnt_meas_d: fresh replacements (accounts <role>@meas-c.scan.example, ...) after tnt_meas_a was damaged by the parser_version column-width bug
+EXTRA = {"c": ("tnt_scan_c", "Scan Tenant C (throwaway)"), "meas-a": ("tnt_meas_a", "Measurement Tenant A"), "meas-b": ("tnt_meas_b", "Measurement Tenant B"),
+         "meas-c": ("tnt_meas_c", "Measurement Tenant C (clean re-run of A)"), "meas-d": ("tnt_meas_d", "Measurement Tenant D (clean re-run of B)")}
 for _k in os.environ.get("TP_SCAN_EXTRA_TENANTS", "").split(","):
     if _k.strip() in EXTRA:
         TENANTS[_k.strip()] = EXTRA[_k.strip()]

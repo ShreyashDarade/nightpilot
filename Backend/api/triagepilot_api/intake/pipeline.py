@@ -422,7 +422,15 @@ def _store_under_alert(db: Session, batch: BatchCtx | None, ids: IdFactory, raw:
         alert.entities, alert.entity_overflow = _merge_entities(alert.entities, ev.entities, alert.entity_overflow)
         alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
         if detection is not None:
-            alert.detection = detection  # the version of the rule that fired last
+            held = alert.detection or {}
+            if detection.get("kind") == "detector" and held.get("kind") == "detector":
+                # a detector's alert follows the MOST SEVERE finding it holds: a repeat at a lower severity (after the cool-down) does not demote it, a rise replaces the finding and the title
+                if detector_runtime.SEVERITY_RANK.get(detection.get("severity"), 0) >= detector_runtime.SEVERITY_RANK.get(held.get("severity"), 0):
+                    alert.detection = detection
+                    if detector_runtime.SEVERITY_RANK.get(detection.get("severity"), 0) > detector_runtime.SEVERITY_RANK.get(held.get("severity"), 0):
+                        alert.title = ev.title
+            else:
+                alert.detection = detection  # the version of the rule that fired last
         if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
             alert.status = "triaging"
         posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques) - known_keys)  # only what this occurrence adds

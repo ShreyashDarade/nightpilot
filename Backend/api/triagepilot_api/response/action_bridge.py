@@ -115,14 +115,14 @@ def dispatch(db: Session, row: ActionRequestRow, connector: ConnectorRow, *, cas
     callback_url = f"{base}/v1/action-callbacks/{TOKEN_PREFIX}.{row.tenant_id}.{row.id}.{token_secret}"
     expires = now + timedelta(seconds=ttl)
     body = json.dumps({
-        "protocol": PROTOCOL, "action_id": row.id, "tenant_id": row.tenant_id, "action_type": row.action_type, "target": row.target, "case_id": case_id,
+        "protocol": PROTOCOL, "type": "action.request", "action_id": row.id, "tenant_id": row.tenant_id, "action_type": row.action_type, "target": row.target, "case_id": case_id,
         "idempotency_key": row.execution_key,
         "approvals": [{"approver": a.get("approver"), "role": a.get("approver_role"), "at": a.get("at")} for a in row.approvals if a.get("decision") == "approve"],
         "requested_at": now.isoformat().replace("+00:00", "Z"), "callback_url": callback_url, "callback_expires_at": expires.isoformat().replace("+00:00", "Z"),
     }, separators=(",", ":"), sort_keys=True).encode()
     ts = str(int(time.time()))
     headers = {"Content-Type": "application/json", "X-TP-Timestamp": ts, "X-TP-Signature": sign(secret, ts, body), "X-TP-Idempotency-Key": row.execution_key,
-               "User-Agent": "TriagePilot-Bridge/1"}
+               "X-TP-Event": "action.request", "User-Agent": "TriagePilot-Bridge/1"}
     dispatch_info: dict[str, Any] = {
         "connector_id": connector.id, "token_hash": hashlib.sha256(token_secret.encode()).hexdigest(), "dispatched_at": now.isoformat(),
         "callback_expires_at": expires.isoformat(), "attempts": int((row.dispatch or {}).get("attempts", 0)) + 1,

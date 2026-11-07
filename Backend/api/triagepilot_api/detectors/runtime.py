@@ -32,7 +32,8 @@ from triagepilot_api.detectors.state import bind
 
 log = logging.getLogger("triagepilot.detectors")
 RUNTIME_VERSION = "detectors-runtime-1"
-COOLDOWN_S = 900  # a repeat of the same finding (same fingerprint) inside this event-time window only updates the alert: no new finding row, no notification, no proposal
+COOLDOWN_S = 900  # a repeat of the same finding (same fingerprint) inside this event-time window only updates the alert: no new finding row, no notification, no proposal. A repeat at a HIGHER severity is not a repeat (see ``due``).
+SEVERITY_RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 # Entity kinds the alert model knows; a detector's extra kinds are carried as the nearest one with a label that keeps the original kind.
 _ENTITY_KIND = {"host": "host", "user": "user", "ip": "ip", "domain": "domain", "process": "process", "file_hash": "file_hash", "url": "url", "cloud_resource": "cloud_resource",
                 "agent": "user", "credential": "user", "repository": "cloud_resource"}
@@ -170,15 +171,19 @@ def detection_meta(f: Finding) -> dict[str, Any]:
 
 
 def due(db: Session, tenant_id: str, f: Finding, fp: Fingerprint) -> bool:
-    """True when this finding is new news: no finding with the same fingerprint was recorded within ``COOLDOWN_S`` of EVENT time (a repeat only updates the alert)."""
+    """True when this finding is new news: no finding with the same fingerprint was recorded within ``COOLDOWN_S`` of EVENT time, OR it is more severe than the one recorded (a detector re-emits a finding
+    on purpose when its severity rises: the escalation must reach the finding log, the alert and the notification rules, once). Equal or lower severity inside the window only updates the alert."""
     state = bind(db, tenant_id, "api", f.last_seen)
     key = f"finding:{fp.value}"
+    rank = SEVERITY_RANK.get(f.severity, 0)
     last = state.get(key)
     if last is not None:
         try:
-            if f.last_seen - datetime.fromisoformat(last["at"]) < timedelta(seconds=COOLDOWN_S):
+            inside = f.last_seen - datetime.fromisoformat(last["at"]) < timedelta(seconds=COOLDOWN_S)
+            recorded = SEVERITY_RANK.get(last.get("severity"), rank)  # a state row without a severity (written before this field existed) counts as equal: the old behaviour
+            if inside and rank <= recorded:
                 return False
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, AttributeError):
             pass
-    state.set(key, {"at": f.last_seen.isoformat()}, ttl_s=COOLDOWN_S)
+    state.set(key, {"at": f.last_seen.isoformat(), "severity": f.severity}, ttl_s=COOLDOWN_S)
     return True

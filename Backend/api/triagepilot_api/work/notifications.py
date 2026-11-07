@@ -88,7 +88,7 @@ def emit(db: Session, tenant_id: str, event: str, data: dict[str, Any], *, dedup
 
 
 def _envelope(delivery_id: str, tenant_id: str, event: str, data: dict[str, Any], now) -> dict[str, Any]:  # noqa: ANN001
-    return {"id": delivery_id, "event": event, "tenant_id": tenant_id, "created_at": now.isoformat().replace("+00:00", "Z"), "data": data}
+    return {"id": delivery_id, "type": event, "event": event, "tenant_id": tenant_id, "created_at": now.isoformat().replace("+00:00", "Z"), "data": data}  # `type` is what every webhook receiver switches on; `event` is kept for receivers written against the first shape
 
 
 # ------------------------------------------------------------------ rendering
@@ -191,7 +191,7 @@ def send_webhook(config: dict[str, Any], secret: str | None, payload: dict[str, 
         sig = sign(secret, ts, body)
         extra = {"X-TriagePilot-Timestamp": ts, "X-TriagePilot-Signature": sig}
     else:
-        body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+        body = json.dumps({**payload, "type": payload["event"]}, separators=(",", ":"), sort_keys=True).encode()  # every body carries `type` (a delivery queued before the field existed gets it here)
         sig, extra = sign(secret, ts, body), {}
     headers = {"Content-Type": "application/json", "User-Agent": "TriagePilot-Notifier/1", "X-TP-Event": payload["event"], "X-TP-Delivery": payload["id"],
                "X-TP-Timestamp": ts, "X-TP-Signature": sig, **extra}

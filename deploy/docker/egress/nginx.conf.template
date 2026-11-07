@@ -15,6 +15,14 @@ stream {
 ${SNI_ALLOWLIST}
     default "";   # not allowlisted: no upstream, the connection is closed
   }
+  # repository hosts (detectors' repo scanner): a per-connection download rate cap (bytes/s; 0 = unlimited, so model-provider streams are untouched).
+  # Evaluated when proxying starts, after the SNI has been read. NOT usable for limit_conn: that runs in an earlier phase and would cache an empty SNI.
+  map $ssl_preread_server_name $repo_rate {
+    default 0;
+${REPO_RATE}
+  }
+  # simultaneous connections per source address, all upstreams (a runaway client cannot open hundreds of streams)
+  limit_conn_zone $binary_remote_addr zone=perclient:1m;
   log_format sni '$remote_addr sni=$ssl_preread_server_name status=$status bytes=$bytes_sent';
   access_log /dev/stdout sni;
   server {
@@ -22,6 +30,8 @@ ${SNI_ALLOWLIST}
     ssl_preread on;
     proxy_pass $provider_upstream;
     proxy_connect_timeout 5s;
+    proxy_download_rate $repo_rate;
+    limit_conn perclient ${MAX_CONNS};
   }
 }
 

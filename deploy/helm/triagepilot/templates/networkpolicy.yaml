@@ -67,6 +67,14 @@ spec:
       ports:
         - {protocol: TCP, port: 443}
         - {protocol: TCP, port: 8080}
+    {{- if .Values.egressGateway.repoHosts }}
+    - from:   # repository scans: the API pods only, TLS port only
+        - podSelector:
+            matchLabels:
+              {{- include "tp.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 443}
+    {{- end }}
   egress:
     - to:
         - ipBlock:

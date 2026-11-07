@@ -110,6 +110,11 @@ egressGateway:
   extraHosts: ""             # e.g. an Ollama endpoint "ollama.internal:11434"
   moonshotCn: false
   providerHosts: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai]
+  # Repository scans (the detectors' repo scanner): the ONLY source hosts the API may download from, through this gateway (SNI passthrough, like the providers).
+  # The API pods resolve them to the gateway (hostAliases); an empty list disables repository scans at the network level. Per-tenant subsets are enforced by the API.
+  repoHosts: [github.com, codeload.github.com, gitlab.com, registry.npmjs.org, pypi.org, files.pythonhosted.org]
+  repoRate: "4m"             # per-connection download cap (bytes/s, nginx syntax)
+  maxConns: "64"             # simultaneous connections per source address through the gateway (all upstreams)
   resources:
     requests: {cpu: 20m, memory: 32Mi}
     limits: {cpu: 500m, memory: 64Mi}

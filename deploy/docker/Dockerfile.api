@@ -24,6 +24,8 @@ COPY Connectors-MCP/connectors Connectors-MCP/connectors
 COPY Connectors-MCP/normalization Connectors-MCP/normalization
 COPY Connectors-MCP/enrichment Connectors-MCP/enrichment
 COPY Backend/authz Backend/authz
+# Backend/detectors is a uv workspace member (threat detectors): `uv sync --all-packages` needs it present, and the intake pipeline imports it
+COPY Backend/detectors Backend/detectors
 # AI/evals is a uv workspace member (a dev/CI tool, never shipped): uv needs its pyproject.toml to resolve the workspace,
 # but the package itself is skipped by --no-install-package and none of its code enters the image
 COPY AI/evals/pyproject.toml AI/evals/pyproject.toml

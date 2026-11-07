@@ -43,7 +43,7 @@ x-api-env: &api-env
   TP_METRICS_TOKEN_FILE: /run/secrets/metrics_token   # Prometheus scrapes /metrics with this bearer (internal network only)
   TP_TRUSTED_PROXIES: ${TP_EDGE_SUBNET:-10.231.10.0/24}   # Caddy's network: X-Forwarded-For/-Proto believed only from it
   # SSRF guard: private-range hosts outbound calls may reach (the local stand-ins + the IdP behind Caddy). Go-live: your hosts.
-  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,wazuh-indexer,elasticsearch,redpanda,pdf-renderer,ollama,triagepilot.localhost}
+  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,wazuh-indexer,elasticsearch,redpanda,pdf-renderer,ollama,webhook-sink,triagepilot.localhost,github.com,codeload.github.com,gitlab.com,registry.npmjs.org,pypi.org,files.pythonhosted.org}
   # server-side PDF through the sidecar (contract: deploy/prod/README section "PDF renderer" in the root README)
   TP_PDF_RENDERER_URL: http://pdf-renderer:3000
   TP_PDF_RENDERER_USER: tp-api
@@ -254,7 +254,7 @@ services:
       - ../../data/datasets:/app/datasets:ro   # real threat-intel datasets (scripts/datasets/datasets.py fetch): CISA KEV, MITRE ATT&CK STIX, Sigma, ...
     read_only: true
     tmpfs: ["/tmp:size=64m"]
-    networks: [public, edge, backend, workers_internal, render, siem]   # siem: the Wazuh/Elastic connectors and the response executor
+    networks: [public, edge, backend, workers_internal, render, siem, scan_egress]   # siem: the Wazuh/Elastic connectors and the response executor; scan_egress: repository scans through the egress gateway
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -346,12 +346,17 @@ services:
       TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}
       TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}
       TP_EGRESS_MOONSHOT_CN: ${TP_EGRESS_MOONSHOT_CN:-0}
+      TP_EGRESS_REPO_HOSTS: ${TP_EGRESS_REPO_HOSTS-github.com,codeload.github.com,gitlab.com,registry.npmjs.org,pypi.org,files.pythonhosted.org}   # repository scans: the only source hosts; "" = none
+      TP_EGRESS_REPO_RATE: ${TP_EGRESS_REPO_RATE:-4m}      # per-connection download cap (bytes/s)
+      TP_EGRESS_MAX_CONNS: ${TP_EGRESS_MAX_CONNS:-64}      # simultaneous connections per source address through the gateway (all upstreams)
     cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
     read_only: true
     tmpfs: ["/tmp:size=8m", "/var/cache/nginx:size=16m", "/run:size=1m"]
     networks:
       workers_internal:
         aliases: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai, api.moonshot.cn]  # DNS only; nginx allowlists by SNI
+      scan_egress:   # repository scans: the API resolves the six source hosts to this gateway; nginx allowlists them by SNI like the providers
+        aliases: [github.com, codeload.github.com, gitlab.com, registry.npmjs.org, pypi.org, files.pythonhosted.org]   # keep equal to TP_EGRESS_REPO_HOSTS
       egress: {}
     deploy:
       resources:
@@ -909,6 +914,7 @@ networks:
   workers_internal: {internal: true}
   egress: {}
   ops: {}
+  scan_egress: {internal: true}  # api <-> egress-gateway for repository scans only (no other service is on it): the repo hosts are aliases of the gateway here
   siem: {internal: true}         # wazuh-indexer, wazuh-manager, elasticsearch and their setup jobs; the API joins it for its connectors. No internet.
   siem_agent: {internal: true}   # wazuh-manager <-> the lab agent only
 

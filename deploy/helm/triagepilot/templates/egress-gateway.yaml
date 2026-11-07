@@ -30,6 +30,9 @@ spec:
             - {name: TP_EGRESS_RESOLVER, value: {{ .Values.egressGateway.resolver | quote }}}
             - {name: TP_EGRESS_HOSTS, value: {{ .Values.egressGateway.extraHosts | quote }}}
             - {name: TP_EGRESS_MOONSHOT_CN, value: {{ ternary "1" "0" .Values.egressGateway.moonshotCn | quote }}}
+            - {name: TP_EGRESS_REPO_HOSTS, value: {{ join "," .Values.egressGateway.repoHosts | quote }}}
+            - {name: TP_EGRESS_REPO_RATE, value: {{ .Values.egressGateway.repoRate | quote }}}
+            - {name: TP_EGRESS_MAX_CONNS, value: {{ .Values.egressGateway.maxConns | quote }}}
           ports:
             - {name: tls, containerPort: 443}
             - {name: deny, containerPort: 8080}

@@ -30,6 +30,14 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.egressGateway.repoHosts }}
+      hostAliases:   # repository scans: the source hosts resolve to the egress gateway (SNI allowlist), exactly like the model providers for the worker
+        - ip: {{ .Values.egressGateway.clusterIP | quote }}
+          hostnames:
+            {{- range .Values.egressGateway.repoHosts }}
+            - {{ . }}
+            {{- end }}
+      {{- end }}
       terminationGracePeriodSeconds: 30
       containers:
         - name: api

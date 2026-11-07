@@ -62,6 +62,32 @@ services:
       migrate: {condition: service_completed_successfully}
     restart: "no"
 
+  webhook-sink:   # profile `proof`: a REAL signed-webhook receiver for the detectors' live proof (deploy/scan/webhook_sink.py). Lab only, internal network only.
+    profiles: [proof]
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never
+    entrypoint: ["python", "/opt/tp/webhook_sink.py"]
+    environment:
+      SCAN_PASSWORD_FILE: /run/secrets/scan_password
+      PYTHONDONTWRITEBYTECODE: "1"
+    secrets: [scan_password]
+    volumes:
+      - ${TP_SCAN_DIR:?run through deploy/scan/stack.sh}/webhook_sink.py:/opt/tp/webhook_sink.py:ro
+    read_only: true
+    tmpfs: ["/tmp:size=8m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
+
   ollama:
     profiles: [llm]
     image: ollama/ollama:${TP_OLLAMA_TAG:-0.12.6}

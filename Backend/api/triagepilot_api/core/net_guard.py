@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import ssl
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -143,11 +146,38 @@ def classify_public_only(ip_text: str) -> bool:
 
 
 class GuardedTransport(httpx.BaseTransport):
-    """Validates, then connects to the validated address (Host/SNI preserved). Re-validates on EVERY request, so redirects are covered."""
+    """Validates, then connects to the validated address (Host/SNI preserved). Re-validates on EVERY request, so redirects are covered.
 
-    def __init__(self, inner: httpx.BaseTransport | None = None, settings: Settings | None = None):
-        self.inner = inner or httpx.HTTPTransport(retries=0)
+    Connections are NOT shared between host names. The request goes to the pinned IP, and httpcore keys its keep-alive pool by (scheme, address, port): without more, two names that resolve to the
+    same address (every host behind an SNI-routing egress gateway does) would share one TLS connection, and the second request would travel, with its own Host header, on a session that was opened
+    (and whose certificate was verified) for the FIRST name. So an https request uses a pool of its own per name; connections are still reused for the same name. A transport passed in by the caller
+    is used as it is (it is the caller's pool)."""
+
+    MAX_POOLS = 64
+
+    def __init__(self, inner: httpx.BaseTransport | None = None, settings: Settings | None = None, *, verify: ssl.SSLContext | bool = True):
+        self._supplied = inner is not None
+        self._verify = verify
+        self.inner = inner or httpx.HTTPTransport(retries=0, verify=verify)  # plain http, and https when the caller supplied its own transport
         self.settings = settings
+        self._pools: OrderedDict[str, httpx.BaseTransport] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def _inner_for(self, target: Target) -> httpx.BaseTransport:
+        if self._supplied or target.scheme != "https":
+            return self.inner
+        key = target.host.lower()
+        with self._lock:
+            pool = self._pools.get(key)
+            if pool is None:
+                pool = httpx.HTTPTransport(retries=0, verify=self._verify)
+                self._pools[key] = pool
+                while len(self._pools) > self.MAX_POOLS:
+                    _old, evicted = self._pools.popitem(last=False)
+                    evicted.close()
+            else:
+                self._pools.move_to_end(key)
+            return pool
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         target = check_url(str(request.url), self.settings)
@@ -157,17 +187,21 @@ class GuardedTransport(httpx.BaseTransport):
         headers = httpx.Headers(request.headers)
         headers["host"] = host_header
         new = httpx.Request(request.method, pinned, headers=headers, content=request.content, extensions=extensions)
-        return self.inner.handle_request(new)
+        return self._inner_for(target).handle_request(new)
 
     def close(self) -> None:
         self.inner.close()
+        with self._lock:
+            pools, self._pools = list(self._pools.values()), OrderedDict()
+        for pool in pools:
+            pool.close()
 
 
 def guarded_client(*, timeout: float = 10.0, settings: Settings | None = None, transport: httpx.BaseTransport | None = None,
-                   headers: dict[str, str] | None = None) -> httpx.Client:
+                   headers: dict[str, str] | None = None, verify: ssl.SSLContext | bool = True) -> httpx.Client:
     """An httpx client that cannot be pointed at an internal address. Redirects are NOT followed (a 3xx is returned to the caller, which
     must re-check its Location with :func:`check_url` before using it)."""
-    return httpx.Client(transport=GuardedTransport(transport, settings), timeout=timeout, follow_redirects=False, headers=headers)
+    return httpx.Client(transport=GuardedTransport(transport, settings, verify=verify), timeout=timeout, follow_redirects=False, headers=headers)
 
 
 def check_host(host: str, port: int, *, plain: bool = False, settings: Settings | None = None) -> Target:

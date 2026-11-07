@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowUpRight, Ban, CheckCheck, FlaskConical, Hourglass, Play, ShieldCheck, Undo2, UserX, Workflow } from 'lucide-react';
+import { ArrowUpRight, Ban, CheckCheck, CheckCircle2, Circle, FlaskConical, Hourglass, LockOpen, Play, ShieldCheck, Undo2, UserX, Workflow, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { isReauthRequired } from '@/api/client';
 import { useActionRequests, useApiMutations } from '@/api/hooks/core';
@@ -12,8 +12,10 @@ import { useReauth } from '@/components/reauth';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { Textarea } from '@/components/ui/form';
+import { Field, Textarea } from '@/components/ui/form';
+import { Dialog } from '@/components/ui/overlay';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
+import { STEP_STATE_TEXT, actionTrail, releaseState, type TrailStep } from '@/lib/domain/action-trail';
 import { cn } from '@/lib/ui/cn';
 import { useIntentKey } from '@/lib/domain/intent';
 import { actionStatusLabel, actionTypeLabel } from '@/lib/ui/meta';
@@ -26,11 +28,74 @@ const blast: Record<string, string> = {
   block_ip: 'Perimeter egress/ingress rule for a single IP.',
   reset_credentials: 'One credential; dependent jobs and integrations may fail until updated.',
   create_ticket: 'No production impact (ticket only).',
+  release_host: 'One endpoint is reconnected to the network; it can reach the network again.',
 };
 
 const needsReauth = isReauthRequired;
 
-function ApprovalCard({ a }: { a: ActionRequest }) {
+const stepIcon = { done: CheckCircle2, waiting: Hourglass, failed: XCircle, upcoming: Circle } as const;
+const stepTone = { done: 'text-ok', waiting: 'text-warn', failed: 'text-sev-critical', upcoming: 'text-subtle' } as const;
+
+/** What the API recorded for this action, one line per step. A command that was sent is shown as sent, not as done, until Wazuh confirms it. */
+function ActionTrail({ steps }: { steps: TrailStep[] }) {
+  return (
+    <section aria-label="What happened" className="mt-3 rounded-lg border border-line/20 bg-fg/[0.03] p-3">
+      <h4 className="label-caps mb-2">What happened</h4>
+      <ol className="space-y-2">
+        {steps.map((st) => {
+          const Icon = stepIcon[st.state];
+          return (
+            <li key={st.id} className="flex items-start gap-2 text-sm" data-step={st.id} data-state={st.state}>
+              <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', stepTone[st.state])} aria-hidden />
+              <span>
+                <span className="font-medium">{st.label}</span>
+                <span className="sr-only"> ({STEP_STATE_TEXT[st.state]})</span>
+                {st.at && <> · <Time iso={st.at} className="text-xs text-subtle" /></>}
+                {st.detail && <span className="block text-xs text-muted">{st.detail}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Proposes the undo of an isolation: the same two-person approval as any action, then the same send-and-confirm. */
+function ReleaseHostDialog({ a, onClose }: { a: ActionRequest; onClose: () => void }) {
+  const m = useApiMutations();
+  const { toast, fromError } = useToast();
+  const intent = useIntentKey();
+  const [why, setWhy] = useState('');
+  const [touched, setTouched] = useState(false);
+  const issue = why.trim().length < 10 ? 'Say why it is safe to reconnect this host (at least 10 characters).' : null;
+  async function propose() {
+    setTouched(true);
+    if (issue) return;
+    try {
+      const r = await m.createActionRequest.mutateAsync({
+        caseId: a.case_id, key: intent.key, action_type: 'release_host', target: a.target, rationale: why.trim(), evidence_ids: a.evidence_ids, risk_level: 'medium',
+        expected_effect: `${a.target} is reconnected to the network.`, rollback: 'Isolate the host again.', parent_action_id: a.id,
+      });
+      intent.reset();
+      toast({ tone: 'success', title: 'Release proposed', description: `${r.id} needs approval by a different person before it is sent.` });
+      onClose();
+    } catch (e) {
+      fromError(e, 'Could not propose the release');
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Release ${a.target}?`} width="max-w-lg"
+      description="This asks for the isolation to be undone so the host can reach the network again. It is a request: a different person must approve it, then it is sent to Wazuh and counted as done only when Wazuh confirms."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void propose()} loading={m.createActionRequest.isPending}><LockOpen className="h-4 w-4" aria-hidden /> Propose release</Button></>}>
+      <Field label="Why is it safe to release this host?" error={touched ? issue : null}>
+        {(p) => <Textarea {...p} value={why} onChange={(e) => setWhy(e.target.value)} className="min-h-[96px]" placeholder="For example: the malware was removed and the host was re-imaged" />}
+      </Field>
+    </Dialog>
+  );
+}
+
+function ApprovalCard({ a, all = [] }: { a: ActionRequest; all?: ActionRequest[] }) {
   const s = useSession();
   const m = useApiMutations();
   const { toast, fromError } = useToast();
@@ -39,6 +104,9 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
   const execKey = useIntentKey();
   const [reason, setReason] = useState('');
   const [dry, setDry] = useState<DryRunResult | null>(null);
+  const [releasing, setReleasing] = useState(false);
+  const rel = releaseState(a, all);
+  const trail = a.status === 'pending_approval' ? [] : actionTrail(a, all);
 
   const gate = approvalBlock(a.proposed_by, s.userId, s.permissions);
   const mine = gate.selfProposed;
@@ -135,7 +203,15 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
           ))}
         </ul>
       )}
-      {a.result && <p className="mt-2 rounded-lg bg-ok/10 p-2 font-mono text-xs text-ok">Result: {JSON.stringify(a.result)}</p>}
+      {a.parent_action_id && <p className="mt-2 text-xs text-subtle">Releases the isolation requested in <span className="font-mono text-cyan-text">{a.parent_action_id}</span>.</p>}
+      {trail.length > 0 && <ActionTrail steps={trail} />}
+      {rel === 'available' && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button variant="outline" onClick={() => setReleasing(true)} disabled={!s.can('proposeAction')}><LockOpen className="h-4 w-4" aria-hidden /> Release host</Button>
+          <p className="text-xs text-subtle">{s.can('proposeAction') ? 'Asks a different person to approve reconnecting this host.' : denyReason.proposeAction}</p>
+        </div>
+      )}
+      {releasing && <ReleaseHostDialog a={a} onClose={() => setReleasing(false)} />}
 
       {dry && (
         <div className="mt-3 rounded-lg border border-cyan/30 bg-cyan/[0.06] p-3 text-sm" role="status">
@@ -199,10 +275,10 @@ export function AutomationPage() {
             <TabsTrigger value="playbooks">Playbooks <span className="rounded bg-fg/10 px-1.5 text-[10px] uppercase">Soon</span></TabsTrigger>
           </TabsList>
           <TabsContent value="queue" className="space-y-4 pt-5 outline-none">
-            {[...pending, ...approved].length === 0 ? <div className="glass"><EmptyState icon={Workflow} title="Nothing waiting on you">When an analyst or the AI proposes a response action, it appears here for approval.</EmptyState></div> : [...pending, ...approved].map((a) => <ApprovalCard key={a.id} a={a} />)}
+            {[...pending, ...approved].length === 0 ? <div className="glass"><EmptyState icon={Workflow} title="Nothing waiting on you">When an analyst or the AI proposes a response action, it appears here for approval.</EmptyState></div> : [...pending, ...approved].map((a) => <ApprovalCard key={a.id} a={a} all={rows} />)}
           </TabsContent>
           <TabsContent value="history" className="space-y-4 pt-5 outline-none">
-            {history.length === 0 ? <div className="glass"><EmptyState title="No history yet" /></div> : history.map((a) => <ApprovalCard key={a.id} a={a} />)}
+            {history.length === 0 ? <div className="glass"><EmptyState title="No history yet" /></div> : history.map((a) => <ApprovalCard key={a.id} a={a} all={rows} />)}
           </TabsContent>
           <TabsContent value="playbooks" className="pt-5 outline-none">
             <div className="glass"><EmptyState icon={Workflow} title="Playbooks are coming soon" action={<Link to="/automation" className="inline-flex items-center gap-1 text-sm text-cyan-text"><ArrowUpRight className="h-3.5 w-3.5" aria-hidden />Approved action catalog is fixed in Phase 1</Link>}>Phase 1 supports isolate host, disable account, block IP, reset credentials and create ticket through a simulated connector.</EmptyState></div>

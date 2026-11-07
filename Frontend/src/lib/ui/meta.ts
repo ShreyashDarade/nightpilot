@@ -66,6 +66,7 @@ export const actionTypeLabel: Record<ActionType, string> = {
   block_ip: 'Block IP',
   reset_credentials: 'Reset credentials',
   create_ticket: 'Create ticket',
+  release_host: 'Release host',
 };
 
 export const actionStatusLabel: Record<ActionStatus, string> = {

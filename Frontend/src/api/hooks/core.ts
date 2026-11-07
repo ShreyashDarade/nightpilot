@@ -127,7 +127,8 @@ export const useActionRequests = (status?: string) =>
   useQuery({
     queryKey: qk.actions(status),
     queryFn: () => unwrap(http.get<ActionRequest[]>('/v1/action-requests', { status, limit: 200 })),
-    refetchInterval: 15_000,
+    // an action that was sent waits for the manager's confirmation: look more often while one is in flight
+    refetchInterval: (q) => (q.state.data?.some((x) => x.status === 'executing') ? 5_000 : 15_000),
   });
 
 export const useConnectors = () =>

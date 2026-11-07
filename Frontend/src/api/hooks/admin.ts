@@ -18,6 +18,7 @@ import type {
   DetectionRule,
   LoginResult,
   NotificationChannel,
+  ChannelTestResult,
   NotificationDelivery,
   OidcConfig,
   RetentionSettings,
@@ -119,7 +120,7 @@ export function useChannelMutations() {
     // The API treats creating a channel, and changing where one delivers (config / secret), as a re-authentication moment (X-Reauth-Token).
     create: useMutation({ mutationFn: ({ key, reauthToken, ...b }: Omit<NotificationChannel, 'id' | 'last_delivery'> & { key?: string; reauthToken?: string }) => unwrap(http.post<NotificationChannel>('/v1/notification-channels', b, { idempotencyKey: key, reauthToken })), onSuccess: inv }),
     patch: useMutation({ mutationFn: ({ id, reauthToken, ...b }: Partial<NotificationChannel> & { id: string; reauthToken?: string }) => unwrap(http.patch<NotificationChannel>(`/v1/notification-channels/${id}`, b, { reauthToken })), onSuccess: inv }),
-    test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-channels/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: inv }),
+    test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<ChannelTestResult>(`/v1/notification-channels/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: inv }),
     retryDelivery: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-deliveries/${id}/retry`, undefined, { idempotencyKey: key })), onSuccess: inv }),
   };
 }

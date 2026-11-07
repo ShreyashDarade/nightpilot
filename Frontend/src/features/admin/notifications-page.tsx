@@ -13,6 +13,7 @@ import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/ui/cn';
 import { useReauth } from '@/components/reauth';
 import { useIntentKey } from '@/lib/domain/intent';
+import { deliveryStateText, failureText } from '@/lib/domain/notification-delivery';
 import { denyReason } from '@/lib/auth/permissions';
 
 const KIND: Record<ChannelKind, { label: string; icon: typeof Webhook; secret: { name: string; label: string; hint: string } }> = {
@@ -146,7 +147,7 @@ function ChannelCard({ c, canEdit }: { c: NotificationChannel; canEdit: boolean 
   async function test() {
     try {
       const d = await m.test.mutateAsync({ id: c.id });
-      toast(d.status === 'delivered' ? { tone: 'success', title: 'Test delivered', description: `${c.name}${d.http_status ? ` · HTTP ${d.http_status}` : ''}` } : { tone: 'error', title: 'Test failed', description: d.error ?? `Status ${d.status}` });
+      toast(d.ok ? { tone: 'success', title: 'Test delivered', description: `${c.name}${d.http_status ? ` · HTTP ${d.http_status}` : ''}` } : { tone: 'error', title: 'Test failed', description: failureText(d.error_category) ?? `Status ${d.status}` });
     } catch (e) {
       fromError(e, 'Test could not run');
     }
@@ -213,12 +214,20 @@ function DeliveryLog() {
             <tbody>
               {(q.data ?? []).map((d) => (
                 <tr key={d.id} className="border-b border-line/10">
-                  <td className="whitespace-nowrap px-4 py-1.5 text-xs text-subtle"><Time iso={d.at} /></td>
+                  <td className="whitespace-nowrap px-4 py-1.5 text-xs text-subtle"><Time iso={d.created_at} /></td>
                   <td className="px-4 py-1.5 font-mono text-xs">{d.channel_id}</td>
                   <td className="px-4 py-1.5 font-mono text-xs">{d.event}</td>
-                  <td className="px-4 py-1.5"><Pill tone={deliveryTone(d.status)}>{d.status}</Pill></td>
+                  <td className="px-4 py-1.5">
+                    <Pill tone={deliveryTone(d.status)} title={deliveryStateText(d.status, d.attempts)}>{d.status}</Pill>
+                    {d.status === 'retrying' && d.next_attempt_at && <span className="block text-[11px] text-subtle">next attempt <Time iso={d.next_attempt_at} /></span>}
+                    {d.status === 'delivered' && d.delivered_at && <span className="block text-[11px] text-subtle"><Time iso={d.delivered_at} /></span>}
+                  </td>
                   <td className="num px-4 py-1.5">{d.attempts}</td>
-                  <td className="px-4 py-1.5 text-xs text-muted">{d.http_status ? `HTTP ${d.http_status}` : ''}{d.error ? ` · ${d.error}` : ''}</td>
+                  <td className="px-4 py-1.5 text-xs text-muted">
+                    {d.summary && <span className="block text-fg">{d.summary}</span>}
+                    {d.status !== 'delivered' && failureText(d.last_error_category)}{d.last_http_status ? ` HTTP ${d.last_http_status}` : ''}
+                    {d.status === 'dead' && d.event !== 'test' && <span className="block text-subtle">Given up. Retry it once the destination works again.</span>}
+                  </td>
                   <td className="px-2 py-1.5 text-right">{canRetryDelivery(d) && <RetryButton id={d.id} />}</td>
                 </tr>
               ))}

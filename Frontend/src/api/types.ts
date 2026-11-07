@@ -20,7 +20,7 @@ export type RunStatus =
   | 'timed_out';
 export type SupportLabel = 'direct' | 'corroborating' | 'contextual';
 export type CaseStatus = 'open' | 'in_progress' | 'contained' | 'resolved' | 'closed';
-export type ActionType = 'isolate_host' | 'disable_account' | 'block_ip' | 'reset_credentials' | 'create_ticket';
+export type ActionType = 'isolate_host' | 'disable_account' | 'block_ip' | 'reset_credentials' | 'create_ticket' | 'release_host';
 export type ActionStatus =
   | 'pending_approval'
   | 'approved'
@@ -357,6 +357,8 @@ export interface ActionRequest {
   expires_at: string;
   executed_at?: string | null;
   result?: Record<string, unknown> | null;
+  /** release_host: the executed isolate_host action it releases */
+  parent_action_id?: string | null;
 }
 
 export interface CaseCreate {
@@ -376,6 +378,8 @@ export interface ActionRequestCreate {
   expected_effect: string;
   rollback?: string | null;
   from_run_id?: string | null;
+  /** release_host only: the executed isolate_host action to release */
+  parent_action_id?: string | null;
 }
 
 export type ConnectorType = 'wazuh' | 'elastic' | 'webhook' | 'webhook_action' | 'wazuh_response' | 'threat_intel' | 'jira' | 'servicenow';
@@ -399,6 +403,8 @@ export interface Connector {
   config_version: number;
   paused: boolean;
   health: ConnectorHealth;
+  /** wazuh_response: the second stored credential (the indexer password); only the fact, never the value */
+  has_indexer_secret?: boolean;
 }
 
 export interface ConnectorCreate {
@@ -1161,15 +1167,28 @@ export interface NotificationChannel {
   events: ChannelEvent[];
   last_delivery?: { at: string; status: 'delivered' | 'failed' | 'retrying'; http_status?: number | null } | null;
 }
+/** A row of the delivery log (GET /v1/notification-deliveries). queued, retrying (tries again on its backoff), delivered, dead (given up: only a person can retry it). */
 export interface NotificationDelivery {
   id: string;
   channel_id: string;
+  kind: ChannelKind;
   event: string;
-  at: string;
-  status: 'delivered' | 'failed' | 'retrying';
+  summary: string;
+  status: 'queued' | 'retrying' | 'delivered' | 'dead';
   attempts: number;
+  next_attempt_at?: string | null;
+  last_http_status?: number | null;
+  last_error_category?: string | null;
+  created_at: string;
+  delivered_at?: string | null;
+}
+/** The answer to "Send a test": one synchronous attempt, never retried in the background. */
+export interface ChannelTestResult {
+  ok: boolean;
+  delivery_id: string;
+  status: NotificationDelivery['status'];
   http_status?: number | null;
-  error?: string | null;
+  error_category?: string | null;
 }
 
 /** Tenant source-address labels (api.md "Network labels"): addresses the password-spray signal does not count. */

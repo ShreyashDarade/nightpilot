@@ -53,7 +53,7 @@ class InjectionChain(Detector):
                    "within minutes: code injected into a host process that now talks to its operator.")
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ('7 findings on 7 captures among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES): 4 real injections (Empire dll injection and psinject, mavinject, EVTX unmanaged PowerShell inject), 2 unconfirmed (svchost targets that then call out), 1 false positive (cmd.exe handle to a child whose Sysmon 1 is absent from the capture). Precision 4/7 at best; needs Sysmon 1 for the creation pairing.')
+    proof_note = ('Precision 4/7 on DEV: 7 findings on 7 captures among 392 real DEV/non-TEST captures (924,451 events) = 4 real injections (Empire dll injection and psinject, mavinject, EVTX unmanaged PowerShell inject), 2 unconfirmed (svchost targets that then call out), 1 false (a launch handle where the capture has no Sysmon 1). Needs Sysmon process-creation events for the creation pairing. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1055.001", "T1055.012", "T1071")
     required_sources = (SRC_PROCESS_ACCESS, SRC_NETWORK, SRC_IMAGE_LOAD, SRC_PROCESS)
     event_types = frozenset({"process_access", "network_conn", "image_load", "process_start"})

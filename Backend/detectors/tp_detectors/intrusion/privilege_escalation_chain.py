@@ -71,7 +71,7 @@ class PrivilegeEscalationChain(Detector):
                    "or a known local-privilege-escalation tool.")
     version = "1.0.0"
     proof_state = "not_yet_proven"
-    proof_note = ('Active; no real chain found. Single stages match real data in 20 captures (UAC bypass, service or task as SYSTEM, pipe impersonation, potato tools) but no capture holds two different stages within the window among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES). Not proven.')
+    proof_note = ('n=0. Active; no real chain found among 392 real DEV/non-TEST captures (924,451 events): single stages occur in 20 captures but no capture has two different stages inside the window. Production false-positive rate not measured.')
     attack_ids = ("T1548.002", "T1134", "T1543.003", "T1053.005", "T1068")
     required_sources = (SRC_PROCESS, SRC_REGISTRY)
     event_types = frozenset({"process_start", "registry_set"})

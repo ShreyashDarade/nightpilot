@@ -97,7 +97,7 @@ class Persistence(Detector):
                    "script interpreter, an encoded command, a download or a user-writable path.")
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ('35 findings on 21 captures, all adjudicated as real persistence on attack captures (IFEO, AppInit, Winlogon, Run keys, startup folder, scheduled tasks, services, WMI, BITS), 0 false positives among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES). Two false-positive classes seen on DEV were removed by design (a per-user app autostart such as Teams in AppData; WMI cleanup commands). Not measured on a benign endpoint fleet.')
+    proof_note = ('n=21 captures: 35 findings, all 35 true (precision 35/35 on DEV): IFEO, AppInit_DLLs, Winlogon, Run keys, startup folder, scheduled tasks, services, WMI, BITS. 0 false positives among 392 real DEV/non-TEST captures (924,451 events) after two design corrections (a per-user app autostart; WMI cleanup commands). Production false-positive rate not measured.')
     attack_ids = ("T1547.001", "T1547.009", "T1053.005", "T1543.003", "T1546.003", "T1546.012", "T1546.015", "T1197")
     required_sources = (SRC_REGISTRY, SRC_FILES, SRC_PROCESS)
     event_types = frozenset({"registry_set", "file_create", "process_start"})

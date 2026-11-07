@@ -78,7 +78,7 @@ class CredentialThenLateral(Detector):
                    "(PsExec, WMI/WinRM, a remote service or task, a copy to an admin share).")
     version = "1.0.0"
     proof_state = "not_yet_proven"
-    proof_note = ('Active; no real chain found. Each half matches real data (credential events in 34 captures, lateral commands in 10) but never in the required order on one host within an hour among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES): the two captures that contain both have the lateral command BEFORE the credential event or on a different host. Not proven.')
+    proof_note = ('n=0. Active; no real chain found among 392 real DEV/non-TEST captures (924,451 events): credential events occur in 34 captures and lateral commands in 10, but never in order on one host within an hour (the two captures with both have the lateral command first or on another host). Production false-positive rate not measured.')
     attack_ids = ("T1003", "T1003.001", "T1003.002", "T1003.003", "T1021", "T1021.002", "T1021.006", "T1047", "T1569.002")
     required_sources = (SRC_PROCESS, SRC_PROCESS_ACCESS, SRC_FILES)
     event_types = frozenset({"process_start", "process_access", "file_create"})

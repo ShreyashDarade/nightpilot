@@ -78,7 +78,7 @@ class DiscoveryBurst(Detector):
                    "an operator learning the machine and the network after getting in.")
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ('2 real positives: Empire post-exploitation on APT3 HR001 (5 kinds in 300 s) and an Empire stager run as SYSTEM (5, then 10 kinds). 0 false positives among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES); n = 2 captures, and no benign administrator-session data on disk to measure the false-positive rate on.')
+    proof_note = ('n=2 captures: 3 findings, all 3 true (precision 3/3 on DEV): Empire post-exploitation on APT3 HR001 and an Empire stager run as SYSTEM (5, then 10 kinds). 0 false positives among 392 real DEV/non-TEST captures (924,451 events). Production false-positive rate not measured.')
     attack_ids = ("T1033", "T1082", "T1016", "T1049", "T1057", "T1069", "T1087", "T1135", "T1482")
     required_sources = (SRC_PROCESS,)
     event_types = frozenset({"process_start"})

@@ -51,7 +51,7 @@ class C2Pipe(Detector):
                    "the channel used between injected payloads and implants.")
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ('Real positives: 4 findings on 2 captures (Cobalt Strike aptsimulator: \\MSSE-1337-server, \\msagent_fedac123, \\postex_ssh_fedac123; EVTX remshell-over-named-pipe: \\46a676ab...). 0 other findings on the benign pipes (srvsvc, wkssvc, lsass, MsFteWds, PSHost) among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES). No purely benign dataset exists on disk: the noise is the host background inside attack captures.')
+    proof_note = ('n=2 captures: 4 findings, all 4 true (precision 4/4 on DEV): Cobalt Strike \\MSSE-1337-server, \\msagent_fedac123, \\postex_ssh_fedac123 and an EVTX remshell-over-named-pipe \\46a676ab... 0 other findings among 392 real DEV/non-TEST captures (924,451 events), where the benign pipes (srvsvc, wkssvc, lsass, MsFteWds, PSHost) do not match. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1559", "T1570", "T1021.002")
     required_sources = (SRC_PIPES,)
     event_types = frozenset({"pipe_created"})

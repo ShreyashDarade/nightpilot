@@ -45,7 +45,7 @@ class Beaconing(Detector):
     description = ("One process on one host calls the same rare destination again and again at regular intervals with little jitter: the heartbeat of a command-and-control implant.")
     version = "1.0.0"
     proof_state = "proven_real_data"
-    proof_note = ('One real positive: Empire C2 in the OTRF APT3 capture (powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s, jitter 0.249 against the limit 0.25: close to the limit). 0 false positives among 392 real DEV/non-TEST captures (924,451 events: OTRF Mordor DEV + APT3 + 110 atomic sets, all 278 EVTX-ATTACK-SAMPLES); only this capture is long enough to hold the required check-ins (n = 1 positive).')
+    proof_note = ('n=1 (Empire C2 in APT3: powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s), jitter 0.249 vs limit 0.25. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events). Only one capture is long enough to hold the required check-ins. Production false-positive rate not measured.')
     attack_ids = ("T1071", "T1071.001", "T1573", "T1095", "T1571")
     required_sources = (SRC_NETWORK,)
     event_types = frozenset({"network_conn"})

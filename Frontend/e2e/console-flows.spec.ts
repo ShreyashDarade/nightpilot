@@ -106,6 +106,11 @@ test('notification channel: create an email channel in the UI, send a real test 
     await d.getByRole('radio', { name: /^Email/ }).click();
     await d.getByLabel('Name', { exact: true }).fill(name);
     await d.getByLabel('Recipients').fill(recipient);
+    // The stack's own SMTP stand-in (compose service mailhog, plain SMTP on 1025; it is on the outbound allow-list).
+    await d.getByLabel('From address').fill('triagepilot@e2e.scan.example');
+    await d.getByLabel('SMTP server').fill(process.env.E2E_SMTP_HOST ?? 'mailhog');
+    await d.getByLabel('Port').fill(process.env.E2E_SMTP_PORT ?? '1025');
+    await d.getByLabel('Encryption').selectOption('none');
     await d.getByRole('button', { name: 'Save channel' }).click();
     await confirmReauthIfAsked(page); // creating a channel is a re-authentication moment in the API
     await expect(page.getByText('Channel created')).toBeVisible({ timeout: 30_000 });

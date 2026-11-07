@@ -8,7 +8,7 @@ import { PageHeader, Panel } from '@/components/panel';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { Field, Input } from '@/components/ui/form';
+import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/ui/cn';
 import { useReauth } from '@/components/reauth';
@@ -38,6 +38,14 @@ export function SecretField({ label, hint, isSet, inputRef, onPresence, name }: 
   );
 }
 
+/** The e-mail channel's config as the API takes it. Blank optional fields are left out; a port that is not a whole number is sent as typed so the API says why. */
+export function emailConfig(v: { to: string; smtpHost: string; smtpPort: string; tls: string; from: string; username: string }): Record<string, unknown> {
+  const port = v.smtpPort.trim();
+  const out: Record<string, unknown> = { to: v.to.split(/[,\s]+/).filter(Boolean), smtp_host: v.smtpHost.trim(), smtp_port: /^\d+$/.test(port) ? Number(port) : port, tls: v.tls, from: v.from.trim() };
+  if (v.username.trim()) out.username = v.username.trim();
+  return out;
+}
+
 function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; onClose: () => void }) {
   const m = useChannelMutations();
   const { toast, fromError } = useToast();
@@ -47,6 +55,12 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
   const [name, setName] = useState(channel?.name ?? '');
   const [url, setUrl] = useState(String(channel?.config.url ?? ''));
   const [to, setTo] = useState(Array.isArray(channel?.config.to) ? (channel!.config.to as string[]).join(', ') : '');
+  // An e-mail channel names its own SMTP relay: the API refuses one without smtp_host, from and to.
+  const [smtpHost, setSmtpHost] = useState(String(channel?.config.smtp_host ?? ''));
+  const [smtpPort, setSmtpPort] = useState(String(channel?.config.smtp_port ?? '587'));
+  const [tls, setTls] = useState(String(channel?.config.tls ?? 'starttls'));
+  const [from, setFrom] = useState(String(channel?.config.from ?? ''));
+  const [username, setUsername] = useState(String(channel?.config.username ?? ''));
   const [events, setEvents] = useState<ChannelEvent[]>(channel?.events ?? ['page.created', 'incident.critical']);
   const secretRef = useRef<HTMLInputElement>(null);
   const meta = KIND[kind];
@@ -54,7 +68,7 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
   async function save() {
     let secret = secretRef.current?.value ?? '';
     if (secretRef.current) secretRef.current.value = '';
-    const config: Record<string, unknown> = kind === 'webhook' ? { url: url.trim() } : kind === 'email' ? { to: to.split(/[,\s]+/).filter(Boolean) } : {};
+    const config: Record<string, unknown> = kind === 'webhook' ? { url: url.trim() } : kind === 'email' ? emailConfig({ to, smtpHost, smtpPort, tls, from, username }) : {};
     if (secret) config[meta.secret.name] = secret;
     // Creating a channel, or changing where it delivers, needs a fresh password confirmation (the API answers 403 REAUTH_REQUIRED without one).
     const reauthToken = await ensure(channel ? 'Confirm your identity to change where this channel delivers.' : 'Confirm your identity to add a notification channel.');
@@ -90,7 +104,18 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
         )}
         <Field label="Name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="On-call bridge" />}</Field>
         {kind === 'webhook' && <Field label="Endpoint URL" hint="https only. Deliveries are retried with backoff.">{(p) => <Input {...p} type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono" placeholder="https://hooks.example.com/triagepilot" />}</Field>}
-        {kind === 'email' && <Field label="Recipients" hint="Comma-separated.">{(p) => <Input {...p} value={to} onChange={(e) => setTo(e.target.value)} placeholder="soc-leads@acme.test" />}</Field>}
+        {kind === 'email' && (
+          <>
+            <Field label="Recipients" hint="Comma-separated, up to 20 addresses.">{(p) => <Input {...p} value={to} onChange={(e) => setTo(e.target.value)} placeholder="soc-leads@acme.test" />}</Field>
+            <Field label="From address">{(p) => <Input {...p} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="triagepilot@acme.test" />}</Field>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem]">
+              <Field label="SMTP server" hint="A hostname the platform is allowed to reach.">{(p) => <Input {...p} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} className="font-mono" placeholder="smtp.acme.test" />}</Field>
+              <Field label="Port">{(p) => <Input {...p} inputMode="numeric" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="font-mono" />}</Field>
+              <Field label="Encryption">{(p) => <Select {...p} value={tls} onChange={(e) => setTls(e.target.value)}><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None (plain)</option></Select>}</Field>
+            </div>
+            <Field label="SMTP username (optional)">{(p) => <Input {...p} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" className="font-mono" />}</Field>
+          </>
+        )}
         <SecretField label={meta.secret.label} hint={meta.secret.hint} isSet={isSet} inputRef={secretRef} name={`tp-ch-${meta.secret.name}`} />
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-muted">Events</legend>

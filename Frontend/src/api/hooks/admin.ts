@@ -258,7 +258,7 @@ export function normalizeManifest(raw: Record<string, unknown>): ConnectorTypeMa
     data_classification: (raw.data_classification as string | null | undefined) ?? null,
     // The API sends {label, format} (and, when it knows, `required`). A label that says "(optional)" is optional: the wizard must not demand it.
     secret: sec?.label
-      ? { label: sec.label.replace(/\s*\(optional\)\s*$/i, ''), format: sec.format, required: typeof (sec as { required?: unknown }).required === 'boolean' ? !!(sec as { required?: boolean }).required : !/optional/i.test(sec.label) }
+      ? { label: sec.label.replace(/\s*\(optional\)\s*$/i, ''), format: sec.format, required: typeof (sec as { required?: unknown }).required === 'boolean' ? !!(sec as { required?: boolean }).required : !/optional/i.test(sec.label) }
       : secretFieldRaw
         ? { label: String(secretFieldRaw.label), format: secretFieldRaw.help as string | undefined, required: !!secretFieldRaw.required }
         : null,

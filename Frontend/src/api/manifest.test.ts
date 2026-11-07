@@ -16,7 +16,16 @@ const WAZUH = {
 const BRIDGE = { type: 'webhook_action', title: 'Bridge', category: 'response', capabilities: ['actions', 'callback'], supported_actions: ['isolate_host'], secret: null,
   config_fields: [{ name: 'supported_actions', label: 'Actions', type: 'multi', required: false, default: ['isolate_host'], options: ['isolate_host', 'block_ip'] }] };
 
+// The webhook (push) manifest as the live API serves it: the signing secret is optional and says so in its label.
+const WEBHOOK = { type: 'webhook', title: 'Webhook (push)', category: 'custom', capabilities: ['push'], secret: { label: 'Signing secret (optional)', format: 'a long random string' },
+  config_fields: [{ name: 'sources', label: 'Sources covered by the signature', type: 'string', required: false }] };
+
 describe('connector manifest normalisation', () => {
+  it('a secret whose label says (optional) is not required, and the label loses the suffix', () => {
+    const m = normalizeManifest(WEBHOOK);
+    expect(m.secret).toEqual({ label: 'Signing secret', format: 'a long random string', required: false });
+    expect(normalizeManifest(WAZUH).secret?.required).toBe(true);
+  });
   it('maps the API shape to the wizard model', () => {
     const m = normalizeManifest(WAZUH);
     expect(m.name).toBe('Wazuh');

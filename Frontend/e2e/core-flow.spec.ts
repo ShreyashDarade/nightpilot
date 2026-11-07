@@ -104,8 +104,12 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
   await expect(outcome).toBeVisible({ timeout: 20_000 });
   const blocked = (await outcome.innerText()).includes('Execution blocked');
   if (blocked) {
-    await expect(page.getByText(/no active response connector is configured|response connector is paused/i).first()).toBeVisible();
-    test.info().annotations.push({ type: 'unverified', description: 'execution needs a real response connector (Wazuh active response or a signed webhook bridge) in this tenant; none is configured, so the API refused with CONNECTOR_UNAVAILABLE and the console showed it' });
+    // The API refuses honestly and says why. Each of these is a real answer of the real executor (Backend response/action_bridge.py, wazuh_runtime.py):
+    // no connector, a paused one, or a Wazuh manager that cannot act on this run's invented host (no matching or no active agent). "The action remains approved" is on all of them.
+    const reason = page.getByText(/no active response connector is configured|response connector is paused|the action remains approved|no matching Wazuh agent|Wazuh agent is not active|Wazuh manager/i).first();
+    await expect(reason).toBeVisible();
+    const said = (await reason.innerText()).replace(/\s+/g, ' ').slice(0, 300);
+    test.info().annotations.push({ type: 'unverified', description: `a real isolation needs a real Wazuh agent on the proposed host: the host in this run is invented, so the executor refused (API said: "${said}") and the console showed it. The approval and the refused attempt are what is verified.` });
   }
 
   // audit: the approval is always recorded; an execution (or the refused attempt) too when the API audits it

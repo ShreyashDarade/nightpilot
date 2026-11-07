@@ -141,10 +141,12 @@ test('compliance: audit sink verify, retention validation, export with checksums
   await expect.poll(async () => (await admin.get<{ days: { audit: number } }>('/v1/admin/retention')).data!.days.audit, { timeout: 20_000 }).toBe(before);
 
   await page.getByRole('tab', { name: 'Data export' }).click();
+  // Earlier runs leave exports in the list, so "a manifest is shown" proves nothing: this run's export is a manifest checksum that was not there before.
+  const manifestsBefore = new Set(await page.getByText(/Manifest sha256/).allInnerTexts());
   await page.getByRole('button', { name: 'Start full export' }).click();
   await confirmReauthIfAsked(page);
   await expect(page.getByText('Export started')).toBeVisible();
-  await expect(page.getByText(/Manifest sha256/)).toBeVisible({ timeout: 120_000 });
+  await expect.poll(async () => (await page.getByText(/Manifest sha256/).allInnerTexts()).filter((t) => !manifestsBefore.has(t)).length, { timeout: 120_000 }).toBeGreaterThan(0);
   await expect(page.getByRole('table', { name: /^Files in / }).getByText(/sha256 [0-9a-f]{16}/).first()).toBeVisible();
 
   await page.getByRole('tab', { name: 'Usage metering' }).click();

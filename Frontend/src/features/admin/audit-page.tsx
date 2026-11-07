@@ -155,7 +155,7 @@ export function AuditPage() {
           {last && <ExportVerification last={last} />}
           <div className="glass overflow-hidden">
             {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? <EmptyState icon={ScrollText} title="No audit events match" /> : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-cyan" tabIndex={0} role="region" aria-label="Audit events, scrollable table" /* keyboard access to the scroll area: axe scrollable-region-focusable */>
                 <table className="w-full min-w-[900px] text-sm" aria-label="Audit events">
                   <thead><tr className="border-b border-line/20 text-left">{['When', 'Actor', 'Action', 'Resource', 'Result', 'Correlation', 'Hash'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
                   <tbody>

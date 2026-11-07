@@ -36,10 +36,14 @@ for (const role of ROLES.filter((r): r is Exclude<RoleKey, 'viewer'> => r !== 'v
     const add = page.getByRole('button', { name: /^Add connector/ }).first();
     await expect(add).toBeVisible();
     expect(await add.isEnabled(), `${role}: Add connector`).toBe(holds(permissions, 'manageConnectors'));
-    // The API agrees. An empty body is invalid either way: holders of connectors:manage get 422, everyone else 403.
-    const w = await api(page, 'POST', '/v1/connectors', {});
-    if (holds(permissions, 'manageConnectors')) expect(w.status, JSON.stringify(w.error)).not.toBe(403);
-    else expect(w.status).toBe(403);
+    // The API agrees. Only roles WITHOUT the permission are probed, with a complete valid body: the answer must be 403 and nothing may be created.
+    // (A holder is not probed: the write would succeed and leave a connector behind; the console's enabled button above is their check.)
+    // Note: an empty body gets 422 for every role today (validation runs before the permission check), which is why the probe is complete.
+    if (!holds(permissions, 'manageConnectors')) {
+      const w = await api<{ id: string }>(page, 'POST', '/v1/connectors', { type: 'webhook', name: `e2e role probe ${role}`, config: {} });
+      if (w.status === 201 && w.data?.id) await api(page, 'DELETE', `/v1/connectors/${w.data.id}`); // the API let a forbidden role create one: clean up, then fail below
+      expect(w.status, `${role} must be refused with 403: ${JSON.stringify(w.error)}`).toBe(403);
+    }
   });
 }
 

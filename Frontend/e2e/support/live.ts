@@ -19,6 +19,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type RoleKey = 'viewer' | 'analyst' | 'responder' | 'manager' | 'admin' | 'auditor';
 export const BACKEND_ROLE: Record<RoleKey, string> = {
@@ -32,7 +33,8 @@ export const BACKEND_ROLE: Record<RoleKey, string> = {
 export const ROLES = Object.keys(BACKEND_ROLE) as RoleKey[];
 
 export const BASE_URL = process.env.E2E_BASE_URL;
-const REPO_ROOT = path.resolve(__dirname, '../../..');
+// The package is an ES module: no __dirname. This file is Frontend/e2e/support/live.ts, so the repository root is three levels up.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** Skips the whole file with a clear reason when the suite is pointed at nothing. Call at the top of every spec. */
 export function requireLiveStack() {

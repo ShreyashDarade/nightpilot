@@ -39,8 +39,14 @@ export function errorInfo(error: unknown): { title: string; message: string; cod
   if (error instanceof ApiError) {
     const forbidden = error.status === 403;
     // Overload shedding: not a fault, just "come back in a moment" (Retry-After seconds).
-    if (error.status === 503) {
+    // "Busy" means a shed response (Retry-After / X-Shed / code OVERLOADED) or a bare proxy 503 with no API error body (code HTTP_503). Any other
+    // 503 is the API reporting that something it needs is unavailable (for example CONNECTOR_UNAVAILABLE: no response connector is configured):
+    // show the API's own words, not "try again".
+    if (error.status === 503 && (error.shed !== undefined || error.retryAfter !== undefined || error.code === 'OVERLOADED' || error.code.startsWith('HTTP_'))) {
       return { title: 'The system is busy', message: busyMessage(error.retryAfter), code: error.code, requestId: error.requestId, forbidden: false, busy: true };
+    }
+    if (error.status === 503) {
+      return { title: 'Not available right now', message: error.message, code: error.code, requestId: error.requestId, forbidden: false };
     }
     if (error.status === 429 || error.code === 'RATE_LIMITED') {
       return { title: 'Too many attempts', message: rateLimitMessage(error.retryAfter), code: error.code, requestId: error.requestId, forbidden: false };

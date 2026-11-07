@@ -59,7 +59,7 @@
   --violet: 124 58 237;
   --violet-text: 88 28 190;
   --violet-ink: 255 255 255;
-  --sev-critical: 172 20 40;
+  --sev-critical: 160 18 36; /* was 172 20 40: 4.45:1 on the /20 chip tint, under the 4.5:1 AA minimum (axe color-contrast on /incidents); 4.88:1 now */
   --sev-high: 150 52 6;
   --sev-medium: 118 70 4;
   --sev-low: 2 84 132;

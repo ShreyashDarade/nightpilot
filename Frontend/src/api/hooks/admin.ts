@@ -116,8 +116,9 @@ export function useChannelMutations() {
     void qc.invalidateQueries({ queryKey: ['notification-deliveries'] });
   };
   return {
-    create: useMutation({ mutationFn: ({ key, ...b }: Omit<NotificationChannel, 'id' | 'last_delivery'> & { key?: string }) => unwrap(http.post<NotificationChannel>('/v1/notification-channels', b, { idempotencyKey: key })), onSuccess: inv }),
-    patch: useMutation({ mutationFn: ({ id, ...b }: Partial<NotificationChannel> & { id: string }) => unwrap(http.patch<NotificationChannel>(`/v1/notification-channels/${id}`, b)), onSuccess: inv }),
+    // The API treats creating a channel, and changing where one delivers (config / secret), as a re-authentication moment (X-Reauth-Token).
+    create: useMutation({ mutationFn: ({ key, reauthToken, ...b }: Omit<NotificationChannel, 'id' | 'last_delivery'> & { key?: string; reauthToken?: string }) => unwrap(http.post<NotificationChannel>('/v1/notification-channels', b, { idempotencyKey: key, reauthToken })), onSuccess: inv }),
+    patch: useMutation({ mutationFn: ({ id, reauthToken, ...b }: Partial<NotificationChannel> & { id: string; reauthToken?: string }) => unwrap(http.patch<NotificationChannel>(`/v1/notification-channels/${id}`, b, { reauthToken })), onSuccess: inv }),
     test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-channels/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: inv }),
     retryDelivery: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<NotificationDelivery>(`/v1/notification-deliveries/${id}/retry`, undefined, { idempotencyKey: key })), onSuccess: inv }),
   };
@@ -255,8 +256,9 @@ export function normalizeManifest(raw: Record<string, unknown>): ConnectorTypeMa
     retry_policy: (raw.retry_policy as string | null | undefined) ?? null,
     known_limitations: arr(raw.known_limitations),
     data_classification: (raw.data_classification as string | null | undefined) ?? null,
+    // The API sends {label, format} (and, when it knows, `required`). A label that says "(optional)" is optional: the wizard must not demand it.
     secret: sec?.label
-      ? { label: sec.label, format: sec.format, required: true }
+      ? { label: sec.label.replace(/\s*\(optional\)\s*$/i, ''), format: sec.format, required: typeof (sec as { required?: unknown }).required === 'boolean' ? !!(sec as { required?: boolean }).required : !/optional/i.test(sec.label) }
       : secretFieldRaw
         ? { label: String(secretFieldRaw.label), format: secretFieldRaw.help as string | undefined, required: !!secretFieldRaw.required }
         : null,

@@ -23,17 +23,17 @@ test.describe('wired backend routes', () => {
     await goTo(page, '/integrations', /Integrations/);
     await page.getByRole('button', { name: 'Add connector' }).click();
     const w = page.getByRole('dialog', { name: 'Add a connector' });
-    await w.getByRole('radio', { name: /Wazuh/ }).click();
+    await w.getByRole('radio', { name: /^Wazuh(?! active response)/ }).click(); // "Wazuh" (intake), not "Wazuh active response"
     await w.getByRole('button', { name: 'Next' }).click();
     await w.getByRole('checkbox', { name: /I have reviewed/ }).check();
     await w.getByRole('button', { name: 'Next' }).click();
     await w.getByLabel('Name', { exact: true }).fill(NAME);
-    await w.getByLabel('Wazuh indexer URL').fill(process.env.E2E_WAZUH_URL ?? 'https://wazuh.indexer.invalid:9200');
+    await w.getByLabel('Wazuh indexer URL').fill(process.env.E2E_WAZUH_URL ?? 'https://wazuh-indexer:9200');
     await w.getByLabel('Indexer credentials').fill(`triagepilot:${randomUUID()}`);
     await w.getByRole('button', { name: 'Create and test' }).click();
     // The test result is whatever the real connector test says (an unreachable host fails honestly); the wizard must show one of them.
     await expect(w.getByText(/Connection test passed|Connection test failed|Test failed/i).first()).toBeVisible({ timeout: 60_000 });
-    await w.getByRole('button', { name: 'Done' }).click();
+    await w.getByRole('button', { name: 'Close', exact: true }).click(); // step 3 offers Backfill / Close; "Done" exists only on the backfill step
 
     const admin = await as(page, 'admin');
     const conn = ((await admin.get<{ id: string; name: string }[]>('/v1/connectors')).data ?? []).find((c) => c.name === NAME);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, as, bearer, goTo, reauthPassword, requireLiveStack, signIn } from './support/live';
+import { api, as, bearer, confirmReauthIfAsked, goTo, requireLiveStack, signIn } from './support/live';
 
 /**
  * The six console-only flows, driven through the real UI on the LIVE stack, each followed by a check of the API's own state.
@@ -22,16 +22,6 @@ test.use({ trace: 'off' });
 
 const stamp = () => `e2e-${Date.now().toString(36)}`;
 const unverified = (why: string) => test.info().annotations.push({ type: 'unverified', description: why });
-
-/** The password re-prompt appears only when no re-authentication from the last 5 minutes is cached; fill it if it shows up. */
-async function confirmReauthIfAsked(page: Page) {
-  const dlg = page.getByRole('dialog', { name: 'Confirm your password' });
-  if (await dlg.isVisible({ timeout: 4_000 }).catch(() => false)) {
-    await dlg.getByLabel('Password').fill(reauthPassword());
-    await dlg.getByRole('button', { name: 'Confirm' }).click();
-    await expect(dlg).toBeHidden({ timeout: 30_000 });
-  }
-}
 
 test('connector wizard: creates a webhook (push) connector from its manifest, tests it, and the API lists it', async ({ page }) => {
   await signIn(page, 'admin');
@@ -57,7 +47,7 @@ test('connector wizard: creates a webhook (push) connector from its manifest, te
     expect(made, 'the connector the wizard created is in GET /v1/connectors').toBeTruthy();
     id = made!.id;
     expect(made!.type).toBe('webhook');
-    await w.getByRole('button', { name: 'Close' }).click();
+    await w.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.getByText(name).first()).toBeVisible();
   } finally {
     if (id) await api(page, 'DELETE', `/v1/connectors/${id}`, undefined, { Authorization: bearer(await tokenOf(page)) });
@@ -117,6 +107,7 @@ test('notification channel: create an email channel in the UI, send a real test 
     await d.getByLabel('Name', { exact: true }).fill(name);
     await d.getByLabel('Recipients').fill(recipient);
     await d.getByRole('button', { name: 'Save channel' }).click();
+    await confirmReauthIfAsked(page); // creating a channel is a re-authentication moment in the API
     await expect(page.getByText('Channel created')).toBeVisible({ timeout: 30_000 });
 
     const list = await admin.get<{ id: string; name: string; kind: string; config: Record<string, unknown> }[]>('/v1/notification-channels');

@@ -68,8 +68,11 @@ test('connector setup wizard reads the manifests', async ({ page }) => {
   await goTo(page, '/integrations', /Integrations/);
   await page.getByRole('button', { name: 'Add connector' }).click();
   const w = page.getByRole('dialog', { name: 'Add a connector' });
-  const t = types.find((x) => x.type === 'wazuh') ?? types.find((x) => x.type === 'elastic')!;
-  await w.getByRole('radio', { name: new RegExp(`^${t.name}`) }).click();
+  // Pick a type whose title is not the start of another type's title (the API now serves both "Wazuh intake" and "Wazuh active
+  // response", so a bare /^Wazuh/ matches two radios and Playwright's strict mode refuses it).
+  const unique = (x: { type: string; name: string }) => !types.some((y) => y.type !== x.type && y.name.startsWith(x.name));
+  const t = types.find((x) => x.type === 'wazuh' && unique(x)) ?? types.find((x) => x.type === 'elastic' && unique(x)) ?? types.find((x) => x.type === 'wazuh') ?? types.find((x) => x.type === 'elastic')!;
+  await w.getByRole('radio', { name: new RegExp(`^${t.name}`) }).first().click(); // titles are plain words: no regex escaping needed
   await w.getByRole('button', { name: 'Next' }).click();
   await expect(w.getByRole('heading', { name: 'Required scopes' })).toBeVisible();
   await expect(w.getByText(/Licensing:/)).toBeVisible();

@@ -30,7 +30,17 @@ async function watch(page: Page) {
 }
 
 test('the edge sends a strict CSP with report-uri, the console raises no violation, and a violation is reported', async ({ page }) => {
+  test.setTimeout(240_000); // the delivery wait below can take up to 90 s
   const { collect, reports } = await watch(page);
+  // With `report-to csp` in the policy Chromium sends violations through the Reporting API (a batched request made by the browser's
+  // network service), which page.on('request') never sees. The DevTools protocol exposes the Reporting API queue, so ask it.
+  const cdp = await page.context().newCDPSession(page);
+  const queued: { type: string; destination: string; id: string }[] = [];
+  const delivered = new Set<string>();
+  cdp.on('Network.reportingApiReportAdded', (e: { report: { id: string; type: string; destination: string } }) => queued.push(e.report));
+  cdp.on('Network.reportingApiReportUpdated', (e: { report: { id: string; status: string } }) => e.report.status === 'Success' && delivered.add(e.report.id));
+  await cdp.send('Network.enable');
+  await cdp.send('Network.enableReportingApi', { enable: true });
   const res = await page.goto('/login');
   const csp = res?.headers()['content-security-policy'];
   test.skip(!csp, 'no CSP header: not the Caddy edge (a dev server does not send one)');
@@ -78,6 +88,7 @@ test('the edge sends a strict CSP with report-uri, the console raises no violati
 
   // Deliberate violation, after the clean count: an injected inline script must be blocked and reported to report-uri.
   const before = reports.length;
+  const queuedBefore = queued.length;
   await page.evaluate(() => {
     const s = document.createElement('script');
     s.textContent = 'window.__probe = 1';
@@ -85,5 +96,16 @@ test('the edge sends a strict CSP with report-uri, the console raises no violati
   });
   await expect.poll(async () => (await collect()).length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as unknown as { __probe?: number }).__probe)).toBeUndefined();
-  await expect.poll(() => reports.length - before, { timeout: 10_000 }).toBeGreaterThan(0);
+  // Reported: the browser queued a csp-violation report for the endpoint named in the header ("csp" -> /csp-report), or, in a browser that
+  // honours only report-uri, made the POST itself.
+  await expect
+    .poll(() => reports.length - before + queued.slice(queuedBefore).filter((r) => r.type === 'csp-violation' && r.destination === 'csp').length, { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  // Delivery: Chromium batches reports (about a minute). Wait for the browser to say it was delivered; if it is not delivered inside the
+  // wait, say so: the edge's own access log (Caddy, /csp-report) is then the place to confirm it, and this run does not claim it.
+  const sent = await expect
+    .poll(() => delivered.size, { timeout: 90_000, intervals: [3_000] })
+    .toBeGreaterThan(0)
+    .then(() => true, () => false);
+  if (!sent) test.info().annotations.push({ type: 'unverified', description: 'the violation report was queued for /csp-report but the browser had not reported it delivered within 90 s; confirm in the Caddy access log' });
 });

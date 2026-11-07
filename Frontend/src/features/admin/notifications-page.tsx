@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { cn } from '@/lib/ui/cn';
+import { useReauth } from '@/components/reauth';
 import { useIntentKey } from '@/lib/domain/intent';
 import { denyReason } from '@/lib/auth/permissions';
 
@@ -41,6 +42,7 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
   const m = useChannelMutations();
   const { toast, fromError } = useToast();
   const intent = useIntentKey();
+  const { ensure, dialog: reauthDialog } = useReauth();
   const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? 'webhook');
   const [name, setName] = useState(channel?.name ?? '');
   const [url, setUrl] = useState(String(channel?.config.url ?? ''));
@@ -54,10 +56,16 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
     if (secretRef.current) secretRef.current.value = '';
     const config: Record<string, unknown> = kind === 'webhook' ? { url: url.trim() } : kind === 'email' ? { to: to.split(/[,\s]+/).filter(Boolean) } : {};
     if (secret) config[meta.secret.name] = secret;
+    // Creating a channel, or changing where it delivers, needs a fresh password confirmation (the API answers 403 REAUTH_REQUIRED without one).
+    const reauthToken = await ensure(channel ? 'Confirm your identity to change where this channel delivers.' : 'Confirm your identity to add a notification channel.');
+    if (!reauthToken) {
+      if (secretRef.current && secret) secretRef.current.value = secret; // cancelled: give the user's typed secret back instead of losing it
+      return;
+    }
     secret = '';
     try {
-      if (channel) await m.patch.mutateAsync({ id: channel.id, name, events, config });
-      else await m.create.mutateAsync({ kind, name, events, config, enabled: true, key: intent.key });
+      if (channel) await m.patch.mutateAsync({ id: channel.id, name, events, config, reauthToken });
+      else await m.create.mutateAsync({ kind, name, events, config, enabled: true, key: intent.key, reauthToken });
       intent.reset();
       toast({ tone: 'success', title: channel ? 'Channel updated' : 'Channel created', description: 'Secrets are stored write-only and never shown again.' });
       onClose();
@@ -96,6 +104,7 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
           </div>
         </fieldset>
       </form>
+      {reauthDialog}
     </Dialog>
   );
 }

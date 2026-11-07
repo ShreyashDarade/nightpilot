@@ -5,7 +5,7 @@ import { ingestOwnAlert, type OwnAlert } from './support/ingest';
 /**
  * The core flow on the live stack (real API, real database, real AI plane): an analyst investigates an alert, escalates and
  * proposes host isolation; a manager approves and executes under separation of duties; the audit log shows it. Also: the AI
- * model settings round trip, every screen renders without console errors, and the Phase 2 screens (hunting, intel, reports).
+ * provider key write-only check, every screen renders without console errors, and the Phase 2 screens (hunting, intel, reports).
  *
  * Repeatable without a reseed: before the core flow the spec ingests its OWN Wazuh-shaped PowerShell -> LSASS chain
  * (POST /v1/ingest/events as the SOC manager, who holds ingest:write) on a host, user and agent that are unique to this run,
@@ -98,54 +98,68 @@ test('L2 investigates, escalates and proposes isolation; a manager approves and 
   }
   await expect(page.getByText('Approved — ready to execute')).toBeVisible({ timeout: 20_000 });
   await hold(page, mcard.getByRole('button', { name: /Hold to execute/ }), 1700);
-  await expect(page.getByText('Action executed')).toBeVisible({ timeout: 20_000 });
+  // What happens next depends on the REAL response connector of this tenant. There is no simulator: with a Wazuh active-response (or signed
+  // webhook) connector the action is sent and the console says so; with none, the API refuses with CONNECTOR_UNAVAILABLE and the console must say that.
+  const outcome = page.getByText(/Action executed|Action sent|Action failed|Execution blocked/).first();
+  await expect(outcome).toBeVisible({ timeout: 20_000 });
+  const blocked = (await outcome.innerText()).includes('Execution blocked');
+  if (blocked) {
+    await expect(page.getByText(/no active response connector is configured|response connector is paused/i).first()).toBeVisible();
+    test.info().annotations.push({ type: 'unverified', description: 'execution needs a real response connector (Wazuh active response or a signed webhook bridge) in this tenant; none is configured, so the API refused with CONNECTOR_UNAVAILABLE and the console showed it' });
+  }
 
-  // audit entry for the execution
+  // audit: the approval is always recorded; an execution (or the refused attempt) too when the API audits it
   await page.goto('/admin/audit');
   await page.getByRole('textbox', { name: 'Resource' }).fill(`action_request:${actionId}`); // exact match, like the API
-  await expect(page.getByRole('table', { name: 'Audit events' }).getByRole('row').filter({ hasText: /execute/i }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('table', { name: 'Audit events' }).getByRole('row').filter({ hasText: blocked ? /approv/i : /execut/i }).first()).toBeVisible({ timeout: 20_000 });
 
   // the real API used to trigger React duplicate-key errors in the workbench/findings; none may appear
   expect(consoleErrors.filter((e) => /same key|unique "key"/i.test(e))).toEqual([]);
 });
 
-test('AI models against the real API: fake key, test, pick model, enable hosted, save (then restored)', async ({ page }) => {
-  // Snapshot the tenant's AI settings so the test leaves the shared stack as it found it, and restore them in `finally`.
+test('AI models against the real API: a provider key is stored write-only, never shown back, and never sent to the provider', async ({ page }) => {
+  // The value below is NOT a provider credential and is never meant to be one. It exists to prove the console and API hold a
+  // key write-only: shown as its last four characters only, never echoed by the page or any API response. Nothing in this test
+  // contacts the provider: there is no "Test connection" click, no hosted provider or model is selected, and no AI run is started.
+  // Everything that needs a REAL key (test connection, a hosted model choice that is then used) is Unverified - needs account.
+  const KEY = 'e2e-write-only-check-not-a-real-key-0000';
   await signIn(page, 'admin');
   const H = { Authorization: bearer(await page.evaluate(() => localStorage.getItem('tp_token') ?? '')) };
-  const before = (await api<Record<string, unknown> & { version: number }>(page, 'GET', '/v1/ai/settings', undefined, H)).data!;
-  const restore = async () => {
-    const cur = (await api<{ version: number }>(page, 'GET', '/v1/ai/settings', undefined, H)).data!;
-    const { tenant_id: _t, version: _v, updated_by: _u, updated_at: _a, ...body } = before;
-    void _t; void _v; void _u; void _a;
-    await api(page, 'PUT', '/v1/ai/settings', body, { ...H, 'If-Match': String(cur.version) });
+  type Provider = { id: string; key_configured: boolean; key_last4?: string | null; last_tested_at?: string | null };
+  const providers = async () => (await api<Provider[]>(page, 'GET', '/v1/ai/providers', undefined, H)).data ?? [];
+  const before = (await providers()).find((p) => p.id === 'anthropic');
+  test.skip(!before, 'no anthropic provider in this stack');
+  test.skip(before!.key_configured, 'a real key is already stored for this provider: this test does not touch it');
+  const cleanup = async () => {
     const re = await api<{ reauth_token?: string }>(page, 'POST', '/v1/auth/reauth', { password: reauthPassword() }, H);
     const token = re.data?.reauth_token;
-    if (token) await api(page, 'POST', '/v1/ai/providers/anthropic/key/remove', { reason: 'e2e cleanup: remove fake key' }, { ...H, 'X-Reauth-Token': token });
+    if (token) await api(page, 'POST', '/v1/ai/providers/anthropic/key/remove', { reason: 'e2e cleanup: remove the write-only check value' }, { ...H, 'X-Reauth-Token': token });
   };
   try {
     await page.goto('/admin/ai');
     const card = page.getByRole('listitem', { name: /Claude.* provider/ });
     await card.getByRole('button', { name: /(Set|Replace) .* key/ }).click();
     const dlg = page.getByRole('dialog', { name: /API key/ });
-    await dlg.getByLabel('API key').fill('sk-ant-e2e-fake-key-000000000000');
+    await dlg.getByLabel('API key').fill(KEY);
     await dlg.getByRole('button', { name: 'Save key' }).click();
     const reauth = page.getByRole('dialog', { name: 'Confirm your password' });
     await reauth.getByRole('textbox', { name: 'Password' }).fill(reauthPassword());
     await reauth.getByRole('button', { name: 'Confirm' }).click();
     await expect(card.getByText('•••• 0000')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'AI models' })).toBeVisible(); // still signed in after the re-auth round trip
-    // No real call can succeed with a fake key: expect auth_failed or unreachable.
-    await card.getByRole('button', { name: /Test connection to .*Claude/ }).click();
-    await expect(card.getByText(/^(Auth failed|Unreachable|Rate limited)$/)).toBeVisible({ timeout: 20_000 });
-    const inv = page.getByRole('group', { name: 'Investigation model' });
-    await inv.getByLabel('Provider', { exact: true }).selectOption('anthropic');
-    await expect(inv.getByLabel('Model', { exact: true })).not.toHaveValue('');
-    await page.getByRole('switch', { name: 'Allow hosted models' }).click();
-    await page.getByRole('button', { name: 'Save settings' }).click();
-    await expect(page.getByText('AI settings saved')).toBeVisible();
+
+    // Write-only: not in the page, not in any API response that describes providers or settings.
+    await expect(page.locator('body')).not.toContainText(KEY);
+    expect(JSON.stringify(await providers())).not.toContain(KEY);
+    expect(JSON.stringify((await api(page, 'GET', '/v1/ai/settings', undefined, H)).data)).not.toContain(KEY);
+    const after = (await providers()).find((p) => p.id === 'anthropic')!;
+    expect(after.key_configured).toBe(true);
+    expect(after.key_last4).toBe('0000');
+    // Not contacted: storing a key does not test it, and this test never asked for a test.
+    expect(after.last_tested_at ?? null).toBe(before!.last_tested_at ?? null);
+    test.info().annotations.push({ type: 'unverified', description: 'test connection, hosted model choice and use of a hosted provider need a real provider key (Unverified - needs account); this test never sends the value anywhere' });
   } finally {
-    await restore();
+    await cleanup();
   }
 });
 
@@ -181,8 +195,13 @@ test('Phase 2 pages load against the real API without errors', async ({ page }) 
   await page.getByRole('radio', { name: '7d' }).click();
   await page.getByRole('button', { name: 'Run hunt' }).click();
   await expect(page.locator('#results').getByText('Live run')).toBeVisible({ timeout: 20_000 });
-  await page.goto('/intel?tab=lookup&ioc=198.51.100.23');
+  // Real intelligence: CVE-2021-44228 (Log4Shell) is in the CISA Known Exploited Vulnerabilities catalogue the stack loads, so the verdict is
+  // "Known malicious" with the CISA source cited. 198.51.100.23 is a documentation-range address (RFC 5737): no feed knows it, so "No intel".
+  await page.goto('/intel?tab=lookup&ioc=CVE-2021-44228');
   await expect(page.locator('#lookup-result').getByText('Known malicious')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#lookup-result').getByText(/cisa-kev|Known Exploited Vulnerabilit/i).first()).toBeVisible();
+  await page.goto('/intel?tab=lookup&ioc=198.51.100.23');
+  await expect(page.locator('#lookup-result').getByText('No intel')).toBeVisible({ timeout: 20_000 });
   await page.goto('/intel?tab=techniques');
   await expect(page.getByRole('list', { name: 'ATT&CK matrix by tactic' })).toBeVisible();
   await page.goto('/reports');

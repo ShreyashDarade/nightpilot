@@ -73,9 +73,13 @@ function ApprovalCard({ a }: { a: ActionRequest }) {
   }
   async function execute() {
     try {
-      await m.execute.mutateAsync({ id: a.id, key: execKey.key });
+      const r = await m.execute.mutateAsync({ id: a.id, key: execKey.key });
       execKey.reset();
-      toast({ tone: 'success', title: 'Action executed', description: 'The simulated EDR connector reported success.' });
+      // Say what the API reports, not what we hope happened: a response connector may only have queued the command so far.
+      const via = typeof r.result?.connector === 'string' ? ` via ${r.result.connector}` : '';
+      if (r.status === 'executed') toast({ tone: 'success', title: 'Action executed', description: `${actionTypeLabel[a.action_type]} on ${a.target} ran${via} and was confirmed.` });
+      else if (r.status === 'failed') toast({ tone: 'error', title: 'Action failed', description: `${actionTypeLabel[a.action_type]} on ${a.target} did not complete${via}. See the action's result.` });
+      else toast({ tone: 'info', title: 'Action sent', description: `${actionTypeLabel[a.action_type]} on ${a.target} was sent${via}; status is ${actionStatusLabel[r.status].toLowerCase()} until the connector confirms.` });
     } catch (e) {
       fromError(e, 'Execution blocked');
     }

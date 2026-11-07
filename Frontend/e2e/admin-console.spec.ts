@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, signOut } from './support/live';
 
 /**
@@ -13,7 +14,7 @@ requireLiveStack();
 test.setTimeout(240_000);
 test.use({ trace: 'off' });
 
-const REPO = path.resolve(__dirname, '../..');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'); // the package is an ES module: no __dirname
 /** A real rule from the SigmaHQ dataset (data/datasets/sigma). It is known to pass the product's validator and engine. */
 const SIGMA_FILE = path.join(REPO, 'data/datasets/sigma/rules/rules/windows/process_creation/proc_creation_win_certutil_download_direct_ip.yml');
 
@@ -45,8 +46,9 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
   yaml = yaml.replace(/^id: .+$/m, `id: ${randomUUID()}`).replace(/^title: .+$/m, `title: ${title}`);
   yaml += `\nfixtures: ${JSON.stringify(fixtures())}\n`;
 
-  await signIn(page, 'manager');
-  const managerId = (await (await as(page, 'manager')).get<{ user: { id: string } }>('/v1/me')).data!.user.id;
+  // The API refuses promotion by the rule's author (PERMISSION_DENIED, author_cannot_promote), so three different people take part:
+  // a responder imports and tests the rule, a SOC manager requests promotion, an admin approves.
+  await signIn(page, 'responder');
   await goTo(page, '/rules', /Detection rules/);
   await page.getByRole('button', { name: 'Import Sigma' }).click();
   const imp = page.getByRole('dialog', { name: 'Import a Sigma rule' });
@@ -55,8 +57,8 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
   const rule = page.getByRole('dialog', { name: title });
   await expect(rule.getByRole('link', { name: 'T1105' })).toBeVisible({ timeout: 30_000 });
   await expect(rule.getByRole('button', { name: 'Request promotion' })).toBeDisabled(); // untested
-  const mgr = await as(page, 'manager');
-  const listed = async () => ((await mgr.get<{ id: string; title: string; status: string; version: number; promoted_by: string | null; promotion: { requested_by: string } | null; last_test: { passed: boolean } | null }[]>('/v1/rules')).data ?? []).find((r) => r.title === title);
+  const author = await as(page, 'responder');
+  const listed = async () => ((await author.get<{ id: string; title: string; status: string; version: number; promoted_by: string | null; promotion: { requested_by: string } | null; last_test: { passed: boolean } | null }[]>('/v1/rules')).data ?? []).find((r) => r.title === title);
   let row = await listed();
   expect(row, 'the imported rule is in GET /v1/rules').toBeTruthy();
   expect(row).toMatchObject({ status: 'draft', promoted_by: null, promotion: null, last_test: null });
@@ -66,11 +68,24 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
   row = await listed();
   expect(row).toMatchObject({ status: 'testing', last_test: { passed: true } });
 
-  await rule.getByRole('button', { name: 'Request promotion' }).click();
+  // A responder holds no promotion permission: the console disables the button and the API refuses with 403.
+  await expect(rule.getByRole('button', { name: 'Request promotion' })).toBeDisabled();
+  expect((await author.post(`/v1/rules/${row!.id}/promote`)).status, 'the responder is refused by the API').toBe(403);
+  await page.keyboard.press('Escape');
+
+  // A different person, the SOC manager, requests promotion.
+  await signOut(page);
+  await signIn(page, 'manager');
+  const managerId = (await (await as(page, 'manager')).get<{ user: { id: string } }>('/v1/me')).data!.user.id;
+  const mgr = await as(page, 'manager');
+  await goTo(page, '/rules', /Detection rules/);
+  await page.getByRole('button', { name: title }).click();
+  const rule2 = page.getByRole('dialog', { name: title });
+  await rule2.getByRole('button', { name: 'Request promotion' }).click();
   await expect(page.getByText('Promotion requested')).toBeVisible();
   // the proposer cannot approve their own request (UI) and the API refuses it too
-  await expect(rule.getByRole('button', { name: 'Approve promotion' })).toBeDisabled();
-  await expect(rule.getByText(/Two-person rule: you requested this promotion/)).toBeVisible();
+  await expect(rule2.getByRole('button', { name: 'Approve promotion' })).toBeDisabled();
+  await expect(rule2.getByText(/Two-person rule: you requested this promotion/)).toBeVisible();
   row = await listed();
   expect(row!.promotion?.requested_by).toBe(managerId);
   const self = await mgr.post(`/v1/rules/${row!.id}/promote`);

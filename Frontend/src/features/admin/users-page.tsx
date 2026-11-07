@@ -1,5 +1,7 @@
-import { Building2, Copy, KeyRound, LogOut, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { Building2, Copy, KeyRound, LogOut, MonitorSmartphone, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { qkSessions, sessionMethodLabel, useUserSessions } from '@/api/hooks/account';
 import { useAdminMutations, useAdminUsers, useScimTokens } from '@/api/hooks/admin';
 import type { AdminUser, Role, ScimToken } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -12,6 +14,7 @@ import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/f
 import { Field, Input, Select } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/components/ui/overlay';
 import { useIntentKey } from '@/lib/domain/intent';
+import { parseUserAgent } from '@/lib/domain/user-agent';
 import { PortalSettingsPanel } from './portal-settings';
 import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/auth/permissions';
 import { ApiError } from '@/api/client';
@@ -74,12 +77,44 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** One user's live sessions (users:manage, same tenant). The user-agent and address are what the server saw at sign-in; there is no location. */
+function UserSessionsDialog({ user, onClose, onRevoke }: { user: AdminUser; onClose: () => void; onRevoke: () => void }) {
+  const q = useUserSessions(user.id);
+  const rows = q.data ?? [];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Sessions of ${user.display_name}`} description={user.email} width="max-w-4xl"
+      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button variant="danger" onClick={onRevoke} disabled={rows.length === 0}><LogOut className="h-4 w-4" aria-hidden /> Revoke all sessions</Button></>}>
+      {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <ErrorState error={q.error} compact onRetry={() => void q.refetch()} /> : rows.length === 0 ? <EmptyState icon={MonitorSmartphone} title="No active sessions" /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm" aria-label={`Sessions of ${user.email}`}>
+            <thead><tr className="border-b border-line/20 text-left">{['Device', 'IP address', 'Sign-in method', 'Signed in', 'Last active', 'Expires'].map((h) => <th key={h} scope="col" className="label-caps px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b border-line/10">
+                  <td className="px-3 py-2 font-medium" title={r.user_agent ?? undefined}>{parseUserAgent(r.user_agent).label}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.ip ?? <span className="text-subtle">Unknown</span>}</td>
+                  <td className="px-3 py-2"><Pill>{sessionMethodLabel(r.method)}</Pill></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-subtle"><Time iso={r.created_at} /></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-subtle"><Time iso={r.last_seen_at} /></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs text-subtle"><Time iso={r.expires_at} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
   const s = useSession();
   const m = useAdminMutations();
   const { toast, fromError } = useToast();
   const revokeKey = useIntentKey();
   const { ensure, dialog } = useReauth();
+  const qc = useQueryClient();
+  const [viewSessions, setViewSessions] = useState(false);
   const me = s.userId;
   async function patch(change: { role?: Role; status?: 'active' | 'disabled' }, label: string) {
     const blocked = userChangeBlock(u, change, me, all);
@@ -104,6 +139,7 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
       const r = await m.revokeSessions.mutateAsync({ id: u.id, key: revokeKey.key });
       revokeKey.reset();
       toast({ tone: 'success', title: 'Sessions revoked', description: `${r.revoked} active session${r.revoked === 1 ? '' : 's'} for ${u.email} ended. Refresh tokens are invalidated.` });
+      void qc.invalidateQueries({ queryKey: qkSessions.user(u.id) });
     } catch (e) {
       fromError(e, 'Could not revoke sessions');
     }
@@ -138,8 +174,10 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
           ) : (
             <Button size="xs" variant="ghost" onClick={() => void patch({ status: 'active' }, 'User re-enabled')} aria-label={`Enable ${u.email}`}>Enable</Button>
           )}
+          <Button size="xs" variant="ghost" onClick={() => setViewSessions(true)} aria-label={`View sessions for ${u.email}`}><MonitorSmartphone className="h-3 w-3" aria-hidden /> Sessions</Button>
           <Button size="xs" variant="ghost" onClick={() => void revoke()} aria-label={`Revoke sessions for ${u.email}`}><LogOut className="h-3 w-3" aria-hidden /> Revoke sessions</Button>
         </div>
+        {viewSessions && <UserSessionsDialog user={u} onClose={() => setViewSessions(false)} onRevoke={() => void revoke()} />}
         {dialog}
       </td>
     </tr>

@@ -562,6 +562,7 @@ class IntakeConsumer:
                         created[out.alert_id] = out.created_info
                     if out.alert_id and out.event is not None:
                         arrived.setdefault(out.alert_id, []).append(out.event)
+                    new_alerts += out.merge_derived(created, arrived)
                 elif out.status == "duplicate":
                     duplicates += 1
                 else:

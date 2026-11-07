@@ -38,6 +38,7 @@ from triagepilot_api.investigations.kill_switch import engaged_for, state_dict
 from triagepilot_api.investigations.runs import request_cancel
 from triagepilot_api.routes.helpers import (
     MAX_LIMIT,
+    Cursor,
     decode_cursor,
     get_or_404,
     idem_lookup,
@@ -113,7 +114,7 @@ def _inc_summary(r: IncidentRow, entity_count: int | None = None) -> IncidentSum
 
 @router.get("/incidents", response_model=Envelope[list[IncidentSummary]])
 def list_incidents(ctx: RequestContext = Depends(current), status: str | None = None, min_priority: Priority | None = None,
-                   limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
+                   limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
     ctx.require(Permission.INCIDENTS_READ, "incidents")
     off = decode_cursor(cursor)
     stmt = select(IncidentRow).where(IncidentRow.tenant_id == ctx.tenant_id, IncidentRow.status != "merged")
@@ -156,7 +157,7 @@ class ReviewItem(AlertSummary):
 
 
 @router.get("/review-queue", response_model=Envelope[list[ReviewItem]])
-def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
+def review_queue(ctx: RequestContext = Depends(current), limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
     """Low-score + low-completeness alerts: routed to a human, never auto-suppressed (route:human_review)."""
     ctx.require(Permission.ALERTS_READ, "review-queue")
     off = decode_cursor(cursor)

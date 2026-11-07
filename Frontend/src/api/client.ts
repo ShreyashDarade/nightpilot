@@ -127,6 +127,11 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
     }
     throw err;
   }
+  // 204 No Content (DELETE routes): no body to parse; the data is undefined and the request id comes from the header.
+  if (res.status === 204) {
+    lastRequestId = res.headers.get('X-Request-ID') ?? lastRequestId;
+    return { data: undefined as T, meta: { request_id: lastRequestId ?? '' } };
+  }
   const env = (await res.json()) as Envelope<T>;
   lastRequestId = (env as { meta?: { request_id?: string } }).meta?.request_id ?? res.headers.get('X-Request-ID') ?? lastRequestId;
   return env;
@@ -233,4 +238,6 @@ export const http = {
     request<T>('POST', path, { body: body ?? {}, ...o }),
   patch: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PATCH', path, { body, ...o }),
   put: <T>(path: string, body: unknown, o?: { reauthToken?: string; headers?: Record<string, string> }) => request<T>('PUT', path, { body, ...o }),
+  /** DELETE routes answer 204 with an empty body; the resolved data is undefined. */
+  delete: (path: string) => request<undefined>('DELETE', path),
 };

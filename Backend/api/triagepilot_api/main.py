@@ -31,9 +31,9 @@ from triagepilot_api.db.base import init_engine, system_session
 from triagepilot_api.intake import async_intake as intake
 from triagepilot_api.investigations import runs
 from triagepilot_api.routes.auth import login as auth
-from triagepilot_api.routes.auth import scim
+from triagepilot_api.routes.auth import scim, sessions_me
 from triagepilot_api.routes.auth import users as admin_users
-from triagepilot_api.routes.core import platform
+from triagepilot_api.routes.core import platform, security_posture
 from triagepilot_api.routes.detection import alerts, hunts, intel, rules
 from triagepilot_api.routes.detection import incidents_agents as agentic
 from triagepilot_api.routes.intake import connectors, dead_letters, ingest
@@ -245,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs, sessions_me, security_posture):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(internal.router)  # per-run-token endpoints for the contained worker (not in OpenAPI)

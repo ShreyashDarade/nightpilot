@@ -23,7 +23,7 @@ from triagepilot_api.core.runtime_services import blobs, enrichment
 from triagepilot_api.db.models import DeadLetterRow, RawEventRow
 from triagepilot_api.intake import async_intake as intake
 from triagepilot_api.intake.pipeline import IdFactory, process_raw
-from triagepilot_api.routes.helpers import decode_cursor, ok, paginate
+from triagepilot_api.routes.helpers import Cursor, decode_cursor, ok, paginate
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["ingest"])
 
@@ -78,7 +78,7 @@ def _raws(ctx: RequestContext, rows: list[DeadLetterRow]) -> dict[str, RawEventR
 
 @router.get("/admin/dead-letters", response_model=Envelope[list[DeadLetterOut]])
 def list_dead_letters(ctx: RequestContext = Depends(current), status: str | None = Query(None, pattern="^(open|replayed)$"), reason_code: str | None = Query(None, max_length=64),
-                      source: str | None = Query(None, max_length=32), limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+                      source: str | None = Query(None, max_length=32), limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
     ctx.require(Permission.ADMIN_SETTINGS, "dead_letters")
     off = decode_cursor(cursor)
     stmt = select(DeadLetterRow).where(DeadLetterRow.tenant_id == ctx.tenant_id)

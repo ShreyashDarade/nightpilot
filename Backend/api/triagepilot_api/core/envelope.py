@@ -39,17 +39,6 @@ class AcceptedJob(BaseModel):
     template: str = "default_triage"
 
 
-class ErrorBody(BaseModel):
-    code: str
-    message: str
-    details: list[Any] = []
-
-
-class ErrorEnvelope(BaseModel):
-    error: ErrorBody
-    meta: Meta
-
-
 def wrap(data: Any, request_id: str, next_cursor: str | None = None, *, warnings: list[str] | None = None,
          recommended: dict[str, Any] | None = None) -> dict[str, Any]:
     meta: dict[str, Any] = {"request_id": request_id, "next_cursor": next_cursor}

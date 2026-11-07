@@ -28,7 +28,7 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import KnowledgeDocRow
-from triagepilot_api.routes.helpers import decode_cursor, ok, paginate
+from triagepilot_api.routes.helpers import Cursor, decode_cursor, ok, paginate
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["knowledge"])
 
@@ -122,7 +122,7 @@ def create_knowledge_doc(body: KnowledgeDocCreate, ctx: RequestContext = Depends
 
 @router.get("/knowledge-docs", response_model=Envelope[list[KnowledgeDoc]])
 def list_knowledge_docs(
-    ctx: RequestContext = Depends(current), kind: DocKind | None = None, limit: int = Query(50, ge=1, le=200), cursor: str | None = None,
+    ctx: RequestContext = Depends(current), kind: DocKind | None = None, limit: int = Query(50, ge=1, le=200), cursor: Cursor = None,
 ):
     ctx.require(Permission.KNOWLEDGE_MANAGE, "knowledge_docs")
     offset = decode_cursor(cursor)

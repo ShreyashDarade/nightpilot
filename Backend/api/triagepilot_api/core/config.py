@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     secrets_key_file: str | None = None  # TP_SECRETS_PROVIDER=file: path of a mounted secret (first line = current key)
     kms_adapter: str | None = None  # TP_SECRETS_PROVIDER=kms: "package.module:Class" implementing secrets_box.Kms
     ollama_url: str | None = None  # local model endpoint (no key, no hosted egress); unset = Ollama unavailable
+    rule_noisy_threshold: float = 0.20  # TP_RULE_NOISY_THRESHOLD: a production rule that matches more than this share of the events it is tried on (24 h, at least 200 events) is FLAGGED noisy; never disabled
     embed_model: str = "nomic-embed-text"  # TP_EMBED_MODEL: the Ollama embedding model the knowledge search embeds documents and queries with
     worker_url: str | None = None  # http://investigation-worker:9000 when workers run as a container
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -167,6 +168,7 @@ class Settings(BaseSettings):
     refresh_ttl_s: int = 12 * 3600  # absolute session lifetime
     refresh_idle_s: int = 4 * 3600  # a session unused this long is dead
     require_reauth_for_approvals: bool = False  # tenant policy: demand a fresh X-Reauth-Token on approvals
+    security_report_file: str | None = None  # TP_SECURITY_REPORT_FILE: the operator's JSON report (schema 1) with the open security exceptions and the last scan; GET /v1/admin/security-posture re-reads it on every request (at most 1 MiB, never through a symlink). Unset = both parts "not_reported"
     seed_on_start: bool = False
     scheduler_enabled: bool = True  # in-process report scheduler tick (disabled in tests)
 

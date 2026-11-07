@@ -12,13 +12,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
+from triagepilot_schemas import SessionInfo
 
+from triagepilot_api.auth import sessions
 from triagepilot_api.auth import users_admin as ua
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import ScimTokenRow
 from triagepilot_api.routes.helpers import (
+    Cursor,
     decode_cursor,
     idem_lookup,
     idem_store,
@@ -49,7 +52,7 @@ class CreateUser(BaseModel):
     email: str = Field(max_length=320, json_schema_extra={"pattern": r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}$"})  # the handler strips and lower-cases first, then applies this format
     display_name: str = Field(default="", max_length=200)
     role: Role
-    password: str | None = Field(default=None, max_length=256, repr=False)  # optional break-glass local password (>= 12 characters)
+    password: str | None = Field(default=None, min_length=12, max_length=256, repr=False)  # optional break-glass local password (>= 12 characters)
 
     def __repr_args__(self):  # noqa: ANN204
         return [("email", self.email), ("role", self.role)]
@@ -103,7 +106,7 @@ def _out(user, m) -> AdminUser:  # noqa: ANN001
 
 @router.get("/admin/users", response_model=Envelope[list[AdminUser]])
 def list_users(ctx: RequestContext = Depends(current), q: str | None = Query(None, max_length=100), role: str | None = None,
-               status: str | None = None, limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+               status: str | None = None, limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
     ctx.require(Permission.USERS_MANAGE, "users")
     off = decode_cursor(cursor)
     rows = ua.listing(ctx.db, ctx.tenant_id, q=q, role=role, status=status, offset=off, limit=limit)
@@ -187,6 +190,14 @@ def revoke_user_sessions(user_id: str, ctx: RequestContext = Depends(current)):
     n = ua.revoke_sessions(ctx.db, ctx.tenant_id, user)
     ctx.audit("admin.user.sessions_revoke", f"user:{user.id}", {"revoked": n})
     return ok(ctx, Revoked(revoked=n))
+
+
+@router.get("/admin/users/{user_id}/sessions", response_model=Envelope[list[SessionInfo]])
+def list_user_sessions(user_id: str, ctx: RequestContext = Depends(current)):
+    """The user's LIVE sessions whose active tenant is the admin's tenant (at most 50, newest first). ``current`` is always false here."""
+    ctx.require(Permission.USERS_MANAGE, f"user:{user_id}")
+    user, _m = ua.get(ctx.db, ctx.tenant_id, user_id)  # missing and other-tenant users are the same 404
+    return ok(ctx, [sessions.info(r) for r in sessions.live_for_user(ctx.db, user.id, tenant_id=ctx.tenant_id)])
 
 
 # ------------------------------------------------------------------ SCIM tokens

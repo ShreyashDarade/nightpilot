@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
-import { Briefcase, FileBarChart, Gauge, LogOut, MessageSquare, Siren } from 'lucide-react';
+import { Briefcase, FileBarChart, Gauge, LogOut, MessageSquare, MonitorSmartphone, Siren } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { useApiMutations, useCase, useCases, useOverview } from '@/api/hooks/core';
@@ -40,6 +40,7 @@ const NAV = [
   { to: '/portal/incidents', label: 'Incidents', icon: Siren },
   { to: '/portal/cases', label: 'Cases', icon: Briefcase },
   { to: '/portal/reports', label: 'Reports', icon: FileBarChart },
+  { to: '/portal/account', label: 'Your sessions', icon: MonitorSmartphone },
 ] as const;
 
 export function PortalShell() {

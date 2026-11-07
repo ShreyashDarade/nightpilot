@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router';
-import { CheckCircle2, Download, FileCode2, FlaskConical, Rocket, ScrollText, Upload, Users2, XCircle } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { AlertTriangle, Ban, CheckCircle2, Download, FileCode2, FlaskConical, Rocket, ScrollText, Upload, Users2, Volume2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '@/api/client';
 import { exportRule, useRule, useRuleMutations, useRules } from '@/api/hooks/admin';
@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
+import { useReauth } from '@/components/reauth';
 import { useIntentKey } from '@/lib/domain/intent';
+import { disableReasonIssue, hitsText, noisyText, runtimeView } from '@/lib/domain/rule-runtime';
 import { actorLabel } from '@/lib/domain/people';
 import { denyReason, promotionBlock } from '@/lib/auth/permissions';
 
@@ -61,6 +63,48 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   );
 }
 
+/** Switches a production rule off now: soc_manager or admin, a reason (kept in the audit log), a fresh password check only when the API asks for it. Switching it on again is the normal two-person promotion. */
+function DisableDialog({ rule, onClose }: { rule: DetectionRule; onClose: () => void }) {
+  const m = useRuleMutations();
+  const { toast, fromError } = useToast();
+  const intent = useIntentKey();
+  const { ensure, dialog: reauthDialog } = useReauth();
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+  const issue = disableReasonIssue(reason);
+  const run = (reauthToken?: string) => m.disable.mutateAsync({ id: rule.id, reason: reason.trim(), key: intent.key, reauthToken });
+  async function submit() {
+    setTouched(true);
+    if (issue) return;
+    try {
+      let out: DetectionRule;
+      try {
+        out = await run();
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'REAUTH_REQUIRED')) throw e;
+        const token = await ensure('Confirm your identity to switch this rule off.');
+        if (!token) return;
+        out = await run(token);
+      }
+      intent.reset();
+      toast({ tone: 'success', title: 'Rule switched off', description: `${out.title} no longer runs. Its existing alerts keep their rule reference. Switching it on again needs the normal two-person promotion.` });
+      onClose();
+    } catch (e) {
+      fromError(e, 'Could not switch the rule off');
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Disable ${rule.title}?`} width="max-w-lg"
+      description="The rule stops running on the next event it would have seen. Alerts it already raised stay, with their rule reference. This does not wait for a second person; switching it on again does."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={() => void submit()} loading={m.disable.isPending}><Ban className="h-4 w-4" aria-hidden /> Disable rule</Button></>}>
+      <Field label="Reason" hint="Kept in the audit log. 10 to 500 characters." error={touched ? issue : null}>
+        {(p) => <Textarea {...p} value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-[96px]" placeholder="For example: matches every administrator logon, switched off until it is tuned" />}
+      </Field>
+      {reauthDialog}
+    </Dialog>
+  );
+}
+
 function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const s = useSession();
   const q = useRule(id);
@@ -69,6 +113,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const testKey = useIntentKey();
   const promoteKey = useIntentKey();
   const r = q.data;
+  const [disabling, setDisabling] = useState(false);
   async function test() {
     if (!r) return;
     try {
@@ -102,6 +147,18 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Stat label="Promotion">{r.promotion ? <>Requested by {actorLabel(r.promotion.requested_by, s.userId)}</> : r.promoted_by ? <>Approved by {actorLabel(r.promoted_by, s.userId)}</> : '—'}</Stat>
             <Stat label="ATT&CK"><TechniqueChips ids={r.techniques} /></Stat>
           </dl>
+          {r.disabled && (
+            <p role="note" className="rounded-lg border border-line/25 bg-fg/[0.04] p-3 text-sm" data-testid="rule-disabled">
+              Switched off by {actorLabel(r.disabled.by, s.userId)} <Time iso={r.disabled.at} className="text-subtle" /> (v{r.disabled.version}): {r.disabled.reason}
+            </p>
+          )}
+          {r.runtime && (
+            <section aria-label="Runtime" data-testid="rule-runtime">
+              <h4 className="label-caps mb-1">Runtime, last 24 hours</h4>
+              <div className="rounded-lg border border-line/20 p-3"><RuntimeCell rule={r} /></div>
+              {r.runtime.noisy && <p role="note" className="mt-1 text-xs text-warn">{noisyText(r.runtime)}</p>}
+            </section>
+          )}
           <section>
             <h4 className="label-caps mb-1">Fixtures</h4>
             <ul className="divide-y divide-line/10 rounded-lg border border-line/20 text-sm">
@@ -136,20 +193,56 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 <span><Button variant="primary" onClick={() => void promote()} loading={m.promote.isPending} disabled={!!block}><Rocket className="h-4 w-4" aria-hidden /> Approve promotion</Button></span>
               </Tooltip>
             ) : null}
+            {r.status === 'production' && (
+              <Tooltip content={s.can('promoteRules') ? 'Switch this rule off now' : denyReason.promoteRules}>
+                <span><Button variant="danger" onClick={() => setDisabling(true)} disabled={!s.can('promoteRules')}><Ban className="h-4 w-4" aria-hidden /> Disable rule</Button></span>
+              </Tooltip>
+            )}
             <Button variant="ghost" onClick={() => void exportRule(r.id).catch((e) => fromError(e, 'Export failed'))}><Download className="h-4 w-4" aria-hidden /> Export YAML</Button>
             {block && r.status !== 'production' && <p role="note" className="w-full text-xs text-warn">{block}</p>}
           </div>
         </div>
       )}
+      {disabling && r && <DisableDialog rule={r} onClose={() => setDisabling(false)} />}
     </Dialog>
+  );
+}
+
+export interface RulesSearch {
+  /** Opens this rule's detail (the alert detail links here). */
+  rule?: string;
+}
+
+/** Whether a production rule is really running, and how often it fired: its own status (lifecycle) is a separate fact. */
+function RuntimeCell({ rule }: { rule: DetectionRule }) {
+  const v = runtimeView(rule);
+  const rt = rule.runtime;
+  if (!v || !rt) return <span className="text-xs text-subtle">—</span>;
+  return (
+    <div className="space-y-1 text-xs">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Pill tone={v.tone} icon={rt.status === 'not_loaded' ? AlertTriangle : undefined}>{v.label}</Pill>
+        {rt.noisy && <Pill tone="warn" icon={Volume2} title={noisyText(rt)}>Noisy</Pill>}
+      </span>
+      {rt.status === 'active' && <span className="block text-muted" data-testid="rule-hits">{hitsText(rt)}</span>}
+      {rt.status === 'active' && rt.last_hit_at && <span className="block text-subtle">Last hit <Time iso={rt.last_hit_at} /></span>}
+      {v.note && <span className="block max-w-[16rem] break-words text-muted">{v.note}</span>}
+    </div>
   );
 }
 
 export function RulesPage() {
   const s = useSession();
   const q = useRules();
+  const search = useSearch({ strict: false }) as RulesSearch;
+  const navigate = useNavigate();
   const [imp, setImp] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [openLocal, setOpen] = useState<string | null>(null);
+  const open = openLocal ?? search.rule ?? null;
+  const close = () => {
+    setOpen(null);
+    if (search.rule) void navigate({ to: '/rules', search: {}, replace: true } as never);
+  };
   return (
     <>
       <PageHeader eyebrow="Detection content" title="Detection rules" subtitle="Sigma rules with test fixtures. Promotion to production needs passing tests and a second reviewer."
@@ -159,7 +252,7 @@ export function RulesPage() {
         {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? <EmptyState icon={ScrollText} title="No rules yet">Import a Sigma rule to get started.</EmptyState> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm" aria-label="Detection rules">
-              <thead><tr className="border-b border-line/20 text-left">{['Rule', 'Status', 'ATT&CK', 'Last test', 'Promotion', 'Source'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+              <thead><tr className="border-b border-line/20 text-left">{['Rule', 'Status', 'Runtime, last 24 hours', 'ATT&CK', 'Last test', 'Promotion', 'Source'].map((h) => <th key={h} scope="col" className="label-caps px-4 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {q.data.map((r) => (
                   <tr key={r.id} className="border-b border-line/10 hover:bg-fg/[0.04]">
@@ -168,6 +261,7 @@ export function RulesPage() {
                       <span className="font-mono text-[11px] text-subtle">{r.sigma_id} · v{r.version}</span>
                     </td>
                     <td className="px-4 py-2"><Pill tone={statusMeta[r.status].tone}>{statusMeta[r.status].label}</Pill></td>
+                    <td className="px-4 py-2"><RuntimeCell rule={r} /></td>
                     <td className="px-4 py-2"><TechniqueChips ids={r.techniques} /></td>
                     <td className="px-4 py-2 text-xs">{r.last_test ? <>{r.last_test.passed ? <span className="text-ok">passed</span> : <span className="text-sev-critical">failed</span>} · <Time iso={r.last_test.at} className="text-subtle" /></> : <span className="text-subtle">never</span>}</td>
                     <td className="px-4 py-2 text-xs text-muted">{r.promotion ? `awaiting a second reviewer (requested by ${actorLabel(r.promotion.requested_by, s.userId)})` : r.promoted_by ? `approved by ${actorLabel(r.promoted_by, s.userId)}` : '—'}</td>
@@ -180,7 +274,7 @@ export function RulesPage() {
         )}
       </Panel>
       {imp && <ImportDialog onClose={() => setImp(false)} onImported={(r) => setOpen(r.id)} />}
-      {open && <RuleDetail id={open} onClose={() => setOpen(null)} />}
+      {open && <RuleDetail id={open} onClose={close} />}
     </>
   );
 }

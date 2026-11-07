@@ -258,6 +258,19 @@ class TechniqueRef(Model):
     tactics: list[str] = []
 
 
+class AlertDetection(Model):
+    """Set on an alert that one of the tenant's own production rules raised (null for an alert that comes from a SIEM source)."""
+
+    kind: Literal["sigma"] = "sigma"
+    source: Literal["triagepilot_rule"] = "triagepilot_rule"
+    rule_id: str
+    sigma_id: str
+    rule_version: int
+    rule_title: str
+    level: Literal["informational", "low", "medium", "high", "critical"]
+    runtime_version: str
+
+
 class AlertSummary(Model):
     id: str
     tenant_id: str
@@ -274,6 +287,7 @@ class AlertSummary(Model):
     case_id: str | None = None
     attack_techniques: list[str] = []  # as stored: the ids the sensors reported
     technique_refs: list[TechniqueRef] = []  # the same ids resolved against the loaded ATT&CK release (read time; nothing is rewritten in storage)
+    detection: AlertDetection | None = None  # the tenant's own rule that raised this alert; null when it comes from a SIEM source
     latest_run_status: RunStatus | None = None
 
 
@@ -986,6 +1000,7 @@ class Connector(Model):
     config_version: int = 1
     paused: bool = False
     health: ConnectorHealth
+    has_indexer_secret: bool = False  # a second stored credential (the Wazuh indexer password of wazuh_response); only the fact is shown, never the value
 
 
 class ConnectorCreate(Model):
@@ -993,6 +1008,7 @@ class ConnectorCreate(Model):
     name: str
     config: dict[str, Any] = {}
     secret: str | None = Field(default=None, json_schema_extra={"writeOnly": True})
+    indexer_secret: str | None = Field(default=None, json_schema_extra={"writeOnly": True})  # wazuh_response only: the indexer password (the user is config.indexer_username)
 
 
 class TrendPoint(Model):
@@ -1032,6 +1048,105 @@ class AuditEvent(Model):
     prev_hash: str | None = None  # hash chain for integrity (FR-013); None while the event waits for the chainer (about a second)
     hash: str | None = None  # None until the chainer has linked the event
     chain_status: Literal["chained", "pending"] = "chained"  # pending: stored, waiting for the chainer (about a second); prev_hash and hash are null. A client verifying links must skip pending events
+
+
+
+# ---------------------------------------------------------------- login sessions and security posture
+
+
+class SessionInfo(Model):
+    """A LIVE login session (not revoked, not expired, not idle too long). Never any token, hash or refresh material."""
+
+    id: str  # ses_...
+    created_at: datetime
+    last_seen_at: datetime  # the last time the session was used to obtain an access token (sign-in or refresh)
+    expires_at: datetime
+    method: Literal["local", "oidc"]
+    ip: str | None
+    user_agent: str | None = Field(max_length=256)  # as the client sent it (control characters removed); null for sessions created before it was recorded
+    current: bool  # the session behind the access token of this call (always false in the admin view)
+
+
+class MfaPosture(Model):
+    state: Literal["delegated_to_idp"]
+    detail: str
+
+
+class AuthenticationPosture(Model):
+    oidc_enabled: bool
+    oidc_issuer_host: str | None  # the host only, never the path, query or credentials
+    local_login_enabled: bool
+    local_login_is_break_glass: bool
+    password_min_length: int
+    mfa: MfaPosture
+    oidc_role_map_entries: int  # how many group mappings exist, never their group names
+
+
+class SessionPosture(Model):
+    access_token_ttl_s: int
+    refresh_absolute_ttl_s: int
+    refresh_idle_ttl_s: int
+    active_sessions_in_tenant: int
+    reauth_required_for_approvals: bool
+
+
+class ProdConfigPosture(Model):
+    ok: bool
+    problems: list[str]  # setting names and reasons, never a value
+
+
+class SecurityCheck(Model):
+    id: str
+    title: str
+    status: Literal["pass", "fail", "warn", "not_applicable"]
+    detail: str
+
+
+class SeverityCounts(Model):
+    critical: int
+    high: int
+    medium: int
+    low: int
+
+
+class SecurityExceptionItem(Model):
+    id: str
+    title: str
+    severity: Literal["critical", "high", "medium", "low"]
+    owner: str
+    expires_at: datetime | None
+
+
+class SecurityExceptions(Model):
+    state: Literal["reported", "not_reported"]
+    open_count: int
+    by_severity: SeverityCounts
+    items: list[SecurityExceptionItem]
+
+
+class ScanTool(Model):
+    name: str
+    status: Literal["pass", "fail"]
+    findings: SeverityCounts
+
+
+class LastScan(Model):
+    state: Literal["reported", "not_reported"]
+    scanned_at: datetime | None
+    tools: list[ScanTool]
+
+
+class SecurityPosture(Model):
+    """GET /v1/admin/security-posture: read-only, computed live from the running configuration (setting names only, never a value)."""
+
+    generated_at: datetime
+    profile: Literal["prod", "dev", "test"]
+    authentication: AuthenticationPosture
+    sessions: SessionPosture
+    prod_config: ProdConfigPosture
+    checks: list[SecurityCheck]
+    security_exceptions: SecurityExceptions
+    last_scan: LastScan
 
 
 ScoreInputs.model_rebuild()

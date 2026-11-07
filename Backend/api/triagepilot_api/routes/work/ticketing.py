@@ -4,6 +4,7 @@ connector lifecycle (``/v1/connectors``); these routes only read state and re-qu
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -15,7 +16,7 @@ from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import CaseRow
 from triagepilot_api.db.ticketing_models import TicketAttemptRow, TicketDeliveryRow, TicketLinkRow
-from triagepilot_api.routes.helpers import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate
+from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, get_or_404, ok, paginate
 from triagepilot_api.work import ticketing as ticketing_runtime
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["ticketing"])
@@ -96,12 +97,10 @@ def case_tickets(case_id: str, ctx: RequestContext = Depends(current)):
 
 
 @router.get("/ticket-deliveries", response_model=Envelope[list[TicketDelivery]])
-def list_deliveries(ctx: RequestContext = Depends(current), case_id: str | None = None, connector_id: str | None = None, status: str | None = None,
-                    op: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
+def list_deliveries(ctx: RequestContext = Depends(current), case_id: str | None = None, connector_id: str | None = None, status: Literal["queued", "retrying", "delivered", "dead"] | None = None,
+                    op: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
     # contract (gap-closure roles): soc_manager, admin and auditor read the delivery log -- the same audience as the notification delivery log
     ctx.require(Permission.NOTIFICATIONS_READ, "ticket_deliveries")
-    if status and status not in STATUSES:
-        raise ApiError("VALIDATION_ERROR", "status must be queued, retrying, delivered or dead")
     if op and op not in ("create", "comment", "close"):
         raise ApiError("VALIDATION_ERROR", "op must be create, comment or close")
     off = decode_cursor(cursor)

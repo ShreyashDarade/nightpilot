@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from tp_authz import Permission
@@ -18,7 +17,7 @@ from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import AIProviderKeyRow
 from triagepilot_api.investigations import ai_service, ollama_probe
-from triagepilot_api.routes.helpers import ok
+from triagepilot_api.routes.helpers import QueryFrom, QueryTime, bounded_window, ok
 from triagepilot_api.trust import secrets_box
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["ai"])
@@ -225,12 +224,9 @@ def put_ai_settings(body: SettingsBody, request: Request, ctx: RequestContext = 
     return ok(ctx, new, warnings=warnings, recommended=ai_service.recommended())
 
 
-@router.get("/ai/usage", response_model=Envelope[AIUsageSummary])
-def ai_usage(ctx: RequestContext = Depends(current), from_: datetime | None = Query(None, alias="from"), to: datetime | None = None):
+@router.get("/ai/usage", response_model=Envelope[AIUsageSummary], description="A schema-valid window is always answered. A window longer than the limit (366 days) is cut to its newest days, and a `from` that is not before `to` is cut to the last second before `to`; every cut is reported in `meta.warnings`, never as an error.")
+def ai_usage(ctx: RequestContext = Depends(current), from_: QueryFrom = None, to: QueryTime = None):
     ctx.require(Permission.AI_READ, "ai_usage")
-    wt = to or utcnow()
-    wf = from_ or (wt - timedelta(days=30))
-    if wf >= wt or wt - wf > timedelta(days=366):
-        raise ApiError("VALIDATION_ERROR", "invalid usage window (max 366 days)")
+    wf, wt, warnings = bounded_window(from_, to, default_days=30, max_days=366)
     s = ai_service.load_settings(ctx.db, ctx.tenant_id)
-    return ok(ctx, ai_service.usage_summary(ctx.db, ctx.tenant_id, wf, wt, s.monthly_budget_usd))
+    return ok(ctx, ai_service.usage_summary(ctx.db, ctx.tenant_id, wf, wt, s.monthly_budget_usd), warnings=warnings or None)

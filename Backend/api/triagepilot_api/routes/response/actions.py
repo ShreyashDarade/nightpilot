@@ -37,6 +37,7 @@ from triagepilot_api.db.models import (
 from triagepilot_api.response import action_bridge, wazuh_runtime
 from triagepilot_api.routes.helpers import (
     MAX_LIMIT,
+    Cursor,
     decode_cursor,
     get_or_404,
     idem_lookup,
@@ -179,7 +180,7 @@ def propose_action(case_id: str, body: ActionRequestCreate, request: Request, ct
 
 @router.get("/action-requests", response_model=Envelope[list[ActionRequest]])
 def list_actions(ctx: RequestContext = Depends(current), status: ActionStatus | None = None,
-                 limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):
+                 limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):
     ctx.require(Permission.ACTIONS_READ, "action_requests")
     off = decode_cursor(cursor)
     stmt = select(ActionRequestRow).where(ActionRequestRow.tenant_id == ctx.tenant_id)

@@ -11,7 +11,6 @@ import csv
 import hashlib
 import io
 import json
-from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -25,6 +24,7 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.rate_limit import limit
 from triagepilot_api.db.models import AuditChainRow, AuditEventRow, AuditHeadRow
+from triagepilot_api.routes.helpers import QueryFrom, QueryTime
 from triagepilot_api.trust.audit import pending_stats
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["audit"])
@@ -44,10 +44,10 @@ def _safe_cell(v: Any) -> str:  # noqa: ANN401
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
-@router.get("/audit-events/export", dependencies=[Depends(limit("export"))])
+@router.get("/audit-events/export", dependencies=[Depends(limit("export"))], response_class=Response, responses={200: {"description": "The audit events as JSON Lines or CSV, with the chain proof in the X-Audit-* headers", "content": {"application/x-ndjson": {"schema": {"type": "string"}}, "text/csv": {"schema": {"type": "string"}}}}})
 def export_audit(ctx: RequestContext = Depends(current), format: Literal["jsonl", "csv"] = "jsonl",  # noqa: A002
                  actor: str | None = Query(None, max_length=64), resource: str | None = Query(None, max_length=200), action: str | None = Query(None, max_length=64),
-                 from_: datetime | None = Query(None, alias="from"), to: datetime | None = None, limit_rows: int = Query(MAX_EXPORT_ROWS, ge=1, le=MAX_EXPORT_ROWS, alias="limit")) -> Response:
+                 from_: QueryFrom = None, to: QueryTime = None, limit_rows: int = Query(MAX_EXPORT_ROWS, ge=1, le=MAX_EXPORT_ROWS, alias="limit")) -> Response:
     ctx.require(Permission.AUDIT_READ, "audit")
     # CHAINED events only, in chain order (the unchained tail, about a second of writes, is reported in the metadata, not exported without a hash)
     stmt = (select(AuditEventRow, AuditChainRow.pos, AuditChainRow.prev_hash, AuditChainRow.hash).join(AuditChainRow, AuditChainRow.event_id == AuditEventRow.id)

@@ -14,6 +14,7 @@ Backfill jobs run the same engine over an explicit window and never touch the li
 from __future__ import annotations
 
 import logging
+import ssl
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -65,6 +66,14 @@ def _client(config: dict[str, Any], timeout_s: float) -> httpx.Client:
         if s.env == "prod":
             raise SourceError("config_invalid", detail="verify_tls=false is not allowed in prod")
         inner = httpx.HTTPTransport(verify=False, retries=0)  # noqa: S501 - dev/test lab sources with self-signed certificates only
+    elif (pem_text := str(config.get("ca_pem") or "").strip()):
+        # an indexer with a private or self-signed certificate: trust exactly this certificate (or CA bundle). Verification and host name checking stay ON (SNI is kept by the
+        # guarded transport); the same pattern as response/wazuh_runtime.build(). The text was validated when the connector was saved and is never logged.
+        try:
+            context = ssl.create_default_context(cadata=pem_text)
+        except (ssl.SSLError, ValueError):
+            raise SourceError("config_invalid", detail="the connector's CA certificate is not usable") from None
+        inner = httpx.HTTPTransport(verify=context, retries=0)
     return net_guard.guarded_client(timeout=timeout_s, settings=s, transport=inner)
 
 

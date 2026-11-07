@@ -50,6 +50,7 @@ from triagepilot_api.db.models import (
 from triagepilot_api.detection.incidents import close_resolved_incidents
 from triagepilot_api.routes.helpers import (
     MAX_LIMIT,
+    Cursor,
     decode_cursor,
     get_or_404,
     idem_lookup,
@@ -98,7 +99,7 @@ class CommentBody(BaseModel):
 @router.get("/cases", response_model=Envelope[list[CaseSummary]])
 def list_cases(
     ctx: RequestContext = Depends(current), status: CaseStatus | None = None, severity: Priority | None = None,
-    owner: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None,
+    owner: str | None = None, limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None,
 ):
     ctx.require(Permission.CASES_READ, "cases")
     portal = ctx.role == "customer_viewer"

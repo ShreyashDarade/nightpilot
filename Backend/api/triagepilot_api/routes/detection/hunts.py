@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +18,7 @@ from triagepilot_schemas import (
     HuntQuery,
     HuntResult,
     HuntSuggestion,
+    NormalizedEvent,
     SavedHunt,
 )
 
@@ -25,9 +26,9 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.rate_limit import limit
-from triagepilot_api.core.serializers import alert_summary
+from triagepilot_api.core.serializers import alert_summary, event_out
 from triagepilot_api.db.base import tenant_session
-from triagepilot_api.db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow
+from triagepilot_api.db.models import AlertRow, HuntExecutionRow, HuntRow, HuntVersionRow, NormalizedEventRow
 from triagepilot_api.detection import hunting
 from triagepilot_api.investigations import ai_plane, ai_service
 from triagepilot_api.routes.helpers import idem_lookup, idem_store, idempotency_key, ok, request_hash
@@ -130,6 +131,21 @@ def run_hunt(body: HuntQuery, ctx: RequestContext = Depends(current)):
     if hunting.referenced_params(body):
         raise ApiError("VALIDATION_ERROR", "ad-hoc hunts cannot contain {{parameters}}; save the hunt and execute it with params")
     return ok(ctx, _run(ctx, body))
+
+
+class EventLookup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raw_event_ids: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(min_length=1, max_length=500)
+
+
+@router.post("/events/lookup", response_model=Envelope[list[NormalizedEvent]], dependencies=[Depends(limit("search"))])
+def lookup_events(body: EventLookup, ctx: RequestContext = Depends(current)):
+    """The normalized events of the caller's tenant that came from the given raw events (up to 500 ids per call), in event-time order: the matched event itself and any rule finding that points
+    at it. An id of another tenant, or an unknown one, simply returns nothing. This is how a findings list is joined back to the stored events at any scale, without a time window or a page cap."""
+    ctx.require(Permission.HUNTS_RUN, "events")
+    rows = ctx.db.execute(select(NormalizedEventRow).where(NormalizedEventRow.tenant_id == ctx.tenant_id, NormalizedEventRow.raw_event_id.in_(set(body.raw_event_ids)))
+                          .order_by(NormalizedEventRow.event_time, NormalizedEventRow.id)).scalars().all()
+    return ok(ctx, [event_out(r) for r in rows])
 
 
 @router.get("/hunts/suggestions", response_model=Envelope[list[HuntSuggestion]])

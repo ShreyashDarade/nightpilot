@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
@@ -17,7 +17,7 @@ from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.rate_limit import limit
 from triagepilot_api.db.models import DataExportRow, RetentionPolicyRow, RetentionRunRow
-from triagepilot_api.routes.helpers import MAX_LIMIT, ok
+from triagepilot_api.routes.helpers import MAX_LIMIT, QueryFrom, QueryTime, bounded_window, ok
 from triagepilot_api.trust import metering, retention
 from triagepilot_api.trust import tenant_export as exports
 
@@ -228,21 +228,16 @@ class MeteringOut(BaseModel):
     daily: list[MeteringDay]
 
 
-@router.get("/usage/metering", response_model=None)
-def usage_metering(ctx: RequestContext = Depends(current), from_: datetime | None = Query(None, alias="from"), to: datetime | None = None, format: str = "json"):  # noqa: A002
+@router.get("/usage/metering", response_model=None, description="A schema-valid window is always answered. A window longer than the limit (366 days) is cut to its newest days, and a `from` that is not before `to` is cut to the last second before `to`; every cut is reported in `meta.warnings`, never as an error.")
+def usage_metering(ctx: RequestContext = Depends(current), from_: QueryFrom = None, to: QueryTime = None, format: Literal["json", "csv"] = "json"):  # noqa: A002
     ctx.require(Permission.ADMIN_SETTINGS_READ, "usage")
-    end = (to or utcnow()).astimezone(UTC) if (to is None or to.tzinfo) else to.replace(tzinfo=UTC)
-    start = (from_.astimezone(UTC) if from_ is not None and from_.tzinfo else (from_.replace(tzinfo=UTC) if from_ is not None else end - timedelta(days=30)))
-    if start >= end or end - start > timedelta(days=metering.MAX_WINDOW_DAYS):
-        raise ApiError("VALIDATION_ERROR", f"invalid window (from must be before to, at most {metering.MAX_WINDOW_DAYS} days)")
-    if format not in ("json", "csv"):
-        raise ApiError("VALIDATION_ERROR", "format must be json or csv")
+    start, end, warnings = bounded_window(from_, to, default_days=30, max_days=metering.MAX_WINDOW_DAYS)
     m = metering.usage(ctx.db, ctx.tenant_id, start, end)
     if format == "csv":
         ctx.audit("usage.export", "usage", {"from": m["from"], "to": m["to"]})
         return Response(metering.to_csv(m), media_type="text/csv", headers={
             "Content-Disposition": f'attachment; filename="usage-{ctx.tenant_id}-{start:%Y-%m-%d}-{end:%Y-%m-%d}.csv"', "Cache-Control": "no-store"})
-    return ok(ctx, m)
+    return ok(ctx, m, warnings=warnings or None)
 
 
 # ------------------------------------------------------------------ customer portal

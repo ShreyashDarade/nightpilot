@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from tp_authz import Permission
 from tp_connectors import CONNECTOR_MANIFESTS, run_connection_test
@@ -19,6 +19,7 @@ from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.serializers import connector_out
 from triagepilot_api.db.models import ConnectorJobRow, ConnectorRow, ConnectorStateRow, RawEventRow
 from triagepilot_api.intake import connector_runtime
+from triagepilot_api.response import wazuh_runtime
 from triagepilot_api.routes.helpers import get_or_404, ok
 from triagepilot_api.trust import secret_store
 from triagepilot_api.work import ticketing as ticketing_runtime
@@ -63,7 +64,14 @@ class ConnectorUpdate(BaseModel):
 
 class RotateSecret(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    secret: str = Field(min_length=1, max_length=4096)
+    secret: str | None = Field(default=None, min_length=1, max_length=4096)
+    indexer_secret: str | None = Field(default=None, min_length=1, max_length=4096)  # wazuh_response: the indexer password, stored beside the main secret
+
+    @model_validator(mode="after")
+    def _something_to_rotate(self) -> RotateSecret:
+        if self.secret is None and self.indexer_secret is None:
+            raise ValueError("send 'secret' and/or 'indexer_secret'")
+        return self
 
     def __repr_args__(self):  # noqa: ANN204 - never in a repr/log
         return []
@@ -96,8 +104,23 @@ def _job_out(r: ConnectorJobRow) -> dict[str, Any]:
                         finished_at=r.finished_at).model_dump(mode="json", by_alias=True)
 
 
-def _with_live_health(ctx: RequestContext, row: ConnectorRow) -> Connector:
-    out = connector_out(row)
+INDEXER_SECRET_TYPES = ("wazuh_response",)
+
+
+def indexer_ref(tenant_id: str, connector_id: str) -> str:
+    """Where the second credential (the indexer password) is stored: the connector's own secret reference plus ``.indexer`` (no schema column; deleted with the connector).
+    response/wazuh_runtime.build() derives the same reference."""
+    return secret_store.ref_for(tenant_id, connector_id) + ".indexer"
+
+
+def _check_indexer_secret_type(ctype: str, indexer_secret: str | None) -> None:
+    if indexer_secret is not None and ctype not in INDEXER_SECRET_TYPES:
+        raise ApiError("VALIDATION_ERROR", f"'indexer_secret' applies to {', '.join(INDEXER_SECRET_TYPES)} connectors only")
+
+
+def _with_live_health(ctx: RequestContext, row: ConnectorRow, indexer_refs: set[str] | None = None) -> Connector:
+    refs = indexer_refs if indexer_refs is not None else {r for r in secret_store.list_refs(ctx.db, ctx.tenant_id) if r.endswith(".indexer")}
+    out = connector_out(row, has_indexer_secret=indexer_ref(ctx.tenant_id, row.id) in refs)
     since = utcnow() - timedelta(hours=24)
     count = ctx.db.execute(
         select(func.count()).select_from(RawEventRow).where(
@@ -207,7 +230,8 @@ def connector_types(ctx: RequestContext = Depends(current)):
 def list_connectors(ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_READ, "connectors")
     rows = ctx.db.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == ctx.tenant_id).order_by(ConnectorRow.created_at)).scalars().all()
-    return ok(ctx, [_with_live_health(ctx, r) for r in rows])
+    refs = {r for r in secret_store.list_refs(ctx.db, ctx.tenant_id) if r.endswith(".indexer")}  # one query, not one per connector
+    return ok(ctx, [_with_live_health(ctx, r, refs) for r in rows])
 
 
 @router.post("/connectors", response_model=Envelope[Connector], status_code=201)
@@ -218,16 +242,19 @@ def create_connector(body: ConnectorCreate, request: Request, ctx: RequestContex
     if redact(_without_pem(body.config)) != _without_pem(body.config):  # secret-looking keys/values must go through `secret`
         raise ApiError("VALIDATION_ERROR", "config must not contain secrets; pass credentials via the write-only 'secret' field")
     config = validate_config(ctx, body.type, body.config)
+    _check_indexer_secret_type(body.type, body.indexer_secret)
     cid = new_id("con")
     ref = secret_store.put(ctx.db, ctx.tenant_id, secret_store.ref_for(ctx.tenant_id, cid), body.secret, ctx.user_id) if body.secret else None
+    if body.indexer_secret:
+        secret_store.put(ctx.db, ctx.tenant_id, indexer_ref(ctx.tenant_id, cid), body.indexer_secret, ctx.user_id)
     row = ConnectorRow(
         id=cid, tenant_id=ctx.tenant_id, type=body.type, name=body.name.strip()[:200], secret_ref=ref, config=config,
         config_version=1, paused=False, health={"status": "healthy"}, created_at=utcnow(),
     )
     ctx.db.add(row)
     ctx.db.flush()
-    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "has_secret": bool(ref), "config_keys": sorted(config)})
-    return ok(ctx, connector_out(row))
+    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "has_secret": bool(ref), "has_indexer_auth": bool(body.indexer_secret), "config_keys": sorted(config)})
+    return ok(ctx, connector_out(row, has_indexer_secret=bool(body.indexer_secret)))
 
 
 @router.patch("/connectors/{connector_id}", response_model=Envelope[Connector])
@@ -282,7 +309,8 @@ def delete_connector(connector_id: str, request: Request, ctx: RequestContext = 
         ctx.db.query(model).filter(model.tenant_id == ctx.tenant_id, model.connector_id == row.id).delete(synchronize_session=False)
     if row.secret_ref:
         secret_store.delete(ctx.db, ctx.tenant_id, row.secret_ref)
-    ctx.audit("connector.delete", f"connector:{row.id}", {"type": row.type, "name": row.name[:80], "stored_value_removed": bool(row.secret_ref)})
+    had_indexer = secret_store.delete(ctx.db, ctx.tenant_id, indexer_ref(ctx.tenant_id, row.id))
+    ctx.audit("connector.delete", f"connector:{row.id}", {"type": row.type, "name": row.name[:80], "stored_value_removed": bool(row.secret_ref) or had_indexer})
     ctx.db.delete(row)
     ctx.db.flush()
     return ok(ctx, ConnectorRemoved(id=connector_id))
@@ -293,11 +321,17 @@ def rotate_secret(connector_id: str, body: RotateSecret, request: Request, ctx: 
     ctx.require(Permission.CONNECTORS_MANAGE, f"connector:{connector_id}")
     check_reauth(ctx, request, required=True, resource=f"connector:{connector_id}")
     row = get_or_404(ctx.db, ConnectorRow, ctx, connector_id, "connector", for_update=True)
-    ref = secret_store.put(ctx.db, ctx.tenant_id, row.secret_ref or secret_store.ref_for(ctx.tenant_id, row.id), body.secret, ctx.user_id)
-    row.secret_ref = ref
+    _check_indexer_secret_type(row.type, body.indexer_secret)
+    rotated: list[str] = []
+    if body.secret is not None:
+        row.secret_ref = secret_store.put(ctx.db, ctx.tenant_id, row.secret_ref or secret_store.ref_for(ctx.tenant_id, row.id), body.secret, ctx.user_id)
+        rotated.append("secret")
+    if body.indexer_secret is not None:
+        secret_store.put(ctx.db, ctx.tenant_id, indexer_ref(ctx.tenant_id, row.id), body.indexer_secret, ctx.user_id)
+        rotated.append("indexer_secret")
     row.config_version += 1
     connector_runtime.reset_state(ctx.db, ctx.tenant_id, row.id)
-    ctx.audit("connector.rotate_secret", f"connector:{row.id}", {"config_version": row.config_version})  # never the value, not even the last 4
+    ctx.audit("connector.rotate_secret", f"connector:{row.id}", {"config_version": row.config_version, "rotated": rotated, **({"has_indexer_auth": True} if body.indexer_secret is not None else {})})  # never a value, not even the last 4. (The key is not named ..._secret: tp_telemetry.redact masks every key that contains "secret", flag included)
     ctx.db.flush()
     return ok(ctx, _with_live_health(ctx, row))
 
@@ -311,6 +345,9 @@ def test_connector(connector_id: str, ctx: RequestContext = Depends(current)):
         good, diag = connector_runtime.test_live(row.type, dict(row.config or {}), secret_store.get(ctx.db, ctx.tenant_id, row.secret_ref))
     elif good and row.type in ticketing_runtime.TYPES:
         good, diag = ticketing_runtime.test_live(row.type, dict(row.config or {}), secret_store.get(ctx.db, ctx.tenant_id, row.secret_ref))
+    elif good and row.type == wazuh_runtime.TYPE:  # a real call to the manager (verified TLS, credentials, the agents' state), not just 'the settings are present'
+        ctx.db.rollback()
+        good, diag = wazuh_runtime.test_live(ctx.db, row)
     ctx.audit("connector.test", f"connector:{row.id}", {"ok": good})
     return ok(ctx, TestResult(ok=good, diagnostics=diag))
 

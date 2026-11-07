@@ -8,6 +8,7 @@ from tp_enrichment import DatasetUnavailable, resolve
 from triagepilot_schemas import (
     ActionRequest,
     AlertDetail,
+    AlertDetection,
     AlertSummary,
     AuditEvent,
     Case,
@@ -111,6 +112,13 @@ def technique_refs(ids: list[str]) -> list[TechniqueRef]:
     return out
 
 
+def _detection(r: AlertRow, title: str) -> AlertDetection | None:
+    d = r.detection
+    if not d:
+        return None
+    return AlertDetection(rule_id=d["rule_id"], sigma_id=d["sigma_id"], rule_version=int(d["rule_version"]), rule_title=title, level=d["level"], runtime_version=d["runtime_version"])
+
+
 def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
     return AlertSummary(
         id=r.id, tenant_id=r.tenant_id, title=r.title, priority=r.priority, risk_score=r.risk_score,  # type: ignore[arg-type]
@@ -118,7 +126,7 @@ def alert_summary(r: AlertRow, run_status: str | None = None) -> AlertSummary:
         primary_entity=Entity(**r.primary_entity) if r.primary_entity else None,
         first_seen=r.first_seen, last_seen=r.last_seen, occurrence_count=r.occurrence_count,
         owner_id=r.owner_id, case_id=r.case_id, attack_techniques=r.attack_techniques, technique_refs=technique_refs(r.attack_techniques),
-        latest_run_status=run_status,  # type: ignore[arg-type]
+        detection=_detection(r, r.title), latest_run_status=run_status,  # type: ignore[arg-type]
     )
 
 
@@ -269,10 +277,10 @@ def case_out(db: Session, r: CaseRow) -> Case:
     )
 
 
-def connector_out(r: ConnectorRow) -> Connector:
+def connector_out(r: ConnectorRow, has_indexer_secret: bool = False) -> Connector:
     return Connector(
         id=r.id, tenant_id=r.tenant_id, type=r.type, name=r.name, secret_ref=r.secret_ref,  # type: ignore[arg-type]
-        config=_safe_config(r.config), config_version=r.config_version, paused=r.paused,
+        config=_safe_config(r.config), config_version=r.config_version, paused=r.paused, has_indexer_secret=has_indexer_secret,
         health=ConnectorHealth(**({"status": "paused" if r.paused else "healthy"} | {k: v for k, v in r.health.items()} | ({"status": "paused"} if r.paused else {}))),
     )
 

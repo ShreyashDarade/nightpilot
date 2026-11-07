@@ -63,6 +63,8 @@ export const denyReason: Record<Capability, string> = {
   viewAdminSettings: 'Data and compliance settings are visible to administrators and auditors.',
   readRawEvidence: 'Raw event payloads need the L2 responder role or higher.',
   viewSchedules: 'Report schedules are internal operations: SOC staff and auditors only.',
+  manageAdminSettings: 'The security posture review is limited to administrators.',
+  manageKnowledge: 'Knowledge documents (runbooks and reference text) are managed by administrators.',
 };
 
 export const READ_ONLY_ADMIN = 'Read-only for your role. Auditors can review these settings; only administrators can change them.';

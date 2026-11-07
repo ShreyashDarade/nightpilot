@@ -143,3 +143,14 @@ describe('role-permission update: promotion gate', () => {
     expect(promotionBlock({ ...rule, promotion: { requested_by: 'usr_m' } }, 'usr_n', permsFor('admin'))).toBeNull();
   });
 });
+
+describe('security posture and knowledge documents are administrator-only', () => {
+  it.each(['manageAdminSettings', 'manageKnowledge'] as const)('%s: admin yes, every other role no (the auditor reads settings but cannot manage them)', (cap) => {
+    expect(can(permsFor('admin'), cap)).toBe(true);
+    for (const r of ['analyst_l1', 'responder_l2', 'soc_manager', 'auditor', 'customer_viewer'] as const) expect(can(permsFor(r), cap), r).toBe(false);
+  });
+  it('every capability has a denial reason', () => {
+    expect(denyReason.manageAdminSettings).toMatch(/administrators/);
+    expect(denyReason.manageKnowledge).toMatch(/administrators/);
+  });
+});

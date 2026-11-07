@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
@@ -24,7 +24,17 @@ from triagepilot_api.core.serializers import (
 from triagepilot_api.db.models import LEAN_ALERT, AlertRow, EvidenceRow, NormalizedEventRow, RawEventRow
 from triagepilot_api.detection.incidents import close_resolved_incidents
 from triagepilot_api.detection.search_index import searcher
-from triagepilot_api.routes.helpers import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate, require_member
+from triagepilot_api.routes.helpers import (
+    MAX_LIMIT,
+    Cursor,
+    QueryFrom,
+    QueryTime,
+    decode_cursor,
+    get_or_404,
+    ok,
+    paginate,
+    require_member,
+)
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["alerts"])
 
@@ -56,11 +66,12 @@ def list_alerts(
     owner: str | None = None,
     technique: str | None = None,
     q: str | None = Query(None, max_length=200),
-    from_: datetime | None = Query(None, alias="from"),
-    to: datetime | None = None,
+    from_: QueryFrom = None,
+    to: QueryTime = None,
     case_id: str | None = None,
+    detection_source: Literal["siem", "triagepilot_rule"] | None = None,
     limit: int = Query(50, ge=1, le=MAX_LIMIT),
-    cursor: str | None = None,
+    cursor: Cursor = None,
 ):
     ctx.require(Permission.ALERTS_READ, "alerts")
     off = decode_cursor(cursor)
@@ -75,7 +86,10 @@ def list_alerts(
         stmt = stmt.where(AlertRow.owner_id == owner)
     if case_id:
         stmt = stmt.where(AlertRow.case_id == case_id)
-    terms = [t for t in (asset, technique, q) if t]
+    if detection_source:  # triagepilot_rule: raised by one of the tenant's own production rules; siem: raised by the source (an alert without a rule reference)
+        rule_ref = AlertRow.detection["rule_id"].as_string()
+        stmt = stmt.where(rule_ref.is_not(None) if detection_source == "triagepilot_rule" else rule_ref.is_(None))
+    terms =[t for t in (asset, technique, q) if t]
     ids = searcher().match_ids(ctx.tenant_id, "alert", terms, since=from_, until=to) if terms else None
     if ids is not None:  # answered by the search backend (Elasticsearch); the database still orders, pages and filters the rest
         stmt = stmt.where(AlertRow.id.in_(ids))

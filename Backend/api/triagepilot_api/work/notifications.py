@@ -138,6 +138,8 @@ def _http_client(timeout_s: float) -> httpx.Client:
 
 def _classify_http_error(e: Exception) -> SendResult:
     reason = getattr(e, "reason", None)
+    if reason == "unresolvable":  # the name does not resolve (yet): a mail relay or webhook host that is down or not started; retried on the normal backoff, never dead on the first try
+        return SendResult(False, category="unavailable")
     if reason:  # the SSRF guard refused the destination: retrying cannot help
         return SendResult(False, category="outbound_blocked", permanent=True)
     if isinstance(e, httpx.TimeoutException):
@@ -212,7 +214,9 @@ def send_email(config: dict[str, Any], secret: str | None, payload: dict[str, An
         return SendResult(False, category="config_invalid", permanent=True)
     try:
         target = net_guard.check_host(host, port, plain=(tls == "none"))
-    except net_guard.OutboundBlocked:
+    except net_guard.OutboundBlocked as blocked:
+        if blocked.reason == "unresolvable":  # the relay's name does not resolve (its container is down): retry on the backoff, as for any unavailable relay
+            return SendResult(False, category="unavailable")
         return SendResult(False, category="outbound_blocked", permanent=True)
     if any(_UNSAFE_HEADER.search(v) for v in (sender, *recipients)):  # an address with CR/LF/angle brackets could add recipients or headers: refuse, never "clean up"
         return SendResult(False, category="config_invalid", permanent=True)

@@ -37,4 +37,8 @@ regexes = [
   '''trace-secrets-key-0123456789abcdef0123456789''',
   # Wazuh's PUBLIC package-signing key fingerprint, pinned in deploy/prod/wazuh/agent/Dockerfile (published by Wazuh; not a secret)
   '''0DCFCA5547B19D2A6099506096B3EE5F29111145''',
+  # Rule-runtime benchmark (scripts/bench_rule_runtime.py): settings for its throwaway SQLite database
+  '''bench-jwt-secret-0123456789abcdef0123456789''',
+  '''bench-run-secret-0123456789abcdef0123456789''',
+  '''bench-secrets-key-0123456789abcdef0123456789''',
 ]

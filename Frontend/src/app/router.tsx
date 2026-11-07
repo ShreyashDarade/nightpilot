@@ -10,6 +10,8 @@ import { CasesListPage } from '@/features/cases/cases-list';
 import type { HuntingSearch } from '@/features/hunting/hunting-page';
 import type { IntelSearch, IntelTab } from '@/features/intel/intel-page';
 import type { ReportsSearch } from '@/features/reports/reports-page';
+import type { RulesSearch } from '@/features/rules/rules-page';
+import { parseDetectionSource } from '@/lib/domain/rule-runtime';
 import { IntegrationsPage } from '@/features/integrations/integrations-page';
 import { RunsListPage } from '@/features/investigations/runs-list';
 import { LoginPage } from '@/features/login/login-page';
@@ -77,6 +79,7 @@ const alertsRoute = createRoute({
     status: typeof s.status === 'string' ? s.status : undefined,
     priority: typeof s.priority === 'string' ? s.priority : undefined,
     technique: typeof s.technique === 'string' ? s.technique : undefined,
+    detection_source: parseDetectionSource(s.detection_source),
   }),
 });
 const graphRoute = createRoute({
@@ -122,6 +125,10 @@ const NotificationsPage = lazyRouteComponent(() => import('@/features/admin/noti
 const CompliancePage = lazyRouteComponent(() => import('@/features/admin/compliance-page'), 'CompliancePage');
 const IngestionPage = lazyRouteComponent(() => import('@/features/admin/dead-letters-page'), 'IngestionPage');
 const RulesPage = lazyRouteComponent(() => import('@/features/rules/rules-page'), 'RulesPage');
+const SecurityPosturePage = lazyRouteComponent(() => import('@/features/admin/security-posture-page'), 'SecurityPosturePage');
+const KnowledgePage = lazyRouteComponent(() => import('@/features/admin/knowledge-page'), 'KnowledgePage');
+// "Your sessions": every signed-in role, so the same page is reachable from the console and from the customer portal.
+const AccountSessionsPage = lazyRouteComponent(() => import('@/features/account/account-page'), 'AccountSessionsPage');
 const legacyIntelRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/intelligence',
@@ -140,6 +147,7 @@ const routeTree = rootRoute.addChildren([
     portalChild('/cases/$caseId', 'PortalCase'),
     portalChild('/reports', 'PortalReports'),
     createRoute({ getParentRoute: () => portalRoute, path: '/reports/$reportId', component: ReportViewerPage }),
+    createRoute({ getParentRoute: () => portalRoute, path: '/account', component: AccountSessionsPage }),
   ]),
   authedRoute.addChildren([
     child('/', OverviewPage),
@@ -157,8 +165,11 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/users', component: UsersAccessPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/notifications', component: NotificationsPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/compliance', component: CompliancePage }),
-    createRoute({ getParentRoute: () => authedRoute, path: '/rules', component: RulesPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/rules', component: RulesPage, validateSearch: (s: Record<string, unknown>): RulesSearch => ({ rule: typeof s.rule === 'string' && s.rule ? s.rule : undefined }) }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/ingestion', component: IngestionPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/security-posture', component: SecurityPosturePage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/knowledge', component: KnowledgePage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/account', component: AccountSessionsPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,

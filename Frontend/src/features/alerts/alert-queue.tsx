@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { BrainCircuit, CheckSquare, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
+import { BrainCircuit, CheckSquare, ScrollText, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAlerts, useApiMutations } from '@/api/hooks/core';
 import type { AlertStatus, AlertSummary, Priority } from '@/api/types';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
 import { ScoreBar } from '@/components/viz';
+import { DETECTION_SOURCES, detectedByText, parseDetectionSource, type DetectionSource } from '@/lib/domain/rule-runtime';
 import { cn } from '@/lib/ui/cn';
 import { alertTechniqueRefs, techniqueLabel } from '@/lib/ui/technique';
 import { alertStatusLabel, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
@@ -20,6 +21,7 @@ export interface AlertSearch {
   status?: string;
   priority?: string;
   technique?: string;
+  detection_source?: DetectionSource;
 }
 
 const ownerLabel = (id: string | null | undefined, me?: string) => (!id ? 'Unassigned' : id === me ? 'You' : id.replace('usr_', ''));
@@ -31,7 +33,7 @@ export function AlertQueuePage() {
   const s = useSession();
   const m = useApiMutations();
   const [qText, setQText] = useState(search.q ?? '');
-  const listQ = useAlerts({ q: search.q, status: search.status, priority: search.priority, technique: search.technique }, true);
+  const listQ = useAlerts({ q: search.q, status: search.status, priority: search.priority, technique: search.technique, detection_source: search.detection_source }, true);
   const rows = listQ.data ?? [];
   const [active, setActive] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -164,7 +166,15 @@ export function AlertQueuePage() {
             </option>
           ))}
         </Select>
-        {(search.q || search.status || search.priority || search.technique) && (
+        <Select aria-label="Detection source" value={search.detection_source ?? ''} onChange={(e) => setFilter({ detection_source: parseDetectionSource(e.target.value) })} className="w-44">
+          <option value="">All detection sources</option>
+          {DETECTION_SOURCES.map((d) => (
+            <option key={d.value} value={d.value}>
+              {d.label}
+            </option>
+          ))}
+        </Select>
+        {(search.q || search.status || search.priority || search.technique || search.detection_source) && (
           <Button variant="ghost" size="sm" onClick={() => void navigate({ to: '/alerts', search: {}, replace: true } as never)}>
             <X className="h-3.5 w-3.5" aria-hidden /> Clear{search.technique ? ` ${search.technique}` : ''}
           </Button>
@@ -254,6 +264,11 @@ export function AlertQueuePage() {
                           <span className="truncate font-mono">{a.primary_entity?.value ?? '—'}</span>
                           <span aria-hidden>·</span>
                           <span className="font-mono uppercase">{a.source}</span>
+                          {a.detection && (
+                            <span title={detectedByText(a.detection)} className="inline-flex shrink-0 items-center gap-1 rounded bg-violet/15 px-1 text-violet-text">
+                              <ScrollText className="h-3 w-3" aria-hidden /> TriagePilot rule
+                            </span>
+                          )}
                           {alertTechniqueRefs(a).slice(0, 2).map((r) => (
                             <span key={r.requested_id} title={techniqueLabel(r).text} className="hidden rounded bg-fg/[0.07] px-1 font-mono lg:inline">
                               {techniqueLabel(r).id}

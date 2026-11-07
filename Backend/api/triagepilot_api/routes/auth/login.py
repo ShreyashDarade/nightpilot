@@ -141,7 +141,8 @@ def login(body: LoginRequest, request: Request, response: Response) -> dict:
     with system_session() as db:
         u = db.get(UserRow, user.id)
         assert u is not None
-        row, refresh_token = sessions.create(db, user_id=u.id, tenant_id=u.default_tenant_id, method="local", auth_time=None, ip=ip)
+        row, refresh_token = sessions.create(db, user_id=u.id, tenant_id=u.default_tenant_id, method="local", auth_time=None, ip=ip,
+                                             user_agent=request.headers.get("user-agent"))
         data, default, _role = _login_data(db, u, session_id=row.id)
         row.tenant_id = default
         u.last_login_at = utcnow()
@@ -231,7 +232,8 @@ def oidc_callback(body: OidcCallback, request: Request, response: Response) -> d
             sessions.revoke_user(db, user.id, "access_removed")  # groups were removed at the IdP: end their sessions now
         if deny is None and user is not None:
             auth_time = oidc.to_datetime(claims.get("auth_time"))
-            row, refresh_token = sessions.create(db, user_id=user.id, tenant_id=user.default_tenant_id, method="oidc", auth_time=auth_time, ip=ip)
+            row, refresh_token = sessions.create(db, user_id=user.id, tenant_id=user.default_tenant_id, method="oidc", auth_time=auth_time, ip=ip,
+                                                 user_agent=request.headers.get("user-agent"))
             data, tenant, _role = _login_data(db, user, session_id=row.id)
             row.tenant_id = tenant
             sid, uid = row.id, user.id

@@ -27,7 +27,7 @@ from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import DetectionRuleRow
-from triagepilot_api.detection import sigma_engine
+from triagepilot_api.detection import rule_runtime, sigma_engine
 from triagepilot_api.routes.helpers import idem_lookup, idem_store, idempotency_key, ok, request_hash
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["rules"])
@@ -66,6 +66,33 @@ class Promotion(BaseModel):
     requested_at: datetime | str
 
 
+class RuleDisabled(BaseModel):
+    by: str
+    at: datetime | str
+    reason: str
+    version: int
+
+
+class DisableBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=10, max_length=500)
+
+
+class RuleRuntime(BaseModel):
+    """Is the rule really running, and how it behaves (trailing 24 hours, hourly buckets). ``status`` is whether the runtime evaluates it: active = production and loaded, not_loaded = promoted but
+    the engine could not load it (see reason), inactive = draft, testing or disabled. ``noisy`` flags a rule that matches more than ``noisy_threshold`` of the events it is tried on (at least 200
+    events); a noisy rule is flagged only, never disabled."""
+
+    status: str
+    reason: str | None = None
+    hits_24h: int = 0
+    evaluated_24h: int = 0
+    hit_rate_24h: float | None = None
+    last_hit_at: datetime | None = None
+    noisy: bool = False
+    noisy_threshold: float = 0.2
+
+
 class Rule(BaseModel):
     id: str
     title: str
@@ -81,13 +108,31 @@ class Rule(BaseModel):
     created_by: str | None = None
     promotion: Promotion | None = None
     promoted_by: str | None = None
+    disabled: RuleDisabled | None = None
     warnings: list[str] = []
+    runtime: RuleRuntime | None = None
 
 
 def _out(r: DetectionRuleRow, *, with_yaml: bool = False) -> Rule:
     return Rule(id=r.id, title=r.title, sigma_id=r.sigma_id, status=r.status, version=r.version, techniques=list(r.techniques or []), source=r.source, license=r.license,
                 fixtures=[FixtureOut(name=f["name"], expect=f["expect"]) for f in r.fixtures or []], last_test=r.last_test, yaml=r.yaml if with_yaml else None,
-                created_by=r.created_by, promotion=r.promotion, promoted_by=r.promoted_by, warnings=list((r.validation or {}).get("warnings", [])))
+                created_by=r.created_by, promotion=r.promotion, promoted_by=r.promoted_by, disabled=r.disabled, warnings=list((r.validation or {}).get("warnings", [])))
+
+
+def _runtime_for(ctx: RequestContext, rows: list[DetectionRuleRow]) -> dict[str, RuleRuntime]:
+    from tp_telemetry import utcnow
+
+    from triagepilot_api.core.config import get_settings
+    from triagepilot_api.detection import rule_runtime
+
+    info = rule_runtime.runtime_info(ctx.db, ctx.tenant_id, rows, utcnow(), get_settings().rule_noisy_threshold)
+    return {rid: RuleRuntime(**v) for rid, v in info.items()}
+
+
+def _with_runtime(ctx: RequestContext, r: DetectionRuleRow, *, with_yaml: bool = False) -> Rule:
+    out = _out(r, with_yaml=with_yaml)
+    out.runtime = _runtime_for(ctx, [r])[r.id]
+    return out
 
 
 def _row(ctx: RequestContext, rid: str, *, for_update: bool = False) -> DetectionRuleRow:
@@ -150,7 +195,11 @@ def run_fixtures(tenant_id: str, doc: dict[str, Any], fixtures: list[dict[str, A
 def list_rules(ctx: RequestContext = Depends(current)):
     ctx.require(Permission.RULES_READ, "rules")
     rows = ctx.db.execute(select(DetectionRuleRow).where(DetectionRuleRow.tenant_id == ctx.tenant_id).order_by(DetectionRuleRow.updated_at.desc())).scalars().all()
-    return ok(ctx, [_out(r) for r in rows])
+    runtime = _runtime_for(ctx, list(rows))
+    out = [_out(r) for r in rows]
+    for rule in out:
+        rule.runtime = runtime[rule.id]
+    return ok(ctx, out)
 
 
 @router.post("/rules", response_model=Envelope[Rule], status_code=201)
@@ -204,10 +253,10 @@ def import_rule(body: RuleImport, request: Request, ctx: RequestContext = Depend
 @router.get("/rules/{rule_id}", response_model=Envelope[Rule])
 def get_rule(rule_id: str, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.RULES_READ, f"rule:{rule_id}")
-    return ok(ctx, _out(_row(ctx, rule_id), with_yaml=True))
+    return ok(ctx, _with_runtime(ctx, _row(ctx, rule_id), with_yaml=True))
 
 
-@router.get("/rules/{rule_id}/export")
+@router.get("/rules/{rule_id}/export", response_class=Response, responses={200: {"description": "The rule as a Sigma YAML document", "content": {"application/x-yaml": {"schema": {"type": "string"}}}}})
 def export_rule(rule_id: str, ctx: RequestContext = Depends(current)) -> Response:
     ctx.require(Permission.RULES_READ, f"rule:{rule_id}")
     r = _row(ctx, rule_id)
@@ -236,7 +285,7 @@ def test_rule(rule_id: str, ctx: RequestContext = Depends(current)):
     r.updated_at = utcnow()
     ctx.audit("rule.test", f"rule:{r.id}", {"passed": passed, "version": r.version, "fixtures": len(fixtures)}, result="success" if passed else "failure")
     ctx.db.flush()
-    return ok(ctx, _out(r, with_yaml=True))
+    return ok(ctx, _with_runtime(ctx, r, with_yaml=True))
 
 
 @router.post("/rules/{rule_id}/promote", response_model=Envelope[Rule])
@@ -256,14 +305,40 @@ def promote_rule(rule_id: str, ctx: RequestContext = Depends(current)):
         r.updated_at = now
         ctx.audit("rule.promote.request", f"rule:{r.id}", {"version": r.version})
         ctx.db.flush()
-        return ok(ctx, _out(r, with_yaml=True))
+        return ok(ctx, _with_runtime(ctx, r, with_yaml=True))
     if r.promotion["requested_by"] == ctx.user_id:
         ctx.deferred_audits.append(dict(action="rule.promote", resource=f"rule:{r.id}", result="denied", details={"reason": "two_person"}))
         raise ApiError("PERMISSION_DENIED", "Two-person rule: the requester cannot approve their own promotion", [{"rule": "two_person"}])
-    r.status, r.promoted_by, r.version, r.updated_at = "production", ctx.user_id, r.version + 1, now
+    r.status, r.promoted_by, r.version, r.updated_at, r.disabled = "production", ctx.user_id, r.version + 1, now, None
     r.last_test = {**r.last_test, "version": r.version}  # the promoted version IS the tested content (version bumps on promotion, content is unchanged)
     approved_request = r.promotion
     r.promotion = None
     ctx.audit("rule.promote", f"rule:{r.id}", {"version": r.version, "requested_by": approved_request["requested_by"], "approved_by": ctx.user_id})
     ctx.db.flush()
-    return ok(ctx, _out(r, with_yaml=True))
+    return ok(ctx, _with_runtime(ctx, r, with_yaml=True))
+
+
+@router.post("/rules/{rule_id}/disable", response_model=Envelope[Rule])
+def disable_rule(rule_id: str, body: DisableBody, request: Request, ctx: RequestContext = Depends(current)):
+    """Switch a production rule off at once (a noisy or wrong rule must never have to wait for a second person): soc_manager or admin, a reason is required. The runtime stops evaluating it
+    on the next event; its stored alerts keep their rule reference. Switching it on again is the normal two-person promotion (``POST /promote``), nothing shorter."""
+    ctx.require(Permission.RULES_PROMOTE, f"rule:{rule_id}")
+    key = idempotency_key(request)
+    assert key is not None
+    h = request_hash({"rule_id": rule_id, **body.model_dump(mode="json")})
+    cached = idem_lookup(ctx, "rule.disable", key, h)
+    if cached is not None:
+        return cached
+    r = _row(ctx, rule_id, for_update=True)
+    if r.status != "production":
+        raise ApiError("CONFLICT", f"only a production rule can be disabled (this one is {r.status})", [{"rule": "not_in_production"}])
+    now = utcnow()
+    r.disabled = {"by": ctx.user_id, "at": now.isoformat().replace("+00:00", "Z"), "reason": body.reason, "version": r.version}
+    r.status, r.promotion, r.updated_at = "disabled", None, now
+    ctx.audit("rule.disable", f"rule:{r.id}", {"version": r.version, "reason": body.reason})
+    ctx.db.flush()
+    rule_runtime.forget(ctx.tenant_id)  # this process drops its compiled set now; every other process sees the table signature change at its next request
+    ctx.db.info.get("tp_rulesets", {}).pop(ctx.tenant_id, None)
+    out = _with_runtime(ctx, r, with_yaml=True)
+    idem_store(ctx, "rule.disable", key, h, 200, out.model_dump(mode="json"))
+    return ok(ctx, out)

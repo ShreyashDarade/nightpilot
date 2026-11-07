@@ -21,7 +21,7 @@ from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.rate_limit import limit
 from triagepilot_api.db.models import NotificationChannelRow, NotificationDeliveryRow
-from triagepilot_api.routes.helpers import MAX_LIMIT, decode_cursor, ok, paginate
+from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, ok, paginate
 from triagepilot_api.trust import secret_store
 from triagepilot_api.work import notifications
 
@@ -303,11 +303,9 @@ def test_channel(channel_id: str, ctx: RequestContext = Depends(current)):
 
 
 @router.get("/notification-deliveries", response_model=Envelope[list[Delivery]])
-def list_deliveries(ctx: RequestContext = Depends(current), channel_id: str | None = None, status: str | None = None, event: str | None = None,
-                    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None):  # noqa: A002
+def list_deliveries(ctx: RequestContext = Depends(current), channel_id: str | None = None, status: Literal["queued", "retrying", "delivered", "dead"] | None = None, event: str | None = None,
+                    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None):  # noqa: A002
     ctx.require(Permission.NOTIFICATIONS_READ, "notification_deliveries")
-    if status and status not in ("queued", "retrying", "delivered", "dead"):
-        raise ApiError("VALIDATION_ERROR", "status must be queued, retrying, delivered or dead")
     off = decode_cursor(cursor)
     stmt = select(NotificationDeliveryRow).where(NotificationDeliveryRow.tenant_id == ctx.tenant_id)
     if channel_id:

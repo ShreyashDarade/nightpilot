@@ -35,6 +35,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { cn } from '@/lib/ui/cn';
 import { humanize, utc } from '@/lib/ui/format';
 import { useIntentKey } from '@/lib/domain/intent';
+import { detectedByText } from '@/lib/domain/rule-runtime';
 import { actionStatusLabel, actionTypeLabel, alertStatusLabel, componentLabel, isRunActive, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
 import { denyReason } from '@/lib/auth/permissions';
 import { AdvisoryNote, SuggestedVerdict, VerdictDisposition } from '../investigations/disposition';
@@ -505,6 +506,19 @@ export function AlertDetailPage() {
         <Stat label="Source">
           <span className="font-mono uppercase">{a.source}</span>
         </Stat>
+        {a.detection && (
+          <Stat label="Detection">
+            <span data-testid="detected-by">
+              {s.can('readRules') ? (
+                <>
+                  Detected by rule{' '}
+                  <Link to="/rules" search={{ rule: a.detection.rule_id } as never} className="font-medium text-cyan-text hover:underline">{a.detection.rule_title}</Link>
+                  {' '}(v{a.detection.rule_version})
+                </>
+              ) : detectedByText(a.detection)}
+            </span>
+          </Stat>
+        )}
         <Stat label="First / last seen">
           <Time iso={a.first_seen} /> → <Time iso={a.last_seen} />
         </Stat>

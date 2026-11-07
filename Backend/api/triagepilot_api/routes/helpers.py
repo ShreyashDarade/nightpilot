@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
-from typing import Any, TypeVar
+import re
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, TypeVar
 
-from fastapi import Request
+from fastapi import Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import BeforeValidator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tp_telemetry import canonical_json, utcnow
@@ -22,21 +24,53 @@ T = TypeVar("T")
 MAX_LIMIT = 200
 
 
+CURSOR_PATTERN = r"^c1\.[0-9]{1,9}$"
+# Declared in the OpenAPI document as an opaque token of one fixed shape: whatever matches the pattern is a valid cursor (never rejected), anything else is a schema violation (422).
+Cursor = Annotated[str | None, Query(pattern=CURSOR_PATTERN, max_length=16, description="Opaque pagination cursor: pass back the `next_cursor` of the previous page unchanged.")]
+
+
 def decode_cursor(cursor: str | None) -> int:
     if not cursor:
         return 0
-    try:
-        data = json.loads(base64.urlsafe_b64decode(cursor.encode() + b"=" * (-len(cursor) % 4)))
-        off = int(data["o"])
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError("VALIDATION_ERROR", "invalid cursor") from exc
-    if off < 0:
+    if re.fullmatch(CURSOR_PATTERN, cursor) is None:  # the routes declare the pattern; this guards callers that reach the helper without it
         raise ApiError("VALIDATION_ERROR", "invalid cursor")
-    return off
+    return int(cursor[3:])
 
 
 def encode_cursor(offset: int) -> str:
-    return base64.urlsafe_b64encode(json.dumps({"o": offset}).encode()).decode().rstrip("=")
+    return f"c1.{offset}"
+
+
+_ISO_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?([Zz]|[+-]\d{2}:?\d{2})?$")
+
+
+def _iso_only(value: Any) -> Any:  # noqa: ANN401
+    """Pydantic turns ``0.5`` or ``1700000000`` into a date (Unix time); the OpenAPI document says ``format: date-time``, so only an ISO 8601 date-time is accepted."""
+    if isinstance(value, str) and _ISO_DATETIME.fullmatch(value) is None:
+        raise ValueError("must be an ISO 8601 date-time (for example 2026-11-07T10:00:00Z)")
+    return value
+
+
+QueryTime = Annotated[datetime | None, BeforeValidator(_iso_only)]
+QueryFrom = Annotated[datetime | None, BeforeValidator(_iso_only), Query(alias="from")]
+
+
+def bounded_window(start: datetime | None, end: datetime | None, *, default_days: int, max_days: int) -> tuple[datetime, datetime, list[str]]:
+    """A read window that is always answerable. Schema-valid values never produce a 4xx: a window longer than ``max_days`` is cut to its newest ``max_days`` and a ``from`` that
+    is not before ``to`` is cut to the last second before ``to``; each cut is reported in ``meta.warnings`` so the caller sees what was answered."""
+    def aware(d: datetime) -> datetime:
+        return d.replace(tzinfo=UTC) if d.tzinfo is None else d.astimezone(UTC)
+
+    wt = aware(end) if end is not None else utcnow()
+    wf = aware(start) if start is not None else wt - timedelta(days=default_days)
+    warnings: list[str] = []
+    if wf >= wt:
+        wf = wt - timedelta(seconds=1)
+        warnings.append("from was not before to: the window was reduced to the last second before to")
+    if wt - wf > timedelta(days=max_days):
+        wf = wt - timedelta(days=max_days)
+        warnings.append(f"the window exceeds {max_days} days: it was cut to the newest {max_days} days")
+    return wf, wt, warnings
 
 
 def paginate(rows: list[T], offset: int, limit: int) -> tuple[list[T], str | None]:

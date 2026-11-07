@@ -76,6 +76,8 @@ export interface AlertFilters {
   asset?: string;
   owner?: string;
   technique?: string;
+  /** siem: alerts from a SIEM source; triagepilot_rule: raised by one of this tenant's production rules. Any other value is a 422. */
+  detection_source?: string;
   q?: string;
 }
 

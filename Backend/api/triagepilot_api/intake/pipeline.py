@@ -36,9 +36,10 @@ from triagepilot_api.db.models import (
     RawEventRow,
 )
 from triagepilot_api.detection import agent_tripwires as agentic
-from triagepilot_api.detection import correlation_bound, facts_cache, incident_refresh
+from triagepilot_api.detection import correlation_bound, facts_cache, incident_refresh, rule_runtime
 from triagepilot_api.detection import entity_postings as posting
 from triagepilot_api.detection.correlation_bound import FanoutBound, is_routine, without_hubs
+from triagepilot_api.intake import dispositions
 from triagepilot_api.investigations import ai_plane
 from triagepilot_api.tenancy import network_labels
 from triagepilot_api.tenancy import scoring_policy as tenant_policy
@@ -78,6 +79,17 @@ class ProcessOutcome:
     touched: set[str] = field(default_factory=set)  # alert ids created/updated (incl. decoy-trip alerts)
     event: NormalizedEvent | None = None  # the normalized event just stored (a deferred batch feeds it to the alert's incremental score state)
     created_info: dict[str, Any] | None = None  # for a deferred batch: what finalize_alerts needs to audit the alert it created
+    derived: list[tuple[str, NormalizedEvent, dict[str, Any] | None]] = field(default_factory=list)  # (rule alert id, its detection event, created_info when the alert is new)
+
+    def merge_derived(self, created: dict[str, dict[str, Any]], arrived: dict[str, list[Any]]) -> int:
+        """Fold the rule alerts of this event into a batch's bookkeeping; returns how many of them are new."""
+        new = 0
+        for alert_id, dev, info in self.derived:
+            if info:
+                created[alert_id] = info
+                new += 1
+            arrived.setdefault(alert_id, []).append(dev)
+        return new
 
 
 @dataclass
@@ -357,6 +369,123 @@ def finish_batch(db: Session, ctx: BatchCtx) -> None:
 # ------------------------------------------------------------------ main entry
 
 
+def _store_under_alert(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: RawEventRow, ev: NormalizedEvent, fp: Any, dedup: str | None, now: datetime,  # noqa: ANN401
+                       *, detection: dict[str, Any] | None = None) -> tuple[AlertRow, bool]:
+    """Store ``ev`` as a normalized event and its evidence under the alert of fingerprint ``fp``: the alert is created, or the event joins it (occurrence count, times, entities, techniques;
+    a closed alert reopens). Used for the alert of the event's own source and for the alert of a production rule that matched it (``detection`` names the rule)."""
+    tenant_id = raw.tenant_id
+    alert = batch.alerts.get(fp.value) if batch is not None else db.execute(
+        select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)
+    ).scalar_one_or_none()
+    if alert is None and batch is not None and detection is not None:  # a rule's alert is not among the fingerprints the batch preloaded from the events' own sources
+        alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one_or_none()
+        if alert is not None:
+            batch.alerts[fp.value] = alert
+    created = alert is None
+    if alert is None:
+        prim = _primary_entity(ev.entities)
+        ents, overflow = _merge_entities([], ev.entities)
+        new_id_ = ids.new("al", tenant_id)
+        # INSERT .. ON CONFLICT DO NOTHING on (tenant, fingerprint): two transactions creating the same alert at once (a poll and a backfill, two ingest calls) never
+        # raise UniqueViolation; the loser waits for the winner's commit, finds the row and simply attaches its event to it.
+        values = dict(
+            id=new_id_, tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
+            title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
+            primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents, entity_overflow=overflow,
+            first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
+            score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
+            search_text="", created_at=now, updated_at=now,
+        )
+        if detection is not None:
+            values["detection"] = detection
+        if batch is not None:
+            # the consumer holds the tenant's ingest turn (an advisory lock every ingest path takes), so nobody else can create this fingerprint meanwhile: a plain ORM add,
+            # written with the rest of the batch in one multi-row INSERT at the batch's single flush (no statement per new alert)
+            alert = AlertRow(**values)
+            db.add(alert)
+            created = True
+            batch.alerts[fp.value] = alert
+        else:
+            won = insert_ignore(db, AlertRow, values, conflict=["tenant_id", "fingerprint"])
+            alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
+            created = won and alert.id == new_id_
+    if created:
+        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques))
+    else:
+        known_keys = posting.keys_for(alert.entities, alert.attack_techniques)
+        alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
+        alert.first_seen = min(alert.first_seen, ev.event_time)
+        alert.last_seen = max(alert.last_seen, ev.event_time)
+        alert.entities, alert.entity_overflow = _merge_entities(alert.entities, ev.entities, alert.entity_overflow)
+        alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
+        if detection is not None:
+            alert.detection = detection  # the version of the rule that fired last
+        if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
+            alert.status = "triaging"
+        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques) - known_keys)  # only what this occurrence adds
+        posting.note_touched(db, alert)  # first_seen / last_seen of its rows
+    db.info.setdefault("tp_alerts_written", set()).add(alert.id)  # (facts_cache never caches the in-flight state of an alert this transaction wrote)
+    if batch is not None:
+        batch.dirty_alerts[alert.id] = alert
+        if dedup:
+            batch.dedup_known.add(dedup)
+    else:
+        alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
+
+    db.add(NormalizedEventRow(
+        id=ev.id, tenant_id=tenant_id, raw_event_id=raw.id, alert_id=alert.id, source=ev.source,
+        source_event_id=ev.source_event_id, dedup_key=dedup, event_time=ev.event_time, event_type=ev.event_type,
+        ocsf_class_uid=ev.ocsf_class_uid, severity_native=ev.severity_native, title=ev.title,
+        entities=[e.model_dump(mode="json") for e in ev.entities], fields=ev.fields, extensions=ev.extensions,
+        attack_techniques=ev.attack_techniques, schema_version=ev.schema_version, parser_version=ev.parser_version,
+        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques) + " " + _field_text(ev),
+    ))
+    db.add(EvidenceRow(
+        id=ids.new("ev", tenant_id), tenant_id=tenant_id, source_type="event", source_ref=ev.id, title=ev.title,
+        snippet=_snippet(ev), fields=ev.model_dump(mode="json"), observed_at=ev.event_time,
+        hash=event_content_hash(ev), raw_event_id=raw.id, alert_id=alert.id, access_label="default",
+        provenance="observed", created_at=now,
+    ))
+    if batch is None:
+        db.flush()
+        posting.flush(db)
+    return alert, created
+
+
+def _store_telemetry(db: Session, batch: BatchCtx | None, raw: RawEventRow, ev: NormalizedEvent, dedup: str | None) -> None:
+    """A raw-log event (see ``dispositions``): stored and searchable, attached to no alert. If a production rule matches it, the rule's alert carries a finding that points back to it."""
+    db.add(NormalizedEventRow(
+        id=ev.id, tenant_id=raw.tenant_id, raw_event_id=raw.id, alert_id=None, source=ev.source,
+        source_event_id=ev.source_event_id, dedup_key=dedup, event_time=ev.event_time, event_type=ev.event_type,
+        ocsf_class_uid=ev.ocsf_class_uid, severity_native=ev.severity_native, title=ev.title,
+        entities=[e.model_dump(mode="json") for e in ev.entities], fields=ev.fields, extensions=ev.extensions,
+        attack_techniques=ev.attack_techniques, schema_version=ev.schema_version, parser_version=ev.parser_version,
+        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques) + " " + _field_text(ev),
+    ))
+    if batch is not None:
+        if dedup:
+            batch.dedup_known.add(dedup)
+    else:
+        db.flush()
+
+
+def _run_rules(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: RawEventRow, ev: NormalizedEvent, now: datetime) -> list[tuple[AlertRow, bool, NormalizedEvent, dict[str, Any] | None]]:
+    """The tenant's production rules against this event (see ``detection.rule_runtime``): every match is a detection event stored under the rule's own alert."""
+    tenant_id = raw.tenant_id
+    rs = rule_runtime.ruleset(db, tenant_id)
+    hits = rule_runtime.evaluate(rs, ev)
+    if rs.count:
+        rule_runtime.note_event(db, tenant_id, ev.event_type, [r.id for r in hits])
+    out: list[tuple[AlertRow, bool, NormalizedEvent, dict[str, Any] | None]] = []
+    for rule in hits:
+        dev = rule_runtime.detection_event(ev, rule, ids.new("evt", tenant_id))
+        fp = rule_runtime.rule_fingerprint(rule, ev)
+        dedup = f"{tenant_id}:sigma:{rule.id}:{rule.version}:{ev.id}"
+        alert, created = _store_under_alert(db, batch, ids, raw, dev, fp, dedup, now, detection=rule_runtime.detection_meta(rule))
+        out.append((alert, created, dev, {"fingerprint": fp.value, "source": ev.source, "rule_id": rule.id, "rule_version": rule.version} if created else None))
+    return out
+
+
 def process_raw(
     db: Session, blobs: BlobStore, enrich: Enrichment, ids: IdFactory, raw: RawEventRow, *, actor: str = "system:ingest",
     correlation_id: str = "-", defer_scoring: bool = False, prepared: tuple[Any, Any] | None = None, batch: BatchCtx | None = None,
@@ -394,86 +523,38 @@ def process_raw(
         raw.mapping_status = "duplicate"
         return ProcessOutcome("duplicate", code="DUPLICATE_EVENT", message="source event already ingested")
 
-    fp = fingerprint_for(ev, res.native_alert_id)
-    alert = batch.alerts.get(fp.value) if batch is not None else db.execute(
-        select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)
-    ).scalar_one_or_none()
-    created = alert is None
-    if alert is None:
-        prim = _primary_entity(ev.entities)
-        ents, overflow = _merge_entities([], ev.entities)
-        new_id_ = ids.new("al", tenant_id)
-        # INSERT .. ON CONFLICT DO NOTHING on (tenant, fingerprint): two transactions creating the same alert at once (a poll and a backfill, two ingest calls) never
-        # raise UniqueViolation; the loser waits for the winner's commit, finds the row and simply attaches its event to it.
-        values = dict(
-            id=new_id_, tenant_id=tenant_id, fingerprint=fp.value, fingerprint_basis=fp.basis,
-            title=ev.title, priority="informational", risk_score=0.0, status="new", source=ev.source,
-            primary_entity=prim.model_dump(mode="json") if prim else None, entities=ents, entity_overflow=overflow,
-            first_seen=ev.event_time, last_seen=ev.event_time, occurrence_count=1, attack_techniques=list(ev.attack_techniques),
-            score={}, correlation_reasons=[f"fingerprint {fp.value} ({fp.version}, basis: {fp.basis})"],
-            search_text="", created_at=now, updated_at=now,
-        )
-        if batch is not None:
-            # the consumer holds the tenant's ingest turn (an advisory lock every ingest path takes), so nobody else can create this fingerprint meanwhile: a plain ORM add,
-            # written with the rest of the batch in one multi-row INSERT at the batch's single flush (no statement per new alert)
-            alert = AlertRow(**values)
-            db.add(alert)
-            created = True
-            batch.alerts[fp.value] = alert
-        else:
-            won = insert_ignore(db, AlertRow, values, conflict=["tenant_id", "fingerprint"])
-            alert = db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.fingerprint == fp.value)).scalar_one()
-            created = won and alert.id == new_id_
-    if created:
-        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques))
+    disp = dispositions.disposition(raw.source)
+    alert: AlertRow | None = None
+    created = False
+    fp = None
+    if disp == dispositions.ALERT:
+        fp = fingerprint_for(ev, res.native_alert_id)
+        alert, created = _store_under_alert(db, batch, ids, raw, ev, fp, dedup, now)
     else:
-        known_keys = posting.keys_for(alert.entities, alert.attack_techniques)
-        alert.occurrence_count += 1  # (an alert another transaction created an instant ago counts this event as its second occurrence)
-        alert.first_seen = min(alert.first_seen, ev.event_time)
-        alert.last_seen = max(alert.last_seen, ev.event_time)
-        alert.entities, alert.entity_overflow = _merge_entities(alert.entities, ev.entities, alert.entity_overflow)
-        alert.attack_techniques = sorted(set(alert.attack_techniques) | set(ev.attack_techniques))
-        if alert.status == "closed":  # re-occurrence of a closed alert reopens triage
-            alert.status = "triaging"
-        posting.note_new(db, alert, posting.keys_for(alert.entities, alert.attack_techniques) - known_keys)  # only what this occurrence adds
-        posting.note_touched(db, alert)  # first_seen / last_seen of its rows
-    db.info.setdefault("tp_alerts_written", set()).add(alert.id)  # (facts_cache never caches the in-flight state of an alert this transaction wrote)
-    if batch is not None:
-        batch.dirty_alerts[alert.id] = alert
-        if dedup:
-            batch.dedup_known.add(dedup)
-    else:
-        alert.search_text = _search_text(alert.title, alert.entities, alert.attack_techniques)
-
-    db.add(NormalizedEventRow(
-        id=ev.id, tenant_id=tenant_id, raw_event_id=raw.id, alert_id=alert.id, source=ev.source,
-        source_event_id=ev.source_event_id, dedup_key=dedup, event_time=ev.event_time, event_type=ev.event_type,
-        ocsf_class_uid=ev.ocsf_class_uid, severity_native=ev.severity_native, title=ev.title,
-        entities=[e.model_dump(mode="json") for e in ev.entities], fields=ev.fields, extensions=ev.extensions,
-        attack_techniques=ev.attack_techniques, schema_version=ev.schema_version, parser_version=ev.parser_version,
-        search_text=_search_text(ev.title, [e.model_dump() for e in ev.entities], ev.attack_techniques) + " " + _field_text(ev),
-    ))
-    db.add(EvidenceRow(
-        id=ids.new("ev", tenant_id), tenant_id=tenant_id, source_type="event", source_ref=ev.id, title=ev.title,
-        snippet=_snippet(ev), fields=ev.model_dump(mode="json"), observed_at=ev.event_time,
-        hash=event_content_hash(ev), raw_event_id=raw.id, alert_id=alert.id, access_label="default",
-        provenance="observed", created_at=now,
-    ))
-    if batch is None:
-        db.flush()
-        posting.flush(db)
+        _store_telemetry(db, batch, raw, ev, dedup)
+    derived = _run_rules(db, batch, ids, raw, ev, now)
     if not defer_scoring:
-        score_alert(db, enrich, alert, now, new_events=[ev])
-        correlate_alert(db, alert, now)
-        if created:
-            audit.record(
-                db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{alert.id}",
-                correlation_id=correlation_id,
-                details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
-            )
+        if alert is not None:
+            score_alert(db, enrich, alert, now, new_events=[ev])
+            correlate_alert(db, alert, now)
+            if created:
+                audit.record(
+                    db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{alert.id}",
+                    correlation_id=correlation_id,
+                    details={"fingerprint": fp.value, "priority": alert.priority, "score": alert.risk_score, "source": ev.source},
+                )
+        for r_alert, r_created, r_dev, r_info in derived:
+            score_alert(db, enrich, r_alert, now, new_events=[r_dev])
+            correlate_alert(db, r_alert, now)
+            if r_created:
+                audit.record(db, tenant_id=tenant_id, actor=actor, action="alert.create", resource=f"alert:{r_alert.id}", correlation_id=correlation_id,
+                             details={**(r_info or {}), "priority": r_alert.priority, "score": r_alert.risk_score})
+        rule_runtime.flush_stats(db, now)
     _observe_assets(db, tenant_id, ev, now, batch)
-    touched = {alert.id}
-    agentic.check_agent_scope(db, tenant_id, ev, alert.id, correlation_id)
+    touched = ({alert.id} if alert is not None else set()) | {d[0].id for d in derived}
+    anchor_id = alert.id if alert is not None else (derived[0][0].id if derived else None)
+    if anchor_id is not None:
+        agentic.check_agent_scope(db, tenant_id, ev, anchor_id, correlation_id)
     if raw.source != "decoy":  # a planted marker appearing in ANY ingested payload trips its decoy
         payload_text = json.dumps(payload, ensure_ascii=False)
         for decoy in agentic.tripped_decoys(db, tenant_id, payload_text):
@@ -489,8 +570,9 @@ def process_raw(
             audit.record(db, tenant_id=tenant_id, actor="system:decoy", action="decoy.tripped", resource=f"decoy:{decoy.id}",
                          correlation_id=correlation_id, result="denied",
                          details={"observed_in": raw.source, "alert_id": dout.alert_id, "tripped_by": actor_name})
-    return ProcessOutcome("accepted", alert_id=alert.id, created_alert=created, issues=raw.parse_issues, touched=touched,
-                          created_info={"fingerprint": fp.value, "source": ev.source} if created else None, event=ev)
+    return ProcessOutcome("accepted", alert_id=alert.id if alert is not None else None, created_alert=created, issues=raw.parse_issues, touched=touched,
+                          created_info={"fingerprint": fp.value, "source": ev.source} if created and fp is not None else None, event=ev,
+                          derived=[(a.id, dev, info) for a, _c, dev, info in derived])
 
 
 CANDIDATE_CAP = 300  # linked-candidate cap per alert (the same bound the per-alert path had)
@@ -645,6 +727,7 @@ def finalize_alerts(db: Session, enrich: Enrichment, tenant_id: str, created: di
                     new_events: dict[str, list[NormalizedEvent]] | None = None) -> None:
     """Score and correlate every alert a deferred batch touched, once each, and write the ``alert.create`` audit for the ones it created."""
     now = utcnow()
+    rule_runtime.flush_stats(db, now)  # the hit-rate counters of the batch, one upsert per key
     scored: list[AlertRow] = []
     found = {a.id: a for a in db.execute(select(AlertRow).where(AlertRow.tenant_id == tenant_id, AlertRow.id.in_(sorted(touched)))).scalars()} if touched else {}  # one query, not one per alert
     # a DETERMINISTIC order: the size cap refuses links in the order the alerts are correlated, so an order that follows the random ids made two identical streams build different

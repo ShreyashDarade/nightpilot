@@ -26,7 +26,7 @@ from triagepilot_api.db.models import (
     RunFeedbackRow,
 )
 from triagepilot_api.investigations import runs
-from triagepilot_api.routes.helpers import MAX_LIMIT, decode_cursor, get_or_404, ok, paginate
+from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, get_or_404, ok, paginate
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["investigations"])
 
@@ -68,7 +68,7 @@ def start_investigation(alert_id: str, background: BackgroundTasks, body: StartB
 @router.get("/investigations", response_model=Envelope[list[InvestigationRunSummary]])
 def list_runs(
     ctx: RequestContext = Depends(current), alert_id: str | None = None, status: str | None = None,
-    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None,
+    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None,
 ):
     ctx.require(Permission.INVESTIGATIONS_READ, "investigations")
     off = decode_cursor(cursor)

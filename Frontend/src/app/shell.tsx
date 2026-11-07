@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { prefetchNav } from './prefetch';
-import { Check, ChevronsUpDown, Keyboard, LogOut, Moon, Search, Sun } from 'lucide-react';
+import { Check, ChevronsUpDown, Keyboard, LogOut, Moon, MonitorSmartphone, Search, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useActionRequests } from '@/api/hooks/core';
 import { Button } from '@/components/ui/button';
@@ -133,6 +133,7 @@ function TenantSwitcher() {
 
 function UserMenu({ onShortcuts }: { onShortcuts: () => void }) {
   const s = useSession();
+  const navigate = useNavigate();
   const u = s.me?.user;
   const initials = (u?.display_name ?? '?').split(' ').map((p) => p[0]).join('').slice(0, 2);
   return (
@@ -152,6 +153,9 @@ function UserMenu({ onShortcuts }: { onShortcuts: () => void }) {
           <p className="font-mono text-xs text-subtle">{u?.email}</p>
         </div>
         <DropdownSeparator />
+        <DropdownItem onSelect={() => void navigate({ to: '/account' })}>
+          <MonitorSmartphone className="h-4 w-4" aria-hidden /> Account and sessions
+        </DropdownItem>
         <DropdownItem onSelect={onShortcuts}>
           <Keyboard className="h-4 w-4" aria-hidden /> Keyboard shortcuts
         </DropdownItem>

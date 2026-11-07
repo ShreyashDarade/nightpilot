@@ -132,6 +132,19 @@ export interface TechniqueRef {
   tactics: string[];
 }
 
+/** Set on an alert raised by one of the tenant's own production rules (the rule runtime); null or absent for alerts that come from a SIEM source. */
+export interface AlertDetection {
+  kind: 'sigma';
+  source: 'triagepilot_rule';
+  /** The tenant's rule row id (GET /v1/rules/{id}); sigma_id is the Sigma UUID. */
+  rule_id: string;
+  sigma_id: string;
+  rule_version: number;
+  rule_title: string;
+  level: 'informational' | 'low' | 'medium' | 'high' | 'critical';
+  runtime_version: string;
+}
+
 export interface AlertSummary {
   id: string;
   tenant_id: string;
@@ -148,6 +161,7 @@ export interface AlertSummary {
   case_id?: string | null;
   attack_techniques: string[];
   technique_refs?: TechniqueRef[];
+  detection?: AlertDetection | null;
   latest_run_status?: RunStatus | null;
 }
 
@@ -1330,8 +1344,27 @@ export interface RawPayload {
 }
 
 export type RuleStatus = 'draft' | 'testing' | 'production' | 'disabled';
+/**
+ * Whether a rule is really running, apart from its lifecycle status. `not_loaded` is a production rule the runtime could not compile
+ * ("promoted but not running"); `noisy` is only a flag (hit-rate guard): a noisy rule keeps firing until a person demotes it.
+ */
+export interface RuleRuntime {
+  status: 'active' | 'not_loaded' | 'inactive';
+  reason: string | null;
+  hits_24h: number;
+  evaluated_24h: number;
+  /** hits_24h / evaluated_24h; null when nothing was evaluated */
+  hit_rate_24h: number | null;
+  last_hit_at: string | null;
+  noisy: boolean;
+  /** fraction (0.20 = 20%) */
+  noisy_threshold: number;
+}
+
 export interface DetectionRule {
   id: string;
+  /** Absent on an API that predates the rule runtime. */
+  runtime?: RuleRuntime | null;
   title: string;
   sigma_id: string;
   status: RuleStatus;
@@ -1346,4 +1379,6 @@ export interface DetectionRule {
   /** set when someone asks for promotion; a different user must approve */
   promotion?: { requested_by: string; requested_at: string } | null;
   promoted_by?: string | null;
+  /** set when a production rule was switched off (POST /v1/rules/{id}/disable); switching it on again is a normal two-person promotion */
+  disabled?: { by: string; at: string; reason: string; version: number } | null;
 }

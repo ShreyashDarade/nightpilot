@@ -394,6 +394,8 @@ export function useRuleMutations() {
     test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: set }),
     /** Two-person: the first call records the request; a different user's call promotes. */
     promote: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/promote`, undefined, { idempotencyKey: key })), onSuccess: set }),
+    /** Switches a production rule off at once (soc_manager or admin; the reason is required and audited). Re-auth when the API asks for it. */
+    disable: useMutation({ mutationFn: ({ id, reason, key, reauthToken }: { id: string; reason: string; key?: string; reauthToken?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/disable`, { reason }, { idempotencyKey: key, reauthToken })), onSuccess: set }),
   };
 }
 export async function exportRule(id: string) {

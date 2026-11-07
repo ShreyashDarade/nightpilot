@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections import Counter
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -31,7 +31,15 @@ from triagepilot_api.db.models import (
 from triagepilot_api.detection.search_index import searcher
 from triagepilot_api.investigations import ai_service
 from triagepilot_api.investigations.kill_switch import engaged_for, state_dict
-from triagepilot_api.routes.helpers import MAX_LIMIT, decode_cursor, ok, paginate
+from triagepilot_api.routes.helpers import (
+    MAX_LIMIT,
+    Cursor,
+    QueryFrom,
+    QueryTime,
+    decode_cursor,
+    ok,
+    paginate,
+)
 from triagepilot_api.trust.audit import with_chain
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["platform"])
@@ -63,7 +71,7 @@ def model_gateway_status() -> dict[str, Any]:
 
 
 @router.get("/overview", response_model=Envelope[Overview])
-def overview(ctx: RequestContext = Depends(current), window: str = "24h"):
+def overview(ctx: RequestContext = Depends(current), window: Literal["1h", "6h", "24h", "7d", "30d"] = "24h"):
     ctx.require(Permission.OVERVIEW_READ, "overview")
     if window not in _WINDOWS:
         raise ApiError("VALIDATION_ERROR", f"window must be one of {sorted(_WINDOWS)}")
@@ -152,8 +160,8 @@ def system_health(ctx: RequestContext = Depends(current)):
 @router.get("/audit-events", response_model=Envelope[list[AuditEvent]])
 def audit_events(
     ctx: RequestContext = Depends(current), actor: str | None = None, resource: str | None = None,
-    action: str | None = None, from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
-    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: str | None = None,
+    action: str | None = None, from_: QueryFrom = None, to: QueryTime = None,
+    limit: int = Query(50, ge=1, le=MAX_LIMIT), cursor: Cursor = None,
 ):
     ctx.require(Permission.AUDIT_READ, "audit")
     off = decode_cursor(cursor)

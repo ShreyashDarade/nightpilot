@@ -80,6 +80,7 @@ class AuthSessionRow(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     revoked_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(256), nullable=True)  # the User-Agent the client sent at sign-in (cleaned, at most 256 characters); null for older sessions
 
 
 class MembershipRow(Base):
@@ -264,6 +265,7 @@ class DetectionRuleRow(Base):
     last_test: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {passed, at, version, results[]}
     promotion: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {requested_by, requested_at}
     promoted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    disabled: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # {by, at, reason, version}: why a production rule was switched off; cleared by the next promotion
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
@@ -388,6 +390,7 @@ class AlertRow(Base):
     entity_overflow: Mapped[dict[str, int] | None] = mapped_column(JSONType, nullable=True)  # {kind: n}: entity occurrences refused because the alert already holds ENTITY_CAP distinct ones
     score: Mapped[dict[str, Any]] = mapped_column(JSONType)
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # score carries route:human_review (the review queue is a SQL filter on this)
+    detection: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # a rule alert: {kind, rule_id, sigma_id, rule_version, level, runtime_version}; NULL for alerts of a SIEM source
     score_inputs: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # asset context + intel matches the CURRENT score used (FR-007: reproduce it later)
     score_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # tp_risk_engine.AlertScoreState: scoring a new occurrence is O(1), not O(events)
     priority_override: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
@@ -620,6 +623,18 @@ class ActionRequestRow(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     parent_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # release_host: the executed isolate_host action it releases
+
+
+class DetectionStatRow(Base):
+    """Hourly counters of the rule runtime: ``seen:<event_type>`` = events of that type the runtime looked at, ``hit:<rule id>`` = matches of that rule. Hit rate of a rule over the trailing
+    24 hours = its hits / the events of the types it is served by; a rule that fires on a large share of them is FLAGGED (never disabled)."""
+
+    __tablename__ = "detection_stats"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    key: Mapped[str] = mapped_column(String(96), primary_key=True)
+    bucket: Mapped[datetime] = mapped_column(UTCDateTime, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class AssetRow(Base):

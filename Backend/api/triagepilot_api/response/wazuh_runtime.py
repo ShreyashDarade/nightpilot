@@ -15,6 +15,7 @@ Nothing here simulates an effect. No credential is ever put in a response, an au
 
 from __future__ import annotations
 
+import inspect
 import logging
 import ssl
 from datetime import datetime, timedelta
@@ -87,8 +88,17 @@ def build(db: Session, conn: ConnectorRow) -> tuple[WazuhActiveResponse, httpx.C
     else:
         client = net_guard.guarded_client(timeout=timeout)
     agent_ids = [a.strip() for a in str(cfg.get("agent_ids") or "").split(",") if a.strip()]
+    kwargs: dict[str, Any] = {}
+    indexer_user = str(cfg.get("indexer_username") or "").strip()
+    # the indexer's own credential (confirming the effect reads the wazuh-alerts index): its password is the connector's second stored secret, reference = <connector ref> + ".indexer"
+    indexer_password = secret_store.get(db, conn.tenant_id, secret_store.ref_for(conn.tenant_id, conn.id) + ".indexer")
+    if bool(indexer_user) != bool(indexer_password):
+        client.close()
+        raise NotConfigured("the indexer user and the indexer password must be configured together")
+    if indexer_user and indexer_password and "indexer_auth" in inspect.signature(WazuhActiveResponse.__init__).parameters:  # (the executor learns the keyword in lane DATA's change)
+        kwargs["indexer_auth"] = (indexer_user, indexer_password)
     exe = WazuhActiveResponse(client, manager_url=str(cfg["manager_url"]), username=str(cfg["username"]), password=secret,
-                              indexer_url=str(cfg["indexer_url"]) if cfg.get("indexer_url") else None, agent_ids=agent_ids, host_agent_ids=host_agent_ids)
+                              indexer_url=str(cfg["indexer_url"]) if cfg.get("indexer_url") else None, agent_ids=agent_ids, host_agent_ids=host_agent_ids, **kwargs)
     return exe, client
 
 
@@ -109,6 +119,18 @@ def api_error(exc: Exception) -> ApiError:
         "no_indexer": "the connector has no indexer URL, so the effect could not be confirmed",
     }.get(cat, "the Wazuh manager is unavailable")
     return ApiError("CONNECTOR_UNAVAILABLE", f"{message}; the action remains approved")
+
+
+def test_live(db: Session, conn: ConnectorRow) -> tuple[bool, list[str]]:
+    """The connector's real connection test: the executor authenticates to the manager over the pinned TLS and reads the agent summary. Sanitized diagnostics only (no URL, no credential)."""
+    try:
+        exe, client = build(db, conn)
+    except NotConfigured as exc:
+        return False, [f"Configuration problem: {exc}."]
+    try:
+        return exe.test()
+    finally:
+        client.close()
 
 
 def dry_run(db: Session, conn: ConnectorRow, action_type: str, target: str) -> dict[str, Any]:
@@ -137,6 +159,8 @@ def _definitely_not_sent(exc: Exception) -> bool:
     if isinstance(exc, (TargetError, NotConfigured)):
         return True
     if isinstance(exc, ResponseError):
+        if exc.category == "auth_failed" and exc.detail == "indexer":  # the INDEXER refused the credentials: that is the confirmation step, so the command WAS sent: cannot confirm yet, never 'not sent'
+            return False
         if exc.category == "rejected":  # "status 4xx" = the API refused the request; "no agent accepted the command" = nothing was queued; "N of M agents accepted the command" = queued for some
             return exc.detail.startswith("status 4") or exc.detail == "no agent accepted the command"
         return exc.category in NOT_SENT or (exc.category == "unavailable" and exc.detail in NOT_SENT_TRANSPORT)

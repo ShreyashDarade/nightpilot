@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
@@ -24,7 +23,16 @@ from triagepilot_api.db.models import CaseRow, ReportRow, ReportScheduleRow
 from triagepilot_api.reporting import calculations as reporting_calc
 from triagepilot_api.reporting import pdf_render
 from triagepilot_api.reporting import service as svc
-from triagepilot_api.routes.helpers import idem_lookup, idem_store, idempotency_key, ok, request_hash
+from triagepilot_api.routes.helpers import (
+    QueryFrom,
+    QueryTime,
+    bounded_window,
+    idem_lookup,
+    idem_store,
+    idempotency_key,
+    ok,
+    request_hash,
+)
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["reports"])
 
@@ -54,16 +62,15 @@ class ScheduleCreate(BaseModel):
     recipients: list[str] = Field(default_factory=list, max_length=20)
 
 
-@router.get("/reports/soc-metrics", response_model=Envelope[SocMetrics])
-def soc_metrics(ctx: RequestContext = Depends(current), from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
+@router.get("/reports/soc-metrics", response_model=Envelope[SocMetrics], description="A schema-valid window is always answered. A window longer than the limit (92 days) is cut to its newest days, and a `from` that is not before `to` is cut to the last second before `to`; every cut is reported in `meta.warnings`, never as an error.")
+def soc_metrics(ctx: RequestContext = Depends(current), from_: QueryFrom = None, to: QueryTime = None,
                 tz: str = "UTC"):
     ctx.require(Permission.REPORTS_READ, "reports")
-    wt = to or utcnow()
-    wf = from_ or (wt - timedelta(days=7))
+    wf, wt, warnings = bounded_window(from_, to, default_days=7, max_days=reporting_calc.MAX_WINDOW_DAYS)
     key = f"soc:{from_.isoformat() if from_ else '-'}:{to.isoformat() if to else '-'}:{tz}"
     # default windows end at "now", so the TTL stays short; any committed write to a source table invalidates immediately
     return ok(ctx, perf.cached(ctx.tenant_id, key, reporting_calc.METRICS_DEPS, 10.0,
-                               lambda: reporting_calc.compute_metrics(ctx.db, ctx.tenant_id, wf, wt, tz)))
+                               lambda: reporting_calc.compute_metrics(ctx.db, ctx.tenant_id, wf, wt, tz)), warnings=warnings or None)
 
 
 @router.post("/reports", response_model=Envelope[ReportAccepted], status_code=202)

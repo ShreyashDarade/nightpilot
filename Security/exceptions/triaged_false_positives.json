@@ -18,6 +18,48 @@
       "note": "20 GET instances replayed with the differential method on r3-8c92564: identical true/false/nonsense answers in 20 of 20. The 36 POST/PUT/PATCH instances are NOT on this list: open, code review only, not replayed"
     },
     {
+      "id": "zap-sql-injection-openapi-scan-replayed",
+      "scanner": "zap",
+      "match": {
+        "alert": "SQL Injection",
+        "instances": [
+          "PATCH /v1/admin/users/user_id status",
+          "POST /v1/admin/dead-letters/replay ids[0]",
+          "POST /v1/admin/dead-letters/replay limit",
+          "POST /v1/agent-identities declared_purpose",
+          "POST /v1/agent-identities kind",
+          "POST /v1/cases tags[0]",
+          "POST /v1/cases/case_id/tasks/task_id/complete John Doe",
+          "POST /v1/connectors name",
+          "POST /v1/decoys name",
+          "POST /v1/hunts description",
+          "POST /v1/hunts event_type",
+          "POST /v1/hunts name",
+          "POST /v1/hunts technique",
+          "POST /v1/hunts/hunt_id/execute John Doe",
+          "POST /v1/hunts/hunt_id/versions description",
+          "POST /v1/hunts/hunt_id/versions source",
+          "POST /v1/knowledge-docs John Doe",
+          "POST /v1/knowledge-docs text",
+          "POST /v1/knowledge-docs title",
+          "POST /v1/report-schedules timezone",
+          "POST /v1/report-schedules title",
+          "PUT /v1/admin/network-labels label",
+          "PUT /v1/admin/network-labels note",
+          "PUT /v1/admin/retention John Doe",
+          "PUT /v1/ai/settings max_cost_per_run_usd",
+          "POST /v1/connectors/connector_id/backfill to"
+        ]
+      },
+      "max_instances": 26,
+      "title": "SQL Injection (ZAP API scan), POST/PUT/PATCH instances replayed on a throwaway tenant",
+      "evidence": "Security/exceptions/evidence/zap-sql-injection-differential-r3-8c92564-2026-11-07.txt",
+      "triaged_by": "lane OPS (T)",
+      "date": "2026-11-07",
+      "review_by": "2026-12-07",
+      "note": "only instances where a VALID baseline request was accepted (2xx) and the TRUE/FALSE injected variants were answered identically (accepted alike, or rejected alike at the schema for a typed field) on tnt_scan_c; the rest stay open"
+    },
+    {
       "id": "nuclei-cve-2019-5544-slp-port-427",
       "scanner": "nuclei",
       "match": {

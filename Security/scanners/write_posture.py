@@ -435,18 +435,27 @@ def tool_zap(sec: Path, run_start: float | None) -> Tool:
                 if entry and sev == "high" and _fp_apply("zap", entry, sev, int(al.get("count") or 1)):
                     excluded_high += 1
                     continue
-                # an entry that also names a METHOD covers only that method's instances (e.g. the GET instances that were replayed); the alert stays an open
-                # finding while any other instance remains, and the report says how many
-                part = next((e for e in ALLOW.get("zap", []) if e["match"].get("alert") == str(al.get("name")) and "method" in e["match"]), None)
-                if part and sev == "high" and by_method.get(str(part["match"]["method"]), 0) and insts:
-                    covered = by_method[str(part["match"]["method"])]
-                    if _fp_apply("zap", part, sev, covered):
+                # entries that also name a METHOD or an exact list of INSTANCES ("METHOD /path param") cover only those instances; the alert stays an open finding while any
+                # other instance remains, and the report says how many
+                name = str(al.get("name"))
+                partial = [e for e in ALLOW.get("zap", []) if e["match"].get("alert") == name and ("method" in e["match"] or "instances" in e["match"])]
+                if partial and sev == "high" and insts:
+                    covered = 0
+                    for e in partial:
+                        if "instances" in e["match"]:
+                            wanted = set(e["match"]["instances"])
+                            n = sum(1 for x in insts if f"{x.get('method')} {re.sub(r'^https?://[^/]+', '', str(x.get('uri'))).split('?')[0]} {x.get('param')}" in wanted)
+                        else:
+                            n = by_method.get(str(e["match"]["method"]), 0)
+                        if n and _fp_apply("zap", e, sev, n):
+                            covered += n
+                    if covered:
                         left = len(insts) - covered
-                        if left == 0:
+                        if left <= 0:
                             excluded_high += 1
                         else:
                             FP_NOTES.setdefault("zap", []).append(
-                                f"{al.get('name')}: {covered} {part['match']['method']} instance(s) triaged false positive; {left} other instance(s) OPEN (not replayed, code review only): the alert still counts as a high finding")
+                                f"{name}: {covered} of {len(insts)} instance(s) triaged false positive; {left} instance(s) OPEN (not proven: unknown parent, baseline not accepted, or not replayed): the alert still counts as a high finding")
     if excluded_high:
         FP_NOTES.setdefault("zap", []).append(f"{excluded_high} high = triaged false positive")
     return _tool("zap", total, total["high"] - excluded_high > 0)

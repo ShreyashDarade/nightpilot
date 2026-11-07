@@ -26,6 +26,9 @@ from triagepilot_api.db.models import MembershipRow, UserRow
 from triagepilot_api.tenancy.bootstrap import BootstrapError, bootstrap_tenant
 
 TENANTS = {"a": ("tnt_scan_a", "Scan Tenant A"), "b": ("tnt_scan_b", "Scan Tenant B")}
+# TP_SCAN_EXTRA_TENANTS=c: a THROWAWAY tenant for tests that write data (e.g. the replay of POST/PUT/PATCH requests for the SQL-injection triage); never created by default
+if "c" in os.environ.get("TP_SCAN_EXTRA_TENANTS", "").split(","):
+    TENANTS["c"] = ("tnt_scan_c", "Scan Tenant C (throwaway)")
 SHORT = {"customer_viewer": "viewer", "analyst_l1": "analyst", "responder_l2": "responder", "soc_manager": "manager", "admin": "admin", "auditor": "auditor"}
 
 

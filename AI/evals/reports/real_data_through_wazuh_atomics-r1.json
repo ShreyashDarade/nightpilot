@@ -1,0 +1,780 @@
+{
+ "schema": "real-data-through-wazuh-1",
+ "replay_mode": "through_wazuh",
+ "run_id": "atomics-r1",
+ "export": {
+  "run_id": "atomics-r1",
+  "exported_at": "2026-11-07T10:11:48Z",
+  "indexer": "http://wazuh-indexer:9200",
+  "index_pattern": "wazuh-alerts-*",
+  "tag_field": "data.win.eventdata.tpReplayDataset",
+  "started_at": "2026-11-07T09:43:31.000Z",
+  "queries": {
+   "mordor:collection_host_msf_record_mic": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:collection_host_msf_record_mic"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:discovery_host_empire_shell_samr_EnumDomainUsers": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:discovery_host_empire_shell_samr_EnumDomainUsers"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:execution_host_psh_python_webserver": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:execution_host_psh_python_webserver"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:persistence_host_proxylogon_ssrf_rce_poc": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:persistence_host_proxylogon_ssrf_rce_poc"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mordor:privilege_escalation_host_cmd_service_mod_fax": {
+    "bool": {
+     "filter": [
+      {
+       "match_phrase": {
+        "data.win.eventdata.tpReplayDataset": "mordor:privilege_escalation_host_cmd_service_mod_fax"
+       }
+      },
+      {
+       "range": {
+        "@timestamp": {
+         "gte": "2026-11-07T09:43:31.000Z"
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "alerts_per_dataset": {
+   "mordor:collection_host_msf_record_mic": 796,
+   "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump": 154,
+   "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": 40,
+   "mordor:discovery_host_empire_shell_samr_EnumDomainUsers": 16,
+   "mordor:execution_host_psh_python_webserver": 0,
+   "mordor:persistence_host_proxylogon_ssrf_rce_poc": 0,
+   "mordor:privilege_escalation_host_cmd_service_mod_fax": 0
+  },
+  "events_sent_per_dataset": {
+   "mordor:collection_host_msf_record_mic": 6202,
+   "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump": 5489,
+   "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": 1326,
+   "mordor:discovery_host_empire_shell_samr_EnumDomainUsers": 633,
+   "mordor:execution_host_psh_python_webserver": 2395,
+   "mordor:persistence_host_proxylogon_ssrf_rce_poc": 10487,
+   "mordor:privilege_escalation_host_cmd_service_mod_fax": 437
+  },
+  "total_alerts": 1006,
+  "file": "atomics-r1.alerts.jsonl",
+  "bytes": 2915032,
+  "sha256": "7d5d497b668b16b6669cea9099e5e9ece8a6d1bc2410ac8f4c3a8899b1f716ad",
+  "format": "one JSON object per line: {_index, _id, _source}; _source is the indexer document exactly as stored"
+ },
+ "policies": [
+  "risk-policy-1.4",
+  "risk-policy-1.5"
+ ],
+ "captures": [
+  {
+   "dataset": "mordor:collection_host_msf_record_mic",
+   "wazuh_alert_documents": 796,
+   "normalize_failed": 0,
+   "product_alerts": 17,
+   "wazuh_alerts_with_mitre": 774,
+   "wazuh_levels": {
+    "3": 29,
+    "4": 60,
+    "5": 2,
+    "12": 705
+   },
+   "wazuh_top_rules": {
+    "92910": 705,
+    "92110": 33,
+    "60107": 24,
+    "67027": 12,
+    "60137": 7,
+    "60106": 4,
+    "92106": 2,
+    "60104": 2
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1,
+      "low": 16
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 705,
+     "flagged_wazuh_documents_runtimebroker_pattern": 704,
+     "flagged_wazuh_documents_by_source_image": {
+      "runtimebroker.exe": 704,
+      "svchost.exe": 1
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\Windows\\\\System32\\\\RuntimeBroker.exe, possible process injection",
+       "source_image": "C:\\\\Windows\\\\System32\\\\RuntimeBroker.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 17,
+      "ci95": [
+       0.0,
+       0.1843
+      ]
+     }
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1,
+      "low": 16
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 705,
+     "flagged_wazuh_documents_runtimebroker_pattern": 704,
+     "flagged_wazuh_documents_by_source_image": {
+      "runtimebroker.exe": 704,
+      "svchost.exe": 1
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\Windows\\\\System32\\\\RuntimeBroker.exe, possible process injection",
+       "source_image": "C:\\\\Windows\\\\System32\\\\RuntimeBroker.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 17,
+      "ci95": [
+       0.0,
+       0.1843
+      ]
+     }
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "attacker_events": {
+    "labelled": 16,
+    "covered_by_a_wazuh_alert": 0,
+    "no_alert_raised_by_wazuh_ruleset": 16
+   },
+   "direct_replay": {
+    "alerts": 26,
+    "reached_high_or_critical": false,
+    "priority_counts": {
+     "low": 26
+    }
+   },
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-200609225055"
+  },
+  {
+   "dataset": "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "wazuh_alert_documents": 154,
+   "normalize_failed": 0,
+   "product_alerts": 16,
+   "wazuh_alerts_with_mitre": 120,
+   "wazuh_levels": {
+    "3": 50,
+    "4": 12,
+    "5": 1,
+    "6": 1,
+    "8": 2,
+    "12": 88
+   },
+   "wazuh_top_rules": {
+    "92910": 88,
+    "67027": 17,
+    "60107": 12,
+    "60137": 10,
+    "60106": 7,
+    "67028": 6,
+    "67023": 4,
+    "60227": 2
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1,
+      "low": 14,
+      "medium": 1
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 88,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {
+      "svchost.exe": 80,
+      "taskmgr.exe": 7,
+      "smartscreen.exe": 1
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+       "source_image": "C:\\\\windows\\\\system32\\\\svchost.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 16,
+      "ci95": [
+       0.0,
+       0.1936
+      ]
+     }
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1,
+      "low": 14,
+      "medium": 1
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 88,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {
+      "svchost.exe": 80,
+      "taskmgr.exe": 7,
+      "smartscreen.exe": 1
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+       "source_image": "C:\\\\windows\\\\system32\\\\svchost.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 16,
+      "ci95": [
+       0.0,
+       0.1936
+      ]
+     }
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "attacker_events": {
+    "labelled": 3,
+    "covered_by_a_wazuh_alert": 0,
+    "no_alert_raised_by_wazuh_ruleset": 3
+   },
+   "direct_replay": {
+    "alerts": 19,
+    "reached_high_or_critical": false,
+    "priority_counts": {
+     "low": 19
+    }
+   },
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-191030201010"
+  },
+  {
+   "dataset": "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "wazuh_alert_documents": 40,
+   "normalize_failed": 0,
+   "product_alerts": 12,
+   "wazuh_alerts_with_mitre": 26,
+   "wazuh_levels": {
+    "3": 29,
+    "4": 6,
+    "12": 5
+   },
+   "wazuh_top_rules": {
+    "60137": 9,
+    "60106": 8,
+    "92910": 5,
+    "60107": 5,
+    "67027": 4,
+    "92105": 2,
+    "92106": 2,
+    "92032": 2
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1,
+      "low": 11
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 5,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {
+      "svchost.exe": 5
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+       "source_image": "C:\\\\windows\\\\system32\\\\svchost.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "positive_alerts": 1,
+     "prevalence": {
+      "value": 0.0833,
+      "k": 1,
+      "n": 12,
+      "ci95": [
+       0.0149,
+       0.3539
+      ]
+     }
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1,
+      "low": 11
+     },
+     "flagged_alerts": 1,
+     "reached_high_or_critical": true,
+     "flagged_wazuh_documents": 5,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {
+      "svchost.exe": 5
+     },
+     "flagged_composition": [
+      {
+       "rule_id": "92910",
+       "description": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+       "source_image": "C:\\\\windows\\\\system32\\\\svchost.exe",
+       "alerts": 1
+      }
+     ],
+     "precision": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "positive_alerts": 1,
+     "prevalence": {
+      "value": 0.0833,
+      "k": 1,
+      "n": 12,
+      "ci95": [
+       0.0149,
+       0.3539
+      ]
+     }
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "attacker_events": {
+    "labelled": 3,
+    "covered_by_a_wazuh_alert": 1,
+    "no_alert_raised_by_wazuh_ruleset": 2
+   },
+   "direct_replay": {
+    "alerts": 23,
+    "reached_high_or_critical": false,
+    "priority_counts": {
+     "low": 23
+    }
+   },
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-201012183248"
+  },
+  {
+   "dataset": "mordor:discovery_host_empire_shell_samr_EnumDomainUsers",
+   "wazuh_alert_documents": 16,
+   "normalize_failed": 0,
+   "product_alerts": 9,
+   "wazuh_alerts_with_mitre": 8,
+   "wazuh_levels": {
+    "3": 16
+   },
+   "wazuh_top_rules": {
+    "60137": 5,
+    "60106": 3,
+    "67027": 2,
+    "92033": 1,
+    "92039": 1,
+    "67028": 1,
+    "67017": 1,
+    "92106": 1
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 9
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 9
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "direct_replay": {
+    "alerts": 17,
+    "reached_high_or_critical": false,
+    "priority_counts": {
+     "low": 17
+    }
+   },
+   "ground_truth": "capture-level (metadata YAML names the attack); no event-level labels"
+  },
+  {
+   "dataset": "mordor:execution_host_psh_python_webserver",
+   "wazuh_alert_documents": 0,
+   "normalize_failed": 0,
+   "product_alerts": 0,
+   "wazuh_alerts_with_mitre": 0,
+   "wazuh_levels": {},
+   "wazuh_top_rules": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "direct_replay": {
+    "alerts": 9,
+    "reached_high_or_critical": true,
+    "priority_counts": {
+     "high": 1,
+     "low": 8
+    }
+   },
+   "ground_truth": "capture-level (metadata YAML names the attack); no event-level labels"
+  },
+  {
+   "dataset": "mordor:persistence_host_proxylogon_ssrf_rce_poc",
+   "wazuh_alert_documents": 0,
+   "normalize_failed": 0,
+   "product_alerts": 0,
+   "wazuh_alerts_with_mitre": 0,
+   "wazuh_levels": {},
+   "wazuh_top_rules": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "direct_replay": {
+    "alerts": 15,
+    "reached_high_or_critical": false,
+    "priority_counts": {
+     "low": 15
+    }
+   },
+   "ground_truth": "capture-level (metadata YAML names the attack); no event-level labels"
+  },
+  {
+   "dataset": "mordor:privilege_escalation_host_cmd_service_mod_fax",
+   "wazuh_alert_documents": 0,
+   "normalize_failed": 0,
+   "product_alerts": 0,
+   "wazuh_alerts_with_mitre": 0,
+   "wazuh_levels": {},
+   "wazuh_top_rules": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
+    }
+   },
+   "deltas_1_4_to_1_5": [],
+   "direct_replay": {
+    "alerts": 8,
+    "reached_high_or_critical": true,
+    "priority_counts": {
+     "high": 1,
+     "low": 7
+    }
+   },
+   "ground_truth": "capture-level (metadata YAML names the attack); no event-level labels"
+  }
+ ],
+ "summary": {
+  "captures_in_run": 7,
+  "captures_with_wazuh_alerts": 4,
+  "wazuh_alert_documents": 1006,
+  "capture_recall": {
+   "risk-policy-1.4": {
+    "reached_high_or_critical": 3,
+    "of_captures_with_alerts": 4,
+    "of_captures_in_run": 7
+   },
+   "risk-policy-1.5": {
+    "reached_high_or_critical": 3,
+    "of_captures_with_alerts": 4,
+    "of_captures_in_run": 7
+   }
+  },
+  "alerts_that_differ_between_1_4_and_1_5": 0
+ },
+ "pre_unescape_fix": "Computed on the Wazuh-normalized values as the wazuh normalizer produced them BEFORE lane DATA's fix for the windows_eventchannel decoder's JSON escaping (doubled backslashes, escaped quotes and newlines, leftover XML entities; lane DATA measured 2,686 of 12,268 values differing from the capture lines, 2,668 of them by doubled backslashes). What this affects: any rule that matches a path-like or text value (the dampening rules' process-name list; Sigma path patterns). The scores here rest on rule levels, ATT&CK ids and field presence, and the labels come from the RAW capture lines (tpReplaySource), so the direction of any error is: matches on escaped values are missed. To be re-run after the winlog batch lands.",
+ "scoring_context": "engine's own signals plus Wazuh's rule level and ATT&CK ids; no asset inventory, no threat intel, no tenant detection rules, no incidents",
+ "reading": "The RuntimeBroker figure is a count of a recognisable pattern among flagged alerts (false-positive load), not a label; it is not part of precision or recall."
+}

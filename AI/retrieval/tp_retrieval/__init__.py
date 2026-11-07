@@ -11,7 +11,7 @@ from .index import (
 )
 from .knowledge_search import KnowledgeSearch
 from .retriever import GLOBAL_TENANT, Hit, HybridRetriever, RetrievalResult
-from .runbooks import load_sample_runbooks
+from .runbooks import bundled_runbooks
 from .text import Chunk, Document, chunk_document, tokenize
 
 __all__ = [
@@ -27,7 +27,7 @@ __all__ = [
     "RetrievalResult",
     "SentenceTransformerEmbedder",
     "chunk_document",
-    "load_sample_runbooks",
+    "bundled_runbooks",
     "ollama_embedder_from_env",
     "rrf_fuse",
     "tokenize",

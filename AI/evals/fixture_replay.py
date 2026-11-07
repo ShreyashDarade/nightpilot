@@ -1,7 +1,8 @@
-"""Replay of the backend's Hugging Face-style fixtures (Backend/schemas/fixtures/hf_replay.normalized.json).
+"""SYNTHETIC, RETIRING. Replay of the backend's Hugging Face-style fixtures (Backend/schemas/fixtures/hf_replay.normalized.json).
 
-Unlike evals/incident_scenarios.py (synthetic, my own field names), these are the backend's real NormalizedEvents from
-its k8s-audit / proxy / falco / cloudtrail / log-pipeline normalizers. Each event is treated as its own alert (as the
+The fixtures are NOT real telemetry: their generator (Backend/api/.../seed/hf_replay.py) calls them a fictional "synthetic recreation", and they are to be retired together with it.
+What is real here is the code path: the events are the backend's NormalizedEvents as its k8s-audit / proxy / falco / cloudtrail / log-pipeline normalizers produce them from
+the fictional raw records (unlike evals/incident_scenarios.py, which hand-writes the events with its own field names). Each event is treated as its own alert (as the
 backend's pipeline does), edges come from the backend's own correlation rules (`tp_correlation.correlate`), and the
 connected components become incidents, so any correlation gap the backend has shows up here instead of being hidden.
 """

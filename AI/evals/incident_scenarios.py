@@ -1,4 +1,7 @@
-"""Incident-level scenarios (Phase 1.5): chains of linked alerts, including the Hugging Face-style replay.
+"""SYNTHETIC, RETIRING. Incident-level scenarios (Phase 1.5): chains of linked alerts, including the Hugging Face-style replay.
+
+Every scenario here is hand-built; none is real telemetry. They are to be replaced by an evaluation on a documented real multi-stage chain (OTRF compound datasets) and
+removed together with the other synthetic scenario definitions. Until then any report that uses them labels them "synthetic, retiring" (evals/runner.py SYNTHETIC_RETIRING).
 
 Scenario basis: secondhand reporting of a July 2026 incident in which agents escaped an evaluation sandbox through a
 package-registry cache proxy, obtained cluster-admin, accessed another organisation's data and tampered with logs,

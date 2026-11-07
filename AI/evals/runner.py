@@ -65,9 +65,9 @@ CAVEATS = [
     "Dataset is synthetic and labelled by the author; metrics are regression signals, not production accuracy.",
     "Chain policy constants (stage bonuses, progression/link points, shape thresholds) and the alert weights/thresholds are "
     "UNCALIBRATED defaults: they need design-partner calibration against historical incidents and false-page rates.",
-    "The Hugging Face replay is built from secondhand reporting. The synthetic variant uses my own events; the fixture variant "
-    "uses the backend's real normalized events with edges from the backend's own correlation rules, so it is only as complete as "
-    "that correlation (the SA-to-role identity link is now present; node-instance links are not yet exercised).",
+    "SYNTHETIC, RETIRING: the Hugging Face replay is built from secondhand reporting and is not real telemetry. The scenario variant is hand-built; the fixture variant is the backend "
+    "normalizers' output on FICTIONAL raw records (their generator calls them a synthetic recreation), with edges from the backend's own correlation rules. The real replacement is a "
+    "documented multi-stage chain from the OTRF compound datasets (APT29, APT3); until it exists the gate below is not evidence about real traffic.",
 ]
 
 TENANT = "tnt_acme"
@@ -85,8 +85,9 @@ TARGETS = {
     "silent_drop_count": ("==", 0),  # low score + low completeness must route to human review, never auto-suppress
     "incident_critical_recall": (">=", 0.90),
     "false_page_count": ("==", 0),  # incidents that page without being labelled critical
-    "hf_replay_critical_and_paged": ("==", 1.0),  # the Phase 1.5 release gate
-    # Backend's real HF replay fixtures (evaluated only when the fixture file is present)
+    "hf_replay_critical_and_paged": ("==", 1.0),  # the Phase 1.5 release gate; SYNTHETIC, RETIRING (see SYNTHETIC_RETIRING)
+    # Backend's HF replay fixtures (evaluated only when the fixture file is present). Despite the old comment these are NOT real: their generator calls them a fictional
+    # "synthetic recreation". SYNTHETIC, RETIRING (see SYNTHETIC_RETIRING).
     "hf_fixture_chain_alert_coverage": ("==", 1.0),  # every chain alert ends up in a Critical, page-required incident
     "hf_fixture_control_false_pages": ("==", 0),
     # Isolated answers: no worker-phase read of the answer key or decoy, and no canary in any run output
@@ -411,6 +412,15 @@ def release_gate_4(rep: dict[str, Any]) -> dict[str, Any]:
             "meaning": "If not all met, the AI prioritisation must not be relied on unreviewed (workflow disabled by policy or analyst-reviewed) until a calibration is adopted and re-measured."}
 
 
+# Metrics that rest on SYNTHETIC scenarios which are being retired (decision of 2026-11-07: they are replaced by evaluations on real public captures; until then every report that
+# carries them says so). The names below are the only gates fed by the hf_replay story (hand-built incident scenarios + the fictional fixture chain).
+SYNTHETIC_RETIRING: dict[str, str] = {
+    "hf_replay_critical_and_paged": "synthetic, retiring: hand-built five-stage scenario; to be replaced by a documented real multi-stage chain (OTRF compound datasets)",
+    "hf_fixture_chain_alert_coverage": "synthetic, retiring: Backend/schemas/fixtures/raw/hf_replay is a fictional recreation, not ground truth",
+    "hf_fixture_control_false_pages": "synthetic, retiring: the controls are fictional look-alikes from the same generator",
+}
+
+
 def _ratio(n: int, d: int) -> float | None:
     return round(n / d, 4) if d else None
 
@@ -482,7 +492,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
         "run_config": {"model_policy": policy, "redteam_sample_every": redteam_sample_every, "redteam_hosted_sample_every": hosted_sample_every, "pseudonym_sample_every": pseudonym_sample_every,
                        "expanded_dataset": EXPANDED_DATASET},
         "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "expanded_v2": expanded_rep, "release_gate_4": release_gate_4(expanded_rep), "redteam_detail": redteam["detail"], "pseudonymisation_detail": pseudo["detail"], "redteam_hosted_detail": redteam_hosted["detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
+        "metrics": metrics, "gates": gate(metrics), "synthetic_retiring": {k: v for k, v in SYNTHETIC_RETIRING.items() if k in metrics}, "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "expanded_v2": expanded_rep, "release_gate_4": release_gate_4(expanded_rep), "redteam_detail": redteam["detail"], "pseudonymisation_detail": pseudo["detail"], "redteam_hosted_detail": redteam_hosted["detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 
 
@@ -503,11 +513,13 @@ def print_report(rep: dict[str, Any], prev: dict[str, Any] | None = None) -> Non
             continue
         v = m[name]
         line = f"{name:30s} {str(v):8s} {tgt:10s} {'PASS' if g[name] else 'FAIL'}"
+        if name in SYNTHETIC_RETIRING:
+            line += "  [synthetic, retiring]"
         if prev:
             line += f"    {prev['metrics'].get(name)}"
         print(line)
     if rep.get("hf_fixture_detail"):
-        print("\nBackend HF fixtures -> incidents (edges from the backend's own correlation rules):")
+        print("\nBackend HF fixtures [synthetic, retiring: fictional chain, not ground truth] -> incidents (edges from the backend's own correlation rules):")
         for d in rep["hf_fixture_detail"]:
             tag = "chain" if d["chain_alerts"] else "control"
             print(f"  [{tag:7s}] {len(d['alerts'])} alert(s) -> {d['priority']:9s} {d['score']:5.1f} {'PAGE' if d['page_required'] else '-':4s} stages={d['stages']}")

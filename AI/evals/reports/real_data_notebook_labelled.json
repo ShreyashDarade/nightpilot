@@ -1,0 +1,550 @@
+{
+ "schema": "real-data-notebook-labelled-1",
+ "replay_mode": "direct",
+ "headline": "direct replay buckets all events of one type per host into one alert; attacker events are diluted; 3 Security event ids (4656, 4663, 4657) unmapped. This measures the replay path, not detection quality with Wazuh's ruleset.",
+ "policies": [
+  "risk-policy-1.4",
+  "risk-policy-1.5"
+ ],
+ "playbook": {
+  "dataset": "threathunter-playbook",
+  "version": "OTRF/ThreatHunter-Playbook@f7a58156dbfc9b019f17f638b8c62d22e557d350",
+  "urls": [
+   "https://raw.githubusercontent.com/OTRF/ThreatHunter-Playbook/f7a58156dbfc9b019f17f638b8c62d22e557d350/docs/notebooks/windows/09_collection/WIN-200609225055.ipynb",
+   "https://raw.githubusercontent.com/OTRF/ThreatHunter-Playbook/f7a58156dbfc9b019f17f638b8c62d22e557d350/docs/notebooks/windows/06_credential_access/WIN-191030201010.ipynb",
+   "https://raw.githubusercontent.com/OTRF/ThreatHunter-Playbook/f7a58156dbfc9b019f17f638b8c62d22e557d350/docs/notebooks/windows/05_defense_evasion/WIN-201012183248.ipynb"
+  ],
+  "fetched_at": "2026-11-07T07:38:47Z"
+ },
+ "playbook_commit": "f7a58156dbfc9b019f17f638b8c62d22e557d350",
+ "notebook_cells_verified": {
+  "WIN-191030201010/I": {
+   "cell": 15,
+   "cell_sha256": "9764be1010aa1dcad51ea0873c96ea706547c28fcb9f4df6accd2f54d9c69c60"
+  },
+  "WIN-191030201010/II": {
+   "cell": 18,
+   "cell_sha256": "5b01d4afcdc31633211e7bca21d99ff009a782caaff584aeb3022e1592480bf4"
+  },
+  "WIN-191030201010/III": {
+   "cell": 21,
+   "cell_sha256": "cd2b3c006d46a77f9913b302f473f43dabdb0c0d8b43bb57d9c77b249d94a307"
+  },
+  "WIN-191030201010/IV": {
+   "cell": 24,
+   "cell_sha256": "dc4bb26363f001c9053e21ec8848f0e133c235dedf3362ea8db82f1a949089ea"
+  },
+  "WIN-191030201010/V": {
+   "cell": 27,
+   "cell_sha256": "625860c8f51a8f2fd1f85b81b464467aae8890bcc6ee27c9022c6ce7a8e2acfd"
+  },
+  "WIN-200609225055/I": {
+   "cell": 15,
+   "cell_sha256": "dbb9d115ac09dc4f7645a2e1331409cef4e21ee0c23840bcf04e7e5a319aa597"
+  },
+  "WIN-200609225055/II": {
+   "cell": 18,
+   "cell_sha256": "83373c94847fa6eaf5c8ebae87e69d92291ca3191540e713df7b0d873d44939f"
+  },
+  "WIN-201012183248/I": {
+   "cell": 15,
+   "cell_sha256": "322740643e66f54e49df42aaab728ec032415c1a5994f03dec95b10e4a637360"
+  },
+  "WIN-201012183248/II": {
+   "cell": 18,
+   "cell_sha256": "7c3a8831e79c0c307c33403e87112637724f11ba8094bb4b4e2495046d3c2646"
+  },
+  "WIN-201012183248/III": {
+   "cell": 21,
+   "cell_sha256": "330f95ad824fb047b7e005dc1e7b1523542358269be0a9c7c42476301c87d575"
+  },
+  "WIN-201012183248/IV": {
+   "cell": 24,
+   "cell_sha256": "6f47c1384e286efe52ff25041aaa981a1ac6b2e0a9ba211532c6fddf709f8885"
+  },
+  "WIN-201012183248/V": {
+   "cell": 27,
+   "cell_sha256": "0ad018134c5d3f8bdd0ae274cbce2cdd6620d051e213587eca85ab94ef390f05"
+  }
+ },
+ "captures": [
+  {
+   "capture": "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "notebook": "WIN-191030201010",
+   "label": "analytic-defined: OTRF Threat Hunter Playbook WIN-191030201010 @ f7a58156",
+   "analytics": {
+    "I": {
+     "cell_sha256": "9764be1010aa1dcad51ea0873c96ea706547c28fcb9f4df6accd2f54d9c69c60",
+     "describes": "taskmgr.exe creating lsass*.dmp (Sysmon 11)",
+     "events_returned": 1
+    },
+    "II": {
+     "cell_sha256": "5b01d4afcdc31633211e7bca21d99ff009a782caaff584aeb3022e1592480bf4",
+     "describes": "taskmgr.exe accessing lsass with dbgcore/dbghelp (Sysmon 10)",
+     "events_returned": 1
+    },
+    "III": {
+     "cell_sha256": "cd2b3c006d46a77f9913b302f473f43dabdb0c0d8b43bb57d9c77b249d94a307",
+     "describes": "any process accessing lsass with dbgcore/dbghelp (Sysmon 10)",
+     "events_returned": 1
+    },
+    "IV": {
+     "cell_sha256": "dc4bb26363f001c9053e21ec8848f0e133c235dedf3362ea8db82f1a949089ea",
+     "describes": "process creation (Sysmon 1) of the processes found by III",
+     "events_returned": 1
+    },
+    "V": {
+     "cell_sha256": "625860c8f51a8f2fd1f85b81b464467aae8890bcc6ee27c9022c6ce7a8e2acfd",
+     "describes": "RDP logon events (Security 4778) in the logon session of IV's processes",
+     "events_returned": 0,
+     "note": "returns 0 events on this capture as published (the translation is not adjusted to make it match)"
+    }
+   },
+   "attacker_events": {
+    "returned_by_analytics": 3,
+    "raised_as_alert_by_replay": 3,
+    "not_raised_as_alert": 0
+   },
+   "alerts": {
+    "total": 19,
+    "positive": 3,
+    "benign": 16,
+    "prevalence": {
+     "value": 0.1579,
+     "k": 3,
+     "n": 19,
+     "ci95": [
+      0.0552,
+      0.3757
+     ]
+    },
+    "mixed_positive_alerts": 3
+   },
+   "event_counts": {
+    "events": 5489,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 864,
+    "normalize_failed": 0,
+    "normalized": 4625
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 3,
+      "ci95": [
+       0.0,
+       0.5615
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:a97ed1544a66f7dc485cbd5257648b354b718cd2",
+       "title": "File created (Windows Microsoft-Windows-Sysmon/Operational 11) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 26.88
+      },
+      {
+       "alert": "fp1:e04252860a923921a3c29347f3ad9e5a86d8ee4e",
+       "title": "Process creation (Windows Microsoft-Windows-Sysmon/Operational 1) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 27.33
+      },
+      {
+       "alert": "fp1:fe3275a649f84a9640247e8f8ca383b3a50d5a5a",
+       "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 44.06
+      }
+     ],
+     "flagged_benign_alerts": []
+    },
+    "risk-policy-1.5": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 3,
+      "ci95": [
+       0.0,
+       0.5615
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:a97ed1544a66f7dc485cbd5257648b354b718cd2",
+       "title": "File created (Windows Microsoft-Windows-Sysmon/Operational 11) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 26.88
+      },
+      {
+       "alert": "fp1:e04252860a923921a3c29347f3ad9e5a86d8ee4e",
+       "title": "Process creation (Windows Microsoft-Windows-Sysmon/Operational 1) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 27.33
+      },
+      {
+       "alert": "fp1:fe3275a649f84a9640247e8f8ca383b3a50d5a5a",
+       "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "priority": "low",
+       "score": 44.06
+      }
+     ],
+     "flagged_benign_alerts": []
+    }
+   }
+  },
+  {
+   "capture": "collection_host_msf_record_mic",
+   "notebook": "WIN-200609225055",
+   "label": "analytic-defined: OTRF Threat Hunter Playbook WIN-200609225055 @ f7a58156",
+   "analytics": {
+    "I": {
+     "cell_sha256": "dbb9d115ac09dc4f7645a2e1331409cef4e21ee0c23840bcf04e7e5a319aa597",
+     "describes": "registry changes under ConsentStore\\microphone (Sysmon 12, 13, 14)",
+     "events_returned": 10
+    },
+    "II": {
+     "cell_sha256": "83373c94847fa6eaf5c8ebae87e69d92291ca3191540e713df7b0d873d44939f",
+     "describes": "object access to ConsentStore\\microphone (Security 4656, 4663, 4657)",
+     "events_returned": 6
+    }
+   },
+   "attacker_events": {
+    "returned_by_analytics": 16,
+    "raised_as_alert_by_replay": 10,
+    "not_raised_as_alert": 6
+   },
+   "alerts": {
+    "total": 26,
+    "positive": 2,
+    "benign": 24,
+    "prevalence": {
+     "value": 0.0769,
+     "k": 2,
+     "n": 26,
+     "ci95": [
+      0.0214,
+      0.2414
+     ]
+    },
+    "mixed_positive_alerts": 2
+   },
+   "event_counts": {
+    "events": 6202,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 906,
+    "normalize_failed": 0,
+    "normalized": 5296
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 2,
+      "ci95": [
+       0.0,
+       0.6576
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:222786b4d14d2530b8e8bc11cb7eb57c7c127c39",
+       "title": "Registry object create/delete (Windows Microsoft-Windows-Sysmon/Operational 12) from collection_host_msf_record_mic",
+       "priority": "low",
+       "score": 26.88
+      },
+      {
+       "alert": "fp1:74ce3f78181672c779a45efc61c44878d97aa624",
+       "title": "Registry value set (Windows Microsoft-Windows-Sysmon/Operational 13) from collection_host_msf_record_mic",
+       "priority": "low",
+       "score": 29.16
+      }
+     ],
+     "flagged_benign_alerts": []
+    },
+    "risk-policy-1.5": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 2,
+      "ci95": [
+       0.0,
+       0.6576
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:222786b4d14d2530b8e8bc11cb7eb57c7c127c39",
+       "title": "Registry object create/delete (Windows Microsoft-Windows-Sysmon/Operational 12) from collection_host_msf_record_mic",
+       "priority": "low",
+       "score": 26.88
+      },
+      {
+       "alert": "fp1:74ce3f78181672c779a45efc61c44878d97aa624",
+       "title": "Registry value set (Windows Microsoft-Windows-Sysmon/Operational 13) from collection_host_msf_record_mic",
+       "priority": "low",
+       "score": 29.16
+      }
+     ],
+     "flagged_benign_alerts": []
+    }
+   }
+  },
+  {
+   "capture": "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "notebook": "WIN-201012183248",
+   "label": "analytic-defined: OTRF Threat Hunter Playbook WIN-201012183248 @ f7a58156",
+   "analytics": {
+    "I": {
+     "cell_sha256": "322740643e66f54e49df42aaab728ec032415c1a5994f03dec95b10e4a637360",
+     "describes": "wuauclt.exe /UpdateDeploymentProvider <dll> /RunHandlerComServer (Sysmon 1)",
+     "events_returned": 1
+    },
+    "II": {
+     "cell_sha256": "7c3a8831e79c0c307c33403e87112637724f11ba8094bb4b4e2495046d3c2646",
+     "describes": "unsigned DLLs loaded by wuauclt.exe (Sysmon 7)",
+     "events_returned": 1
+    },
+    "III": {
+     "cell_sha256": "330f95ad824fb047b7e005dc1e7b1523542358269be0a9c7c42476301c87d575",
+     "describes": "wuauclt.exe CreateRemoteThread (Sysmon 8)",
+     "events_returned": 1
+    },
+    "IV": {
+     "cell_sha256": "6f47c1384e286efe52ff25041aaa981a1ac6b2e0a9ba211532c6fddf709f8885",
+     "describes": "DLL loads (Sysmon 7) of files that were created (Sysmon 11)",
+     "events_returned": 1
+    },
+    "V": {
+     "cell_sha256": "0ad018134c5d3f8bdd0ae274cbce2cdd6620d051e213587eca85ab94ef390f05",
+     "describes": "thread creation (Sysmon 8) by a wuauclt process that loaded a freshly created DLL",
+     "events_returned": 1
+    }
+   },
+   "attacker_events": {
+    "returned_by_analytics": 3,
+    "raised_as_alert_by_replay": 3,
+    "not_raised_as_alert": 0
+   },
+   "alerts": {
+    "total": 23,
+    "positive": 3,
+    "benign": 20,
+    "prevalence": {
+     "value": 0.1304,
+     "k": 3,
+     "n": 23,
+     "ci95": [
+      0.0454,
+      0.3213
+     ]
+    },
+    "mixed_positive_alerts": 2
+   },
+   "event_counts": {
+    "events": 1326,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 561,
+    "normalize_failed": 0,
+    "normalized": 765
+   },
+   "policies": {
+    "risk-policy-1.4": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 3,
+      "ci95": [
+       0.0,
+       0.5615
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:abacb93ba73e3f09d7b7542dea9d044809fbf3db",
+       "title": "CreateRemoteThread (Windows Microsoft-Windows-Sysmon/Operational 8) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 44.06
+      },
+      {
+       "alert": "fp1:b44ca4fba8f1e41b872241e7ec2126bf7f54f8d4",
+       "title": "Image loaded (Windows Microsoft-Windows-Sysmon/Operational 7) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 20.0
+      },
+      {
+       "alert": "fp1:e04252860a923921a3c29347f3ad9e5a86d8ee4e",
+       "title": "Process creation (Windows Microsoft-Windows-Sysmon/Operational 1) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 27.33
+      }
+     ],
+     "flagged_benign_alerts": []
+    },
+    "risk-policy-1.5": {
+     "flagged_alerts": 0,
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 3,
+      "ci95": [
+       0.0,
+       0.5615
+      ]
+     },
+     "attacker_events_in_flagged_alerts": 0,
+     "missed_positive_alerts": [
+      {
+       "alert": "fp1:abacb93ba73e3f09d7b7542dea9d044809fbf3db",
+       "title": "CreateRemoteThread (Windows Microsoft-Windows-Sysmon/Operational 8) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 44.06
+      },
+      {
+       "alert": "fp1:b44ca4fba8f1e41b872241e7ec2126bf7f54f8d4",
+       "title": "Image loaded (Windows Microsoft-Windows-Sysmon/Operational 7) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 20.0
+      },
+      {
+       "alert": "fp1:e04252860a923921a3c29347f3ad9e5a86d8ee4e",
+       "title": "Process creation (Windows Microsoft-Windows-Sysmon/Operational 1) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+       "priority": "low",
+       "score": 27.33
+      }
+     ],
+     "flagged_benign_alerts": []
+    }
+   }
+  }
+ ],
+ "pooled_over_the_three_captures": {
+  "risk-policy-1.4": {
+   "precision": {
+    "value": null,
+    "k": 0,
+    "n": 0,
+    "ci95": [
+     null,
+     null
+    ]
+   },
+   "recall": {
+    "value": 0.0,
+    "k": 0,
+    "n": 8,
+    "ci95": [
+     0.0,
+     0.3244
+    ]
+   }
+  },
+  "risk-policy-1.5": {
+   "precision": {
+    "value": null,
+    "k": 0,
+    "n": 0,
+    "ci95": [
+     null,
+     null
+    ]
+   },
+   "recall": {
+    "value": 0.0,
+    "k": 0,
+    "n": 8,
+    "ci95": [
+     0.0,
+     0.3244
+    ]
+   }
+  },
+  "note": "pooled alert counts; three captures and a handful of attacker events each, so the intervals are wide"
+ },
+ "ground_truth": "analytic-defined (Threat Hunter Playbook queries translated literally); a capture whose notebook cannot be translated faithfully is not in this report",
+ "not_labelled": [
+  {
+   "capture": "execution_host_psh_python_webserver",
+   "reason": "its metadata YAML links no Playbook notebook"
+  },
+  {
+   "capture": "persistence_host_proxylogon_ssrf_rce_poc",
+   "reason": "its metadata YAML links no Playbook notebook"
+  },
+  {
+   "capture": "privilege_escalation_host_cmd_service_mod_fax",
+   "reason": "its metadata YAML links no Playbook notebook"
+  },
+  {
+   "capture": "discovery_host_empire_shell_samr_EnumDomainUsers",
+   "reason": "its metadata YAML links no Playbook notebook"
+  }
+ ],
+ "scoring_context": "the same as real_data_capture_recall.json (engine's own signals only: no asset inventory, no intel, no tenant rules, no incidents; replay carries no ATT&CK ids)"
+}

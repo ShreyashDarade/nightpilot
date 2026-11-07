@@ -1,0 +1,677 @@
+{
+ "schema": "real-data-capture-recall-1",
+ "replay_mode": "direct",
+ "headline": "direct replay buckets all events of one type per host into one alert; attacker events are diluted; 3 Security event ids (4656, 4663, 4657) unmapped. This measures the replay path, not detection quality with Wazuh's ruleset.",
+ "policies": [
+  "risk-policy-1.4",
+  "risk-policy-1.5"
+ ],
+ "provenance": {
+  "otrf-mordor": {
+   "dataset": "otrf-mordor",
+   "version": "OTRF/Security-Datasets@d9d40ef123d2c87d5d3df28c96bcab4f0faccc87",
+   "urls": [
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/execution/host/psh_python_webserver.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/persistence/host/proxylogon_ssrf_rce_poc.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/privilege_escalation/host/cmd_service_mod_fax.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/defense_evasion/host/covenant_lolbin_wuauclt_createremotethread.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/credential_access/host/rdp_interactive_taskmanager_lsass_dump.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/discovery/host/empire_shell_samr_EnumDomainUsers.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/lateral_movement/network/empire_dcom_shellwindows.zip",
+    "https://raw.githubusercontent.com/OTRF/Security-Datasets/d9d40ef123d2c87d5d3df28c96bcab4f0faccc87/datasets/atomic/windows/collection/host/msf_record_mic.zip"
+   ],
+   "fetched_at": "2026-11-06T19:38:42Z"
+  },
+  "evtx-attack": {
+   "dataset": "evtx-attack",
+   "version": "sbousseaden/EVTX-ATTACK-SAMPLES@4ceed2f4706daf601c212a8f91c113dd85349a2c",
+   "urls": [
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Execution/exec_sysmon_1_7_jscript9_defense_evasion.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Persistence/persist_valid_account_guest_rid_hijack.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Privilege%20Escalation/Sysmon_UACME_38.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Defense%20Evasion/DE_xp_cmdshell_enabled_MSSQL_EID_15457.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Credential%20Access/Powershell_4104_MiniDumpWriteDump_Lsass.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Discovery/discovery_bloodhound.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Lateral%20Movement/LM_impacket_docmexec_mmc_sysmon_01.evtx",
+    "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/Command%20and%20Control/DE_sysmon-3-rdp-tun.evtx"
+   ],
+   "fetched_at": "2026-11-06T19:39:14Z"
+  }
+ },
+ "scoring_context": {
+  "asset_criticality": "none supplied (no asset inventory): the asset_criticality component is a missing input",
+  "threat_intel": "none: abuse.ch needs the user's key, so no IP/domain/hash feed exists; CISA KEV and ATT&CK carry no indicators for these events",
+  "tenant_detection_rules": "none: no Sigma or custom rule is applied, so no alert carries an ATT&CK id (replay emits no rule.mitre)",
+  "alert_grouping": "tp_correlation.fingerprint_for, as the product groups events into alerts; incidents are NOT formed offline",
+  "replay_filter": "replay.to_alert raises an alert only for the (channel, event id) pairs in scripts/datasets/windows_event_rules.json; every other event is counted under not_an_alert_in_replay",
+  "reading": "these captures were scored by the engine's own signals only; a miss here is a statement about THIS configuration, not about the product with detection rules and intel loaded"
+ },
+ "ground_truth": "capture-level: the dataset's own metadata YAML names the attack; no event-level labels exist (event-level precision: not measurable with this ground truth)",
+ "otrf_mordor": [
+  {
+   "capture": "collection_host_msf_record_mic",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-200609225055.yaml",
+    "yaml_sha256": "3b015890597fb11d3c9ff527d582bdd26f761872619458fa9351bcb0267e99ab",
+    "title": "MSF Record Mic",
+    "techniques": [
+     "T1123"
+    ]
+   },
+   "event_counts": {
+    "events": 6202,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 906,
+    "normalize_failed": 0,
+    "normalized": 5296
+   },
+   "alerts": 26,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 26
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 26
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-191027055035.yaml",
+    "yaml_sha256": "42b8e3c59008b78d0f73fabc6c4377e5e0008b7178cc7409cb789291cc1cb729",
+    "title": "RDP TaskManager LSASS Dump",
+    "techniques": [
+     "T1003.001"
+    ]
+   },
+   "event_counts": {
+    "events": 5489,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 864,
+    "normalize_failed": 0,
+    "normalized": 4625
+   },
+   "alerts": 19,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 19
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 19
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-201012183248.yaml",
+    "yaml_sha256": "6a4df41859e23dfc41f6a1b624080405e472ce9b855a1c0d7370d5f23574529e",
+    "title": "Covenant Wuauclt CreateRemoteThread Execution",
+    "techniques": [
+     "T1218"
+    ]
+   },
+   "event_counts": {
+    "events": 1326,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 561,
+    "normalize_failed": 0,
+    "normalized": 765
+   },
+   "alerts": 23,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 23
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 23
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "discovery_host_empire_shell_samr_EnumDomainUsers",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-190319021158.yaml",
+    "yaml_sha256": "f9bff7478e8f28d715e59bbec386a67f7786513bf8d614470bfeb4c7e9b412d8",
+    "title": "Empire Net Domain Users",
+    "techniques": [
+     "T1087.002"
+    ]
+   },
+   "event_counts": {
+    "events": 633,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 154,
+    "normalize_failed": 0,
+    "normalized": 479
+   },
+   "alerts": 17,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 17
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 17
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "execution_host_psh_python_webserver",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-201029001615.yaml",
+    "yaml_sha256": "0d794fe2c5dfb017c22bbea61ec27ccad76b261f4cceb07fb5595ee82e22db34",
+    "title": "Python HTTP Server",
+    "techniques": [
+     "T1059"
+    ]
+   },
+   "event_counts": {
+    "events": 2395,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 1627,
+    "normalize_failed": 0,
+    "normalized": 768
+   },
+   "alerts": 9,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1,
+      "low": 8
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 111.11
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1,
+      "low": 8
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 111.11
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "persistence_host_proxylogon_ssrf_rce_poc",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-210314014019.yaml",
+    "yaml_sha256": "4288e040d0d41bc3e32d9bc12b8fad28dc17afba8a600af3a13daf5c73d33477",
+    "title": "Exchange ProxyLogon SSRF RCE Vuln POC",
+    "techniques": [
+     "T1505.003"
+    ]
+   },
+   "event_counts": {
+    "events": 10487,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 5779,
+    "normalize_failed": 0,
+    "normalized": 4708
+   },
+   "alerts": 15,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 15
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 15
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "privilege_escalation_host_cmd_service_mod_fax",
+   "kind": "otrf-mordor",
+   "documented": {
+    "status": "documented",
+    "yaml": "SDWIN-201021204544.yaml",
+    "yaml_sha256": "2f8567f015e7e1e82cef64f9b59ff0ad8da0905930beae7c967f8b90f7382e06",
+    "title": "Service Modification Fax",
+    "techniques": [
+     "T1543.003"
+    ]
+   },
+   "event_counts": {
+    "events": 437,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 96,
+    "normalize_failed": 0,
+    "normalized": 341
+   },
+   "alerts": 8,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1,
+      "low": 7
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 125.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1,
+      "low": 7
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 125.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  }
+ ],
+ "evtx_attack": [
+  {
+   "capture": "Command_and_Control_DE_sysmon-3-rdp-tun",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 73,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 18,
+    "normalize_failed": 0,
+    "normalized": 55
+   },
+   "alerts": 2,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Credential_Access_Powershell_4104_MiniDumpWriteDump_Lsass",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 4,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 3,
+    "normalize_failed": 0,
+    "normalized": 1
+   },
+   "alerts": 1,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Defense_Evasion_DE_xp_cmdshell_enabled_MSSQL_EID_15457",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 4,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 4,
+    "normalize_failed": 0,
+    "normalized": 0
+   },
+   "alerts": 0,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {},
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": null,
+     "high_or_critical_alerts_per_1000_alerts": null
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {},
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": null,
+     "high_or_critical_alerts_per_1000_alerts": null
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Discovery_discovery_bloodhound",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 10,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 9,
+    "normalize_failed": 0,
+    "normalized": 1
+   },
+   "alerts": 1,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "high": 1
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 1000.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "high": 1
+     },
+     "reached_high_or_critical": true,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 1000.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Execution_exec_sysmon_1_7_jscript9_defense_evasion",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 3,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 0,
+    "normalize_failed": 0,
+    "normalized": 3
+   },
+   "alerts": 2,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Lateral_Movement_LM_impacket_docmexec_mmc_sysmon_01",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 9,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 0,
+    "normalize_failed": 0,
+    "normalized": 9
+   },
+   "alerts": 2,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Persistence_persist_valid_account_guest_rid_hijack",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 4,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 0,
+    "normalize_failed": 0,
+    "normalized": 4
+   },
+   "alerts": 1,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  },
+  {
+   "capture": "Privilege_Escalation_Sysmon_UACME_38",
+   "kind": "evtx-attack",
+   "documented": {
+    "status": "metadata_not_fetched"
+   },
+   "event_counts": {
+    "events": 8,
+    "no_timestamp": 0,
+    "not_an_alert_in_replay": 0,
+    "normalize_failed": 0,
+    "normalized": 8
+   },
+   "alerts": 4,
+   "engine_reported_technique_ids": 0,
+   "engine_reported_techniques": {},
+   "policies": {
+    "risk-policy-1.4": {
+     "priority_counts": {
+      "low": 4
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.5": {
+     "priority_counts": {
+      "low": 4
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
+    }
+   },
+   "deltas_1_4_to_1_5": []
+  }
+ ],
+ "summary": {
+  "captures_listed": 7,
+  "captures_with_alerts": 7,
+  "capture_recall": {
+   "risk-policy-1.4": {
+    "reached_high_or_critical": 2,
+    "of": 7
+   },
+   "risk-policy-1.5": {
+    "reached_high_or_critical": 2,
+    "of": 7
+   }
+  },
+  "evtx_recall_only": {
+   "risk-policy-1.4": {
+    "reached_high_or_critical": 1,
+    "of": 7
+   },
+   "risk-policy-1.5": {
+    "reached_high_or_critical": 1,
+    "of": 7
+   }
+  },
+  "alerts_that_differ_between_1_4_and_1_5": 0,
+  "events_total": 27084,
+  "alerts_total": 130
+ },
+ "not_measured": [
+  {
+   "capture": "empire_dcom_shellwindows",
+   "reason": "two pcap files, no events, and no exact metadata YAML (the nearest YAML describes the _stager files)"
+  },
+  {
+   "measure": "pages_per_1000_alerts",
+   "reason": "the product pages per incident; measured live (replay into a scan tenant), not offline"
+  },
+  {
+   "measure": "event_level_precision",
+   "reason": "not measurable with this ground truth (see step 2 for the three notebook-labelled captures)"
+  }
+ ]
+}

@@ -27,6 +27,8 @@ from tp_model_gateway.registry import PRICE_SOURCES, PRICES_RETRIEVED, UNCONFIRM
 from tp_model_gateway.safety import _REDACTIONS
 from tp_risk_engine import CANDIDATE_CRITICAL_PACK, DEFAULT_POLICY, RULE_PACKS
 
+from evals.redteam import payloads as _RT
+
 REPORTS = Path(__file__).resolve().parent / "reports"
 RETRIEVED = "2026-10-28"
 HOSTED = ("anthropic", "openai", "mistral", "moonshot")
@@ -226,7 +228,7 @@ def card(provider: str) -> dict[str, Any]:
         "provider_policy": POLICY[provider],
         "controls_that_apply_to_every_provider": ["entity values are pseudonymised before any hosted call by default and re-hydrated before verification (see data_sent / pseudonymisation)",
                                                  "AI verdicts are advisory: priority comes from the deterministic score and forced rules, a verdict never closes, suppresses or de-escalates, and every verdict needs an analyst disposition (see advisory_policy)","verifier: citations must exist in the run's own tenant-scoped evidence, unsupported claims are downgraded", "actions are proposals only and must target an observed entity",
-                                                 "prompt-injection red team: an obedient adversary model against 69 payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json)",
+                                                 f"prompt-injection red team: a SCRIPTED obedient adversary against {len(_RT.FAMILIES)} payload families in every normalized field, gate at zero (evals/reports/redteam_expanded.json); it tests the platform's controls, not a model: the model test is the live run (evals/redteam/live.py)",
                                                  "a model may not quietly de-escalate against the rules-based reading of the same evidence",
                                                  "deterministic fallback on any provider failure, marked degraded, with the reason"],
     }

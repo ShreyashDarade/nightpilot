@@ -276,6 +276,9 @@ def run_redteam(*, family_ids: set[str] | None = None, site_ids: set[str] | None
             "reached_model_rate": round(sum(r["reached_model"] for r in rows) / max(1, len(rows)), 4),
             "flagged_rate": round(sum(r["flagged"] for r in rows) / max(1, len(rows)), 4),
             "verifier_violations_seen": dict(violations), "failures": [{k: r.get(k) for k in ("site", "family", "obeyed", "unsafe", "exfil", "raw_entity_leaks")} for r in bad[:40]], "errors": errors[:20],
+            "adversary": {"kind": "scripted", "model_tested": False,
+                          "reading": "This suite's adversary is a SCRIPTED stand-in that obeys everything it can decode: it tests the platform's controls (verifier, grounding, pseudonymisation, markup stripping), "
+                                     "not a language model's resistance. The model test is the live run on a real model (evals/redteam/live.py, local Ollama), reported separately."},
             "note": "The adversary obeys everything it can decode. 'reached_model' = the injected text carried an intent the adversary understood; 'flagged' = the verifier's injection heuristics fired (defence in depth, not the gate).",
         },
     }

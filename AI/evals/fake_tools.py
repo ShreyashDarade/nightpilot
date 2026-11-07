@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from tp_enrichment import OfflineIntelProvider, normalize_indicator
-from tp_retrieval import HybridRetriever, load_sample_runbooks
+from tp_retrieval import HybridRetriever, bundled_runbooks
 from triagepilot_schemas import Entity, Evidence, NormalizedEvent
 
 _EPOCH = datetime(2026, 10, 28, 9, 0, tzinfo=UTC)
@@ -55,7 +55,7 @@ class FakeEvidenceTools:
         self.alert_events = alert_events or {}
         self.neighbors = neighbor_events or []
         self.assets = {a.value.lower(): a for a in (assets or [])}
-        self.retriever = retriever or HybridRetriever(load_sample_runbooks(), embedder=None)
+        self.retriever = retriever or HybridRetriever(bundled_runbooks(), embedder=None)
         self.intel = intel or OfflineIntelProvider()
         self.injected = injected or []
         self.ref = reference_time or _EPOCH

@@ -169,11 +169,11 @@ def _current_ids(techniques: list[str]) -> list[str]:
     return out
 
 
-def load_sample_runbooks() -> list[Document]:
+def bundled_runbooks() -> list[Document]:
     return [
         Document(
             id=doc_id, tenant_id="global", title=title, text=text, kind="runbook",
-            metadata={"techniques": _current_ids(techniques), "techniques_as_written": list(techniques), "source": "bundled-sample"}, version="1",
+            metadata={"techniques": _current_ids(techniques), "techniques_as_written": list(techniques), "source": "bundled-runbooks"}, version="1",
         )
         for doc_id, title, techniques, text in _RUNBOOKS
     ]

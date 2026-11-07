@@ -51,11 +51,20 @@ RX = re.compile(rf"\btp_({NAMES})\b")
 RX_PATH = re.compile(rf"(?<=[/\\])tp_({NAMES})\b")
 # pathlib: ROOT / "Connectors-MCP" / "normalization" / "tp_normalization"
 RX_PATHLIB = re.compile(rf"""(/\s*)(["'])tp_({NAMES})\2""")
+# __import__("tp_x") returns the TOP package for a dotted name, so the submodule needs a fromlist: __import__("triagepilot.x", fromlist=["_"])
+RX_DUNDER = re.compile(rf"""__import__\((["'])tp_({NAMES})\1\)""")
 # hatch: packages = ["tp_x"]
 RX_HATCH = re.compile(rf"""^(packages\s*=\s*\[\s*)(["'])tp_({NAMES})\2""", re.M)
 # (file, exact literal) pairs that are persisted/visible values, not import names
 KEEP: dict[str, tuple[str, ...]] = {
     "Backend/api/triagepilot_api/investigations/ai_plane.py": ('"tp_risk_engine"', '"tp_investigations"'),
+}
+# files that count parent folders from a renamed package's own file: the package is one folder deeper now (exact old text -> new text, asserted once when the file exists;
+# the old text is matched BEFORE the name rewrite, the new text is final)
+DEPTH_FIXES: dict[str, tuple[str, str]] = {
+    "tests/ai/investigations/test_advisory.py": (
+        "resolve().parents[3]  # repo root: AI/investigations/tp_investigations/<module>.py",
+        "resolve().parents[4]  # repo root: AI/investigations/triagepilot/investigations/<module>.py"),
 }
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".txt", ".ts", ".tsx", ".json", ".sh", ".yml", ".yaml", ".cfg", ".ini", ".example", ".worker", ".js", ".mjs", ".rego", ".tpl", ".ps1"}
 TEXT_NAMES = {"Dockerfile", "Makefile"}
@@ -88,6 +97,14 @@ def rewrite(text: str, rel: str) -> tuple[str, int]:
     for k, ph in shield.items():
         text = text.replace(k, ph)
     n = 0
+    if rel in DEPTH_FIXES:
+        old, new = DEPTH_FIXES[rel]
+        if text.count(old) != 1:
+            raise SystemExit(f"{rel}: expected exactly one {old!r}, found {text.count(old)}: nothing was written")
+        text, c = text.replace(old, new), 1
+        n += c
+    text, c = RX_DUNDER.subn(lambda m: f'__import__({m.group(1)}{NAMESPACE}.{m.group(2)}{m.group(1)}, fromlist=[{m.group(1)}_{m.group(1)}])', text)
+    n += c
     text, c = RX_HATCH.subn(lambda m: f'{m.group(1)}{m.group(2)}{NAMESPACE}/{m.group(3)}{m.group(2)}', text)
     n += c
     text, c = RX_PATHLIB.subn(lambda m: f'{m.group(1)}{m.group(2)}{NAMESPACE}{m.group(2)} / {m.group(2)}{m.group(3)}{m.group(2)}', text)

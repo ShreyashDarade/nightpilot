@@ -13,7 +13,7 @@ What it does, in order:
      path-shaped references (`/tp_x`, `/ "tp_x"`, hatch `packages = ["tp_x"]`) become path form (`/triagepilot/x`, `"triagepilot" / "x"`, `"triagepilot/x"`);
   3. writes the per-file old -> new map (directory moves and every rewritten file with its replacement count);
   4. adds ruff's known-first-party for the namespace and re-sorts imports (`ruff check --select I --fix`) when ruff is available.
-Only the 14 exact package names below are touched (word-boundary match), never other `tp_` names (metrics, headers, tokens).
+Only the 15 exact package names below are touched (word-boundary match), never other `tp_` names (metrics, headers, tokens).
 KEEP lists the few string literals that are stored/exposed VALUES, not import names: they stay as they are.
 Never rewritten: .git, .venv, node_modules, data/, uv.lock, caches, deploy/prod/out (generated scanner output), docs/audit/restructure.
 """
@@ -43,6 +43,7 @@ PACKAGES: dict[str, str] = {
     "tp_connectors": "Connectors-MCP/connectors",
     "tp_enrichment": "Connectors-MCP/enrichment",
     "tp_normalization": "Connectors-MCP/normalization",
+    "tp_detectors": "Backend/detectors",
 }
 NAMESPACE = "triagepilot"
 NAMES = "|".join(sorted((p[3:] for p in PACKAGES), key=len, reverse=True))

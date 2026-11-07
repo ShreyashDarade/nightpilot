@@ -34,7 +34,10 @@ from . import powershell, wazuh
 from .core import NormalizeResult, ParseIssue, parse_timestamp
 
 # winlog delegates to the Wazuh normalizer and the PowerShell extraction, so a change in either changes what it emits: the stamp names all three
+# the stamp names the three parsers a winlog event passes through. It is stored in normalized_events.parser_version / raw_events.parser_version (varchar(128) since migration 0045; it was
+# varchar(32), and this 41-character stamp made Postgres reject every normalized event on the live stack: SQLite in tests does not enforce lengths).
 PARSER_VERSION = f"winlog-1.1.0+{wazuh.PARSER_VERSION}+{powershell.PARSER_VERSION}"
+assert len(PARSER_VERSION) <= 128, PARSER_VERSION
 
 # the canonical casing of the classic channels (nxlog writes some of them lower-case); the Windows rule sets and Sigma logsources key on these names
 _CHANNELS = {"security": "Security", "system": "System", "application": "Application", "windows powershell": "Windows PowerShell"}

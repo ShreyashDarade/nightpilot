@@ -2,10 +2,10 @@
  "source": "tests/contract/rbac_expectations.json vs tests/contract/rbac_probe.py",
  "operations": 186,
  "cells": {
-  "allow": 541,
-  "deny": 698,
+  "allow": 547,
+  "deny": 869,
   "unspecified": 0,
-  "exempt": 63
+  "exempt": 72
  },
  "excluded_operations": {
   "DELETE /scim/v2/Groups/{gid}": "authenticated by a per-tenant SCIM bearer token created by an administrator (RFC 7644), not by a session role, so 'which role may call it' does not apply; covered by tests/backend/auth/test_scim.py (token required, revoked token, default_role and allow_admin limits) and by the fuzz and ZAP runs",

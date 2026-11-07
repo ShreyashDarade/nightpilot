@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 
 import httpx
 import jwt
-from tp_authz import PERMISSIONS_BY_ROLE
+from tp_authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE
 
 from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.core.errors import ApiError
@@ -223,7 +223,7 @@ def parse_role_map(raw: str | None) -> dict[str, list[dict[str, Any]]]:
     for group, entry in (data or {}).items():
         entries = entry if isinstance(entry, list) else [entry]
         for e in entries:
-            if not isinstance(e, dict) or e.get("role") not in PERMISSIONS_BY_ROLE or not isinstance(e.get("tenant"), str):
+            if not isinstance(e, dict) or e.get("role") not in PERMISSIONS_BY_ROLE or e.get("role") in NON_HUMAN_ROLES or not isinstance(e.get("tenant"), str):
                 raise OidcError(f"role_map_invalid_entry:{group[:40]}")
             out.setdefault(group, []).append(e)
     return out

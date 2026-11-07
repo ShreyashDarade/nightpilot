@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOD_REASON, approvalBlock, can, denyReason, promotionBlock, scheduleAccess, userChangeBlock } from './permissions';
+import { NO_ACCESS_PAGE_TEXT, SERVICE_PAGE_TEXT, SERVICE_PASSWORD_MIN, SOD_REASON, approvalBlock, can, denyReason, isServiceAccount, principalKind, promotionBlock, roleLabel, scheduleAccess, servicePasswordIssue, userChangeBlock } from './permissions';
 import { permsFor } from '@/test/grants';
 
 describe('role capabilities mirror api.md', () => {
@@ -152,5 +152,55 @@ describe('security posture and knowledge documents are administrator-only', () =
   it('every capability has a denial reason', () => {
     expect(denyReason.manageAdminSettings).toMatch(/administrators/);
     expect(denyReason.manageKnowledge).toMatch(/administrators/);
+  });
+});
+
+describe('service account role (ingest_service)', () => {
+  it('is labelled as a service account, and recognised from the flag or the role', () => {
+    expect(roleLabel.ingest_service).toMatch(/Service account/);
+    expect(isServiceAccount({ role: 'ingest_service' })).toBe(true);
+    expect(isServiceAccount({ role: 'analyst_l1', service_account: true })).toBe(true);
+    expect(isServiceAccount({ role: 'analyst_l1', service_account: false })).toBe(false);
+    expect(isServiceAccount({ role: 'admin' })).toBe(false);
+  });
+  it('requires a password of at least 12 characters, for this role only', () => {
+    expect(servicePasswordIssue('ingest_service', '')).toMatch(/needs a password/);
+    expect(servicePasswordIssue('ingest_service', 'x'.repeat(SERVICE_PASSWORD_MIN - 1))).toMatch(/At least 12/);
+    expect(servicePasswordIssue('ingest_service', 'x'.repeat(SERVICE_PASSWORD_MIN))).toBeNull();
+    expect(servicePasswordIssue('analyst_l1', '')).toBeNull();
+  });
+  it('lets nobody turn their own account into one, and leaves an IdP-managed user alone', () => {
+    const me = { id: 'u_me', role: 'soc_manager' as const, status: 'active', source: 'local' };
+    expect(userChangeBlock(me, { role: 'ingest_service' }, 'u_me', [me])).toMatch(/your own account/);
+    expect(userChangeBlock({ ...me, id: 'u_x' }, { role: 'ingest_service' }, 'u_me', [me])).toBeNull();
+    expect(userChangeBlock({ ...me, id: 'u_x', source: 'oidc' }, { role: 'ingest_service' }, 'u_me', [me])).toMatch(/identity provider/);
+  });
+  it('a service account holds only ingest:write, so it opens none of the console', () => {
+    for (const cap of ['triage', 'readAudit', 'manageUsers', 'portal'] as const) expect(can(['ingest:write'], cap), cap).toBe(false);
+  });
+});
+
+describe('who gets the console (principalKind)', () => {
+  const me = (role: string, permissions: string[], extra: { service_account?: boolean } = {}) => ({ user: { role, ...extra }, permissions });
+  it('a service account gets the plain page, from the role, the flag, or a permission list of only ingest:write', () => {
+    expect(principalKind(me('ingest_service', ['ingest:write']))).toBe('service');
+    expect(principalKind(me('analyst_l1', ['alerts:read'], { service_account: true }))).toBe('service');
+    expect(principalKind(me('whatever', ['ingest:write']))).toBe('service');
+  });
+  it('a principal with no permission at all gets a different, honest page', () => {
+    expect(principalKind(me('analyst_l1', []))).toBe('no_access');
+  });
+  it('every person with a console permission is staff, including the customer portal role', () => {
+    for (const role of ['analyst_l1', 'responder_l2', 'soc_manager', 'admin', 'auditor', 'customer_viewer'] as const) {
+      expect(principalKind(me(role, permsFor(role) as string[])), role).toBe('staff');
+    }
+    expect(principalKind(me('analyst_l1', ['ingest:write', 'alerts:read']))).toBe('staff');
+  });
+  it('is loading until /v1/me answers, never a verdict', () => {
+    expect(principalKind(undefined)).toBe('loading');
+  });
+  it('the service page says what the supervisor asked, and the other page does not claim a service account', () => {
+    expect(SERVICE_PAGE_TEXT).toBe('This is a service account. It can only send data to TriagePilot and cannot use the console.');
+    expect(NO_ACCESS_PAGE_TEXT).not.toMatch(/service account/);
   });
 });

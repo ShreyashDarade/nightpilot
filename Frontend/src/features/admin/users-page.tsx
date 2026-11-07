@@ -1,4 +1,4 @@
-import { Building2, Copy, KeyRound, LogOut, MonitorSmartphone, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { Bot, Building2, Copy, KeyRound, LogOut, MonitorSmartphone, ShieldOff, UserPlus, Users } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { qkSessions, sessionMethodLabel, useUserSessions } from '@/api/hooks/account';
@@ -16,7 +16,7 @@ import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from '@/com
 import { useIntentKey } from '@/lib/domain/intent';
 import { parseUserAgent } from '@/lib/domain/user-agent';
 import { PortalSettingsPanel } from './portal-settings';
-import { IDP_MANAGED_REASON, denyReason, roleLabel, userChangeBlock } from '@/lib/auth/permissions';
+import { IDP_MANAGED_REASON, NO_LOCAL_PASSWORD_REASON, SERVICE_ACCOUNT_NOTE, SERVICE_PASSWORD_MIN, SERVICE_ROLE, denyReason, isServiceAccount, roleLabel, servicePasswordIssue, userChangeBlock } from '@/lib/auth/permissions';
 import { ApiError } from '@/api/client';
 import { API_URL } from '@/lib/config/env';
 
@@ -35,6 +35,12 @@ export function adminConflictMessage(e: unknown): string | null {
   const d = e.details[0] as { reason?: string; rule?: string } | undefined;
   return GUARD_MESSAGE[d?.reason ?? ''] ?? null;
 }
+/** 422 NO_LOCAL_PASSWORD: the role change to a service account needs a local user that has a password. */
+export function adminValidationMessage(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.status !== 422) return null;
+  const d = e.details[0] as { reason?: string } | undefined;
+  return d?.reason === 'NO_LOCAL_PASSWORD' ? NO_LOCAL_PASSWORD_REASON : null;
+}
 
 const ROLES = Object.keys(roleLabel) as Role[];
 
@@ -46,6 +52,9 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('analyst_l1');
+  const [password, setPassword] = useState('');
+  const service = role === SERVICE_ROLE;
+  const pwIssue = servicePasswordIssue(role, password);
   async function save() {
     let reauthToken: string | undefined;
     if (role === 'admin') {
@@ -54,23 +63,31 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
       reauthToken = t;
     }
     try {
-      await m.createUser.mutateAsync({ email: email.trim(), display_name: name.trim() || email.trim(), role, key: intent.key, reauthToken });
+      await m.createUser.mutateAsync({ email: email.trim(), display_name: name.trim() || email.trim(), role, ...(service ? { password } : {}), key: intent.key, reauthToken });
       intent.reset();
-      toast({ tone: 'success', title: 'User created', description: `${email} can sign in with single sign-on. The change is audited.` });
+      setPassword('');
+      toast(service
+        ? { tone: 'success', title: 'Service account created', description: `${email} can send data with the password you set. It cannot read anything. The change is audited.` }
+        : { tone: 'success', title: 'User created', description: `${email} can sign in with single sign-on. The change is audited.` });
       onClose();
     } catch (e) {
       const g = adminConflictMessage(e);
       if (g) toast({ tone: 'error', title: 'Could not create the user', description: g, requestId: (e as ApiError).requestId });
-      else fromError(e, 'Could not create the user');
+      else fromError(e, service ? 'Could not create the service account' : 'Could not create the user');
     }
   }
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Invite a user" description="With SSO, the user signs in through your identity provider; SCIM-provisioned users appear here automatically."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.createUser.isPending} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}>Create user</Button></>}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={service ? 'Create a service account' : 'Invite a user'} description={service ? SERVICE_ACCOUNT_NOTE : 'With SSO, the user signs in through your identity provider; SCIM-provisioned users appear here automatically.'}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.createUser.isPending} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !!pwIssue}>{service ? 'Create service account' : 'Create user'}</Button></>}>
       <div className="space-y-3">
         <Field label="Email">{(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="analyst@acme.test" />}</Field>
         <Field label="Display name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Role" hint={role === 'admin' ? 'Creating an administrator asks you to re-authenticate.' : undefined}>{(p) => <Select {...p} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
+        <Field label="Role" hint={role === 'admin' ? 'Creating an administrator asks you to re-authenticate.' : undefined}>{(p) => <Select {...p} value={role} onChange={(e) => { setRole(e.target.value as Role); setPassword(''); }}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
+        {service && (
+          <Field label="Password (required)" hint={`At least ${SERVICE_PASSWORD_MIN} characters. The service sends this to sign in; it is not shown again.`} error={password ? pwIssue ?? undefined : undefined}>
+            {(p) => <Input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+          </Field>
+        )}
       </div>
       {dialog}
     </Dialog>
@@ -115,7 +132,9 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
   const { ensure, dialog } = useReauth();
   const qc = useQueryClient();
   const [viewSessions, setViewSessions] = useState(false);
+  const [toService, setToService] = useState(false);
   const me = s.userId;
+  const service = isServiceAccount(u);
   async function patch(change: { role?: Role; status?: 'active' | 'disabled' }, label: string) {
     const blocked = userChangeBlock(u, change, me, all);
     if (blocked) return toast({ tone: 'error', title: 'Not allowed', description: blocked });
@@ -129,10 +148,14 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
       await m.patchUser.mutateAsync({ id: u.id, ...change, reauthToken });
       toast({ tone: 'success', title: label, description: `${u.email}. Recorded in the audit log.` });
     } catch (e) {
-      const g = adminConflictMessage(e);
+      const g = adminConflictMessage(e) ?? adminValidationMessage(e);
       if (g) toast({ tone: 'error', title: 'Change refused', description: g, requestId: (e as ApiError).requestId });
       else fromError(e, 'Change refused');
     }
+  }
+  function chooseRole(r: Role) {
+    if (r === SERVICE_ROLE && u.role !== SERVICE_ROLE) setToService(true); // taking the console away from a person needs a second look
+    else void patch({ role: r }, 'Role changed');
   }
   async function revoke() {
     try {
@@ -150,13 +173,13 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
   return (
     <tr className="border-b border-line/10 align-middle">
       <td className="px-4 py-2">
-        <span className="block font-medium">{u.display_name}{u.id === me && <span className="ml-1.5 text-xs text-subtle">(you)</span>}</span>
+        <span className="block font-medium">{u.display_name}{u.id === me && <span className="ml-1.5 text-xs text-subtle">(you)</span>}{service && <Pill tone="cyan" title={SERVICE_ACCOUNT_NOTE} className="ml-2 align-middle"><Bot className="h-3 w-3" aria-hidden /> Service account</Pill>}</span>
         <span className="block font-mono text-xs text-subtle">{u.email}</span>
       </td>
       <td className="px-4 py-2">
         <Tooltip content={idpManaged ? IDP_MANAGED_REASON : u.role === 'admin' && demoteBlock ? demoteBlock : 'Change role'}>
           <span>
-            <Select aria-label={`Role for ${u.email}`} value={u.role} disabled={idpManaged} className="h-8 w-48 py-1 text-xs" onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
+            <Select aria-label={`Role for ${u.email}`} value={u.role} disabled={idpManaged} className="h-8 w-48 py-1 text-xs" onChange={(e) => chooseRole(e.target.value as Role)}>
               {ROLES.map((r) => <option key={r} value={r} disabled={u.role === 'admin' && r !== 'admin' && !!demoteBlock}>{roleLabel[r]}</option>)}
             </Select>
           </span>
@@ -178,6 +201,12 @@ function UserRow({ u, all }: { u: AdminUser; all: AdminUser[] }) {
           <Button size="xs" variant="ghost" onClick={() => void revoke()} aria-label={`Revoke sessions for ${u.email}`}><LogOut className="h-3 w-3" aria-hidden /> Revoke sessions</Button>
         </div>
         {viewSessions && <UserSessionsDialog user={u} onClose={() => setViewSessions(false)} onRevoke={() => void revoke()} />}
+        {toService && (
+          <Dialog open onOpenChange={(o) => !o && setToService(false)} title={`Make ${u.email} a service account?`} description={SERVICE_ACCOUNT_NOTE}
+            footer={<><Button variant="ghost" onClick={() => setToService(false)}>Cancel</Button><Button variant="danger" onClick={() => { setToService(false); void patch({ role: SERVICE_ROLE }, 'Changed to a service account'); }}>Make service account</Button></>}>
+            <p className="text-sm">{u.display_name} will lose access to the console. This works only for a local account that has a password; the API refuses it otherwise. The change is audited.</p>
+          </Dialog>
+        )}
         {dialog}
       </td>
     </tr>
@@ -244,7 +273,7 @@ function NewScimDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void create()} loading={m.createScim.isPending}><KeyRound className="h-4 w-4" aria-hidden /> Create token</Button></>}>
       <div className="space-y-3">
         <Field label="Name" hint="For example the IdP: Okta, Entra ID, Keycloak.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Okta" />}</Field>
-        <Field label="Default role" hint="For provisioned users that arrive without a mapped group.">{(p) => <Select {...p} value={defaultRole} onChange={(e) => setDefaultRole(e.target.value as Role)}>{ROLES.filter((r) => r !== 'admin').map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
+        <Field label="Default role" hint="For provisioned users that arrive without a mapped group.">{(p) => <Select {...p} value={defaultRole} onChange={(e) => setDefaultRole(e.target.value as Role)}>{ROLES.filter((r) => r !== 'admin' && r !== SERVICE_ROLE).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={allowAdmin} onChange={(e) => setAllowAdmin(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line/40 bg-void/40 text-cyan focus:ring-0 focus:ring-offset-0" />
           <span>Allow this token to grant the admin role <span className="block text-xs text-subtle">Off by default: without it, the IdP cannot put anyone into the admin role.</span></span>

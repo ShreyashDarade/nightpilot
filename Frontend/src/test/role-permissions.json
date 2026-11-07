@@ -180,5 +180,8 @@
     "incidents:read",
     "overview:read",
     "reports:read"
+  ],
+  "ingest_service": [
+    "ingest:write"
   ]
 }

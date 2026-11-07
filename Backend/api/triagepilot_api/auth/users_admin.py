@@ -16,7 +16,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from tp_authz import PERMISSIONS_BY_ROLE, hash_password
+from tp_authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE, hash_password
 from tp_telemetry import new_id, utcnow
 
 from triagepilot_api.auth import sessions
@@ -24,7 +24,7 @@ from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import AuthSessionRow, MembershipRow, UserRow
 
 ROLES: tuple[str, ...] = tuple(PERMISSIONS_BY_ROLE)
-SCIM_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r != "customer_viewer")  # the customer portal role is granted by an administrator, never by an IdP group
+SCIM_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r != "customer_viewer" and r not in NON_HUMAN_ROLES)  # the customer portal role and the service account are granted by an administrator, never by an IdP group
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}$")
 MIN_PASSWORD = 12
 
@@ -54,7 +54,7 @@ def view(user: UserRow, m: MembershipRow) -> dict[str, Any]:
     return {
         "id": user.id, "email": user.email, "display_name": user.display_name, "role": m.role,
         "status": "active" if user.status == "active" and m.status == "active" else "disabled",
-        "source": user.source, "last_login_at": user.last_login_at, "created_at": user.created_at,
+        "source": user.source, "last_login_at": user.last_login_at, "created_at": user.created_at, "service_account": m.role in NON_HUMAN_ROLES,
     }
 
 
@@ -127,6 +127,8 @@ def create(db: Session, tenant_id: str, *, email: str, display_name: str, role: 
         raise ApiError("CONFLICT", "A user with that e-mail already exists", [{"reason": "EMAIL_EXISTS"}])
     if password is not None and len(password) < MIN_PASSWORD:
         raise ApiError("VALIDATION_ERROR", f"password must be at least {MIN_PASSWORD} characters")
+    if role in NON_HUMAN_ROLES and (password is None or source != "local"):
+        raise ApiError("VALIDATION_ERROR", "a service account signs in with a local password: send `password` (at least 12 characters); an identity provider cannot create one")
     user = UserRow(id=new_id("usr"), email=email, display_name=(display_name or email).strip()[:200], default_tenant_id=tenant_id,
                    password_hash=hash_password(password) if password else "!", status="active", source=source, created_at=utcnow())
     db.add(user)
@@ -142,6 +144,8 @@ def set_role(db: Session, tenant_id: str, who: Subject, user: UserRow, m: Member
     check_role(role)
     if role == m.role:
         return False
+    if role in NON_HUMAN_ROLES and (from_idp or user.source != "local" or user.password_hash in ("", "!")):
+        raise ApiError("VALIDATION_ERROR", "only a local user with a password can become a service account", [{"reason": "NO_LOCAL_PASSWORD"}])
     if not from_idp and user.source in ("oidc", "scim"):
         raise ApiError("CONFLICT", f"This user's role is managed by the identity provider ({user.source}); change their group there",
                        [{"reason": "IDP_MANAGED"}])

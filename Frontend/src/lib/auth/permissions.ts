@@ -25,7 +25,33 @@ export const roleLabel: Record<Role, string> = {
   admin: 'Administrator',
   auditor: 'Auditor (read-only)',
   customer_viewer: 'Customer (portal)',
+  ingest_service: 'Service account (sends data only)',
 };
+
+/** ingest_service: one permission (ingest:write), no console and no portal. Only an administrator assigns it, to a local account with a password; SSO and SCIM can never grant it. */
+export const SERVICE_ROLE: Role = 'ingest_service';
+export const SERVICE_PASSWORD_MIN = 12;
+export const isServiceAccount = (u: { role: string; service_account?: boolean }): boolean => u.service_account === true || u.role === SERVICE_ROLE;
+/** Why the form can't be submitted yet for a service account, or null. A human role never needs a password here. */
+export function servicePasswordIssue(role: string, password: string): string | null {
+  if (role !== SERVICE_ROLE) return null;
+  if (!password) return `A service account needs a password of at least ${SERVICE_PASSWORD_MIN} characters.`;
+  if (password.length < SERVICE_PASSWORD_MIN) return `At least ${SERVICE_PASSWORD_MIN} characters (now ${password.length}).`;
+  return null;
+}
+/** What the signed-in principal is, decided only from what GET /v1/me returned. A service account (or a principal with no permission beyond sending data, or none at all) never gets the console. */
+export type PrincipalKind = 'loading' | 'staff' | 'service' | 'no_access';
+export function principalKind(me: { user: { role: string; service_account?: boolean }; permissions: readonly string[] } | undefined): PrincipalKind {
+  if (!me) return 'loading';
+  if (isServiceAccount(me.user)) return 'service';
+  const others = me.permissions.filter((p) => p !== 'ingest:write');
+  if (others.length > 0) return 'staff';
+  return me.permissions.includes('ingest:write') ? 'service' : 'no_access';
+}
+export const SERVICE_PAGE_TEXT = 'This is a service account. It can only send data to TriagePilot and cannot use the console.';
+export const NO_ACCESS_PAGE_TEXT = 'This account has no permission to use the console. Ask an administrator of your organisation to give it a role.';
+export const SERVICE_ACCOUNT_NOTE = 'Service accounts send data to TriagePilot (events and collector heartbeats) and nothing else: they cannot read anything and have no console. Do not give one to a person.';
+export const NO_LOCAL_PASSWORD_REASON = 'Only a local account that has a password can become a service account. Create a new service account with a password instead.';
 
 export const denyReason: Record<Capability, string> = {
   triage: 'Your role is read-only.',
@@ -86,6 +112,7 @@ export function userChangeBlock(
   const disables = change.status === 'disabled' && target.status !== 'disabled';
   // oidc/scim users: the IdP owns the role (status, the emergency disable, stays editable)
   if (change.role !== undefined && change.role !== target.role && (target.source === 'oidc' || target.source === 'scim')) return IDP_MANAGED_REASON;
+  if (change.role === SERVICE_ROLE && target.role !== SERVICE_ROLE && target.id === me) return 'You cannot turn your own account into a service account: you would lose the console.';
   if (target.id === me && (demotes || disables)) return demotes ? 'You cannot remove your own admin role. Ask another admin.' : 'You cannot disable your own account.';
   const activeAdmins = users.filter((u) => u.role === 'admin' && u.status === 'active').length;
   if (target.role === 'admin' && target.status === 'active' && (demotes || disables) && activeAdmins <= 1) return 'This is the last active admin. Make someone else an admin first.';

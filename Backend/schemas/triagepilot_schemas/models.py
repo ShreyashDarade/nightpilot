@@ -29,6 +29,7 @@ class Role(StrEnum):
     ADMIN = "admin"
     AUDITOR = "auditor"
     CUSTOMER_VIEWER = "customer_viewer"  # MSSP customer portal: read-only views of its own tenant
+    INGEST_SERVICE = "ingest_service"  # non-human service account: may send events (ingest:write) and nothing else
 
 
 class Priority(StrEnum):

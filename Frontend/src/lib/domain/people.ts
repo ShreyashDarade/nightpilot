@@ -13,6 +13,7 @@ const ROLE_NAMES: Record<string, string> = {
   admin: 'Admin',
   auditor: 'Auditor',
   customer_viewer: 'Customer viewer',
+  ingest_service: 'Service account',
 };
 
 /** A person for an approver: "Name · Role" when the API supplied a display name, else the id-based label. */

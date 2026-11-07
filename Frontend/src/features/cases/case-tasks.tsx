@@ -36,7 +36,7 @@ function useAssignees(ownerId: string | null | undefined, tasks: CaseTask[]) {
   if (s.userId) ids.set(s.userId, `You (${s.me?.user.display_name ?? s.userId})`);
   if (ownerId) ids.set(ownerId, ids.get(ownerId) ?? `${actorLabel(ownerId)} (case owner)`);
   for (const t of tasks) if (t.assignee_id && !ids.has(t.assignee_id)) ids.set(t.assignee_id, actorLabel(t.assignee_id));
-  for (const u of (admin.data ?? []).filter((x) => x.status === 'active' && x.role !== 'customer_viewer')) if (!ids.has(u.id)) ids.set(u.id, `${u.display_name} (${u.email})`);
+  for (const u of (admin.data ?? []).filter((x) => x.status === 'active' && x.role !== 'customer_viewer' && x.role !== 'ingest_service')) if (!ids.has(u.id)) ids.set(u.id, `${u.display_name} (${u.email})`);
   return [...ids.entries()];
 }
 

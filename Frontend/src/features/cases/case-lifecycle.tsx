@@ -108,7 +108,7 @@ export function OwnerDialog({ c, onClose }: { c: Case; onClose: () => void }) {
   const ids = new Map<string, string>();
   if (s.userId) ids.set(s.userId, `You (${s.me?.user.display_name ?? s.userId})`);
   if (c.owner_id && !ids.has(c.owner_id)) ids.set(c.owner_id, `${actorLabel(c.owner_id)} (current owner)`);
-  for (const u of (admin.data ?? []).filter((x) => x.status === 'active' && x.role !== 'customer_viewer' && x.role !== 'auditor')) if (!ids.has(u.id)) ids.set(u.id, `${u.display_name} (${u.email})`);
+  for (const u of (admin.data ?? []).filter((x) => x.status === 'active' && x.role !== 'customer_viewer' && x.role !== 'ingest_service' && x.role !== 'auditor')) if (!ids.has(u.id)) ids.set(u.id, `${u.display_name} (${u.email})`);
   const [owner, setOwner] = useState(c.owner_id ?? '');
   const [other, setOther] = useState(false);
   const [reason, setReason] = useState('');

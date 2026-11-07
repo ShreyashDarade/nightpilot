@@ -5,7 +5,7 @@
  */
 
 /** customer_viewer (Phase 4): MSSP customer stakeholder, read-only portal at /portal. */
-export type Role = 'analyst_l1' | 'responder_l2' | 'soc_manager' | 'admin' | 'auditor' | 'customer_viewer';
+export type Role = 'analyst_l1' | 'responder_l2' | 'soc_manager' | 'admin' | 'auditor' | 'customer_viewer' | 'ingest_service';
 export type Priority = 'critical' | 'high' | 'medium' | 'low' | 'informational';
 export type AlertStatus = 'new' | 'triaging' | 'investigating' | 'escalated' | 'suppressed' | 'closed';
 export type Provenance = 'observed' | 'inferred' | 'generated' | 'analyst_confirmed';
@@ -47,6 +47,8 @@ export interface User {
   role: Role;
   /** Platform-operator flag on the MSSP-parent admin (Phase 1.5 draft). */
   platform?: boolean;
+  /** set by the API for an ingest_service principal; the role and the permission list say the same */
+  service_account?: boolean;
 }
 
 export type EntityKind = 'host' | 'user' | 'ip' | 'domain' | 'process' | 'file_hash' | 'url' | 'cloud_resource';
@@ -1135,11 +1137,15 @@ export interface AdminUser {
   source: UserSource;
   last_login_at?: string | null;
   created_at: string;
+  /** true when role is ingest_service: a machine account that can only send data (ingest:write), never a person. */
+  service_account?: boolean;
 }
 export interface AdminUserCreate {
   email: string;
   display_name: string;
   role: Role;
+  /** required by the API for ingest_service (at least 12 characters); never sent for a human role */
+  password?: string;
 }
 
 export interface ScimToken {

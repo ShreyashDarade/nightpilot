@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Tooltip } from '@/components/ui/overlay';
 import { Kbd } from '@/components/panel';
 import { cn } from '@/lib/ui/cn';
-import { roleLabel } from '@/lib/auth/permissions';
+import { principalKind, roleLabel } from '@/lib/auth/permissions';
+import { NoConsolePage } from './no-console';
 import { DegradedBanner } from './banners';
 import { NAV, type NavItem } from './nav';
 import { CommandPalette } from './palette';
@@ -204,6 +205,8 @@ export function Shell() {
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const s = useSession();
+  const kind = principalKind(s.me);
+  const blocked = kind === 'service' || kind === 'no_access';
 
   // MSSP customers only ever see the lean read-only portal.
   useEffect(() => {
@@ -211,6 +214,7 @@ export function Shell() {
   }, [s.role, navigate]);
 
   useEffect(() => {
+    if (blocked) return undefined; // a service account has nowhere to go: no shortcuts, no navigation
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -233,8 +237,10 @@ export function Shell() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate]);
+  }, [navigate, blocked]);
 
+  if (kind === 'loading' && s.isLoading) return <div role="status" className="flex min-h-screen items-center justify-center text-sm text-muted">Loading…</div>; // no console, so no data call, until we know who this is
+  if (blocked) return <NoConsolePage kind={kind} onSignOut={s.logout} />;
   if (s.role === 'customer_viewer') return null;
   return (
     <div className="flex min-h-screen">

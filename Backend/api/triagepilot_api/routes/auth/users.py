@@ -33,7 +33,8 @@ from triagepilot_api.routes.helpers import (
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["admin"])
 
-Role = Literal["analyst_l1", "responder_l2", "soc_manager", "admin", "auditor", "customer_viewer"]
+Role = Literal["analyst_l1", "responder_l2", "soc_manager", "admin", "auditor", "customer_viewer", "ingest_service"]
+HumanRole = Literal["analyst_l1", "responder_l2", "soc_manager", "admin", "auditor", "customer_viewer"]  # what an identity provider (SCIM) may grant
 
 
 class AdminUser(BaseModel):
@@ -41,6 +42,7 @@ class AdminUser(BaseModel):
     email: str
     display_name: str
     role: str
+    service_account: bool = False  # true for the non-human ingest_service role: the console labels it "Service account"
     status: Literal["active", "disabled"]
     source: Literal["oidc", "scim", "local"]
     last_login_at: datetime | None = None
@@ -77,7 +79,7 @@ class Removed(BaseModel):
 class CreateScimToken(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(default="", max_length=100)
-    default_role: Role = "analyst_l1"  # role of a SCIM-created user that arrives without a group or role
+    default_role: HumanRole = "analyst_l1"  # role of a SCIM-created user that arrives without a group or role
     allow_admin: bool = False  # may this token put someone into the admin role? (off unless you opt in)
 
 

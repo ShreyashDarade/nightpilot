@@ -8,9 +8,14 @@ What it is
   The product's own audit stream is not read: decoy trips already reach the detectors in-process; a second feed would count them twice.
   It also sends a heartbeat (POST /v1/agents/collector/heartbeat, every 30 s) that the AI agent safety page shows (field `collector`).
 
+The service account (create it once per tenant, as an administrator: Users & access, or the API)
+  POST /v1/admin/users  {"email": "agent-collector@<tenant domain>", "display_name": "Agent collector", "role": "ingest_service", "password": "<at least 12 characters>"}
+  The password is required (a service account signs in with it; an identity provider cannot create or grant the role). Put the same password in the collector's password file / secret.
+  With that role GET /v1/me shows permissions ["ingest:write"]; every read and every other write answers 403. It sends events (POST /v1/ingest/events) and the status heartbeat only.
+
 Settings (environment; secrets only as FILES)
   TP_COLLECTOR_API_URL            required   http(s)://api:8000
-  TP_COLLECTOR_EMAIL              required   the dedicated service user (a soc_manager or admin member of the tenant: ingest:write is the only permission it uses)
+  TP_COLLECTOR_EMAIL              required   the dedicated SERVICE ACCOUNT of the tenant: role `ingest_service` (holds ingest:write and nothing else: no reads, no console)
   TP_COLLECTOR_PASSWORD_FILE      required   file holding that user's password (docker secret / Kubernetes Secret key `password`)
   TP_COLLECTOR_CA_FILE            optional   CA bundle for an https API URL
   TP_COLLECTOR_SIGNING_SECRET_FILE optional  the tenant's signed-ingest secret when a webhook connector turns signing on for source `agent`
@@ -57,5 +62,5 @@ Health
 
 Honest limits
   * Egress attribution is by client address (the gateway sees nothing else): the deploy must give each agent a fixed address or a subnet. A container that shares an address with a non-agent is attributed to the mapped agent.
-  * The service user is a soc_manager/admin member: there is no ingest-only role or API key in the product yet.
+  * The collector signs in with a password (access token renewed every 10 minutes after logging the old session out); there is no API key credential in the product yet.
   * The collector reads what the daemon and the gateway report; an agent action that bypasses both (a process inside a container that never touches the gateway) is not seen.

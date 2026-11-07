@@ -115,6 +115,11 @@ _AUDITOR = _READ | {P.AUDIT_READ, P.CASES_EXPORT, P.NOTIFICATIONS_READ, P.ADMIN_
 # Commenting on a case is NOT a role permission: it is allowed only when the tenant's admin turned portal comments on (see routes/cases.py).
 _VIEWER = {P.OVERVIEW_READ, P.INCIDENTS_READ, P.CASES_READ, P.REPORTS_READ}
 
+# Non-human service account (the agent-telemetry collector, any pushing integration): it may send events and nothing else. No reads, no UI, no other API; the collector's own status heartbeat is
+# covered by the same permission. Never granted by an identity provider (SCIM / OIDC); an administrator creates it with a local password.
+_INGEST_SERVICE = {P.INGEST_WRITE}
+NON_HUMAN_ROLES = frozenset({"ingest_service"})
+
 PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {
     "analyst_l1": frozenset(_L1),
     "responder_l2": frozenset(_L2),
@@ -122,6 +127,7 @@ PERMISSIONS_BY_ROLE: dict[str, frozenset[Permission]] = {
     "admin": frozenset(_ADMIN),
     "auditor": frozenset(_AUDITOR),
     "customer_viewer": frozenset(_VIEWER),
+    "ingest_service": frozenset(_INGEST_SERVICE),
 }
 
 

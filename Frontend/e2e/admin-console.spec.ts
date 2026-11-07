@@ -37,6 +37,17 @@ function fixtures() {
   ];
 }
 
+let promotedRuleId: string | undefined;
+// This test promotes a real rule in the tenant: whatever happens, it is switched off again here so no run leaves a running rule behind.
+test.afterEach(async ({ page }) => {
+  if (!promotedRuleId) return;
+  const id = promotedRuleId;
+  promotedRuleId = undefined;
+  const mgr = await as(page, 'manager');
+  const r = (await mgr.get<{ status: string }>(`/v1/rules/${id}`)).data;
+  if (r?.status === 'production') await mgr.post(`/v1/rules/${id}/disable`, { reason: 'e2e cleanup: the Sigma promotion test did not finish' });
+});
+
 test('detection rules: import Sigma, run tests, two-person promotion', async ({ page }) => {
   // The real SigmaHQ rule with a fresh id and title (each run imports its own rule) and the product's fixtures appended.
   const stamp = Date.now();
@@ -105,6 +116,7 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
   await expect(page.getByText('Promoted to production')).toBeVisible({ timeout: 30_000 });
   row = ((await (await as(page, 'admin')).get<{ id: string; title: string; status: string; promoted_by: string | null; version: number }[]>('/v1/rules')).data ?? []).find((r) => r.title === title) as typeof row;
   expect(row).toMatchObject({ status: 'production', promoted_by: adminId });
+  promotedRuleId = row!.id;
   expect(adminId).not.toBe(managerId);
   const dl = page.waitForEvent('download');
   await r2.getByRole('button', { name: 'Export YAML' }).click();
@@ -113,6 +125,12 @@ test('detection rules: import Sigma, run tests, two-person promotion', async ({ 
   const audit = await (await as(page, 'admin')).get<{ action: string }[]>(`/v1/audit-events?resource=${encodeURIComponent(`rule:${row!.id}`)}&limit=50`);
   const actions = (audit.data ?? []).map((e) => e.action);
   expect(actions).toEqual(expect.arrayContaining(['rule.import', 'rule.test', 'rule.promote.request', 'rule.promote']));
+
+  // switched off at the end (the SOC manager, reason required): the rule stops running and the audit log says who and why
+  const off = await (await as(page, 'manager')).post<{ status: string; disabled: { reason: string } | null }>(`/v1/rules/${row!.id}/disable`, { reason: 'e2e cleanup: the Sigma promotion test is finished' });
+  expect(off.status, JSON.stringify(off.error)).toBe(200);
+  expect(off.data).toMatchObject({ status: 'disabled', disabled: { reason: expect.stringContaining('e2e cleanup') } });
+  promotedRuleId = undefined;
 });
 
 test('compliance: audit sink verify, retention validation, export with checksums, metering CSV', async ({ page }) => {

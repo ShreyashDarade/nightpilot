@@ -1,0 +1,26 @@
+EVIDENCE: ZAP "SQL Injection" (riskcode 3) on the OpenAPI scan is a false positive
+Captured 2026-11-07 by lane OPS (T), live, against the stack running images tagged r3-ea8208f (HTTPS through the edge, signed in as the scan admin of tenant tnt_scan_a).
+ZAP report examined: deploy/prod/out/security/zap/api.json from the scan of the r2-t1 images (2026-11-07): alert "SQL Injection", 21 instances (8 GET, 13 POST/PATCH).
+
+METHOD (differential test). For each of the 7 GET parameters ZAP flagged, send the same request three times: the injected condition that is TRUE ("... AND 1=1 --" or
+"' OR '1'='1' --"), the same payload with the condition FALSE ("1=2" / "'1'='2'"), and a nonsense value. A real boolean SQL injection answers the TRUE and FALSE variants
+differently; a parameter that is bound or validated answers all three alike. The compared answer is the status code plus a hash of the JSON body with the per-request
+metadata removed (or the error code and size for a 422).
+
+RESULT (raw output of the run; format: true=(status, hash-or-error-code, size) false=(...) nonsense=(...)):
+/v1/admin/dead-letters         status        true=(422, 'VALIDATION_ERROR', 225) false=(422, 'VALIDATION_ERROR', 225) nonsense=(422, 'VALIDATION_ERROR', 225)  IDENTICAL (true/false)
+/v1/assets                     kind          true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/audit-events               actor         true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/cases/case_id/tasks        overdue       true=(422, 'VALIDATION_ERROR', 237) false=(422, 'VALIDATION_ERROR', 237) nonsense=(422, 'VALIDATION_ERROR', 237)  IDENTICAL (true/false)
+/v1/hunts/executions           hunt_id       true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+/v1/incidents                  min_priority  true=(422, 'VALIDATION_ERROR', 254) false=(422, 'VALIDATION_ERROR', 254) nonsense=(422, 'VALIDATION_ERROR', 254)  IDENTICAL (true/false)
+/v1/intel/techniques           q             true=(200, '0e67a643c152', 12) false=(200, '0e67a643c152', 12) nonsense=(200, '0e67a643c152', 12)  IDENTICAL (true/false)
+All 7 cases identical: three answer 422 VALIDATION_ERROR (typed parameters), four answer 200 with the same empty list.
+
+CODE READING (supports the result). The only f-string SQL in the API is in detection/hunting.py and detection/intel.py (plus ingest_service.py: SET LOCAL lock_timeout with int(), and migrations
+with fixed identifiers). In each, the interpolated parts are SQL text built from constants in the same function; every request value is a bound parameter (:t, :a, :b, :et, :src,
+:tech, :host_v, :user_v, :ip_v, :ent_v, :gk, :cap, :lim, :s0..., :v0...). Details: the security report, addendum A3 (Bandit B608 triage).
+
+SCOPE AND LIMIT OF THIS EVIDENCE. The differential test covers the 7 distinct GET parameters (8 GET instances of the 21). The 13 POST/PATCH instances were NOT replayed (they would change
+data); they are typed request models (enum/string fields, extra fields forbidden), covered by the code reading, not by an equivalent differential test. This allow-list entry therefore
+excludes at most 21 instances of this alert type; any additional instance is NOT excluded.

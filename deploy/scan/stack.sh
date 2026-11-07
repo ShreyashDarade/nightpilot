@@ -13,7 +13,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/pyproject.toml" ] && [ -f "$d/uv.lock" ]; }; do d=$(dirname "$d"); done; echo "$d")
 [ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
-export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r3-ea8208f}   # the images are built from `git archive <commit>`; set TP_IMAGE_TAG when you build another tag
+export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r3-8c92564}   # the images are built from `git archive <commit>`; set TP_IMAGE_TAG when you build another tag
 export COMPOSE_PROJECT_NAME=tp-prod
 export TP_SCAN_DIR=$HERE TP_ROOT=$ROOT
 OUTDIR="$ROOT/deploy/prod/out/security"; mkdir -p "$OUTDIR"
@@ -27,16 +27,23 @@ F="-f docker-compose.yml"
 [ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../scan/docker-compose.scan.yml"
 cmd=${1:-status}; [ $# -gt 0 ] && shift
 
+# one tiny generate after any Ollama start: the model load (about 76 s on CPU) happens here, not in the first real run; kept loaded for 30 min (OLLAMA_KEEP_ALIVE)
+llm_warm() {
+  M=${TP_OLLAMA_MODEL:-qwen2.5:3b}; t0=$(date +%s)
+  if docker exec tp-prod-ollama-1 ollama run "$M" "Reply with the single word: ready" --keepalive 30m >/dev/null 2>&1; then echo "ollama warm: $M loaded in $(( $(date +%s) - t0 )) s"; else echo "ollama warm: FAILED for $M (is it pulled? stack.sh llm-pull)" >&2; fi
+}
+
 profiles() { p=""; for x in "$@"; do p="$p --profile $x"; done; echo "$p"; }
 
 case "$cmd" in
   build)
-    # images are tagged $TP_IMAGE_TAG (default r3-ea8208f = `git archive ea8208f`); this builds the ones named (default: egress postgres pdf backup)
+    # images are tagged $TP_IMAGE_TAG (default r3-8c92564 = `git archive 8c92564`); this builds the ones named (default: egress postgres pdf backup)
     for svc in ${*:-egress-gateway postgres pdf-renderer backup}; do
       echo "== build $svc"; docker compose $F build "$svc"
     done ;;
   up)
-    for x in "$@"; do case "$x" in scan) export TP_SCAN_LOCAL_LOGIN=1 TP_SCAN_RATE_LIMITS=${TP_SCAN_RATE_LIMITS:-'{"auth":{"ip":[100000,60]},"search":{"ip":[1000000,60],"tenant":[1000000,60],"user":[1000000,60]},"ingest":{"ip":[1000000,60],"tenant":[1000000,60]},"export":{"ip":[100000,60],"tenant":[100000,60],"user":[100000,60]}}'} TP_SCAN_EXPOSE_OPENAPI=true ;; llm) export TP_MODEL_PROVIDER=ollama TP_OLLAMA_URL=http://ollama:11434 ;; esac; done
+    # llm profile (LAB ONLY): TP_SCAN_RUN_DEADLINE_S=900 gives a 3B model on CPU time for a planning plus a synthesis call; the shipped default stays 90 s
+    for x in "$@"; do case "$x" in scan) export TP_SCAN_LOCAL_LOGIN=1 TP_SCAN_RATE_LIMITS=${TP_SCAN_RATE_LIMITS:-'{"auth":{"ip":[100000,60]},"search":{"ip":[1000000,60],"tenant":[1000000,60],"user":[1000000,60]},"ingest":{"ip":[1000000,60],"tenant":[1000000,60]},"export":{"ip":[100000,60],"tenant":[100000,60],"user":[100000,60]}}'} TP_SCAN_EXPOSE_OPENAPI=true ;; llm) export TP_MODEL_PROVIDER=ollama TP_OLLAMA_URL=http://ollama:11434 TP_SCAN_RUN_DEADLINE_S=${TP_SCAN_RUN_DEADLINE_S:-900} ;; esac; done
     # shellcheck disable=SC2046
     docker compose $F $(profiles "$@") up -d --no-build
     # wait until every long-running container with a healthcheck is healthy (one-shots such as migrate/scan-seed just have to exit 0)
@@ -49,19 +56,21 @@ case "$cmd" in
       [ "$(date +%s)" -gt "$end" ] && { echo "TIMEOUT waiting for:"; echo "$bad"; exit 1; }
       sleep 5
     done
-    echo "stack healthy" ;;
+    echo "stack healthy"
+    for x in "$@"; do [ "$x" = llm ] && llm_warm; done ;;
+  llm-warm) llm_warm ;;
   llm-pull)
     # the only step that needs the internet: fetch the model into the named volume tp-prod_ollama_data (volume created by compose)
     MODEL=${1:-${TP_OLLAMA_MODEL:-qwen2.5:3b}}
     docker volume inspect tp-prod_ollama_data >/dev/null 2>&1 || docker volume create --label com.docker.compose.project=tp-prod --label com.docker.compose.volume=ollama_data tp-prod_ollama_data >/dev/null
     docker run --rm -v tp-prod_ollama_data:/root/.ollama --entrypoint sh "ollama/ollama:${TP_OLLAMA_TAG:-0.12.6}" -c "ollama serve >/tmp/o.log 2>&1 & for i in \$(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done; ollama pull $MODEL && ollama list" ;;
   replay)
-    # feed the fetched real datasets (data/datasets) into the stack's Wazuh indexer from a throwaway container on the backend network
-    docker run --rm --network tp-prod_backend -v "$ROOT/data:/data:ro" -v "$ROOT/scripts/datasets:/r:ro"       public.ecr.aws/docker/library/python:3.11.18-slim-trixie python -I /r/replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 "$@" ;;
+    # feed the fetched real datasets (data/datasets) into the stack's Wazuh indexer from a throwaway container on the SIEM network (the indexer is no longer on backend)
+    docker run --rm --network tp-prod_siem -v "$ROOT/data:/data:ro" -v "$ROOT/scripts/datasets:/r:ro"       public.ecr.aws/docker/library/python:3.11.18-slim-trixie python -I /r/replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 "$@" ;;
   status)
     docker compose $F --profile heavy --profile idp --profile siem --profile streaming --profile llm ps -a --format 'table {{.Name}}\t{{.State}}\t{{.Health}}'
     echo; docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $(docker compose $F --profile heavy --profile llm ps -q) 2>/dev/null || true ;;
   down)
     docker compose $F --profile heavy --profile idp --profile siem --profile streaming --profile llm --profile scan down --remove-orphans ;;
-  *) echo "usage: stack.sh build|up|replay|llm-pull|status|down" >&2; exit 2 ;;
+  *) echo "usage: stack.sh build|up|replay|llm-warm|llm-pull|status|down" >&2; exit 2 ;;
 esac

@@ -312,6 +312,13 @@ def main() -> int:
         "scanner": "trivy 0.64.1 (HIGH, CRITICAL; OS + language packages)",
         "exception_set_sha256": exception_set_sha256(exceptions),
         "approval": approval,
+        "review_policy": {
+            "critical_days": 14,
+            "high_days": 30,
+            "enforced_by": "deploy/prod/bin/build_security_exceptions.py --verify: the effective review date of an entry is the EARLIER of its own review_by and the sign-off's review_by; "
+                           "--verify exits 1 once any accepted entry is past its date",
+            "generated_review_by": {"CRITICAL": REVIEW_CRITICAL, "HIGH": REVIEW_HIGH},
+        },
         "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is "
                   "not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the "
                   "review_by date or as soon as a fix is published, whichever is first.",

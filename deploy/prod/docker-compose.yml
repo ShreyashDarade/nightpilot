@@ -43,7 +43,7 @@ x-api-env: &api-env
   TP_METRICS_TOKEN_FILE: /run/secrets/metrics_token   # Prometheus scrapes /metrics with this bearer (internal network only)
   TP_TRUSTED_PROXIES: ${TP_EDGE_SUBNET:-10.231.10.0/24}   # Caddy's network: X-Forwarded-For/-Proto believed only from it
   # SSRF guard: private-range hosts outbound calls may reach (the local stand-ins + the IdP behind Caddy). Go-live: your hosts.
-  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,wazuh-indexer,elasticsearch,redpanda,pdf-renderer,triagepilot.localhost}
+  TP_OUTBOUND_ALLOW: ${TP_OUTBOUND_ALLOW:-mailhog,minio,wazuh-manager,wazuh-indexer,elasticsearch,redpanda,pdf-renderer,ollama,triagepilot.localhost}
   # server-side PDF through the sidecar (contract: deploy/prod/README section "PDF renderer" in the root README)
   TP_PDF_RENDERER_URL: http://pdf-renderer:3000
   TP_PDF_RENDERER_USER: tp-api
@@ -251,7 +251,7 @@ services:
       - ../../data/datasets:/app/datasets:ro   # real threat-intel datasets (scripts/datasets/datasets.py fetch): CISA KEV, MITRE ATT&CK STIX, Sigma, ...
     read_only: true
     tmpfs: ["/tmp:size=64m"]
-    networks: [public, edge, backend, workers_internal, render]
+    networks: [public, edge, backend, workers_internal, render, siem]   # siem: the Wazuh/Elastic connectors and the response executor
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -466,7 +466,7 @@ services:
       retries: 20
     deploy:
       resources:
-        limits: {cpus: "1.0", memory: 384M}
+        limits: {cpus: "2.0", memory: 384M}   # 2 CPUs: Redis is memory-light but single-threaded work arrives in bursts, and a 1-CPU cap throttled it (1.7% of periods) under load
 
   minio:  # S3 stand-in: audit sink, exports, backups
     <<: *hardening
@@ -719,7 +719,7 @@ services:
     volumes:
       - es_data:/usr/share/elasticsearch/data
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
-    networks: [backend]
+    networks: [siem]   # SIEM network: only the API (connectors) and the other SIEM services; NOT the backend network
     healthcheck:
       test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200/ | grep -q 401"]
       interval: 10s
@@ -739,7 +739,7 @@ services:
       TP_ELASTIC_PASSWORD_FILE: /run/secrets/elastic_triagepilot_password
     secrets: [elastic_password, elastic_triagepilot_password]
     volumes: ["./elastic/setup.sh:/opt/tp/setup.sh:ro"]
-    networks: [backend]
+    networks: [siem]   # SIEM network: only the API (connectors) and the other SIEM services; NOT the backend network
     depends_on:
       elasticsearch: {condition: service_healthy}
     healthcheck:   # healthy once setup.sh has finished every step; it then idles (a one-shot nothing depends on makes `up --wait` fail)
@@ -767,7 +767,7 @@ services:
       - wazuh_indexer_data:/var/lib/wazuh-indexer
     ulimits:
       nofile: {soft: 65536, hard: 65536}
-    networks: [backend]
+    networks: [siem]   # SIEM network: only the API (connectors) and the other SIEM services; NOT the backend network
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
       interval: 10s
@@ -801,7 +801,7 @@ services:
       - wazuh_logs:/var/ossec/logs
       - wazuh_queue:/var/ossec/queue
       - wazuh_api_config:/var/ossec/api/configuration
-    networks: [backend]
+    networks: [siem, siem_agent]   # siem: indexer, API, setup; siem_agent: the lab agent (1514/1515) only; NOT the backend network
     healthcheck:
       test: ["CMD-SHELL", "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:55000/ | grep -q 401"]
       interval: 15s
@@ -838,7 +838,7 @@ services:
       - ./wazuh/active-response/ossec-commands.xml:/opt/tp/ossec-commands.xml:ro
     depends_on:
       wazuh-manager: {condition: service_healthy}
-    networks: [backend]
+    networks: [siem]   # SIEM network: only the API (connectors) and the other SIEM services; NOT the backend network
     read_only: true
     tmpfs: ["/tmp:size=16m"]
 
@@ -858,7 +858,7 @@ services:
     volumes: [wazuh_agent_etc:/var/ossec/etc]   # keeps the enrollment key across restarts (a new key each start would register a new agent each time)
     depends_on:
       wazuh-setup: {condition: service_completed_successfully}
-    networks: [backend]
+    networks: [siem_agent]   # a monitored host is what an attacker compromises: it shares a network with the manager ONLY (no database, no API, no indexer)
     healthcheck:
       test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'wazuh-agentd is running'"]
       interval: 15s
@@ -906,6 +906,8 @@ networks:
   workers_internal: {internal: true}
   egress: {}
   ops: {}
+  siem: {internal: true}         # wazuh-indexer, wazuh-manager, elasticsearch and their setup jobs; the API joins it for its connectors. No internet.
+  siem_agent: {internal: true}   # wazuh-manager <-> the lab agent only
 
 volumes:
   pgdata: {}

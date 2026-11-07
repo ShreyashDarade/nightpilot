@@ -20,7 +20,9 @@
         "answer": "Record them, I sign off (Recommended)",
         "answer_option_description": "Lane T writes each with its evidence and mitigation, renews the 77 for another review cycle, regenerates the signed hash; you approve the register as product owner.",
         "given_in": "the supervisor session, in answer to the question above",
-        "scope_note": "The sign-off covers the exception set as generated on 2026-11-07 (see accepted_by.exception_set_sha256). Anything with status 'proposed' is outside it. libminizip and libxi6 disappeared with the Chromium renderer, so they no longer need an exception."
+        "scope_note": "The sign-off covers the exception set as generated on 2026-11-07 (see accepted_by.exception_set_sha256). Anything with status 'proposed' is outside it. libminizip and libxi6 disappeared with the Chromium renderer, so they no longer need an exception.",
+        "set_change_note": "The question above speaks of 'the existing 77 exceptions': that was the count in the register signed on 2026-10-29. The register signed on 2026-11-07 has 67: 77 - 19 + 9. 19 entries left because the PDF renderer was replaced (Chromium-era packages that no longer exist in any image: curl 2, libcurl4t64 2, libcups2t64 2, libtiff6 2, libsndfile1 1, libx11-6 / libx11-data / libx11-xcb1 / libxrender1 / libxtst6 1 each, xdg-utils 1, systemd, systemd-sysv, libpam-systemd and libsystemd-shared 1 each); 9 entries were added (libexpat1 4, libsqlite3-0 3, zlib1g 2, each with its reachability analysis and evidence in the register). Net: 77 - 19 + 9 = 67. The CRITICAL (libxml2 CVE-2026-6653) has a 14-day review (2026-11-21); the 66 HIGH entries 30 days (2026-12-07).",
+        "owner_confirmation": "Reported by the supervisor session (proj-hit-f5) on 2026-11-07: the owner answered 'yes to all' DIRECTLY in the supervisor session, which the supervisor states covers this register sign-off. Lane OPS did not observe that answer and records it as reported. The owner can still revoke the sign-off by editing this file and regenerating (deploy/prod/bin/build_security_exceptions.py --acceptance)."
       }
     },
     "note": "Release gate 2 requires an owner's sign-off on this exact exception set: accepted_by {name, role, date, decision, scope, exception_set_sha256, review_by}. A regeneration keeps the sign-off while the set is unchanged and clears it (keeping previous_acceptance) when findings are added or removed.",
@@ -31,6 +33,15 @@
       "exception_set_sha256": "46991675aa3ece803ce62cf1ebea122619e2dab3e0e9db07ac5ceb5736ec61ff",
       "cleared_on": "2026-11-07",
       "reason": "the exception set changed: new or removed findings need a fresh sign-off"
+    }
+  },
+  "review_policy": {
+    "critical_days": 14,
+    "high_days": 30,
+    "enforced_by": "deploy/prod/bin/build_security_exceptions.py --verify: the effective review date of an entry is the EARLIER of its own review_by and the sign-off's review_by; --verify exits 1 once any accepted entry is past its date",
+    "generated_review_by": {
+      "CRITICAL": "2026-11-21",
+      "HIGH": "2026-12-07"
     }
   },
   "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the review_by date or as soon as a fix is published, whichever is first.",

@@ -1,0 +1,28 @@
+{
+  "schema": "triagepilot.triaged-false-positives/v1",
+  "policy": "A scanner finding that was investigated and proven NOT to be a vulnerability may be listed here. Every entry needs an evidence file in this repository (the posture writer refuses an entry whose evidence is missing or empty), who triaged it, when, and a review date. An entry excludes a finding from the pass/fail decision of its scanner, never from the report: the posture output always shows it as 'triaged false positive' with its evidence reference, and the scanner's full counts stay visible. An entry excludes at most max_instances instances; any further instance counts as a real finding. This list is not the exceptions register: the register accepts REAL findings that have no upstream fix.",
+  "entries": [
+    {
+      "id": "zap-sql-injection-openapi-scan",
+      "scanner": "zap",
+      "match": {"alert": "SQL Injection"},
+      "max_instances": 21,
+      "title": "SQL Injection (ZAP API scan)",
+      "evidence": "Security/exceptions/evidence/zap-sql-injection-differential-2026-11-07.txt",
+      "triaged_by": "lane OPS (T)",
+      "date": "2026-11-07",
+      "review_by": "2026-12-07"
+    },
+    {
+      "id": "nuclei-cve-2019-5544-slp-port-427",
+      "scanner": "nuclei",
+      "match": {"template_id": "CVE-2019-5544"},
+      "max_instances": 1,
+      "title": "CVE-2019-5544 VMware ESXi SLP (nothing listens on TCP 427)",
+      "evidence": "Security/exceptions/evidence/nuclei-cve-2019-5544-port-427-2026-11-07.txt",
+      "triaged_by": "lane OPS (T)",
+      "date": "2026-11-07",
+      "review_by": "2026-12-07"
+    }
+  ]
+}

@@ -21,11 +21,17 @@ services:
       TP_EXPOSE_OPENAPI: ${TP_SCAN_EXPOSE_OPENAPI:-false}
       TP_RATE_LIMITS: ${TP_SCAN_RATE_LIMITS:-}
       TP_OLLAMA_URL: ${TP_OLLAMA_URL:-}   # llm profile: knowledge search (embeddings) runs in the API and reads Settings.ollama_url; empty = Ollama unavailable
+      TP_RUN_DEADLINE_S: ${TP_SCAN_RUN_DEADLINE_S:-90}   # 90 = the shipped default (a deliberate safety and cost bound). stack.sh sets 900 for the llm profile ONLY: a 3B model on CPU needs more than 90 s for a planning plus a synthesis call
+
+  intake-worker:   # same image and settings as the api: recovers stale runs (grace = deadline + 60 s)
+    environment:
+      TP_RUN_DEADLINE_S: ${TP_SCAN_RUN_DEADLINE_S:-90}
 
   investigation-worker:
     environment:
       TRIAGEPILOT_MODEL_PROVIDER: ${TP_MODEL_PROVIDER:-deterministic}
       TRIAGEPILOT_OLLAMA_URL: ${TP_OLLAMA_URL:-}
+      TP_RUN_DEADLINE_S: ${TP_SCAN_RUN_DEADLINE_S:-90}
 
   scan-seed:
     profiles: [scan]
@@ -73,9 +79,9 @@ services:
       timeout: 10s
       retries: 10
       start_period: 20s
-    deploy:
+    deploy:   # cpus 6: the runner starts 6 threads; under a 4-CPU quota 8% of CFS periods were throttled and the model load took 76 s
       resources:
-        limits: {cpus: "${TP_OLLAMA_CPUS:-4.0}", memory: "${TP_OLLAMA_MEMORY:-6G}"}
+        limits: {cpus: "${TP_OLLAMA_CPUS:-6.0}", memory: "${TP_OLLAMA_MEMORY:-6G}"}
 
 secrets:
   scan_password: {file: "${TP_ROOT:?run through deploy/scan/stack.sh}/deploy/prod/out/security/.scan-password"}

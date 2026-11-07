@@ -339,7 +339,7 @@ class RawEventRow(Base):
     payload_ref: Mapped[str] = mapped_column(String(200))
     payload_hash: Mapped[str] = mapped_column(String(64), index=True)
     size_bytes: Mapped[int] = mapped_column(Integer)
-    parser_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    parser_version: Mapped[str | None] = mapped_column(String(128), nullable=True)
     mapping_status: Mapped[str] = mapped_column(String(16), default="pending")  # pending|mapped|partial|failed
     parse_issues: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)
     retention_class: Mapped[str] = mapped_column(String(32), default="raw_30d")
@@ -425,7 +425,7 @@ class NormalizedEventRow(Base):
     extensions: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     attack_techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
     schema_version: Mapped[str] = mapped_column(String(16))
-    parser_version: Mapped[str] = mapped_column(String(32))
+    parser_version: Mapped[str] = mapped_column(String(128))
     search_text: Mapped[str] = mapped_column(Text, default="")
 
 

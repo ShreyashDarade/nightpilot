@@ -52,6 +52,46 @@ spec:
             - {name: tmp, mountPath: /tmp}
             - {name: cache, mountPath: /var/cache/nginx}
             - {name: run, mountPath: /run}
+            {{- if .Values.agentCollector.enabled }}
+            - {name: egress-logs, mountPath: /var/log/egress}   # sni.log (rotated at 10 MB): the collector sidecar reads it read-only
+            {{- end }}
+        {{- if .Values.agentCollector.enabled }}
+        {{- if not .Values.agentCollector.email }}{{ fail "agentCollector.enabled needs agentCollector.email (the ingest_service account)" }}{{ end }}
+        {{- if not .Values.agentCollector.egressClients }}{{ fail "agentCollector.enabled needs agentCollector.egressClients (client address or CIDR = registered agent name)" }}{{ end }}
+        - name: agent-collector
+          image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "tp_connectors.agent_collector"]
+          env:
+            - {name: TP_COLLECTOR_API_URL, value: {{ printf "http://%s-api:8000" $fn | quote }}}
+            - {name: TP_COLLECTOR_EMAIL, value: {{ .Values.agentCollector.email | quote }}}
+            - {name: TP_COLLECTOR_PASSWORD_FILE, value: /run/secrets/collector/password}
+            - {name: TP_COLLECTOR_ID, value: {{ .Values.agentCollector.collectorId | quote }}}
+            - {name: TP_COLLECTOR_STATE_DIR, value: /state}
+            - {name: TP_COLLECTOR_EGRESS_LOG, value: /var/log/egress/sni.log}
+            - {name: TP_COLLECTOR_EGRESS_CLIENTS, value: {{ .Values.agentCollector.egressClients | quote }}}
+            - {name: TP_COLLECTOR_EGRESS_START, value: {{ .Values.agentCollector.egressStart | quote }}}
+            # no DOCKER_HOST: the Docker events producer is off in a cluster
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8099}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8099}
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.agentCollector.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001   # the API image's `app` user (a numeric id, so the kubelet can verify non-root)
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp-collector, mountPath: /tmp}
+            - {name: collector-state, mountPath: /state}
+            - {name: egress-logs, mountPath: /var/log/egress, readOnly: true}
+            - {name: collector-secret, mountPath: /run/secrets/collector, readOnly: true}
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir: {medium: Memory, sizeLimit: 8Mi}
@@ -59,6 +99,19 @@ spec:
           emptyDir: {medium: Memory, sizeLimit: 16Mi}
         - name: run
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        {{- if .Values.agentCollector.enabled }}
+        - name: egress-logs
+          emptyDir: {sizeLimit: 32Mi}    # sni.log plus one rotated sni.log.1 (10 MB each)
+        - name: tmp-collector
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: collector-state
+          emptyDir: {sizeLimit: {{ .Values.agentCollector.stateSizeLimit | quote }}}
+        - name: collector-secret
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            items:
+              - {key: {{ .Values.existingSecretKeys.agentCollectorPassword }}, path: password}
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service

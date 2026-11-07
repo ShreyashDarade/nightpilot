@@ -15,6 +15,7 @@
 #   backend  internal api, postgres, redis, minio, mailhog, connector targets, exporters, prometheus
 #   workers_internal  internal  api <-> investigation-worker <-> egress-gateway (the worker's only network)
 #   egress           egress-gateway only (forwards allowlisted model-provider SNI names)
+#   socket_proxy     internal  docker-socket-proxy <-> agent-collector only (profile `agent`; the proxy forwards GET /events and nothing else)
 #   ops              published 127.0.0.1-only UIs (grafana, prometheus, alertmanager, mailhog, minio console)
 name: tp-prod
 
@@ -105,6 +106,7 @@ secrets:
   wazuh_ar_password: {file: ./secrets/wazuh_ar_password}
   wazuh_authd_password: {file: ./secrets/wazuh_authd_password}
   wazuh_logtest_password: {file: ./secrets/wazuh_logtest_password}
+  agent_collector_password: {file: ./secrets/agent_collector_password}   # password of the tenant's `ingest_service` account (profile `agent`); the account is created through the API (see agent-collector below)
 
 services:
   # ------------------------------------------------------------------ edge
@@ -322,7 +324,9 @@ services:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000
     volumes: ["../../data/datasets:/app/datasets:ro"]
-    networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
+    networks:   # internal-only: no internet, no postgres, no redis
+      workers_internal:
+        ipv4_address: ${TP_WORKER_IP:-10.231.20.10}   # fixed: the egress gateway sees only addresses, so the agent collector names this one (TP_COLLECTOR_EGRESS_CLIENTS)
     read_only: true
     tmpfs: ["/tmp:size=16m,noexec,nosuid"]
     healthcheck:
@@ -336,7 +340,7 @@ services:
 
   egress-gateway:
     <<: *hardening
-    image: tp-prod-egress:${TP_IMAGE_TAG:-local}
+    image: tp-prod-egress:${TP_EGRESS_TAG:-${TP_IMAGE_TAG:-local}}   # TP_EGRESS_TAG: roll out only the gateway without touching the api/worker tag
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.egress
@@ -352,6 +356,8 @@ services:
     cap_add: [NET_BIND_SERVICE, SETUID, SETGID, CHOWN]
     read_only: true
     tmpfs: ["/tmp:size=8m", "/var/cache/nginx:size=16m", "/run:size=1m"]
+    volumes:
+      - egress_logs:/var/log/egress   # the SNI access log (sni.log, rotated at 10 MB to sni.log.1): the agent collector reads it read-only
     networks:
       workers_internal:
         aliases: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai, api.moonshot.cn]  # DNS only; nginx allowlists by SNI
@@ -361,6 +367,92 @@ services:
     deploy:
       resources:
         limits: {cpus: "0.5", memory: 64M}
+
+  # ------------------------------------------------------------------ agent telemetry (profile `agent`)
+  # The agent collector turns two real producers (Docker daemon events of agent-labelled containers, and the egress gateway's SNI log) into source `agent` events for the AI-agent detectors.
+  # It signs in as a tenant service account with role `ingest_service` (ingest:write only: no read, no console) and posts to POST /v1/ingest/events. Create the account once per tenant, as an administrator:
+  #   POST /v1/admin/users {"email": "agent-collector@<tenant domain>", "display_name": "Agent collector", "role": "ingest_service", "password": "<contents of secrets/agent_collector_password>"}
+  # and set TP_COLLECTOR_EMAIL in .env. Start it with:  docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile agent up -d docker-socket-proxy agent-collector
+  docker-socket-proxy:   # the ONLY service that mounts the Docker socket; the proxy is the trust boundary and answers 403 to everything but GET /events (proven: Security/scanners/socket_proxy_check.sh)
+    image: ${TP_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2}
+    profiles: [agent]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    # the image renders /usr/local/etc/haproxy/haproxy.cfg from its template at start, so its root filesystem stays writable; nothing else is granted
+    environment:
+      EVENTS: "1"
+      CONTAINERS: "0"
+      EXEC: "0"
+      IMAGES: "0"
+      INFO: "0"
+      NETWORKS: "0"
+      VOLUMES: "0"
+      POST: "0"
+      PING: "0"
+      VERSION: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      TASKS: "0"
+      SWARM: "0"
+      NODES: "0"
+      AUTH: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      DISTRIBUTION: "0"
+      PLUGINS: "0"
+      SESSION: "0"
+      SYSTEM: "0"
+      DISABLE_IPV6: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket_proxy]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M, pids: 64}
+
+  agent-collector:   # the API image, command python -m tp_connectors.agent_collector (Connectors-MCP/connectors/tp_connectors/agent_collector/DEPLOY.txt)
+    <<: *hardening
+    image: tp-prod-api:${TP_IMAGE_TAG:-local}
+    pull_policy: never   # built by the api service
+    profiles: [agent]
+    command: ["python", "-m", "tp_connectors.agent_collector"]
+    environment:
+      TP_COLLECTOR_API_URL: http://api:8000
+      TP_COLLECTOR_EMAIL: ${TP_COLLECTOR_EMAIL:-}   # required by the collector (it refuses to start without it): the tenant's ingest_service account, set in deploy/prod/.env. Not `:?` here: compose interpolates every service, profile or not
+      TP_COLLECTOR_PASSWORD_FILE: /run/secrets/agent_collector_password
+      TP_COLLECTOR_ID: ${TP_COLLECTOR_ID:-agent-collector}
+      TP_COLLECTOR_STATE_DIR: /state
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      TP_COLLECTOR_DOCKER_SCOPE: ${TP_COLLECTOR_DOCKER_SCOPE:-labelled}
+      TP_COLLECTOR_EGRESS_LOG: /var/log/egress/sni.log
+      TP_COLLECTOR_EGRESS_CLIENTS: ${TP_COLLECTOR_EGRESS_CLIENTS:-10.231.20.10=triagepilot-worker}   # client address or CIDR -> the name of an agent REGISTERED in the tenant (keep the first address equal to TP_WORKER_IP)
+      TP_COLLECTOR_EGRESS_START: ${TP_COLLECTOR_EGRESS_START:-end}
+    secrets: [agent_collector_password]
+    volumes:
+      - agent_collector_state:/state
+      - egress_logs:/var/log/egress:ro
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    networks: [backend, socket_proxy]   # the API, and the socket proxy: no edge, no internet, no worker network, never the real Docker socket
+    depends_on:
+      api: {condition: service_healthy}
+      docker-socket-proxy: {condition: service_started}
+      egress-gateway: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/readyz', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M, pids: 64}
 
   # ------------------------------------------------------------------ data
   postgres:
@@ -911,9 +1003,13 @@ networks:
       config: [{subnet: "${TP_EDGE_SUBNET:-10.231.10.0/24}"}]
   backend: {internal: true}
   render: {internal: true}   # api <-> pdf-renderer only
-  workers_internal: {internal: true}
+  workers_internal:   # fixed subnet: the investigation worker keeps one address (TP_WORKER_IP) so the agent collector can attribute the gateway's log lines to it; dynamic addresses come from the upper half
+    internal: true
+    ipam:
+      config: [{subnet: "${TP_WORKERS_SUBNET:-10.231.20.0/24}", ip_range: "${TP_WORKERS_DYNAMIC_RANGE:-10.231.20.128/25}"}]
   egress: {}
   ops: {}
+  socket_proxy: {internal: true}   # docker-socket-proxy <-> agent-collector only (profile agent)
   scan_egress: {internal: true}  # api <-> egress-gateway for repository scans only (no other service is on it): the repo hosts are aliases of the gateway here
   siem: {internal: true}         # wazuh-indexer, wazuh-manager, elasticsearch and their setup jobs; the API joins it for its connectors. No internet.
   siem_agent: {internal: true}   # wazuh-manager <-> the lab agent only
@@ -936,3 +1032,5 @@ volumes:
   wazuh_api_config: {}
   wazuh_agent_etc: {}
   wazuh_indexer_data: {}
+  egress_logs: {}              # egress gateway SNI log (gateway writes, agent-collector reads read-only)
+  agent_collector_state: {}    # the collector's cursors.json (atomic): a restart resumes without a lost or repeated event

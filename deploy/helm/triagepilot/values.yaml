@@ -24,6 +24,7 @@ existingSecretKeys:
   metricsToken: metrics_token
   oidcClientSecret: oidc_client_secret
   pdfRendererPassword: pdf_renderer_password   # shared by the API and the PDF render service (basic auth between them)
+  agentCollectorPassword: agent_collector_password   # only when agentCollector.enabled: the password of the tenant's ingest_service account (mounted as a file, key `password` of the collector)
 
 publicUrl: https://triagepilot.example.com
 
@@ -118,6 +119,23 @@ egressGateway:
   resources:
     requests: {cpu: 20m, memory: 32Mi}
     limits: {cpu: 500m, memory: 64Mi}
+
+# Agent-telemetry collector (Connectors-MCP/connectors/tp_connectors/agent_collector/DEPLOY.txt). In a cluster only the egress-log producer applies: no Docker socket
+# is ever mounted, so there is no Docker events producer here. It runs as a SIDECAR of the egress gateway pod and reads the gateway's SNI log (a shared emptyDir, read-only for it),
+# then posts source `agent` events to the API as a tenant service account with role ingest_service (ingest:write only). Create the account once per tenant (POST /v1/admin/users) and put its
+# password in the existing Secret under existingSecretKeys.agentCollectorPassword.
+# The gateway sees only addresses, so egressClients maps a client address or CIDR (pod CIDR of your agent workloads) to the NAME of an agent registered in the tenant (POST /v1/agents);
+# a log line from any other address (the API's own repository-scan downloads) is stored as unattributed telemetry and produces no finding.
+agentCollector:
+  enabled: false
+  email: ""                  # the ingest_service account, e.g. agent-collector@acme.example (required when enabled)
+  collectorId: agent-collector
+  egressClients: ""          # e.g. "10.244.3.0/24=triagepilot-worker,10.244.8.0/24=other-agent" (required when enabled)
+  egressStart: end           # end | beginning (first start only)
+  stateSizeLimit: 8Mi        # cursors.json lives in an emptyDir: a pod restart re-reads from egressStart; ingest de-duplicates the byte-identical payload, nothing is lost
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 192Mi}
 
 # Server-side PDF (case and report exports): the WeasyPrint service from deploy/prod/pdf. Reachable only from the API pods (NetworkPolicy), no egress at all.
 pdfRenderer:

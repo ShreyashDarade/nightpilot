@@ -40,7 +40,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
            /usr/local/lib/python3.11/site-packages/wheel* /usr/local/lib/python3.11/ensurepip \
  && useradd --uid 10001 --create-home app
 COPY --from=build /app /app
-RUN mkdir -p /app/data && chown -R app /app/data
+RUN mkdir -p /app/data /state && chown -R app /app/data /state   # /state: the agent collector's cursor volume (compose profile agent)
 USER app
 WORKDIR /app
 EXPOSE 8000

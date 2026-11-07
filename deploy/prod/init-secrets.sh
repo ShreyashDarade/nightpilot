@@ -74,6 +74,8 @@ put wazuh_indexer_writer_password "$(policy_password)"  # indexer user `tp-fileb
 put wazuh_authd_password "$(rand_hex 24)"      # agent enrollment password (authd use_password yes): without it anything on the backend network could register an agent
 # --- load test accounts (only used by docker-compose.loadtest.yml)
 put loadtest_password "$(rand_hex 24)"
+# --- agent telemetry collector (compose profile `agent`): the password of the tenant service account (role ingest_service) the collector signs in as; create that account through the API with this value
+put agent_collector_password "$(rand_hex 24)"
 
 # --- backup encryption: an age X25519 key pair. The backup job only gets the PUBLIC recipient; the identity (private key)
 #     is needed only to restore and should live offline / in your KMS in production.

@@ -14,6 +14,7 @@ jobs:
     # before each push; CI here lints the code and runs the evaluation gates.
     name: Python lint, eval gates
     runs-on: ubuntu-latest
+    timeout-minutes: 45   # runner --strict took about 10 min on a loaded machine: leave room, but never the 360-minute default
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
@@ -52,6 +53,7 @@ jobs:
   ai-gates:
     name: AI evaluation gates (expanded set, red team, Sigma, model cards)
     runs-on: ubuntu-latest
+    timeout-minutes: 45   # red team --strict took about 14 min on a loaded machine
     # deterministic provider only: the opt-in live smoke test (real provider keys) never runs in CI
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

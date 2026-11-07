@@ -1,5 +1,5 @@
 {
-  "_source": "Security/authz/tp_authz/rbac.py PERMISSIONS_BY_ROLE",
+  "_source": "Backend/authz/tp_authz/rbac.py PERMISSIONS_BY_ROLE",
   "_regenerate": "uv run python tests/contract/test_ui_permissions.py --write-fixture",
   "analyst_l1": [
     "actions:read",

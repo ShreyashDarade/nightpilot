@@ -120,7 +120,7 @@ WAZUH_QUERY = os.environ.get("TP_E2E_WAZUH_QUERY", "mordor:")
 alert = wait_alert("wazuh", wcid, WAZUH_QUERY)
 res(alert is not None, f"wazuh: a real replayed event ({WAZUH_QUERY!r}) became a TriagePilot alert")
 if alert is None:
-    print("  no replayed alert found: run `sh Security/scan/stack.sh replay` first (it indexes the fetched datasets into wazuh-alerts-*), then re-run this check")
+    print("  no replayed alert found: run `sh deploy/scan/stack.sh replay` first (it indexes the fetched datasets into wazuh-alerts-*), then re-run this check")
 if alert:
     res(alert.get("source") == "wazuh", f"wazuh: the alert's source is the wazuh connector ({alert.get('source')!r})")
     evidence("wazuh", alert)

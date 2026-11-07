@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live proof that threat intelligence comes from the REAL datasets mounted at /app/datasets (lane T), through the public API over HTTPS.
 
-    python Security/scan/intel_live.py [--base https://triagepilot.localhost:8443] [--tenant a]
+    python scripts/live_proofs/intel_live.py [--base https://triagepilot.localhost:8443] [--tenant a]
 
 Datasets: data/datasets (scripts/datasets/datasets.py fetch; MANIFEST.json records url, version and sha256 of each). Checks:
   1. /v1/intel/lookup for a real CISA KEV CVE (taken from the fetched catalogue, newest-added first) -> an observation from the KEV source

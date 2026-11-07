@@ -152,12 +152,12 @@ tests/backend/auth/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26
 
 2. PYTHON DEPENDENCIES
 ======================
-Source: importlib.metadata of .venv311 (Python 3.11.14), cross-checked against uv.lock (all installed versions equal the locked
+Source: importlib.metadata of a virtualenv created from uv.lock (`uv venv --python 3.11` + `uv sync --frozen --all-packages --all-groups`; Python 3.11.14 when this list was taken), cross-checked against uv.lock (all installed versions equal the locked
 versions). 'Shipped' = in the dependency closure of the workspace without the dev group, which is what Dockerfile.api and
 Dockerfile.worker install (`uv sync --frozen --all-packages --no-dev`). Dev-only tools are listed separately and do not ship.
 Licence column: License-Expression (SPDX) when present, otherwise the License field, otherwise the trove classifiers.
 
-Not installed in .venv311 but resolved in uv.lock for the Linux images (not read from metadata; licences from general knowledge, VERIFY):
+Not installed in that virtualenv but resolved in uv.lock for the Linux images (not read from metadata; licences from general knowledge, VERIFY):
   uvloop 0.23.0 (Apache-2.0 OR MIT)   - pulled by uvicorn[standard] on Linux only
   async-timeout 5.0.1 (Apache-2.0)    - Python < 3.11 only; not installed on the 3.11 images
 Optional, not installed anywhere by default: anthropic >= 0.86 (extra `anthropic` of triagepilot-model-gateway; MIT). Enable it
@@ -240,7 +240,7 @@ typing_extensions 4.16.0: PSF-2.0. cryptography 50.0.2: Apache-2.0 OR BSD-3-Clau
 No GPL/AGPL/SSPL/BSL Python dependency is installed. No dependency has an unknown or missing licence.
 The licence data in metadata is self-declared by each package; no licence files were read.
 
-2c. Dev/test-only Python packages (installed in .venv311, NOT shipped)
+2c. Dev/test-only Python packages (installed in the --all-groups virtualenv, NOT shipped)
 ----------------------------------------------------------------------
 colorama                                  0.4.6      BSD License (classifier)
 iniconfig                                 2.3.1      MIT
@@ -464,7 +464,7 @@ No threat-intelligence feed is bundled.
 
 6. HOW TO REFRESH THIS FILE
 ===========================
-Python: run `.venv311/Scripts/python.exe` with importlib.metadata over the installed distributions and intersect with the uv.lock closure.
+Python: create a virtualenv with `uv venv --python 3.11 && uv sync --frozen --all-packages --all-groups`, run its python with importlib.metadata over the installed distributions and intersect with the uv.lock closure.
 JavaScript: read package-lock.json (entries without "dev": true) and each node_modules/<pkg>/package.json "license".
 Images: re-read deploy/prod/docker-compose.yml and the Dockerfile ARG pins after any bump; record image digests; run
 go-licenses (Caddy, WAL-G, OTel collector) and an image SBOM scan (e.g. syft/trivy --scanners license) for OS packages.

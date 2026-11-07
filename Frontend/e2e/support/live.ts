@@ -10,7 +10,7 @@
  *                          The value is read into memory only: it is never printed, logged or put in a trace name.
  *   E2E_TENANT             a | b (default a): accounts are <role>@<tenant>.scan.example
  *
- * Accounts (Security/scan/scan_seed.py): viewer = customer_viewer, analyst = analyst_l1, responder = responder_l2,
+ * Accounts (deploy/scan/scan_seed.py): viewer = customer_viewer, analyst = analyst_l1, responder = responder_l2,
  * manager = soc_manager, admin, auditor.
  *
  * API calls are made from inside the page (fetch in the browser), not from Node: the browser resolves *.localhost names and

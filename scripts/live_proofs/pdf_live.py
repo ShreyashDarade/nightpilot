@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live proof of server-side PDF export on the RUNNING stack, through the public API over real HTTPS (lane T).
 
-    uv run --no-project --with pypdf python Security/scan/pdf_live.py [--base https://triagepilot.localhost:8443] [--tenant a]
+    uv run --no-project --with pypdf python scripts/live_proofs/pdf_live.py [--base https://triagepilot.localhost:8443] [--tenant a]
 
 Uses the real replayed alerts (scripts/datasets/replay.py -> the product's wazuh connector -> /v1/alerts). It
   1. signs in as a scan admin, takes the highest-priority alerts the API shows,
@@ -49,7 +49,7 @@ def main() -> int:
     try:
         from pypdf import PdfReader
     except ImportError:
-        print("pypdf is needed to check page count and text: run with `uv run --no-project --with pypdf python Security/scan/pdf_live.py`")
+        print("pypdf is needed to check page count and text: run with `uv run --no-project --with pypdf python scripts/live_proofs/pdf_live.py`")
         return 2
     pw = (ROOT / "deploy/prod/out/security/.scan-password").read_text().strip()
     st, d = call(a.base, "POST", "/v1/auth/login", body={"email": f"admin@{a.tenant}.scan.example", "password": pw})

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay real attack telemetry into the stack the way a SIEM would hold it, so TriagePilot's own Wazuh connector pulls it.
 
-    # inside the stack's backend network (the indexer is not published); see Security/scan/stack.sh `replay`
+    # inside the stack's backend network (the indexer is not published); see deploy/scan/stack.sh `replay`
     python replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 [--per-set 400] [--no-retime] [--dry-run]
 
 Input (fetched by scripts/datasets/datasets.py, unmodified upstream data):

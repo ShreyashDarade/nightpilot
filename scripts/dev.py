@@ -5,7 +5,7 @@
 
 The database starts EMPTY: no demo tenants, users or events are created. Data comes from the real datasets (scripts/datasets/datasets.py fetch, then
 scripts/datasets/replay.py into a Wazuh indexer that a TriagePilot connector reads) and people sign in through Keycloak, so a usable console needs the
-full stack (Security/scan/stack.sh); this boot is for backend work against the API and its OpenAPI document.
+full stack (deploy/scan/stack.sh); this boot is for backend work against the API and its OpenAPI document.
 
 Generated secrets are written to the git-ignored ``.env`` (never committed, never printed).
 """

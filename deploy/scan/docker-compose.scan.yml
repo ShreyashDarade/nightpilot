@@ -1,5 +1,5 @@
-# Lane T override for deploy/prod/docker-compose.yml. Layer it with:  -f deploy/prod/docker-compose.yml -f Security/scan/docker-compose.scan.yml
-# (Security/scan/stack.sh does this). Nothing in the shipped compose file changes; with no TP_SCAN_* variable set and no profile asked for
+# Lane T override for deploy/prod/docker-compose.yml. Layer it with:  -f deploy/prod/docker-compose.yml -f deploy/scan/docker-compose.scan.yml
+# (deploy/scan/stack.sh does this). Nothing in the shipped compose file changes; with no TP_SCAN_* variable set and no profile asked for
 # this file is a no-op, so the stack runs exactly as shipped.
 #
 #   profile `scan`   scan-seed: two scan tenants x every role, with logins that are NOT demo accounts (see scan_seed.py). Needs
@@ -46,7 +46,7 @@ services:
     secrets: [app_db_password, jwt_secret, run_token_secret, secrets_key, scan_password]
     volumes:
       - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
-      - ${TP_SCAN_DIR:?run through Security/scan/stack.sh}/scan_seed.py:/opt/tp/scan_seed.py:ro
+      - ${TP_SCAN_DIR:?run through deploy/scan/stack.sh}/scan_seed.py:/opt/tp/scan_seed.py:ro
     read_only: true
     tmpfs: ["/tmp:size=16m"]
     security_opt: ["no-new-privileges:true"]
@@ -78,7 +78,7 @@ services:
         limits: {cpus: "${TP_OLLAMA_CPUS:-4.0}", memory: "${TP_OLLAMA_MEMORY:-6G}"}
 
 secrets:
-  scan_password: {file: "${TP_SCAN_DIR:-.}/../../deploy/prod/out/security/.scan-password"}
+  scan_password: {file: "${TP_ROOT:?run through deploy/scan/stack.sh}/deploy/prod/out/security/.scan-password"}
 
 volumes:
   ollama_data: {}

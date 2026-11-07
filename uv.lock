@@ -3160,7 +3160,7 @@ requires-dist = [
     { name = "pyjwt", specifier = ">=2.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "triagepilot-actions", editable = "Backend/actions" },
-    { name = "triagepilot-authz", editable = "Security/authz" },
+    { name = "triagepilot-authz", editable = "Backend/authz" },
     { name = "triagepilot-cases", editable = "Backend/cases" },
     { name = "triagepilot-connectors", editable = "Connectors-MCP/connectors" },
     { name = "triagepilot-correlation", editable = "Backend/correlation" },
@@ -3177,7 +3177,7 @@ requires-dist = [
 [[package]]
 name = "triagepilot-authz"
 version = "0.1.0"
-source = { editable = "Security/authz" }
+source = { editable = "Backend/authz" }
 dependencies = [
     { name = "pyjwt" },
 ]

@@ -9,7 +9,7 @@
 !AI/investigations/**
 !AI/retrieval/**
 !Connectors-MCP/**
-!Security/authz/**
+!Backend/authz/**
 # uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
 !AI/evals/pyproject.toml
 **/__pycache__

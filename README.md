@@ -254,6 +254,7 @@ Backend/          the API and the services behind it
   ingestion/ correlation/ cases/ actions/ reporting/ risk_engine/
   schemas/          shared Pydantic contracts + fixtures
   telemetry/        ids, redaction, hash-chained audit
+  authz/            tokens, run tokens, RBAC (imported by the API and the worker)
   migrations/       Alembic migrations (alembic.ini stays at the root)
 Frontend/         the React console (Vite; always talks to a real API, no mock layer)
 AI/               the AI plane
@@ -261,7 +262,7 @@ AI/               the AI plane
   evals/            labelled scenarios, runner, reports, and redteam/
 Connectors-MCP/   getting data in
   connectors/ normalization/ enrichment/
-Security/         authz/ (tokens, run tokens, RBAC), security_scan.sh, SECURITY_EXCEPTIONS.json
+Security/         exceptions/ (the register and the owner's sign-off), scanners/ (one run_all.sh: static, live, supply-chain)
 deploy/           compose, API/worker images, egress gateway, production stack, Helm chart
 scripts/          dev, bench, load-test, backup and restore scripts
 assets/           README screenshots
@@ -478,7 +479,7 @@ sh deploy/prod/bin/migrations_roundtrip.sh   # upgrade head -> downgrade base ->
 sh scripts/restore_drill.sh                  # backup -> fresh Postgres -> restore -> row-count/hash + migration-head check, RTO (gate 6)
 sh scripts/restore_pitr_drill.sh             # WAL-G: crash the source, restore latest + to a timestamp; prints RPO and RTO
 TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh deploy/docker/verify_worker_isolation.sh
-sh Security/security_scan.sh                  # pip-audit, npm audit, bandit, trivy, gitleaks, TLS/header check (gate 2)
+sh Security/scanners/run_all.sh static        # pip-audit, npm audit, bandit, gitleaks, trivy (gate 2); `live` adds the TLS/header check, ZAP, nuclei, schemathesis
 python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify   # every open finding is accepted
 sh scripts/loadtest/gate.sh                  # release gate 5 in one command: boot + seed + mixed load + burst -> PASS/FAIL
 sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
@@ -493,7 +494,7 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometh
 
 CI (`.github/workflows`): `ci.yml` (backend, web, AI gates), `security.yml` (pip-audit, npm audit, bandit, gitleaks; weekly
 too), `deploy.yml` (builds every prod image, runs trivy and fails on any finding not fixed or accepted in
-`Security/SECURITY_EXCEPTIONS.json`; boots the core prod stack and checks `/readyz` over TLS, the edge behaviour, worker
+`Security/exceptions/register.json`; boots the core prod stack and checks `/readyz` over TLS, the edge behaviour, worker
 containment, the dump restore drill, the WAL-G point-in-time drill and the migration round-trip; lints/validates the Helm chart).
 
 ## Deploying to production
@@ -597,7 +598,7 @@ least the primary's (200), or recovery aborts. `TPWalArchiveFailing`/`TPWalArchi
 
 These are small databases; RTO grows with data size and is dominated by WAL replay and the base-backup download.
 
-**Security exceptions.** `Security/SECURITY_EXCEPTIONS.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
+**Security exceptions.** `Security/exceptions/register.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
 each has a reachability analysis, a mitigation and a review date, and CI fails on any finding that is fixable or not listed
 (`build_security_exceptions.py --verify`). As of 2026-11-07 (Trivy 0.64.1, images `r2-t1`) that is 67 entries, all due for review by
 2026-12-07: **1 CRITICAL** (libxml2 CVE-2026-6653 in the postgres image; not reachable, since no SQL XML functions are used), 64 HIGH in
@@ -605,7 +606,7 @@ Debian base packages (util-linux, ncurses, perl, systemd libraries, libexpat1, l
 Caddy) and 2 false positives (WAL-G built from source; a webpack-dev-middleware advisory matched to zlib1g). The edge, backup and egress
 images have none. The libexpat, libsqlite3 and zlib entries carry the evidence behind "not reachable" and, for zlib, the limit of that
 evidence. The product owner signed this set off on 2026-11-07 (answer relayed through the supervisor session, recorded verbatim in
-`Security/exceptions-acceptance.json`; the signed sha256 binds `approval.accepted_by` to the exact set). One finding is NOT accepted
+`Security/exceptions/acceptance.json`; the signed sha256 binds `approval.accepted_by` to the exact set). One finding is NOT accepted
 because it has a fix: golang.org/x/net CVE-2026-78661 in the Caddy build of the web image (fix 0.62.0; the rebuild is open).
 
 **Wazuh agent and active response.** The `siem` profile also runs a real Wazuh agent (`wazuh-agent`, `deploy/prod/wazuh/agent/`: Debian plus the
@@ -628,7 +629,7 @@ receives zero requests; `deploy/prod/pdf/pdf_check.py`). Contract for the API: `
 (`tp-api` / `secrets/pdf_renderer_password`, exposed to the API as `TP_PDF_RENDERER_URL`, `TP_PDF_RENDERER_USER`, `TP_PDF_RENDERER_PASSWORD`),
 a multipart body with the print HTML as `files=index.html`; the answer is `200 application/pdf`, or 4xx/5xx with a text error and an
 `X-Request-Id` that identifies the request in the service's JSON log. `GET /health` reports the engine and version. Live proof
-(`Security/scan/pdf_live.py`): an incident report on a case built from real replayed alerts exports as an 11-page PDF whose text carries the
+(`scripts/live_proofs/pdf_live.py`): an incident report on a case built from real replayed alerts exports as an 11-page PDF whose text carries the
 case id and the alert titles; the executive and SOC-metrics reports export as 3 pages each (about 2 s; the incident report takes about 12 s,
 inside the API's 30 s `TP_PDF_TIMEOUT_S` budget). The Helm chart ships the same service (`pdfRenderer` values, NetworkPolicy: ingress from the
 API pods only, no egress).

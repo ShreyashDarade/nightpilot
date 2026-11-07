@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live end-to-end check against the RUNNING prod-shaped stack, over real HTTPS (stdlib only; run on the host).
 
-    python Security/scan/live_check.py [--base https://triagepilot.localhost:8443] [--role admin] [--tenant a]
+    python scripts/live_proofs/live_check.py [--base https://triagepilot.localhost:8443] [--role admin] [--tenant a]
 
 Signs in as a scan account (password from deploy/prod/out/security/.scan-password, never printed), then drives the product's own API:
   1. creates (or reuses) a `wazuh` connector pointed at the stack's Wazuh indexer,
@@ -25,7 +25,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file() and (p / "uv.lock").is_file())
 CTX = ssl._create_unverified_context()
 _real_gai = socket.getaddrinfo
 

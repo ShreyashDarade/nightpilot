@@ -20,7 +20,7 @@
 # uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
 !AI/evals/pyproject.toml
 !Connectors-MCP/**
-!Security/authz/**
+!Backend/authz/**
 !Frontend/**
 !deploy/docker/egress/**
 !deploy/prod/web/postbuild.mjs

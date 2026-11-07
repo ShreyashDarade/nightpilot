@@ -7,7 +7,7 @@ test:           ## backend + AI tests
 	uv run pytest
 
 lint:
-	uv run ruff check Backend AI Connectors-MCP Security scripts tests
+	uv run ruff check Backend AI Connectors-MCP deploy/scan scripts tests
 
 capture:        ## capture real responses from a running stack and check them against /openapi.json (needs --email etc.)
 	uv run python scripts/capture_live_responses.py $(ARGS)

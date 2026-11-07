@@ -1,12 +1,13 @@
 #!/bin/sh
 # Item 32: sign every stack image with cosign and attach build provenance, in a LOCAL registry (no external registry, no OIDC: a generated
 # key pair), then VERIFY. Prints "COSIGN VERIFY: PASS" only when every image's signature and provenance attestation verify.
-#   sh Security/scan/sign_verify.sh            # inside the WSL docker distro
+#   sh Security/scanners/sign_verify.sh            # inside the WSL docker distro
 # Registry: a throwaway `registry:2` container named tp-scan-registry on a private network, removed at the end (only things this script made).
 # Keys: deploy/prod/out/security/cosign/cosign.key (password from the environment, default is a local-only value) + cosign.pub. Both git-ignored.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../.." && pwd)
+ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/pyproject.toml" ] && [ -f "$d/uv.lock" ]; }; do d=$(dirname "$d"); done; echo "$d")
+[ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
 OUT="$ROOT/deploy/prod/out/security/cosign"; mkdir -p "$OUT"
 TAG=${TP_IMAGE_TAG:-r2-t1}
 IMAGES=${SCAN_IMAGES:-"tp-prod-api tp-prod-worker tp-prod-web tp-prod-egress tp-prod-postgres tp-prod-backup tp-prod-pdf"}

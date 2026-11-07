@@ -44,7 +44,7 @@ members = [
   "Connectors-MCP/connectors",
   "Connectors-MCP/normalization",
   "Connectors-MCP/enrichment",
-  "Security/authz",
+  "Backend/authz",
 ]
 
 [tool.uv.sources]

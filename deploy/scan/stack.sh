@@ -1,20 +1,21 @@
 #!/bin/sh
 # Lane T: bring the prod-shaped Docker stack up/down/status inside the WSL distro "aura-docker" (Docker 29, classic builder).
 #
-#   sh Security/scan/stack.sh build            # build the images this file's stack needs (api/worker/web already built are reused)
-#   sh Security/scan/stack.sh up [profiles]    # core stack + optional profiles, e.g.  up idp siem streaming llm scan
-#   sh Security/scan/stack.sh status           # container state, health and memory
-#   sh Security/scan/stack.sh down             # stop + remove THIS project's containers (volumes are KEPT; never pruned)
+#   sh deploy/scan/stack.sh build            # build the images this file's stack needs (api/worker/web already built are reused)
+#   sh deploy/scan/stack.sh up [profiles]    # core stack + optional profiles, e.g.  up idp siem streaming llm scan
+#   sh deploy/scan/stack.sh status           # container state, health and memory
+#   sh deploy/scan/stack.sh down             # stop + remove THIS project's containers (volumes are KEPT; never pruned)
 #
 # Everything goes through the project name `tp-prod`, so only containers/networks/volumes this stack created are touched.
 # The scan override (docker-compose.scan.yml) is always layered on: it changes nothing unless the `scan` profile is asked for,
 # except the api env (see that file). Set TP_SCAN_OVERRIDE=0 to run the stack exactly as shipped.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../.." && pwd)
+ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/pyproject.toml" ] && [ -f "$d/uv.lock" ]; }; do d=$(dirname "$d"); done; echo "$d")
+[ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
 export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r2-t1}
 export COMPOSE_PROJECT_NAME=tp-prod
-export TP_SCAN_DIR=$HERE
+export TP_SCAN_DIR=$HERE TP_ROOT=$ROOT
 OUTDIR="$ROOT/deploy/prod/out/security"; mkdir -p "$OUTDIR"
 # one random password per machine for the scan accounts (never printed, never committed: out/ is git-ignored)
 if [ ! -s "$OUTDIR/.scan-password" ]; then
@@ -23,7 +24,7 @@ if [ ! -s "$OUTDIR/.scan-password" ]; then
 fi
 cd "$ROOT/deploy/prod"
 F="-f docker-compose.yml"
-[ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../../Security/scan/docker-compose.scan.yml"
+[ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../scan/docker-compose.scan.yml"
 cmd=${1:-status}; [ $# -gt 0 ] && shift
 
 profiles() { p=""; for x in "$@"; do p="$p --profile $x"; done; echo "$p"; }

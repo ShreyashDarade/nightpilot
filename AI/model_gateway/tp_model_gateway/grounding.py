@@ -24,7 +24,9 @@ ACTION_KINDS: dict[str, set[str] | None] = {
 ACCOUNT_ACTIONS = {"disable_account", "reset_credentials"}
 
 _INVALID_USER = re.compile(r"invalid user|unknown user|no such user|illegal user", re.I)
-_FAILURE_EVENT_TYPES = {"auth_failure", "authentication_failure", "login_failure", "logon_failure"}
+# `auth_failed` is the event type the product's normalizers (winlog, wazuh, elastic) emit for a failed authentication, and the one the spray detector keys on (tp_risk_engine.spray.FAIL_TYPES). It was missing here,
+# so a username seen only in real failed logons (Windows 4625) counted as a confirmed account; found on a real password spray (tests/ai/model_gateway/test_grounding_real_spray.py).
+_FAILURE_EVENT_TYPES = {"auth_failed", "auth_failure", "authentication_failure", "login_failure", "logon_failure"}
 
 
 def entity_values(fields: Mapping[str, Any], source_type: str) -> set[tuple[str, str]]:

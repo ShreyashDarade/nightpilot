@@ -707,6 +707,124 @@ class _IngestClient:
         raise RuntimeError("gave up after 40 attempts (rate limited?)")
 
 
+def _call(client: _IngestClient, method: str, path: str, body: dict | None = None) -> dict:
+    """One JSON request to the API with the client's token (429 honours Retry-After, 5xx / network errors back off, a 401 signs in again once). Returns the whole envelope."""
+    data = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode() if body is not None else None
+    delay, relogin = 1.0, True
+    for attempt in range(40):
+        if not client.token or time.monotonic() - client.token_at > TOKEN_REFRESH_S:
+            client.login()
+        headers = {"Authorization": f"Bearer {client.token}", **({"Content-Type": "application/json"} if data is not None else {})}
+        try:
+            with client._open(urllib.request.Request(client.base + path, data=data, method=method, headers=headers)) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and relogin:
+                relogin = False
+                client.login()
+                continue
+            if e.code == 429:
+                time.sleep(min(float(e.headers.get("Retry-After") or 2), 30))
+                continue
+            if e.code >= 500 and attempt < 5:
+                time.sleep(delay)
+                delay *= 2
+                continue
+            raise RuntimeError(f"{method} {path}: HTTP {e.code} {e.read()[:300].decode('utf-8', 'replace')}") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if attempt >= 5:
+                raise RuntimeError(f"{method} {path}: {type(e).__name__}: {e}") from None
+            time.sleep(delay)
+            delay *= 2
+    raise RuntimeError(f"{method} {path}: gave up after 40 attempts")
+
+
+def _tag(obj: object, key: str) -> str | None:
+    """The value of a tag field anywhere inside a normalized event (the winlog normalizer files unknown fields under extensions; the nesting is its business), case-insensitive."""
+    low = key.lower()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if str(k).lower() == low and isinstance(v, (str, int, float)):
+                return str(v)
+        for v in obj.values():
+            r = _tag(v, key)
+            if r is not None:
+                return r
+    elif isinstance(obj, list):
+        for v in obj:
+            r = _tag(v, key)
+            if r is not None:
+                return r
+    return None
+
+
+def to_ingest_export(a: argparse.Namespace) -> int:
+    """After a --to-ingest run: for every alert of the tenant, the capture lines that raised it. Pages GET /v1/alerts, reads each alert's findings (GET /v1/alerts/{id}/events:
+    the rule id/version and the matched event's raw_event_id), resolves the matched events through POST /v1/events/lookup (500 ids per call) and reads the capture tags the feed
+    put on them (tpReplaySource = `<file>:<0-based line>`, tpReplayDataset, tpReplayRun). Writes `<run-dir>/<run-id>.rule-alerts.jsonl`, one row per (alert, matched capture line),
+    and `<run-id>.rule-alerts.manifest.json` with the counts per capture (zeros included) and the sha256 of the jsonl. Only rows whose tpReplayRun is this run are kept (the
+    others are counted); the tenant is the signed-in user's, so use the measurement tenant the run fed."""
+    rec_path = Path(a.run_dir) / f"{a.run_id}.ingest.json"
+    if not rec_path.is_file():
+        print(f"no ingest run record {rec_path}: run --to-ingest with --run-id {a.run_id} first", file=sys.stderr)
+        return 2
+    record = json.loads(rec_path.read_text(encoding="utf-8"))
+    client = _IngestClient(a)
+    alerts, cursor = [], None
+    while True:
+        env = _call(client, "GET", "/v1/alerts?limit=200" + (f"&cursor={cursor}" if cursor else ""))
+        alerts += env["data"]
+        cursor = (env.get("meta") or {}).get("next_cursor")
+        if not cursor:
+            break
+    findings: list[dict] = []   # {alert, finding}
+    for al in alerts:
+        for ev in _call(client, "GET", f"/v1/alerts/{al['id']}/events")["data"]:
+            if ev.get("event_type") == "detection" and (ev.get("fields") or {}).get("tp_rule_id"):
+                findings.append({"alert": al, "finding": ev})
+    raw_ids = sorted({f["finding"]["raw_event_id"] for f in findings if f["finding"].get("raw_event_id")})
+    matched: dict[str, dict] = {}
+    for i in range(0, len(raw_ids), 500):
+        for ev in _call(client, "POST", "/v1/events/lookup", {"raw_event_ids": raw_ids[i:i + 500]})["data"]:
+            if ev.get("event_type") != "detection":
+                matched[ev["raw_event_id"]] = ev
+    rows, other_run, untagged = [], 0, 0
+    for f in findings:
+        al, fd = f["alert"], f["finding"]
+        ev = matched.get(fd.get("raw_event_id"))
+        src = _tag(ev, "tpReplaySource") if ev else None
+        if not src:
+            untagged += 1
+            continue
+        if _tag(ev, "tpReplayRun") != a.run_id:
+            other_run += 1
+            continue
+        file_, _, line = src.rpartition(":")
+        det = al.get("detection") or {}
+        rows.append({"alert_id": al["id"], "rule_id": (fd.get("fields") or {}).get("tp_rule_id"), "rule_version": (fd.get("fields") or {}).get("tp_rule_version") or det.get("rule_version"),
+                     "rule_title": det.get("rule_title") or al.get("title"), "level": det.get("level"), "alert_priority": al.get("priority"), "alert_status": al.get("status"),
+                     "finding_event_id": fd.get("id"), "matched_raw_event_id": fd.get("raw_event_id"), "matched_source_event_id": ev.get("source_event_id"),
+                     "matched_event_time": ev.get("event_time"), "capture_dataset": _tag(ev, "tpReplayDataset"), "capture_file": file_, "capture_line": int(line),
+                     "original_time": _tag(ev, "tpReplayOriginalTime"), "run_id": a.run_id})
+    rows.sort(key=lambda r: (r["capture_dataset"] or "", r["capture_line"], r["alert_id"], r["rule_id"] or ""))
+    out = Path(a.run_dir) / f"{a.run_id}.rule-alerts.jsonl"
+    out.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows), encoding="utf-8", newline="\n")
+    per = {name: {"events_sent": info.get("sent", 0), "events_accepted": info.get("accepted", 0), "rows": 0, "alerts": set(), "rules": set()} for name, info in record["datasets"].items()}
+    for r in rows:
+        d = per.setdefault(r["capture_dataset"], {"events_sent": 0, "events_accepted": 0, "rows": 0, "alerts": set(), "rules": set()})
+        d["rows"] += 1
+        d["alerts"].add(r["alert_id"])
+        d["rules"].add(r["rule_id"])
+    manifest = {"run_id": a.run_id, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "api": a.to_ingest, "ingest_record": str(rec_path), "file": out.name,
+                "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "rows": len(rows), "alerts_in_tenant": len(alerts), "findings_in_tenant": len(findings),
+                "findings_of_other_runs": other_run, "findings_without_capture_tag": untagged,
+                "per_capture": {n: {**{k: v for k, v in d.items() if k not in ("alerts", "rules")}, "alerts": len(d["alerts"]), "rules": len(d["rules"])} for n, d in sorted(per.items())},
+                "format": "one JSON object per line: one per (rule alert, matched capture line); capture_line is the 0-based physical line of capture_file; alert_id is the product's alert"}
+    (Path(a.run_dir) / f"{a.run_id}.rule-alerts.manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(json.dumps({"mode": "to-ingest export", "run_id": a.run_id, "rows": len(rows), "alerts": len({r['alert_id'] for r in rows}), "sha256": manifest["sha256"], "file": str(out)}))
+    return 0
+
+
 def _batches(events: list[dict], size: int):
     """Slices of at most `size` events whose JSON stays under the request limit; yields (start index, slice)."""
     start, cur, cur_bytes = 0, [], 0
@@ -729,6 +847,11 @@ def to_ingest(a: argparse.Namespace) -> int:
     if not (a.ingest_token_file or (a.ingest_email and a.ingest_password_file)):
         print("--to-ingest needs --ingest-token-file, or --ingest-email with --ingest-password-file", file=sys.stderr)
         return 2
+    if a.ingest_export:
+        if not a.run_id:
+            print("--ingest-export needs --run-id of the feed", file=sys.stderr)
+            return 2
+        return to_ingest_export(a)
     sets = _ingest_sets(Path(a.data), a)
     if not sets:
         print(f"no captures under {a.data} match the selection (--only/--compound/--evtx/--atomic/--evtx-all)", file=sys.stderr)
@@ -849,6 +972,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ingest-token-file", help="--to-ingest: file holding a bearer token instead of email + password")
     ap.add_argument("--ingest-ca-file", help="--to-ingest: CA bundle for the API's HTTPS certificate (host name verified); default: the system store")
     ap.add_argument("--ingest-batch", type=int, default=100, help="--to-ingest: events per request (the API takes at most 500)")
+    ap.add_argument("--ingest-export", action="store_true", help="--to-ingest with --run-id: write <run-dir>/<run-id>.rule-alerts.jsonl (+ .manifest.json with sha256): every rule alert of the tenant joined to the capture lines that raised it")
     ap.add_argument("--evtx", action="store_true", help="--to-ingest: also the 8 converted EVTX files (evtx-attack-json)")
     ap.add_argument("--atomic", action="store_true", help="--to-ingest: also the otrf-mordor-atomic sets")
     ap.add_argument("--evtx-all", action="store_true", help="--to-ingest: also all converted EVTX-ATTACK-SAMPLES files (evtx-attack-all-json)")

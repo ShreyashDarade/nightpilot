@@ -102,11 +102,11 @@ function ConnectorCard({ c }: { c: Connector }) {
     }
   }
   return (
-    <article aria-labelledby={`c-${c.id}`} className="glass flex flex-col p-4">
+    <article aria-labelledby={`c-${c.id}`} className="glass flex min-w-0 flex-col p-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id={`c-${c.id}`} className="truncate font-display text-base font-semibold">{c.name}</h3>
-          <p className="text-xs text-subtle">{typeLabel[c.type]} · config v{c.config_version} {c.secret_ref && <span className="font-mono">· {c.secret_ref}</span>}</p>
+          <p className="break-words text-xs text-subtle">{typeLabel[c.type]} · config v{c.config_version} {c.secret_ref && <span className="break-all font-mono">· {c.secret_ref}</span>}</p>
         </div>
         <Pill tone={meta.tone} icon={meta.icon}>{meta.label}</Pill>
       </header>

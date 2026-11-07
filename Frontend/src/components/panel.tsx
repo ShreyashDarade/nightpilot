@@ -7,7 +7,7 @@ import { AIBadge } from './badges';
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0">
         {eyebrow && <p className="label-caps mb-1 text-cyan-text">{eyebrow}</p>}
         <h1 className="font-display text-2xl font-semibold tracking-tight md:text-[1.7rem]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
@@ -46,16 +46,16 @@ export function Panel({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay, ease: 'easeOut' }}
-      className={cn(ai ? 'glass-ai' : 'glass', className)}
+      className={cn('min-w-0', ai ? 'glass-ai' : 'glass', className)}
     >
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 border-b border-line/[0.14] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line/[0.14] px-4 py-3">
           <h2 id={id ? `${id}-title` : undefined} className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide">
             {Icon && <Icon className={cn('h-4 w-4', ai ? 'text-violet-text' : 'text-cyan-text')} aria-hidden />}
             {title}
             {ai && <AIBadge />}
           </h2>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       <div className={cn('p-4', bodyClassName)}>{children}</div>

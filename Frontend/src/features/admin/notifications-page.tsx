@@ -161,7 +161,7 @@ function ChannelCard({ c, canEdit }: { c: NotificationChannel; canEdit: boolean 
   }
   const ld = c.last_delivery;
   return (
-    <li className="glass p-4" aria-label={`${c.name} channel`}>
+    <li className="glass min-w-0 p-4" aria-label={`${c.name} channel`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-medium"><Icon className="h-4 w-4 text-cyan-text" aria-hidden /> {c.name}</p>

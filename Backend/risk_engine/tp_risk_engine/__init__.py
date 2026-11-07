@@ -36,6 +36,7 @@ from .policy import (
     POLICY_V1_3_VERSION,
     POLICY_V1_4_VERSION,
     POLICY_V1_5_VERSION,
+    POLICY_V1_6_VERSION,
     POLICY_V1_VERSION,
     RULE_PACKS,
     SPRAY_SIGNAL_PACK,
@@ -43,6 +44,7 @@ from .policy import (
     get_policy,
     policy_v1_4,
     policy_v1_5,
+    policy_v1_6,
     with_rule_pack,
 )
 from .rules import validate_dampening, validate_rule
@@ -60,6 +62,7 @@ __all__ = [
     "POLICY_V1_3_VERSION",
     "POLICY_V1_4_VERSION",
     "POLICY_V1_5_VERSION",
+    "POLICY_V1_6_VERSION",
     "AgentScopePolicy",
     "ScopeEvaluator",
     "ScopeReport",
@@ -87,6 +90,7 @@ __all__ = [
     "get_policy",
     "policy_v1_4",
     "policy_v1_5",
+    "policy_v1_6",
     "is_incident_reproducible",
     "is_reproducible",
     "needs_human_review",

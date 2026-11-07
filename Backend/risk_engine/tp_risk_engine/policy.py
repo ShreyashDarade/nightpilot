@@ -14,6 +14,7 @@ POLICY_V1_2_VERSION = "risk-policy-1.2"
 POLICY_V1_3_VERSION = "risk-policy-1.3"
 POLICY_V1_4_VERSION = "risk-policy-1.4"
 POLICY_V1_5_VERSION = "risk-policy-1.5"
+POLICY_V1_6_VERSION = "risk-policy-1.6"
 
 # Spec 7.1 starting weights. Weights need not sum to 1: the score divides by the weight actually observed.
 V1_WEIGHTS: dict[str, float] = {
@@ -246,12 +247,37 @@ def policy_v1_5() -> ScorePolicy:
     )
 
 
+# risk-policy-1.6 (NOT the default until the supervisor decides; 1.4 and 1.5 stay frozen so every stored score reproduces). Built on 1.5 (same weights, thresholds, guard, dampening and forced rules,
+# ATT&CK ids resolved as in 1.5). Three engine changes, specified and frozen in docs/audit/plan-AI.txt (UPDATE 12) before any measurement:
+#   (a) a missing component contributes the neutral prior NEUTRAL_PRIOR at its FULL weight (the denominator is every weight), so one input can no longer be rescaled to a full-scale score;
+#   (b) a score-derived High or Critical needs an INDEPENDENT corroborating component, otherwise it is capped at Medium (`uncorroborated_source_severity`) and routed to human review;
+#   (c) the technique-derived behavioural anomaly is lowered when one identical structured pattern makes up nearly all of a large alert (`repeated_pattern:<P>`).
+# The behaviour is selected by the policy VERSION (like 1.5's technique resolution), so no schema field is added and older policies are unchanged bit for bit.
+NEUTRAL_PRIOR = 50.0  # midpoint of the 0-100 component scale: "no information"; one uniform value, no per-component number to tune
+REPEAT_MIN_EVENTS = 10  # a judgement, not swept: the order of magnitude of common SIEM frequency conditions (Wazuh's own frequency rules use 8-10)
+REPEAT_SHARE = 0.9  # "essentially all identical"
+REPEAT_ANOMALY_CAP = 20.0
+
+
+def policy_v1_6() -> ScorePolicy:
+    p = policy_v1_5()
+    return ScorePolicy(
+        version=POLICY_V1_6_VERSION, weights=p.weights, thresholds=p.thresholds, min_priority_rules=[dict(r) for r in p.min_priority_rules],
+        high_requires_completeness=p.high_requires_completeness, dampening_rules=[dict(r) for r in p.dampening_rules],
+    )
+
+
+def is_v1_6(policy: ScorePolicy) -> bool:
+    """True for risk-policy-1.6 (a rule-pack suffix does not change it): neutral priors, the corroboration cap and repetition-aware anomaly apply."""
+    return policy.version.split("+")[0] == POLICY_V1_6_VERSION
+
+
 def resolves_techniques(policy: ScorePolicy) -> bool:
     """True for policy versions that report technique ids the ATT&CK release cannot place (1.5 and later; a rule-pack suffix does not change it)."""
     return policy.version.split("+")[0] in _RESOLVING_VERSIONS
 
 
-_RESOLVING_VERSIONS = {POLICY_V1_5_VERSION}
+_RESOLVING_VERSIONS = {POLICY_V1_5_VERSION, POLICY_V1_6_VERSION}
 
 
 def default_policy() -> ScorePolicy:
@@ -274,8 +300,9 @@ def get_policy(version: str) -> ScorePolicy:
     if version in POLICIES:
         return POLICIES[version].model_copy(deep=True)
     base, *packs = version.split("+")
-    if base == POLICY_V1_5_VERSION and base not in POLICIES:
-        POLICIES[base] = policy_v1_5()  # built on first use: it needs the ATT&CK release (tp_enrichment), which is not loaded at import
+    builders = {POLICY_V1_5_VERSION: policy_v1_5, POLICY_V1_6_VERSION: policy_v1_6}
+    if base in builders and base not in POLICIES:
+        POLICIES[base] = builders[base]()  # built on first use: they need the ATT&CK release (tp_enrichment), which is not loaded at import
         if not packs:
             return POLICIES[base].model_copy(deep=True)
     policy = POLICIES[base].model_copy(deep=True)

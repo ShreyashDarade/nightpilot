@@ -35,7 +35,16 @@ from triagepilot_schemas import (
 from . import components as C
 from .attack_ids import UNRESOLVED, technique_status
 from .components import Derived, _clamp, _dedupe, _first, _num, _truthy
-from .policy import DEFAULT_POLICY, priority_rank, resolves_techniques
+from .policy import (
+    DEFAULT_POLICY,
+    NEUTRAL_PRIOR,
+    REPEAT_ANOMALY_CAP,
+    REPEAT_MIN_EVENTS,
+    REPEAT_SHARE,
+    is_v1_6,
+    priority_rank,
+    resolves_techniques,
+)
 from .rules import _EVENT_KEYS, _event_matches, validate_dampening, validate_rule
 from .spray import SprayAgg
 
@@ -44,6 +53,18 @@ _PRIV_LABELS = {"privileged", "admin", "domain_admin"}
 _INTERNET_LABELS = {"internet_facing", "public"}
 _KEEP_IDS = 5  # first event ids kept: the evidence lists cite at most 5, and when exploitability needs "the first events" after its own ids, at most 5 - len(own) are missing and the first 5 contain them
 _AUTH_EVENTS = {"auth_success_after_failures", "unusual_authentication"}
+# risk-policy-1.6: the structured fields that make up an event's PATTERN (never free text such as a command line), and the bound on how many distinct patterns one alert tracks
+_PATTERN_FIELDS = ("process_name", "image", "source_image", "parent_image", "target_process", "target_image", "granted_access")
+_PATTERN_CAP = 64
+_RULE_MARKER = "tp_rule_id"  # set on an event by the product's detection-rule runtime: an independent detection (not the source's own assertion)
+
+
+def _pattern_key(ev: NormalizedEvent) -> str | None:
+    """The event's repeated-pattern identity: source, rule id, event type and the structured actor/target values present. None when the event has no structured actor/target field (no repetition claim)."""
+    vals = [str(_first(ev, name) or "") for name in _PATTERN_FIELDS]
+    if not any(vals):
+        return None
+    return "|".join([ev.source, str(_first(ev, "rule_id", "rule.id") or ""), ev.event_type, *[v.lower() for v in vals]])
 
 
 class PolicyMismatch(ValueError):
@@ -58,7 +79,8 @@ def policy_fingerprint(policy: ScorePolicy) -> str:
     hit = _FP.get(id(policy))
     if hit is not None and hit[0] is policy:
         return hit[1]
-    fp = hashlib.sha256(json.dumps([policy.min_priority_rules, policy.dampening_rules], sort_keys=True, default=str).encode()).hexdigest()[:16]
+    payload: list[Any] = [policy.min_priority_rules, policy.dampening_rules, *(["risk-policy-1.6 state"] if is_v1_6(policy) else [])]  # 1.6 states carry pattern counts: a 1.4/1.5 state must not be reused for it
+    fp = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:16]
     if len(_FP) > 256:
         _FP.clear()
     _FP[id(policy)] = (policy, fp)
@@ -100,6 +122,11 @@ class AlertScoreState:
     anom_ids: list[str] = field(default_factory=list)
     techniques: list[str] = field(default_factory=list)  # unique, first-seen order
     tech_event_ids: list[str] = field(default_factory=list)  # first 5 events that carry techniques
+    # risk-policy-1.6 aggregates (tracked for every policy, used only by 1.6)
+    indep_techniques: list[str] = field(default_factory=list)  # techniques from events that carry NO severity of their own, or that carry the rule-runtime marker: not the source rule's own tag
+    patterns: dict[str, int] = field(default_factory=dict)  # pattern key -> occurrences (at most _PATTERN_CAP keys; later keys are only counted in pattern_other)
+    pattern_other: int = 0
+    rule_hit: bool = False  # some event carries the rule-runtime marker
     # exposure
     internet_event: bool = False
     # identity
@@ -179,6 +206,21 @@ class AlertScoreState:
         conf = _num(_first(ev, "rule_confidence", "rule.confidence"))
         if conf is not None:
             self._sev(_clamp(conf * 100.0 if conf <= 1 else conf), "rule_confidence", ev.id)
+
+        # ---- risk-policy-1.6 aggregates
+        marker = _first(ev, _RULE_MARKER)
+        if marker:
+            self.rule_hit = True
+        if techs and (marker or (sn is None and lvl is None and rs is None and conf is None)):  # a tag that arrives WITH the source's own severity is the same assertion, counted once
+            for t in techs:
+                if t not in self.indep_techniques:
+                    self.indep_techniques.append(t)
+        key = _pattern_key(ev)
+        if key is not None:
+            if key in self.patterns or len(self.patterns) < _PATTERN_CAP:
+                self.patterns[key] = self.patterns.get(key, 0) + 1
+            else:
+                self.pattern_other += 1
 
         # ---- exploitability
         cvss = _num(_first(ev, "cvss", "cvss_score", "cvss_base_score", "vulnerability.score.base"))
@@ -298,8 +340,8 @@ class AlertScoreState:
 
         return self.kev_event or any(o.type == "cve" and o.summary and re.search(r"known.exploited|\bkev\b", o.summary, re.I) for o in intel)
 
-    def derive(self, asset_context: list[Entity], intel: list[IntelObservation]) -> tuple[dict[str, Derived], dict[str, Any]]:
-        """The seven components plus the alert-level facts the rules need, from the aggregates."""
+    def derive(self, asset_context: list[Entity], intel: list[IntelObservation], *, v16: bool = False) -> tuple[dict[str, Derived], dict[str, Any]]:
+        """The seven components plus the alert-level facts the rules need, from the aggregates. `v16`: risk-policy-1.6's anomaly (source-asserted tags do not raise it; a repeated pattern lowers it)."""
         crit, hosts, labels, has_user, priv_label = self._asset_aggregates(asset_context)
         ke = self._known_exploited(intel)
         priv = priv_label or self.priv_field
@@ -358,6 +400,16 @@ class AlertScoreState:
         # behavioural anomaly
         if self.anom_best is not None:
             out["behavioral_anomaly"] = Derived(round(self.anom_best, 2), ["anomaly_score_reported"], list(self.anom_ids))
+        elif v16:
+            techs = self.indep_techniques  # a tag that came with the source's own severity is the same assertion: it does not raise the anomaly (and stays available to the forced rules)
+            if techs:
+                value, codes = min(90.0, 35.0 + 15.0 * len(techs)), [f"attack_techniques_mapped:{len(techs)}"]
+                top = max(self.patterns.values(), default=0)
+                if self.n_events >= REPEAT_MIN_EVENTS and top / self.n_events >= REPEAT_SHARE:
+                    value, codes = min(value, REPEAT_ANOMALY_CAP), [*codes, f"repeated_pattern:{top}"]
+                out["behavioral_anomaly"] = Derived(round(value, 2), codes, list(self.tech_event_ids))
+            else:
+                out["behavioral_anomaly"] = Derived(None)
         elif self.techniques:
             out["behavioral_anomaly"] = Derived(min(90.0, 35.0 + 15.0 * len(self.techniques)), [f"attack_techniques_mapped:{len(self.techniques)}"], list(self.tech_event_ids))
         else:
@@ -394,7 +446,7 @@ class AlertScoreState:
             ivalue = 75.0
         out["identity_risk"] = Derived(None) if ivalue is None else Derived(round(ivalue, 2), _dedupe(irs), list(self.id_ids))
 
-        facts = {"known_exploited": ke, "max_crit": crit, "privileged": priv}
+        facts = {"known_exploited": ke, "max_crit": crit, "privileged": priv, "n_hosts": len(hosts), "rule_hit": self.rule_hit}
         if any(a is not None for a in self.spray):
             facts["ip_labels"] = {e.value: {x.lower() for x in e.labels} for e in asset_context if e.kind == "ip"}
         return out, facts
@@ -443,12 +495,13 @@ class AlertScoreState:
             raise PolicyMismatch("alert score state was built for different rules; rebuild it with AlertScoreState.from_events")
         if self._plan is None:
             self._plan = _rule_plan(policy)
-        derived, facts = self.derive(list(asset_context or []), list(intel_matches or []))
+        v16 = is_v1_6(policy)
+        derived, facts = self.derive(list(asset_context or []), list(intel_matches or []), v16=v16)
         intel = list(intel_matches or [])
         comps: list[ScoreComponent] = []
         missing: list[str] = []
         reasons: list[str] = []
-        num = den = total_w = 0.0
+        num = den = total_w = obs_w = 0.0
         for name in C.COMPONENTS:
             w = float(policy.weights.get(name, 0.0))
             if w <= 0:
@@ -459,9 +512,13 @@ class AlertScoreState:
             if d.value is None:
                 missing.append(name)
                 reasons.append(f"missing:{name}")
+                if v16:  # risk-policy-1.6 (a): a missing component counts as "no information" at its FULL weight, never dropped from the denominator
+                    num += w * NEUTRAL_PRIOR
+                    den += w
             else:
                 num += w * d.value
                 den += w
+                obs_w += w
 
         if resolves_techniques(policy):  # risk-policy-1.5+: an id the ATT&CK release cannot place is named, never silently scored
             for t in self.techniques:
@@ -475,8 +532,10 @@ class AlertScoreState:
         else:
             raw = 0.0
             reasons.append("no_observed_inputs")
+        if v16 and obs_w == 0 and "no_observed_inputs" not in reasons:
+            reasons.append("no_observed_inputs")
         raw = round(max(0.0, min(100.0, raw)), 2)
-        completeness = round(den / total_w, 4) if total_w > 0 else 0.0
+        completeness = round((obs_w if v16 else den) / total_w, 4) if total_w > 0 else 0.0
         if completeness < LOW_COMPLETENESS:
             reasons.append("low_data_completeness")
 
@@ -490,6 +549,14 @@ class AlertScoreState:
             reasons.append(f"guard:completeness_cap:{base_priority.value}")
             base_priority = Priority.MEDIUM
             guard_routes_review = True
+        if v16 and priority_rank(base_priority) > priority_rank(Priority.MEDIUM):  # (b): High or Critical needs an INDEPENDENT corroborating component
+            corroborating = _corroboration(derived, facts)
+            if corroborating:
+                reasons.append("corroborated_by:" + ",".join(corroborating))
+            else:
+                reasons.append(f"uncorroborated_source_severity:{base_priority.value}")
+                base_priority = Priority.MEDIUM
+                guard_routes_review = True
         priority = base_priority
         forced, _ = self._plan
         for idx, rule in enumerate(policy.min_priority_rules):
@@ -538,6 +605,7 @@ class AlertScoreState:
             "kev_event": self.kev_event, "anom_best": self.anom_best, "anom_ids": self.anom_ids, "techniques": self.techniques, "tech_event_ids": self.tech_event_ids,
             "internet_event": self.internet_event, "priv_field": self.priv_field, "id_max": self.id_max, "id_reasons": self.id_reasons, "id_ids": self.id_ids,
             "ev_flags": self.ev_flags, "allof_flags": self.allof_flags, "damp_all": self.damp_all,
+            "indep_techniques": self.indep_techniques, "patterns": self.patterns, "pattern_other": self.pattern_other, "rule_hit": self.rule_hit,
             **({"spray": [a.to_dict() if a is not None else None for a in self.spray]} if any(a is not None for a in self.spray) else {}),
         }
 
@@ -551,8 +619,27 @@ class AlertScoreState:
                  kev_event=d["kev_event"], anom_best=d["anom_best"], anom_ids=list(d["anom_ids"]), techniques=list(d["techniques"]), tech_event_ids=list(d["tech_event_ids"]),
                  internet_event=d["internet_event"], priv_field=d["priv_field"], id_max=d["id_max"], id_reasons=list(d["id_reasons"]), id_ids=list(d["id_ids"]),
                  ev_flags=list(d["ev_flags"]), allof_flags=[list(x) for x in d["allof_flags"]], damp_all=list(d["damp_all"]),
-                 spray=[SprayAgg.from_dict(x) if x is not None else None for x in d.get("spray", [])])
+                 spray=[SprayAgg.from_dict(x) if x is not None else None for x in d.get("spray", [])],
+                 indep_techniques=list(d.get("indep_techniques", [])), patterns=dict(d.get("patterns", {})), pattern_other=int(d.get("pattern_other", 0)), rule_hit=bool(d.get("rule_hit", False)))
         return st
+
+
+def _corroboration(derived: dict[str, Derived], facts: dict[str, Any]) -> list[str]:
+    """risk-policy-1.6 (b): which INDEPENDENT components corroborate the source's severity. NOT corroboration: the source rule's own technique tag, one affected host, a bare identity."""
+    out: list[str] = []
+    for name in ("threat_intel_confidence", "asset_criticality", "exploitability"):
+        if derived[name].value is not None:
+            out.append(name)
+    ident = derived["identity_risk"]
+    if ident.value is not None and any(r != "identity_present" for r in ident.reason_codes):
+        out.append("identity_risk")
+    if facts.get("n_hosts", 0) >= 2:
+        out.append("multi_host_scope")
+    if "anomaly_score_reported" in derived["behavioral_anomaly"].reason_codes:
+        out.append("reported_anomaly")
+    if facts.get("rule_hit"):
+        out.append("detection_rule_hit")
+    return out
 
 
 def _label(raw: float, policy: ScorePolicy) -> Priority:

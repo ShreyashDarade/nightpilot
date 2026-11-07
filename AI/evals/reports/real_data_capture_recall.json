@@ -1,10 +1,18 @@
 {
  "schema": "real-data-capture-recall-1",
  "replay_mode": "direct",
+ "parser_versions": {
+  "wazuh": "wazuh-1.3.0",
+  "winlog": "winlog-1.1.0+wazuh-1.3.0+powershell-1.0.0",
+  "agent": "agent-1.0.0",
+  "elastic": "elastic-1.1.0",
+  "infra": "infra-1.0.0"
+ },
  "headline": "direct replay buckets all events of one type per host into one alert; attacker events are diluted; 3 Security event ids (4656, 4663, 4657) unmapped. This measures the replay path, not detection quality with Wazuh's ruleset.",
  "policies": [
   "risk-policy-1.4",
-  "risk-policy-1.5"
+  "risk-policy-1.5",
+  "risk-policy-1.6"
  ],
  "provenance": {
   "otrf-mordor": {
@@ -54,7 +62,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-200609225055.yaml",
-    "yaml_sha256": "3b015890597fb11d3c9ff527d582bdd26f761872619458fa9351bcb0267e99ab",
+    "yaml_sha256": "34c7d15e9c9b959136c5d0ccbced3a1c37fbb5c7c3a47ee70a2be80587d908b9",
     "title": "MSF Record Mic",
     "techniques": [
      "T1123"
@@ -86,9 +94,65 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 23,
+      "medium": 3
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:7afae83d50e574d55afeecb84ae8e2b33eb0e825",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from collection_host_msf_record_mic",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:5c0cbcc23a27b9895b2064d224194bc1b28b45c8",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from collection_host_msf_record_mic",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:b277fe18f8ce3241a44e30ecd08df8d62ada36b4",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from collection_host_msf_record_mic",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
@@ -96,7 +160,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-191027055035.yaml",
-    "yaml_sha256": "42b8e3c59008b78d0f73fabc6c4377e5e0008b7178cc7409cb789291cc1cb729",
+    "yaml_sha256": "d8d04a1dec612c30a928045a7644276c2a17a20d48433e1f714d35403e1b3fa3",
     "title": "RDP TaskManager LSASS Dump",
     "techniques": [
      "T1003.001"
@@ -128,9 +192,65 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 16,
+      "medium": 3
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:f037eb142cb77913538fa36d3b3a550cbbdaac7f",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:fe3275a649f84a9640247e8f8ca383b3a50d5a5a",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:abacb93ba73e3f09d7b7542dea9d044809fbf3db",
+     "title": "CreateRemoteThread (Windows Microsoft-Windows-Sysmon/Operational 8) from credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
@@ -138,7 +258,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-201012183248.yaml",
-    "yaml_sha256": "6a4df41859e23dfc41f6a1b624080405e472ce9b855a1c0d7370d5f23574529e",
+    "yaml_sha256": "b00540374f05bc94af86015e5542e83d649d6bce04596e65173453e4733f3fdd",
     "title": "Covenant Wuauclt CreateRemoteThread Execution",
     "techniques": [
      "T1218"
@@ -170,9 +290,80 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 19,
+      "medium": 4
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:fe3275a649f84a9640247e8f8ca383b3a50d5a5a",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:f037eb142cb77913538fa36d3b3a550cbbdaac7f",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:435d0df3ff11df2a8e7328b3f23ccd08df1947d6",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:abacb93ba73e3f09d7b7542dea9d044809fbf3db",
+     "title": "CreateRemoteThread (Windows Microsoft-Windows-Sysmon/Operational 8) from defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "discovery_host_empire_shell_samr_EnumDomainUsers",
@@ -180,7 +371,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-190319021158.yaml",
-    "yaml_sha256": "f9bff7478e8f28d715e59bbec386a67f7786513bf8d614470bfeb4c7e9b412d8",
+    "yaml_sha256": "cbbd6b89a57fa31e967721331888b89a7afb26ec03bfb53e456a33bcb492252e",
     "title": "Empire Net Domain Users",
     "techniques": [
      "T1087.002"
@@ -212,9 +403,50 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 15,
+      "medium": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:fe3275a649f84a9640247e8f8ca383b3a50d5a5a",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from discovery_host_empire_shell_samr_EnumDomainUsers",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:f037eb142cb77913538fa36d3b3a550cbbdaac7f",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from discovery_host_empire_shell_samr_EnumDomainUsers",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "execution_host_psh_python_webserver",
@@ -222,7 +454,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-201029001615.yaml",
-    "yaml_sha256": "0d794fe2c5dfb017c22bbea61ec27ccad76b261f4cceb07fb5595ee82e22db34",
+    "yaml_sha256": "2fb6746123e9ff4024bb70e1ae23e7226a8c3c3c75b2c6e07968a497f92d1320",
     "title": "Python HTTP Server",
     "techniques": [
      "T1059"
@@ -256,9 +488,50 @@
      "reached_high_or_critical": true,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 111.11
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 7,
+      "medium": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:f1b576cd5dd11601e5025b09f1f468014fc8c4e2",
+     "title": "Audit log cleared (Windows Security 1102) from execution_host_psh_python_webserver",
+     "before": "high",
+     "after": "medium",
+     "score_before": 61.25,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:d4cdf3ade76fc1965552263356c1ce3cb7943897",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from execution_host_psh_python_webserver",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "persistence_host_proxylogon_ssrf_rce_poc",
@@ -266,7 +539,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-210314014019.yaml",
-    "yaml_sha256": "4288e040d0d41bc3e32d9bc12b8fad28dc17afba8a600af3a13daf5c73d33477",
+    "yaml_sha256": "8fd45dba7cb2e23603eeab05e2d4b35bc4851dec1a8d689570bb2e4b0045a277",
     "title": "Exchange ProxyLogon SSRF RCE Vuln POC",
     "techniques": [
      "T1505.003"
@@ -298,9 +571,50 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 13,
+      "medium": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:afd74aa832fd3126545965db9841bb25e823865d",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from persistence_host_proxylogon_ssrf_rce_poc",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:66bb0f2a578384e32d942fa7118c38ee5767483c",
+     "title": "CreateRemoteThread (Windows Microsoft-Windows-Sysmon/Operational 8) from persistence_host_proxylogon_ssrf_rce_poc",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "privilege_escalation_host_cmd_service_mod_fax",
@@ -308,7 +622,7 @@
    "documented": {
     "status": "documented",
     "yaml": "SDWIN-201021204544.yaml",
-    "yaml_sha256": "2f8567f015e7e1e82cef64f9b59ff0ad8da0905930beae7c967f8b90f7382e06",
+    "yaml_sha256": "f0eef8dd3026e201e40ec64c934e3a741511fbe21c574173479283401e312c3b",
     "title": "Service Modification Fax",
     "techniques": [
      "T1543.003"
@@ -342,9 +656,50 @@
      "reached_high_or_critical": true,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 125.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 6,
+      "medium": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:f1b576cd5dd11601e5025b09f1f468014fc8c4e2",
+     "title": "Audit log cleared (Windows Security 1102) from privilege_escalation_host_cmd_service_mod_fax",
+     "before": "high",
+     "after": "medium",
+     "score_before": 61.25,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    },
+    {
+     "alert": "fp1:d4cdf3ade76fc1965552263356c1ce3cb7943897",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from privilege_escalation_host_cmd_service_mod_fax",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   }
  ],
  "evtx_attack": [
@@ -380,9 +735,18 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Credential_Access_Powershell_4104_MiniDumpWriteDump_Lsass",
@@ -416,9 +780,18 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Defense_Evasion_DE_xp_cmdshell_enabled_MSSQL_EID_15457",
@@ -448,9 +821,16 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": null,
      "high_or_critical_alerts_per_1000_alerts": null
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {},
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": null,
+     "high_or_critical_alerts_per_1000_alerts": null
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Discovery_discovery_bloodhound",
@@ -484,9 +864,34 @@
      "reached_high_or_critical": true,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 1000.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "medium": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:40dddc97cd7401ed5d019391619eb1f3d52aad92",
+     "title": "Audit log cleared (Windows Security 1102) from Discovery_discovery_bloodhound",
+     "before": "high",
+     "after": "medium",
+     "score_before": 61.25,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   },
   {
    "capture": "Execution_exec_sysmon_1_7_jscript9_defense_evasion",
@@ -520,9 +925,18 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Lateral_Movement_LM_impacket_docmexec_mmc_sysmon_01",
@@ -556,9 +970,18 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 2
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Persistence_persist_valid_account_guest_rid_hijack",
@@ -592,9 +1015,18 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": []
   },
   {
    "capture": "Privilege_Escalation_Sysmon_UACME_38",
@@ -628,9 +1060,35 @@
      "reached_high_or_critical": false,
      "critical_alerts_per_1000_alerts": 0.0,
      "high_or_critical_alerts_per_1000_alerts": 0.0
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 3,
+      "medium": 1
+     },
+     "reached_high_or_critical": false,
+     "critical_alerts_per_1000_alerts": 0.0,
+     "high_or_critical_alerts_per_1000_alerts": 0.0
     }
    },
-   "deltas_1_4_to_1_5": []
+   "deltas_1_4_to_1_5": [],
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:d99775bc02febeed4b9733da81f29928f6a3f432",
+     "title": "Process access (Windows Microsoft-Windows-Sysmon/Operational 10) from Privilege_Escalation_Sysmon_UACME_38",
+     "before": "low",
+     "after": "medium",
+     "score_before": 44.06,
+     "score_after": 48.1,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ]
   }
  ],
  "summary": {
@@ -644,6 +1102,10 @@
    "risk-policy-1.5": {
     "reached_high_or_critical": 2,
     "of": 7
+   },
+   "risk-policy-1.6": {
+    "reached_high_or_critical": 0,
+    "of": 7
    }
   },
   "evtx_recall_only": {
@@ -654,9 +1116,14 @@
    "risk-policy-1.5": {
     "reached_high_or_critical": 1,
     "of": 7
+   },
+   "risk-policy-1.6": {
+    "reached_high_or_critical": 0,
+    "of": 7
    }
   },
   "alerts_that_differ_between_1_4_and_1_5": 0,
+  "alerts_whose_priority_differs_between_1_4_and_1_6": 20,
   "events_total": 27084,
   "alerts_total": 130
  },

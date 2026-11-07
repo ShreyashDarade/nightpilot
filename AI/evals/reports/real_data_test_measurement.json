@@ -1,0 +1,4923 @@
+{
+ "schema": "real-data-test-measurement-1",
+ "registered_in": "docs/audit/plan-AI.txt UPDATE 10, 13, 22-28",
+ "columns": "Wazuh-default x {1.4, 1.5, 1.6} x {no runtime (arm c), runtime + promoted pack (arm d)}; runtime-only is supplementary",
+ "policies": [
+  "risk-policy-1.4",
+  "risk-policy-1.5",
+  "risk-policy-1.6"
+ ],
+ "parser_versions": {
+  "wazuh": "wazuh-1.3.0",
+  "winlog": "winlog-1.1.0+wazuh-1.3.0+powershell-1.0.0",
+  "agent": "agent-1.0.0",
+  "elastic": "elastic-1.1.0",
+  "infra": "infra-1.0.0"
+ },
+ "normalizer_module": "C:\\Users\\shrey\\AppData\\Local\\Temp\\claude\\532c4c295d446dbd\\d30de41b-ca28-44b4-9a29-4a4402a92645\\scratchpad\\headnorm\\Connectors-MCP\\normalization\\tp_normalization\\__init__.py",
+ "tenants": {
+  "no_runtime": "tnt_meas_c",
+  "runtime_pack": "tnt_meas_d"
+ },
+ "exports": {
+  "measure-c": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "per_capture": {
+    "compound:apt29_day1_apt29_evals_day1_manual": {
+     "events_sent": 196081,
+     "events_accepted": 196081,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    },
+    "mordor:collection_host_msf_record_mic": {
+     "events_sent": 6202,
+     "events_accepted": 6202,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    },
+    "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump": {
+     "events_sent": 5489,
+     "events_accepted": 5489,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    },
+    "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": {
+     "events_sent": 1326,
+     "events_accepted": 1326,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    },
+    "mordor:persistence_host_proxylogon_ssrf_rce_poc": {
+     "events_sent": 10487,
+     "events_accepted": 10487,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    }
+   },
+   "notes": [
+    "Earlier attempt, NOT part of this measurement: runs measure-a (tnt_meas_a) stopped after 177,600 of 196,081 APT29 day-1 events because the stack's parser_version column was varchar(32) and rejected every normalized event (the 41-character winlog stamp); those tenants were discarded and the whole measurement was re-fed from empty into tnt_meas_c / tnt_meas_d after the column was widened to varchar(128).",
+    "This run was fed in one go at 300 events/s, no interruption, no resume, no 503; the API accepted every event (0 duplicates, 0 rejected). Counts were read only after the intake queue lag was 0 (confirmed by the stack operator)."
+   ],
+   "feed_interruptions": []
+  },
+  "measure-c-day2": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "per_capture": {
+    "compound:apt29_day2_apt29_evals_day2_manual": {
+     "events_sent": 587286,
+     "events_accepted": 587286,
+     "rows": 0,
+     "alerts": 0,
+     "rules": 0
+    }
+   },
+   "notes": [
+    "Earlier attempt, NOT part of this measurement: runs measure-a (tnt_meas_a) stopped after 177,600 of 196,081 APT29 day-1 events because the stack's parser_version column was varchar(32) and rejected every normalized event (the 41-character winlog stamp); those tenants were discarded and the whole measurement was re-fed from empty into tnt_meas_c / tnt_meas_d after the column was widened to varchar(128).",
+    "Rates: day 1 (run measure-c) was fed at 300 events/s, day 2 (run measure-c-day2) at 240 events/s; identical for both arms (day 2 was slowed so the intake queue stays near zero). Detection is event-time based, so the rate does not change results. Counts were read only after the intake queue lag was 0, confirmed by the stack operator.",
+    "measure-c-day2 was STARTED THREE TIMES under the same run id: the 1st at 300 events/s was aborted by the operator after about 90 s, the 2nd at 240/s was aborted by the operator to fix the feed's memory use, the 3rd (streaming feed, 240/s) completed in one go. Batches already accepted carry the same idempotency keys and bodies (no re-timing) and were replayed by the API; the stack operator verified nothing was stored twice (raw_events 806,871 = expected for day 1 + day 2, 0 duplicated payload hashes). The final run had no 503 and 0 busy waits."
+   ],
+   "feed_interruptions": []
+  },
+  "measure-d": {
+   "rows": 207,
+   "sha256": "aebd084e33bab7a762ddc1517090738b0335311ddb639e67f6f6b896281f2634",
+   "per_capture": {
+    "compound:apt29_day1_apt29_evals_day1_manual": {
+     "events_sent": 196081,
+     "events_accepted": 196081,
+     "rows": 193,
+     "alerts": 17,
+     "rules": 15
+    },
+    "mordor:collection_host_msf_record_mic": {
+     "events_sent": 6202,
+     "events_accepted": 6202,
+     "rows": 3,
+     "alerts": 1,
+     "rules": 1
+    },
+    "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump": {
+     "events_sent": 5489,
+     "events_accepted": 5489,
+     "rows": 3,
+     "alerts": 3,
+     "rules": 3
+    },
+    "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": {
+     "events_sent": 1326,
+     "events_accepted": 1326,
+     "rows": 1,
+     "alerts": 1,
+     "rules": 1
+    },
+    "mordor:persistence_host_proxylogon_ssrf_rce_poc": {
+     "events_sent": 10487,
+     "events_accepted": 10487,
+     "rows": 7,
+     "alerts": 5,
+     "rules": 5
+    }
+   },
+   "notes": [
+    "Earlier attempt, NOT part of this measurement: runs measure-a (tnt_meas_a) stopped after 177,600 of 196,081 APT29 day-1 events because the stack's parser_version column was varchar(32) and rejected every normalized event (the 41-character winlog stamp); those tenants were discarded and the whole measurement was re-fed from empty into tnt_meas_c / tnt_meas_d after the column was widened to varchar(128).",
+    "This run was fed in one go at 300 events/s, no interruption, no resume, no 503; the API accepted every event (0 duplicates, 0 rejected). Counts were read only after the intake queue lag was 0 (confirmed by the stack operator)."
+   ],
+   "feed_interruptions": []
+  },
+  "measure-d-day2": {
+   "rows": 192,
+   "sha256": "d5a42fca7e33ea520ab8a0c4417e40178d0163a687786e2cec49345ad93af6bc",
+   "per_capture": {
+    "compound:apt29_day2_apt29_evals_day2_manual": {
+     "events_sent": 587286,
+     "events_accepted": 587286,
+     "rows": 192,
+     "alerts": 16,
+     "rules": 13
+    }
+   },
+   "notes": [
+    "Earlier attempt, NOT part of this measurement: runs measure-a (tnt_meas_a) stopped after 177,600 of 196,081 APT29 day-1 events because the stack's parser_version column was varchar(32) and rejected every normalized event (the 41-character winlog stamp); those tenants were discarded and the whole measurement was re-fed from empty into tnt_meas_c / tnt_meas_d after the column was widened to varchar(128).",
+    "Rates: day 1 (run measure-d) was fed at 300 events/s, day 2 (run measure-d-day2) at 240 events/s; identical for both arms (day 2 was slowed so the intake queue stays near zero). Detection is event-time based, so the rate does not change results. Counts were read only after the intake queue lag was 0, confirmed by the stack operator.",
+    "measure-d-day2 was fed in one start at 240 events/s (one segment, no interruption, no resume, no 503, 0 busy waits); the stack operator verified at lag 0: raw_events 806,871 = expected for day 1 + day 2, 0 duplicated payload hashes, 0 duplicated normalized source_event_id or dedup_key groups; normalized_events 807,270 = 806,871 + 399 derived rows of the rule runtime; 40 alerts in the tenant (day 1 and day 2 together)."
+   ],
+   "feed_interruptions": []
+  }
+ },
+ "readback": {
+  "file": "measure-live-readback.json",
+  "sha256": "a4fe7002eca038fa2ba4d0b53b9e1b2183ccc1c1b05f01197c2d572cea9635cd",
+  "live_reads": "read-only GETs; no writes",
+  "tnt_meas_d": {
+   "alerts": 40,
+   "rules": 218
+  },
+  "tnt_meas_c": {
+   "alerts": 0
+  }
+ },
+ "validation_offline_vs_stored_at_1_4": {
+  "stored_alerts": 40,
+  "offline_alerts": 40,
+  "matched_by_fingerprint": 40,
+  "priority_equal": 40,
+  "score_equal_to_0.005": 40,
+  "components_reason_codes_and_completeness_equal": 40,
+  "fingerprints_only_offline": [],
+  "fingerprints_only_stored": [],
+  "differences": [],
+  "stored_policy_versions": {
+   "risk-policy-1.4": 40
+  },
+  "rows_not_rebuilt": 0,
+  "live_tenant_alerts_arm_c": 0
+ },
+ "alerts_spanning_two_captures": [
+  "AD Privileged Users or Groups Reconnaissance @ apt29_day1,apt29_day2",
+  "External Remote SMB Logon from Public IP @ apt29_day1,apt29_day2"
+ ],
+ "captures": {
+  "collection_host_msf_record_mic": {
+   "capture": "collection_host_msf_record_mic",
+   "dataset_tag": "mordor:collection_host_msf_record_mic",
+   "events_sent": 6202,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 796,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-200609225055",
+   "runtime_findings_rows": 3,
+   "runtime_alerts": 1,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "high": 1,
+       "low": 16
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "high": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "high": 2,
+       "low": 16
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 2,
+       "ci95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 705,
+     "wazuh_flagged_documents_runtimebroker_pattern": 704,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "high": 1,
+       "low": 16
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "high": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "high": 2,
+       "low": 16
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 2,
+       "ci95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 705,
+     "wazuh_flagged_documents_runtimebroker_pattern": 704,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "low": 16,
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "low": 16,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 3
+    }
+   ]
+  },
+  "credential_access_host_rdp_interactive_taskmanager_lsass_dump": {
+   "capture": "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "dataset_tag": "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "events_sent": 5489,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 154,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-191030201010",
+   "runtime_findings_rows": 3,
+   "runtime_alerts": 3,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "External Remote SMB Logon from Public IP",
+    "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+    "LSASS Process Memory Dump Files"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "high": 1,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 3
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 4,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 88,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "External Remote SMB Logon from Public IP",
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "high": 1,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 3
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 4,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 88,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "External Remote SMB Logon from Public IP",
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "low": 14,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 2,
+       "medium": 1
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 2,
+       "low": 14,
+       "medium": 3
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 2,
+     "runtime_flagged_rules": [
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": {
+   "capture": "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "dataset_tag": "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "events_sent": 1326,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 40,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-201012183248",
+   "runtime_findings_rows": 1,
+   "runtime_alerts": 1,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "Network Connection Initiated Via Notepad.EXE"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "high": 1,
+       "low": 11
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "high": 1,
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 5,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "high": 1,
+       "low": 11
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "high": 1,
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 5,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "low": 11,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": []
+  },
+  "persistence_host_proxylogon_ssrf_rce_poc": {
+   "capture": "persistence_host_proxylogon_ssrf_rce_poc",
+   "dataset_tag": "mordor:persistence_host_proxylogon_ssrf_rce_poc",
+   "events_sent": 10487,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 0,
+   "wazuh_default_column": "measured",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 7,
+   "runtime_alerts": 5,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "SMB Create Remote File Admin Share",
+    "Suspicious Process By Web Server Process",
+    "Suspicious SYSTEM User Process Creation",
+    "Whoami.EXE Execution From Privileged Process",
+    "Windows Defender Threat Detected"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "SMB Create Remote File Admin Share",
+      "Suspicious SYSTEM User Process Creation",
+      "Windows Defender Threat Detected"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "SMB Create Remote File Admin Share",
+      "Suspicious SYSTEM User Process Creation",
+      "Windows Defender Threat Detected"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 1,
+       "medium": 4
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 1,
+       "medium": 4
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 1,
+     "runtime_flagged_rules": [
+      "Suspicious SYSTEM User Process Creation"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "SMB Create Remote File Admin Share",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "Windows Defender Threat Detected",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "apt29_day1_apt29_evals_day1_manual": {
+   "capture": "apt29_day1_apt29_evals_day1_manual",
+   "dataset_tag": "compound:apt29_day1_apt29_evals_day1_manual",
+   "events_sent": 196081,
+   "wazuh_run": "apt29d1-r2",
+   "wazuh_alert_documents": 4633,
+   "wazuh_default_column": "measured",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 193,
+   "runtime_alerts": 17,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 3,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance",
+    "Active Directory Replication from Non Machine Account",
+    "Bad Opsec Defaults Sacrificial Processes With Improper Arguments",
+    "Base64 Encoded PowerShell Command Detected",
+    "Bypass UAC Using DelegateExecute",
+    "External Remote SMB Logon from Public IP",
+    "First Time Seen Remote Named Pipe",
+    "HackTool - SysmonEnte Execution",
+    "Malicious PowerShell Commandlets - ScriptBlock",
+    "Mimikatz DC Sync",
+    "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+    "Remote LSASS Process Access Through Windows Remote Management",
+    "Rundll32 Execution Without Parameters",
+    "Suspicious Svchost Process Access",
+    "Windows Binaries Write Suspicious Extensions"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 16,
+       "low": 86,
+       "medium": 7
+      },
+      "flagged_alerts": 16,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 13,
+       "medium": 2
+      },
+      "flagged_alerts": 15,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 29,
+       "low": 86,
+       "medium": 9
+      },
+      "flagged_alerts": 31,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2091,
+     "wazuh_flagged_documents_runtimebroker_pattern": 1191,
+     "runtime_flagged_findings": 174,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Active Directory Replication from Non Machine Account",
+      "Base64 Encoded PowerShell Command Detected",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "First Time Seen Remote Named Pipe",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+      "Remote LSASS Process Access Through Windows Remote Management",
+      "Rundll32 Execution Without Parameters",
+      "Suspicious Svchost Process Access"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 16,
+       "low": 86,
+       "medium": 7
+      },
+      "flagged_alerts": 16,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 13,
+       "medium": 2
+      },
+      "flagged_alerts": 15,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 29,
+       "low": 86,
+       "medium": 9
+      },
+      "flagged_alerts": 31,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2091,
+     "wazuh_flagged_documents_runtimebroker_pattern": 1191,
+     "runtime_flagged_findings": 174,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Active Directory Replication from Non Machine Account",
+      "Base64 Encoded PowerShell Command Detected",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "First Time Seen Remote Named Pipe",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+      "Remote LSASS Process Access Through Windows Remote Management",
+      "Rundll32 Execution Without Parameters",
+      "Suspicious Svchost Process Access"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 1,
+       "low": 82,
+       "medium": 26
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 2,
+       "medium": 13
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 3,
+       "low": 82,
+       "medium": 39
+      },
+      "flagged_alerts": 5,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 6,
+     "runtime_flagged_rules": [
+      "Active Directory Replication from Non Machine Account",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Remote LSASS Process Access Through Windows Remote Management"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "Bypass UAC Using DelegateExecute",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 36
+    },
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 7
+    },
+    {
+     "title": "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 5
+    },
+    {
+     "title": "Suspicious Svchost Process Access",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 74
+    },
+    {
+     "title": "First Time Seen Remote Named Pipe",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 16
+    },
+    {
+     "title": "Rundll32 Execution Without Parameters",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 2
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "HackTool - SysmonEnte Execution",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 24
+    },
+    {
+     "title": "Base64 Encoded PowerShell Command Detected",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "apt29_day2_apt29_evals_day2_manual": {
+   "capture": "apt29_day2_apt29_evals_day2_manual",
+   "dataset_tag": "compound:apt29_day2_apt29_evals_day2_manual",
+   "events_sent": 587286,
+   "wazuh_run": null,
+   "wazuh_alert_documents": null,
+   "wazuh_default_column": "NOT MEASURED: no Wazuh run exists for this capture",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 192,
+   "runtime_alerts": 16,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 3,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance",
+    "Bypass UAC Using DelegateExecute",
+    "External Remote SMB Logon from Public IP",
+    "HackTool - Mimikatz Execution",
+    "HackTool - SysmonEnte Execution",
+    "Malicious PowerShell Commandlets - PoshModule",
+    "Malicious PowerShell Commandlets - ScriptBlock",
+    "Suspicious Encoded PowerShell Command Line",
+    "Suspicious PowerShell Encoded Command Patterns",
+    "Suspicious PowerShell Invocations - Specific",
+    "WMI Persistence - Command Line Event Consumer",
+    "Windows Binaries Write Suspicious Extensions",
+    "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 11,
+       "medium": 3
+      },
+      "flagged_alerts": 13,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 142,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "HackTool - Mimikatz Execution",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - PoshModule",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Suspicious PowerShell Invocations - Specific",
+      "WMI Persistence - Command Line Event Consumer",
+      "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 11,
+       "medium": 3
+      },
+      "flagged_alerts": 13,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 142,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "HackTool - Mimikatz Execution",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - PoshModule",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Suspicious PowerShell Invocations - Specific",
+      "WMI Persistence - Command Line Event Consumer",
+      "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 1,
+       "medium": 13
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 10,
+     "runtime_flagged_rules": [
+      "HackTool - Mimikatz Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 44
+    },
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 5
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 9
+    },
+    {
+     "title": "Windows Shell/Scripting Processes Spawning Suspicious Programs",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "Suspicious PowerShell Invocations - Specific",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 13
+    },
+    {
+     "title": "Bypass UAC Using DelegateExecute",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 9
+    },
+    {
+     "title": "Malicious PowerShell Commandlets - PoshModule",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 11
+    },
+    {
+     "title": "WMI Persistence - Command Line Event Consumer",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "HackTool - SysmonEnte Execution",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 38
+    }
+   ]
+  }
+ },
+ "summary": {
+  "product_view": {
+   "risk-policy-1.4": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 19,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 3,
+       "ci95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.8333,
+      "k": 5,
+      "n": 6,
+      "ci95": [
+       0.4365,
+       0.9699
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 35,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "flagged_alerts_total": 22,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 1.0,
+      "k": 5,
+      "n": 5,
+      "ci95": [
+       0.5655,
+       1.0
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 41,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.2857,
+       "k": 2,
+       "n": 7,
+       "ci95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   },
+   "risk-policy-1.5": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 19,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 3,
+       "ci95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.8333,
+      "k": 5,
+      "n": 6,
+      "ci95": [
+       0.4365,
+       0.9699
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 35,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "flagged_alerts_total": 22,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 1.0,
+      "k": 5,
+      "n": 5,
+      "ci95": [
+       0.5655,
+       1.0
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 41,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.2857,
+       "k": 2,
+       "n": 7,
+       "ci95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   },
+   "risk-policy-1.6": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.2,
+      "k": 1,
+      "n": 5,
+      "ci95": [
+       0.0362,
+       0.6245
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 1,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.6667,
+      "k": 4,
+      "n": 6,
+      "ci95": [
+       0.3,
+       0.9032
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 10,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.6,
+      "k": 3,
+      "n": 5,
+      "ci95": [
+       0.2307,
+       0.8824
+      ]
+     },
+     "flagged_alerts_total": 7,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 0.6,
+      "k": 3,
+      "n": 5,
+      "ci95": [
+       0.2307,
+       0.8824
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 8,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   }
+  },
+  "isolated_view": {
+   "risk-policy-1.4": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 19,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 3,
+       "ci95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.8333,
+      "k": 5,
+      "n": 6,
+      "ci95": [
+       0.4365,
+       0.9699
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 35,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "flagged_alerts_total": 22,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 1.0,
+      "k": 5,
+      "n": 5,
+      "ci95": [
+       0.5655,
+       1.0
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 41,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.2857,
+       "k": 2,
+       "n": 7,
+       "ci95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   },
+   "risk-policy-1.5": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 19,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 3,
+       "ci95": [
+        0.0,
+        0.5615
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.8333,
+      "k": 5,
+      "n": 6,
+      "ci95": [
+       0.4365,
+       0.9699
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 35,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.8,
+      "k": 4,
+      "n": 5,
+      "ci95": [
+       0.3755,
+       0.9638
+      ]
+     },
+     "flagged_alerts_total": 22,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 1.0,
+      "k": 5,
+      "n": 5,
+      "ci95": [
+       0.5655,
+       1.0
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 41,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 0.2857,
+       "k": 2,
+       "n": 7,
+       "ci95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   },
+   "risk-policy-1.6": {
+    "wazuh_default__no_runtime": {
+     "capture_recall": {
+      "value": 0.2,
+      "k": 1,
+      "n": 5,
+      "ci95": [
+       0.0362,
+       0.6245
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 1,
+     "alerts_total": 154,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__supplementary": {
+     "capture_recall": {
+      "value": 0.6667,
+      "k": 4,
+      "n": 6,
+      "ci95": [
+       0.3,
+       0.9032
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual",
+      "apt29_day2_apt29_evals_day2_manual"
+     ],
+     "flagged_alerts_total": 10,
+     "alerts_total": 43,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "reading": "fewer than ~3 labelled positive alerts: not enough to conclude"
+     }
+    },
+    "runtime_only__on_the_5_captures_with_a_wazuh_run": {
+     "capture_recall": {
+      "value": 0.6,
+      "k": 3,
+      "n": 5,
+      "ci95": [
+       0.2307,
+       0.8824
+      ]
+     },
+     "flagged_alerts_total": 7,
+     "alerts_total": 27
+    },
+    "wazuh_default__plus_runtime_pack": {
+     "capture_recall": {
+      "value": 0.6,
+      "k": 3,
+      "n": 5,
+      "ci95": [
+       0.2307,
+       0.8824
+      ]
+     },
+     "captures_measured": [
+      "collection_host_msf_record_mic",
+      "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+      "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+      "persistence_host_proxylogon_ssrf_rce_poc",
+      "apt29_day1_apt29_evals_day1_manual"
+     ],
+     "flagged_alerts_total": 8,
+     "alerts_total": 181,
+     "labelled_alert_level": {
+      "captures": [
+       "collection_host_msf_record_mic",
+       "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+       "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread"
+      ],
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "reading": "n is small; read the intervals"
+     }
+    }
+   }
+  }
+ },
+ "captures_isolated": {
+  "collection_host_msf_record_mic": {
+   "capture": "collection_host_msf_record_mic",
+   "dataset_tag": "mordor:collection_host_msf_record_mic",
+   "events_sent": 6202,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 796,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-200609225055",
+   "runtime_findings_rows": 3,
+   "runtime_alerts": 1,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "high": 1,
+       "low": 16
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "high": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "high": 2,
+       "low": 16
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 2,
+       "ci95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 705,
+     "wazuh_flagged_documents_runtimebroker_pattern": 704,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "high": 1,
+       "low": 16
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "high": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "high": 2,
+       "low": 16
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 2,
+       "ci95": [
+        0.0,
+        0.6576
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 705,
+     "wazuh_flagged_documents_runtimebroker_pattern": 704,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 17,
+      "priority_counts": {
+       "low": 16,
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 17,
+       "ci95": [
+        0.0,
+        0.1843
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 18,
+      "priority_counts": {
+       "low": 16,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 18,
+       "ci95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "attacker_events": {
+       "labelled": 16,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 16,
+       "not_in_a_flagged_alert": 16
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 3
+    }
+   ]
+  },
+  "credential_access_host_rdp_interactive_taskmanager_lsass_dump": {
+   "capture": "credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "dataset_tag": "mordor:credential_access_host_rdp_interactive_taskmanager_lsass_dump",
+   "events_sent": 5489,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 154,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-191030201010",
+   "runtime_findings_rows": 3,
+   "runtime_alerts": 3,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "External Remote SMB Logon from Public IP",
+    "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+    "LSASS Process Memory Dump Files"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "high": 1,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 3
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 4,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 88,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "External Remote SMB Logon from Public IP",
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "high": 1,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 3
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 4,
+       "low": 14,
+       "medium": 1
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 0.5,
+       "k": 2,
+       "n": 4,
+       "ci95": [
+        0.15,
+        0.85
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 88,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "External Remote SMB Logon from Public IP",
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 16,
+      "priority_counts": {
+       "low": 14,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 16,
+       "ci95": [
+        0.0,
+        0.1936
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 3,
+      "priority_counts": {
+       "high": 2,
+       "medium": 1
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.6667,
+       "k": 2,
+       "n": 3,
+       "ci95": [
+        0.2077,
+        0.9385
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 19,
+      "priority_counts": {
+       "high": 2,
+       "low": 14,
+       "medium": 3
+      },
+      "flagged_alerts": 2,
+      "reached_high_or_critical": true,
+      "positive_alerts": 2,
+      "flagged_positive_alerts": 2,
+      "precision": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "recall": {
+       "value": 1.0,
+       "k": 2,
+       "n": 2,
+       "ci95": [
+        0.3424,
+        1.0
+       ]
+      },
+      "prevalence": {
+       "value": 0.1053,
+       "k": 2,
+       "n": 19,
+       "ci95": [
+        0.0294,
+        0.3139
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 1,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 2
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 2,
+     "runtime_flagged_rules": [
+      "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+      "LSASS Process Memory Dump Files"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread": {
+   "capture": "defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "dataset_tag": "mordor:defense_evasion_host_covenant_lolbin_wuauclt_createremotethread",
+   "events_sent": 1326,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 40,
+   "wazuh_default_column": "measured",
+   "ground_truth": "analytic-defined: OTRF Threat Hunter Playbook WIN-201012183248",
+   "runtime_findings_rows": 1,
+   "runtime_alerts": 1,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "Network Connection Initiated Via Notepad.EXE"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "high": 1,
+       "low": 11
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "high": 1,
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 5,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "high": 1,
+       "low": 11
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "high": 1,
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 5,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 12,
+      "priority_counts": {
+       "low": 11,
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0833,
+       "k": 1,
+       "n": 12,
+       "ci95": [
+        0.0149,
+        0.3539
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "runtime_only__supplementary": {
+      "alerts": 1,
+      "priority_counts": {
+       "medium": 1
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 0,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "prevalence": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 0,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 3,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 13,
+      "priority_counts": {
+       "low": 11,
+       "medium": 2
+      },
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false,
+      "positive_alerts": 1,
+      "flagged_positive_alerts": 0,
+      "precision": {
+       "value": null,
+       "k": 0,
+       "n": 0,
+       "ci95": [
+        null,
+        null
+       ]
+      },
+      "recall": {
+       "value": 0.0,
+       "k": 0,
+       "n": 1,
+       "ci95": [
+        0.0,
+        0.7935
+       ]
+      },
+      "prevalence": {
+       "value": 0.0769,
+       "k": 1,
+       "n": 13,
+       "ci95": [
+        0.0137,
+        0.3331
+       ]
+      },
+      "attacker_events": {
+       "labelled": 3,
+       "in_any_alert": 1,
+       "in_a_flagged_alert": 0,
+       "not_in_any_alert": 2,
+       "not_in_a_flagged_alert": 3
+      }
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 0,
+     "runtime_flagged_rules": []
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": []
+  },
+  "persistence_host_proxylogon_ssrf_rce_poc": {
+   "capture": "persistence_host_proxylogon_ssrf_rce_poc",
+   "dataset_tag": "mordor:persistence_host_proxylogon_ssrf_rce_poc",
+   "events_sent": 10487,
+   "wazuh_run": "atomics-r1",
+   "wazuh_alert_documents": 0,
+   "wazuh_default_column": "measured",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 7,
+   "runtime_alerts": 5,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "SMB Create Remote File Admin Share",
+    "Suspicious Process By Web Server Process",
+    "Suspicious SYSTEM User Process Creation",
+    "Whoami.EXE Execution From Privileged Process",
+    "Windows Defender Threat Detected"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "SMB Create Remote File Admin Share",
+      "Suspicious SYSTEM User Process Creation",
+      "Windows Defender Threat Detected"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 3,
+       "medium": 2
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 3,
+     "runtime_flagged_rules": [
+      "SMB Create Remote File Admin Share",
+      "Suspicious SYSTEM User Process Creation",
+      "Windows Defender Threat Detected"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 0,
+      "priority_counts": {},
+      "flagged_alerts": 0,
+      "reached_high_or_critical": false
+     },
+     "runtime_only__supplementary": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 1,
+       "medium": 4
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 5,
+      "priority_counts": {
+       "high": 1,
+       "medium": 4
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 0,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 1,
+     "runtime_flagged_rules": [
+      "Suspicious SYSTEM User Process Creation"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "SMB Create Remote File Admin Share",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "Windows Defender Threat Detected",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "apt29_day1_apt29_evals_day1_manual": {
+   "capture": "apt29_day1_apt29_evals_day1_manual",
+   "dataset_tag": "compound:apt29_day1_apt29_evals_day1_manual",
+   "events_sent": 196081,
+   "wazuh_run": "apt29d1-r2",
+   "wazuh_alert_documents": 4633,
+   "wazuh_default_column": "measured",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 193,
+   "runtime_alerts": 17,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance",
+    "Active Directory Replication from Non Machine Account",
+    "Bad Opsec Defaults Sacrificial Processes With Improper Arguments",
+    "Base64 Encoded PowerShell Command Detected",
+    "Bypass UAC Using DelegateExecute",
+    "External Remote SMB Logon from Public IP",
+    "First Time Seen Remote Named Pipe",
+    "HackTool - SysmonEnte Execution",
+    "Malicious PowerShell Commandlets - ScriptBlock",
+    "Mimikatz DC Sync",
+    "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+    "Remote LSASS Process Access Through Windows Remote Management",
+    "Rundll32 Execution Without Parameters",
+    "Suspicious Svchost Process Access",
+    "Windows Binaries Write Suspicious Extensions"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 16,
+       "low": 86,
+       "medium": 7
+      },
+      "flagged_alerts": 16,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 13,
+       "medium": 2
+      },
+      "flagged_alerts": 15,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 29,
+       "low": 86,
+       "medium": 9
+      },
+      "flagged_alerts": 31,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2091,
+     "wazuh_flagged_documents_runtimebroker_pattern": 1191,
+     "runtime_flagged_findings": 174,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Active Directory Replication from Non Machine Account",
+      "Base64 Encoded PowerShell Command Detected",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "First Time Seen Remote Named Pipe",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+      "Remote LSASS Process Access Through Windows Remote Management",
+      "Rundll32 Execution Without Parameters",
+      "Suspicious Svchost Process Access"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 16,
+       "low": 86,
+       "medium": 7
+      },
+      "flagged_alerts": 16,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 13,
+       "medium": 2
+      },
+      "flagged_alerts": 15,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 29,
+       "low": 86,
+       "medium": 9
+      },
+      "flagged_alerts": 31,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2091,
+     "wazuh_flagged_documents_runtimebroker_pattern": 1191,
+     "runtime_flagged_findings": 174,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Active Directory Replication from Non Machine Account",
+      "Base64 Encoded PowerShell Command Detected",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "First Time Seen Remote Named Pipe",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+      "Remote LSASS Process Access Through Windows Remote Management",
+      "Rundll32 Execution Without Parameters",
+      "Suspicious Svchost Process Access"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": {
+      "alerts": 109,
+      "priority_counts": {
+       "high": 1,
+       "low": 82,
+       "medium": 26
+      },
+      "flagged_alerts": 1,
+      "reached_high_or_critical": true
+     },
+     "runtime_only__supplementary": {
+      "alerts": 17,
+      "priority_counts": {
+       "critical": 2,
+       "high": 2,
+       "medium": 13
+      },
+      "flagged_alerts": 4,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": {
+      "alerts": 126,
+      "priority_counts": {
+       "critical": 2,
+       "high": 3,
+       "low": 82,
+       "medium": 39
+      },
+      "flagged_alerts": 5,
+      "reached_high_or_critical": true
+     },
+     "wazuh_flagged_documents": 2,
+     "wazuh_flagged_documents_runtimebroker_pattern": 0,
+     "runtime_flagged_findings": 6,
+     "runtime_flagged_rules": [
+      "Active Directory Replication from Non Machine Account",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Mimikatz DC Sync",
+      "Remote LSASS Process Access Through Windows Remote Management"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "Bypass UAC Using DelegateExecute",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 36
+    },
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 7
+    },
+    {
+     "title": "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 5
+    },
+    {
+     "title": "Suspicious Svchost Process Access",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 74
+    },
+    {
+     "title": "First Time Seen Remote Named Pipe",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 16
+    },
+    {
+     "title": "Rundll32 Execution Without Parameters",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 2
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "HackTool - SysmonEnte Execution",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 24
+    },
+    {
+     "title": "Base64 Encoded PowerShell Command Detected",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    }
+   ]
+  },
+  "apt29_day2_apt29_evals_day2_manual": {
+   "capture": "apt29_day2_apt29_evals_day2_manual",
+   "dataset_tag": "compound:apt29_day2_apt29_evals_day2_manual",
+   "events_sent": 587286,
+   "wazuh_run": null,
+   "wazuh_alert_documents": null,
+   "wazuh_default_column": "NOT MEASURED: no Wazuh run exists for this capture",
+   "ground_truth": "capture-level only (the dataset documents the attack; no event-level labels)",
+   "runtime_findings_rows": 192,
+   "runtime_alerts": 16,
+   "arm_c_rule_alert_rows": 0,
+   "runtime_alerts_spanning_two_captures": 0,
+   "runtime_alert_titles": [
+    "AD Privileged Users or Groups Reconnaissance",
+    "Bypass UAC Using DelegateExecute",
+    "External Remote SMB Logon from Public IP",
+    "HackTool - Mimikatz Execution",
+    "HackTool - SysmonEnte Execution",
+    "Malicious PowerShell Commandlets - PoshModule",
+    "Malicious PowerShell Commandlets - ScriptBlock",
+    "Suspicious Encoded PowerShell Command Line",
+    "Suspicious PowerShell Encoded Command Patterns",
+    "Suspicious PowerShell Invocations - Specific",
+    "WMI Persistence - Command Line Event Consumer",
+    "Windows Binaries Write Suspicious Extensions",
+    "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+   ],
+   "policies": {
+    "risk-policy-1.4": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 11,
+       "medium": 3
+      },
+      "flagged_alerts": 13,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 142,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "HackTool - Mimikatz Execution",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - PoshModule",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Suspicious PowerShell Invocations - Specific",
+      "WMI Persistence - Command Line Event Consumer",
+      "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+     ]
+    },
+    "risk-policy-1.5": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 11,
+       "medium": 3
+      },
+      "flagged_alerts": 13,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 142,
+     "runtime_flagged_rules": [
+      "AD Privileged Users or Groups Reconnaissance",
+      "Bypass UAC Using DelegateExecute",
+      "External Remote SMB Logon from Public IP",
+      "HackTool - Mimikatz Execution",
+      "HackTool - SysmonEnte Execution",
+      "Malicious PowerShell Commandlets - PoshModule",
+      "Malicious PowerShell Commandlets - ScriptBlock",
+      "Suspicious PowerShell Invocations - Specific",
+      "WMI Persistence - Command Line Event Consumer",
+      "Windows Shell/Scripting Processes Spawning Suspicious Programs"
+     ]
+    },
+    "risk-policy-1.6": {
+     "wazuh_default__no_runtime": null,
+     "runtime_only__supplementary": {
+      "alerts": 16,
+      "priority_counts": {
+       "critical": 2,
+       "high": 1,
+       "medium": 13
+      },
+      "flagged_alerts": 3,
+      "reached_high_or_critical": true
+     },
+     "wazuh_default__plus_runtime_pack": null,
+     "runtime_flagged_findings": 10,
+     "runtime_flagged_rules": [
+      "HackTool - Mimikatz Execution",
+      "Malicious PowerShell Commandlets - ScriptBlock"
+     ]
+    }
+   },
+   "runtime_priority_changes_1_4_to_1_6": [
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 44
+    },
+    {
+     "title": "AD Privileged Users or Groups Reconnaissance",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 5
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 9
+    },
+    {
+     "title": "Windows Shell/Scripting Processes Spawning Suspicious Programs",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "Suspicious PowerShell Invocations - Specific",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 13
+    },
+    {
+     "title": "Bypass UAC Using DelegateExecute",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "External Remote SMB Logon from Public IP",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 9
+    },
+    {
+     "title": "Malicious PowerShell Commandlets - PoshModule",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 11
+    },
+    {
+     "title": "WMI Persistence - Command Line Event Consumer",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 1
+    },
+    {
+     "title": "HackTool - SysmonEnte Execution",
+     "before": "high",
+     "after": "medium",
+     "occurrences": 38
+    }
+   ]
+  }
+ },
+ "scoring_context": "engine's own signals plus the source's level and ATT&CK ids; no asset inventory, no threat intel, no incidents, no cross-source corroboration (Wazuh alerts and rule alerts are scored independently)"
+}

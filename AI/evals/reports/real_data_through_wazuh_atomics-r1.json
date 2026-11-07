@@ -1,6 +1,13 @@
 {
  "schema": "real-data-through-wazuh-1",
  "replay_mode": "through_wazuh",
+ "parser_versions": {
+  "wazuh": "wazuh-1.3.0",
+  "winlog": "winlog-1.1.0+wazuh-1.3.0+powershell-1.0.0",
+  "agent": "agent-1.0.0",
+  "elastic": "elastic-1.1.0",
+  "infra": "infra-1.0.0"
+ },
  "run_id": "atomics-r1",
  "export": {
   "run_id": "atomics-r1",
@@ -163,7 +170,8 @@
  },
  "policies": [
   "risk-policy-1.4",
-  "risk-policy-1.5"
+  "risk-policy-1.5",
+  "risk-policy-1.6"
  ],
  "captures": [
   {
@@ -288,8 +296,65 @@
        0.1843
       ]
      }
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 16,
+      "medium": 1
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": [],
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 17,
+      "ci95": [
+       0.0,
+       0.1843
+      ]
+     }
     }
    },
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:04f908bec7e50eb699741dc6be867e2c0f002893",
+     "title": "Explorer process was accessed by C:\\\\Windows\\\\System32\\\\RuntimeBroker.exe, possible process injection",
+     "before": "high",
+     "after": "medium",
+     "score_before": 58.18,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ],
    "deltas_1_4_to_1_5": [],
    "attacker_events": {
     "labelled": 16,
@@ -433,8 +498,65 @@
        0.1936
       ]
      }
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 14,
+      "medium": 2
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": [],
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "positive_alerts": 0,
+     "prevalence": {
+      "value": 0.0,
+      "k": 0,
+      "n": 16,
+      "ci95": [
+       0.0,
+       0.1936
+      ]
+     }
     }
    },
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:1fba172430f36e774100bd59984b25b3f03edeb9",
+     "title": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+     "before": "high",
+     "after": "medium",
+     "score_before": 58.18,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ],
    "deltas_1_4_to_1_5": [],
    "attacker_events": {
     "labelled": 3,
@@ -569,8 +691,65 @@
        0.3539
       ]
      }
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 11,
+      "medium": 1
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": [],
+     "precision": {
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "ci95": [
+       null,
+       null
+      ]
+     },
+     "recall": {
+      "value": 0.0,
+      "k": 0,
+      "n": 1,
+      "ci95": [
+       0.0,
+       0.7935
+      ]
+     },
+     "positive_alerts": 1,
+     "prevalence": {
+      "value": 0.0833,
+      "k": 1,
+      "n": 12,
+      "ci95": [
+       0.0149,
+       0.3539
+      ]
+     }
     }
    },
+   "priority_changes_1_4_to_1_6": [
+    {
+     "alert": "fp1:1fba172430f36e774100bd59984b25b3f03edeb9",
+     "title": "Explorer process was accessed by C:\\\\windows\\\\system32\\\\svchost.exe, possible process injection",
+     "before": "high",
+     "after": "medium",
+     "score_before": 58.18,
+     "score_after": 53.6,
+     "reason_codes_after": [
+      "missing:asset_criticality",
+      "missing:exploitability",
+      "missing:threat_intel_confidence",
+      "missing:behavioral_anomaly",
+      "missing:identity_risk"
+     ]
+    }
+   ],
    "deltas_1_4_to_1_5": [],
    "attacker_events": {
     "labelled": 3,
@@ -627,8 +806,20 @@
      "flagged_wazuh_documents_runtimebroker_pattern": 0,
      "flagged_wazuh_documents_by_source_image": {},
      "flagged_composition": []
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {
+      "low": 9
+     },
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
     }
    },
+   "priority_changes_1_4_to_1_6": [],
    "deltas_1_4_to_1_5": [],
    "direct_replay": {
     "alerts": 17,
@@ -665,8 +856,18 @@
      "flagged_wazuh_documents_runtimebroker_pattern": 0,
      "flagged_wazuh_documents_by_source_image": {},
      "flagged_composition": []
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
     }
    },
+   "priority_changes_1_4_to_1_6": [],
    "deltas_1_4_to_1_5": [],
    "direct_replay": {
     "alerts": 9,
@@ -704,8 +905,18 @@
      "flagged_wazuh_documents_runtimebroker_pattern": 0,
      "flagged_wazuh_documents_by_source_image": {},
      "flagged_composition": []
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
     }
    },
+   "priority_changes_1_4_to_1_6": [],
    "deltas_1_4_to_1_5": [],
    "direct_replay": {
     "alerts": 15,
@@ -742,8 +953,18 @@
      "flagged_wazuh_documents_runtimebroker_pattern": 0,
      "flagged_wazuh_documents_by_source_image": {},
      "flagged_composition": []
+    },
+    "risk-policy-1.6": {
+     "priority_counts": {},
+     "flagged_alerts": 0,
+     "reached_high_or_critical": false,
+     "flagged_wazuh_documents": 0,
+     "flagged_wazuh_documents_runtimebroker_pattern": 0,
+     "flagged_wazuh_documents_by_source_image": {},
+     "flagged_composition": []
     }
    },
+   "priority_changes_1_4_to_1_6": [],
    "deltas_1_4_to_1_5": [],
    "direct_replay": {
     "alerts": 8,
@@ -770,11 +991,20 @@
     "reached_high_or_critical": 3,
     "of_captures_with_alerts": 4,
     "of_captures_in_run": 7
+   },
+   "risk-policy-1.6": {
+    "reached_high_or_critical": 0,
+    "of_captures_with_alerts": 4,
+    "of_captures_in_run": 7
    }
   },
-  "alerts_that_differ_between_1_4_and_1_5": 0
+  "alerts_that_differ_between_1_4_and_1_5": 0,
+  "alerts_whose_priority_differs_between_1_4_and_1_6": 3
  },
- "pre_unescape_fix": "Computed on the Wazuh-normalized values as the wazuh normalizer produced them BEFORE lane DATA's fix for the windows_eventchannel decoder's JSON escaping (doubled backslashes, escaped quotes and newlines, leftover XML entities; lane DATA measured 2,686 of 12,268 values differing from the capture lines, 2,668 of them by doubled backslashes). What this affects: any rule that matches a path-like or text value (the dampening rules' process-name list; Sigma path patterns). The scores here rest on rule levels, ATT&CK ids and field presence, and the labels come from the RAW capture lines (tpReplaySource), so the direction of any error is: matches on escaped values are missed. To be re-run after the winlog batch lands.",
+ "unescape_fix": {
+  "status": "post_fix",
+  "reading": "Computed AFTER lane DATA's fix (commit c11b633) for the windows_eventchannel decoder's JSON escaping (doubled backslashes, escaped quotes and newlines, leftover XML entities; 2,686 of 12,268 values differed from the capture lines before the fix, 2,668 of them by doubled backslashes). The same export re-scored with the fixed normalizer; the report computed BEFORE the fix is kept beside it as real_data_through_wazuh_atomics-r1.pre_unescape_fix.json, never replaced."
+ },
  "scoring_context": "engine's own signals plus Wazuh's rule level and ATT&CK ids; no asset inventory, no threat intel, no tenant detection rules, no incidents",
  "reading": "The RuntimeBroker figure is a count of a recognisable pattern among flagged alerts (false-positive load), not a label; it is not part of precision or recall."
 }

@@ -20,9 +20,9 @@ import sys
 from datetime import date, timedelta
 
 TODAY = date(2026, 11, 7)
-# one review cycle for the whole register (the product owner renewed it on 2026-11-07 for 30 days); a CRITICAL used to be due after 14 days
+# HIGH findings are reviewed every 30 days, a CRITICAL every 14 days (the stricter policy stays for CRITICALs)
 REVIEW_HIGH = (TODAY + timedelta(days=30)).isoformat()
-REVIEW_CRITICAL = REVIEW_HIGH
+REVIEW_CRITICAL = (TODAY + timedelta(days=14)).isoformat()
 
 CONTAINMENT = ("non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on "
                "internal Docker networks")
@@ -171,6 +171,36 @@ def approval_status(doc: dict) -> str:
     return f"::warning::{msg}" if os.environ.get("GITHUB_ACTIONS") == "true" else msg
 
 
+def review_status(doc: dict, today: date | None = None) -> tuple[list[str], bool]:
+    """The effective review date of each entry is the EARLIER of its own review_by and the sign-off's review_by (when the sign-off covers the current set).
+    Returns (lines to print, overdue). `TP_REVIEW_TODAY=YYYY-MM-DD` overrides today's date (used to prove the overdue path)."""
+    if today is None:
+        env = os.environ.get("TP_REVIEW_TODAY")
+        today = date.fromisoformat(env) if env else date.today()
+    exceptions = doc.get("exceptions") or []
+    signed = (doc.get("approval") or {}).get("accepted_by")
+    cover = signed.get("review_by") if isinstance(signed, dict) and signed.get("exception_set_sha256") == exception_set_sha256(exceptions) else None
+    due = []
+    for e in exceptions:
+        if e.get("status") == "proposed":
+            continue
+        eff = min(x for x in (e.get("review_by"), cover) if x)
+        due.append((eff, e["severity"], e["package"], e["id"]))
+    if not due:
+        return ["review: no accepted exceptions"], False
+    due.sort()
+    overdue = [d for d in due if date.fromisoformat(d[0]) < today]
+    lines = []
+    crit = sorted({d[0] for d in due if d[1] == "CRITICAL"})
+    lines.append(f"review: earliest due {due[0][0]} ({due[0][1]} {due[0][2]} {due[0][3]}); CRITICAL due {', '.join(crit) if crit else 'none'}; HIGH due "
+                 f"{', '.join(sorted({d[0] for d in due if d[1] == 'HIGH'})) or 'none'}; checked on {today.isoformat()}")
+    for d in overdue[:10]:
+        lines.append(f"OVERDUE  {d[1]} {d[2]} {d[3]} was due {d[0]}")
+    if overdue:
+        lines.append(f"{len(overdue)} accepted exception(s) are past their review date: review them and regenerate")
+    return lines, bool(overdue)
+
+
 def report_name(image: str) -> str:
     return "trivy-" + image.replace("/", "_").replace(":", "_") + ".json"
 
@@ -227,15 +257,19 @@ def main() -> int:
         for x in sorted(open_findings):
             print(f"OPEN  {x}")
         print(f"{len(open_findings)} open HIGH/CRITICAL finding(s) not covered by {os.path.normpath(a.out)}")
-        print(approval_status(json.load(open(a.out, encoding="utf-8"))))   # a missing sign-off warns; it does not fail
-        return 1 if open_findings else 0
+        doc = json.load(open(a.out, encoding="utf-8"))
+        print(approval_status(doc))   # a missing sign-off warns; it does not fail
+        lines, overdue = review_status(doc)
+        for ln in lines:
+            print(ln)
+        return 1 if (open_findings or overdue) else 0
     entries: dict[tuple[str, str], dict] = {}
     totals: dict[str, dict[str, int]] = {}
     missing: set[str] = set()
     fixable: list[str] = []
     for f, data in reports:
         stem = os.path.basename(f)[len("trivy-"):-len(".json")]
-        image = stem.rsplit("_", 1)[0] + ":" + stem.rsplit("_", 1)[1] if "_" in stem else stem   # trivy-<image>_<tag>.json
+        image = stem.rsplit("_", 1)[0] if "_" in stem else stem   # trivy-<image>_<tag>.json: the register records the image NAME, never the tag, so a rebuild does not rewrite entries
         t = totals.setdefault(image, {"CRITICAL": 0, "HIGH": 0})
         for res in data.get("Results", []):
             for v in res.get("Vulnerabilities") or []:

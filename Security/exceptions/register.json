@@ -35,31 +35,31 @@
   },
   "policy": "Accepted only when no fixed version exists upstream (or the finding is a confirmed false positive) and the code is not reachable in our runtime. Everything with a fix is rebuilt instead. Re-scan weekly (CI) and re-review by the review_by date or as soon as a fix is published, whichever is first.",
   "totals_by_image": {
-    "tp-prod-api:r2-t1": {
+    "tp-prod-api": {
       "CRITICAL": 0,
       "HIGH": 49
     },
-    "tp-prod-backup:r2-t1": {
+    "tp-prod-backup": {
       "CRITICAL": 0,
       "HIGH": 0
     },
-    "tp-prod-egress:r2-t1": {
+    "tp-prod-egress": {
       "CRITICAL": 0,
       "HIGH": 0
     },
-    "tp-prod-pdf:r2-t1": {
+    "tp-prod-pdf": {
       "CRITICAL": 0,
       "HIGH": 53
     },
-    "tp-prod-postgres:r2-t1": {
+    "tp-prod-postgres": {
       "CRITICAL": 1,
       "HIGH": 61
     },
-    "tp-prod-web:r2-t1": {
+    "tp-prod-web": {
       "CRITICAL": 0,
-      "HIGH": 2
+      "HIGH": 1
     },
-    "tp-prod-worker:r2-t1": {
+    "tp-prod-worker": {
       "CRITICAL": 0,
       "HIGH": 49
     }
@@ -74,13 +74,13 @@
       "fixed_version": null,
       "title": "libxml2: mingw-libxml2: libxml2: Denial of Service via crafted XML input due to use-after-free",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
       "analysis": "postgres: libxml2 backs the SQL XML type and functions (xmlparse, xpath, ...); the schema and the application use none of them (checked: no xml/xpath in migrations or code), every query is parameterised, and the runtime role cannot create functions. (The PDF renderer no longer contains libxml2: it is WeasyPrint, not a browser.)",
       "mitigation": "non-root, read-only root filesystem, cap_drop ALL, no-new-privileges, resource limits; reachable only on internal Docker networks.",
-      "review_by": "2026-12-07"
+      "review_by": "2026-11-21"
     },
     {
       "id": "CVE-2026-76642",
@@ -91,10 +91,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -111,10 +111,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -131,10 +131,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -151,10 +151,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -171,7 +171,7 @@
       "fixed_version": null,
       "title": "github.com/go-jose/go-jose: go-jose: Denial of Service via crafted RSA parameters in JWKs",
       "images": [
-        "tp-prod-web:r2-t1"
+        "tp-prod-web"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -188,7 +188,7 @@
       "fixed_version": "1.1",
       "title": "Improper use of cryptographic key in wal-g",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "false_positive",
       "reachable_in_our_runtime": false,
@@ -205,10 +205,10 @@
       "fixed_version": null,
       "title": "acl: Symlink traversal privilege escalation via libacl functions",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -225,10 +225,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -245,10 +245,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -265,10 +265,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -285,10 +285,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -305,7 +305,7 @@
       "fixed_version": null,
       "title": "expat: expat: Denial of Service via improper memory tracking in XML_ParserReset",
       "images": [
-        "tp-prod-pdf:r2-t1"
+        "tp-prod-pdf"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -322,7 +322,7 @@
       "fixed_version": null,
       "title": "expat: expat: Denial of Service via delayed entity amplification detection",
       "images": [
-        "tp-prod-pdf:r2-t1"
+        "tp-prod-pdf"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -339,7 +339,7 @@
       "fixed_version": null,
       "title": "expat: expat: Denial of Service via NULL pointer dereference in external entity parsing",
       "images": [
-        "tp-prod-pdf:r2-t1"
+        "tp-prod-pdf"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -356,7 +356,7 @@
       "fixed_version": null,
       "title": "expat: expat: Denial of Service via integer overflow during XML attribute parsing",
       "images": [
-        "tp-prod-pdf:r2-t1"
+        "tp-prod-pdf"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -373,10 +373,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -393,10 +393,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -413,10 +413,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -433,10 +433,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -453,10 +453,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -473,10 +473,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -493,10 +493,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -513,10 +513,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -533,10 +533,10 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -553,7 +553,7 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -570,10 +570,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -590,10 +590,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -610,10 +610,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -630,10 +630,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -650,10 +650,10 @@
       "fixed_version": null,
       "title": "sqlite: sqlite: Denial of service via heap-based buffer overflow in FTS5",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -670,10 +670,10 @@
       "fixed_version": null,
       "title": "sqlite: sqlite: Arbitrary code execution via corrupted FTS5 index",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -690,10 +690,10 @@
       "fixed_version": null,
       "title": "sqlite: sqlite: Arbitrary code execution via crafted session changesets",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -710,10 +710,10 @@
       "fixed_version": null,
       "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -730,10 +730,10 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -750,10 +750,10 @@
       "fixed_version": null,
       "title": "systemd: systemd-homed: Local privilege escalation via missing home-record signature verification",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -770,10 +770,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -790,10 +790,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -810,10 +810,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -830,10 +830,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -850,7 +850,7 @@
       "fixed_version": null,
       "title": "libxml2: double-free/UAF in libxml2 Python bindings",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -867,7 +867,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Arbitrary code execution via heap-based buffer overflow",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -884,7 +884,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Integer overflow in xmlURIEscapeStr may lead to arbitrary code execution",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -901,7 +901,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Arbitrary code execution via stack-based buffer overflow in xmlSnprintfElements",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -918,7 +918,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Heap-based buffer overflow in xmlXPtrEval due to xpointer length saturation",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -935,7 +935,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Data integrity issues due to integer overflow in write callbacks",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -952,7 +952,7 @@
       "fixed_version": null,
       "title": "libxml2: libxml2: Information disclosure, SSRF, or denial of service due to improper parseFlags propagation.",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -969,10 +969,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -989,10 +989,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1009,10 +1009,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1029,10 +1029,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1049,10 +1049,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1069,10 +1069,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1089,10 +1089,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1109,10 +1109,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1129,10 +1129,10 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1149,10 +1149,10 @@
       "fixed_version": null,
       "title": "ncurses: ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1169,7 +1169,7 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1186,10 +1186,10 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1206,7 +1206,7 @@
       "fixed_version": null,
       "title": "perl-Archive-Tar: perl-Archive-Tar: Denial of Service via crafted tar header with large entry size",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1223,7 +1223,7 @@
       "fixed_version": null,
       "title": "pgvector: pgvector: Arbitrary code execution via out-of-bounds write during IVFFlat index build",
       "images": [
-        "tp-prod-postgres:r2-t1"
+        "tp-prod-postgres"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1240,10 +1240,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: failed external mount helper still runs privileged X-mount post-hooks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1260,10 +1260,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: nsenter --join-cgroup leaks root cgroup migration authority",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1280,10 +1280,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: X-mount.subdir detached-tree resolution can escape via intermediate symlinks",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1300,10 +1300,10 @@
       "fixed_version": null,
       "title": "util-linux: util-linux: restricted bind mounts do not pin the source, allowing X-mount.owner/group/mode redirection",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,
@@ -1320,10 +1320,10 @@
       "fixed_version": null,
       "title": "webpack-dev-middleware: webpack-dev-middleware: Information Disclosure via Path Traversal",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "false_positive",
       "reachable_in_our_runtime": false,
@@ -1340,10 +1340,10 @@
       "fixed_version": null,
       "title": "zlib: zlib: Heap buffer overflow in gz_vacate() allows arbitrary code execution",
       "images": [
-        "tp-prod-api:r2-t1",
-        "tp-prod-pdf:r2-t1",
-        "tp-prod-postgres:r2-t1",
-        "tp-prod-worker:r2-t1"
+        "tp-prod-api",
+        "tp-prod-pdf",
+        "tp-prod-postgres",
+        "tp-prod-worker"
       ],
       "status": "accepted_no_upstream_fix",
       "reachable_in_our_runtime": false,

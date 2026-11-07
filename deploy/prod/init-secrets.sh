@@ -67,6 +67,7 @@ put elastic_password "$(rand_hex 24)"
 put elastic_triagepilot_password "$(rand_hex 24)"
 put wazuh_api_password "$(policy_password)"
 put wazuh_ar_password "$(policy_password)"     # Wazuh API user `tp-ar`: active-response ONLY (RBAC role created by wazuh-setup); used by TriagePilot's wazuh_response connector
+put wazuh_logtest_password "$(policy_password)"  # Wazuh API user `tp-logtest`: logtest:run ONLY (lane DATA's --through-wazuh); never tp-ar
 put wazuh_authd_password "$(rand_hex 24)"      # agent enrollment password (authd use_password yes): without it anything on the backend network could register an agent
 # --- load test accounts (only used by docker-compose.loadtest.yml)
 put loadtest_password "$(rand_hex 24)"

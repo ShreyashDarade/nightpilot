@@ -35,7 +35,7 @@ def main() -> int:
     if len(password) < 16:
         print("scan-seed: the scan password secret is missing or shorter than 16 characters", file=sys.stderr)
         return 2
-    for key, (tid, name) in TENANTS.items():
+    for _key, (tid, name) in TENANTS.items():
         try:
             r = bootstrap_tenant(tid, name)
         except BootstrapError as e:

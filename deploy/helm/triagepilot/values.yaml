@@ -118,7 +118,7 @@ egressGateway:
 pdfRenderer:
   enabled: true
   replicas: 1
-  timeoutSeconds: 60          # wall-clock kill per render
+  timeoutSeconds: 55          # wall-clock kill per render; keep it below the API setting TP_PDF_TIMEOUT_S (default 60) so the renderer kills first (clean 504)
   maxConcurrency: 2           # renders at once per pod; the rest wait up to queueWaitSeconds, then the API answers 503 RENDERER_UNAVAILABLE
   queueWaitSeconds: 5
   resources:

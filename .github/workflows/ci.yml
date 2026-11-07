@@ -22,7 +22,9 @@ jobs:
       - run: uv sync --frozen
       - name: Every Action is pinned to a commit SHA
         run: python .github/scripts/check_action_pins.py
-      - run: uv run ruff check Backend AI Connectors-MCP Security scripts
+      - name: The Helm chart's datasets fetcher is the repository's
+        run: python .github/scripts/check_helm_datasets_sync.py
+      - run: uv run ruff check Backend AI Connectors-MCP Security deploy/scan scripts
       - name: Eval gates (deterministic provider, no network)
         run: uv run python -m evals.runner --strict
 

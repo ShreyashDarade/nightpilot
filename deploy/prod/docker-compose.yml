@@ -104,6 +104,7 @@ secrets:
   wazuh_api_password: {file: ./secrets/wazuh_api_password}
   wazuh_ar_password: {file: ./secrets/wazuh_ar_password}
   wazuh_authd_password: {file: ./secrets/wazuh_authd_password}
+  wazuh_logtest_password: {file: ./secrets/wazuh_logtest_password}
 
 services:
   # ------------------------------------------------------------------ edge
@@ -431,7 +432,7 @@ services:
     environment:
       PDF_RENDERER_USER: tp-api
       PDF_RENDERER_PASSWORD_FILE: /run/secrets/pdf_renderer_password
-      PDF_RENDER_TIMEOUT_S: "60"
+      PDF_RENDER_TIMEOUT_S: "55"   # wall-clock kill per render; stays BELOW the API default TP_PDF_TIMEOUT_S (60) so the renderer kills first and the API gets a clean 504
       PDF_MAX_CONCURRENCY: ${TP_PDF_CONCURRENCY:-2}
     secrets: [pdf_renderer_password]
     read_only: true
@@ -825,10 +826,14 @@ services:
       API_PASSWORD_FILE: /run/secrets/wazuh_api_password
       TP_AR_PASSWORD_FILE: /run/secrets/wazuh_ar_password
       TP_AUTHD_PASSWORD_FILE: /run/secrets/wazuh_authd_password
+      TP_LOGTEST_PASSWORD_FILE: /run/secrets/wazuh_logtest_password
+      TP_CA_OUT: /out
       WAZUH_API_URL: https://wazuh-manager:55000
-    secrets: [wazuh_api_password, wazuh_ar_password, wazuh_authd_password]
+    secrets: [wazuh_api_password, wazuh_ar_password, wazuh_authd_password, wazuh_logtest_password]
     volumes:
       - wazuh_etc:/var/ossec/etc
+      - wazuh_api_config:/var/ossec/api/configuration   # the manager API's TLS certificate (setup.py issues one with SAN wazuh-manager)
+      - ./out/wazuh:/out   # only the PUBLIC CA certificate is written here (manager-api-ca.pem); git-ignored
       - ./wazuh/setup.py:/opt/tp/setup.py:ro
       - ./wazuh/active-response/ossec-commands.xml:/opt/tp/ossec-commands.xml:ro
     depends_on:

@@ -9,7 +9,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/pyproject.toml" ] && [ -f "$d/uv.lock" ]; }; do d=$(dirname "$d"); done; echo "$d")
 [ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
 OUT="$ROOT/deploy/prod/out/security/cosign"; mkdir -p "$OUT"
-TAG=${TP_IMAGE_TAG:-r2-t1}
+TAG=${TP_IMAGE_TAG:-r3-ea8208f}
 IMAGES=${SCAN_IMAGES:-"tp-prod-api tp-prod-worker tp-prod-web tp-prod-egress tp-prod-postgres tp-prod-backup tp-prod-pdf"}
 COSIGN=${COSIGN_IMG:-ghcr.io/sigstore/cosign/cosign:v2.5.3}
 NET=tp-scan-net; REG=tp-scan-registry; RHOST=$REG:5000

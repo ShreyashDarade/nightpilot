@@ -13,7 +13,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(d=$(cd "$(dirname "$0")" && pwd); while [ "$d" != "/" ] && ! { [ -f "$d/pyproject.toml" ] && [ -f "$d/uv.lock" ]; }; do d=$(dirname "$d"); done; echo "$d")
 [ -f "$ROOT/uv.lock" ] || { echo "repository root not found" >&2; exit 2; }
-export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r2-t1}
+export TP_IMAGE_TAG=${TP_IMAGE_TAG:-r3-ea8208f}   # the images are built from `git archive <commit>`; set TP_IMAGE_TAG when you build another tag
 export COMPOSE_PROJECT_NAME=tp-prod
 export TP_SCAN_DIR=$HERE TP_ROOT=$ROOT
 OUTDIR="$ROOT/deploy/prod/out/security"; mkdir -p "$OUTDIR"
@@ -31,7 +31,7 @@ profiles() { p=""; for x in "$@"; do p="$p --profile $x"; done; echo "$p"; }
 
 case "$cmd" in
   build)
-    # images are tagged $TP_IMAGE_TAG (default r2-t1 = `git archive 8e45b98` plus the lane T PDF service); this builds the ones named (default: egress postgres pdf backup)
+    # images are tagged $TP_IMAGE_TAG (default r3-ea8208f = `git archive ea8208f`); this builds the ones named (default: egress postgres pdf backup)
     for svc in ${*:-egress-gateway postgres pdf-renderer backup}; do
       echo "== build $svc"; docker compose $F build "$svc"
     done ;;
@@ -57,7 +57,7 @@ case "$cmd" in
     docker run --rm -v tp-prod_ollama_data:/root/.ollama --entrypoint sh "ollama/ollama:${TP_OLLAMA_TAG:-0.12.6}" -c "ollama serve >/tmp/o.log 2>&1 & for i in \$(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done; ollama pull $MODEL && ollama list" ;;
   replay)
     # feed the fetched real datasets (data/datasets) into the stack's Wazuh indexer from a throwaway container on the backend network
-    docker run --rm --network tp-prod_backend -v "$ROOT/data:/data:ro" -v "$ROOT/scripts/datasets/replay.py:/r/replay.py:ro"       public.ecr.aws/docker/library/python:3.11.18-slim-trixie python -I /r/replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 "$@" ;;
+    docker run --rm --network tp-prod_backend -v "$ROOT/data:/data:ro" -v "$ROOT/scripts/datasets:/r:ro"       public.ecr.aws/docker/library/python:3.11.18-slim-trixie python -I /r/replay.py --data /data/datasets --indexer http://wazuh-indexer:9200 "$@" ;;
   status)
     docker compose $F --profile heavy --profile idp --profile siem --profile streaming --profile llm ps -a --format 'table {{.Name}}\t{{.State}}\t{{.Health}}'
     echo; docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $(docker compose $F --profile heavy --profile llm ps -q) 2>/dev/null || true ;;

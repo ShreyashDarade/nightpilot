@@ -1,0 +1,117 @@
+# Overlay (lane OPS): the Wazuh indexer WITH its security plugin: HTTPS on 9200, HTTP basic authentication, least-privilege roles.
+# NOT part of the default stack yet: it is applied when the products that talk to the indexer can authenticate and verify TLS
+# (connector ca_pem + credentials, response confirmation, replay tooling). Without this overlay nothing changes.
+#   docker compose -p tp-prod -f docker-compose.yml -f docker-compose.indexer-security.yml [-f ../scan/docker-compose.scan.yml] --profile heavy up -d
+#   (deploy/scan/stack.sh does this when TP_INDEXER_SECURITY=1)
+#
+# Jobs (one-shots, no network): wazuh-pki -> CA + indexer/admin certificates; wazuh-indexer-init -> users (bcrypt hashes from secrets), roles.
+# Then wazuh-indexer (security on) -> wazuh-indexer-secadmin (loads users/roles with the admin certificate) -> wazuh-manager (Filebeat over HTTPS as `tp-filebeat`).
+# Accounts: admin (operations), tp-reader (TriagePilot connector, read wazuh-alerts-*), tp-filebeat (Filebeat + replay, write wazuh-*). Passwords: secrets/wazuh_indexer_*_password.
+# The PUBLIC CA is written to ${TP_WAZUH_OUT:-./out/wazuh}/indexer-ca.pem (trust anchor for connectors; pass it as ca_pem).
+x-oneshot: &oneshot
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: "no"
+  read_only: true
+  tmpfs: ["/tmp:size=64m"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  wazuh-pki:
+    <<: *oneshot
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-manager:4.12.0
+    pull_policy: never
+    user: root
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    entrypoint: ["/bin/sh", "/opt/tp/pki.sh"]
+    network_mode: none
+    volumes:
+      - wazuh_pki_ca:/ca
+      - wazuh_indexer_pki:/pki
+      - ${TP_WAZUH_OUT:-./out/wazuh}:/out
+      - ./wazuh/indexer-security/pki.sh:/opt/tp/pki.sh:ro
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 128M}
+
+  wazuh-indexer-init:
+    <<: *oneshot
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-indexer:4.12.0
+    pull_policy: never
+    user: root
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    entrypoint: ["/bin/bash", "/opt/tp/init.sh"]
+    network_mode: none
+    secrets: [wazuh_indexer_admin_password, wazuh_indexer_reader_password, wazuh_indexer_writer_password]
+    volumes:
+      - wazuh_indexer_security:/sec
+      - ./wazuh/indexer-security/init.sh:/opt/tp/init.sh:ro
+      - ./wazuh/indexer-security/roles.yml:/opt/tp/roles.yml:ro
+      - ./wazuh/indexer-security/roles_mapping.yml:/opt/tp/roles_mapping.yml:ro
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+
+  wazuh-indexer:
+    depends_on:
+      wazuh-pki: {condition: service_completed_successfully}
+      wazuh-indexer-init: {condition: service_completed_successfully}
+    secrets: [wazuh_indexer_admin_password]
+    volumes:
+      - ./wazuh/indexer-security/indexer.yml:/usr/share/wazuh-indexer/opensearch.yml:ro   # replaces the base file (same mount target)
+      - wazuh_indexer_pki:/usr/share/wazuh-indexer/certs:ro
+      - wazuh_indexer_security:/usr/share/wazuh-indexer/opensearch-security:ro
+    healthcheck:
+      # authenticated and verified against the private CA; the password goes to curl on stdin, never on a command line
+      test: ["CMD-SHELL", "printf 'user = \"admin:%s\"\\n' \"$$(cat /run/secrets/wazuh_indexer_admin_password)\" | curl -sf -K - --cacert /usr/share/wazuh-indexer/certs/root-ca.pem --resolve wazuh-indexer:9200:127.0.0.1 https://wazuh-indexer:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 40s
+
+  wazuh-indexer-secadmin:
+    <<: *oneshot
+    profiles: [siem, heavy]
+    image: wazuh/wazuh-indexer:4.12.0
+    pull_policy: never
+    user: root
+    cap_add: [DAC_OVERRIDE]
+    entrypoint: ["/bin/bash", "/opt/tp/secadmin.sh"]
+    networks: [siem]
+    volumes:
+      - wazuh_indexer_pki:/usr/share/wazuh-indexer/certs:ro
+      - wazuh_indexer_security:/usr/share/wazuh-indexer/opensearch-security:ro
+      - ./wazuh/indexer-security/secadmin.sh:/opt/tp/secadmin.sh:ro
+    depends_on:
+      wazuh-indexer: {condition: service_started}   # not service_healthy: the health check signs in, and this job is what repairs the accounts
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+
+  wazuh-manager:
+    environment:
+      INDEXER_URL: https://wazuh-indexer:9200
+      INDEXER_USERNAME: tp-filebeat
+      INDEXER_PASSWORD: !reset null
+      INDEXER_PASSWORD_FILE: /run/secrets/wazuh_indexer_writer_password
+      FILEBEAT_SSL_VERIFICATION_MODE: full
+      SSL_CERTIFICATE_AUTHORITIES: /etc/filebeat/indexer-ca.pem
+    secrets: [wazuh_indexer_writer_password]
+    volumes:
+      - ${TP_WAZUH_OUT:-./out/wazuh}/indexer-ca.pem:/etc/filebeat/indexer-ca.pem:ro
+    depends_on:
+      wazuh-indexer-secadmin: {condition: service_completed_successfully}
+
+secrets:
+  wazuh_indexer_admin_password: {file: ./secrets/wazuh_indexer_admin_password}
+  wazuh_indexer_reader_password: {file: ./secrets/wazuh_indexer_reader_password}
+  wazuh_indexer_writer_password: {file: ./secrets/wazuh_indexer_writer_password}
+
+volumes:
+  wazuh_pki_ca: {}
+  wazuh_indexer_pki: {}
+  wazuh_indexer_security: {}

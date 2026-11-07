@@ -25,6 +25,8 @@ fi
 cd "$ROOT/deploy/prod"
 F="-f docker-compose.yml"
 [ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../scan/docker-compose.scan.yml"
+# TP_INDEXER_SECURITY=1: the Wazuh indexer with its security plugin (HTTPS, accounts, roles; deploy/prod/docker-compose.indexer-security.yml). Use it for EVERY stack.sh command of that stack (up, down, status).
+[ "${TP_INDEXER_SECURITY:-0}" = 1 ] && F="$F -f docker-compose.indexer-security.yml"
 cmd=${1:-status}; [ $# -gt 0 ] && shift
 
 # one tiny generate after any Ollama start: the model load (about 76 s on CPU) happens here, not in the first real run; kept loaded for 30 min (OLLAMA_KEEP_ALIVE)

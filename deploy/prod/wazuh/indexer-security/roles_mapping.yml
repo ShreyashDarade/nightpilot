@@ -1,0 +1,20 @@
+---
+_meta:
+  type: "rolesmapping"
+  config_version: 2
+
+all_access:
+  reserved: true
+  backend_roles:
+  - "admin"
+  description: "Maps the admin backend role to all_access (operations only)"
+
+tp_alert_reader:
+  reserved: false
+  users:
+  - "tp-reader"
+
+tp_filebeat:
+  reserved: false
+  users:
+  - "tp-filebeat"

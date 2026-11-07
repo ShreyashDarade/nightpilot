@@ -1,0 +1,38 @@
+---
+# Roles of the Wazuh indexer. Replaces the image's roles.yml (the plugin's built-in static roles such as all_access stay). Least privilege:
+#   tp_alert_reader  TriagePilot's Wazuh connector (polling) and the Wazuh response executor's confirmation query: search wazuh-alerts-* and nothing else.
+#   tp_filebeat      The Wazuh manager's Filebeat and the replay tooling: write wazuh-* indices, load Filebeat's index template and ingest pipelines;
+#                    no access to the security configuration or to any other index.
+_meta:
+  type: "roles"
+  config_version: 2
+
+tp_alert_reader:
+  reserved: false
+  description: "Read wazuh-alerts-*"
+  cluster_permissions:
+  - "cluster:monitor/main"
+  index_permissions:
+  - index_patterns:
+    - "wazuh-alerts-*"
+    allowed_actions:
+    - "read"
+
+tp_filebeat:
+  reserved: false
+  description: "Write wazuh-* indices (Filebeat, replay)"
+  cluster_permissions:
+  - "cluster_monitor"
+  - "cluster_composite_ops"   # bulk, mget, msearch: Filebeat and the replay tooling write with _bulk
+  - "cluster_manage_index_templates"
+  - "cluster:admin/ingest/pipeline/*"
+  index_permissions:
+  - index_patterns:
+    - "wazuh-*"
+    allowed_actions:
+    - "crud"
+    - "create_index"
+    - "indices:admin/mapping/put"
+    - "indices:admin/refresh*"
+    - "indices:admin/get"
+    - "indices:monitor/*"

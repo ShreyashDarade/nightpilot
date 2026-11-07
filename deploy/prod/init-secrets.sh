@@ -68,6 +68,9 @@ put elastic_triagepilot_password "$(rand_hex 24)"
 put wazuh_api_password "$(policy_password)"
 put wazuh_ar_password "$(policy_password)"     # Wazuh API user `tp-ar`: active-response ONLY (RBAC role created by wazuh-setup); used by TriagePilot's wazuh_response connector
 put wazuh_logtest_password "$(policy_password)"  # Wazuh API user `tp-logtest`: logtest:run ONLY (lane DATA's --through-wazuh); never tp-ar
+put wazuh_indexer_admin_password "$(policy_password)"   # Wazuh indexer `admin` (operations only), used when docker-compose.indexer-security.yml is applied
+put wazuh_indexer_reader_password "$(policy_password)"  # indexer user `tp-reader`: read wazuh-alerts-* (TriagePilot's wazuh connector)
+put wazuh_indexer_writer_password "$(policy_password)"  # indexer user `tp-filebeat`: write wazuh-* (the manager's Filebeat, the replay tooling)
 put wazuh_authd_password "$(rand_hex 24)"      # agent enrollment password (authd use_password yes): without it anything on the backend network could register an agent
 # --- load test accounts (only used by docker-compose.loadtest.yml)
 put loadtest_password "$(rand_hex 24)"

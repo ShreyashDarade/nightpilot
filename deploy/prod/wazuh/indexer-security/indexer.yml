@@ -1,0 +1,30 @@
+# Wazuh indexer (OpenSearch 2.x) WITH the security plugin: HTTPS on 9200, HTTP basic authentication, role based access.
+# Used by deploy/prod/docker-compose.indexer-security.yml (instead of deploy/prod/wazuh/indexer.yml, the lab file without the plugin).
+# Certificates come from the wazuh-pki job (volume wazuh_indexer_pki, read-only); users and roles from wazuh-indexer-init (volume wazuh_indexer_security).
+network.host: 0.0.0.0
+node.name: wazuh-indexer
+cluster.name: tp-wazuh
+discovery.type: single-node
+path.data: /var/lib/wazuh-indexer
+path.logs: /var/log/wazuh-indexer
+compatibility.override_main_response_version: true   # Filebeat-oss 7.10.2 in the Wazuh manager
+
+plugins.security.ssl.http.enabled: true
+plugins.security.ssl.http.pemcert_filepath: /usr/share/wazuh-indexer/certs/indexer.pem
+plugins.security.ssl.http.pemkey_filepath: /usr/share/wazuh-indexer/certs/indexer-key.pem
+plugins.security.ssl.http.pemtrustedcas_filepath: /usr/share/wazuh-indexer/certs/root-ca.pem
+plugins.security.ssl.http.clientauth_mode: OPTIONAL   # no client certificate is needed to sign in (basic auth); securityadmin.sh presents the admin certificate over HTTPS
+plugins.security.ssl.transport.pemcert_filepath: /usr/share/wazuh-indexer/certs/indexer.pem
+plugins.security.ssl.transport.pemkey_filepath: /usr/share/wazuh-indexer/certs/indexer-key.pem
+plugins.security.ssl.transport.pemtrustedcas_filepath: /usr/share/wazuh-indexer/certs/root-ca.pem
+plugins.security.ssl.transport.enforce_hostname_verification: false   # single node; the node DN below is what is checked
+plugins.security.ssl.transport.resolve_hostname: false
+plugins.security.nodes_dn:
+- "CN=wazuh-indexer,OU=TriagePilot lab,O=TriagePilot lab"
+plugins.security.authcz.admin_dn:
+- "CN=admin,OU=TriagePilot lab,O=TriagePilot lab"
+plugins.security.allow_default_init_securityindex: true   # first start: load opensearch-security/*.yml (the securityadmin job re-applies them afterwards)
+plugins.security.restapi.roles_enabled: ["all_access"]
+plugins.security.check_snapshot_restore_write_privileges: true
+plugins.security.enable_snapshot_restore_privilege: true
+plugins.security.system_indices.enabled: true

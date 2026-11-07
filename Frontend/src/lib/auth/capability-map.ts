@@ -51,7 +51,9 @@ export type Capability =
   // security posture (admin:settings) and the runbook / reference text the investigation search retrieves (knowledge:manage)
   | 'manageAdminSettings'
   | 'manageDetectors'
-  | 'manageKnowledge';
+  | 'manageKnowledge'
+  // starting a repository scan (scans:run); reading scan results stays protection:read
+  | 'runScans';
 
 /** allOf: every permission is needed. noneOf: the user must hold none of these (the customer portal has no alerts:read). */
 export interface Requirement {
@@ -98,4 +100,5 @@ export const CAPABILITY_PERMISSION: Record<Capability, Requirement> = {
   manageAdminSettings: { allOf: ['admin:settings'] },
   manageDetectors: { allOf: ['admin:settings'] },
   manageKnowledge: { allOf: ['knowledge:manage'] },
+  runScans: { allOf: ['scans:run'] },
 };

@@ -55,6 +55,7 @@ class Permission(StrEnum):
     # Phase 4: administration
     NOTIFICATIONS_READ = "notifications:read"  # channels (never secrets) and the delivery log
     NOTIFICATIONS_MANAGE = "notifications:manage"  # create/change/delete channels, retry deliveries (admin; destination changes need re-authentication)
+    SCANS_RUN = "scans:run"  # start a repository scan: a write that makes outbound fetches (analyst, L2, SOC manager, admin; never the read-only roles, the customer viewer or the service account)
     PROTECTION_READ = "protection:read"  # the threat-protection use cases (status, mapped rules, gaps) and the AI-agent-safety view: every staff role, not the customer viewer
     RULES_READ = "rules:read"  # detection rules (Sigma): list, view, export
     RULES_MANAGE = "rules:manage"  # import, test, request promotion (L2 and up)
@@ -95,6 +96,7 @@ _L1 = _READ | {
     P.CASES_COMMENT,
     P.PAGES_ACK,
     P.HUNTS_RUN,
+    P.SCANS_RUN,
 }
 _L2 = _L1 | {
     P.ALERTS_OVERRIDE_PRIORITY,

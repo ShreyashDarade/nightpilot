@@ -1,7 +1,7 @@
 """Repository scans: submit a public repository URL (fetched as an archive of its HEAD commit) or upload an archive; the scan runs as a background job and never executes anything from the repository.
 
-POST /v1/scans/repositories  analyst and up (``protection:read``): JSON ``{"url": "https://github.com/owner/repo"}`` or a multipart upload with the field ``archive`` (.zip / .tar / .tar.gz, size-capped).
-GET  /v1/scans, GET /v1/scans/{id}: the job and, once completed, its findings by file and severity.
+POST /v1/scans/repositories  analyst and up (``scans:run``; a scan is a write that makes outbound fetches, so the read-only auditor and the customer viewer cannot start one): JSON ``{"url": "https://github.com/owner/repo"}`` or a multipart upload with the field ``archive`` (.zip / .tar / .tar.gz, size-capped).
+GET  /v1/scans, GET /v1/scans/{id}  (``protection:read``): the job and, once completed, its findings by file and severity.
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ def _multipart_archive(content_type: str, body: bytes) -> tuple[str, bytes]:
 def create_scan(request: Request, ctx: RequestContext = Depends(current), raw: bytes = Depends(_raw_body)):
     """Start a repository scan. JSON body ``{"url": "https://github.com/owner/repo"}`` (an https URL of a public repository on an allowed host: the archive of its HEAD commit is fetched, never a clone) or
     a multipart upload with the field ``archive``. Answers 202 with the scan; poll GET /v1/scans/{id}. At most 5 scans per tenant run at once (429)."""
-    ctx.require(Permission.PROTECTION_READ, "scans")
+    ctx.require(Permission.SCANS_RUN, "scans")
     key = idempotency_key(request)
     assert key is not None
     s = get_settings()

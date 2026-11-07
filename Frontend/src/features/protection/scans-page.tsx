@@ -2,12 +2,14 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, GitBranch, History, Link2, ScanSearch, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useScanMutations, useScans } from '@/api/hooks/detectors';
+import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { Field, Input } from '@/components/ui/form';
+import { denyReason } from '@/lib/auth/permissions';
 import { useIntentKey } from '@/lib/domain/intent';
 import { archiveIssue, repoUrlIssue, scanStatusMeta, scanSummaryLine, type Scan } from '@/lib/domain/detectors';
 
@@ -115,6 +117,8 @@ function RecentScans() {
 }
 
 export function ScansPage() {
+  const s = useSession();
+  const readOnly = !!s.me && !s.can('runScans');
   return (
     <>
       <PageHeader eyebrow="Threat protection" title="Repository scan" subtitle="Check code you are about to use before you run it." />
@@ -123,7 +127,11 @@ export function ScansPage() {
           <p className="text-sm">Checks a repository for malicious packages, scripts that run on install, hidden code and risky build steps. It reads the files; it never runs them.</p>
           <p className="mt-2 text-xs text-subtle">Nothing from the repository is installed, built or executed on this platform. Repositories reached by web address are downloaded through the platform&apos;s controlled internet gateway.</p>
         </Panel>
-        <SubmitPanel />
+        {readOnly ? (
+          <Panel title="Scan a repository" icon={ScanSearch} id="scan-submit">
+            <p className="text-sm text-muted" data-testid="scans-readonly">{denyReason.runScans}</p>
+          </Panel>
+        ) : <SubmitPanel />}
         <RecentScans />
       </div>
     </>

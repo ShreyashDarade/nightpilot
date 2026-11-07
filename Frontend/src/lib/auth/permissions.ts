@@ -92,6 +92,7 @@ export const denyReason: Record<Capability, string> = {
   manageAdminSettings: 'The security posture review is limited to administrators.',
   manageDetectors: 'Changing detectors, AI agents and notification rules is limited to administrators.',
   manageKnowledge: 'Knowledge documents (runbooks and reference text) are managed by administrators.',
+  runScans: 'Starting a repository scan needs the L1 analyst role or higher. Your role can read scan results.',
 };
 
 export const READ_ONLY_ADMIN = 'Read-only for your role. Auditors can review these settings; only administrators can change them.';

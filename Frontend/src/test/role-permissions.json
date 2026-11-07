@@ -24,6 +24,7 @@
     "protection:read",
     "reports:read",
     "rules:read",
+    "scans:run",
     "system:read"
   ],
   "responder_l2": [
@@ -58,6 +59,7 @@
     "reports:read",
     "rules:manage",
     "rules:read",
+    "scans:run",
     "system:read"
   ],
   "soc_manager": [
@@ -101,6 +103,7 @@
     "rules:manage",
     "rules:promote",
     "rules:read",
+    "scans:run",
     "system:read"
   ],
   "admin": [
@@ -152,6 +155,7 @@
     "rules:manage",
     "rules:promote",
     "rules:read",
+    "scans:run",
     "system:read",
     "users:manage"
   ],

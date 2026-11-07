@@ -1,0 +1,3069 @@
+{
+ "schema": "sigma-pack-promotion-1",
+ "mode": "apply",
+ "run": "007b1c7c",
+ "imported": 218,
+ "tested_ok": 218,
+ "in_production": 218,
+ "ids_sha256": "8c8de5af8ba2d271166e948076b6beea214853c92674f21fa58f4b6fcf9b43a6",
+ "rules": [
+  {
+   "id": "01aeb693-138d-49d2-9403-c4f52d7d3d62",
+   "title": "RDP Connection Allowed Via Netsh.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "02d1d718-dd13-41af-989d-ea85c7fab93f",
+   "title": "Rare Remote Thread Creation By Uncommon Source Image",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "03cc0c25-389f-4bf8-b48d-11878079f1ca",
+   "title": "Suspicious MSHTA Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "058f4380-962d-40a5-afce-50207d36d7e2",
+   "title": "HackTool - CrackMapExec Execution Patterns",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "05936ce2-ee05-4dae-9d03-9a391cf2d2c6",
+   "title": "WMI Persistence - Command Line Event Consumer",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "05a2ab7e-ce11-4b63-86db-ab32e763e11d",
+   "title": "MMC Spawning Windows Shell",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "07aa184a-870d-413d-893a-157f317f6f58",
+   "title": "Suspicious Reconnaissance Activity Via GatherNetworkInfo.VBS",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0a13e132-651d-11eb-ae93-0242ac130002",
+   "title": "Audit Policy Tampering Via Auditpol",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0a98a10c-685d-4ab0-bddc-b6bdd1d48458",
+   "title": "Uncommon Userinit Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0b0cd537-fc77-4e6e-a973-e53495c1083d",
+   "title": "Renamed Office Binary Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0ba863e6-def5-4e50-9cea-4dd8c7dc46a4",
+   "title": "Control Panel Items",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0cb8d736-995d-4ce7-a31e-1e8d452a1459",
+   "title": "Potential EventLog File Location Tampering",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "0dba975d-a193-4ed1-a067-424df57570d1",
+   "title": "Uncommon Network Connection Initiated By Certutil.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "100ef69e-3327-481c-8e5c-6d80d9507556",
+   "title": "Important Windows Eventlog Cleared",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "10c14723-61c7-4c75-92ca-9af245723ad2",
+   "title": "HackTool - Potential Impacket Lateral Movement Activity",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "11b1ed55-154d-4e82-8ad7-83739298f720",
+   "title": "NTDS.DIT Creation By Uncommon Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1228c958-e64e-4e71-92ad-7d429f4138ba",
+   "title": "Script Interpreter Execution From Suspicious Folder",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "12e6d621-194f-4f59-90cc-1959e21e69f7",
+   "title": "Register new Logon Process by Rubeus",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "138d3531-8793-4f50-a2cd-f291b2863d78",
+   "title": "Suspicious Service Path Modification",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1444443e-6757-43e4-9ea4-c8fc705f79a2",
+   "title": "Boot Configuration Tampering Via Bcdedit.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "152f3630-77c1-4284-bcc0-4cc68ab2f6e7",
+   "title": "Shell Open Registry Keys Manipulation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "15619216-e993-4721-b590-4c520615a67d",
+   "title": "Potential Meterpreter/CobaltStrike Activity",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "166e9c50-8cd9-44af-815d-d1f0c0e90dde",
+   "title": "Suspicious Svchost Process Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "16c37b52-b141-42a5-a3ea-bbe098444397",
+   "title": "Suspect Svchost Activity",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1775e15e-b61b-4d14-a1a3-80981298085a",
+   "title": "Rundll32 Execution Without CommandLine Parameters",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "17a1be64-8d88-40bf-b5ff-a4f7a50ebcc8",
+   "title": "Suspicious New Service Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "17d619c1-e020-4347-957e-1d1207455c93",
+   "title": "Active Directory Replication from Non Machine Account",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "192a0330-c20b-4356-90b6-7b7049ae0b87",
+   "title": "Successful Overpass the Hash Attempt",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1a5c46e9-f32f-42f7-b2bc-6e9084db7fbf",
+   "title": "Trust Access Disable For VBApplications",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1ca6bd18-0ba0-44ca-851c-92ed89a61085",
+   "title": "UAC Bypass Using Consent and Comctl32 - Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "1d61f71d-59d2-479e-9562-4ff5f4ead16b",
+   "title": "Suspicious Service Installation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "21d856f9-9281-4ded-9377-51a1a6e2a432",
+   "title": "Potential Persistence Via Logon Scripts - CommandLine",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "24c8392b-aa3c-46b7-a545-43f71657fe98",
+   "title": "Suspicious Schtasks Schedule Types",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "24e3e58a-646b-4b50-adef-02ef935b9fc8",
+   "title": "Hacktool Execution - Imphash",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2617e7ed-adb7-40ba-b0f3-8f9945fe6c09",
+   "title": "Suspicious SYSTEM User Process Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "28208707-fe31-437f-9a7f-4b1108b94d2e",
+   "title": "Suspicious Startup Folder Persistence",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2a926e6a-4b81-4011-8a96-e36cc8c04302",
+   "title": "PowerShell Scripts Installed as Services - Security",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2d3cdeec-c0db-45b4-aa86-082f7eb75701",
+   "title": "Microsoft IIS Service Account Password Dumped",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2dd2c217-bf68-437a-b57c-fe9fd01d5de8",
+   "title": "Potentially Suspicious Regsvr32 HTTP IP Pattern",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2ddef153-167b-4e89-86b6-757a9e65dcac",
+   "title": "File Download Via Bitsadmin To A Suspicious Target Folder",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2e4e488a-6164-4811-9ea1-f960c7359c40",
+   "title": "HackTool - CACTUSTORCH Remote Thread Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "2f7979ae-f82b-45af-ac1d-2b10e93b0baa",
+   "title": "Potential DCOM InternetExplorer.Application DLL Hijack",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "3268b746-88d8-4cd3-bffc-30077d02c787",
+   "title": "HackTool - Empire PowerShell UAC Bypass",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "327ff235-94eb-4f06-b9de-aaee571324be",
+   "title": "Regsvr32 Execution From Highly Suspicious Location",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "333cdbe8-27bb-4246-bf82-b41a0dca4b70",
+   "title": "Suspicious Volume Shadow Copy VSS_PS.dll Load",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "35ba1d85-724d-42a3-889f-2e2362bcaf23",
+   "title": "AD Privileged Users or Groups Reconnaissance",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "36803969-5421-41ec-b92f-8500f79c23b0",
+   "title": "Potential Persistence Via GlobalFlags",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "38646daa-e78f-4ace-9de0-55547b2d30da",
+   "title": "PUA - Seatbelt Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "396f6630-f3ac-44e3-bfc8-1b161bc00c4e",
+   "title": "Suspicious Child Process Of Wermgr.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "39ed3c80-e6a1-431b-9df3-911ac53d08a7",
+   "title": "UAC Bypass Using NTFS Reparse Point - Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "3a6586ad-127a-4d3b-a677-1e6eacdf8fde",
+   "title": "Windows Shell/Scripting Processes Spawning Suspicious Programs",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "3b4b232a-af90-427c-a22f-30b0c0837b95",
+   "title": "CMSTP Execution Process Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "3c89a1e8-0fba-449e-8f1b-8409d6267ec8",
+   "title": "Suspicious Process Created Via Wmic.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "3f6b7b62-61aa-45db-96bd-9c31b36b653c",
+   "title": "RDP Sensitive Settings Changed",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "42a5f1e7-9603-4f6d-97ae-3f37d130d794",
+   "title": "Suspicious File Downloaded From File-Sharing Website Via Certutil.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "438025f9-5856-4663-83f7-52f878a70a50",
+   "title": "Suspicious Microsoft Office Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "45545954-4016-43c6-855e-eae8f1c369dc",
+   "title": "Protected Storage Service Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "460479f3-80b7-42da-9c43-2cc1d54dbccd",
+   "title": "Creation of a Local Hidden User Account by Registry",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "46dd5308-4572-4d12-aa43-8938f0184d4f",
+   "title": "Bypass UAC Using DelegateExecute",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4782eb5a-a513-4523-a0ac-f3082b26ac5c",
+   "title": "Mshtml.DLL RunHTMLApplication Suspicious Usage",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "48a61b29-389f-4032-b317-b30de6b95314",
+   "title": "Suspicious Plink Port Forwarding",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "49f2f17b-b4c8-4172-a68b-d5bf95d05130",
+   "title": "UAC Bypass via ICMLuaUtil",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4a5f5a5e-ac01-474b-9b4e-d61298c9df1d",
+   "title": "PowerShell as a Service in Registry",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4aa6040b-3f28-44e3-a769-9208e5feb5ec",
+   "title": "Suspicious Rundll32 Execution With Image Extension",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4ac1f50b-3bd0-4968-902d-868b4647937e",
+   "title": "DPAPI Domain Backup Key Extraction",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4ac47ed3-44c2-4b1f-9d51-bf46e8914126",
+   "title": "TrustedPath UAC Bypass Pattern",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4b60e6f2-bf39-47b4-b4ea-398e33cfe253",
+   "title": "CMSTP UAC Bypass via COM Object Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4e87b8e2-2ee9-4b2a-a715-4727d297ece0",
+   "title": "Potential SAM Database Dump",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4ebc877f-4612-45cb-b3a5-8e3834db36c9",
+   "title": "Webshell Hacking Activity Patterns",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4f154fb6-27d1-4813-a759-78b93e0b9c48",
+   "title": "Operator Bloopers Cobalt Strike Modules",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4f73421b-5a0b-4bbf-a892-5a7fb99bea66",
+   "title": "Mavinject Inject DLL Into Running Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "4fc0deee-0057-4998-ab31-d24e46e0aba4",
+   "title": "Potential System DLL Sideloading From Non System Locations",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "503d581c-7df0-4bbe-b9be-5840c0ecc1fc",
+   "title": "UAC Bypass Using ChangePK and SLUI",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "509e84b9-a71a-40e0-834f-05470369bd1e",
+   "title": "Default RDP Port Changed to Non Standard Port",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "51e33403-2a37-4d66-a574-1fda1782cc31",
+   "title": "RDP Login from Localhost",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "52753ea4-b3a0-4365-910d-36cff487b789",
+   "title": "Hijack Legit RDP Session to Move Laterally",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "52cad028-0ff0-4854-8f67-d25dfcbc78b4",
+   "title": "HTML Help HH.EXE Suspicious Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "52d8b0c6-53d6-439a-9e41-52ad442ad9ad",
+   "title": "First Time Seen Remote Named Pipe",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "53ad8e36-f573-46bf-97e4-15ba5bf4bb51",
+   "title": "Password Change on Directory Service Restore Mode (DSRM) Account",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "57b649ef-ff42-4fb0-8bf6-62da243a1708",
+   "title": "Windows Defender Threat Detected",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5aad0995-46ab-41bd-a9ff-724f41114971",
+   "title": "Esentutl Volume Shadow Copy Service Keys",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5b80a791-ad9b-4b75-bcc1-ad4e1e89c200",
+   "title": "File With Suspicious Extension Downloaded Via Bitsadmin",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5bb68627-3198-40ca-b458-49f973db8752",
+   "title": "Rundll32 Execution Without Parameters",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5cb299fc-5fb1-4d07-b989-0644c68b6043",
+   "title": "Suspicious File Download From IP Via Curl.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5cc2cda8-f261-4d88-a2de-e9e193c86716",
+   "title": "Suspicious Processes Spawned by WinRM",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "5cdb711b-5740-4fb2-ba88-f7945027afac",
+   "title": "Rundll32 UNC Path Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "60fc936d-2eb0-4543-8a13-911c750a1dfc",
+   "title": "Interactive AT Job",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "611eab06-a145-4dfa-a295-3ccc5c20f59a",
+   "title": "Mimikatz DC Sync",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "614a7e17-5643-4d89-b6fe-f9df1a79641c",
+   "title": "Wmiprvse Wbemcomn DLL Hijack - File",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "614cf376-6651-47c4-9dcc-6b9527f749f4",
+   "title": "Suspicious Scheduled Task Update",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "61a7697c-cb79-42a8-a2ff-5f0cdfae0130",
+   "title": "Potential CobaltStrike Service Installations - Registry",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "6360757a-d460-456c-8b13-74cf0e60cceb",
+   "title": "Potential DLL Sideloading Via comctl32.dll",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "637f689e-b4a5-4a86-be0e-0100a0a33ba2",
+   "title": "HackTool - EfsPotato Named Pipe Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "646ea171-dded-4578-8a4d-65e9822892e3",
+   "title": "Process Memory Dump Via Comsvcs.DLL",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "674202d0-b22a-4af4-ae5f-2eda1f3da1af",
+   "title": "Bypass UAC Using Event Viewer",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "67f113fa-e23d-4271-befa-30113b3e08b1",
+   "title": "Suspicious JavaScript Execution Via Mshta.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "68578b43-65df-4f81-9a9b-92f32711a951",
+   "title": "UAC Bypass Using Windows Media Player - File",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "69bd9b97-2be2-41b6-9816-fb08757a4d1a",
+   "title": "Potentially Suspicious Execution From Parent Process In Public Folder",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "69ca12af-119d-44ed-b50f-a47af0ebc364",
+   "title": "LSASS Process Memory Dump Creation Via Taskmgr.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "6b98b92b-4f00-4f62-b4fe-4d1920215771",
+   "title": "Potential DLL Sideloading Of Non-Existent DLLs From System Folders",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "6e90ae7a-7cd3-473f-a035-4ebb72d961da",
+   "title": "PCRE.NET Package Temp Files",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "6f0947a4-1c5e-4e0d-8ac7-53159b8f23ca",
+   "title": "Potentially Suspicious Child Process Of Regsvr32",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "724ea201-6514-4f38-9739-e5973c34f49a",
+   "title": "Bypass UAC Using SilentCleanup Task",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "737e618a-a410-49b5-bec3-9e55ff7fbc15",
+   "title": "Suspicious Calculator Usage",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "754ed792-634f-40ae-b3bc-e0448d33f695",
+   "title": "Suspicious PowerShell Parent Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7707a579-e0d8-4886-a853-ce47e4575aaa",
+   "title": "Wmiprvse Wbemcomn DLL Hijack",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "77564cc2-7382-438b-a7f6-395c2ae53b9a",
+   "title": "Remote Thread Created In KeePass.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "782d6f3e-4c5d-4b8c-92a3-1d05fed72e63",
+   "title": "RDP Port Forwarding Rule Added Via Netsh.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7892ec59-c5bb-496d-8968-e5d210ca3ac4",
+   "title": "DPAPI Backup Keys And Certificate Export Activity IOC",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "78d5cab4-557e-454f-9fb9-a222bd0d5edc",
+   "title": "External Remote SMB Logon from Public IP",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "79ce34ca-af29-4d0e-b832-fc1b377020db",
+   "title": "Whoami.EXE Execution From Privileged Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "79f4ede3-402e-41c8-bc3e-ebbf5f162581",
+   "title": "HackTool - Empire PowerShell Launch Parameters",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7aaaf4b8-e47c-4295-92ee-6ed40a6f60c8",
+   "title": "Vulnerable Driver Load",
+   "import": 422,
+   "error": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed\",\"details\":[{\"loc\":[\"body\",\"yaml\"],\"msg\":\"String should have at most 131072 characters\"}]},\"meta\":{\"request_id\":\"req_01M6VRD04VHP4NZFKDPY4CWQ0H\"}}"
+  },
+  {
+   "id": "7b449a5e-1db5-4dd0-a2dc-4e3a67282538",
+   "title": "Hidden Local User Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7c0dcd3d-acf8-4f71-9570-f448b0034f94",
+   "title": "PsExec Service Child Process Execution as LOCAL SYSTEM",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7d0d0329-0ef1-4e84-a9f5-49500f9d7c6c",
+   "title": "Malicious PowerShell Commandlets - PoshModule",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7ec2c172-dceb-4c10-92c9-87c1881b7e18",
+   "title": "HackTool - Rubeus Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "7f741dcf-fc22-4759-87b4-9ae8376676a2",
+   "title": "Bypass UAC via Fodhelper.exe",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "80fc36aa-945e-4181-89f2-2f907ab6775d",
+   "title": "UAC Bypass Using IEInstal - Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "8202070f-edeb-4d31-a010-a26c72ac5600",
+   "title": "Suspicious Process By Web Server Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "828af599-4c53-4ed2-ba4a-a9f835c434ea",
+   "title": "Fax Service DLL Search Order Hijack",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "843544a7-56e0-4dcc-a44f-5cc266dd97d6",
+   "title": "Meterpreter or Cobalt Strike Getsystem Service Installation - System",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "84b0a8f3-680b-4096-a45b-e9a89221727c",
+   "title": "PCRE.NET Package Image Load",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "84c174ab-d3ef-481f-9c86-a50d0b8e3edb",
+   "title": "PowerShell Get-Process LSASS in ScriptBlock",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "8518ed3d-f7c9-4601-a26c-f361a4256a0c",
+   "title": "Suspicious Download From File-Sharing Website Via Bitsadmin",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "85b0b087-eddf-4a2b-b033-d771fa2b9775",
+   "title": "PowerShell Download and Execution Cradles",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "869b9ca7-9ea2-4a5a-8325-e80e62f75445",
+   "title": "Suspicious Child Process Of SQL Server",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "89819aa4-bbd6-46bc-88ec-c7f7fe30efa6",
+   "title": "Malicious PowerShell Commandlets - ScriptBlock",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "89a9a0e0-f61a-42e5-8957-b1479565a658",
+   "title": "UAC Bypass WSReset",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "89ca78fd-b37c-4310-b3d3-81a023f83936",
+   "title": "Schtasks Creation Or Modification With SYSTEM Privileges",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "8a582fe2-0882-4b89-a82a-da6b2dc32937",
+   "title": "Suspicious WmiPrvSE Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "8bc64091-6875-4881-aaf9-7bd25b5dda08",
+   "title": "Suspicious Process Patterns NTDS.DIT Exfil",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "8c3c76ca-8f8b-4b1d-aaf3-81aebcd367c9",
+   "title": "Creation Exe for Service with Unquoted Path",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "92fa78e7-4d39-45f1-91a3-8b23f3f1088d",
+   "title": "Potential Startup Shortcut Persistence Via PowerShell.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "93a19907-d4f9-4deb-9f91-aac4692776a6",
+   "title": "UAC Bypass Using .NET Code Profiler on MMC",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "93d94efc-d7ad-4161-ad7d-1638c4f908d8",
+   "title": "HackTool - Dumpert Process Dumper Default File",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "966315ef-c5e1-4767-ba25-fce9c8de3660",
+   "title": "Suspicious Environment Variable Has Been Registered",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "97a80ec7-0e2f-4d05-9ef4-65760e634f6b",
+   "title": "Security Privileges Enumeration Via Whoami.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "99b7460d-c9f1-40d7-a316-1f36f61d52ee",
+   "title": "Cscript/Wscript Uncommon Script Extension Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9a4ff3b8-6187-4fd2-8e8b-e0eae1129495",
+   "title": "SysKey Registry Keys Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9bd012ee-0dff-44d7-84a0-aa698cfd87a3",
+   "title": "LSASS Memory Access by Tool With Dump Keyword In Name",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9bd04a79-dabe-4f1f-a5ff-92430265c96b",
+   "title": "Privilege Escalation via Named Pipe Impersonation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9c226817-8dc9-46c2-a58d-66655aafd7dc",
+   "title": "Modify User Shell Folders Startup Value",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9e099d99-44c2-42b6-a6d8-54c3545cab29",
+   "title": "HackTool - Mimikatz Kirbi File Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "9e3cb244-bdb8-4632-8c90-6079c8f4f16d",
+   "title": "Important Scheduled Task Deleted or Disabled",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a2e5019d-a658-4c6a-92bf-7197b54e2cae",
+   "title": "PowerShell Scripts Installed as Services",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a49fa4d5-11db-418c-8473-1e014a8dd462",
+   "title": "Lsass Memory Dump via Comsvcs DLL",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a5a2d357-1ab8-4675-a967-ef9990a59391",
+   "title": "LSASS Process Memory Dump Files",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a642964e-bead-4bed-8910-1bb4d63e3b4d",
+   "title": "HackTool - Mimikatz Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a743ceba-c771-4d75-97eb-8a90f7f4844c",
+   "title": "UAC Bypass Using PkgMgr and DISM",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "a7c3d773-caef-227e-a7e7-c2f13c622329",
+   "title": "Bad Opsec Defaults Sacrificial Processes With Improper Arguments",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "aa35a627-33fb-4d04-a165-d33b4afca3e8",
+   "title": "Remote LSASS Process Access Through Windows Remote Management",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "aa3a6f94-890e-4e22-b634-ffdfd54792cc",
+   "title": "Suspicious Binary In User Directory Spawned From Office Application",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ab9e3b40-0c85-4ba1-aede-455d226fd124",
+   "title": "Suspicious Redirection to Local Admin Share",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ae7fbf8e-f3cb-49fd-8db4-5f3bed522c71",
+   "title": "Suspicious PowerShell Invocations - Specific",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b210394c-ba12-4f89-9117-44a2464b9511",
+   "title": "SMB Create Remote File Admin Share",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b2317cfa-4a47-4ead-b3ff-297438c0bc2d",
+   "title": "HackTool - SharpView Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b3503044-60ce-4bf4-bbcb-e3db98788823",
+   "title": "DLL Load via LSASS",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b697e69c-746f-4a86-9f59-7bfff8eab881",
+   "title": "UAC Bypass Using Disk Cleanup",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b6d235fc-1d38-4b12-adbe-325f06728f37",
+   "title": "CMSTP Execution Registry Event",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b6f91281-20aa-446a-b986-38a92813a18f",
+   "title": "DLL Search Order Hijackig Via Additional Space in Path",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b7e2a8d4-74bb-4b78-adc9-3f92af2d4829",
+   "title": "Reg Add Suspicious Paths",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b8fd0e93-ff58-4cbd-8f48-1c114e342e62",
+   "title": "Windows Binaries Write Suspicious Extensions",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b98d0db6-511d-45de-ad02-e82a98729620",
+   "title": "Remotely Hosted HTA File Executed Via Mshta.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "b9d9cc83-380b-4ba3-8d8f-60c0e7e2930c",
+   "title": "Suspicious PowerShell Encoded Command Patterns",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "baca5663-583c-45f9-b5dc-ea96a22ce542",
+   "title": "Sticky Key Like Backdoor Usage - Registry",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "bb58aa4a-b80b-415a-a2c0-2f65a4c81009",
+   "title": "Suspicious Desktopimgdownldr Command",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "bbb80e91-5746-4fbe-8898-122e2cafdbf4",
+   "title": "Suspicious PowerShell Invocations - Generic - PowerShell Module",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "bdd8157d-8e85-4397-bb82-f06cc9c71dbb",
+   "title": "UAC Bypass Using IEInstal - File",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "be344333-921d-4c4d-8bb8-e584cf584780",
+   "title": "Potentially Suspicious Event Viewer Child Process",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "bed2a484-9348-4143-8a8a-b801c979301c",
+   "title": "Webshell Detection With Command Line Keywords",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c260b6db-48ba-4b4a-a76f-2f67644e99d2",
+   "title": "HackTool - Covenant PowerShell Launcher",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c39f0c81-7348-4965-ab27-2fde35a1b641",
+   "title": "DCOM InternetExplorer.Application Iertutil DLL Hijack - Security",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c462f537-a1e3-41a6-b5fc-b2c2cef9bf82",
+   "title": "Suspicious PsExec Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c73124a7-3e89-44a3-bdc1-25fe4df754b1",
+   "title": "Copy From VolumeShadowCopy Via Cmd.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c74c0390-3e20-41fd-a69a-128f0275a5ea",
+   "title": "Cab File Extraction Via Wusa.EXE From Potentially Suspicious Paths",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c8da0dfd-4ed0-4b68-962d-13c9c884384e",
+   "title": "Potential Credential Dumping Via LSASS Process Clone",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "c947b146-0abc-4c87-9c64-b17e9d7274a2",
+   "title": "Shadow Copies Deletion Using Operating Systems Utilities",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ca2092a1-c273-4878-9b4b-0d60115bf5ea",
+   "title": "Suspicious Encoded PowerShell Command Line",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ca8b77a9-d499-4095-b793-5d5f330d450e",
+   "title": "PowerShell Credential Prompt",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "cbec226f-63d9-4eca-9f52-dfb6652f24df",
+   "title": "Suspicious Process Parents",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "cc36992a-4671-4f21-a91d-6c2b72a2edf5",
+   "title": "Suspicious Eventlog Clearing or Configuration Change Activity",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "cc7abbd0-762b-41e3-8a26-57ad50d2eea3",
+   "title": "MSHTA Execution with Suspicious File Extensions",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d0d2f720-d14f-448d-8242-51ff396a334e",
+   "title": "HackTool - Generic Process Access",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d29ada0f-af45-4f27-8f32-f7b77c3dbc4e",
+   "title": "HackTool - SysmonEnte Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d38d2fa4-98e6-4a24-aff1-410b0c9ad177",
+   "title": "HackTool - UACMe Akagi Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d3abac66-f11c-4ed0-8acb-50cc29c97eed",
+   "title": "NetNTLM Downgrade Attack",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d522eca2-2973-4391-a3e0-ef0374321dae",
+   "title": "Abused Debug Privilege by Arbitrary Parent Processes",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d5601f8c-b26f-4ab0-9035-69e11a8d4ad2",
+   "title": "CobaltStrike Named Pipe",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d67572a0-e2ec-45d6-b8db-c100d14b8ef2",
+   "title": "NetNTLM Downgrade Attack - Registry",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d797268e-28a9-49a7-b9a8-2f5039011c5c",
+   "title": "Bypass UAC via WSReset.exe",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d7bcd677-645d-4691-a8d4-7a5602b780d1",
+   "title": "Potential PowerShell Command Line Obfuscation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "d99b79d2-0a6f-4f46-ad8b-260b6e17f982",
+   "title": "Security Eventlog Cleared",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e0d6c087-2d1c-47fd-8799-3904103c5a98",
+   "title": "AMSI Bypass Pattern Assembly GetType",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e218595b-bbe7-4ee5-8a96-f32a24ad3468",
+   "title": "Suspicious Curl.EXE Download",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e31033fc-33f0-4020-9a16-faf9b31cbf08",
+   "title": "PUA - Netcat Suspicious Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e32d4572-9826-4738-b651-95fa63747e8a",
+   "title": "Base64 Encoded PowerShell Command Detected",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e32f92d1-523e-49c3-9374-bdb13b46a3ba",
+   "title": "Suspicious Mshta.EXE Execution Patterns",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e6474a1b-5390-49cd-ab41-8d88655f7394",
+   "title": "Renamed Mavinject.EXE Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e66779cc-383e-4224-a3a4-267eeb585c40",
+   "title": "Bypass UAC via CMSTP",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "e81528db-fc02-45e8-8e98-4e84aba1f10b",
+   "title": "Network Connection Initiated Via Notepad.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ecbc5e16-58e0-4521-9c60-eb9a7ea4ad34",
+   "title": "Meterpreter or Cobalt Strike Getsystem Service Installation - Security",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ed5d72a6-f8f4-479d-ba79-02f6a80d7471",
+   "title": "Potential LethalHTA Technique Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ed74fe75-7594-4b4b-ae38-e38e3fd2eb23",
+   "title": "Outbound RDP Connections Over Non-Standard Tools",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ed965133-513f-41d9-a441-e38076a0798f",
+   "title": "Suspicious PowerShell Invocations - Generic",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "efdd8dd5-cee8-4e59-9390-7d4d5e4dd6f6",
+   "title": "Suspicious Program Names",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f0540f7e-2db3-4432-b9e0-3965486744bc",
+   "title": "Legitimate Application Dropped Executable",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f1f3bf22-deb2-418d-8cce-e1a45e46a5bd",
+   "title": "MMC20 Lateral Movement",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f2c64357-b1d2-41b7-849f-34d2682c0fad",
+   "title": "Suspicious Command Patterns In Scheduled Task Creation",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f354eba5-623b-450f-b073-0b5b2773b6aa",
+   "title": "Potential DCOM InternetExplorer.Application DLL Hijack - Image Load",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f57f8d16-1f39-4dcb-a604-6c73d9b54b3d",
+   "title": "Sensitive File Access Via Volume Shadow Copy Backup",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f5d19838-41b5-476c-98d8-ba8af4929ee2",
+   "title": "LOL-Binary Copied From System Directory",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "f6c68d5f-e101-4b86-8c84-7d96851fd65c",
+   "title": "T1047 Wmiprvse Wbemcomn DLL Hijack",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "fc4f4817-0c53-4683-a4ee-b17a64bc1039",
+   "title": "Suspicious Desktopimgdownldr Target File",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "fd877b94-9bb5-4191-bb25-d79cbd93c167",
+   "title": "Dumping of Sensitive Hives Via Reg.EXE",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "fe3ac066-98bb-432a-b1e7-a5229cb39d4a",
+   "title": "Malicious Named Pipe Created",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "fecfd1a1-cc78-4313-a1ea-2ee2e8ec27a7",
+   "title": "PowerShell Logging Disabled Via Registry Key Tampering",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ff23ffbc-3378-435e-992f-0624dcf93ab4",
+   "title": "HackTool - PurpleSharp Execution",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  },
+  {
+   "id": "ffa6861c-4461-4f59-8a41-578c39f3f23e",
+   "title": "LSASS Dump Keyword In CommandLine",
+   "import": 201,
+   "test": {
+    "http": 200,
+    "passed": true
+   },
+   "promote": {
+    "request": 200,
+    "approve": 200,
+    "status": "production"
+   }
+  }
+ ]
+}

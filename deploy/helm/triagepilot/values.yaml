@@ -173,7 +173,10 @@ datasets:
   size: 2Gi
   fetch:
     enabled: true
-    only: [mitre-cti, sigma, cisa-kev, otrf-mordor, evtx-attack]   # abusech needs your own Auth-Key (a Secret named by authKeySecret), so it is not in the default set
+    # Production default: the three sources under permissive terms. NOT in the default (licence, decided 2026-11-08): `evtx-attack` (EVTX-ATTACK-SAMPLES, GPL-3.0 test data) and `otrf-mordor`
+    # (OTRF Security-Datasets); both stay available as an opt-in for a lab or test cluster: add them to `only` (the replay and detector proofs read them), accepting their licences.
+    # `abusech` needs your own Auth-Key (a Secret named by authKeySecret), so it is not in the default set either.
+    only: [mitre-cti, sigma, cisa-kev]
     authKeySecret: ""            # optional Secret with key ABUSECH_AUTH_KEY; add `abusech` to `only` to use it
     image: public.ecr.aws/docker/library/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     backoffLimit: 2

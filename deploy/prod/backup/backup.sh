@@ -21,8 +21,10 @@ PGPASSWORD=$(cat "${TP_BACKUP_DB_PASSWORD_FILE:?}")
 export PGPASSWORD
 RECIPIENT=$(cat "${TP_BACKUP_AGE_RECIPIENT_FILE:?}")
 S3_SECRET=$(cat "${TP_S3_SECRET_KEY_FILE:?}")
-S3_ENDPOINT=${TP_S3_ENDPOINT:-http://minio:9000}
-export MC_HOST_tp="$(echo "$S3_ENDPOINT" | sed "s#://#://${TP_S3_ACCESS_KEY:?}:${S3_SECRET}@#")"
+# S3 client: rclone, remote `tp` from the environment (TP_S3_PROVIDER: Other = MinIO and most S3 clones, AWS for Amazon S3)
+export RCLONE_CONFIG_TP_TYPE=s3 RCLONE_CONFIG_TP_PROVIDER="${TP_S3_PROVIDER:-Other}" RCLONE_CONFIG_TP_ENDPOINT="${TP_S3_ENDPOINT:-http://minio:9000}" \
+  RCLONE_CONFIG_TP_ACCESS_KEY_ID="${TP_S3_ACCESS_KEY:?}" RCLONE_CONFIG_TP_SECRET_ACCESS_KEY="$S3_SECRET" RCLONE_CONFIG_TP_ENV_AUTH=false RCLONE_CONFIG_TP_NO_CHECK_BUCKET=true \
+  RCLONE_LOG_LEVEL=ERROR RCLONE_CONFIG=/dev/null
 
 metric() {  # metric NAME VALUE  (keeps the other lines)
   f="$M/metrics"; touch "$f"
@@ -74,17 +76,17 @@ rows=$(awk '{s+=$2} END {print s+0}' "$W/manifest.txt")
 printf 'created_at=%s\nsha256=%s\nsize_bytes=%s\nalembic_head=%s\ntables=%s\nrows=%s\nencryption=age-x25519\nformat=pg_dump-custom\n' \
   "$ts" "$sha" "$size" "$head" "$tables" "$rows" > "$W/meta"
 
-mc cp --quiet "$W/dump.age" "tp/$BUCKET/$key.dump.age" > /dev/null || fail "upload of the dump failed"
-mc cp --quiet "$W/manifest.txt" "tp/$BUCKET/$key.manifest.txt" > /dev/null || fail "upload of the manifest failed"
-mc cp --quiet "$W/meta" "tp/$BUCKET/$key.meta" > /dev/null || fail "upload of the metadata failed"
+rclone copyto "$W/dump.age" "tp:$BUCKET/$key.dump.age" > /dev/null || fail "upload of the dump failed"
+rclone copyto "$W/manifest.txt" "tp:$BUCKET/$key.manifest.txt" > /dev/null || fail "upload of the manifest failed"
+rclone copyto "$W/meta" "tp:$BUCKET/$key.meta" > /dev/null || fail "upload of the metadata failed"
 # read-back check: the stored object has the hash we computed
-remote=$(mc cat "tp/$BUCKET/$key.dump.age" | sha256sum | cut -d' ' -f1) || fail "read-back failed"
+remote=$(rclone cat "tp:$BUCKET/$key.dump.age" | sha256sum | cut -d' ' -f1) || fail "read-back failed"
 [ "$remote" = "$sha" ] || fail "read-back hash mismatch"
 rm -f "$W/dump.age"
 
 deleted=0
 if [ "$DAYS" -gt 0 ]; then
-  deleted=$(mc rm --recursive --force --older-than "${DAYS}d" "tp/$BUCKET/$PREFIX/" 2>/dev/null | grep -c "Removed" || true)
+  deleted=$(rclone delete --min-age "${DAYS}d" --log-level INFO "tp:$BUCKET/$PREFIX/" 2>&1 | grep -c ": Deleted$" || true)
 fi
 end=$(date +%s)
 metric tp_backup_last_run_success 1

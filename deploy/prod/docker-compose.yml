@@ -617,15 +617,14 @@ services:
     cap_add: [CHOWN]
     restart: "no"
 
-  minio-setup:
-    image: tp-prod-backup:${TP_IMAGE_TAG:-local}
-    build: &backup-build
-      context: ../..
-      dockerfile: deploy/prod/backup/Dockerfile
-      args:
-        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
-    command: ["/usr/local/bin/minio_setup.sh"]
+  minio-setup:  # buckets, users and policies through the MinIO admin API: the upstream mc image (AGPL, NOT in any image built here), same fork and release family as the server above
+    image: ${TP_MINIO_MC_IMAGE:-pgsty/mc:RELEASE.2026-10-26T00-00-00Z@sha256:ce62c9053c69ce12a527a322345b5ad9f44b5f8a7b8189f82e516f2e3f30f1d8}
+    user: "10004:10004"
+    entrypoint: ["/bin/sh", "/minio_setup.sh"]
+    volumes: ["./backup/minio_setup.sh:/minio_setup.sh:ro"]
     environment:
+      HOME: /tmp
+      MC_CONFIG_DIR: /tmp/.mc
       MINIO_ROOT_USER: ${TP_MINIO_ROOT_USER:-tp-root}
       MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_root_password
       TP_MINIO_BACKUP_SECRET_FILE: /run/secrets/minio_backup_secret_key
@@ -643,7 +642,11 @@ services:
   backup:  # scheduled encrypted pg_dump -> S3, retention, metrics on :9188
     <<: *hardening
     image: tp-prod-backup:${TP_IMAGE_TAG:-local}
-    build: *backup-build
+    build: &backup-build
+      context: ../..
+      dockerfile: deploy/prod/backup/Dockerfile
+      args:
+        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     environment:
       TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
       TP_BACKUP_AGE_RECIPIENT_FILE: /run/secrets/backup_age_recipient
@@ -664,7 +667,9 @@ services:
       migrate: {condition: service_completed_successfully}
     deploy:
       resources:
-        limits: {cpus: "1.0", memory: 256M}
+        # memory counts the /work tmpfs (the encrypted dump is written there: 452 MB at 8.8 GB of data, up to TP_BACKUP_WORKDIR_SIZE): 256M got the dump killed by the cgroup OOM killer ("Killed",
+        # pg_dump | age failed, 2026-11-08) whenever swap did not absorb the tmpfs pages. The limit is a ceiling, not a reservation: pg_dump and age themselves use a few MB.
+        limits: {cpus: "1.0", memory: "${TP_BACKUP_MEMORY:-1280M}"}
 
   mailhog:  # SMTP stand-in (alerts, notifications, IdP mail); UI on 127.0.0.1:${TP_MAILHOG_UI_PORT}
     <<: *hardening

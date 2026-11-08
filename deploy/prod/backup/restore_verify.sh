@@ -9,19 +9,21 @@ set -o pipefail
 up() { awk '{print $1}' /proc/uptime; }
 W=/work; mkdir -p "$W"
 S3_SECRET=$(cat "${TP_S3_SECRET_KEY_FILE:?}")
-export MC_HOST_tp="$(echo "${TP_S3_ENDPOINT:-http://minio:9000}" | sed "s#://#://${TP_S3_ACCESS_KEY:?}:${S3_SECRET}@#")"
+export RCLONE_CONFIG_TP_TYPE=s3 RCLONE_CONFIG_TP_PROVIDER="${TP_S3_PROVIDER:-Other}" RCLONE_CONFIG_TP_ENDPOINT="${TP_S3_ENDPOINT:-http://minio:9000}" \
+  RCLONE_CONFIG_TP_ACCESS_KEY_ID="${TP_S3_ACCESS_KEY:?}" RCLONE_CONFIG_TP_SECRET_ACCESS_KEY="$S3_SECRET" RCLONE_CONFIG_TP_ENV_AUTH=false RCLONE_CONFIG_TP_NO_CHECK_BUCKET=true \
+  RCLONE_LOG_LEVEL=ERROR RCLONE_CONFIG=/dev/null
 BUCKET=${TP_BACKUP_BUCKET:-tp-backups}; PREFIX=${TP_BACKUP_PREFIX:-postgres}
 obj=${TP_DRILL_OBJECT:-latest}
 if [ "$obj" = latest ]; then
-  name=$(mc ls "tp/$BUCKET/$PREFIX/" | sed -n 's/.* \(tp-[0-9TZ]*\.dump\.age\)$/\1/p' | sort | tail -1)
+  name=$(rclone lsf "tp:$BUCKET/$PREFIX/" | sed -n 's/^\(tp-[0-9TZ]*\.dump\.age\)$/\1/p' | sort | tail -1)
   [ -n "$name" ] || { echo "DRILL error=no-backup-found"; exit 1; }
   obj="$BUCKET/$PREFIX/$name"
 fi
 base=${obj%.dump.age}
 t0=$(up)
-mc cp --quiet "tp/$obj" "$W/dump.age" >/dev/null
-mc cp --quiet "tp/$base.manifest.txt" "$W/source.manifest.txt" >/dev/null
-mc cp --quiet "tp/$base.meta" "$W/meta" >/dev/null
+rclone copyto "tp:$obj" "$W/dump.age" >/dev/null
+rclone copyto "tp:$base.manifest.txt" "$W/source.manifest.txt" >/dev/null
+rclone copyto "tp:$base.meta" "$W/meta" >/dev/null
 t_fetch=$(up)
 want=$(sed -n 's/^sha256=//p' "$W/meta"); got=$(sha256sum "$W/dump.age" | cut -d' ' -f1)
 [ "$want" = "$got" ] && echo "DRILL sha256=match" || { echo "DRILL sha256=MISMATCH"; exit 1; }

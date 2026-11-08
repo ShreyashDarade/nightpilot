@@ -96,6 +96,13 @@ if not by_pkg:
 head += ["3. Operating-system packages (Debian/Alpine, shipped as separate programs and libraries by the base image) with a non-permissive licence entry: " + ", ".join(f"{i} {n}" for i, n in sorted(os_n.items())),
          "   (the OS count is NOT a count of GPL programs: Trivy reads the distribution's copyright file, which lists EVERY licence found anywhere in the source package, e.g. libssl3t64 is listed with GPL-1.0 because",
          "   of perl build scripts in the OpenSSL source tree; the library itself is Apache-2.0. Treat section 3 as a notice inventory, not as a finding per package.)", ""]
+notes = []
+if any(pk == "pyphen" for (_, pk) in lang):
+    notes.append("   pyphen (WeasyPrint's hyphenation, pdf image) is tri-licensed GPL-2.0+ / LGPL-2.0+ / MPL-1.1; this product uses it under its MPL / LGPL option (decided 2026-11-09).")
+if any(pk in ("liblzma5", "xz-utils") for imgs in rows.values() for (_, pk, _) in imgs):
+    notes.append("   liblzma5 / xz-utils show licence \"none\": a gap in the Debian package metadata, not a finding (xz-utils is public domain / 0BSD for the library).")
+if notes:
+    head += ["NOTES"] + notes + [""]
 lines[5:5] = head
 order = ["AGPL (network copyleft)", "SSPL (network copyleft)", "restricted / non-open", "GPL (copyleft)", "UNKNOWN", "LGPL (weak copyleft)", "weak copyleft (file level)", "UNCLASSIFIED (not on the permissive list; read it)"]
 for cls in order:

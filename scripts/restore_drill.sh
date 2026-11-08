@@ -10,6 +10,7 @@
 #
 #   sh scripts/restore_drill.sh [--object tp-backups/postgres/tp-<ts>.dump.age] [--keep]
 # Env: DOCKER (default docker), TP_COMPOSE_PROJECT (default tp-prod).
+#      TP_IMAGE_TAG (default local) = the tag of the postgres and api images; TP_BACKUP_IMAGE_TAG = the tag of the backup image if it differs (default: TP_IMAGE_TAG).
 set -eu
 D=${DOCKER:-docker}
 P=${TP_COMPOSE_PROJECT:-tp-prod}
@@ -42,7 +43,7 @@ od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$TMP/owner"; od -An -tx1 -N24 /de
 TMPW=$TMP; command -v cygpath >/dev/null 2>&1 && TMPW=$(cygpath -m "$TMP")
 $D run -d --name "$DRILL_PG" --network "$NET" --label tp.drill=1 \
   -e POSTGRES_USER=triagepilot -e POSTGRES_DB=triagepilot -e POSTGRES_PASSWORD_FILE=/run/drill/owner -e TP_APP_DB_PASSWORD_FILE=/run/drill/app \
-  -v "$TMPW:/run/drill:ro" -v "$INITDB:/docker-entrypoint-initdb.d/01-app-role.sh:ro" tp-prod-postgres:local >/dev/null
+  -v "$TMPW:/run/drill:ro" -v "$INITDB:/docker-entrypoint-initdb.d/01-app-role.sh:ro" tp-prod-postgres:${TP_IMAGE_TAG:-local} >/dev/null
 for _ in $(seq 1 90); do
   $D exec "$DRILL_PG" psql -qAt -U triagepilot -d triagepilot -c "select 1 from pg_roles where rolname='triagepilot_app'" 2>/dev/null | grep -q 1 && break; sleep 1
 done
@@ -57,14 +58,14 @@ $D run --rm --network "$NET" --user 0 \
   -e TP_S3_ENDPOINT=http://minio:9000 \
   -v "$TMPW:/run/drill:ro" -v "$SECRETS/backup_age_identity:/run/keys/backup_age_identity:ro" \
   -v "$SECRETS/minio_backup_secret_key:/run/keys/minio_backup_secret_key:ro" -v "$VERIFY:/usr/local/bin/restore_verify.sh:ro" \
-  --tmpfs /work:size=2g tp-prod-backup:local /bin/sh /usr/local/bin/restore_verify.sh | tee "$TMP/drill.out"
+  --tmpfs /work:size=2g tp-prod-backup:${TP_BACKUP_IMAGE_TAG:-${TP_IMAGE_TAG:-local}} /bin/sh /usr/local/bin/restore_verify.sh | tee "$TMP/drill.out"
 rc=$?
 set -e
 t_restored=$(now)
 
 echo "== 5. migrations check on the restored database"
 owner_pw=$(cat "$TMP/owner")
-mig() { $D run --rm --network "$NET" -e TP_ENV=test -e TP_MIGRATION_DATABASE_URL="postgresql://triagepilot:$owner_pw@$DRILL_PG:5432/triagepilot" --entrypoint alembic tp-prod-api:local "$@" 2>/dev/null | awk '{print $1}' | tr -d '\r'; }
+mig() { $D run --rm --network "$NET" -e TP_ENV=test -e TP_MIGRATION_DATABASE_URL="postgresql://triagepilot:$owner_pw@$DRILL_PG:5432/triagepilot" --entrypoint alembic tp-prod-api:${TP_IMAGE_TAG:-local} "$@" 2>/dev/null | awk '{print $1}' | tr -d '\r'; }
 head=$(mig heads); cur=$(mig current)
 t_end=$(now)
 if [ -n "$head" ] && [ "$cur" = "$head" ]; then echo "DRILL migrations=at-head ($cur)"; mrc=0; else echo "DRILL migrations=MISMATCH (current '$cur', build head '$head')"; mrc=1; fi

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
+from tp_detectors.base import expiry_at, trim_oldest
 
 from triagepilot_api.db.models import DetectorStateRow
 
@@ -55,7 +56,7 @@ class BoundState:
         return e.value is not None and not (e.expires_at is not None and e.expires_at <= self._now)
 
     def _expiry(self, ttl_s: int | None, old: Any = None) -> Any:  # noqa: ANN401
-        return self._now + timedelta(seconds=ttl_s) if ttl_s is not None else old
+        return expiry_at(self._now, ttl_s, old)
 
     @staticmethod
     def _put(e: _Entry, value: Any, expires_at: Any) -> None:  # noqa: ANN401
@@ -66,7 +67,8 @@ class BoundState:
         return copy.deepcopy(e.value.get("v")) if self._live(e) else None
 
     def set(self, key: str, value: Any, ttl_s: int | None = None) -> None:  # noqa: ANN401
-        self._put(self._entry(key), copy.deepcopy(value), self._expiry(ttl_s))
+        e = self._entry(key)
+        self._put(e, copy.deepcopy(value), self._expiry(ttl_s, e.expires_at if ttl_s is not None and self._live(e) else None))
 
     def incr(self, key: str, by: int = 1, ttl_s: int | None = None) -> int:
         e = self._entry(key)
@@ -81,8 +83,7 @@ class BoundState:
         live = self._live(e)
         items = list(e.value.get("v") or []) if live else []
         items.append(copy.deepcopy(item))
-        if len(items) > max_len:
-            del items[: len(items) - max_len]
+        items = trim_oldest(items, max_len)
         self._put(e, items, self._expiry(ttl_s, e.expires_at if live else None))
         return copy.deepcopy(items)
 

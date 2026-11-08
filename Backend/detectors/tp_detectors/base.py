@@ -17,9 +17,9 @@ id so a repeat of the same behaviour updates the same alert instead of opening a
 STATE STORE (bound; the API implements it on the ``detector_state`` table, ``InMemoryStateBackend`` here has the same semantics):
 
     get(key) -> Any | None                      a JSON value, or None if absent or expired
-    set(key, value, ttl_s=None)                 store a JSON value; ttl_s counts from ``now``
+    set(key, value, ttl_s=None)                 store a JSON value; ttl_s counts from ``now`` (the event time), and a key never expires earlier than a newer event already made it (a late event cannot shorten it)
     incr(key, by=1, ttl_s=None) -> int          add to a number (a missing or expired key starts at 0), return the new value
-    append(key, item, max_len, ttl_s=None) -> list   append a JSON item, keep only the newest ``max_len`` (state never grows without bound), return the resulting list oldest-first
+    append(key, item, max_len, ttl_s=None) -> list   append a JSON item, keep only the newest ``max_len`` BY EVENT TIME (the oldest ``t`` is dropped, so a late event never evicts newer ones; state never grows without bound), return the resulting list in arrival order
 
 Every ``append``ed item should carry its own event time (the helper ``stamp`` does: ``{"t": epoch_seconds, "id": event_id, ...}``) so a detector can compute windows with ``window(items, now_ts, window_s)``.
 Events normally arrive in non-decreasing event time per key; a late event is appended in arrival order and windows are always anchored at the event being evaluated.
@@ -142,6 +142,31 @@ def _copy(v: Any) -> Any:  # noqa: ANN401
     return v
 
 
+def expiry_at(now: datetime, ttl_s: int | None, old: datetime | None = None) -> datetime | None:
+    """Expiry of a state key written at event time ``now``: ``now + ttl_s``, but never earlier than the expiry a newer event already gave it (a late event must not shorten a key's life); no ttl keeps ``old``."""
+    if ttl_s is None:
+        return old
+    new = now + timedelta(seconds=ttl_s)
+    return new if old is None or new >= old else old
+
+
+def trim_oldest(items: list[Any], max_len: int) -> list[Any]:
+    """Keep ``max_len`` items by dropping the OLDEST BY EVENT TIME (``item["t"]``; ties drop the earlier arrival), so a late, older event can never evict newer ones. Items without a numeric ``t`` fall back
+    to dropping the oldest arrivals. Surviving items keep their arrival order. In-order streams are unchanged (the oldest is the first)."""
+    extra = len(items) - max_len
+    if extra <= 0:
+        return items
+    try:
+        if extra == 1:
+            del items[min(range(len(items)), key=lambda i: items[i]["t"])]
+            return items
+        drop = set(sorted(range(len(items)), key=lambda i: (items[i]["t"], i))[:extra])
+    except (TypeError, KeyError):
+        del items[:extra]
+        return items
+    return [x for i, x in enumerate(items) if i not in drop]
+
+
 class InMemoryStateBackend:
     """The reference implementation of the state semantics (the API backs the same interface with Postgres). Thread-safe, bounded (``append`` keeps max_len), deterministic (nothing reads a clock)."""
 
@@ -173,7 +198,7 @@ class _BoundState:
         return hit
 
     def _expiry(self, ttl_s: int | None, old: datetime | None = None) -> datetime | None:
-        return self._now + timedelta(seconds=ttl_s) if ttl_s is not None else old
+        return expiry_at(self._now, ttl_s, old)
 
     def get(self, key: str) -> Any | None:  # noqa: ANN401
         with self._b.lock:
@@ -182,7 +207,8 @@ class _BoundState:
 
     def set(self, key: str, value: Any, ttl_s: int | None = None) -> None:  # noqa: ANN401
         with self._b.lock:
-            self._b.data[(*self._scope, key)] = (_copy(value), self._expiry(ttl_s))
+            hit = self._slot(key)
+            self._b.data[(*self._scope, key)] = (_copy(value), self._expiry(ttl_s, hit[1] if hit is not None and ttl_s is not None else None))
 
     def incr(self, key: str, by: int = 1, ttl_s: int | None = None) -> int:
         with self._b.lock:
@@ -196,8 +222,7 @@ class _BoundState:
             hit = self._slot(key)
             items = list(hit[0]) if hit is not None else []
             items.append(_copy(item))
-            if len(items) > max_len:
-                del items[: len(items) - max_len]
+            items = trim_oldest(items, max_len)
             self._b.data[(*self._scope, key)] = (items, self._expiry(ttl_s, hit[1] if hit is not None else None))
             return _copy(items)
 

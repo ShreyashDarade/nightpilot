@@ -46,8 +46,9 @@ class Beaconing(Detector):
     version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ('n=1 and borderline (Empire C2 in APT3: powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s), jitter 0.249 vs limit 0.25; threshold unchanged. '
-                  'Before 1.0.1 the verdict depended on arrival order (a real in-process ingest fired, the live stack did not; shuffled batches 0 of 30 fired): fixed by ending the window at the newest connection and sorting by event time. '
-                  'After the fix: 30 of 30 shuffled-batch runs fire (jitter ~0.233), all 2,262 single-event deletions still fire, the real-ingest replay fires. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events), unchanged by the fix. '
+                  'Before 1.0.1 the verdict depended on arrival order (a real in-process ingest fired, the live stack did not; shuffled batches 0 of 30 fired): fixed by ending the window at the newest connection and sorting by event time, and by making the state store trim by event time and never shorten a key\'s expiry for a late event. '
+                  'After the fix: 30 of 30 shuffled-batch runs fire (jitter 0.243-0.247), all 2,262 single-event deletions still fire, the real-ingest replay fires. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events), unchanged by the fix. '
+                  'When it first fires depends on which connections have arrived (a late-delivered feed can fire earlier or later than time order); that is inherent, the verdict on the same set of connections is not. '
                   'Only one capture is long enough to hold the required check-ins. Production false-positive rate not measured.')
     attack_ids = ("T1071", "T1071.001", "T1573", "T1095", "T1571")
     required_sources = (SRC_NETWORK,)

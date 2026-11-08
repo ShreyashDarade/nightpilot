@@ -101,6 +101,7 @@ for _r in ("hit", "parsed"):
 CORR_FACTS_ENTRIES = Gauge("tp_correlation_facts_cache_entries", "Alerts whose parsed correlation facts this process holds (bounded by TP_CORRELATION_FACTS_CACHE_SIZE)", registry=REGISTRY)
 CORR_FACTS_ELEMENTS = Gauge("tp_correlation_facts_cache_elements", "Total set members (entities, techniques) plus one per alert held by the facts cache: its memory, at about 7 KB per 70 members (bounded by TP_CORRELATION_FACTS_CACHE_ELEMENTS)", registry=REGISTRY)
 RATE_LIMITED = Counter("tp_rate_limited_total", "Requests refused by a rate limit", ["category", "scope"], registry=REGISTRY)
+CSP_REPORTS = Counter("tp_csp_reports_total", "CSP violation reports received. result: the violated directive (a known name or other), dropped (over the API-wide budget) or unreadable", ["result"], registry=REGISTRY)
 RATE_LIMIT_FALLBACK = Counter("tp_rate_limit_fallback_total", "Rate-limit decisions made from this process's own counters because Redis failed (the effective limit is then per process)", registry=REGISTRY)
 RATE_LIMIT_IN_FALLBACK = Gauge("tp_rate_limit_in_fallback", "1 while the shared Redis limiter is failing and the in-process counters are used, else 0", registry=REGISTRY)
 AUTH_EVENTS = Counter("tp_auth_events_total", "Sign-in related events", ["method", "result"], registry=REGISTRY)

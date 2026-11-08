@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 log = logging.getLogger("triagepilot.admission")
 
 TIER0_PREFIXES = ("/internal/v1/", "/v1/auth/", "/v1/me")
-TIER2_PREFIXES = ("/v1/hunts/run", "/v1/hunts/executions/", "/v1/reports", "/v1/overview", "/v1/search", "/v1/admin/exports")
+TIER2_PREFIXES = ("/csp-report", "/v1/hunts/run", "/v1/hunts/executions/", "/v1/reports", "/v1/overview", "/v1/search", "/v1/admin/exports")
 TIER2_SUFFIXES = ("/export", "/download")
 
 MIN_HOLD_S = 0.001  # no hold time (and no baseline) is ever below this: a coarse clock reports 0.0 for a fast request and a ratio against 0 is meaningless

@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import func, select
 from tp_authz import Permission
 from tp_detectors import ConfigError, registry
@@ -53,7 +53,7 @@ class DetectorList(BaseModel):
 
 class DetectorPatch(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'enabled': True, 'config': {'min_distinct_commands': 6}, 'reason': 'lower the discovery-burst threshold for the jump hosts'}]})
-    enabled: bool | None = None
+    enabled: StrictBool | None = None  # a JSON boolean only: 'yes' / 1 are refused, the switch must not flip on a coerced value
     config: dict[str, Any] | None = None  # keys to change; a key set to null goes back to the detector's default
     reason: str = Field(min_length=10, max_length=500)
 

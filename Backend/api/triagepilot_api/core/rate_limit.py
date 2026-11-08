@@ -31,6 +31,7 @@ DEFAULTS: dict[str, dict[str, tuple[int, int]]] = {
     "ingest": {"ip": (600, 60), "tenant": (1200, 60)},
     "search": {"ip": (3000, 60), "tenant": (3000, 60), "user": (600, 60)},  # a console polls several lists per second: per USER 10/s, per tenant 50/s
     "export": {"ip": (60, 60), "tenant": (20, 60), "user": (10, 60)},
+    "csp": {"ip": (20, 60), "tenant": (300, 60)},  # CSP violation reports (no login): 20 a minute per address; "tenant" is used as the budget of the whole API (key "all")
 }
 
 

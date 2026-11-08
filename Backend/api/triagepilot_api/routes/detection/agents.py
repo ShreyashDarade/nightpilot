@@ -23,7 +23,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from sqlalchemy import func, select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -100,7 +100,7 @@ class AgentCreate(BaseModel):
     kind: Literal["triagepilot", "external"]
     allowed_actions: list[ActionEntry] = Field(default_factory=list, max_length=MAX_ACTIONS)
     allowed_egress: list[EgressEntry] = Field(default_factory=list, max_length=MAX_EGRESS)
-    decoys: bool = False
+    decoys: StrictBool = False
 
     @field_validator("name")
     @classmethod
@@ -122,7 +122,7 @@ class AgentCreate(BaseModel):
 
 class AgentPatch(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'disabled': True, 'reason': 'key rotated after the credential decoy tripped'}, {'allowed_egress': ['api.example.com'], 'reason': 'the assistant no longer needs the corporate wildcard'}]})
-    disabled: bool | None = None
+    disabled: StrictBool | None = None  # a JSON boolean only (see DetectorPatch.enabled)
     allowed_actions: list[ActionEntry] | None = Field(default=None, max_length=MAX_ACTIONS)
     allowed_egress: list[EgressEntry] | None = Field(default=None, max_length=MAX_EGRESS)
     reason: str = Field(min_length=10, max_length=500)

@@ -1,6 +1,6 @@
 {
- "created_at": "2026-11-07T07:07:56.049739+00:00",
- "inputs_hash": "e9b543b6d4ae5a8b",
+ "created_at": "2026-11-08T20:19:18.951053+00:00",
+ "inputs_hash": "468e712e572933b7",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -46,11 +46,13 @@
     "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink)."
    }
   ],
-  "failed_links": [],
+  "failed_links": [
+   "FR-007: tests/ai/normalization/test_backend_fixtures.py::test_backend_recorded_scores_use_known_components_and_missing_inputs_are_not_zero"
+  ],
   "postgres_lane": {
-   "ran": false,
+   "ran": true,
    "links": 3,
-   "passed": 0
+   "passed": 3
   }
  },
  "requirements": [
@@ -133,7 +135,7 @@
      "reason": "Defense in depth: a raw SELECT with no WHERE on alerts and normalized_events returns only the bound tenant's rows; sibling tests prove an unscoped session sees 0 rows in 7 tables and cross-tenant INSERT/UPDATE fail. NOTE: all five RLS tests skip unless TP_TEST_DATABASE_URL points at Postgres (default is SQLite).",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "not_run"
+     "postgres_lane": "passed"
     }
    ],
    "passing_pytest_links": 8,
@@ -676,7 +678,7 @@
      "kind": "pytest",
      "lane": "default",
      "reason": "on the backend-recorded fixture asserts components list, missing_inputs contains 'exploitability' (value None), and recomputes the weighted average over observed components from the recorded weights to equal the recorded score",
-     "status": "passed",
+     "status": "skipped",
      "tests_run": 1
     },
     {
@@ -752,7 +754,7 @@
      "tests_run": 1
     }
    ],
-   "passing_pytest_links": 14,
+   "passing_pytest_links": 13,
    "has_passing_link": true
   },
   {
@@ -1022,7 +1024,7 @@
      "reason": "DB: UPDATE/DELETE on case_events is refused (append-only) so recorded transitions cannot be altered (Postgres only, skipped otherwise)",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "not_run"
+     "postgres_lane": "passed"
     },
     {
      "node": "tests/backend/work/test_cases.py::test_comments_are_sanitized_and_audited",
@@ -1731,7 +1733,7 @@
      "reason": "Postgres only: DELETE/UPDATE on case_events is refused for ordinary code and only tp_purge_closed_case removes a closed case past its window (open, in-window and other-tenant cases return 0).",
      "status": "skipped_needs_postgres",
      "tests_run": 1,
-     "postgres_lane": "not_run"
+     "postgres_lane": "passed"
     },
     {
      "node": "web:playwright:Frontend/e2e/backend-wiring.spec.ts::retention: Run now, run history with per-class results, retry a partial run",
@@ -2098,10 +2100,10 @@
      "tests_run": 1
     },
     {
-     "node": "tests/ai/evals/test_eval_report_provenance.py::test_the_committed_report_records_the_same_provenance_fields",
+     "node": "tests/ai/evals/test_eval_report_provenance.py::test_a_report_written_with_out_records_the_same_provenance_fields",
      "kind": "pytest",
      "lane": "default",
-     "reason": "The committed full-matrix eval report has the provenance fields and is current for the dataset, prompt and retrieval versions.",
+     "reason": "A report file written by the runner's own --out has the provenance fields and is current for the dataset, prompt and retrieval versions, and records its sampling; it is a baseline another run can be compared with.",
      "status": "passed",
      "tests_run": 1
     }

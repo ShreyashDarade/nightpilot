@@ -82,8 +82,9 @@ export TP_PG_RLS_URL="postgresql+psycopg://triagepilot_app:$AP@tp-gate-pg:5432/t
 export OW AP
 if [ -n "${GATE_CMD:-}" ]; then
 echo "== GATE_CMD (instead of run_gate.py): $GATE_CMD"
-sh -c "$GATE_CMD" 2>&1 | tail -150
-echo "gate cmd done"
+sh -c "$GATE_CMD" > /tmp/gate_cmd.out 2>&1; rc=$?
+tail -150 /tmp/gate_cmd.out
+echo "gate cmd exit $rc"
 else
 echo "== run_gate.py --host linux"
 uv run --no-sync python scripts/gate/run_gate.py --host linux --out /work/out '"$ONLY"' 2>&1 | tail -60

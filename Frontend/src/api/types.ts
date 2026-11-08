@@ -145,6 +145,10 @@ export interface AlertDetection {
   rule_title: string;
   level: 'informational' | 'low' | 'medium' | 'high' | 'critical';
   runtime_version: string;
+  /** The rule's own author text (Sigma Detection Rule License 1.1 asks that an alert based on a rule keeps it); null when the rule names none. */
+  rule_author?: string | null;
+  /** The licence the rule itself states, e.g. "DRL 1.1"; null when it states none (the SigmaHQ files as shipped do not). */
+  rule_license?: string | null;
 }
 
 /** Set on an alert raised by one of TriagePilot's threat detectors (the detectors subsystem); `detection` stays rule-only. */

@@ -64,3 +64,14 @@ export function disableReasonIssue(reason: string): string | null {
   if (Array.from(reason).length > DISABLE_REASON_MAX) return `At most ${DISABLE_REASON_MAX} characters.`;
   return null;
 }
+
+/**
+ * "Rule by Florian Roth (Nextron Systems) (Sigma, DRL 1.1)": the author of the rule an alert is based on, kept with the alert (Sigma Detection Rule License 1.1). The licence is shown only when the rule states one
+ * (the SigmaHQ files as shipped do not, so it is never assumed); no author means no line at all.
+ */
+export function ruleAuthorLine(d: Pick<AlertDetection, 'rule_author' | 'rule_license'>): string | null {
+  const author = d.rule_author?.trim();
+  if (!author) return null;
+  const license = d.rule_license?.trim();
+  return `Rule by ${author} (Sigma${license ? `, ${license}` : ''})`;
+}

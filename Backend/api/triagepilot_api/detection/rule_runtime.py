@@ -51,6 +51,8 @@ class ProdRule:
     event_types: frozenset[str] | None  # None: the logsource names no event type, the rule is tried on every event
     predicate: Callable[[Any], bool] = field(compare=False, repr=False)
     required: Callable[[Any], bool] | None = field(default=None, compare=False, repr=False)  # necessary-condition prefilter (sigma_engine.Compiled.required); None = always run the predicate
+    author: str = field(default='', compare=False)  # the rule's own author text (DRL 1.1 asks that an alert based on a rule keeps it); '' when the rule names none
+    license: str = field(default='', compare=False)  # the rule's licence as written in the rule; '' when unspecified
 
 
 @dataclass
@@ -111,6 +113,12 @@ def _signature(db: Session, tenant_id: str) -> tuple[Any, ...]:
     return (int(n), str(newest), int(versions))
 
 
+def _known(value: str | None, placeholder: str) -> str:
+    """The text a rule really carries: the importer stores 'imported' / 'unspecified' when the rule names no author / licence, and that placeholder is not an attribution."""
+    text = (value or '').strip()
+    return '' if text.lower() == placeholder else text
+
+
 def _compile(row: DetectionRuleRow) -> ProdRule:
     doc = yaml.load(row.yaml, Loader=_YAML_LOADER)  # noqa: S506 - SafeLoader (C implementation when libyaml is present): the cold build parses every production rule
     if not isinstance(doc, dict):
@@ -118,7 +126,7 @@ def _compile(row: DetectionRuleRow) -> ProdRule:
     compiled = sigma_engine.compile_rule(doc)
     return ProdRule(id=row.id, sigma_id=row.sigma_id, title=row.title, level=_level(row.level), version=row.version,
                     techniques=_current_techniques(list(row.techniques or [])), event_types=_event_types(doc), predicate=compiled.predicate,
-                    required=compiled.required)
+                    required=compiled.required, author=_known(row.source, 'imported'), license=_known(row.license, 'unspecified'))
 
 
 def ruleset(db: Session, tenant_id: str) -> RuleSet:
@@ -287,7 +295,7 @@ def detection_event(ev: NormalizedEvent, rule: ProdRule, event_id: str) -> Norma
     ``sigma`` field that names the rule, its version, the runtime and the matched event."""
     fields = dict(ev.fields)
     fields["tp_rule_id"], fields["tp_rule_version"] = rule.id, rule.version  # read by the risk policy as corroboration (a rule of this tenant fired)
-    fields["sigma"] = {"rule_id": rule.id, "sigma_id": rule.sigma_id, "rule_version": rule.version, "level": rule.level, "runtime_version": RUNTIME_VERSION,
+    fields["sigma"] = {"rule_id": rule.id, "sigma_id": rule.sigma_id, "rule_version": rule.version, "level": rule.level, "runtime_version": RUNTIME_VERSION, "rule_author": rule.author or None, "rule_license": rule.license or None,
                        "matched_event_id": ev.id, "matched_event_type": ev.event_type}
     return NormalizedEvent(
         id=event_id, tenant_id=ev.tenant_id, raw_event_id=ev.raw_event_id, source=ev.source, source_event_id=None, event_time=ev.event_time, event_type=DETECTION_EVENT_TYPE,
@@ -297,4 +305,5 @@ def detection_event(ev: NormalizedEvent, rule: ProdRule, event_id: str) -> Norma
 
 
 def detection_meta(rule: ProdRule) -> dict[str, Any]:
-    return {"kind": "sigma", "rule_id": rule.id, "sigma_id": rule.sigma_id, "rule_version": rule.version, "level": rule.level, "runtime_version": RUNTIME_VERSION}
+    return {"kind": "sigma", "rule_id": rule.id, "sigma_id": rule.sigma_id, "rule_version": rule.version, "level": rule.level, "runtime_version": RUNTIME_VERSION,
+            "rule_author": rule.author or None, "rule_license": rule.license or None}

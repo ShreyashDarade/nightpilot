@@ -35,7 +35,7 @@ import { Field, Input, Select } from '@/components/ui/form';
 import { cn } from '@/lib/ui/cn';
 import { humanize, utc } from '@/lib/ui/format';
 import { useIntentKey } from '@/lib/domain/intent';
-import { detectedByText } from '@/lib/domain/rule-runtime';
+import { detectedByText, ruleAuthorLine } from '@/lib/domain/rule-runtime';
 import { actionStatusLabel, actionTypeLabel, alertStatusLabel, componentLabel, isRunActive, PRIORITIES, priorityMeta, runStatusLabel } from '@/lib/ui/meta';
 import { denyReason } from '@/lib/auth/permissions';
 import { AdvisoryNote, SuggestedVerdict, VerdictDisposition } from '../investigations/disposition';
@@ -528,6 +528,7 @@ export function AlertDetailPage() {
                 </>
               ) : detectedByText(a.detection)}
             </span>
+            {ruleAuthorLine(a.detection) && <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]" data-testid="rule-author">{ruleAuthorLine(a.detection)}</span>}
           </Stat>
         )}
         <Stat label="First / last seen">

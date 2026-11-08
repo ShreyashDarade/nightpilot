@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RuleRuntime } from '@/api/types';
-import { DETECTION_SOURCES, DISABLE_REASON_MAX, DISABLE_REASON_MIN, detectedByText, detectionSourceLabel, hitsText, noisyText, parseDetectionSource, percent, runtimeView, disableReasonIssue } from './rule-runtime';
+import type { AlertDetection, RuleRuntime } from '@/api/types';
+import { ruleAuthorLine, DETECTION_SOURCES, DISABLE_REASON_MAX, DISABLE_REASON_MIN, detectedByText, detectionSourceLabel, hitsText, noisyText, parseDetectionSource, percent, runtimeView, disableReasonIssue } from './rule-runtime';
 
 const rt = (over: Partial<RuleRuntime> = {}): RuleRuntime => ({ status: 'active', reason: null, hits_24h: 0, evaluated_24h: 0, hit_rate_24h: null, last_hit_at: null, noisy: false, noisy_threshold: 0.2, ...over });
 
@@ -83,5 +83,22 @@ describe('rule-runtime constants', () => {
     expect(disableReasonIssue('x'.repeat(DISABLE_REASON_MAX))).toBeNull();
     expect(disableReasonIssue('x'.repeat(DISABLE_REASON_MAX + 1))).toMatch(/At most 500/);
     expect(disableReasonIssue('😀'.repeat(DISABLE_REASON_MIN))).toBeNull(); // 10 characters, 20 UTF-16 units
+  });
+});
+
+describe('the rule author kept with an alert (Sigma DRL 1.1)', () => {
+  // the real example the API reported for a real SigmaHQ rule and a real Sysmon event through real ingest
+  const real: AlertDetection = {
+    kind: 'sigma', source: 'triagepilot_rule', rule_id: 'rule_01M6X3EXAMPLE', sigma_id: '48a61b29-389f-4032-b317-b30de6b95314', rule_version: 1, rule_title: 'Suspicious Plink Port Forwarding',
+    level: 'high', runtime_version: 'rule-runtime-1', rule_author: 'Florian Roth (Nextron Systems)', rule_license: null,
+  };
+  it('shows the author whenever there is one, and the licence only when the rule states it', () => {
+    expect(ruleAuthorLine(real)).toBe('Rule by Florian Roth (Nextron Systems) (Sigma)');
+    expect(ruleAuthorLine({ ...real, rule_license: 'DRL 1.1' })).toBe('Rule by Florian Roth (Nextron Systems) (Sigma, DRL 1.1)');
+  });
+  it('shows no line without an author, and nothing for an older answer that lacks the fields', () => {
+    expect(ruleAuthorLine({ rule_author: null, rule_license: 'DRL 1.1' })).toBeNull();
+    expect(ruleAuthorLine({ rule_author: '   ', rule_license: null })).toBeNull();
+    expect(ruleAuthorLine({})).toBeNull();
   });
 });

@@ -117,7 +117,8 @@ def _detection(r: AlertRow, title: str) -> AlertDetection | None:
     d = r.detection
     if not d or d.get("kind") != "sigma":  # a detector's alert carries ``detector`` instead
         return None
-    return AlertDetection(rule_id=d["rule_id"], sigma_id=d["sigma_id"], rule_version=int(d["rule_version"]), rule_title=title, level=d["level"], runtime_version=d["runtime_version"])
+    return AlertDetection(rule_id=d["rule_id"], sigma_id=d["sigma_id"], rule_version=int(d["rule_version"]), rule_title=title, level=d["level"], runtime_version=d["runtime_version"],
+                          rule_author=d.get("rule_author"), rule_license=d.get("rule_license"))
 
 
 def _detector(r: AlertRow) -> AlertDetectorInfo | None:

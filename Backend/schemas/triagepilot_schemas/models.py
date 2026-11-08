@@ -272,6 +272,8 @@ class AlertDetection(Model):
     rule_title: str
     level: Literal["informational", "low", "medium", "high", "critical"]
     runtime_version: str
+    rule_author: str | None = None  # the author text of the rule, as the rule gives it (Sigma's Detection Rule License 1.1 requires an alert based on a rule to keep it); null when the rule names none
+    rule_license: str | None = None  # the licence the rule states (for example 'DRL 1.1'); null when the rule states none
 
 
 class AlertDetectorInfo(Model):

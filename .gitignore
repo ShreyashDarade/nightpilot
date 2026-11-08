@@ -65,3 +65,23 @@ deploy/**/secrets/
 
 # --- Test suites stay local (not published); run them before each push ---
 /tests/
+
+# Not part of the product: one-off proof/analysis scripts and generated reports, kept locally only (2026-11-08)
+/scripts/bench_detector_overhead.py
+/scripts/bench_rule_runtime.py
+/scripts/detector_reference.py
+/scripts/datasets/usecase_evidence.py
+/scripts/datasets/supply_chain_proof.py
+/scripts/datasets/detector_captures.py
+/scripts/datasets/intrusion_chain_search.py
+/scripts/datasets/normalizer_coverage.py
+/scripts/live_proofs/intel_live.py
+/scripts/live_proofs/rc1_checks.py
+/AI/evals/reports/baseline_deterministic_synthetic-v1.json
+/AI/evals/reports/driver_rule_live_scan_a.json
+/AI/evals/reports/driver_rule_promotion_scan_a.json
+/AI/evals/reports/phase1_5_deterministic_synthetic-v1.json
+/AI/evals/reports/rbac_matrix.json
+/AI/evals/reports/sigma_pack_fixtures.narrow_pools.json
+/AI/evals/reports/sigma_pack_fixtures.rehearsal_all_pools.json
+/AI/evals/reports/sigma_pack_promotion_meas_d.json

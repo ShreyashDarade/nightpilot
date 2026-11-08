@@ -10,8 +10,10 @@ import type { Page } from '@playwright/test';
  */
 export async function maskTestNames(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const TOKEN = /(\[(?:run|e2e)[^\]]*\]|e2e[-_][\w.-]+|load test[\w -]*)/gi;
-    const WHOLE = /^\s*e2e\b/i;
+    // also the names the lab's own proof stages give their records (proof-rule-..., proof-sink-..., proof-decoy-agent-..., f8-proof ..., live-check ...)
+    const TOKEN = /(\[(?:run|e2e)[^\]]*\]|e2e[-_][\w.-]+|(?:f8-)?proof-[\w.-]+|live-check[\w-]*|load test[\w -]*)/gi;
+    // a standalone "e2e" ("e2e: switched off after the run", "e2e cleanup"): the whole piece of text is a test note, so all of it is blurred; "e2e-ws-..." style tokens are blurred on their own
+    const WHOLE = /(^|[^\w-])e2e(?![-\w])/i;
     const nodes: Text[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -26,7 +28,7 @@ export async function maskTestNames(page: Page): Promise<number> {
     for (const t of nodes) {
       const el = t.parentElement as HTMLElement;
       const v = t.nodeValue ?? '';
-      if (WHOLE.test(v)) { blur(el); n++; continue; }
+      if (WHOLE.test(v)) { const span = document.createElement('span'); span.textContent = v; blur(span); t.replaceWith(span); n++; continue; }
       const frag = document.createDocumentFragment();
       let last = 0;
       for (const m of v.matchAll(TOKEN)) {

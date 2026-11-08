@@ -52,7 +52,7 @@ function Failed({ scan }: { scan: Scan }) {
   );
 }
 
-function FindingItem({ f }: { f: ScanFinding }) {
+export function FindingItem({ f }: { f: ScanFinding }) {
   return (
     <li className="space-y-2 rounded-lg border border-line/20 bg-void/30 p-3" data-testid="scan-finding" data-severity={f.severity}>
       <div className="flex flex-wrap items-center gap-2">
@@ -61,7 +61,7 @@ function FindingItem({ f }: { f: ScanFinding }) {
         {f.line != null && <span className="text-xs text-subtle">line {f.line}</span>}
         <span className="ml-auto break-all font-mono text-[11px] text-subtle" title="The rule that matched">{f.rule_id}</span>
       </div>
-      <pre tabIndex={0} role="region" aria-label={`Code from ${f.file}${f.line != null ? ` line ${f.line}` : ''}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/20 bg-void/60 p-3 font-mono text-xs text-fg">{f.snippet}</pre>
+      {f.snippet?.trim() ? <pre tabIndex={0} role="region" aria-label={`Code from ${f.file}${f.line != null ? ` line ${f.line}` : ''}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/20 bg-void/60 p-3 font-mono text-xs text-fg">{f.snippet}</pre> : null}
       <p className="text-sm text-muted [overflow-wrap:anywhere]">{f.explanation}</p>
       {f.package && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">

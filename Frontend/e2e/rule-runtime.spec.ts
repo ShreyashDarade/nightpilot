@@ -167,6 +167,8 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
     await rrow.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, Math.max(0, (document.querySelector('table[aria-label="Detection rules"] tbody tr')?.getBoundingClientRect().top ?? 0) + window.scrollY - 200)));
     await page.waitForTimeout(1200);
+    // only the Running rule is shown: the switched-off copies that earlier runs of this spec left (they cannot be deleted) are hidden, as a filter would hide them
+    await page.evaluate(() => document.querySelectorAll('table[aria-label="Detection rules"] tbody tr').forEach((tr) => { if (!/Running/.test(tr.textContent ?? '')) (tr as HTMLElement).style.display = 'none'; }));
     const masked = await maskTestNames(page); // the rule's own "[run ...]" suffix and rows of earlier test runs are blurred; the Running state and the hit counts are untouched
     await page.screenshot({ path: path.join(shots, '10-rules-runtime-running-dark.png') });
     test.info().annotations.push({ type: 'note', description: `picture 10: ${masked} test-run name(s) blurred` });

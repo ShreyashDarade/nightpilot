@@ -99,11 +99,12 @@ for (const theme of ['dark', 'light'] as Theme[]) {
 test('03 a category with its most real findings, one finding expanded (dark)', async ({ page }) => {
   await session(page, 'analyst', 'dark');
   const sum = (await (await as(page, 'analyst')).get<{ categories: { category: string; title: string; findings_7d: number }[] }>('/v1/protection/summary')).data;
-  const top = [...(sum?.categories ?? [])].sort((a, b) => b.findings_7d - a.findings_7d)[0];
+  // the implant category (remote access trojan) and its finding on the replayed host: the other categories' newest findings are on the lab's own proof agents and test hosts, which a README picture must not show
+  const top = (sum?.categories ?? []).find((c) => c.category === 'implant' && c.findings_7d > 0) ?? [...(sum?.categories ?? [])].sort((a, b) => b.findings_7d - a.findings_7d)[0];
   if (!top || top.findings_7d === 0) { gap('/protection/<category>', 'analyst', 'dark', 'no finding in any category'); return; }
   await goTo(page, `/protection/${top.category}`, new RegExp(top.title.split(' ')[0]!, 'i'));
   // the first finding that is not on one of this suite's own throw-away hosts (e2e-...): the replayed real hosts read better and are what the stack really holds
-  const first = page.locator('li[data-finding-id]').filter({ hasNotText: /e2e-/ }).locator('button[aria-expanded]').first();
+  const first = page.locator('li[data-finding-id]').filter({ hasNotText: /e2e-|proof-/ }).filter({ hasText: 'hr001' }).locator('button[aria-expanded]').first().or(page.locator('li[data-finding-id]').filter({ hasNotText: /e2e-|proof-/ }).locator('button[aria-expanded]').first()).first();
   await expect(first).toBeVisible({ timeout: 30_000 });
   await first.click();
   await expect(page.getByRole('region', { name: 'Why this was flagged' }).or(page.getByLabel('Why this was flagged')).first()).toBeVisible();
@@ -157,7 +158,9 @@ test('06 and 07 alerts raised by a detector (dark)', async ({ page }) => {
 test('08 an attack-chain incident (dark)', async ({ page }) => {
   await session(page, 'analyst', 'dark');
   const inc = items<{ id: string; title: string; stages_seen: string[]; alert_ids: string[] }>((await (await as(page, 'analyst')).get('/v1/incidents')).data);
-  const best = [...inc].sort((a, b) => b.stages_seen.length - a.stages_seen.length || b.alert_ids.length - a.alert_ids.length)[0];
+  // the incident of a replayed real host: the lab's own proof agents ("proof-decoy-agent-...", decoy credential ids) and test hosts are never the picture
+  const real = inc.filter((i) => !/proof-|decoy|e2e/i.test(i.title));
+  const best = [...real].sort((a, b) => b.stages_seen.length - a.stages_seen.length || b.alert_ids.length - a.alert_ids.length)[0];
   if (!best || best.stages_seen.length < 2) { gap('/incidents/<id>', 'analyst', 'dark', 'no incident that spans more than one attack stage'); return; }
   await goTo(page, `/incidents/${best.id}`, /./);
   await settle(page);

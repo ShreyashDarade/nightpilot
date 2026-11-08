@@ -58,10 +58,12 @@ def take_tenant_turn(db: Session, tenant_id: str, *, wait_s: float | None = None
 
 def ingest_batch(
     db: Session, *, tenant_id: str, actor: str, source: str, events: Any, ingest_key: str | None,
-    correlation_id: str, source_ip: str | None, ids: IdFactory | None = None,
+    correlation_id: str, source_ip: str | None, ids: IdFactory | None = None, turn_wait_s: float | None = None,
 ) -> dict[str, Any]:
+    """``turn_wait_s`` (background callers: connector polls and backfills): wait for the tenant's turn by polling for up to that many seconds, then raise ``TenantBusy`` (a transient
+    condition the caller retries), instead of the request path's short blocking wait (``ingest_queue_wait_ms``, then a lock-timeout error and a 503)."""
     ids = ids or IdFactory()
-    take_tenant_turn(db, tenant_id)
+    take_tenant_turn(db, tenant_id, wait_s=turn_wait_s)
     external = [s for s in supported_sources() if s not in INTERNAL_SOURCES]  # 'decoy' events are minted by the backend only
     if source not in external:
         raise ApiError("VALIDATION_ERROR", f"unsupported source '{source}'", [{"supported": external}])

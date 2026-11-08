@@ -35,7 +35,7 @@ from triagepilot_api.db.models import (
     DeadLetterRow,
     TenantRow,
 )
-from triagepilot_api.intake.ingest_service import ingest_batch
+from triagepilot_api.intake.ingest_service import TenantBusy, ingest_batch
 from triagepilot_api.intake.pipeline import IdFactory
 from triagepilot_api.trust import audit, secret_store
 from triagepilot_api.work import notifications
@@ -150,7 +150,7 @@ def _ingest(db, tenant_id: str, connector: ConnectorRow, docs: list[polling.Doc]
     for i in range(0, len(docs), BATCH):
         chunk = [d.source for d in docs[i:i + BATCH]]
         res = ingest_batch(db, tenant_id=tenant_id, actor=f"connector:{connector.id}", source=connector.type, events=chunk,
-                           ingest_key=f"{key}:{i // BATCH}", correlation_id=rid, source_ip=None, ids=ids)
+                           ingest_key=f"{key}:{i // BATCH}", correlation_id=rid, source_ip=None, ids=ids, turn_wait_s=float(get_settings().intake_lock_wait_s))
         totals["accepted"] += int(res["accepted"])
         totals["duplicates"] += int(res["duplicates"])
         totals["rejected"] += len(res["rejected"])
@@ -269,8 +269,11 @@ def run_due(now: datetime | None = None, *, max_connectors: int = 200, tenant_id
                 return results
             try:
                 results.append(poll_connector(tid, cid, now=now))
-            except Exception:  # noqa: BLE001 - one connector must never stop the others
-                log.error("connector poll crashed", exc_info=True)
+            except Exception as e:  # noqa: BLE001 - one connector must never stop the others
+                if is_busy(e):  # the poll's transaction rolled back whole (the cursor did not move) and the connector is still due: the next tick polls it again
+                    log.warning("connector poll deferred: %s (the tenant is busy; polled again on the next tick)", type(e).__name__)
+                else:
+                    log.error("connector poll crashed", exc_info=True)
         results.extend(run_jobs(tid, now))
     return results
 
@@ -300,14 +303,49 @@ def run_jobs(tenant_id: str, now: datetime | None = None) -> list[dict[str, Any]
 STUCK_JOB_S = 3600  # a job "running" for longer than this was abandoned by a process that died
 
 
+MAX_BUSY_RETRIES = 5  # a backfill that keeps meeting a busy tenant is queued again this many times (each time it already waited intake_lock_wait_s for the turn; the worker's next tick runs it), then fails as "tenant_busy"
+
+
+def _sqlstate(exc: BaseException) -> str | None:
+    orig = getattr(exc, "orig", None)
+    return getattr(orig, "sqlstate", getattr(orig, "pgcode", None))
+
+
+def is_busy(exc: BaseException) -> bool:
+    """The tenant (or a row) was busy: transient, retry later. ``TenantBusy`` = another ingest held the tenant's turn for the whole wait; SQLSTATE 55P03 = a lock timeout somewhere else."""
+    return isinstance(exc, TenantBusy) or (type(exc).__name__ == "OperationalError" and _sqlstate(exc) == "55P03")
+
+
 def _failure_category(exc: BaseException) -> str:
     """A sanitized reason for the job record: a category, never the exception text (which can carry SQL, hosts or document content)."""
     name = type(exc).__name__
+    if isinstance(exc, TenantBusy):
+        return "tenant_busy"
     if name in ("IntegrityError", "UniqueViolation"):
         return "write_conflict"
+    if name == "OperationalError" and _sqlstate(exc) in ("55P03", "57014"):
+        return "database_busy"  # a lock or statement timeout: the database is up, it was busy
     if name in ("OperationalError", "TimeoutError", "DBAPIError"):
         return "database_unavailable"
     return "internal_error"
+
+
+def _requeue_busy_job(tenant_id: str, job_id: str) -> dict[str, Any]:
+    """The job met a busy tenant: put it back to ``queued`` (the worker's next tick runs it again; ingestion is idempotent, nothing is lost or doubled) up to MAX_BUSY_RETRIES times, then fail it
+    with a clear category. A FRESH transaction, like ``_fail_job``."""
+    rid = new_id("req")
+    with tenant_session(tenant_id) as db:
+        job = db.execute(select(ConnectorJobRow).where(ConnectorJobRow.tenant_id == tenant_id, ConnectorJobRow.id == job_id).with_for_update()).scalar_one_or_none()
+        if job is None or job.status != "running":
+            return {"job_id": job_id, "status": job.status if job else "missing"}
+        tries = int((job.progress or {}).get("busy_retries", 0)) + 1
+        if tries > MAX_BUSY_RETRIES:
+            job.status, job.error_category, job.finished_at = "failed", "tenant_busy", utcnow()
+            audit.record(db, tenant_id=tenant_id, actor=f"connector:{job.connector_id}", action="connector.backfill_finished", resource=f"connector_job:{job_id}",
+                         correlation_id=rid, result="failure", details={"status": "failed", "error": "tenant_busy", "busy_retries": tries - 1})
+            return {"job_id": job_id, "status": "failed", "error": "tenant_busy"}
+        job.status, job.started_at, job.progress = "queued", None, {**(job.progress or {}), "busy_retries": tries}
+        return {"job_id": job_id, "status": "queued", "retry": "tenant_busy", "busy_retries": tries}
 
 
 def _fail_job(tenant_id: str, job_id: str, category: str) -> dict[str, Any]:
@@ -329,6 +367,9 @@ def run_backfill(tenant_id: str, job_id: str, *, now: datetime | None = None) ->
     try:
         return _run_backfill(tenant_id, job_id, now=now)
     except Exception as e:  # noqa: BLE001
+        if is_busy(e):  # another ingest of this tenant held its turn (or a row lock) for the whole wait: not a failure of the job, queue it again
+            log.warning("backfill deferred: %s (the tenant is busy; it is queued again)", type(e).__name__)
+            return _requeue_busy_job(tenant_id, job_id)
         log.error("backfill failed: %s", type(e).__name__, exc_info=True)
         return _fail_job(tenant_id, job_id, _failure_category(e))
 
@@ -362,7 +403,8 @@ def _run_backfill(tenant_id: str, job_id: str, *, now: datetime | None = None) -
         totals = _ingest(db, tenant_id, row, outcome.docs, f"backfill:{job_id}", rid) if outcome.docs else {"accepted": 0, "duplicates": 0, "rejected": 0}
         if outcome.rejects:
             _dead_letter(db, tenant_id, row, outcome, now)
-        job.progress = {"pages": outcome.pages, "fetched": len(outcome.docs), "unusable": len(outcome.rejects), **totals, "complete": outcome.caught_up}
+        busy = int((job.progress or {}).get("busy_retries", 0))  # kept: how many times this job was deferred before it ran
+        job.progress = {"pages": outcome.pages, "fetched": len(outcome.docs), "unusable": len(outcome.rejects), **totals, "complete": outcome.caught_up, **({"busy_retries": busy} if busy else {})}
         job.finished_at = utcnow()
         if outcome.error is not None:
             job.status, job.error_category = "failed", outcome.error.category

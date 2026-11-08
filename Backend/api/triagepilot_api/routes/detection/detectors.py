@@ -21,7 +21,7 @@ from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.detector_models import DetectorConfigRow, FindingRow
 from triagepilot_api.detectors import runtime
-from triagepilot_api.routes.helpers import Cursor, QueryFrom, decode_cursor, encode_cursor, ok
+from triagepilot_api.routes.helpers import Cursor, QueryTime, decode_cursor, encode_cursor, ok
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["detectors"])
 
@@ -208,7 +208,7 @@ def _findings(ctx: RequestContext, cursor: str | None, limit: int, *, detector_i
 
 
 @router.get("/detectors/{detector_id}/findings", response_model=Envelope[FindingPage])
-def detector_findings(detector_id: str, ctx: RequestContext = Depends(current), severity: Severity | None = None, min_severity: Severity | None = None, since: QueryFrom = None,
+def detector_findings(detector_id: str, ctx: RequestContext = Depends(current), severity: Severity | None = None, min_severity: Severity | None = None, since: QueryTime = None,
                       limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
     ctx.require(Permission.PROTECTION_READ, f"detector:{detector_id}")
     det = _detector(ctx, detector_id)
@@ -217,7 +217,7 @@ def detector_findings(detector_id: str, ctx: RequestContext = Depends(current), 
 
 @router.get("/findings", response_model=Envelope[FindingPage])
 def list_findings(ctx: RequestContext = Depends(current), category: Category | None = None, severity: Severity | None = Query(None, description="Exactly this severity"),
-                  min_severity: Severity | None = Query(None, description="This severity or worse"), since: QueryFrom = None, limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
+                  min_severity: Severity | None = Query(None, description="This severity or worse"), since: QueryTime = None, limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
     ctx.require(Permission.PROTECTION_READ, "findings")
     return ok(ctx, _findings(ctx, cursor, limit, category=category, severity=severity, min_severity=min_severity, since=since))
 

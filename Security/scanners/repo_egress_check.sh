@@ -62,7 +62,8 @@ if [ -n "$NET" ]; then
 else
   for h in $HOSTS; do check_in_container tp-prod-api-1 resolves "$h"; done
   for h in github.com pypi.org; do check_in_container tp-prod-api-1 allowed "$h"; done
-  check_in_container tp-prod-api-1 not-resolves example.org
+  # NOT checked here: that example.org does not resolve. The API is on the `public` network by design (webhooks, SMTP, SIEM); what keeps repository scans to the six hosts is the API's own allow-list,
+  # proven by `detectors_live.py repo-scan` (a URL on a host outside the list is refused with 4xx before any connection).
   check_in_container tp-prod-api-1 denied-sni "$GW" example.org
   check_in_container tp-prod-api-1 denied-sni "$GW" raw.githubusercontent.com
   say "== the investigation worker must NOT reach the repository hosts"

@@ -25,6 +25,8 @@ ${REPO_RATE}
   limit_conn_zone $binary_remote_addr zone=perclient:1m;
   # the line the agent collector parses: client address, SNI, status (200 forwarded, 500 refused: nginx logs an empty upstream as 500), bytes, time. The normalizer matches the prefix; ` t=` is extra.
   log_format sni '$remote_addr sni=$ssl_preread_server_name status=$status bytes=$bytes_sent t=$time_iso8601';
+  # the FILE log (read by the agent collector) is JSON: a server name is chosen by the client, and escape=json keeps it a quoted value, never a field of its own
+  log_format sni_json escape=json '{"client":"$remote_addr","sni":"$ssl_preread_server_name","status":$status,"bytes":$bytes_sent,"t":"$time_iso8601"}';
   access_log /dev/stdout sni;
 ${SNI_FILE_LOG}  server {
     listen 443;

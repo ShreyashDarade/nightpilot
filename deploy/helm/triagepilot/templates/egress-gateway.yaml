@@ -58,12 +58,21 @@ spec:
         {{- if .Values.agentCollector.enabled }}
         {{- if not .Values.agentCollector.email }}{{ fail "agentCollector.enabled needs agentCollector.email (the ingest_service account)" }}{{ end }}
         {{- if not .Values.agentCollector.egressClients }}{{ fail "agentCollector.enabled needs agentCollector.egressClients (client address or CIDR = registered agent name)" }}{{ end }}
+        {{- $collectorUrl := .Values.agentCollector.apiUrl | default (printf "http://%s-api:8000" $fn) }}
+        {{- if and (not (hasPrefix "https://" $collectorUrl)) (not .Values.agentCollector.allowInsecureHttp) }}{{ fail "agentCollector: the collector refuses a plain http:// API URL: set agentCollector.apiUrl to an https:// address, or agentCollector.allowInsecureHttp=true for a lab" }}{{ end }}
         - name: agent-collector
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["python", "-m", "tp_connectors.agent_collector"]
           env:
-            - {name: TP_COLLECTOR_API_URL, value: {{ printf "http://%s-api:8000" $fn | quote }}}
+            - {name: TP_COLLECTOR_API_URL, value: {{ $collectorUrl | quote }}}
+            {{- if .Values.agentCollector.allowInsecureHttp }}
+            - {name: TP_COLLECTOR_ALLOW_HTTP, value: "1"}
+            {{- end }}
+            {{- if .Values.agentCollector.caFromSecret }}
+            - {name: TP_COLLECTOR_CA_FILE, value: /run/secrets/collector/ca.pem}
+            {{- end }}
+            - {name: TP_COLLECTOR_HEALTH_HOST, value: "0.0.0.0"}   # the kubelet's httpGet probes reach the pod address, not loopback (the default inside the container is 127.0.0.1)
             - {name: TP_COLLECTOR_EMAIL, value: {{ .Values.agentCollector.email | quote }}}
             - {name: TP_COLLECTOR_PASSWORD_FILE, value: /run/secrets/collector/password}
             - {name: TP_COLLECTOR_ID, value: {{ .Values.agentCollector.collectorId | quote }}}
@@ -111,6 +120,9 @@ spec:
             secretName: {{ .Values.existingSecret }}
             items:
               - {key: {{ .Values.existingSecretKeys.agentCollectorPassword }}, path: password}
+              {{- if .Values.agentCollector.caFromSecret }}
+              - {key: {{ .Values.existingSecretKeys.agentCollectorCa }}, path: ca.pem}
+              {{- end }}
         {{- end }}
 ---
 apiVersion: v1

@@ -63,7 +63,8 @@ class H(BaseHTTPRequestHandler):
         except ValueError:
             parsed = None
         STATE["received"].append({"at": time.time(), "verified": verified, "why": why, "timestamp": ts, "signature_prefix": sig[:14],
-                                  "body_sha256": hashlib.sha256(body).hexdigest(), "body": parsed, "path": self.path})
+                                  "body_sha256": hashlib.sha256(body).hexdigest(), "body": parsed, "path": self.path,
+                                  "event_header": self.headers.get("X-TP-Event", ""), "delivery_header": self.headers.get("X-TP-Delivery", "")})
         self._reply(200 if verified else 401, {"verified": verified, "why": why})
 
     def do_PUT(self) -> None:  # noqa: N802

@@ -177,9 +177,13 @@ services:
         cat /etc/ssl/certs/ca-certificates.crt > /app/data/ca/bundle.pem
         if [ -s /caddy/caddy/pki/authorities/local/root.crt ]; then cat /caddy/caddy/pki/authorities/local/root.crt >> /app/data/ca/bundle.pem; echo "bundle: public roots + caddy local CA"; else echo "bundle: public roots only (no local CA: ACME/BYO cert)"; fi
         chown -R 10001 /app/data/ca
+        # the PUBLIC root alone, for services that must verify the edge but must not see apidata (the agent collector)
+        mkdir -p /ca-public
+        if [ -s /caddy/caddy/pki/authorities/local/root.crt ]; then cp /caddy/caddy/pki/authorities/local/root.crt /ca-public/caddy-root.pem; chmod 0644 /ca-public/caddy-root.pem; fi
     volumes:
       - apidata:/app/data
       - caddy_data:/caddy:ro
+      - ca_public:/ca-public
     network_mode: none
     depends_on:
       caddy: {condition: service_healthy}
@@ -274,7 +278,7 @@ services:
     stop_grace_period: 30s
     deploy:
       resources:
-        limits: {cpus: "${TP_API_CPUS:-4.0}", memory: "${TP_API_MEMORY:-2G}"}
+        limits: {cpus: "${TP_API_CPUS:-4.0}", memory: "${TP_API_MEMORY:-3G}"}   # 3G: repository scans run in a child process (address-space cap TP_SCAN_MEMORY_MB, default 2048) next to the API
 
   intake-worker:  # async intake consumers (python -m triagepilot_api.intake.worker): queue -> normalize, score, correlate
     <<: *hardening
@@ -422,7 +426,8 @@ services:
     profiles: [agent]
     command: ["python", "-m", "tp_connectors.agent_collector"]
     environment:
-      TP_COLLECTOR_API_URL: http://api:8000
+      TP_COLLECTOR_API_URL: https://${TP_DOMAIN:-triagepilot.localhost}:8443   # the INTERNAL edge URL (Caddy's alias on the `edge` network): TLS with certificate verification, never plain http
+      TP_COLLECTOR_CA_FILE: /etc/tp/ca/caddy-root.pem   # Caddy's local root CA (public certificate only, written by the ca-bundle one-shot); the collector trusts nothing else
       TP_COLLECTOR_EMAIL: ${TP_COLLECTOR_EMAIL:-}   # required by the collector (it refuses to start without it): the tenant's ingest_service account, set in deploy/prod/.env. Not `:?` here: compose interpolates every service, profile or not
       TP_COLLECTOR_PASSWORD_FILE: /run/secrets/agent_collector_password
       TP_COLLECTOR_ID: ${TP_COLLECTOR_ID:-agent-collector}
@@ -436,10 +441,13 @@ services:
     volumes:
       - agent_collector_state:/state
       - egress_logs:/var/log/egress:ro
+      - ca_public:/etc/tp/ca:ro   # the public CA root only: no apidata (raw payloads) and no caddy_data (the CA's private key)
     read_only: true
     tmpfs: ["/tmp:size=16m"]
-    networks: [backend, socket_proxy]   # the API, and the socket proxy: no edge, no internet, no worker network, never the real Docker socket
+    networks: [edge, socket_proxy]   # the API through Caddy over TLS (edge is internal), and the socket proxy: no backend (no database, no redis), no internet, no worker network, never the real Docker socket
     depends_on:
+      caddy: {condition: service_healthy}
+      ca-bundle: {condition: service_completed_successfully}
       api: {condition: service_healthy}
       docker-socket-proxy: {condition: service_started}
       egress-gateway: {condition: service_started}
@@ -1032,5 +1040,6 @@ volumes:
   wazuh_api_config: {}
   wazuh_agent_etc: {}
   wazuh_indexer_data: {}
+  ca_public: {}                # Caddy's public root certificate only (ca-bundle writes it; the agent collector reads it read-only)
   egress_logs: {}              # egress gateway SNI log (gateway writes, agent-collector reads read-only)
   agent_collector_state: {}    # the collector's cursors.json (atomic): a restart resumes without a lost or repeated event

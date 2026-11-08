@@ -24,6 +24,7 @@ existingSecretKeys:
   metricsToken: metrics_token
   oidcClientSecret: oidc_client_secret
   pdfRendererPassword: pdf_renderer_password   # shared by the API and the PDF render service (basic auth between them)
+  agentCollectorCa: agent_collector_ca         # only when agentCollector.enabled and the API URL is https with a private CA: key holding the CA bundle (PEM)
   agentCollectorPassword: agent_collector_password   # only when agentCollector.enabled: the password of the tenant's ingest_service account (mounted as a file, key `password` of the collector)
 
 publicUrl: https://triagepilot.example.com
@@ -67,7 +68,7 @@ api:
   workers: 1
   resources:
     requests: {cpu: 500m, memory: 768Mi}
-    limits: {cpu: "2", memory: 2Gi}
+    limits: {cpu: "2", memory: 3Gi}   # 3Gi: repository scans run in a child process (address-space cap TP_SCAN_MEMORY_MB, default 2048) next to the API
   autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70}
   podDisruptionBudget: {enabled: true, minAvailable: 1}
   # namespaces whose pods may scrape /metrics (bearer token required as well)
@@ -129,6 +130,11 @@ egressGateway:
 agentCollector:
   enabled: false
   email: ""                  # the ingest_service account, e.g. agent-collector@acme.example (required when enabled)
+  # The collector REFUSES a plain http:// API URL. Give the https address the sidecar reaches the API on (a mesh, an internal ingress or the API behind TLS); leave empty only together with
+  # allowInsecureHttp=true, which uses the in-cluster Service URL over plain http (a lab: traffic stays inside the cluster network but is not encrypted).
+  apiUrl: ""
+  allowInsecureHttp: false
+  caFromSecret: false        # true: mount the CA bundle from existingSecretKeys.agentCollectorCa and use it for the https URL
   collectorId: agent-collector
   egressClients: ""          # e.g. "10.244.3.0/24=triagepilot-worker,10.244.8.0/24=other-agent" (required when enabled)
   egressStart: end           # end | beginning (first start only)

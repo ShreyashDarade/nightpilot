@@ -1,0 +1,78 @@
+#!/bin/bash
+# Lab only. The Linux release-gate run (scripts/gate/run_gate.py --host linux) on a `git archive` of one commit, in a throwaway container, with node for the console steps and a throwaway
+# PostgreSQL migrated to head for tests/pg_rls. Run it inside the WSL docker distro, when no load test or other heavy work runs (it is long: the backend, ai and contract suites in order).
+#
+#   bash deploy/scan/gate_rehearsal.sh [<commit>]            # default: HEAD of the working tree's repository (the committed content only; uncommitted files are NOT in the run)
+#   GATE_ONLY=lint,migrations bash deploy/scan/gate_rehearsal.sh   # a subset (the runner's --only)
+#
+# Nothing of the live stack is touched: its own containers, network and volumes are not used. It creates and removes: container tp-gate-pg, network tpgate-net, the snapshot directory /var/tmp/tp-gate-<commit>
+# (kept until the next run so the logs can be read; a few hundred MB with node_modules and the python environment; the next run replaces it). Output: <repo>/deploy/prod/out/gate/gate_<UTC>.json (+ per-step logs).
+# CPU/memory: 3 CPUs, 4 GB. Real capture blobs are read from <repo>/data (mounted read-only) because `git archive` does not carry them.
+set -u
+R=$(cd "$(dirname "$0")/../.." && pwd)
+COMMIT=${1:-$(git -C "$R" rev-parse --short HEAD)}
+D=/var/tmp/tp-gate-$COMMIT
+OUT="$R/deploy/prod/out/gate"; mkdir -p "$OUT"
+PY=public.ecr.aws/docker/library/python:3.11.18-slim-trixie
+PGIMG=${GATE_PG_IMAGE:-tp-prod-postgres:${TP_IMAGE_TAG:-r3-bd6d4e5}}
+NODE_VERSION=22.17.0
+LOG="$OUT/rehearsal_${COMMIT}.log"
+say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
+: > "$LOG"
+say "gate rehearsal on commit $COMMIT (repo $R); free space: $(df -h /var/lib/docker | tail -1 | awk '{print $4}') in the docker store"
+rm -rf "$D"; mkdir -p "$D"; (cd "$R" && git archive "$COMMIT") | tar -x -C "$D" || { say "git archive failed"; exit 2; }
+say "snapshot: $(find "$D" -type f | wc -l) files in $D"
+# 1. throwaway PostgreSQL (data on tmpfs: nothing reaches the disk), roles from the stack's own init script
+PWD_DIR="$D/.pg"; mkdir -p "$PWD_DIR"
+od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$PWD_DIR/owner_password"; od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$PWD_DIR/app_password"; chmod 644 "$PWD_DIR"/*_password
+cleanup() { docker rm -f tp-gate-pg tp-gate-run >/dev/null 2>&1; docker network rm tpgate-net >/dev/null 2>&1; }
+cleanup; trap cleanup EXIT
+docker network create tpgate-net >/dev/null || exit 2
+docker run -d --name tp-gate-pg --network tpgate-net --label tp.throwaway=1 \
+  -e POSTGRES_USER=triagepilot -e POSTGRES_DB=triagepilot -e POSTGRES_PASSWORD_FILE=/run/pw/owner_password -e TP_APP_DB_PASSWORD_FILE=/run/pw/app_password -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
+  -v "$PWD_DIR:/run/pw:ro" -v "$D/deploy/docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro" \
+  --tmpfs /var/lib/postgresql/data:uid=999,gid=999,size=1500m --shm-size 256m --memory 1536m --cpus 1 "$PGIMG" \
+  postgres -c max_connections=100 -c password_encryption=scram-sha-256 >/dev/null || { say "could not start the throwaway PostgreSQL ($PGIMG)"; exit 2; }
+for i in $(seq 1 60); do docker exec tp-gate-pg psql -qAt -U triagepilot -d triagepilot -c "select 1 from pg_roles where rolname='triagepilot_app'" 2>/dev/null | grep -q 1 && break; sleep 1; done
+say "throwaway PostgreSQL ready: $(docker exec tp-gate-pg psql -qAt -U triagepilot -d triagepilot -c 'show server_version' 2>&1)"
+# 2. the gate, in one container: python 3.11 + uv + node (official tarball, checksum verified) ; the snapshot is writable (node_modules, the python environment), the real captures read-only
+ONLY=${GATE_ONLY:+--only $GATE_ONLY}
+docker run --rm --name tp-gate-run --network tpgate-net --memory 4g --cpus 3 \
+  -v "$D:/work" -v "$R/data:/work/data:ro" \
+  -e UV_PROJECT_ENVIRONMENT=/work/.venv -e UV_CACHE_DIR=/work/.uvcache -e UV_LINK_MODE=copy -e PYTHONDONTWRITEBYTECODE=1 -e TP_BLOB_DIR=/tmp/blobs -e TMPDIR=/tmp -e CI=1 -e GATE_NODE_VERSION=$NODE_VERSION \
+  --tmpfs /tmp:size=1g,exec "$PY" sh -c '
+set -u
+pip install -q --no-cache-dir uv==0.13.6 2>&1 | tail -1
+cd /work
+echo "== node $GATE_NODE_VERSION (official tarball, sha256 checked)"
+python - <<PYEOF
+import hashlib, os, tarfile, urllib.request
+v = os.environ["GATE_NODE_VERSION"]
+base = f"https://nodejs.org/dist/v{v}/"
+name = f"node-v{v}-linux-x64.tar.xz"
+sums = dict(l.split("  ", 1)[::-1] for l in urllib.request.urlopen(base + "SHASUMS256.txt", timeout=60).read().decode().splitlines() if "  " in l)
+data = urllib.request.urlopen(base + name, timeout=300).read()
+assert hashlib.sha256(data).hexdigest() == sums[name], "node tarball checksum mismatch"
+open("/tmp/node.tar.xz", "wb").write(data)
+tarfile.open("/tmp/node.tar.xz").extractall("/opt")
+os.rename(f"/opt/node-v{v}-linux-x64", "/opt/node")
+print("node checksum ok")
+PYEOF
+export PATH=/opt/node/bin:$PATH; node --version; npm --version
+uv sync --frozen --all-packages 2>&1 | tail -1
+OW=$(cat /work/.pg/owner_password); AP=$(cat /work/.pg/app_password)
+echo "== alembic upgrade head on the throwaway PostgreSQL (owner role)"
+TP_ENV=test TP_MIGRATION_DATABASE_URL="postgresql+psycopg://triagepilot:$OW@tp-gate-pg:5432/triagepilot" uv run --no-sync alembic upgrade head 2>&1 | tail -2
+echo "alembic current: $(TP_ENV=test TP_MIGRATION_DATABASE_URL="postgresql+psycopg://triagepilot:$OW@tp-gate-pg:5432/triagepilot" uv run --no-sync alembic current 2>&1 | tail -1)"
+echo "== console dependencies (npm ci)"; (cd Frontend && npm ci --no-audit --no-fund 2>&1 | tail -2)
+export TP_PG_RLS_URL="postgresql+psycopg://triagepilot_app:$AP@tp-gate-pg:5432/triagepilot"
+echo "== run_gate.py --host linux"
+uv run --no-sync python scripts/gate/run_gate.py --host linux --out /work/out '"$ONLY"' 2>&1 | tail -60
+echo "gate exit: $?"
+' 2>&1 | tee -a "$LOG"
+say "container finished"
+# 3. the verdict and the logs out of the snapshot, into the repository's git-ignored out directory
+if [ -d "$D/out" ]; then cp -r "$D/out/." "$OUT/" && say "verdict and step logs copied to $OUT: $(ls "$D/out" | grep -c json) json, $(ls "$D/out" | grep -c log) logs"; fi
+J=$(ls -t "$OUT"/gate_*.json 2>/dev/null | head -1)
+[ -n "$J" ] && say "verdict file: $J"
+say "done; snapshot kept at $D (replaced by the next run)"

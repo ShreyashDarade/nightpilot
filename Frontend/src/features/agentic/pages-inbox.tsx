@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { BellRing, CheckCircle2, Inbox } from 'lucide-react';
+import { useState } from 'react';
 import { useAgenticMutations, usePages } from '@/api/hooks/agentic';
 import type { PageRecord } from '@/api/types';
 import { useSession } from '@/app/session';
@@ -9,9 +10,11 @@ import { SlaTimer } from '@/components/sla';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
+import { Input } from '@/components/ui/form';
 import { useIntentKey } from '@/lib/domain/intent';
 import { durationShort } from '@/lib/ui/format';
 import { actorLabel } from '@/lib/domain/people';
+import { ACK_NOTE_MAX, ackNoteIssue, ackNoteToSend } from '@/lib/domain/page-ack';
 import { denyReason } from '@/lib/auth/permissions';
 
 function PageRow({ p }: { p: PageRecord }) {
@@ -19,11 +22,16 @@ function PageRow({ p }: { p: PageRecord }) {
   const m = useAgenticMutations();
   const { toast, fromError } = useToast();
   const intent = useIntentKey();
+  const [note, setNote] = useState('');
+  const noteIssue = ackNoteIssue(note);
   async function ack() {
+    if (noteIssue) return;
     try {
-      await m.ackPage.mutateAsync({ id: p.id, key: intent.key });
+      const sent = ackNoteToSend(note);
+      await m.ackPage.mutateAsync({ id: p.id, note: sent, key: intent.key });
       intent.reset();
-      toast({ tone: 'success', title: 'Page acknowledged', description: 'Your name and the time are recorded on the page.' });
+      setNote('');
+      toast({ tone: 'success', title: 'Page acknowledged', description: sent ? 'Your name, the time and your note are recorded on the page and in the audit log.' : 'Your name and the time are recorded on the page.' });
     } catch (e) {
       fromError(e, 'Could not acknowledge page');
     }
@@ -54,7 +62,13 @@ function PageRow({ p }: { p: PageRecord }) {
           ) : (
             <>
               <SlaTimer due={p.sla_due_at} />
-              <Button variant="danger" size="sm" onClick={() => void ack()} disabled={!s.can('ackPage')} loading={m.ackPage.isPending} title={s.can('ackPage') ? undefined : denyReason.ackPage}>
+              {s.can('ackPage') && (
+                <div className="w-full sm:w-64">
+                  <Input aria-label={`Note for acknowledging ${p.id} (optional)`} placeholder="Note (optional)" maxLength={ACK_NOTE_MAX + 200} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={noteIssue ? true : undefined} />
+                  {noteIssue && <p className="mt-1 text-xs text-sev-critical">{noteIssue}</p>}
+                </div>
+              )}
+              <Button variant="danger" size="sm" onClick={() => void ack()} disabled={!s.can('ackPage') || !!noteIssue} loading={m.ackPage.isPending} title={s.can('ackPage') ? undefined : denyReason.ackPage}>
                 Acknowledge
               </Button>
             </>

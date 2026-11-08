@@ -205,6 +205,10 @@ def build_plan(keep_post_migrate: bool, tier2: set[str]) -> Plan:
     ]))
     e(Edit("scripts/dev.py", [Sub('ROOT / "deploy" / "docker" / "docker-compose.yml"', 'ROOT / "deploy" / "dev" / "docker-compose.yml"')]))
     e(Edit("Security/scanners/repo_egress_check.sh", [Sub('E="$ROOT/deploy/docker/egress"', 'E="$ROOT/deploy/prod/egress"')]))  # added after the plan was written: the egress template moves with its Dockerfile
+    # added 2026-11-08 (OPS's rehearsal scripts are newer than the plan): the app-role init script and the register builder move
+    e(Edit("deploy/scan/gate_rehearsal.sh", [Sub('$D/deploy/docker/initdb/01-app-role.sh:', '$D/deploy/prod/postgres/01-app-role.sh:')]))
+    e(Edit("deploy/scan/rc1_build.sh", [Sub('deploy/prod/bin/build_security_exceptions.py "$OUTD"', 'Security/exceptions/build_register.py "$OUTD"'),
+                                        Sub('# build_security_exceptions.py --verify for that image', '# Security/exceptions/build_register.py --verify for that image')]))
     e(Edit("scripts/restore_drill.sh", [Sub('INITDB="$ROOT/deploy/docker/initdb/01-app-role.sh"', 'INITDB="$ROOT/deploy/prod/postgres/01-app-role.sh"')]))
     e(Edit("scripts/migrations_roundtrip.sh", [
         Sub("#   sh deploy/prod/bin/migrations_roundtrip.sh ", "#   sh scripts/migrations_roundtrip.sh "),

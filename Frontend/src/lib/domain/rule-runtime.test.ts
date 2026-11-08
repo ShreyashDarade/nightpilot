@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RuleRuntime } from '@/api/types';
-import { detectedByText, detectionSourceLabel, hitsText, noisyText, parseDetectionSource, percent, runtimeView, disableReasonIssue } from './rule-runtime';
+import { DETECTION_SOURCES, DISABLE_REASON_MAX, DISABLE_REASON_MIN, detectedByText, detectionSourceLabel, hitsText, noisyText, parseDetectionSource, percent, runtimeView, disableReasonIssue } from './rule-runtime';
 
 const rt = (over: Partial<RuleRuntime> = {}): RuleRuntime => ({ status: 'active', reason: null, hits_24h: 0, evaluated_24h: 0, hit_rate_24h: null, last_hit_at: null, noisy: false, noisy_threshold: 0.2, ...over });
 
@@ -68,5 +68,20 @@ describe('rule runtime view', () => {
     expect(disableReasonIssue('Matches every admin logon: noisy, switched off pending review')).toBeNull();
     expect(disableReasonIssue('x'.repeat(501))).toMatch(/At most 500/);
     expect(disableReasonIssue('x'.repeat(500))).toBeNull();
+  });
+});
+
+describe('rule-runtime constants', () => {
+  it('lists the three detection sources, each parsed back from its own value and refused otherwise', () => {
+    expect(DETECTION_SOURCES.map((s) => s.value)).toEqual(['siem', 'triagepilot_rule', 'triagepilot_detector']);
+    for (const s of DETECTION_SOURCES) expect(parseDetectionSource(s.value)).toBe(s.value);
+    expect(parseDetectionSource('SIEM')).toBeUndefined();
+    expect(parseDetectionSource(undefined)).toBeUndefined();
+  });
+  it('the reason limits are 10 to 500 characters as the API counts them, in code points', () => {
+    expect([DISABLE_REASON_MIN, DISABLE_REASON_MAX]).toEqual([10, 500]);
+    expect(disableReasonIssue('x'.repeat(DISABLE_REASON_MAX))).toBeNull();
+    expect(disableReasonIssue('x'.repeat(DISABLE_REASON_MAX + 1))).toMatch(/At most 500/);
+    expect(disableReasonIssue('😀'.repeat(DISABLE_REASON_MIN))).toBeNull(); // 10 characters, 20 UTF-16 units
   });
 });

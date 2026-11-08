@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ENTRIES, blankDraft, cidrIssue, serverIssues, toDraft, toEntries, toLocalInput, validate, type Draft } from './network-labels';
+import { LABEL_HINT, LABEL_TEXT, MAX_ENTRIES, MAX_NOTE, MIN_PREFIX, blankDraft, cidrIssue, expiresIso, isExpired, labelText, newKey, serverIssues, toDraft, toEntries, toLocalInput, validate, type Draft } from './network-labels';
 
 const row = (o: Partial<Draft>): Draft => ({ ...blankDraft(), ...o });
 const NOW = Date.parse('2026-10-31T12:00:00Z');
@@ -82,5 +82,40 @@ describe('serverIssues', () => {
       { index: 4, field: 'note', message: 'String should have at most 200 characters' },
     ]);
     expect(serverIssues('at most 200 entries')).toEqual({ rows: [], list: 'at most 200 entries' });
+  });
+});
+
+describe('network label wording, expiry and limits (what the labels table tells the user)', () => {
+  it('names each label the API knows in plain words, with a hint, and shows an unknown label as the API sent it', () => {
+    expect(labelText('shared_egress')).toBe('Shared egress');
+    expect(labelText('authorized_scanner')).toBe('Authorized scanner');
+    expect(labelText('something_new')).toBe('something_new');
+    for (const k of Object.keys(LABEL_TEXT)) expect(LABEL_HINT[k], k).toBeTruthy();
+  });
+  it('mirrors the API limits: widest range /16 for IPv4 and /48 for IPv6, 200 entries, 200-character notes', () => {
+    expect(MIN_PREFIX).toEqual({ 4: 16, 6: 48 });
+    expect(MAX_ENTRIES).toBe(200);
+    expect(MAX_NOTE).toBe(200);
+  });
+  it('every new row gets its own key, and a blank row is a shared-egress row with no expiry', () => {
+    expect(newKey()).not.toBe(newKey());
+    expect(blankDraft()).toMatchObject({ cidr: '', label: 'shared_egress', note: '', expires: '', origIso: null });
+  });
+  it('an entry is expired once its instant has passed, and never when it has none', () => {
+    const now = Date.parse('2026-11-08T12:00:00Z');
+    expect(isExpired('2026-11-08T11:59:59Z', now)).toBe(true);
+    expect(isExpired('2026-11-08T12:00:00Z', now)).toBe(true);
+    expect(isExpired('2026-11-08T12:00:01Z', now)).toBe(false);
+    expect(isExpired(null, now)).toBe(false);
+    expect(isExpired(undefined, now)).toBe(false);
+  });
+  it('keeps the exact expiry while the date is untouched, converts a changed one, and sends none for an empty or broken one', () => {
+    const iso = '2026-12-01T10:30:45Z';
+    const d = row({ expires: toLocalInput(iso), origIso: iso });
+    expect(expiresIso(d)).toBe(iso); // seconds kept: the field only shows minutes
+    const changed = row({ expires: '2026-12-02T08:15', origIso: iso });
+    expect(expiresIso(changed)).toBe(new Date('2026-12-02T08:15').toISOString());
+    expect(expiresIso(row({ expires: '', origIso: iso }))).toBeNull();
+    expect(expiresIso(row({ expires: 'not a date', origIso: null }))).toBeNull();
   });
 });

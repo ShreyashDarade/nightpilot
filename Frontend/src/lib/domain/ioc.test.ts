@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectIocType, hashAlgo, refang } from './ioc';
+import { detectIocType, hashAlgo, iocTypeLabel, refang } from './ioc';
 
 describe('IOC type detection', () => {
   it.each([
@@ -39,5 +39,15 @@ describe('IOC type detection', () => {
   it('names the hash algorithm by length', () => {
     expect(hashAlgo('d41d8cd98f00b204e9800998ecf8427e')).toBe('MD5');
     expect(hashAlgo('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')).toBe('SHA-256');
+  });
+});
+
+describe('IOC type labels', () => {
+  it('has a plain label for every type the detector can return, including "unknown"', () => {
+    for (const sample of ['203.0.113.7', 'example.org', 'https://example.org/a', 'd41d8cd98f00b204e9800998ecf8427e', 'CVE-2024-3094', 'T1059', 'zzz zzz']) {
+      expect(iocTypeLabel[detectIocType(sample)], sample).toBeTruthy();
+    }
+    expect(iocTypeLabel.unknown).toBe('Unrecognised');
+    expect(iocTypeLabel.file_hash).toBe('File hash');
   });
 });

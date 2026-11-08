@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
-import { MAX_METADATA_BYTES, MAX_TEXT, MAX_TITLE, charCount, createIssues, existingIdFromConflict, kindLabel, parseMetadata, shortSha } from './knowledge-docs';
+import { KNOWLEDGE_KINDS, MAX_METADATA_BYTES, MAX_TEXT, MAX_TITLE, charCount, createIssues, existingIdFromConflict, kindLabel, parseMetadata, shortSha } from './knowledge-docs';
 
 describe('parseMetadata', () => {
   it('treats blank as no metadata', () => {
@@ -93,5 +93,13 @@ describe('small formatters', () => {
     expect(kindLabel('case_note')).toBe('Case note');
     expect(kindLabel('reference')).toBe('Reference');
     expect(kindLabel('field_guide')).toBe('field guide');
+  });
+});
+
+describe('knowledge document kinds', () => {
+  it('offers the three kinds with a label each, and shows an unknown kind in readable words', () => {
+    expect(KNOWLEDGE_KINDS.map((k) => k.value)).toEqual(['runbook', 'case_note', 'reference']);
+    for (const k of KNOWLEDGE_KINDS) expect(kindLabel(k.value)).toBe(k.label);
+    expect(kindLabel('threat_brief')).toBe('threat brief');
   });
 });

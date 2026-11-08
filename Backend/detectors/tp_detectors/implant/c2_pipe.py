@@ -27,7 +27,7 @@ from tp_detectors.base import (
     basename,
     field_of,
 )
-from tp_detectors.common import host_key, once
+from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, host_key, once
 
 PATTERNS = [
     r"\\MSSE-\d+-server$", r"\\msagent_[0-9a-f]{2}", r"\\postex_[0-9a-f]{4}", r"\\postex_ssh_[0-9a-f]{4}", r"\\status_[0-9a-f]{2}",
@@ -49,15 +49,15 @@ class C2Pipe(Detector):
     title = "Command-and-control named pipe"
     description = ("A process creates or connects to a named pipe whose name matches the defaults of well-known attack frameworks (Cobalt Strike, Covenant, PsExec-style tools): "
                    "the channel used between injected payloads and implants.")
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ('n=2 captures: 4 findings, all 4 true (precision 4/4 on DEV): Cobalt Strike \\MSSE-1337-server, \\msagent_fedac123, \\postex_ssh_fedac123 and an EVTX remshell-over-named-pipe \\46a676ab... 0 other findings among 392 real DEV/non-TEST captures (924,451 events), where the benign pipes (srvsvc, wkssvc, lsass, MsFteWds, PSHost) do not match. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1559", "T1570", "T1021.002")
     required_sources = (SRC_PIPES,)
     event_types = frozenset({"pipe_created"})
-    default_config: Mapping[str, Any] = {"enabled": True, "patterns": PATTERNS, "exact_names": EXACT_NAMES}
+    default_config: Mapping[str, Any] = {"enabled": True, "repeat_after_s": 86400, "patterns": PATTERNS, "exact_names": EXACT_NAMES}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
-        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"},
+        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "repeat_after_s": REPEAT_AFTER_S_SCHEMA,
         "patterns": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200,
                      "description": "Regular expressions (searched, case-insensitive) matched against the pipe name, which starts with a backslash"},
         "exact_names": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Whole pipe names (case-insensitive)"}}}
@@ -73,7 +73,7 @@ class C2Pipe(Detector):
         matched = next((f"exact name {x}" for x in config["exact_names"] if x.lower() == low), None)
         if matched is None:
             matched = next((f"pattern {p}" for p in config["patterns"] if re.search(p, name, re.IGNORECASE)), None)
-        if matched is None or not once(state, f"seen:{host}:{low}", 86400):
+        if matched is None or not once(state, f"seen:{host}:{low}", int(config["repeat_after_s"])):
             return []
         proc = basename(field_of(event, "process_name")) or "unknown process"
         action = "connected to" if field_of(event, "pipe_event") == "connected" else "created"

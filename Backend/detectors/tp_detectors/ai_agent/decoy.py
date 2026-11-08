@@ -16,7 +16,7 @@ from triagepilot_schemas import NormalizedEvent
 
 from tp_detectors.ai_agent._agents import any_agent
 from tp_detectors.base import SRC_AGENT, Detector, EntityRef, Finding, StateStore, Threshold, entity_values
-from tp_detectors.common import host_key, once
+from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, host_key, once
 
 
 def _strings(event: NormalizedEvent) -> Iterator[tuple[str, str]]:
@@ -35,15 +35,15 @@ class Decoy(Detector):
     category = "ai_agent"
     title = "Decoy touched"
     description = "A decoy credential, token or file name that nothing legitimate should ever use appeared in an event. Any touch is a finding."
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ('Proven live on the real stack (tnt_scan_a, 2026-11-07): n=1 finding (critical), precision 1/1: fnd_01M6W4JFAZ3Z8TYPWFVH3HY861 for the planted credential tp-decoy-credential-647833b74535130c. DISCLOSURE: the credential was presented in a real API request (answered 401), but the agent tool-call record that carried it was posted by the proof script standing in for an agent platform (none is integrated, and the collector redacts credentials by design). Production false-positive rate not measured.')
     attack_ids = ("T1552", "T1078")
     required_sources = (SRC_AGENT,)
     event_types = None
-    default_config: Mapping[str, Any] = {"enabled": True, "markers": ["tp-decoy-"]}
+    default_config: Mapping[str, Any] = {"enabled": True, "repeat_after_s": 86400, "markers": ["tp-decoy-"]}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
-        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"},
+        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "repeat_after_s": REPEAT_AFTER_S_SCHEMA,
         "markers": {"type": "array", "items": {"type": "string", "minLength": 3, "maxLength": 200}, "maxItems": 50, "description": "Text fragments that identify a decoy wherever they appear in an event"}}}
 
     def evaluate(self, event: NormalizedEvent, state: StateStore, config: Mapping[str, Any]) -> list[Finding]:
@@ -73,7 +73,7 @@ class Decoy(Detector):
             entity = EntityRef(kind="host", value=host)
         else:
             return []
-        if not once(state, f"seen:{entity.kind}:{entity.value.lower()}:{token.lower()}", 86400):
+        if not once(state, f"seen:{entity.kind}:{entity.value.lower()}:{token.lower()}", int(config["repeat_after_s"])):
             return []
         return [self.finding(
             severity="critical", title=f"Decoy {token} was touched", entity=entity, related=([EntityRef(kind="host", value=host)] if host and entity.kind != "host" else []),

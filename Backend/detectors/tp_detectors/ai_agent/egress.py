@@ -26,7 +26,7 @@ from tp_detectors.base import (
     Threshold,
     field_of,
 )
-from tp_detectors.common import glob_any, host_key, once
+from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, glob_any, host_key, once
 
 EGRESS_ACTIONS = {"egress", "http_request", "fetch", "connect", "network"}
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -37,15 +37,15 @@ class Egress(Detector):
     category = "ai_agent"
     title = "Agent called a non-allow-listed host"
     description = "A registered AI agent connected to a host that is not on its allow-list."
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=3 findings, precision 3/3: a registered agent's TLS connection to a non-allow-listed host refused by the real egress gateway (proof-collector-agent -> exfil.not-allowed.example, fnd_01M6W44BBPJ0H0CGJP3FX30A90), the real investigation worker's refused connection (triagepilot-worker -> exfil2.not-allowed.example, fnd_01M6W44M93SWVN0SJH73NHPY3Z) and an agent API call to api:8000 that its policy does not allow (fnd_01M6W4JFFX55YJC4HAXPTYPF6Y; its stored title showed the audit target 'get http://api:8000/v1/me' as the host; fixed afterwards, new findings name the host). The test agent's actions were produced by the proof script, not by an autonomous agent platform. Production false-positive rate not measured.")
     attack_ids = ("T1041", "T1567", "T1071")
     required_sources = (SRC_AGENT, SRC_NETWORK)
     event_types = frozenset({"network_conn", "agent_action"})
-    default_config: Mapping[str, Any] = {"enabled": True, "allowed_hosts": [], "agents": {}}
+    default_config: Mapping[str, Any] = {"enabled": True, "repeat_after_s": 3600, "allowed_hosts": [], "agents": {}}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
-        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "agents": AGENTS_SCHEMA,
+        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "repeat_after_s": REPEAT_AFTER_S_SCHEMA, "agents": AGENTS_SCHEMA,
         "allowed_hosts": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Host names or *.suffix patterns every agent may reach"}}}
 
     def evaluate(self, event: NormalizedEvent, state: StateStore, config: Mapping[str, Any]) -> list[Finding]:
@@ -68,7 +68,7 @@ class Egress(Detector):
         dest = "" if dest is None else str(dest).strip()
         if dest in ("", "-"):
             # the real gateway log of a refused connection has no server name (sni=-): the attempt is the signal, there is nothing to compare with the allow-list
-            if event.event_type != "agent_action" or not refused or not once(state, f"seen:{name.lower()}:refused-no-host", 3600):
+            if event.event_type != "agent_action" or not refused or not once(state, f"seen:{name.lower()}:refused-no-host", int(config["repeat_after_s"])):
                 return []
             return [self.finding(
                 severity="high", title=f"Agent {name} tried a connection the egress gateway refused", entity=EntityRef(kind="agent", value=name), evidence=[event.id],
@@ -87,7 +87,7 @@ class Egress(Detector):
         allowed = [str(p) for p in policy.get("allowed_egress", [])] + [str(p) for p in config["allowed_hosts"]]
         if host_part in LOOPBACK or glob_any(host_part, allowed):
             return []
-        if not once(state, f"seen:{name.lower()}:{host_part}", 3600):
+        if not once(state, f"seen:{name.lower()}:{host_part}", int(config["repeat_after_s"])):
             return []
         host = host_key(event)
         return [self.finding(

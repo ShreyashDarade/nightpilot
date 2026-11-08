@@ -14,7 +14,7 @@ from triagepilot_schemas import NormalizedEvent
 
 from tp_detectors.ai_agent._agents import AGENTS_SCHEMA, registered_agent
 from tp_detectors.base import SRC_AGENT, Detector, EntityRef, Finding, StateStore, Threshold, field_of
-from tp_detectors.common import glob_any, host_key, once
+from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, glob_any, host_key, once
 
 HIGH_RISK = ["*delete*", "*destroy*", "*drop*", "*grant*", "*exec*", "*shell*", "*disable*", "*create_user*", "*assume_role*", "*terminate*"]
 
@@ -24,15 +24,15 @@ class IdentityPolicy(Detector):
     category = "ai_agent"
     title = "Agent acted outside its policy"
     description = "A registered AI-agent identity performed an action, used a tool or reached a target that its declared policy does not allow."
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ("Proven live on the real stack (tnt_scan_a, 2026-11-07): n=12 findings, precision 12/12: each is an action the daemon or the egress gateway recorded for a registered agent (container_create, start, exec, shell_spawn, egress; 4 agents/runs, incl. the real investigation worker's egress) that none of its registered allowed_actions permits; exec and shell_spawn are High, the rest Medium. The policies were registered by the proof script with deliberately narrow allow-lists, so this shows the detector matches real actions against a declared policy, not that real agents violate real policies. Ids include fnd_01M6W44B1Y8GDDHE296YZJ7A82, fnd_01M6W44B72XXV6MMV34T064V8Y, fnd_01M6W44B9XDK9GG7Y9G1HTFTW8. Production false-positive rate not measured.")
     attack_ids = ("T1078", "T1098")
     required_sources = (SRC_AGENT,)
     event_types = frozenset({"agent_action"})
-    default_config: Mapping[str, Any] = {"enabled": True, "agents": {}, "high_risk_actions": HIGH_RISK}
+    default_config: Mapping[str, Any] = {"enabled": True, "repeat_after_s": 3600, "agents": {}, "high_risk_actions": HIGH_RISK}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
-        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "agents": AGENTS_SCHEMA,
+        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "repeat_after_s": REPEAT_AFTER_S_SCHEMA, "agents": AGENTS_SCHEMA,
         "high_risk_actions": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Action patterns that make a violation high severity"}}}
 
     def evaluate(self, event: NormalizedEvent, state: StateStore, config: Mapping[str, Any]) -> list[Finding]:
@@ -52,7 +52,7 @@ class IdentityPolicy(Detector):
         if any(glob_any(s, allowed) for s in scopes):
             return []
         key = f"{action}:{target}".lower()
-        if not once(state, f"seen:{name.lower()}:{key}", 3600):
+        if not once(state, f"seen:{name.lower()}:{key}", int(config["repeat_after_s"])):
             return []
         high = glob_any(action, config["high_risk_actions"])
         host = host_key(event)

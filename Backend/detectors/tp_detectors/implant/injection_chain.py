@@ -34,7 +34,7 @@ from tp_detectors.base import (
     stamp,
     window,
 )
-from tp_detectors.common import hex_mask, host_key, is_private_ip, iso, once
+from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, hex_mask, host_key, is_private_ip, iso, once
 
 TRUSTED_SOURCES = ["c:\\windows\\system32\\csrss.exe", "c:\\windows\\system32\\wininit.exe", "c:\\windows\\system32\\services.exe", "c:\\windows\\system32\\lsass.exe",
                    "c:\\windows\\system32\\smss.exe", "c:\\windows\\system32\\winlogon.exe",
@@ -51,15 +51,15 @@ class InjectionChain(Detector):
     title = "Process injection followed by network activity"
     description = ("One process opens another with write or thread-creation rights, and then that same target process calls out to the network or loads a module from a user-writable path "
                    "within minutes: code injected into a host process that now talks to its operator.")
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
     proof_note = ('Precision 4/7 on DEV: 7 findings on 7 captures among 392 real DEV/non-TEST captures (924,451 events) = 4 real injections (Empire dll injection and psinject, mavinject, EVTX unmanaged PowerShell inject), 2 unconfirmed (svchost targets that then call out), 1 false (a launch handle where the capture has no Sysmon 1). Needs Sysmon process-creation events for the creation pairing. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1055.001", "T1055.012", "T1071")
     required_sources = (SRC_PROCESS_ACCESS, SRC_NETWORK, SRC_IMAGE_LOAD, SRC_PROCESS)
     event_types = frozenset({"process_access", "network_conn", "image_load", "process_start"})
-    default_config: Mapping[str, Any] = {"enabled": True, "window_s": 300, "write_access_bits": 0x2A, "creation_grace_s": 120, "birth_window_s": 2, "infrastructure_ports": INFRA_PORTS, "trusted_sources": TRUSTED_SOURCES, "writable_path_markers": WRITABLE}
+    default_config: Mapping[str, Any] = {"enabled": True, "repeat_after_s": 86400, "window_s": 300, "write_access_bits": 0x2A, "creation_grace_s": 120, "birth_window_s": 2, "infrastructure_ports": INFRA_PORTS, "trusted_sources": TRUSTED_SOURCES, "writable_path_markers": WRITABLE}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
-        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"},
+        "enabled": {"type": "boolean", "description": "Run this detector for the tenant"}, "repeat_after_s": REPEAT_AFTER_S_SCHEMA,
         "window_s": {"type": "integer", "minimum": 10, "maximum": 3600, "description": "Seconds between the process access and the network connection or module load"},
         "write_access_bits": {"type": "integer", "minimum": 1, "maximum": 2097151, "description": "GrantedAccess bits that must all be set (PROCESS_VM_OPERATION 0x8 + PROCESS_VM_WRITE 0x20 + PROCESS_CREATE_THREAD 0x2 = 42: the classic CreateRemoteThread injection)"},
         "creation_grace_s": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "How long after a process starts its parent's handle to it is treated as the creation handle (seconds)"},
@@ -134,7 +134,7 @@ class InjectionChain(Detector):
                 continue  # the target loading its own executable is not an injected module
             if (a["guid"] and a["guid"] == guid) or (not a["guid"] and a["tgt"] == proc) or (not guid and a["tgt"] == proc):
                 key = f"{a['src']}->{a['tgt']}"
-                if not once(state, f"seen:{host}:{key}", 86400):
+                if not once(state, f"seen:{host}:{key}", int(config["repeat_after_s"])):
                     continue
                 s, t = a["src"].rsplit("\\", 1)[-1], a["tgt"].rsplit("\\", 1)[-1]
                 return [self.finding(

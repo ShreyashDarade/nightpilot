@@ -105,6 +105,10 @@ def once(state: StateStore, key: str, ttl_s: int) -> bool:
     return True
 
 
+REPEAT_AFTER_S_SCHEMA: dict[str, object] = {"type": "integer", "minimum": 60, "maximum": 2592000,
+                                            "description": "After a finding, the same behaviour is reported again only once this many seconds of event time have passed (at most 30 days)"}
+
+
 def iso(ts: float) -> datetime:
     from datetime import UTC
 

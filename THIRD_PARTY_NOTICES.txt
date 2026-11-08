@@ -3,8 +3,8 @@ TRIAGEPILOT AI - THIRD-PARTY NOTICES, CONNECTOR VERSIONS AND LICENSING
 Release gate 7 ("connector versions and licensing documented"). Generated 2026-11-01 from the repository
 (branch phase-1), installed package metadata and the files under deploy/. No network access and no image pulls were used.
 REVISED 2026-11-08 for rc1: section 1 (images are pinned by digest), section 5 (rewritten: the real MITRE ATT&CK bundle, MITRE's required copyright designation and
-licence reproduced verbatim, CISA KEV, Sigma, OpenSSF, test data), and a licence table for the default-stack images at the start of section 7. Sections 2 and 3
-(Python and JavaScript packages) were NOT re-run and still describe the 2026-11-01 state.
+licence reproduced verbatim, CISA KEV, Sigma, OpenSSF, test data), and a licence table for the default-stack images at the start of section 7. Section 2 (Python) was re-derived
+from uv.lock and section 3 (JavaScript) re-verified on 2026-11-08; the base-OS packages and the Go modules inside Caddy, WAL-G and the OTel collector were not enumerated.
 
 THIS DOCUMENT IS NOT LEGAL ADVICE. Licence identifiers below come from package metadata (sections 2 and 3) or from the
 author's general knowledge of the upstream projects (section 1). Anything marked VERIFY could not be confirmed from files in
@@ -156,16 +156,17 @@ tests/backend/auth/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26
 
 2. PYTHON DEPENDENCIES
 ======================
-Source: importlib.metadata of a virtualenv created from uv.lock (`uv venv --python 3.11` + `uv sync --frozen --all-packages --all-groups`; Python 3.11.14 when this list was taken), cross-checked against uv.lock (all installed versions equal the locked
-versions). 'Shipped' = in the dependency closure of the workspace without the dev group, which is what Dockerfile.api and
-Dockerfile.worker install (`uv sync --frozen --all-packages --no-dev`). Dev-only tools are listed separately and do not ship.
-Licence column: License-Expression (SPDX) when present, otherwise the License field, otherwise the trove classifiers.
+Source (re-derived 2026-11-08): the production closure is what `uv sync --frozen --all-packages --no-dev --no-install-package triagepilot-evals` installs in Dockerfile.api and
+Dockerfile.worker, taken from uv.lock with `uv export --frozen --all-packages --no-dev --no-emit-workspace --no-emit-package triagepilot-evals`, with the environment markers evaluated for
+the images (Linux, CPython 3.11): 59 third-party packages. The licence of each is read from importlib.metadata of the project virtualenv (`uv sync --all-packages --all-groups`; CPython 3.14.3
+on the workstation, whose installed version equals the locked version for every package that is installed there). Licence column: License-Expression (SPDX) when present, otherwise the License
+field, otherwise the trove classifiers. The metadata is self-declared by each package; no licence files were read.
+Changes since the 2026-11-01 list: `tzdata` removed (locked only for Windows: `sys_platform == 'win32'`, not in the Linux images); `uvloop` 0.23.0 added to the table (Linux only; it is not installed in the
+Windows venv, so its licence was read from PyPI metadata); protobuf's licence wording made explicit; the list of our own workspace packages gained triagepilot-detectors. Every other name, version and
+licence is unchanged.
 
-Not installed in that virtualenv but resolved in uv.lock for the Linux images (not read from metadata; licences from general knowledge, VERIFY):
-  uvloop 0.23.0 (Apache-2.0 OR MIT)   - pulled by uvicorn[standard] on Linux only
-  async-timeout 5.0.1 (Apache-2.0)    - Python < 3.11 only; not installed on the 3.11 images
-Optional, not installed anywhere by default: anthropic >= 0.86 (extra `anthropic` of triagepilot-model-gateway; MIT). Enable it
-only after adding its transitive licences to this file.
+Not in the images although resolved in uv.lock: async-timeout 5.0.1 (Apache-2.0; Python < 3.11 only, so not installed on the 3.11 images).
+Optional, not installed anywhere by default: anthropic >= 0.86 (extra `anthropic` of triagepilot-model-gateway; MIT). Enable it only after adding its transitive licences to this file.
 
 2a. Shipped runtime dependencies
 ---------------------------------
@@ -207,13 +208,13 @@ opentelemetry-util-http                   0.66b1     Apache-2.0
 orjson                                    3.13.0     [MPL] MPL-2.0 AND (Apache-2.0 OR MIT)
 packaging                                 26.3       Apache-2.0 OR BSD-2-Clause
 prometheus_client                         0.26.0     Apache-2.0 AND BSD-2-Clause
-protobuf                                  7.36.2     BSD-3-Clause (License field)
+protobuf                                  7.36.2     BSD-3-Clause (License field: '3-Clause BSD License')
 psycopg                                   3.3.6      [LGPL] LGPL-3.0-only
 psycopg-binary                            3.3.6      [LGPL] LGPL-3.0-only
 pycparser                                 3.12       BSD-3-Clause
 pydantic                                  2.14.1     MIT
-pydantic-settings                         2.16.1     MIT
 pydantic_core                             2.50.1     MIT
+pydantic-settings                         2.16.1     MIT
 PyJWT                                     2.15.1     MIT
 python-dotenv                             1.2.4      BSD-3-Clause (License field)
 PyYAML                                    6.0.3      MIT (License field)
@@ -221,16 +222,16 @@ redis                                     8.1.0      MIT
 requests                                  2.34.2     Apache-2.0 (License field)
 SQLAlchemy                                2.1.6      MIT
 starlette                                 1.10.0     BSD-3-Clause
-typing-inspection                         0.4.4      MIT
 typing_extensions                         4.16.0     PSF-2.0
-tzdata                                    2026.5     Apache-2.0 (License field)
+typing-inspection                         0.4.4      MIT
 urllib3                                   2.8.0      MIT
 uvicorn                                   0.54.0     BSD-3-Clause
+uvloop                                    0.23.0     MIT OR Apache-2.0 (PyPI metadata: License 'MIT License', classifiers MIT and Apache; not installed in the venv; Linux only)
 watchfiles                                1.3.0      MIT (License field)
 websockets                                17.3       BSD-3-Clause
 wrapt                                     2.5.1      BSD-2-Clause
 
-Our own workspace packages (proprietary, not third-party): triagepilot-actions 0.1.0, triagepilot-api 0.1.0, triagepilot-authz 0.1.0, triagepilot-cases 0.1.0, triagepilot-connectors 0.1.0, triagepilot-correlation 0.1.0, triagepilot-enrichment 0.1.0, triagepilot-ingestion 0.1.0, triagepilot-investigations 0.1.0, triagepilot-model-gateway 0.1.0, triagepilot-normalization 0.1.0, triagepilot-reporting 0.1.0, triagepilot-retrieval 0.1.0, triagepilot-risk-engine 0.1.0, triagepilot-schemas 1.0.0, triagepilot-telemetry 0.1.0
+Our own workspace packages (proprietary, not third-party): triagepilot-actions 0.1.0, triagepilot-api 0.1.0, triagepilot-authz 0.1.0, triagepilot-cases 0.1.0, triagepilot-connectors 0.1.0, triagepilot-correlation 0.1.0, triagepilot-detectors 0.1.0, triagepilot-enrichment 0.1.0, triagepilot-ingestion 0.1.0, triagepilot-investigations 0.1.0, triagepilot-model-gateway 0.1.0, triagepilot-normalization 0.1.0, triagepilot-reporting 0.1.0, triagepilot-retrieval 0.1.0, triagepilot-risk-engine 0.1.0, triagepilot-schemas 1.0.0, triagepilot-telemetry 0.1.0 (triagepilot-evals, the evaluation harness, is excluded from the images).
 
 2b. Notes on the licences that need attention
 ----------------------------------------------
@@ -241,10 +242,11 @@ psycopg 3.3.6 and psycopg-binary 3.3.6: LGPL-3.0-only. Imported as an unmodified
 certifi 2026.10.23: MPL-2.0 (the CA bundle; file-level copyleft, unmodified use).
 orjson 3.13.0: MPL-2.0 AND (Apache-2.0 OR MIT) (file-level copyleft, unmodified use).
 typing_extensions 4.16.0: PSF-2.0. cryptography 50.0.2: Apache-2.0 OR BSD-3-Clause (wheels bundle OpenSSL, Apache-2.0).
-No GPL/AGPL/SSPL/BSL Python dependency is installed. No dependency has an unknown or missing licence.
+Re-checked 2026-11-08 on the 59-package Linux closure: the only copyleft-licensed packages are psycopg and psycopg-binary (LGPL-3.0-only), certifi (MPL-2.0) and orjson (MPL-2.0 AND (Apache-2.0 OR MIT)).
+No GPL/AGPL/SSPL/BSL Python dependency is installed. No dependency has an unknown or missing licence (uvloop's was read from PyPI because it is not installed on the workstation: VERIFY it against the Linux wheel).
 The licence data in metadata is self-declared by each package; no licence files were read.
 
-2c. Dev/test-only Python packages (installed in the --all-groups virtualenv, NOT shipped)
+2c. Dev/test-only Python packages (installed in the --all-groups virtualenv, NOT shipped; versions re-checked 2026-11-08)
 ----------------------------------------------------------------------
 colorama                                  0.4.6      BSD License (classifier)
 iniconfig                                 2.3.1      MIT
@@ -258,7 +260,8 @@ ruff                                      0.17.3     MIT
 =====================================================
 Source: Frontend/package.json "dependencies" (21 direct) plus their transitive production packages from
 Frontend/package-lock.json (every lock entry not flagged "dev"); versions are the locked ones and the licence is the
-"license" field of the installed node_modules/<pkg>/package.json (all 99 read from installed metadata).
+"license" field of the installed node_modules/<pkg>/package.json (all 95 read from installed metadata).
+Re-verified 2026-11-08 (lane WEB) against the current Frontend/package-lock.json: the 95 production packages and their licences are identical to the list below, and none is under a copyleft licence.
 Build tools (vite, tailwindcss, typescript, vitest, playwright, msw, postcss, ...) are devDependencies, run in the build stage
 and are not shipped. The bundle is minified into Frontend/dist and served by Caddy; MIT/ISC/BSD/Apache licences require the
 copyright and licence text to accompany redistribution, so keep the licence files (or generate them with a bundler plugin).

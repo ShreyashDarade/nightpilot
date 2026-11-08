@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { CheckCircle2, CircleHelp, ClipboardCheck, ShieldOff, TriangleAlert } from 'lucide-react';
 import { useSystemHealth } from '@/api/hooks/core';
 import { useAiAgentSafety, useProtectionSummary } from '@/api/hooks/detectors';
-import { useSecurityPosture } from '@/api/hooks/security';
+import { usePlatformStatus, useSecurityPosture } from '@/api/hooks/security';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
@@ -21,6 +21,7 @@ export function ReleaseReadinessPage() {
   const allowed = s.can('manageAdminSettings');
   const health = useSystemHealth();
   const posture = useSecurityPosture(allowed);
+  const status = usePlatformStatus(allowed);
   const summary = useProtectionSummary();
   const safety = useAiAgentSafety();
   if (s.me && !allowed) {
@@ -31,12 +32,13 @@ export function ReleaseReadinessPage() {
       </>
     );
   }
-  const loading = !s.me || [health, posture, summary, safety].some((q) => q.isLoading);
+  const loading = !s.me || [health, posture, summary, safety, status].some((q) => q.isLoading);
   const rows = buildReadiness({
     health: { data: health.data, isLoading: health.isLoading, isError: health.isError },
     posture: { data: posture.data, isLoading: posture.isLoading, isError: posture.isError },
     summary: { data: summary.data, isLoading: summary.isLoading, isError: summary.isError },
     safety: { data: safety.data, isLoading: safety.isLoading, isError: safety.isError },
+    status: { data: status.data, isLoading: status.isLoading, isError: status.isError },
   });
   const counts = countReadiness(rows);
   return (

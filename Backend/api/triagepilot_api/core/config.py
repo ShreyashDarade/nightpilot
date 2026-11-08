@@ -164,6 +164,9 @@ class Settings(BaseSettings):
     # ---- production profile (TP_ENV=prod): see prod_config.py for what is enforced at boot
     local_login: bool = False  # TP_LOCAL_LOGIN=1: password login stays enabled in prod as an audited break-glass path
     public_url: str | None = None  # the externally visible https origin of the console/API
+    build_commit: str | None = None  # TP_BUILD_COMMIT: the git commit the image was built from (a build argument baked into the image); shown by GET /v1/admin/platform-status
+    build_time: str | None = None  # TP_BUILD_TIME: when it was built (ISO 8601), same source
+    backup_status_url: str | None = None  # TP_BACKUP_STATUS_URL: the scheduled dump service's metrics endpoint (http://backup:9188/metrics in the prod compose); unset = not reported
     oidc_issuer: str | None = None  # OIDC provider issuer URL; unset = OIDC disabled
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None  # confidential client secret (optional for public PKCE-only clients)

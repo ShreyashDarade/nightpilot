@@ -35,6 +35,18 @@ from evals.real_data import rule_fixtures as F
 FIXTURES_REPORT = F.REPORT
 SCHEMA = "sigma-pack-promotion-1"
 MAX_EVENT_BYTES = 64 * 1024  # the API's per-fixture limit (routes/detection/rules.py)
+SIGMAHQ_RELEASE_PREFIX = "https://github.com/SigmaHQ/sigma/releases/download/"
+SIGMAHQ_LICENSE = "DRL 1.1"  # the SigmaHQ Detection Rule License 1.1 that governs the rules of the SigmaHQ release
+
+
+def pack_license() -> tuple[str, dict[str, Any]] | None:
+    """(license, provenance) for the rules of the pack, decided by WHERE the pinned source came from, never by the rule text: the dataset manifest's entry for `sigma` must name only SigmaHQ release
+    URLs (its version and URLs are returned as the provenance). Any other origin gives None, so the import sends no licence rather than a guessed one."""
+    src = F.real_inputs.source("sigma")
+    urls = list(src.urls)
+    if urls and all(u.startswith(SIGMAHQ_RELEASE_PREFIX) for u in urls):
+        return SIGMAHQ_LICENSE, {"dataset": "sigma", "version": src.version, "urls": urls}
+    return None
 
 
 def release_texts() -> dict[str, str]:
@@ -125,16 +137,53 @@ class Api:
         return self.http.request(method, path, headers={"Authorization": f"Bearer {self._tok[who]}", **kw.pop("headers", {})}, **kw)
 
 
-def apply(rep: dict[str, Any]) -> dict[str, Any]:
+def backfill_license(rep: dict[str, Any]) -> dict[str, Any]:
+    """For rules of the pack ALREADY imported without a licence: PUT /v1/rules/{id}/license (admin) with the licence and its basis. The API sets it only while the stored licence is still `unspecified`
+    (409 otherwise: a licence a rule states is never overwritten), without a new version or a status change, and audits it with the basis. Needs the API image that has that route.
+    The licence and basis come from pack_license() (the pinned SigmaHQ release in the dataset manifest); with no such provenance nothing is sent."""
+    lic = pack_license()
+    if lic is None:
+        raise SystemExit("the pinned `sigma` source is not a SigmaHQ release (dataset manifest): no licence provenance, nothing sent")
+    users = json.loads(os.environ["TP_MEAS_USERS"])
+    api = Api()
+    prov = lic[1]
+    basis = f"dataset {prov['dataset']} {prov['version']}, SigmaHQ release URL {prov['urls'][0]}"[:500]
+    r = api.req("approver", "GET", "/v1/rules")  # the admin of the measurement tenant (the same role the import uses for the second promotion approval)
+    r.raise_for_status()
+    stored = {x["sigma_id"]: x for x in r.json()["data"] if x.get("sigma_id")}
+    rows: list[dict[str, Any]] = []
+    for rule in rep["rules"]:
+        if not rule["promotable"]:
+            continue
+        have = stored.get(rule["id"])
+        if have is None:
+            rows.append({"id": rule["id"], "result": "not_in_tenant"})
+        elif have.get("license") != "unspecified":
+            rows.append({"id": rule["id"], "rule_id": have["id"], "result": "already_has_a_licence", "license": have.get("license")})
+        else:
+            p = api.req("approver", "PUT", f"/v1/rules/{have['id']}/license", json={"license": lic[0], "basis": basis})
+            rows.append({"id": rule["id"], "rule_id": have["id"], "result": "set" if p.status_code == 200 else "refused", "http": p.status_code, **({"error": p.text[:200]} if p.status_code != 200 else {})})
+    counts: dict[str, int] = {}
+    for x in rows:
+        counts[x["result"]] = counts.get(x["result"], 0) + 1
+    return {"schema": SCHEMA, "mode": "backfill_license", "run": uuid.uuid4().hex[:8], "license": lic[0], "basis": basis, "admin": users["approver"], "counts": counts, "set": counts.get("set", 0),
+            "ids_sha256": hashlib.sha256("\n".join(sorted(x["id"] for x in rows if x["result"] == "set")).encode()).hexdigest(), "rules": rows}
+
+
+def apply(rep: dict[str, Any], send_license: bool = True) -> dict[str, Any]:
     if len(set(json.loads(os.environ["TP_MEAS_USERS"]).values())) != 3:
         raise SystemExit("TP_MEAS_USERS needs three DIFFERENT users: author, requester, approver (the product's two-person rule)")
     api, texts, rows, promoted = Api(), release_texts(), [], []
+    lic = pack_license() if send_license else None  # the rule TEXT is never touched, so the frozen pack hashes stay identical; the licence travels as its own request field
     for rule in rep["rules"]:
         if not rule["promotable"]:
             continue
         text, _ = build_yaml(texts[rule["id"]], rule)
         row: dict[str, Any] = {"id": rule["id"], "title": rule["title"]}
-        r = api.req("author", "POST", "/v1/rules", json={"yaml": text}, headers={"Idempotency-Key": "imp-" + hashlib.sha256(text.encode()).hexdigest()[:40]})
+        body: dict[str, Any] = {"yaml": text}
+        if lic:
+            body["license"] = lic[0]
+        r = api.req("author", "POST", "/v1/rules", json=body, headers={"Idempotency-Key": "imp-" + hashlib.sha256((text + "|" + (lic[0] if lic else "")).encode()).hexdigest()[:40]})
         row["import"] = r.status_code
         if r.status_code not in (200, 201):
             row["error"] = r.text[:300]
@@ -150,7 +199,7 @@ def apply(rep: dict[str, Any]) -> dict[str, Any]:
             if row["promote"]["status"] == "production":
                 promoted.append(rule["id"])
         rows.append(row)
-    return {"schema": SCHEMA, "mode": "apply", "run": uuid.uuid4().hex[:8], "imported": sum(1 for r in rows if r.get("import") in (200, 201)), "tested_ok": sum(1 for r in rows if (r.get("test") or {}).get("passed")),
+    return {"schema": SCHEMA, "mode": "apply", "run": uuid.uuid4().hex[:8], "license_sent": lic[0] if lic else None, "license_provenance": lic[1] if lic else None, "imported": sum(1 for r in rows if r.get("import") in (200, 201)), "tested_ok": sum(1 for r in rows if (r.get("test") or {}).get("passed")),
             "in_production": len(promoted), "ids_sha256": hashlib.sha256("\n".join(sorted(promoted)).encode()).hexdigest(), "rules": rows}
 
 
@@ -161,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--apply", action="store_true")
+    g.add_argument("--backfill-license", action="store_true", help="set the licence of rules ALREADY imported without one (admin, PUT /v1/rules/{id}/license; only while the stored licence is `unspecified`)")
+    ap.add_argument("--no-license", action="store_true", help="do not send the `license` field (an API without the optional field answers 422 to an unknown one)")
     ap.add_argument("--only", action="append", default=[], metavar="SIGMA_ID", help="import only these rules of the frozen subset (repeatable), for example the rule the 128 KiB limit refused")
     a = ap.parse_args(argv)
     rep = json.loads(a.fixtures.read_text("utf-8"))
@@ -169,9 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             raise SystemExit(f"not promotable rules of the frozen subset: {sorted(unknown)}")
         rep["rules"] = [r for r in rep["rules"] if r["id"] in set(a.only)]
-    out = dry_run(rep) if a.dry_run else apply(rep)
+    out = dry_run(rep) if a.dry_run else backfill_license(rep) if a.backfill_license else apply(rep, send_license=not a.no_license)
     a.out.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", "utf-8")
-    key = "pass_the_products_own_fixture_check" if a.dry_run else "in_production"
+    key = "pass_the_products_own_fixture_check" if a.dry_run else "set" if a.backfill_license else "in_production"
     print(f"{out['mode']}: {out[key]} rules; ids sha256 {out['ids_sha256']}")
     return 0
 

@@ -1,5 +1,6 @@
 import type { SystemHealth } from '@/api/types';
 import { collectorView, type AiAgentSafety, type ProtectionSummary } from './detectors';
+import { STORAGE_ATTENTION_PERCENT, TLS_ATTENTION_DAYS, bytesText, partWhy, type PlatformStatus } from './platform-status';
 import { isReported, summarizeChecks, summaryText, type SecurityPosture } from './security-posture';
 
 /**
@@ -14,7 +15,7 @@ export interface ReadinessRow {
   status: ReadinessStatus;
   detail: string;
   /** where to look at the full picture */
-  to?: '/admin/security-posture' | '/protection' | '/protection/agents' | '/admin/agent-safety';
+  to?: '/admin/security-posture' | '/protection' | '/protection/agents' | '/admin/agent-safety' | '/admin/compliance';
 }
 
 /** What a query gave: the data, or why not. A failed refresh that keeps its earlier data counts as having data. */
@@ -26,19 +27,18 @@ export interface Source<T> {
 
 /** What the console has no API answer for, so it can say nothing about it. Listed so the gap is visible, not hidden. */
 export const NOT_REPORTED_BY_ANY_API = [
-  'Backups and restore drills',
-  'TLS certificate expiry',
-  'Versions and image digests of the running containers',
-  'Database migration state',
-  'Disk space and capacity',
+  'Restore drills (whether a backup has ever been restored)',
+  'Base backups made by WAL-G (the platform holds no credential to read them)',
+  'Versions and image digests of the containers other than the API',
 ] as const;
 
 const unknown = (id: string, title: string, why: string, to?: ReadinessRow['to']): ReadinessRow => ({ id, title, status: 'unknown', detail: why, to });
 const missing = <T,>(s: Source<T>, what: string): string | null => (s.data ? null : s.isLoading ? `Still reading ${what}.` : `${what[0]!.toUpperCase()}${what.slice(1)} could not be read, so nothing is claimed about it.`);
 
-export function buildReadiness(input: { health: Source<SystemHealth>; posture: Source<SecurityPosture>; summary: Source<ProtectionSummary>; safety: Source<AiAgentSafety> }): ReadinessRow[] {
+export function buildReadiness(input: { health: Source<SystemHealth>; posture: Source<SecurityPosture>; summary: Source<ProtectionSummary>; safety: Source<AiAgentSafety>; status?: Source<PlatformStatus> }): ReadinessRow[] {
   const rows: ReadinessRow[] = [];
   const { health, posture, summary, safety } = input;
+  const status = input.status ?? { data: null };
 
   // platform health
   const h = health.data;
@@ -132,6 +132,67 @@ export function buildReadiness(input: { health: Source<SystemHealth>; posture: S
       : { id: 'guardrails', title: 'AI guardrails', status: off.length ? 'attention' : 'ready', to: '/protection/agents',
           detail: off.length ? `Not enforced: ${off.map((g) => g.title).join('; ')}.` : `All ${sf.guardrails.length} enforced.` });
   }
+  rows.push(...platformStatusRows(status));
+  return rows;
+}
+
+/** The rows from GET /v1/admin/platform-status: build, migrations, WAL archiving, the dump backup, WAL-G, TLS and storage. A part with a reason is unknown, with the API's own words. */
+function platformStatusRows(src: Source<PlatformStatus>): ReadinessRow[] {
+  const s = src.data;
+  const titles: [string, string][] = [['build', 'Running build'], ['migrations', 'Database migrations'], ['archiver', 'WAL archiving'], ['dump_backup', 'Scheduled backup'], ['walg_base_backup', 'Base backup (WAL-G)'], ['tls', 'TLS certificate'], ['storage', 'Data volume']];
+  if (!s) return titles.map(([id, title]) => unknown(id, title, missing(src, 'the platform status')!));
+  const to = '/admin/compliance' as const;
+  const rows: ReadinessRow[] = [];
+  // what a part that could not be fully read still reports (the API says a part can be partly filled): shown after its reason, never turned into a status
+  const known: Record<string, () => (string | null | false)[]> = {
+    build: () => [s.build.version && `Version ${s.build.version}.`, s.build.commit && `Commit ${s.build.commit.slice(0, 12)}.`],
+    migrations: () => [s.migrations.database_revision && `Database at ${s.migrations.database_revision}.`, s.migrations.code_head && `Image head ${s.migrations.code_head}.`],
+    archiver: () => [s.archiver.archive_mode && `Archive mode ${s.archiver.archive_mode}.`, s.archiver.last_archived_at && `Last archived ${s.archiver.last_archived_at}.`],
+    dump_backup: () => [s.dump_backup.last_success_at && `Last success ${s.dump_backup.last_success_at}.`],
+    tls: () => [s.tls.not_after && `Expires ${s.tls.not_after}.`],
+    storage: () => [s.storage.data_volume_free_percent != null && `${s.storage.data_volume_free_percent.toFixed(1)}% free.`],
+  };
+  const part = (id: string, title: string, p: { reason?: string | null; reason_text?: string | null }, read: () => ReadinessRow | null): void => {
+    const why = partWhy(p);
+    const r = why ? null : read();
+    const facts = (known[id]?.() ?? []).filter(Boolean).join(' ');
+    rows.push(r ?? unknown(id, title, [why || 'Not reported.', facts].filter(Boolean).join(' '), id === 'build' ? undefined : to));
+  };
+
+  part('build', 'Running build', s.build, () => (s.build.commit ? { id: 'build', title: 'Running build', status: 'ready', detail: `Version ${s.build.version ?? 'unknown'}, commit ${s.build.commit.slice(0, 12)}${s.build.built_at ? `, built ${s.build.built_at}` : ''}.` } : null));
+
+  part('migrations', 'Database migrations', s.migrations, () => (s.migrations.up_to_date === null ? null
+    : s.migrations.up_to_date
+      ? { id: 'migrations', title: 'Database migrations', status: 'ready', detail: `The database is at ${s.migrations.database_revision}, the head of the migrations in this image.`, to }
+      : { id: 'migrations', title: 'Database migrations', status: 'attention', detail: `The database is at ${s.migrations.database_revision ?? 'no recorded revision'}, but this image's head is ${s.migrations.code_head ?? 'unknown'}.`, to }));
+
+  part('archiver', 'WAL archiving', s.archiver, () => {
+    const a = s.archiver;
+    if (a.archive_mode === null) return null;
+    if (a.archive_mode === 'off') return { id: 'archiver', title: 'WAL archiving', status: 'attention', detail: 'Continuous archiving is switched off in PostgreSQL.', to };
+    const failedSince = !!a.last_failed_at && (!a.last_archived_at || +new Date(a.last_failed_at) > +new Date(a.last_archived_at));
+    return failedSince
+      ? { id: 'archiver', title: 'WAL archiving', status: 'attention', detail: `The last archive attempt failed (${a.failed_count ?? '?'} failures in total, last at ${a.last_failed_at}); the last success was ${a.last_archived_at ?? 'never'}.`, to }
+      : { id: 'archiver', title: 'WAL archiving', status: 'ready', detail: `Archiving is on; ${a.archived_count ?? 0} segments archived, the last at ${a.last_archived_at ?? 'never'}, no failure since.`, to };
+  });
+
+  part('dump_backup', 'Scheduled backup', s.dump_backup, () => (s.dump_backup.last_run_succeeded === null ? null
+    : s.dump_backup.last_run_succeeded
+      ? { id: 'dump_backup', title: 'Scheduled backup', status: 'ready', detail: `The last run succeeded${s.dump_backup.last_success_at ? ` at ${s.dump_backup.last_success_at}` : ''}${s.dump_backup.size_bytes != null ? `, ${bytesText(s.dump_backup.size_bytes)}` : ''}.`, to }
+      : { id: 'dump_backup', title: 'Scheduled backup', status: 'attention', detail: `The last run FAILED (${s.dump_backup.failures_total ?? '?'} failures in total); the last success was ${s.dump_backup.last_success_at ?? 'never'}.`, to }));
+
+  // the platform says it cannot read WAL-G's catalogue: unknown with its reason, unless it ever reports a time
+  rows.push(s.walg_base_backup.last_backup_at
+    ? { id: 'walg_base_backup', title: 'Base backup (WAL-G)', status: 'ready', detail: `Last base backup at ${s.walg_base_backup.last_backup_at}.`, to }
+    : unknown('walg_base_backup', 'Base backup (WAL-G)', partWhy(s.walg_base_backup) || 'Not reported.', to));
+
+  part('tls', 'TLS certificate', s.tls, () => (s.tls.days_remaining === null ? null
+    : { id: 'tls', title: 'TLS certificate', status: s.tls.days_remaining < TLS_ATTENTION_DAYS ? 'attention' : 'ready', to,
+        detail: `${s.tls.host ?? 'The public address'} serves a certificate that expires in ${s.tls.days_remaining} ${s.tls.days_remaining === 1 ? 'day' : 'days'}${s.tls.not_after ? ` (${s.tls.not_after})` : ''}; attention below ${TLS_ATTENTION_DAYS} days.` }));
+
+  part('storage', 'Data volume', s.storage, () => (s.storage.data_volume_free_percent === null ? null
+    : { id: 'storage', title: 'Data volume', status: s.storage.data_volume_free_percent < STORAGE_ATTENTION_PERCENT ? 'attention' : 'ready', to,
+        detail: `${s.storage.data_volume_free_percent.toFixed(1)}% free (${bytesText(s.storage.data_volume_free_bytes)} of ${bytesText(s.storage.data_volume_total_bytes)})${s.storage.database_bytes != null ? `; the database is ${bytesText(s.storage.database_bytes)}` : ''}; attention below ${STORAGE_ATTENTION_PERCENT}% free.` }));
   return rows;
 }
 

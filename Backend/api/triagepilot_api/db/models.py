@@ -259,6 +259,7 @@ class DetectionRuleRow(Base):
     techniques: Mapped[list[str]] = mapped_column(JSONType, default=list)
     source: Mapped[str] = mapped_column(String(200), default="imported")
     license: Mapped[str] = mapped_column(String(100), default="unspecified")
+    license_basis: Mapped[str | None] = mapped_column(String(24), nullable=True)  # where the licence came from: 'rule_text' (the rule's own license key) | 'import_provenance' (stated at import, or set by an administrator from recorded provenance); null while it is 'unspecified'
     yaml: Mapped[str] = mapped_column(Text)
     fixtures: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list)  # [{name, source, expect, event}]
     validation: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)  # warnings from the validator (errors would have refused the import)
@@ -624,6 +625,16 @@ class ActionRequestRow(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     parent_action_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # release_host: the executed isolate_host action it releases
+
+
+class PlatformStatusRow(Base):
+    """Facts about the platform that a SIDECAR records and the API only reads (migration 0051): one row per key, global (no tenant). ``walg_base_backup``: the WAL-G base-backup sidecar's record
+    {last_run_at, last_run_succeeded, last_success_at, duration_s, backup_name}. The API role has SELECT only."""
+
+    __tablename__ = "platform_status"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONType)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class DetectionStatRow(Base):

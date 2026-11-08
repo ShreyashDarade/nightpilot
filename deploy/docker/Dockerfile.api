@@ -37,6 +37,10 @@ RUN /app/.venv/bin/python /opt/licensetool/collect_py_licenses.py --out /app/THI
 
 FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
+# what the image was built from, shown by GET /v1/admin/platform-status (the build script passes the commit it exports with `git archive`)
+ARG TP_BUILD_COMMIT=
+ARG TP_BUILD_TIME=
+ENV TP_BUILD_COMMIT=$TP_BUILD_COMMIT TP_BUILD_TIME=$TP_BUILD_TIME
 # OS security updates at build time; no package managers for Python at run time
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
  && (pip uninstall -y pip setuptools wheel >/dev/null 2>&1 || true) \

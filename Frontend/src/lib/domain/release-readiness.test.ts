@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SystemHealth } from '@/api/types';
 import type { AiAgentSafety, ProtectionSummary } from './detectors';
 import { NOT_REPORTED_BY_ANY_API, buildReadiness, countReadiness, readinessLine } from './release-readiness';
+import type { PlatformStatus } from './platform-status';
 import type { SecurityPosture } from './security-posture';
 
 /**
@@ -76,7 +77,8 @@ describe('release readiness: what a row says for each answer', () => {
     expect(row(buildReadiness({ ...ok, health: { data: null, isLoading: true } }), 'platform').detail).toMatch(/Still reading/);
   });
   it('lists what no API reports, so the gap is visible', () => {
-    expect(NOT_REPORTED_BY_ANY_API).toContain('Backups and restore drills');
+    expect(NOT_REPORTED_BY_ANY_API.join(' ')).toMatch(/Restore drills/);
+    expect(NOT_REPORTED_BY_ANY_API.join(' ')).toMatch(/WAL-G/);
   });
 });
 
@@ -93,5 +95,57 @@ describe.skipIf(!have)('release readiness on the real API examples (detector sum
     const rows = buildReadiness({ health: { data: health() }, posture: { data: posture() }, summary: { data: { categories: [], generated_at: '' } }, safety: { data: safety } });
     expect(row(rows, 'collector').status).toBe('ready');
     expect(row(rows, 'guardrails').status).toBe(safety.guardrails.some((g) => g.status !== 'enforced') ? 'attention' : 'ready');
+  });
+});
+
+/** Written out in the shape of the API's PlatformStatus model (Backend/api/triagepilot_api/routes/core/platform_status.py); the API's examples file has no example of it yet. */
+const status = (patch: Partial<PlatformStatus> = {}): PlatformStatus => ({
+  generated_at: '2026-11-08T09:00:00Z',
+  build: { reason: null, version: '1.0.0', commit: 'be271a3c0ffee0123456789abcdef0123456789a', built_at: '2026-11-08T08:00:00Z' },
+  migrations: { reason: null, database_revision: '0049', code_head: '0049', up_to_date: true },
+  archiver: { reason: null, archive_mode: 'on', archived_count: 120, failed_count: 0, last_archived_at: '2026-11-08T08:59:00Z', last_archived_wal: 'a', last_failed_at: null, last_failed_wal: null },
+  dump_backup: { reason: null, last_success_at: '2026-11-08T03:00:00Z', last_run_succeeded: true, size_bytes: 123456789, failures_total: 0, interval_s: 86400 },
+  walg_base_backup: { reason: 'not_reported', reason_text: 'nothing in this deployment reports it to the API', last_backup_at: null },
+  tls: { reason: null, host: 'triagepilot.example', port: 443, not_after: '2027-02-01T00:00:00Z', days_remaining: 85, issuer: 'Example CA' },
+  storage: { reason: null, data_volume_total_bytes: 500 * 1024 ** 3, data_volume_free_bytes: 200 * 1024 ** 3, data_volume_free_percent: 40, database_bytes: 5 * 1024 ** 3 },
+  ...patch,
+});
+const healthy = { health: { data: health() }, posture: { data: posture() }, summary: { data: { categories: [], generated_at: '' } as ProtectionSummary }, safety: { data: { guardrails: [], agents: [], findings_7d: 0 } as AiAgentSafety } };
+
+describe('release readiness: the platform-status rows (build, migrations, backups, TLS, storage)', () => {
+  it('a healthy answer is ready, except WAL-G which the platform says it cannot read: that stays unknown with the API\'s own reason', () => {
+    const rows = buildReadiness({ ...healthy, status: { data: status() } });
+    for (const id of ['build', 'migrations', 'archiver', 'dump_backup', 'tls', 'storage']) expect(row(rows, id).status, id).toBe('ready');
+    expect(row(rows, 'walg_base_backup')).toMatchObject({ status: 'unknown', detail: 'nothing in this deployment reports it to the API' });
+    expect(row(rows, 'build').detail).toContain('be271a3c0ffe');
+    expect(row(rows, 'storage').detail).toContain('40.0% free (200.0 GiB of 500.0 GiB)');
+  });
+  it('without the answer every one of the seven rows is unknown and says why', () => {
+    const rows = buildReadiness({ ...healthy, status: none });
+    const ids = ['build', 'migrations', 'archiver', 'dump_backup', 'walg_base_backup', 'tls', 'storage'];
+    for (const id of ids) expect(row(rows, id).status, id).toBe('unknown');
+    expect(row(rows, 'tls').detail).toMatch(/could not be read.*nothing is claimed/);
+  });
+  it('a part the platform could not read is unknown with its reason, never ready and never a guess', () => {
+    const rows = buildReadiness({ ...healthy, status: { data: status({ tls: { reason: 'not_https', reason_text: 'the public address is not an https address', host: null, port: null, not_after: null, days_remaining: null, issuer: null }, migrations: { reason: 'not_migrated', reason_text: null, database_revision: null, code_head: '0049', up_to_date: null } }) } });
+    expect(row(rows, 'tls')).toMatchObject({ status: 'unknown', detail: 'the public address is not an https address' });
+    expect(row(rows, 'migrations')).toMatchObject({ status: 'unknown', detail: 'not migrated Image head 0049.' });
+  });
+  it('a database behind the image, archiving off or failing, a failed backup, an expiring certificate and a nearly full volume need attention', () => {
+    const bad = status({
+      migrations: { reason: null, database_revision: '0047', code_head: '0049', up_to_date: false },
+      archiver: { reason: null, archive_mode: 'on', archived_count: 5, failed_count: 3, last_archived_at: '2026-11-07T00:00:00Z', last_archived_wal: 'a', last_failed_at: '2026-11-08T00:00:00Z', last_failed_wal: 'b' },
+      dump_backup: { reason: null, last_success_at: '2026-11-01T03:00:00Z', last_run_succeeded: false, size_bytes: null, failures_total: 2, interval_s: 86400 },
+      tls: { reason: null, host: 'triagepilot.example', port: 443, not_after: '2026-11-15T00:00:00Z', days_remaining: 7, issuer: null },
+      storage: { reason: null, data_volume_total_bytes: 100 * 1024 ** 3, data_volume_free_bytes: 5 * 1024 ** 3, data_volume_free_percent: 5, database_bytes: null },
+    });
+    const rows = buildReadiness({ ...healthy, status: { data: bad } });
+    expect(row(rows, 'migrations').detail).toContain('0047');
+    expect(row(rows, 'archiver').status).toBe('attention');
+    expect(row(rows, 'dump_backup')).toMatchObject({ status: 'attention' });
+    expect(row(rows, 'tls').detail).toContain('7 days');
+    expect(row(rows, 'tls').status).toBe('attention');
+    expect(row(rows, 'storage').status).toBe('attention');
+    expect(row(buildReadiness({ ...healthy, status: { data: status({ archiver: { reason: null, archive_mode: 'off', archived_count: 0, failed_count: 0, last_archived_at: null, last_archived_wal: null, last_failed_at: null, last_failed_wal: null } }) } }), 'archiver').detail).toMatch(/switched off/);
   });
 });

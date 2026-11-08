@@ -33,6 +33,7 @@ export type Capability =
   | 'manageUsers'
   | 'manageRules'
   | 'promoteRules'
+  | 'setRuleLicense'
   | 'viewNotifications'
   | 'manageNotifications'
   | 'portal'
@@ -84,6 +85,7 @@ export const CAPABILITY_PERMISSION: Record<Capability, Requirement> = {
   manageUsers: { allOf: ['users:manage'] },
   manageRules: { allOf: ['rules:manage'] },
   promoteRules: { allOf: ['rules:promote'] },
+  setRuleLicense: { allOf: ['admin:settings'] },
   viewNotifications: { allOf: ['notifications:read'] },
   manageNotifications: { allOf: ['notifications:manage'] },
   portal: { allOf: ['reports:read'], noneOf: ['alerts:read'] },

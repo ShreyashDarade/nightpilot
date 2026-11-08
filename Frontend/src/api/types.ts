@@ -1414,7 +1414,10 @@ export interface DetectionRule {
   version: number;
   techniques: string[];
   source: string;
+  /** "unspecified" until the rule states one or an administrator sets it from recorded provenance (PUT /v1/rules/{id}/license). */
   license: string;
+  /** where `license` came from; null while it is unspecified */
+  license_basis?: 'rule_text' | 'import_provenance' | null;
   fixtures: { name: string; expect: 'match' | 'no_match' }[];
   last_test?: { passed: boolean; at: string; results?: { fixture: string; passed: boolean; detail?: string }[] } | null;
   yaml?: string;

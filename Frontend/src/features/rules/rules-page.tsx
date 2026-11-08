@@ -10,11 +10,12 @@ import { PageHeader, Panel, Stat } from '@/components/panel';
 import { Time } from '@/components/time';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
-import { Field, Textarea } from '@/components/ui/form';
+import { Field, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tooltip } from '@/components/ui/overlay';
 import { useReauth } from '@/components/reauth';
 import { useIntentKey } from '@/lib/domain/intent';
 import { disableReasonIssue, hitsText, noisyText, runtimeView } from '@/lib/domain/rule-runtime';
+import { BASIS_MAX, RULE_LICENCES, basisIssue, basisText, isLicenceUnset, isRuleLicence, licenceFormIssue, licenceLine, licenceText } from '@/lib/domain/rule-license';
 import { actorLabel } from '@/lib/domain/people';
 import { denyReason, promotionBlock } from '@/lib/auth/permissions';
 
@@ -105,6 +106,52 @@ function DisableDialog({ rule, onClose }: { rule: DetectionRule; onClose: () => 
   );
 }
 
+/** Admin only: states the licence of a rule that has none, from recorded provenance. It cannot be changed afterwards (the API answers 409), so the dialog asks for a basis and a confirmation. */
+function SetLicenceDialog({ rule, onClose }: { rule: DetectionRule; onClose: () => void }) {
+  const m = useRuleMutations();
+  const { toast, fromError } = useToast();
+  const [licence, setLicence] = useState('');
+  const [basis, setBasis] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const issue = licenceFormIssue({ licence, basis, confirmed });
+  async function submit() {
+    setTouched(true);
+    if (issue) return;
+    try {
+      const out = await m.setLicense.mutateAsync({ id: rule.id, license: licence, basis: basis.trim() });
+      toast({ tone: 'success', title: 'Licence set', description: `${out.title} is now recorded as ${out.license}. The change is audited; its existing alerts show it too.` });
+      onClose();
+    } catch (e) {
+      fromError(e, 'Could not set the licence');
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Set the licence of ${rule.title}`} width="max-w-lg"
+      description="This rule states no licence. Record the one it is published under, from where you got it. It cannot be changed afterwards, and the rule text is never edited."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void submit()} loading={m.setLicense.isPending} disabled={touched && !!issue}>Set licence</Button></>}>
+      <div className="space-y-3">
+        <Field label="Licence" error={touched && !isRuleLicence(licence) ? 'Choose a licence.' : null} hint="Only the licences listed are accepted.">
+          {(p) => (
+            <Select {...p} value={licence} onChange={(e) => setLicence(e.target.value)}>
+              <option value="">Choose a licence</option>
+              {RULE_LICENCES.map((l) => <option key={l} value={l}>{l}</option>)}
+            </Select>
+          )}
+        </Field>
+        <Field label="Where this licence comes from" hint={`10 to ${BASIS_MAX} characters. Kept in the audit log. For example the release or address the rule was taken from.`} error={touched ? basisIssue(basis) : null}>
+          {(p) => <Textarea {...p} value={basis} onChange={(e) => setBasis(e.target.value)} className="min-h-[96px]" />}
+        </Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1 h-4 w-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <span>I confirm this licence comes from the rule&apos;s recorded provenance, and I understand it cannot be changed afterwards.</span>
+        </label>
+        {touched && !confirmed && <p role="alert" className="text-xs text-sev-critical">Confirm that the licence comes from the rule&apos;s recorded provenance.</p>}
+      </div>
+    </Dialog>
+  );
+}
+
 function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const s = useSession();
   const q = useRule(id);
@@ -114,6 +161,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const promoteKey = useIntentKey();
   const r = q.data;
   const [disabling, setDisabling] = useState(false);
+  const [settingLicence, setSettingLicence] = useState(false);
   async function test() {
     if (!r) return;
     try {
@@ -138,7 +186,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const block = r ? promotionBlock(r, s.userId, s.permissions) : null;
   const requestStep = !!r && !r.promotion; // first step of two-person promotion
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={r?.title ?? 'Rule'} description={r ? `${r.sigma_id} · v${r.version} · ${r.source} · licence ${r.license}` : 'Loading'} width="max-w-3xl">
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={r?.title ?? 'Rule'} description={r ? `${r.sigma_id} · v${r.version} · ${r.source} · licence: ${licenceText(r.license)}` : 'Loading'} width="max-w-3xl">
       {q.isLoading ? <LoadingRows rows={4} /> : q.isError || !r ? <ErrorState error={q.error} compact /> : (
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -146,6 +194,11 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Stat label="Last test">{r.last_test ? <>{r.last_test.passed ? <Pill tone="ok" icon={CheckCircle2}>Passed</Pill> : <Pill tone="danger" icon={XCircle}>Failed</Pill>} <Time iso={r.last_test.at} className="text-xs text-subtle" /></> : <span className="text-subtle">Never run</span>}</Stat>
             <Stat label="Promotion">{r.promotion ? <>Requested by {actorLabel(r.promotion.requested_by, s.userId)}</> : r.promoted_by ? <>Approved by {actorLabel(r.promoted_by, s.userId)}</> : '—'}</Stat>
             <Stat label="ATT&CK"><TechniqueChips ids={r.techniques} /></Stat>
+            <Stat label="Licence">
+              <span data-testid="rule-licence">{licenceText(r.license)}</span>
+              <span className="mt-0.5 block text-xs font-normal text-muted" data-testid="rule-licence-basis">{basisText(r.license, r.license_basis)}</span>
+              {isLicenceUnset(r.license) && s.can('setRuleLicense') && <Button size="xs" className="mt-1" onClick={() => setSettingLicence(true)}>Set licence</Button>}
+            </Stat>
           </dl>
           {r.disabled && (
             <p role="note" className="rounded-lg border border-line/25 bg-fg/[0.04] p-3 text-sm" data-testid="rule-disabled">
@@ -204,6 +257,7 @@ function RuleDetail({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       )}
       {disabling && r && <DisableDialog rule={r} onClose={() => setDisabling(false)} />}
+      {settingLicence && r && <SetLicenceDialog rule={r} onClose={() => setSettingLicence(false)} />}
     </Dialog>
   );
 }
@@ -265,7 +319,7 @@ export function RulesPage() {
                     <td className="px-4 py-2"><TechniqueChips ids={r.techniques} /></td>
                     <td className="px-4 py-2 text-xs">{r.last_test ? <>{r.last_test.passed ? <span className="text-ok">passed</span> : <span className="text-sev-critical">failed</span>} · <Time iso={r.last_test.at} className="text-subtle" /></> : <span className="text-subtle">never</span>}</td>
                     <td className="px-4 py-2 text-xs text-muted">{r.promotion ? `awaiting a second reviewer (requested by ${actorLabel(r.promotion.requested_by, s.userId)})` : r.promoted_by ? `approved by ${actorLabel(r.promoted_by, s.userId)}` : '—'}</td>
-                    <td className="px-4 py-2 text-xs text-muted">{r.source} · {r.license}</td>
+                    <td className="px-4 py-2 text-xs text-muted">{r.source} · {licenceLine(r.license, r.license_basis)}</td>
                   </tr>
                 ))}
               </tbody>

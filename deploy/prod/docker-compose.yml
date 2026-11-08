@@ -72,6 +72,7 @@ x-api-env: &api-env
   TP_ELASTIC_URL: ${TP_ELASTIC_URL:-http://elasticsearch:9200}
   # --- telemetry
   TP_OTEL_ENDPOINT: http://otel-collector:4318
+  TP_BACKUP_STATUS_URL: http://backup:9188/metrics   # the scheduled dump's own metrics (GET /v1/admin/platform-status); backend network
   TP_OTEL_SERVICE_NAME: triagepilot-api
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment=prod
   PYTHONDONTWRITEBYTECODE: "1"
@@ -148,6 +149,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.api
       args:
+        TP_BUILD_COMMIT: ${TP_BUILD_COMMIT:-}   # the commit the build script exports (GET /v1/admin/platform-status)
+        TP_BUILD_TIME: ${TP_BUILD_TIME:-}
         PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]

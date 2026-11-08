@@ -404,6 +404,8 @@ export function useRuleMutations() {
   return {
     importYaml: useMutation({ mutationFn: ({ yaml, key }: { yaml: string; key?: string }) => unwrap(http.post<DetectionRule>('/v1/rules', { yaml }, { idempotencyKey: key })), onSuccess: set }),
     test: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/test`, undefined, { idempotencyKey: key })), onSuccess: set }),
+    /** Admin only: states the licence of a rule that has none, from recorded provenance (409 when it already has one). Metadata: no new version. */
+    setLicense: useMutation({ mutationFn: ({ id, license, basis }: { id: string; license: string; basis: string }) => unwrap(http.put<DetectionRule>(`/v1/rules/${id}/license`, { license, basis })), onSuccess: set }),
     /** Two-person: the first call records the request; a different user's call promotes. */
     promote: useMutation({ mutationFn: ({ id, key }: { id: string; key?: string }) => unwrap(http.post<DetectionRule>(`/v1/rules/${id}/promote`, undefined, { idempotencyKey: key })), onSuccess: set }),
     /** Switches a production rule off at once (soc_manager or admin; the reason is required and audited). Re-auth when the API asks for it. */

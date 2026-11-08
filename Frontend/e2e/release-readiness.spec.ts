@@ -47,7 +47,15 @@ test('release readiness: every row follows the API\'s own answer, unreported thi
   if (unknown > 0) expect(line).toContain(`${unknown} unknown`);
 
   // what no API reports is listed
-  await expect(page.getByTestId('readiness-gaps')).toContainText('Backups and restore drills');
+  await expect(page.getByTestId('readiness-gaps')).toContainText('Restore drills');
+  // the platform-status rows follow that API's own answer: a part with a reason is unknown, never ready
+  const ps = await admin.get<Record<string, { reason?: string | null; days_remaining?: number | null }>>('/v1/admin/platform-status');
+  if (ps.status === 200) {
+    const tls = ps.data!.tls!;
+    const expected = tls.reason ? 'unknown' : tls.days_remaining == null ? 'unknown' : tls.days_remaining < 14 ? 'attention' : 'ready';
+    await expect(page.locator('li[data-readiness-id="tls"]')).toHaveAttribute('data-status', expected);
+    await expect(page.locator('li[data-readiness-id="walg_base_backup"]')).toHaveAttribute('data-status', 'unknown');
+  } else test.info().annotations.push({ type: 'unverified', description: `GET /v1/admin/platform-status answered ${ps.status}: the platform-status rows were not compared` });
 
   // an analyst may not open it
   await page.evaluate(() => localStorage.clear());

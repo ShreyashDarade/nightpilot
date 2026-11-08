@@ -33,7 +33,7 @@ from triagepilot_api.investigations import runs
 from triagepilot_api.routes.auth import login as auth
 from triagepilot_api.routes.auth import scim, sessions_me
 from triagepilot_api.routes.auth import users as admin_users
-from triagepilot_api.routes.core import csp_report, platform, security_posture
+from triagepilot_api.routes.core import csp_report, platform, platform_status, security_posture
 from triagepilot_api.routes.detection import agents, alerts, detectors, hunts, intel, rules, scans
 from triagepilot_api.routes.detection import incidents_agents as agentic
 from triagepilot_api.routes.intake import connectors, dead_letters, ingest
@@ -128,6 +128,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
     """Polls the pull connectors (Wazuh/Elastic), runs queued backfills and fails unconfirmed webhook actions. Leader-only, like the scheduler."""
     from triagepilot_api.detection import incident_refresh
     from triagepilot_api.detection.search_index import searcher
+    from triagepilot_api.detectors import state as detector_state
     from triagepilot_api.intake import async_intake as intake
     from triagepilot_api.intake import connector_runtime
     from triagepilot_api.response import action_callbacks, wazuh_runtime
@@ -145,6 +146,7 @@ def _connector_loop(stop: threading.Event, interval_s: float = 15.0) -> None:
         notifier.run_due()
         audit_sink.run_due()
         retention.sweep_all()
+        detector_state.sweep_all()  # expired, long-untouched detector state rows (never baselines, never a live repeat window)
         exports.sweep_stuck()  # an export whose process died is failed, not queued for ever
         ticketing_runtime.run_due()  # Jira / ServiceNow ticket outbox (retries with backoff, per-attempt history)
         if intake.resolve_mode() == "async":
@@ -245,7 +247,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs, sessions_me, security_posture, detectors, scans, agents, notification_rules):
+    for module in (auth, platform, connectors, ingest, alerts, investigations, cases, actions, agentic, hunts, intel, reports, ai, admin_users, action_callbacks, notifications, audit_sink, network_labels, scoring, rules, admin_data, audit_export, dead_letters, case_tasks, ticketing, knowledge_docs, sessions_me, security_posture, platform_status, detectors, scans, agents, notification_rules):
         app.include_router(module.router, prefix="/v1")
     app.include_router(scim.router)  # SCIM 2.0 (per-tenant bearer token), outside /v1 because IdPs expect /scim/v2
     app.include_router(csp_report.router)  # /csp-report: browsers\' CSP violation reports, bounded per address and for the whole API (no login)

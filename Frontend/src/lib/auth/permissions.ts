@@ -75,6 +75,7 @@ export const denyReason: Record<Capability, string> = {
   manageAi: 'Only administrators can change AI keys and model settings.',
   manageUsers: 'User, SCIM, retention, export and audit-sink administration needs the admin role.',
   manageRules: 'Importing and testing detection rules needs the L2 responder role or higher.',
+  setRuleLicense: 'Setting the licence of a detection rule is limited to administrators.',
   promoteRules: 'Promoting a rule to production needs the SOC manager or admin role (L1 and L2 can create and test rules, not promote them).',
   viewNotifications: 'Notification channels are visible to SOC managers, admins and auditors.',
   manageNotifications: 'Changing notification channels needs the admin role.',

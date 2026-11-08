@@ -22,11 +22,15 @@ Settings (environment; secrets only as FILES)
   TP_COLLECTOR_ID                 optional   name shown on the safety page (default: hostname)
   TP_COLLECTOR_STATE_DIR          default /state   cursors.json lives here: a persistent volume (without it a restart re-reads from the start positions; ingest de-duplicates, nothing is lost)
   TP_COLLECTOR_HEALTH_PORT        default 8099
+  TP_COLLECTOR_HEALTH_HOST        default 127.0.0.1 (inside the container only: a compose healthcheck runs there). A Kubernetes httpGet probe comes from outside the pod's loopback: use an exec probe, or set this to 0.0.0.0.
+  TP_COLLECTOR_ALLOW_HTTP         default off. TP_COLLECTOR_API_URL must be https (the service account's password is sent to it); 1 only for a development stack.
   DOCKER_HOST                     tcp://docker-socket-proxy:2375   (unset = docker producer off). A unix:// value is refused: the collector never opens the daemon socket.
   TP_COLLECTOR_DOCKER_SCOPE       labelled (default: only containers that carry an agent label) | all
   TP_COLLECTOR_DOCKER_ACTIONS     default create,start,exec_create
   TP_COLLECTOR_DOCKER_LOOKBACK_S  default 0   first start only: how far back to read
-  TP_COLLECTOR_EGRESS_LOG         path of the gateway's sni log, e.g. /var/log/egress/sni.log   (unset = egress producer off)
+  TP_COLLECTOR_EGRESS_LOG         path of the gateway's sni log, e.g. /var/log/egress/sni.log   (unset = egress producer off). Two line formats are read: JSON per line (preferred) and the original text line.
+                                  Gateway: log_format sni_json escape=json '{"client":"$remote_addr","sni":"$ssl_preread_server_name","status":$status,"bytes":$bytes_sent,"t":"$time_iso8601"}';
+                                  a server name is client-controlled, so the JSON form keeps it a value. A server name with spaces or characters outside letters, digits, dot, dash, underscore, colon is refused and counted.
   TP_COLLECTOR_EGRESS_CLIENTS     '10.231.20.10=triagepilot-worker,10.231.21.0/24=other-agent'   client address or CIDR -> registered agent name
   TP_COLLECTOR_EGRESS_START       end (default) | beginning   first start only
   TP_COLLECTOR_BATCH_EVENTS 200, TP_COLLECTOR_BATCH_BYTES 524288, TP_COLLECTOR_FLUSH_S 2, TP_COLLECTOR_QUEUE_MAX 5000, TP_COLLECTOR_HEARTBEAT_S 30, TP_COLLECTOR_REQUEST_TIMEOUT_S 30

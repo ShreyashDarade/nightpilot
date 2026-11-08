@@ -24,7 +24,7 @@ class CollectorSettings:
     signing_secret_file: str | None = None  # the tenant's ingest signing secret (webhook connector), when signed ingest is on
     collector_id: str = field(default_factory=socket.gethostname)
     state_dir: Path = Path("/state")
-    health_host: str = "0.0.0.0"  # noqa: S104 - the health port is only published on the collector's own network
+    health_host: str = "127.0.0.1"  # the health endpoint answers inside the container only; set TP_COLLECTOR_HEALTH_HOST to the container's address (or 0.0.0.0) for an orchestrator probe from outside
     health_port: int = 8099
     docker_url: str | None = None  # http://docker-socket-proxy:2375 (DOCKER_HOST=tcp://...); None = the docker producer is off
     docker_scope: str = "labelled"  # labelled: only containers that carry an agent label; all: every container
@@ -86,6 +86,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> CollectorSettings:
     api = (e.get("TP_COLLECTOR_API_URL") or "").strip().rstrip("/")
     if not api.startswith(("http://", "https://")):
         raise ConfigError("TP_COLLECTOR_API_URL must be the API's http(s) URL")
+    if api.startswith("http://") and (e.get("TP_COLLECTOR_ALLOW_HTTP") or "").strip().lower() not in ("1", "true", "yes"):
+        raise ConfigError("TP_COLLECTOR_API_URL is plain http: the service account's password would travel in clear text. Use https, or set TP_COLLECTOR_ALLOW_HTTP=1 for a development stack")
     email, pw = (e.get("TP_COLLECTOR_EMAIL") or "").strip(), (e.get("TP_COLLECTOR_PASSWORD_FILE") or "").strip()
     if not email or not pw:
         raise ConfigError("TP_COLLECTOR_EMAIL and TP_COLLECTOR_PASSWORD_FILE are required (a dedicated service user)")
@@ -115,7 +117,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> CollectorSettings:
         api_url=api, email=email, password_file=pw, ca_file=(e.get("TP_COLLECTOR_CA_FILE") or "").strip() or None,
         signing_secret_file=(e.get("TP_COLLECTOR_SIGNING_SECRET_FILE") or "").strip() or None,
         collector_id=(e.get("TP_COLLECTOR_ID") or socket.gethostname()).strip()[:64],
-        state_dir=Path(e.get("TP_COLLECTOR_STATE_DIR") or "/state"), health_port=int(num("TP_COLLECTOR_HEALTH_PORT", 8099, 1, 65535)),
+        state_dir=Path(e.get("TP_COLLECTOR_STATE_DIR") or "/state"), health_host=(e.get("TP_COLLECTOR_HEALTH_HOST") or "127.0.0.1").strip(), health_port=int(num("TP_COLLECTOR_HEALTH_PORT", 8099, 1, 65535)),
         docker_url=_docker_url(docker_host) if docker_host else None, docker_scope=scope, docker_actions=actions,
         docker_lookback_s=int(num("TP_COLLECTOR_DOCKER_LOOKBACK_S", 0, 0, 86400)), egress_log=egress, egress_clients=parse_clients(e.get("TP_COLLECTOR_EGRESS_CLIENTS") or ""),
         egress_start=start, batch_events=int(num("TP_COLLECTOR_BATCH_EVENTS", 200, 1, 1000)), batch_bytes=int(num("TP_COLLECTOR_BATCH_BYTES", 512 * 1024, 4096, 4 * 1024 * 1024)),

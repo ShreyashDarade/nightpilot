@@ -25,7 +25,7 @@ from typing import Any
 import httpx
 
 from .common import Emit, Item, SourceStatus
-from .redact import redact_command
+from .redact import redact_command, redact_value
 
 log = logging.getLogger("tp.agent_collector.docker")
 
@@ -33,6 +33,9 @@ NAME = "docker"
 AGENT_LABELS = ("tp.agent", "ai.agent", "agent", "agent.id", "agent.name", "com.triagepilot.agent")  # the keys tp_normalization.agent reads
 KEEP_ATTRIBUTES = ("name", "image", "com.docker.compose.service", *AGENT_LABELS)
 MAX_BACKOFF_S = 30.0
+MAX_STREAM_LINE = 256 * 1024  # a daemon event is a few KB; a longer line is dropped (up to its newline) and counted, never buffered whole
+MAX_SEEN = 64  # event keys remembered for the nanosecond of the cursor
+CURSOR_WINDOW_S = 86400  # a cursor older (or newer) than a day from now is not believed
 READ_TIMEOUT_S = 30.0  # the stream is silent when nothing happens: a read timeout is a normal idle, the stream is reopened from the cursor
 
 
@@ -51,6 +54,48 @@ def _since(nano: int) -> str:
 def event_key(event: dict[str, Any]) -> str:
     actor = event.get("Actor") if isinstance(event.get("Actor"), dict) else {}
     return hashlib.sha256(f"{actor.get('ID', '')}|{_nano(event)}|{event.get('Action', '')}".encode()).hexdigest()[:24]
+
+
+def bounded_lines(chunks: Iterator[bytes], cap: int, on_drop: Callable[[], None]) -> Iterator[str]:
+    """Lines of a byte stream, never holding more than ``cap`` bytes of one line: an oversize line is dropped up to its newline (``on_drop`` once per line)."""
+    buf, dropping = b"", False
+    for chunk in chunks:
+        data = chunk
+        while data:
+            nl = data.find(b"\n")
+            if dropping:
+                if nl < 0:
+                    data = b""
+                else:
+                    data, dropping = data[nl + 1:], False
+                continue
+            if nl < 0:
+                buf += data
+                data = b""
+                if len(buf) > cap:
+                    on_drop()
+                    buf, dropping = b"", True
+                continue
+            line, data = buf + data[:nl], data[nl + 1:]
+            buf = b""
+            if len(line) > cap:
+                on_drop()
+                continue
+            yield line.decode("utf-8", errors="replace")
+    if buf and not dropping and len(buf) <= cap:
+        yield buf.decode("utf-8", errors="replace")
+
+
+def valid_cursor(cursor: Any, now_s: float) -> tuple[int, set[str]] | None:  # noqa: ANN401
+    """(nano, seen) of a stored cursor, or None when it is not what this collector wrote: wrong types, a time more than a day from now, more than ``MAX_SEEN`` keys."""
+    if not isinstance(cursor, dict):
+        return None
+    nano, seen = cursor.get("nano"), cursor.get("seen", [])
+    if isinstance(nano, bool) or not isinstance(nano, int) or abs(nano / 1e9 - now_s) > CURSOR_WINDOW_S:
+        return None
+    if not isinstance(seen, list) or len(seen) > MAX_SEEN or not all(isinstance(k, str) and len(k) <= 64 for k in seen):
+        return None
+    return nano, set(seen)
 
 
 def forwardable(event: Any, *, scope: str, actions: tuple[str, ...]) -> bool:  # noqa: ANN401
@@ -74,8 +119,8 @@ def to_raw(event: dict[str, Any]) -> dict[str, Any]:
     verb, sep, cmd = action.partition(":")
     if sep:
         action = f"{verb}: {redact_command(cmd)}"  # exactly "<verb>: <command>"; the first token is untouched
-    out: dict[str, Any] = {"Type": "container", "Action": action, "Actor": {"ID": str(actor.get("ID") or ""), "Attributes": {k: str(attrs[k]) for k in KEEP_ATTRIBUTES if k in attrs}},
-                           "scope": event.get("scope", "local")}
+    out: dict[str, Any] = {"Type": "container", "Action": action[:400], "Actor": {"ID": str(actor.get("ID") or "")[:128], "Attributes": {k: redact_value(str(attrs[k])) for k in KEEP_ATTRIBUTES if k in attrs}},
+                           "scope": str(event.get("scope", "local"))[:16]}
     for k in ("time", "timeNano"):
         if event.get(k) is not None:
             out[k] = event[k]
@@ -90,8 +135,11 @@ class DockerSource:
         self.status = SourceStatus(NAME)
         self._scope, self._actions, self._now = scope, actions, now
         self._client = client or httpx.Client(base_url=base_url, timeout=httpx.Timeout(10.0, read=READ_TIMEOUT_S))
-        if isinstance(cursor, dict) and isinstance(cursor.get("nano"), int):
-            self._nano, self._seen = int(cursor["nano"]), set(cursor.get("seen") or [])
+        ok = valid_cursor(cursor, now())
+        if cursor is not None and ok is None:
+            log.warning("the stored docker cursor is not usable: starting from the configured position")
+        if ok is not None:
+            self._nano, self._seen = ok
         else:
             self._nano, self._seen = int((now() - lookback_s) * 1e9), set()  # first start: from now (or the configured look-back)
 
@@ -103,7 +151,7 @@ class DockerSource:
                 self.status.error(f"http_{r.status_code}")
                 raise httpx.HTTPError("events refused")
             self.status.ok()
-            yield from r.iter_lines()
+            yield from bounded_lines(r.iter_bytes(), MAX_STREAM_LINE, self.status.skip)
 
     def run(self, emit: Emit, stop: Event) -> None:
         backoff = 1.0
@@ -147,7 +195,7 @@ class DockerSource:
         raw = to_raw(event)
         when = datetime.fromtimestamp(nano / 1e9, UTC)
         self._advance(nano, key)
-        item = Item(source=NAME, pos={"nano": self._nano, "seen": sorted(self._seen)}, raw=raw, size=len(json.dumps(raw, separators=(",", ":"))), event_time=when)
+        item = Item(source=NAME, pos={"nano": self._nano, "seen": sorted(self._seen)[-MAX_SEEN:]}, raw=raw, size=len(json.dumps(raw, separators=(",", ":"))), event_time=when)
         self.status.read(when)
         return emit(item)
 

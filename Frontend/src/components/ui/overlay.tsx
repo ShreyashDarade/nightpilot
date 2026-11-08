@@ -95,7 +95,7 @@ export function DropdownContent({ className, ...props }: ComponentPropsWithoutRe
       <DropdownPrimitive.Content
         sideOffset={8}
         align="end"
-        className={cn('glass-solid z-[70] min-w-[14rem] p-1.5 data-[state=open]:animate-slide-in', className)}
+        className={cn('glass-solid z-[70] min-w-[14rem] max-w-[calc(100vw-1rem)] p-1.5 data-[state=open]:animate-slide-in', className)}
         {...props}
       />
     </DropdownPrimitive.Portal>

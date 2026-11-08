@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, ScrollText, TriangleAlert } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/panel';
 import { LoadingRows } from '@/components/ui/feedback';
-import { NOTICES_URL, isNoticesFile, mitreSection, splitNotices, type Notices } from '@/lib/domain/notices';
+import { NOTICES_URL, isNoticesFile, looksTabular, mitreSection, splitNotices, type Notices } from '@/lib/domain/notices';
 
 /** Fetches the notices file the web image serves next to the console. Anything that is not that file (a missing file answered with index.html, an error page) is an error, never shown as if it were the notices. */
 async function loadNotices(): Promise<Notices> {
@@ -42,12 +42,12 @@ export function AboutPage() {
             </nav>
             {n.preface && (
               <Panel title="Notices" icon={ScrollText} id="notices-preface">
-                <pre tabIndex={0} aria-label="Preface of the third-party notices" className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-xs [overflow-wrap:anywhere]">{n.preface}</pre>
+                <pre tabIndex={0} role="region" aria-label="Preface of the third-party notices" className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-xs [overflow-wrap:anywhere]">{n.preface}</pre>
               </Panel>
             )}
             {n.sections.map((s) => (
               <Panel key={s.id} title={`${s.number}. ${s.title}`} icon={FileText} id={s.id}>
-                <pre tabIndex={0} aria-label={`Section ${s.number}: ${s.title}`} className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words font-mono text-xs [overflow-wrap:anywhere]" data-testid={`notices-${s.id}`}>{s.body}</pre>
+                <pre tabIndex={0} role="region" aria-label={`Section ${s.number}: ${s.title}`} className={`max-h-[32rem] overflow-auto font-mono text-xs ${looksTabular(s.body) ? 'whitespace-pre' : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`} data-testid={`notices-${s.id}`}>{s.body}</pre>
               </Panel>
             ))}
           </>

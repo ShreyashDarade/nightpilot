@@ -33,6 +33,7 @@ const PAGES: [string, RegExp][] = [
   ['/admin/security-posture', /Security posture/],
   ['/admin/knowledge', /Knowledge documents/],
   ['/account', /Account/],
+  ['/about', /About and licences/],
   ['/protection', /Threat protection/],
   ['/protection/intrusion', /Intrusion/],
   ['/protection/scans', /Repository scan/],

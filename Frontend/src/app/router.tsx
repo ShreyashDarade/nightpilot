@@ -133,6 +133,7 @@ const ScanDetailPage = lazyRouteComponent(() => import('@/features/protection/sc
 const AgentSafetyPage = lazyRouteComponent(() => import('@/features/protection/agents-page'), 'AgentSafetyPage');
 const NotificationRulesPage = lazyRouteComponent(() => import('@/features/admin/notification-rules-page'), 'NotificationRulesPage');
 const SecurityPosturePage = lazyRouteComponent(() => import('@/features/admin/security-posture-page'), 'SecurityPosturePage');
+const ReleaseReadinessPage = lazyRouteComponent(() => import('@/features/admin/release-readiness-page'), 'ReleaseReadinessPage');
 const KnowledgePage = lazyRouteComponent(() => import('@/features/admin/knowledge-page'), 'KnowledgePage');
 // "Your sessions": every signed-in role, so the same page is reachable from the console and from the customer portal.
 const AccountSessionsPage = lazyRouteComponent(() => import('@/features/account/account-page'), 'AccountSessionsPage');
@@ -183,6 +184,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/protection/$category', component: ProtectionCategoryPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/notification-rules', component: NotificationRulesPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/security-posture', component: SecurityPosturePage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/admin/release-readiness', component: ReleaseReadinessPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/knowledge', component: KnowledgePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/account', component: AccountSessionsPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/about', component: AboutPage }),

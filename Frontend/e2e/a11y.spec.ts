@@ -38,6 +38,7 @@ const STAFF: [string, RegExp][] = [
   ['/admin/security-posture', /Security posture/],
   ['/admin/knowledge', /Knowledge documents/],
   ['/account', /Account/],
+  ['/about', /About and licences/],
 ];
 const PORTAL: [string, RegExp][] = [
   ['/portal', /Overview/],

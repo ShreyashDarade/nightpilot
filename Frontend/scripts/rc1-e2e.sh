@@ -47,7 +47,7 @@ has() { local p; for p in "${PHASES[@]}"; do [ "$p" = "$1" ] && return 0; done; 
 # A: the pages added this period and the access rules. Short (about 2 min), run first: a failure here is a release blocker.
 has A && run A "protection, scans, agent safety, notification rules, pages ack note, service account, account security, about and licences, role gating, auth" \
   e2e/auth.spec.ts e2e/role-gating.spec.ts e2e/protection.spec.ts e2e/scans.spec.ts e2e/agent-safety.spec.ts e2e/notification-rules.spec.ts \
-  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts
+  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts e2e/release-readiness.spec.ts
 
 # B: the flows that create and remove things (each cleans up after itself and FAILS if its cleanup is refused). About 5 min.
 has B && run B "console flows, backend wiring, admin console and operations, hunting/intelligence/reports, AI run evidence, CSP" \

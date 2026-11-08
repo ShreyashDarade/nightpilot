@@ -151,7 +151,7 @@ function UserMenu({ onShortcuts }: { onShortcuts: () => void }) {
       <DropdownContent>
         <div className="px-2.5 py-2">
           <p className="text-sm font-medium">{u?.display_name}</p>
-          <p className="font-mono text-xs text-subtle">{u?.email}</p>
+          <p className="break-all font-mono text-xs text-subtle">{u?.email}</p>
         </div>
         <DropdownSeparator />
         <DropdownItem onSelect={() => void navigate({ to: '/account' })}>

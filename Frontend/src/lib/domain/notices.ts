@@ -44,3 +44,14 @@ export function isNoticesFile(text: string, contentType?: string | null): boolea
 
 /** The section that carries MITRE's copyright designation, so the About view can offer a direct link to it. */
 export const mitreSection = (n: Notices): NoticeSection | undefined => n.sections.find((s) => /THIRD-PARTY DATA/i.test(s.title) && s.body.includes('MITRE ATT&CK'));
+
+/**
+ * Whether a section is laid out in aligned columns (a table of images, packages, versions). Such text is shown without wrapping and scrolls sideways inside its own box, so the columns stay aligned
+ * on a phone; prose is wrapped. A run of two or more spaces BETWEEN words marks a column; leading indentation does not.
+ */
+export function looksTabular(body: string): boolean {
+  const lines = body.split(String.fromCharCode(10)).filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return false;
+  const columns = lines.filter((l) => /\S {2,}\S/.test(l)).length;
+  return columns / lines.length > 0.3;
+}

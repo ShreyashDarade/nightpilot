@@ -78,15 +78,8 @@
 		}
 	}
 
-	# CSP violation reports (report-uri / report-to in the policy above). Browsers POST a small JSON document here; the edge
-	# accepts it with 204 and writes an access-log line for this path only, so a violation shows up in `docker logs` as a
-	# request to /csp-report. Every other request stays out of the access log (no URLs with tokens or search terms in logs).
-	log {
-		output stdout
-		format json
-	}
-	@notcsp not path /csp-report
-	log_skip @notcsp
+	# CSP violation reports (report-uri / report-to in the policy above): the API reads, bounds, rate-limits (per address and in total) and logs them
+	# (routes/core/csp_report.py: `triagepilot.csp` lines in the API's log); the edge writes no access log of its own, so no request URL is logged here.
 	@cspreport {
 		path /csp-report
 		method POST
@@ -95,7 +88,13 @@
 		request_body {
 			max_size 64KB
 		}
-		respond 204
+		reverse_proxy {
+			dynamic a {$TP_API_HOST:api} {$TP_API_PORT:8000} {
+				refresh 2s
+				versions ipv4
+			}
+			lb_policy least_conn
+		}
 	}
 	handle /csp-report {
 		respond "Method Not Allowed" 405

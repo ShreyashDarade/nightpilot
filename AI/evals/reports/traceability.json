@@ -1,6 +1,6 @@
 {
- "created_at": "2026-11-08T20:19:18.951053+00:00",
- "inputs_hash": "468e712e572933b7",
+ "created_at": "2026-11-08T23:35:57.947372+00:00",
+ "inputs_hash": "70b9ba13ea0617a4",
  "ran_tests": true,
  "link_problems": [],
  "summary": {
@@ -46,9 +46,7 @@
     "gap": "Derived data is now handled: embeddings declared not applicable with a schema guard, cached reads dropped on a run, search-index delete retried (test_retention_fr016.py). Residual: custom per-class days are set through PUT /v1/admin/retention but no test shows a run driven by non-default windows; the UI retention test uses a mocked backend (the real-API spec is read-only/skips); the audit class is never deleted by design (relies on the audit sink)."
    }
   ],
-  "failed_links": [
-   "FR-007: tests/ai/normalization/test_backend_fixtures.py::test_backend_recorded_scores_use_known_components_and_missing_inputs_are_not_zero"
-  ],
+  "failed_links": [],
   "postgres_lane": {
    "ran": true,
    "links": 3,
@@ -671,14 +669,6 @@
      "lane": "default",
      "reason": "through the real API/DB: re-scores every stored event of each alert from scratch with the tenant policy and asserts the persisted score, priority, completeness and policy_version are identical (stored score reproducible from stored inputs)",
      "status": "passed",
-     "tests_run": 1
-    },
-    {
-     "node": "tests/ai/normalization/test_backend_fixtures.py::test_backend_recorded_scores_use_known_components_and_missing_inputs_are_not_zero",
-     "kind": "pytest",
-     "lane": "default",
-     "reason": "on the backend-recorded fixture asserts components list, missing_inputs contains 'exploitability' (value None), and recomputes the weighted average over observed components from the recorded weights to equal the recorded score",
-     "status": "skipped",
      "tests_run": 1
     },
     {

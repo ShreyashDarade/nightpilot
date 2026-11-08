@@ -30,6 +30,7 @@ rm -rf "$D"; mkdir -p "$D"; (cd "$R" && git archive "$COMMIT") | tar -x -C "$D" 
 # tests/ is git-ignored (a decision of the project owner), so the archive has no test suites: they come from the WORKING TREE. The same goes for scripts/gate/run_gate.py if the commit does not have it yet.
 if [ ! -d "$D/tests" ]; then cp -r "$R/tests" "$D/tests" || { say "could not copy tests/ from the working tree"; exit 2; }; say "tests/ taken from the working tree (git-ignored): $(find "$D/tests" -type f -name '*.py' | wc -l) python files; the verdict covers THESE tests, not a committed copy"; fi
 if [ ! -f "$D/scripts/gate/run_gate.py" ]; then mkdir -p "$D/scripts/gate" && cp "$R/scripts/gate/run_gate.py" "$D/scripts/gate/run_gate.py" && say "scripts/gate/run_gate.py taken from the working tree (not in the commit)"; fi
+if [ -d "$R/docs/spec" ] && [ ! -d "$D/docs/spec" ]; then mkdir -p "$D/docs" && cp -r "$R/docs/spec" "$D/docs/spec" && say "local-only spec copied: docs/spec ($(find "$D/docs/spec" -type f | wc -l) files; docs/ is git-ignored, like tests/; the tests that read it are verified against THIS copy)"; fi
 for d in backend ai contract pg_rls traceability; do [ -d "$D/tests/$d" ] || say "WARNING: tests/$d is missing: that step would run nothing"; done
 # GATE_OVERLAY="path/a path/b": files copied from the WORKING TREE over the snapshot (for example a migration that is not committed yet), each one logged. Paths relative to the repository root, no spaces.
 for f in ${GATE_OVERLAY:-}; do mkdir -p "$D/$(dirname "$f")" && cp "$R/$f" "$D/$f" && say "overlay: $f taken from the working tree (not in the commit)" || { say "overlay failed for $f"; exit 2; }; done
@@ -53,6 +54,17 @@ ONLY=${GATE_ONLY:+--only $GATE_ONLY}
 # idempotent, verified against MANIFEST.json); only that pool is overlaid, MANIFEST.json and every other pool still come from the Windows folder.
 POOL_MOUNT=""
 if [ -d /root/tp-gate-data/otrf-mordor-atomic ]; then POOL_MOUNT="-v /root/tp-gate-data/otrf-mordor-atomic:/work/data/datasets/otrf-mordor-atomic:ro"; say "atomic pool: the VM copy /root/tp-gate-data/otrf-mordor-atomic is mounted over the Windows one"; fi
+# The EVTX-ATTACK-SAMPLES pools (evtx-attack-all: the .evtx files, evtx-attack-all-json: their conversions) are re-verified file by file for EVERY fixture by the import-pack test; on the Windows drive through 9p one pass costs 1.7 s,
+# so the test stalls for over 20 minutes. Their VM-disk copies (cp -a, then diff -rq against the Windows copy) are mounted over the Windows ones, like the atomic pool; the files are byte-identical.
+for d in evtx-attack-all evtx-attack-all-json; do
+  if [ -d "/root/tp-gate-data/$d" ]; then
+    if diff -rq "$R/data/datasets/$d" "/root/tp-gate-data/$d" > /dev/null 2>&1; then
+      POOL_MOUNT="$POOL_MOUNT -v /root/tp-gate-data/$d:/work/data/datasets/$d:ro"; say "dataset $d: the VM copy /root/tp-gate-data/$d (byte-identical to the Windows copy, checked now with diff -rq) is mounted over the Windows one"
+    else
+      say "dataset $d: the VM copy differs from the Windows copy: NOT mounted"
+    fi
+  fi
+done
 docker run --rm --name tp-gate-run --network tpgate-net --memory 4g --cpus 3 \
   -v "$D:/work" -v "$R/data:/work/data:ro" $POOL_MOUNT \
   -e UV_PROJECT_ENVIRONMENT=/work/.venv -e UV_CACHE_DIR=/work/.uvcache -e UV_LINK_MODE=copy -e PYTHONDONTWRITEBYTECODE=1 -e TP_BLOB_DIR=/tmp/blobs -e TMPDIR=/tmp -e CI=1 -e GATE_NODE_VERSION=$NODE_VERSION -e GATE_CMD \
@@ -76,6 +88,7 @@ print("node checksum ok")
 PYEOF
 export PATH=/opt/node/bin:$PATH; node --version; npm --version
 uv sync --frozen --all-packages 2>&1 | tail -1
+echo "== uv cache warm-up: python-evtx==0.8.1 (the evtx-all tests run it with uv --offline)"; uv run --no-sync --with python-evtx==0.8.1 python -c "import Evtx" 2>&1 | tail -2; echo "warm-up exit: $?"
 OW=$(cat /work/.pg/owner_password); AP=$(cat /work/.pg/app_password)
 echo "== alembic upgrade head on the throwaway PostgreSQL (owner role)"
 TP_ENV=test TP_MIGRATION_DATABASE_URL="postgresql+psycopg://triagepilot:$OW@tp-gate-pg:5432/triagepilot" uv run --no-sync alembic upgrade head 2>&1 | tail -2

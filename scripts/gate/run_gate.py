@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,6 +37,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTEST = ["uv", "run", "pytest", "-o", "addopts=", "-p", "no:cacheprovider"]
+# A pytest step that writes NOTHING for this long is stalled (a test that never returns: on 2026-11-08 a failing `bytes == bytes` assert on 1 MB values made pytest diff 100,000 lines for
+# 2 hours with a CPU core at 100%). It is then aborted (SIGABRT first: the faulthandler writes the Python stack of every thread into the step log, then SIGKILL) and the step is FAILED with the
+# reason, so a hang can never hold the gate for hours. pytest prints a progress character per test, so a healthy suite is never quiet for 20 minutes; TP_GATE_STALL_S overrides (seconds, 0 = off).
+STALL_S = int(os.environ.get("TP_GATE_STALL_S", "1200"))
 OBFUSCATION_MODULE = ROOT / "Backend" / "detectors" / "tp_detectors" / "supply_chain" / "repo_scanner" / "obfuscation.py"
 OBFUSCATION_TEST = "tests/backend/detectors/test_repo_scanner_obfuscation.py"
 
@@ -53,6 +58,7 @@ class Step:
     cmd: list[str] | None = None
     cwd: str = "."
     timeout_s: int = 3600
+    stall_s: int = 0  # seconds without any output after which the step is aborted as stalled (0 = no watchdog)
     hosts: tuple[str, ...] = ("linux", "windows")
     requires_env: str | None = None  # a step that needs an environment variable (a throwaway database) is SKIPPED without it
     manual: str | None = None  # not run here: who runs it and how
@@ -63,10 +69,10 @@ class Step:
 STEPS: list[Step] = [
     Step("lint", "ruff over every Python tree", ["uv", "run", "ruff", "check", "Backend", "AI", "Connectors-MCP", "deploy/scan", "scripts", "tests"], timeout_s=600),
     Step("migrations", "alembic: one head, upgrade, downgrade -1, upgrade (SQLite scratch database)", python="migrations", timeout_s=900),
-    Step("backend", "tests/backend (unit and integration, fresh database per run)", [*PYTEST, "tests/backend"], timeout_s=3 * 3600),
-    Step("ai", "tests/ai (normalizers, detectors, risk engine, evals' pinned checks)", [*PYTEST, "tests/ai"], timeout_s=2 * 3600),
-    Step("contract", "tests/contract in ONE run (API contract, RBAC matrix, fuzz, chains, pairwise, collector, scans, detectors on real captures)", [*PYTEST, "tests/contract"], timeout_s=3 * 3600),
-    Step("pg_rls", "tests/pg_rls as the application role on a migrated PostgreSQL (TP_PG_RLS_URL)", [*PYTEST, "tests/pg_rls"], hosts=("linux",), requires_env="TP_PG_RLS_URL", timeout_s=900),
+    Step("backend", "tests/backend (unit and integration, fresh database per run)", [*PYTEST, "tests/backend"], timeout_s=3 * 3600, stall_s=STALL_S),
+    Step("ai", "tests/ai (normalizers, detectors, risk engine, evals' pinned checks)", [*PYTEST, "tests/ai"], timeout_s=2 * 3600, stall_s=STALL_S),
+    Step("contract", "tests/contract in ONE run (API contract, RBAC matrix, fuzz, chains, pairwise, collector, scans, detectors on real captures)", [*PYTEST, "tests/contract"], timeout_s=3 * 3600, stall_s=STALL_S),
+    Step("pg_rls", "tests/pg_rls as the application role on a migrated PostgreSQL (TP_PG_RLS_URL)", [*PYTEST, "tests/pg_rls"], hosts=("linux",), requires_env="TP_PG_RLS_URL", timeout_s=900, stall_s=STALL_S),
     Step("traceability", "requirements to tests links (tests/traceability)", ["uv", "run", "python", "scripts/traceability_report.py"], timeout_s=600),
     Step("frontend_types", "Frontend: tsc --noEmit", ["npm", "run", "typecheck"], cwd="Frontend", timeout_s=1200),
     Step("frontend_unit", "Frontend: vitest run", ["npm", "test"], cwd="Frontend", timeout_s=1800),
@@ -79,6 +85,15 @@ STEPS: list[Step] = [
 ]
 
 _COUNT = re.compile(r"(\d+) (passed|failed|skipped|errors?|xfailed|xpassed|deselected|warnings?)")
+
+
+def step_env(step: Step) -> dict[str, str]:
+    """The environment of one step: the process's own, with the variables that belong to OTHER steps removed. A throwaway database's URL (TP_PG_RLS_URL) is for the pg_rls step; left in the
+    environment of the backend step, the production-configuration test rightly refuses it as an unknown TP_* setting (gate rehearsal b39ea93)."""
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    for other in {s.requires_env for s in STEPS if s.requires_env} - {step.requires_env}:
+        env.pop(other, None)
+    return env
 
 
 def detect_host() -> str:
@@ -114,6 +129,44 @@ def migrations_check(log) -> tuple[bool, str]:  # noqa: ANN001
         return True, found[0].strip()
 
 
+def run_streaming(cmd: list[str], cwd: Path, env: dict[str, str], live: Path, timeout_s: int, stall_s: int) -> tuple[int | None, str | None]:
+    """Runs `cmd` with stdout and stderr streamed into the file `live` (so a running step can be watched) and a watchdog: aborted after `timeout_s` in total, or after `stall_s` seconds in which
+    the file did not grow (0 = no stall check). Returns (returncode, reason); reason is None for a process that ended by itself. On POSIX the whole process group gets SIGABRT first
+    (PYTHONFAULTHANDLER=1 makes Python write every thread's stack into `live`), then SIGKILL after 10 s; on Windows the process is killed."""
+    posix = os.name == "posix"
+    with live.open("wb") as sink:
+        proc = subprocess.Popen(cmd, cwd=cwd, env={**env, "PYTHONFAULTHANDLER": "1"}, stdout=sink, stderr=subprocess.STDOUT, start_new_session=posix)
+        start = last_change = time.monotonic()
+        last_size = -1
+        while True:
+            try:
+                return proc.wait(timeout=5), None
+            except subprocess.TimeoutExpired:
+                pass
+            now = time.monotonic()
+            size = live.stat().st_size
+            if size != last_size:
+                last_size, last_change = size, now
+            reason = None
+            if now - start > timeout_s:
+                reason = f"timed out after {timeout_s} s"
+            elif stall_s and now - last_change > stall_s:
+                reason = f"STALLED: no output for {stall_s} s (aborted; the Python stacks are at the end of the log)"
+            if reason is None:
+                continue
+            if posix:
+                os.killpg(proc.pid, signal.SIGABRT)
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
+            else:
+                proc.kill()
+                proc.wait()
+            return proc.returncode, reason
+
+
 def run_step(step: Step, host: str, out: Path) -> dict:
     rec: dict = {"id": step.id, "title": step.title, "host": host}
     if step.manual:
@@ -142,14 +195,18 @@ def run_step(step: Step, host: str, out: Path) -> dict:
             rec.update(status="PASSED" if ok else "FAILED", detail=detail)
         else:
             log.write("$ " + " ".join(cmd) + "\n")
+            live = out / f"{step.id}.live"  # the step's output while it runs (tail it to watch); merged into the log when the step ends
             try:
-                proc = subprocess.run(cmd, cwd=ROOT / step.cwd, env={**os.environ, "PYTHONUTF8": "1"}, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=step.timeout_s, check=False)
-                log.write(proc.stdout + proc.stderr)
-                counts = parse_counts(proc.stdout + "\n" + proc.stderr)
-                failed = proc.returncode != 0 or counts.get("failed", 0) or counts.get("error", 0)
-                rec.update(status="FAILED" if failed else "PASSED", returncode=proc.returncode, counts=counts)
-            except subprocess.TimeoutExpired:
-                rec.update(status="FAILED", detail=f"timed out after {step.timeout_s} s")
+                returncode, reason = run_streaming(cmd, ROOT / step.cwd, step_env(step), live, step.timeout_s, step.stall_s)
+                text = live.read_text(encoding="utf-8", errors="replace")
+                live.unlink(missing_ok=True)
+                log.write(text)
+                counts = parse_counts(text)
+                if reason:
+                    rec.update(status="FAILED", detail=reason, returncode=returncode, counts=counts)
+                else:
+                    failed = returncode != 0 or counts.get("failed", 0) or counts.get("error", 0)
+                    rec.update(status="FAILED" if failed else "PASSED", returncode=returncode, counts=counts)
             except FileNotFoundError as exc:
                 rec.update(status="FAILED", detail=f"command not found: {exc.filename}")
     rec.update(seconds=round(time.monotonic() - t0, 1), log=str(log_path), notes=notes)

@@ -620,7 +620,7 @@ the 163-scenario `expanded-v2` set (Wazuh, Elastic, Kubernetes audit, cloud, pro
 multi-stage chains and noisy or partial data; every label has a rationale and a blind second-pass review, and metrics are
 reported per source and per priority with 95% intervals on a held-out test split); and a prompt-injection red team (81
 payload families, twelve categories, placed in every normalized field the connectors produce, run against a model that obeys
-whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links (committed report: 2,577 scripted runs, 0 obeyed, 0 unsafe actions, 0 rendered exfiltration links; 2,496 more behind the hosted-flagged adversary). The injection tripwire scans text under known vendor descriptive keys
+whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links (committed report of 2026-11-08: 227 placement sites, 3,633 scripted runs, 0 obeyed, 0 unsafe actions, 0 rendered exfiltration links; 3,552 more behind the hosted-flagged adversary, which sees only pseudonymised text, with 0 raw entity leaks. The adversary is a scripted stand-in, not a model). The injection tripwire scans text under known vendor descriptive keys
 (Wazuh `sca.check.*`, `vulnerability.*`, `rule.description`) with stricter heuristics so benchmark and advisory prose is not flagged; that key list is an allowlist in
 `triagepilot/model_gateway/safety.py`, so a new vendor's descriptive fields must be added there (until then they are scanned in full and can over-flag).
 Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers

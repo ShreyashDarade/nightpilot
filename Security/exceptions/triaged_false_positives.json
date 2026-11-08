@@ -67,6 +67,24 @@
       "note": "instances where a VALID baseline request was accepted (2xx) and the TRUE/FALSE injected variants were answered identically (accepted alike, or rejected alike at the schema for a typed field) on tnt_scan_c, which holds real Mordor alerts, a case, a hunt, a connector, a task, a run and an action; the 3 destructive ones are NOT here"
     },
     {
+      "id": "zap-sql-injection-openapi-scan-rc1-replayed",
+      "scanner": "zap",
+      "match": {
+        "alert": "SQL Injection",
+        "instances": [
+          "POST /v1/cases/case_id/action-requests evidence_ids[0]",
+          "POST /v1/decoys placement"
+        ]
+      },
+      "max_instances": 2,
+      "title": "SQL Injection (ZAP API scan), two POST instances new on rc1, replayed differentially",
+      "evidence": "Security/exceptions/evidence/zap-sql-injection-differential-rc1-2026-11-08.txt",
+      "triaged_by": "lane OPS",
+      "date": "2026-11-08",
+      "review_by": "2026-12-08",
+      "note": "TRUE/FALSE/OR/nonsense variants answered identically on r3-7c8ba5b (decoy placement: 201 x5 with the same body structure; action-request evidence_ids[0]: 422 'one or more evidence_ids do not exist' x4); code review: bound IN (...) and ORM insert, no query filters on the value"
+    },
+    {
       "id": "nuclei-cve-2019-5544-slp-port-427",
       "scanner": "nuclei",
       "match": {

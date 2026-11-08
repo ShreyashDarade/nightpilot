@@ -62,7 +62,7 @@ ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-
 quay.io/prometheus/prometheus v3.4.1
     service: prometheus | CORE | licence: Apache-2.0
 
-quay.io/prometheus/alertmanager v0.28.1
+quay.io/prometheus/alertmanager v0.34.2
     service: alertmanager | CORE | licence: Apache-2.0
 
 quay.io/prometheuscommunity/postgres-exporter v0.17.1
@@ -109,7 +109,7 @@ tp-prod-worker  (deploy/prod/worker/Dockerfile)
     base: python:3.11-slim | third-party content: as tp-prod-api
 
 tp-prod-egress  (deploy/prod/egress/Dockerfile)
-    base: nginx:1.28.0-alpine (Alpine 3.21.5 per trivy) + python3 from apk
+    base: nginx:1.30.6-alpine (Alpine 3.24 per the upstream image Dockerfile) + python3 from apk
     licences: nginx BSD-2-Clause; Python PSF-2.0; Alpine packages (mixed)
 
 tp-prod-web  (deploy/prod/web/Dockerfile)
@@ -156,7 +156,7 @@ content of our own images (1b) does. The backup tooling in tp-prod-backup (pg_du
 1d. Dev and test only (not part of the shipped bundle)
 ------------------------------------------------------
 deploy/dev/docker-compose.yml : pgvector/pgvector:pg16 (PostgreSQL License), redis:7-alpine (floating tag; resolves to a
-    7.4.x or later release = RSALv2/SSPLv1 today), nginx:1.27-alpine (BSD-2-Clause); the "full" profile adds api, egress, worker.
+    7.4.x or later release = RSALv2/SSPLv1 today), nginx:1.30.6-alpine (BSD-2-Clause); the "full" profile adds api, egress, worker.
 scripts/loadtest/run.sh : grafana/k6:1.1.0 -> [AGPL] AGPL-3.0, TEST-ONLY (run by the owner; do not ship it).
 deploy/prod/docker-compose.loadtest.yml : overlay using only our API image (loadtest-seed); no extra third-party image.
 tests/backend/auth/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26.0 (Apache-2.0).

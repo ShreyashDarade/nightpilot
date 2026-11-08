@@ -71,7 +71,7 @@ services:
 
   egress-gateway:
     profiles: ["full"]
-    image: nginx:1.27-alpine
+    image: nginx:1.30.6-alpine
     # nginx.conf is rendered from the AI plane's allowed host list; with none configured it denies everything.
     environment:
       TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}              # extra upstreams only (e.g. ollama:11434); providers are built in

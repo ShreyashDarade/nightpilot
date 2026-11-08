@@ -97,9 +97,9 @@ class ProcessLineage(Detector):
         },
     }
     proof_state = "proven_real_data"
-    proof_note = ("n=6 captures: 18 findings, 18 true (precision 18/18 on non-TEST real captures from otrf-mordor-atomic and EVTX-ATTACK-SAMPLES): MSBuild launching encoded PowerShell (1 critical, "
-                  "empire_msbuild), a python.exe chain starting rundll32 (7) and mshta (1), wmic WMI-subscription persistence (6) and schtasks create/run/delete (3); 0 false positives among the 380 "
-                  "captures / 15,290 process and network events it was run on (otrf-mordor, otrf-mordor-atomic, EVTX-ATTACK-SAMPLES, APT3); not run on a TEST capture. Limitations: the python.exe parent in "
+    proof_note = ("n=6 captures: 19 findings, 19 true (precision 19/19 on non-TEST real captures from otrf-mordor-atomic and EVTX-ATTACK-SAMPLES; 18 distinct executions: one MSBuild-to-PowerShell execution is recorded by both Sysmon 1 and Security 4688 and raises a finding from each; the replay counts every finding, the API's 15-minute repeat window stores fewer): MSBuild launching encoded PowerShell (2 critical, "
+                  "empire_msbuild), a python.exe chain starting rundll32 (7) and mshta (1), wmic WMI-subscription persistence (6) and schtasks create/run/delete (3); 0 false positives among the 378 "
+                  "distinct captures / 15,152 process and network events it was run on (otrf-mordor, otrf-mordor-atomic, EVTX-ATTACK-SAMPLES, APT3; two recordings that are published twice as byte-identical files are counted once); not run on a TEST capture. Limitations: the python.exe parent in "
                   "the EVTX captures is the test authors' harness, not a malicious package (the process pattern is real, the supply-chain framing is not); needs Sysmon 1 for parent and process names (Security "
                   "4688 events carry command_line only); no capture holds git, npm or pip activity or a developer-tool network connection, so those paths and the network rule are not proven; plain shells "
                   "under build tools are quiet by design and python-started UAC-bypass binaries are not flagged (52 developer-tool process starts, 18 findings). Production false-positive rate not measured.")

@@ -98,7 +98,7 @@ head += ["3. Operating-system packages (Debian/Alpine, shipped as separate progr
          "   of perl build scripts in the OpenSSL source tree; the library itself is Apache-2.0. Treat section 3 as a notice inventory, not as a finding per package.)", ""]
 notes = []
 if any(pk == "pyphen" for (_, pk) in lang):
-    notes.append("   pyphen (WeasyPrint's hyphenation, pdf image) is tri-licensed GPL-2.0+ / LGPL-2.0+ / MPL-1.1; this product uses it under its MPL / LGPL option (decided 2026-11-09).")
+    notes.append("   pyphen (WeasyPrint's hyphenation, pdf image) is tri-licensed GPL-2.0+ / LGPL-2.0+ / MPL-1.1; this product uses it under its MPL / LGPL option (decided 2026-11-08).")
 if any(pk in ("liblzma5", "xz-utils") for imgs in rows.values() for (_, pk, _) in imgs):
     notes.append("   liblzma5 / xz-utils show licence \"none\": a gap in the Debian package metadata, not a finding (xz-utils is public domain / 0BSD for the library).")
 if notes:

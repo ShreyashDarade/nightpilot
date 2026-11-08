@@ -1,0 +1,34 @@
+EVIDENCE (third run): two NEW instances of the ZAP "SQL Injection" alert (riskcode 3, plugin 40018) on the OpenAPI scan of the rc1 stack are false positives.
+Captured 2026-11-08 by lane OPS, live, against the stack running images tagged r3-7c8ba5b (commit 7c8ba5b0ad411ba6e2b14711fa2054b1aaf98f19), HTTPS through the edge, signed in as the scan admin of tenant tnt_scan_c.
+ZAP report examined: deploy/prod/out/security/zap/api.json of the re-run started 2026-11-08T14:07Z (alert "SQL Injection": the 2 instances below are the ones not present in the scan of 2026-11-07; the
+other instances of the alert are the ones already triaged in zap-sql-injection-differential-r3-8c92564-2026-11-07.txt and are unchanged).
+
+NEW INSTANCES
+  POST /v1/cases/{case_id}/action-requests   parameter evidence_ids[0]   ZAP attack "John Doe AND 1=1 -- "
+  POST /v1/decoys                            parameter placement         ZAP attack "John Doe OR 1=1 -- "
+
+METHOD (differential test, same as the earlier evidence files). The flagged value is set to: the injected condition TRUE ("John Doe AND 1=1 -- "), FALSE ("John Doe AND 1=2 -- "), ZAP's OR variant
+("John Doe OR 1=1 -- ") and a nonsense value. A real boolean SQL injection answers TRUE and FALSE differently; a bound parameter answers alike. Compared answer: status code, error code and a hash of the
+JSON body's structure (keys and value types; per-request metadata and echoed values removed). Valid baseline for the decoy; for action requests the injected values are by design not evidence ids, so the
+route's own answer to an unknown id is the compared answer (no row is created). Script: scratchpad sqli_replay_rc1.py (uses the live API only).
+
+RESULT (raw output of the run):
+POST /v1/decoys placement
+   baseline  (201, None, 'bdb428062d')
+   true      (201, None, 'bdb428062d')
+   false     (201, None, 'bdb428062d')
+   or_true   (201, None, 'bdb428062d')
+   nonsense  (201, None, 'bdb428062d')
+   TRUE vs FALSE: IDENTICAL | nonsense vs TRUE: IDENTICAL
+POST /v1/cases/{case_id}/action-requests evidence_ids[0]  (case case_01M6VBY9F9M26K485RWPRXJAY5, action_type isolate_host)
+   true      (422, 'VALIDATION_ERROR', '270dc52721', 'one or more evidence_ids do not exist')
+   false     (422, 'VALIDATION_ERROR', '270dc52721', 'one or more evidence_ids do not exist')
+   or_true   (422, 'VALIDATION_ERROR', '270dc52721', 'one or more evidence_ids do not exist')
+   nonsense  (422, 'VALIDATION_ERROR', '270dc52721', 'one or more evidence_ids do not exist')
+   TRUE vs FALSE: IDENTICAL | nonsense vs TRUE: IDENTICAL
+The 5 decoys the replay created on tenant tnt_scan_c were retired afterwards (POST /v1/decoys/{id}/retire).
+
+CODE REVIEW (why): Backend/api/triagepilot_api/routes/response/actions.py:191-196 looks evidence ids up with select(EvidenceRow.id).where(tenant_id == ..., EvidenceRow.id.in_(body.evidence_ids)):
+SQLAlchemy binds every list element as a parameter; an unknown id gives the same VALIDATION_ERROR for any text. routes/detection/incidents_agents.py:277-278 builds DecoyRow(placement=body.placement.strip())
+and inserts it through the ORM (bound parameter, String(400) column); no query filters on a user-supplied placement (routes/detection/agents.py:256-257 compares it only with the constant PLACEMENT_PREFIX).
+ZAP's own finding text says the "page results were manipulated" because the response to a changed, accepted-or-rejected-alike input differs from the baseline response in content, which is the echoed value.

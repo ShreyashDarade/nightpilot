@@ -5,6 +5,7 @@
 #   bash deploy/scan/license_scan.sh [tag]            # default tag: the tag of the running tp-prod-api-1
 #   FULL=1 bash deploy/scan/license_scan.sh r3-abc    # also --license-full: reads licence texts from files in the image (much slower; finds licences that the metadata does not name)
 #   IMAGES="tp-prod-api tp-prod-web" bash ...         # a subset
+#   REPORT_ONLY=1 bash deploy/scan/license_scan.sh r3-abc   # rebuild the report from the saved license-<image>_<tag>.json files (no scan, no Docker)
 #
 # Run inside the WSL docker distro WITH THE MACHINE LOCK (Trivy reads every layer; a minute or two per image). Output: deploy/prod/out/security/license-scan-<tag>.txt (the report),
 # license-<image>_<tag>.json (Trivy's raw result per image, kept as evidence) and license-scan-<tag>.log.
@@ -25,6 +26,7 @@ say "licence scan: tag $TAG, images [$IMAGES], FULL=${FULL:-0}; load $(cut -d' '
 done_list=""
 for img in $IMAGES; do
   ref="$img:$TAG"; f="$OUT/license-${img}_${TAG}.json"
+  if [ -n "${REPORT_ONLY:-}" ]; then [ -s "$f" ] && done_list="$done_list $img"; continue; fi
   if ! docker image inspect "$ref" >/dev/null 2>&1; then say "$ref: image does not exist locally (skipped, NOT scanned)"; continue; fi
   say "scanning $ref"
   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v tp-trivy-cache:/root/.cache/ "$TRIVY_IMG" \
@@ -57,6 +59,8 @@ def permissive(expr: str) -> bool:
     ids = [t for t in ids if t not in ("AND", "OR", "WITH")]
     return bool(ids) and all(t in PERMISSIVE for t in ids)
 rows = defaultdict(set)      # (class, licence) -> {(image, package, target)}
+lang = defaultdict(set)      # (image, package) -> {licence}: non-permissive packages that are NOT operating-system packages (Python, Go, npm)
+os_n = {}                    # image -> number of OS package entries that are non-permissive
 totals = {}
 for img in done:
     d = json.load(open(f"{out}/license-{img}_{tag}.json", encoding="utf-8"))
@@ -69,12 +73,30 @@ for img in done:
                 continue
             # an OR expression with a permissive alternative is a choice, not a restriction: still listed, marked
             rows[(klass(name), name)].add((img, lic.get("PkgName") or lic.get("FilePath") or "?", res.get("Class") or res.get("Type") or ""))
+            if "OS Packages" in (res.get("Target") or ""):
+                os_n[img] = os_n.get(img, 0) + 1
+            else:
+                lang[(img, lic.get("PkgName") or lic.get("FilePath") or "?")].add(name)
     totals[img] = n
 lines = [f"LICENCE SCAN of the product images, tag {tag}. Tool: Trivy 0.64.1 --scanners license{' --license-full' if full == '1' else ' (package metadata only, no file text scan)'}.",
          "Scanned: " + (", ".join(f"{i} ({totals[i]} licence entries)" for i in done) or "NOTHING"),
          "Listed below: every licence that is not on the permissive list (MIT, BSD, Apache-2.0, ISC, PSF, zlib, Unlicense, CC0, BSL-1.0, ...). Class = the SPDX family.",
          "Read this as a package inventory, NOT as legal advice: a Linux base image always carries GPL/LGPL OS packages (bash, coreutils, glibc, ...) that are shipped as separate programs; the",
          "question for a release is which of them are linked into or distributed with the product's own code, and whether the notices are kept. Package licence metadata can be wrong or missing.", ""]
+head = ["HEADLINE (read this first)",
+        "1. Network copyleft (AGPL / SSPL): " + ("; ".join(f"{k[1]}: {pk} in {im}" for k in rows if k[0].startswith(("AGPL", "SSPL")) for im, pk, _ in sorted(rows[k])) or "none"),
+        "2. Language packages (Python / Go / npm) that are not permissive, per image (the code that is linked into the product):"]
+by_pkg = defaultdict(lambda: defaultdict(set))
+for (im, pk), names in sorted(lang.items()):
+    by_pkg[(pk, tuple(sorted(names)))][0].add(im)
+for (pk, names), v in sorted(by_pkg.items()):
+    head.append(f"     {pk}: {' ; '.join(names)}  [{', '.join(sorted(v[0]))}]")
+if not by_pkg:
+    head.append("     none")
+head += ["3. Operating-system packages (Debian/Alpine, shipped as separate programs and libraries by the base image) with a non-permissive licence entry: " + ", ".join(f"{i} {n}" for i, n in sorted(os_n.items())),
+         "   (the OS count is NOT a count of GPL programs: Trivy reads the distribution's copyright file, which lists EVERY licence found anywhere in the source package, e.g. libssl3t64 is listed with GPL-1.0 because",
+         "   of perl build scripts in the OpenSSL source tree; the library itself is Apache-2.0. Treat section 3 as a notice inventory, not as a finding per package.)", ""]
+lines[5:5] = head
 order = ["AGPL (network copyleft)", "SSPL (network copyleft)", "restricted / non-open", "GPL (copyleft)", "UNKNOWN", "LGPL (weak copyleft)", "weak copyleft (file level)", "UNCLASSIFIED (not on the permissive list; read it)"]
 for cls in order:
     sect = sorted(k for k in rows if k[0] == cls)

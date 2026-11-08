@@ -396,7 +396,7 @@ def verify() -> bool:
 def main() -> int:
     changed = ensure_conf()
     changed = ensure_tls() or changed
-    token = admin_token()
+    token = wait_api(180)   # not admin_token(): the API listens (401) before its authentication backend answers, so an immediate sign-in can get HTTP 500 right after a start (seen after the vhdx compaction restart)
     if changed:
         validate_or_restore()
         st, _ = api("PUT", "/manager/restart", token)

@@ -911,9 +911,10 @@ services:
       - wazuh_api_config:/var/ossec/api/configuration
     networks: [siem, siem_agent]   # siem: indexer, API, setup; siem_agent: the lab agent (1514/1515) only; NOT the backend network
     healthcheck:
-      test: ["CMD-SHELL", "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:55000/ | grep -q 401"]
+      # healthy = the API can SIGN IN, not only listen: a bare GET / answers 401 as soon as the port is open, before the authentication backend works (the one-shot wazuh-setup then got HTTP 500)
+      test: ["CMD-SHELL", "test \"$$(curl -sk -o /dev/null -w '%{http_code}' -u \"$$API_USERNAME:$$(cat /run/secrets/wazuh_api_password)\" -X POST 'https://127.0.0.1:55000/security/user/authenticate?raw=true')\" = 200"]
       interval: 15s
-      timeout: 5s
+      timeout: 8s
       retries: 40
       start_period: 60s
     deploy:

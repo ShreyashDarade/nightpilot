@@ -159,6 +159,9 @@ def build_plan(keep_post_migrate: bool, tier2: set[str]) -> Plan:
     # ---- Helm chart
     h = "deploy/helm/triagepilot/templates"
     e(Edit(f"{h}/egress-gateway.yaml", [Sub("deploy/docker/Dockerfile.egress", "deploy/prod/egress/Dockerfile")]))
+    # added 2026-11-08 (lane OPS's Helm change e6fc5e5 names the Dockerfiles in comments)
+    e(Edit(f"{h}/api.yaml", [Sub("(Dockerfile.api: useradd --uid 10001)", "(api/Dockerfile: useradd --uid 10001)")]))
+    e(Edit(f"{h}/worker.yaml", [Sub("(Dockerfile.worker: useradd --uid 10002)", "(worker/Dockerfile: useradd --uid 10002)")]))
     e(Edit(f"{h}/networkpolicy.yaml", [Sub("(deploy/docker + deploy/prod):", "(deploy/dev + deploy/prod):")]))
     if not keep_post_migrate:
         e(Edit(f"{h}/migrate-job.yaml", [
@@ -279,9 +282,9 @@ def build_plan(keep_post_migrate: bool, tier2: set[str]) -> Plan:
         Sub("(deploy/docker/Dockerfile.worker)", "(deploy/prod/worker/Dockerfile)"),
         Sub("(deploy/docker/Dockerfile.egress)", "(deploy/prod/egress/Dockerfile)"),
         Sub("deploy/docker/docker-compose.yml : pgvector", "deploy/dev/docker-compose.yml : pgvector"),
-        # not in the plan: prose names of the two Dockerfiles (THIRD_PARTY_NOTICES.txt:156-157)
-        Sub("which is what Dockerfile.api and", "which is what api/Dockerfile and"),
-        Sub("Dockerfile.worker install", "worker/Dockerfile install"),
+        # not in the plan: prose names of the two Dockerfiles in section 2 (rewritten 2026-11-08: the sentence now reads "installs in Dockerfile.api and / Dockerfile.worker, taken from uv.lock")
+        Sub("installs in Dockerfile.api and", "installs in api/Dockerfile and"),
+        Sub("Dockerfile.worker, taken from uv.lock", "worker/Dockerfile, taken from uv.lock"),
     ]))
 
     # ---- Tier 2

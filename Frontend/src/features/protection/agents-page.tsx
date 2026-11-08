@@ -139,7 +139,7 @@ function FindingCard({ f }: { f: Finding }) {
     <li className="min-w-0 space-y-1.5 py-3" data-finding-id={f.id}>
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={sevTone(f.severity)} icon={TriangleAlert}>{severityLabel(f.severity)}</Pill>
-        <span className="font-medium">{f.title}</span>
+        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{f.title}</span>
         <Time iso={f.created_at} className="ml-auto text-xs text-subtle" />
       </div>
       <p className="text-sm text-muted [overflow-wrap:anywhere]">{f.explanation}</p>
@@ -191,7 +191,7 @@ export function AgentSafetyPage() {
                     <Pill tone={m.tone} icon={m.icon}>{m.label}</Pill>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{g.title}</p>
-                      <p className="text-sm text-muted">{g.evidence}</p>
+                      <p className="text-sm text-muted [overflow-wrap:anywhere]">{g.evidence}</p>
                     </div>
                   </li>
                 );
@@ -227,7 +227,7 @@ export function AgentSafetyPage() {
                         <li key={x.name} data-source={x.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                           <span className="font-medium">{collectorSourceLabel(x.name)}</span>
                           <Pill tone={m.tone} icon={m.icon}>{m.label}</Pill>
-                          <span className="text-xs text-muted">{x.events_total} event{x.events_total === 1 ? '' : 's'}{x.errors_total > 0 ? `, ${x.errors_total} error${x.errors_total === 1 ? '' : 's'}` : ''}{x.last_error ? ` (last: ${x.last_error})` : ''}</span>
+                          <span className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">{x.events_total} event{x.events_total === 1 ? '' : 's'}{x.errors_total > 0 ? `, ${x.errors_total} error${x.errors_total === 1 ? '' : 's'}` : ''}{x.last_error ? ` (last: ${x.last_error})` : ''}</span>
                           <span className="ml-auto text-xs text-subtle">{x.last_event_at ? <Time iso={x.last_event_at} prefix="last event " /> : 'no event yet'}</span>
                         </li>
                       );

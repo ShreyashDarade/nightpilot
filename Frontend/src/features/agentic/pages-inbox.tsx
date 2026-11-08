@@ -48,7 +48,7 @@ function PageRow({ p }: { p: PageRecord }) {
             <Link to="/incidents/$incidentId" params={{ incidentId: p.incident_id }} className="text-sm font-medium text-cyan-text hover:underline">Incident {p.incident_id}</Link>
             <Time iso={p.created_at} prefix="Paged " className="text-xs text-subtle" />
           </p>
-          <p className="mt-2 text-sm">{p.reason}</p>
+          <p className="mt-2 text-sm [overflow-wrap:anywhere]">{p.reason}</p>
         </div>
         <div className="flex flex-col items-end gap-2 text-right">
           {p.acked_by ? (

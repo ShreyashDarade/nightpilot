@@ -12,7 +12,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
 import { denyReason } from '@/lib/auth/permissions';
 import {
-  SEVERITIES, categoryInfo, configPatch, parseCategory, parseSeverity, proofMeta, reasonIssue, settingFields, settingIssues, settingRangeText, settingValueText, settingValues, severityLabel, thresholdLines,
+  SEVERITIES, categoryInfo, configPatch, parseCategory, parseSeverity, proofMeta, reasonIssue, secondsText, settingFields, settingIssues, settingRangeText, settingValueText, settingValues, severityLabel, thresholdLines,
   type Category, type Detector, type Finding, type Severity,
 } from '@/lib/domain/detectors';
 import { cn } from '@/lib/ui/cn';
@@ -41,7 +41,7 @@ function FindingRow({ f, detectorTitle }: { f: Finding; detectorTitle: string })
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <Pill tone={sevTone(f.severity)} icon={ShieldAlert}>{severityLabel(f.severity)}</Pill>
-            <span className="font-medium">{f.title}</span>
+            <span className="font-medium [overflow-wrap:anywhere]">{f.title}</span>
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-subtle">
             <span>{detectorTitle}</span>
@@ -216,7 +216,7 @@ function DetectorCard({ d, admin }: { d: Detector; admin: boolean }) {
         <div><dt className="label-caps">ATT&amp;CK</dt><dd className="mt-0.5">{d.attack_ids.length ? <AttackChips ids={d.attack_ids} /> : <span className="text-subtle">None listed</span>}</dd></div>
       </dl>
       {cfg.length > 0 && (
-        <p className="mt-3 text-xs text-muted" aria-label="Current settings">Current settings: {cfg.map(([k, v]) => `${k.replace(/_/g, ' ')} ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · ')}</p>
+        <p className="mt-3 text-xs text-muted [overflow-wrap:anywhere]" aria-label="Current settings">Current settings: {cfg.map(([k, v]) => `${k.replace(/_s$/, '').replace(/_/g, ' ')} ${typeof v === 'object' ? JSON.stringify(v) : /_s$/.test(k) && typeof v === 'number' ? `${v} seconds (${secondsText(v)})` : String(v)}`).join(' · ')}</p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/15 pt-3">
         <Button size="sm" variant="outline" onClick={() => setEnabling(true)} disabled={!admin} title={admin ? undefined : denyReason.manageDetectors}><Power className="h-3.5 w-3.5" aria-hidden /> {d.enabled ? 'Turn off' : 'Turn on'}</Button>

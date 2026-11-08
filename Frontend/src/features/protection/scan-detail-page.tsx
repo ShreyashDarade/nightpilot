@@ -45,7 +45,7 @@ function Failed({ scan }: { scan: Scan }) {
       <OctagonAlert className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
       <div className="text-sm">
         <p className="font-semibold">The scan could not finish.</p>
-        <p className="mt-1 text-muted">{scan.error ?? 'The API gave no reason.'}</p>
+        <p className="mt-1 text-muted [overflow-wrap:anywhere]">{scan.error ?? 'The API gave no reason.'}</p>
         <p className="mt-2 text-xs text-subtle">Nothing was found or cleared. Check the address or file and start a new scan.</p>
       </div>
     </div>
@@ -59,10 +59,10 @@ function FindingItem({ f }: { f: ScanFinding }) {
         <Pill tone={sevTone(f.severity)}>{severityLabel(f.severity)}</Pill>
         <span className="text-sm font-medium">{scanKindText(f.kind)}</span>
         {f.line != null && <span className="text-xs text-subtle">line {f.line}</span>}
-        <span className="ml-auto font-mono text-[11px] text-subtle" title="The rule that matched">{f.rule_id}</span>
+        <span className="ml-auto break-all font-mono text-[11px] text-subtle" title="The rule that matched">{f.rule_id}</span>
       </div>
       <pre tabIndex={0} role="region" aria-label={`Code from ${f.file}${f.line != null ? ` line ${f.line}` : ''}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/20 bg-void/60 p-3 font-mono text-xs text-fg">{f.snippet}</pre>
-      <p className="text-sm text-muted">{f.explanation}</p>
+      <p className="text-sm text-muted [overflow-wrap:anywhere]">{f.explanation}</p>
       {f.package && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">
           <div><dt className="label-caps">Ecosystem</dt><dd className="font-mono text-xs">{f.package.ecosystem}</dd></div>
@@ -100,7 +100,7 @@ function Results({ scan }: { scan: Scan }) {
   if (all.length === 0) {
     return (
       <Panel title="Results" icon={CheckCircle2} id="scan-results">
-        <p className="text-sm" data-testid="scan-no-findings">No findings. The scan read {scan.files_scanned} files and found nothing matching its rules.</p>
+        <p className="text-sm" data-testid="scan-no-findings">No findings. The scan read {numFmt(scan.files_scanned)} {scan.files_scanned === 1 ? 'file' : 'files'} and found nothing matching its rules.</p>
         <p className="mt-2 flex items-start gap-2 text-xs text-subtle"><ShieldQuestion className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> A clean scan does not prove a repository is safe.</p>
       </Panel>
     );

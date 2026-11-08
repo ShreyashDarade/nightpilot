@@ -128,7 +128,7 @@ function RuleDeliveries({ rule }: { rule: NotificationRule }) {
                   </td>
                   <td className="num px-4 py-1.5">{d.attempts}</td>
                   <td className="px-4 py-1.5 text-xs text-muted">
-                    {d.summary && <span className="block text-fg">{d.summary}</span>}
+                    {d.summary && <span className="block text-fg [overflow-wrap:anywhere]">{d.summary}</span>}
                     {d.status !== 'delivered' && failureText(d.last_error_category)}{d.last_http_status ? ` HTTP ${d.last_http_status}` : ''}
                     <span className="block font-mono text-[11px] text-subtle">{d.id}</span>
                   </td>
@@ -185,9 +185,9 @@ function RulesView() {
                   <tbody key={r.id} data-rule-id={r.id}>
                     <tr className="border-b border-line/10 align-middle">
                       <td className="max-w-[16rem] px-4 py-2"><span className="block truncate font-medium" title={r.name}>{r.name}</span></td>
-                      <td className="px-4 py-2 text-xs text-muted">{matchText(r.match)}</td>
+                      <td className="px-4 py-2 text-xs text-muted [overflow-wrap:anywhere]">{matchText(r.match)}</td>
                       <td className="px-4 py-2 text-xs">
-                        {channel ? <><span className="block">{channel.name}</span><span className="block text-subtle">{channelKindText(r.channel_kind)}</span></> : ch.isLoading ? <span className="text-subtle">Loading</span> : <span className="font-medium text-warn">Channel removed</span>}
+                        {channel ? <><span className="block [overflow-wrap:anywhere]">{channel.name}</span><span className="block text-subtle">{channelKindText(r.channel_kind)}</span></> : ch.isLoading ? <span className="text-subtle">Loading</span> : <span className="font-medium text-warn">Channel removed</span>}
                       </td>
                       <td className="px-4 py-2"><Pill tone={r.enabled ? 'ok' : 'neutral'}>{r.enabled ? 'Enabled' : 'Disabled'}</Pill></td>
                       <td className="whitespace-nowrap px-4 py-2 text-xs text-subtle">{r.last_fired_at ? <Time iso={r.last_fired_at} /> : 'Never fired'}</td>

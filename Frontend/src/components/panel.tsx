@@ -9,7 +9,7 @@ export function PageHeader({ title, subtitle, actions, eyebrow }: { title: strin
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="label-caps mb-1 text-cyan-text">{eyebrow}</p>}
-        <h1 className="font-display text-2xl font-semibold tracking-tight md:text-[1.7rem]">{title}</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight md:text-[1.7rem] [overflow-wrap:anywhere]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

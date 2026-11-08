@@ -35,6 +35,15 @@ EXTRA = {"c": ("tnt_scan_c", "Scan Tenant C (throwaway)"), "meas-a": ("tnt_meas_
 for _k in os.environ.get("TP_SCAN_EXTRA_TENANTS", "").split(","):
     if _k.strip() in EXTRA:
         TENANTS[_k.strip()] = EXTRA[_k.strip()]
+# TP_SCAN_EXTRA_USERS=a:manager2:soc_manager,... (none by default): ONE more account per entry, "<tenant key>:<name>:<role>", e.g. a second approver for the two-person rule promotion flow.
+#   login <name>@<tenant key>.scan.example with the same scan password (the shared .scan-password secret; never printed). The tenant must be one of TENANTS; the role one of the product's roles.
+EXTRA_USERS: list[tuple[str, str, str]] = []
+for _e in os.environ.get("TP_SCAN_EXTRA_USERS", "").split(","):
+    _p = _e.strip().split(":")
+    if len(_p) == 3 and _p[0] in TENANTS and _p[2] in PERMISSIONS_BY_ROLE and _p[1].isalnum():
+        EXTRA_USERS.append((_p[0], _p[1].lower(), _p[2]))
+    elif _e.strip():
+        print(f"scan-seed: ignoring TP_SCAN_EXTRA_USERS entry {_e.strip()!r} (want <tenant key>:<name>:<role>; tenant and role must exist)", file=sys.stderr)
 SHORT = {"customer_viewer": "viewer", "analyst_l1": "analyst", "responder_l2": "responder", "soc_manager": "manager", "admin": "admin", "auditor": "auditor"}
 
 
@@ -73,7 +82,25 @@ def main() -> int:
                     db.add(MembershipRow(user_id=uid, tenant_id=tid, role=role, status="active"))
                 elif has.role != role:
                     has.role = role
-    print(f"scan-seed: users created {made}, refreshed {refreshed} ({len(TENANTS)} tenants x {len(PERMISSIONS_BY_ROLE)} roles)")
+        for key, short, role in EXTRA_USERS:
+            tid = TENANTS[key][0]
+            email, uid = f"{short}@{key}.scan.example", f"usr_scan_{key}_{short}"
+            user = db.execute(select(UserRow).where(UserRow.email == email)).scalar_one_or_none()
+            if user is None:
+                db.add(UserRow(id=uid, email=email, display_name=f"Scan {key.upper()} {short}", password_hash=pw_hash, default_tenant_id=tid, status="active", source="local", created_at=utcnow()))
+                db.flush()
+                made += 1
+            else:
+                user.password_hash = pw_hash
+                refreshed += 1
+                uid = user.id
+            has = db.execute(select(MembershipRow).where(MembershipRow.user_id == uid, MembershipRow.tenant_id == tid)).scalar_one_or_none()
+            if has is None:
+                db.add(MembershipRow(user_id=uid, tenant_id=tid, role=role, status="active"))
+            elif has.role != role:
+                has.role = role
+            print(f"scan-seed: extra user {email} -> {role} in {tid}")
+    print(f"scan-seed: users created {made}, refreshed {refreshed} ({len(TENANTS)} tenants x {len(PERMISSIONS_BY_ROLE)} roles + {len(EXTRA_USERS)} extra)")
     return 0
 
 

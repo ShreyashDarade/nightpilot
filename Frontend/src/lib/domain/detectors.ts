@@ -229,7 +229,16 @@ export const SCAN_KIND_TEXT: Record<string, string> = {
   manifest: 'Package list found (for information)',
   repository: 'About this repository (for information)',
 };
-export const scanKindText = (k: string): string => SCAN_KIND_TEXT[k] ?? k.replace(/_/g, ' ');
+/** Wording for a "manifest" or "repository" finding that is NOT informational: those kinds also carry real gaps (the obfuscation rules not installed, an incomplete scan, an unreadable file),
+ *  so "(for information)" would contradict the severity shown beside it. */
+const SCAN_KIND_TEXT_ABOVE_INFO: Record<string, string> = {
+  manifest: 'Package list problem',
+  repository: 'This scan did not check everything',
+};
+export const scanKindText = (k: string, severity?: string): string => {
+  const informational = severity === undefined || severity === 'informational' || severity === 'info';
+  return (!informational && SCAN_KIND_TEXT_ABOVE_INFO[k]) || SCAN_KIND_TEXT[k] || k.replace(/_/g, ' ');
+};
 
 /** "2 critical, 1 high": only the non-zero parts, most severe first; "No findings" when the scan completed clean. */
 export function scanSummaryLine(summary: Partial<Record<string, number>> | null | undefined): string {

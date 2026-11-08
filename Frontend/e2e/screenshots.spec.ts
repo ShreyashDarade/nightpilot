@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { maskTestNames } from './support/mask';
 import { api, apiDeleteReauth, as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, type RoleKey } from './support/live';
 
 /**
@@ -51,6 +52,9 @@ async function settle(page: Page) {
 async function snap(page: Page, name: string, e: Omit<Entry, 'file'>, clipAboveHeading?: string) {
   mkdirSync(SHOTS, { recursive: true });
   await settle(page);
+  // rows made by earlier automated test runs cannot be deleted through the API: their names (e2e-..., "[run ...]", "E2E ..." notes) are blurred in the picture, nothing else is changed
+  const masked = await maskTestNames(page);
+  if (masked) e = { ...e, shows: `${e.shows} (${masked} test-run name${masked === 1 ? '' : 's'} blurred)` };
   const file = `${name}.png`;
   if (clipAboveHeading) {
     // the picture stops just above this heading (used where the list below it holds rows of earlier test runs that cannot be deleted)

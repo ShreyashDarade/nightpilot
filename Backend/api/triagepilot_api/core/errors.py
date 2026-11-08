@@ -28,6 +28,7 @@ STATUS_BY_CODE = {
     "RATE_LIMITED": 429,
     "CONNECTOR_UNAVAILABLE": 503,
     "INTEL_UNAVAILABLE": 503,  # a threat-intel dataset (CISA KEV, ATT&CK) is missing or fails its checksum: no stub data is served in its place
+    "HUNT_TOO_BROAD": 422,  # a valid hunt that could not finish within its scan budget (10 s): narrow the window or add an event type / source filter; not an overload, so not a 503
     "SERVICE_BUSY": 503,  # database pool exhausted, lock wait or statement timeout: retry shortly
     "RENDERER_UNAVAILABLE": 503,  # no usable PDF renderer (the WeasyPrint service is unreachable and there is no local Chromium): other export formats still work
     "ACTION_APPROVAL_REQUIRED": 409,

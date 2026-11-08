@@ -461,7 +461,7 @@ Slack                    Slack-compatible incoming webhook (JSON body with  Unit
                          text + attachments)                                                                     Not run against live Slack.
 Generic webhook          HTTPS POST, HMAC-SHA256 signed (X-TP-Signature),   Unit tests                           Queued outbox, retries with backoff.
                          retries with backoff
-SOAR/EDR response bridge TriagePilot bridge protocol v1                     Mock EDR only                        Signed action request + signed callback
+SOAR/EDR response bridge TriagePilot bridge protocol v1                     unit tests; Wazuh AR live            Signed action request + signed callback
  (connector webhook_action)                                                                                      (POST /v1/action-callbacks/{token}); actions
                                                                                                                  isolate_host, disable_account, block_ip.
 Jira                     Jira Cloud platform REST API v3 only               Fakes / OpenAPI-derived tests;       POST /rest/api/3/issue, GET /rest/api/3/search/jql,

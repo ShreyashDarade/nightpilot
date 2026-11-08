@@ -7,6 +7,8 @@ export TP_URL=https://triagepilot.example.com
 export TP_TOKEN=...        # an administrator's token (tutorial 1)
 ```
 
+The answers in sections 1, 2 and 4 are real: taken with `curl` on the lab stack of the release build. The two requests that create something (the service account and the agent) were made on the lab's throwaway tenant `tnt_scan_c` as `admin@c.scan.example`; the collector status in section 4 was read on tenant `tnt_scan_a`, where the lab's own collector runs. Where a block was not re-run on the release stack, the text says so.
+
 Examples below use `uuidgen` for the `Idempotency-Key`. If your system has no `uuidgen`, use `python -c "import uuid;print(uuid.uuid4())"` instead, or any string of your own choosing (1 to 128 characters).
 
 ## 1. Create the service account
@@ -16,10 +18,10 @@ A dedicated user with the role `ingest_service`. It holds one permission, `inges
 ```bash
 curl -sS -X POST $TP_URL/v1/admin/users -H "Authorization: Bearer $TP_TOKEN" -H "Idempotency-Key: $(uuidgen)" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"agent-collector@acme.example\",\"display_name\":\"Agent collector\",\"role\":\"ingest_service\",\"password\":\"$TP_COLLECTOR_PASSWORD\"}"
+  -d "{\"email\":\"agent-collector@c.scan.example\",\"display_name\":\"Agent collector\",\"role\":\"ingest_service\",\"password\":\"$TP_COLLECTOR_PASSWORD\"}"
 ```
 ```json
-{"data":{"id":"usr_01M6XA4MMYT83EXZQX6JCMPTDX","email":"agent-collector@acme.example","display_name":"Agent collector","role":"ingest_service","service_account":true,"status":"active","source":"local", ...}}
+{"data":{"id":"usr_01M6Y7043PT33ESFAZYFCC2N7D","email":"agent-collector@c.scan.example","display_name":"Agent collector","role":"ingest_service","service_account":true,"status":"active","source":"local","last_login_at":null,"created_at":"2026-11-08T18:33:43.397442Z"},"meta":{"request_id":"req_01M6Y7042HZPADGA2PHAZTQJ9W","next_cursor":null}}
 ```
 
 Prove what it can and cannot do (sign in as it, as in tutorial 1, then):
@@ -29,8 +31,8 @@ curl -sS $TP_URL/v1/me -H "Authorization: Bearer $SVC_TOKEN"        # "permissio
 curl -sS $TP_URL/v1/alerts -H "Authorization: Bearer $SVC_TOKEN"    # 403
 ```
 ```json
-{"data":{"user":{"id":"usr_01M6XA4MMYT83EXZQX6JCMPTDX","email":"agent-collector@acme.example","role":"ingest_service"}, "tenant":{"id":"tnt_acme", ...},"permissions":["ingest:write"],"portal":null}, ...}
-{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action","details":[]}, ...}
+{"data":{"user":{"id":"usr_01M6Y7043PT33ESFAZYFCC2N7D","email":"agent-collector@c.scan.example","display_name":"Agent collector","role":"ingest_service"},"tenant":{"id":"tnt_scan_c","name":"Scan Tenant C (throwaway)","parent_id":null,"region":"ap-south-1","status":"active"},"permissions":["ingest:write"],"portal":null},"meta":{"request_id":"req_01M6Y7050C809T5QSB5R80TVDB","next_cursor":null}}
+{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action","details":[]},"meta":{"request_id":"req_01M6Y705HMYFE8TD62QBNPNAC0"}}
 ```
 
 Put the password in a file (`chmod 600`) or a Docker/Kubernetes secret: the collector reads secrets **only from files**.
@@ -45,7 +47,7 @@ curl -sS -X POST $TP_URL/v1/agents -H "Authorization: Bearer $TP_TOKEN" -H "Idem
   -d '{"name":"capture-agent","kind":"external","allowed_actions":["echo"],"allowed_egress":["api.openai.com","api.anthropic.com"]}'
 ```
 ```json
-{"data":{"id":"agn_01M6XA4PETA70QKEA9WCW2DP07","name":"capture-agent","kind":"external","allowed_actions":["echo"],"allowed_egress":["api.openai.com","api.anthropic.com"],"decoy_count":0,"disabled":false,"findings_7d":0, ...}}
+{"data":{"id":"agn_01M6Y7067GVEB2MEEBRSZ3DAE4","name":"capture-agent","kind":"external","allowed_actions":["echo"],"allowed_egress":["api.openai.com","api.anthropic.com"],"decoy_count":0,"disabled":false,"findings_7d":0,"last_seen_at":null,"created_at":"2026-11-08T18:33:45.456611Z","decoy_markers":null},"meta":{"request_id":"req_01M6Y7066JGZT9ZR7MN2TJXWM0","next_cursor":null}}
 ```
 
 ## 3. Configure and run the collector
@@ -68,7 +70,7 @@ A laptop run without agent containers uses [`scripts/docker_events_replay.py`](s
 ```bash
 python docker_events_replay.py recorded-agent-events.jsonl 2375 &
 export TP_COLLECTOR_API_URL=http://127.0.0.1:8790 TP_COLLECTOR_ALLOW_HTTP=1
-export TP_COLLECTOR_EMAIL=agent-collector@acme.example TP_COLLECTOR_PASSWORD_FILE=./svc_password.txt
+export TP_COLLECTOR_EMAIL=agent-collector@c.scan.example TP_COLLECTOR_PASSWORD_FILE=./svc_password.txt
 export DOCKER_HOST=tcp://127.0.0.1:2375 TP_COLLECTOR_DOCKER_SCOPE=labelled TP_COLLECTOR_DOCKER_LOOKBACK_S=86400
 export TP_COLLECTOR_EGRESS_LOG=./sni.log TP_COLLECTOR_EGRESS_CLIENTS="172.23.0.6=capture-agent" TP_COLLECTOR_EGRESS_START=beginning
 python -m triagepilot.connectors.agent_collector
@@ -76,7 +78,7 @@ python -m triagepilot.connectors.agent_collector
 
 ### A failure you may meet
 
-With signed ingest on for source `agent` (tutorial 2) and no signing secret given, the collector cannot deliver and says so; this is the real status it reported:
+With signed ingest on for source `agent` (tutorial 2) and no signing secret given, the collector cannot deliver and says so. This is the status a collector reported in a development run; it was NOT re-run on the release stack:
 
 ```text
 "shipper": {"state": "auth_failed", "last_error": "unauthorized", "consecutive_failures": 2, "shipped": 0, ...}
@@ -87,7 +89,7 @@ Fix: add `TP_COLLECTOR_SIGNING_SECRET_FILE` and restart. Nothing was lost: the c
 
 ### Health
 
-The collector listens only on its health port (default `127.0.0.1:8099`): `/healthz` (alive), `/readyz` (no producer in error and deliveries succeeding; 503 otherwise) and `/status`:
+The collector listens only on its health port (default `127.0.0.1:8099`): `/healthz` (alive), `/readyz` (no producer in error and deliveries succeeding; 503 otherwise) and `/status`. This `/status` is from a development run, not re-run on the release stack (the lab's collector runs in a container whose health port is not published); the API's own view of the collector, in the next section, was read on the release stack:
 
 ```json
 {"sources":[["docker","ok",5],["egress_gateway","ok",5]],
@@ -103,13 +105,13 @@ The collector sends a heartbeat every 30 s; the AI-agent-safety page (and the AP
 curl -sS $TP_URL/v1/protection/ai-agent-safety -H "Authorization: Bearer $TP_TOKEN" | jq .data.collector
 ```
 ```json
-{"status":"connected","connected":true,"collector_id":"tutorial-collector","version":"agent-collector-1.0.0","last_seen_at":"2026-11-08T10:13:00.704736Z",
- "last_event_at":"2026-11-08T10:11:39.785398Z","delivery":"ok","queue_depth":0,
- "sources":[{"name":"docker","state":"ok","last_event_at":"2026-11-07T21:15:45.515458Z","events_total":5,"errors_total":0,"last_error":null},
-            {"name":"egress_gateway","state":"ok","last_event_at":"2026-11-08T10:11:39.785398Z","events_total":5,"errors_total":0,"last_error":null}]}
+{"status":"connected","connected":true,"collector_id":"agent-collector","version":"agent-collector-1.0.0","last_seen_at":"2026-11-08T18:33:16.404888Z",
+ "last_event_at":"2026-11-08T17:44:05Z","delivery":"ok","queue_depth":0,
+ "sources":[{"name":"docker","state":"ok","last_event_at":null,"events_total":0,"errors_total":0,"last_error":null},
+            {"name":"egress_gateway","state":"ok","last_event_at":"2026-11-08T17:44:05Z","events_total":4,"errors_total":0,"last_error":null}]}
 ```
 
-`status` is `never_seen`, `connected` or `stale` (no heartbeat for a while). The five gateway lines included calls to `exfil.not-allowed.example`, `pastebin.com` and `example.org`, none on the agent's allow-list: the egress detector turned them into findings, which tutorial 5 reads.
+`status` is `never_seen`, `connected` or `stale` (no heartbeat for a while). In this answer the lab's collector is connected and its deliveries are accepted; it has shipped 4 egress-gateway events and no Docker events (`events_total: 0`: no agent container ran on the lab stack), and an unreported source would say so instead of showing a count.
 
 ## Honest limits
 

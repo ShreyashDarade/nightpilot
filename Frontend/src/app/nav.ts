@@ -84,7 +84,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Respond & detect',
     items: [
-      { to: '/automation', label: 'Automation · Approvals', icon: Workflow, badge: 'approvals', shortcut: 'g p', keywords: 'approval queue actions playbooks' },
+      { to: '/automation', label: 'Automation · Approvals', icon: Workflow, badge: 'approvals', shortcut: 'g p', keywords: 'approval queue actions' },
       { to: '/decoys', label: 'Decoys', icon: Crosshair, keywords: 'honeytoken canary tripwire' },
       { to: '/identities', label: 'Agent identities', icon: Fingerprint, keywords: 'non-human service account ci token ai agent' },
       { to: '/rules', label: 'Detection rules', icon: FileCode2, cap: 'readRules', keywords: 'sigma rule yaml detection content fixtures promote att&ck' },

@@ -2,7 +2,7 @@
 
 Every call to the TriagePilot API is an HTTPS request with a **bearer token**. This page shows how to get one, what the answers look like, how errors are reported, and how to retry a write safely.
 
-All outputs below are real answers of the API (ids shortened or redacted where marked). Placeholders you set yourself:
+All outputs below are real answers of a running TriagePilot (the release build), taken with `curl` on the lab stack as the scan account `admin@a.scan.example` (tenant `tnt_scan_a`). The requests that create something were made on the lab's throwaway tenant `tnt_scan_c` (`admin@c.scan.example`). Tokens and cookies are redacted where marked, and some response headers are left out. Placeholders you set yourself:
 
 ```bash
 export TP_URL=https://triagepilot.example.com     # the address of your TriagePilot
@@ -21,13 +21,12 @@ curl -sS -i -X POST $TP_URL/v1/auth/login -H "Content-Type: application/json" \
 
 ```text
 HTTP/1.1 200 OK
-content-type: application/json
-set-cookie: tp_refresh=<redacted>; HttpOnly; Max-Age=43200; Path=/v1/auth; SameSite=strict
-x-request-id: req_01M6X9TGKA35E8HW7GTSP43F9G
-cache-control: no-store
+Cache-Control: no-store
+Content-Type: application/json
+Set-Cookie: tp_refresh=<redacted>; HttpOnly; Max-Age=43200; Path=/v1/auth; SameSite=strict; Secure
+X-Request-Id: req_01M6Y6R81P7Y86RR1SARFXHWMM
 
-{"data":{"token":"eyJ...<redacted>","user":{"id":"usr_admin_acme","email":"admin@acme.test","display_name":"Noor Haddad (Acme Admin)","role":"admin"},
- "tenants":[{"id":"tnt_acme","name":"Acme Retail","parent_id":"tnt_northstar","region":"ap-south-1","status":"active"}]},"meta":{"request_id":"req_01M6..."}}
+{"data":{"token":"eyJ...<redacted>","user":{"id":"usr_scan_a_admin","email":"admin@a.scan.example","display_name":"Scan A admin","role":"admin"},"tenants":[{"id":"tnt_scan_a","name":"Scan Tenant A","parent_id":null,"region":"ap-south-1","status":"active"}]},"meta":{"request_id":"req_01M6Y6R81P7Y86RR1SARFXHWMM","next_cursor":null}}
 ```
 
 Keep `data.token` in a variable (`export TP_TOKEN=...`):
@@ -45,15 +44,22 @@ curl -sS $TP_URL/v1/me -H "Authorization: Bearer $TP_TOKEN"
 ```
 
 ```json
-{"data":{"user":{"id":"usr_admin_acme","email":"admin@acme.test","display_name":"Noor Haddad (Acme Admin)","role":"admin"},
- "tenant":{"id":"tnt_acme","name":"Acme Retail","region":"ap-south-1","status":"active"},
- "permissions":["actions:approve","actions:dry_run","actions:execute","actions:propose", "..."]},"meta":{"request_id":"req_01M6X9T..."}}
+{"data":{"user":{"id":"usr_scan_a_admin","email":"admin@a.scan.example","display_name":"Scan A admin","role":"admin"},
+ "tenant":{"id":"tnt_scan_a","name":"Scan Tenant A","parent_id":null,"region":"ap-south-1","status":"active"},
+ "permissions":["actions:approve","actions:dry_run","actions:execute","actions:propose", "...47 more..."],"portal":null},"meta":{"request_id":"req_01M6Y6RQ14DE9V0BQ3M80PJMP0","next_cursor":null}}
 ```
 
 Every answer has the same shape: `{"data": ..., "meta": {"request_id": ..., "next_cursor": ...}}`. A list is paged: ask for `?limit=2`, and pass `meta.next_cursor` back as `?cursor=...` for the next page (it is `null` on the last page).
 
 ```bash
 curl -sS "$TP_URL/v1/alerts?limit=2" -H "Authorization: Bearer $TP_TOKEN"
+```
+
+The first of the two alerts that came back (its other fields are left out here), and the `meta` of the answer:
+
+```json
+{"data":[{"id":"al_01M6TQ7TR2TR12T2JCT9K64594","title":"Executable file dropped in folder commonly used by malware","priority":"high","status":"escalated", "...": "..."}, {"...": "second alert"}],
+ "meta":{"request_id":"req_01M6Y6RR1WJ3510VF7JGCTSQ4B","next_cursor":"c1.2"}}
 ```
 
 The `X-Request-ID` response header (and `meta.request_id`) identifies the request in the server log: quote it when you ask for help.
@@ -68,7 +74,7 @@ curl -sS -i $TP_URL/v1/me          # no token
 
 ```text
 HTTP/1.1 401 Unauthorized
-{"error":{"code":"AUTHENTICATION_REQUIRED","message":"Authentication required","details":[]},"meta":{"request_id":"req_01M6X9TZ37EDJ08A3ZDR1FDYEJ"}}
+{"error":{"code":"AUTHENTICATION_REQUIRED","message":"Authentication required","details":[]},"meta":{"request_id":"req_01M6Y6RT0FZQY105KJV1PC8B6K"}}
 ```
 
 | HTTP | `error.code` | What to do |
@@ -92,7 +98,7 @@ curl -sS -X POST $TP_URL/v1/agents -H "Authorization: Bearer $TP_TOKEN" -H "Cont
   -d '{"name":"tutorial-agent","kind":"external"}'
 ```
 ```json
-{"error":{"code":"VALIDATION_ERROR","message":"Idempotency-Key header is required for this operation","details":[]},"meta":{"request_id":"req_01M6X9V06G8S46Q0T1M5PS5GXR"}}
+{"error":{"code":"VALIDATION_ERROR","message":"Idempotency-Key header is required for this operation","details":[]},"meta":{"request_id":"req_01M6Y6RT690NN3MSVFXEBPE4YE"}}
 ```
 
 With a key, the request is done once, however many times you send it:
@@ -103,17 +109,23 @@ curl -sS -i -X POST $TP_URL/v1/agents -H "Authorization: Bearer $TP_TOKEN" -H "I
 ```
 ```text
 HTTP/1.1 201 Created
-{"data":{"id":"agn_01M6X9V0C1WJA0F6VPB06E6JSS","name":"tutorial-agent","kind":"external","allowed_actions":[],"allowed_egress":[],"decoy_count":0,"disabled":false,"findings_7d":0, ...}}
+{"data":{"id":"agn_01M6Y6SGKKVGAH3H4YDW1JMVJP","name":"tutorial-agent","kind":"external","allowed_actions":[],"allowed_egress":[],"decoy_count":0,"disabled":false,"findings_7d":0,"last_seen_at":null,"created_at":"2026-11-08T18:30:06.706878Z","decoy_markers":null},"meta":{"request_id":"req_01M6Y6SGJ0T18148XRAD143YWQ","next_cursor":null}}
 ```
 
 The same request again with the same key does **not** create a second agent; you get the first answer back, marked `Idempotent-Replay: true`:
 
 ```text
 HTTP/1.1 201 Created
-idempotent-replay: true
-{"data":{"id":"agn_01M6X9V0C1WJA0F6VPB06E6JSS", ... same agent ...}}
+Idempotent-Replay: true
+{"data":{"id":"agn_01M6Y6SGKKVGAH3H4YDW1JMVJP","kind":"external","name":"tutorial-agent","disabled":false,"created_at":"2026-11-08T18:30:06.706878Z", "...": "same agent"}}
 ```
 
-The same key with a different body is refused (`409 CONFLICT`, "Idempotency-Key was already used with a different request"). Retry a network failure or a 503 with the **same key**; use a **new key** for a new action.
+The same key with a different body is refused (`409 CONFLICT`, "Idempotency-Key was already used with a different request"); this is the real answer:
+
+```json
+{"error":{"code":"CONFLICT","message":"Idempotency-Key was already used with a different request","details":[]},"meta":{"request_id":"req_01M6Y6SH5D7GB6HQDV5JG2TQG4"}}
+```
+
+ Retry a network failure or a 503 with the **same key**; use a **new key** for a new action.
 
 Next: [2. Send events (and sign them)](02-send-events-and-signed-ingest.md).

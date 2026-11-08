@@ -2,8 +2,9 @@
 
 Nothing here writes status columns directly: every alert is ingested, investigated (b3's real workflow), triaged,
 closed/suppressed or escalated to a case; cases move open -> in_progress -> contained -> resolved -> closed with
-closure reasons; response actions are proposed, approved or rejected (separation of duties) and executed through the
-mock connector; critical incidents page and are acknowledged. Audit events, timelines and the hash chain are therefore
+closure reasons; response actions are proposed, then approved or rejected (separation of duties) or left pending until
+they expire. They are NEVER executed: executing needs a real response connector, and a seeder must not invent one or its
+effect (the simulated mock connector was removed in migration 0039). Critical incidents page and are acknowledged. Audit events, timelines and the hash chain are therefore
 produced by the normal code paths with consistent (simulated) timestamps. Recent items are left mid-lifecycle and a
 few high-severity cases are deliberately left open so SLA breaches exist.
 """
@@ -117,7 +118,7 @@ class _Runner:
         self.h = {k: self._login(a[k]) for k in ("l1", "l2", "mgr")}
         self.l2_id = a["l2_id"]
         self.alert_ids: dict[str, str] = {}
-        self.stats = {"alerts": 0, "runs": 0, "cases": 0, "closed_cases": 0, "actions": 0, "executed": 0, "rejected": 0}
+        self.stats = {"alerts": 0, "runs": 0, "cases": 0, "closed_cases": 0, "actions": 0, "approved": 0, "rejected": 0}  # (no "executed": the seed never executes an action)
 
     def _login(self, email: str) -> dict[str, str]:
         r = self.c.post("/v1/auth/login", json={"email": email, "password": PASSWORD})
@@ -275,7 +276,7 @@ class _Runner:
     def approve_and_execute(self, aid: str) -> None:
         """Approve and stop there: executing needs a real response connector (a signed bridge or Wazuh active response), and a seeder must not invent one or its effect."""
         self.call("mgr", "POST", f"/v1/action-requests/{aid}/approvals", json={"decision": "approve", "reason": "Evidence reviewed; isolation is proportionate."})
-        self.stats["approved"] = self.stats.get("approved", 0) + 1
+        self.stats["approved"] += 1
 
     def reject(self, aid: str) -> None:
         self.call("mgr", "POST", f"/v1/action-requests/{aid}/approvals", json={"decision": "reject", "reason": "Not enough evidence for a disruptive action yet."})

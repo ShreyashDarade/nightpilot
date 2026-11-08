@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { maskTestNames } from './support/mask';
 import { as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, signOut, type RoleKey } from './support/live';
 
 /**
@@ -166,7 +167,9 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
     await rrow.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, Math.max(0, (document.querySelector('table[aria-label="Detection rules"] tbody tr')?.getBoundingClientRect().top ?? 0) + window.scrollY - 200)));
     await page.waitForTimeout(1200);
+    const masked = await maskTestNames(page); // the rule's own "[run ...]" suffix and rows of earlier test runs are blurred; the Running state and the hit counts are untouched
     await page.screenshot({ path: path.join(shots, '10-rules-runtime-running-dark.png') });
+    test.info().annotations.push({ type: 'note', description: `picture 10: ${masked} test-run name(s) blurred` });
     writeFileSync(path.join(shots, '10-rules-runtime-running-dark.txt'), `Detection rules with the runtime column while a real promoted SigmaHQ rule is Running: ${after.hits_24h} hits in ${after.evaluated_24h} events evaluated (real DEV-capture events through the real ingest); the rule is switched off right after the picture.
 `);
   }

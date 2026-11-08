@@ -48,6 +48,15 @@ describe('repository scan', () => {
     expect(scanKindText('repository')).toMatch(/for information/);
     expect(scanKindText('install_hook')).toBe('Script that runs on install');
   });
+  it('does not call a finding "for information" when its severity says otherwise (SC-REPO-004 is a medium coverage gap)', () => {
+    expect(scanKindText('repository', 'informational')).toMatch(/for information/);
+    expect(scanKindText('repository', 'info')).toMatch(/for information/);
+    expect(scanKindText('repository', 'medium')).toBe('This scan did not check everything');
+    expect(scanKindText('repository', 'low')).not.toMatch(/for information/);
+    expect(scanKindText('manifest', 'high')).toBe('Package list problem');
+    expect(scanKindText('manifest', 'informational')).toMatch(/for information/);
+    expect(scanKindText('install_hook', 'medium')).toBe('Script that runs on install');
+  });
   it('knows which statuses are still running', () => {
     expect(['queued', 'fetching', 'scanning'].every(isScanActive)).toBe(true);
     expect(isScanActive('completed')).toBe(false);

@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from triagepilot.authz import Permission
 from triagepilot.telemetry import canonical_json, new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
-from triagepilot_api.core.envelope import Envelope
+from triagepilot_api.core.envelope import Envelope, ErrorEnvelope
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.core.rate_limit import limit
 from triagepilot_api.core.serializers import alert_summary, event_out
@@ -124,7 +124,15 @@ def _run(ctx: RequestContext, query: HuntQuery, *, hunt_id: str | None = None, h
 # ------------------------------------------------------------------ ad hoc + executions (declared before /hunts/{id})
 
 
-@router.post("/hunts/run", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))])
+HUNT_TOO_BROAD_RESPONSE: dict[int | str, dict[str, Any]] = {422: {
+    "model": ErrorEnvelope,
+    "description": ("Validation error (details carry the location and message of each problem), or code HUNT_TOO_BROAD: the hunt is valid but could not finish within its 10 s scan budget, "
+                    "typically because a filter matches few events in a large tenant. Narrow the time window or add an event type or source filter; repeating the same request fails the same way"),
+    "content": {"application/json": {"examples": {"too_broad": {"summary": "HUNT_TOO_BROAD", "value": {
+        "error": {"code": "HUNT_TOO_BROAD", "message": hunting.TOO_SLOW, "details": []}, "meta": {"request_id": "req_01JEXAMPLE"}}}}}}}}
+
+
+@router.post("/hunts/run", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))], responses=HUNT_TOO_BROAD_RESPONSE)
 def run_hunt(body: HuntQuery, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_RUN, "hunts")
     hunting.validate_window(body)
@@ -305,7 +313,7 @@ def new_version(hunt_id: str, body: HuntCreate, request: Request, ctx: RequestCo
     return ok(ctx, _hunt_out(h, v))
 
 
-@router.post("/hunts/{hunt_id}/execute", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))])
+@router.post("/hunts/{hunt_id}/execute", response_model=Envelope[HuntResult], dependencies=[Depends(limit("search"))], responses=HUNT_TOO_BROAD_RESPONSE)
 def execute_hunt(hunt_id: str, body: ExecuteBody | None = None, ctx: RequestContext = Depends(current)):
     ctx.require(Permission.HUNTS_RUN, f"hunt:{hunt_id}")
     body = body or ExecuteBody()

@@ -4,6 +4,7 @@
 #
 #   bash deploy/scan/gate_rehearsal.sh [<commit>]            # default: HEAD of the working tree's repository (the committed content only; uncommitted files are NOT in the run)
 #   GATE_ONLY=lint,migrations bash deploy/scan/gate_rehearsal.sh   # a subset (the runner's --only)
+#   GATE_OVERLAY="Backend/migrations/versions/0053_x.py" ...   # working-tree files copied over the snapshot before the gate runs (logged)
 #   GATE_CMD='uv run --no-sync pytest -o addopts= -p no:cacheprovider tests/contract/test_x.py -v' bash deploy/scan/gate_rehearsal.sh <commit>   # run THIS shell command in the gate container (snapshot, python
 #      environment, migrated throwaway PostgreSQL; $AP / $OW = the app / owner role passwords, tp-gate-pg = the database host) instead of run_gate.py, for example a contract test on PostgreSQL
 #
@@ -30,6 +31,8 @@ rm -rf "$D"; mkdir -p "$D"; (cd "$R" && git archive "$COMMIT") | tar -x -C "$D" 
 if [ ! -d "$D/tests" ]; then cp -r "$R/tests" "$D/tests" || { say "could not copy tests/ from the working tree"; exit 2; }; say "tests/ taken from the working tree (git-ignored): $(find "$D/tests" -type f -name '*.py' | wc -l) python files; the verdict covers THESE tests, not a committed copy"; fi
 if [ ! -f "$D/scripts/gate/run_gate.py" ]; then mkdir -p "$D/scripts/gate" && cp "$R/scripts/gate/run_gate.py" "$D/scripts/gate/run_gate.py" && say "scripts/gate/run_gate.py taken from the working tree (not in the commit)"; fi
 for d in backend ai contract pg_rls traceability; do [ -d "$D/tests/$d" ] || say "WARNING: tests/$d is missing: that step would run nothing"; done
+# GATE_OVERLAY="path/a path/b": files copied from the WORKING TREE over the snapshot (for example a migration that is not committed yet), each one logged. Paths relative to the repository root, no spaces.
+for f in ${GATE_OVERLAY:-}; do mkdir -p "$D/$(dirname "$f")" && cp "$R/$f" "$D/$f" && say "overlay: $f taken from the working tree (not in the commit)" || { say "overlay failed for $f"; exit 2; }; done
 say "snapshot: $(find "$D" -type f | wc -l) files in $D"
 # 1. throwaway PostgreSQL (data on tmpfs: nothing reaches the disk), roles from the stack's own init script
 PWD_DIR="$D/.pg"; mkdir -p "$PWD_DIR"

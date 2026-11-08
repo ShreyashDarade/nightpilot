@@ -57,7 +57,7 @@ function FindingItem({ f }: { f: ScanFinding }) {
     <li className="space-y-2 rounded-lg border border-line/20 bg-void/30 p-3" data-testid="scan-finding" data-severity={f.severity}>
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={sevTone(f.severity)}>{severityLabel(f.severity)}</Pill>
-        <span className="text-sm font-medium">{scanKindText(f.kind)}</span>
+        <span className="text-sm font-medium">{scanKindText(f.kind, f.severity)}</span>
         {f.line != null && <span className="text-xs text-subtle">line {f.line}</span>}
         <span className="ml-auto break-all font-mono text-[11px] text-subtle" title="The rule that matched">{f.rule_id}</span>
       </div>

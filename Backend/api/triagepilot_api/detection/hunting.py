@@ -9,13 +9,16 @@ their resolved query, fingerprint, window and event ids so they can be re-read (
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import String, and_, bindparam, select, text
+from sqlalchemy import String, Text, and_, bindparam, select, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from triagepilot.telemetry import canonical_json, new_id, utcnow
@@ -32,6 +35,7 @@ from triagepilot_schemas import (
     NormalizedEvent,
 )
 
+log = logging.getLogger("triagepilot.hunting")
 MAX_WINDOW = timedelta(days=30)
 MAX_ROWS = 500
 MAX_SECONDS = 10.0
@@ -136,7 +140,7 @@ def execute_query(db: Session, tenant_id: str, q: HuntQuery) -> dict[str, Any]:
     terms = _candidate_terms(q.filters, q)
     ids = searcher().match_ids(tenant_id, "event", terms, since=q.window_from, until=q.window_to, cap=MAX_SCAN) if terms else None
     if db.get_bind().dialect.name == "postgresql":
-        out = _execute_pg(db, tenant_id, q, terms, ids)
+        out = _execute_pg(db, tenant_id, q, terms, ids, started)
     else:
         out = _execute_python(db, tenant_id, q, terms, ids, started)
     out["duration_ms"] = int((time.monotonic() - started) * 1000)
@@ -200,7 +204,18 @@ def _escape_like(v: str) -> str:
     return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids: list[str] | None) -> dict[str, Any]:
+ENTITY_IDS_FN = "tp_event_ids"  # migration 0053: SECURITY DEFINER, (tenant, values text[], from, to, limit) -> event ids, newest first
+USE_ENTITY_IDS = True  # False = the old substring candidate scan (kept so a test can compare the two on the same data)
+MIN_STATEMENT_MS = 500
+TOO_SLOW = (f"This hunt could not finish within {int(MAX_SECONDS)} seconds. A filter that matches few events cannot be found quickly in a tenant this large: "
+            "narrow the time window (for example to 24 hours) or add an event type or source filter.")
+
+
+def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids: list[str] | None, started: float | None = None) -> dict[str, Any]:
+    """PostgreSQL path. The three statements (count, ids, groups) each re-scan the candidate CTE, and for the API role (row level security) a LIKE filter cannot use the trigram index, so a
+    filter that matches few events walks the whole window. The scan budget is MAX_SECONDS for the hunt as a whole, as on the Python path: each statement gets what is left of it as its
+    ``statement_timeout`` (never less than MIN_STATEMENT_MS), and a cancelled statement answers 422 HUNT_TOO_BROAD with the reason and what to change, instead of the 30 s default timeout and a bare 503 'busy'."""
+    started = time.monotonic() if started is None else started
     f = q.filters
     params: dict[str, Any] = {"t": tenant_id, "a": q.window_from, "b": q.window_to, "cap": MAX_SCAN, "lim": q.limit}
     where = ["tenant_id = :t", "event_time >= :a", "event_time <= :b"]
@@ -210,10 +225,18 @@ def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids
     if f.source:
         where.append("source = :src")
         params["src"] = f.source
+    entity_vals = [v for v in (f.host, f.user, f.ip, f.entity) if v]  # exact entity values: found through the entity index (migration 0053), not by a substring scan
+    use_fn = ids is None and USE_ENTITY_IDS and bool(entity_vals)
     if ids is not None:
         where.append("id IN :ids")
     else:
-        for i, term in enumerate(terms):
+        if use_fn:  # the candidates that hold ALL the values, newest first, at most MAX_SCAN: a superset of the true matches, the exact checks below still run on them
+            where.append(f"id IN (SELECT id FROM {ENTITY_IDS_FN}(:t, CAST(:ev AS text[]), :a, :b, :cap))")
+            params["ev"] = entity_vals
+            like_terms = [t for t in (f.technique, q.text) if t]
+        else:
+            like_terms = terms
+        for i, term in enumerate(like_terms):
             where.append(f"search_text LIKE :s{i} ESCAPE '\\'")
             params[f"s{i}"] = _like(term)
     cte = ("WITH e AS (SELECT id, event_time, event_type, entities, attack_techniques FROM normalized_events WHERE " + " AND ".join(where)
@@ -236,10 +259,21 @@ def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids
 
     def run(sql: str) -> Any:  # noqa: ANN401
         full = cte + " " + sql
-        stmt = text(full).bindparams(*[bindparam(k, value=v) for k, v in params.items() if f":{k}" in full and k != "ids"])
+        stmt = text(full).bindparams(*[bindparam(k, value=v, type_=ARRAY(Text)) if k == "ev" else bindparam(k, value=v) for k, v in params.items() if f":{k}" in full and k != "ids"])
         if ids is not None and ":ids" in full:
             stmt = stmt.bindparams(bindparam("ids", value=ids, expanding=True, type_=String))  # typed: an EMPTY list renders CAST(NULL AS VARCHAR); untyped it is INTEGER and PostgreSQL refuses varchar = integer
-        return db.execute(stmt)
+        budget_ms = max(MIN_STATEMENT_MS, int((MAX_SECONDS - (time.monotonic() - started)) * 1000))
+        db.execute(text(f"SET LOCAL statement_timeout = {budget_ms}"))  # an int we computed: nothing from the caller
+        try:
+            return db.execute(stmt)
+        except DBAPIError as exc:
+            state = getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None))
+            if state == "57014":  # query_canceled: the statement timeout above
+                raise ApiError("HUNT_TOO_BROAD", TOO_SLOW) from exc  # 422: the request is valid but too broad for the scan budget
+            if state == "42501" and use_fn:  # insufficient_privilege: EXECUTE on the function was not granted to the application role
+                log.error("hunt: the application database role may not execute %s (migration 0053 grants it to triagepilot_app; was that role missing when it ran?): %s", ENTITY_IDS_FN, exc.orig)
+                raise ApiError("INTERNAL_ERROR", "Hunts with an entity filter are not set up on this database: ask an administrator to run the application-role setup (migration 0053 grant)", status=500) from exc
+            raise
 
     scanned, total = run(f"SELECT count(*), count(*) FILTER (WHERE {cond}) FROM e").one()
     matched_ids = [r[0] for r in run(f"SELECT id FROM e WHERE {cond} ORDER BY event_time DESC, id LIMIT :lim")]
@@ -257,8 +291,14 @@ def _execute_pg(db: Session, tenant_id: str, q: HuntQuery, terms: list[str], ids
                f"ORDER BY g.n DESC, g.k COLLATE \"C\" LIMIT 200")
         for k, n, first, last in run(sql):
             groups.append(HuntGroup(key=k, count=n, first_seen=first, last_seen=last))
+    truncated = total > len(matched_ids) or scanned >= MAX_SCAN
+    if use_fn and not truncated and (f.event_type or f.source or f.technique or q.text):
+        # The entity index returned at most MAX_SCAN candidates BEFORE the other cheap filters narrowed them: when it returned that many, there may be more candidates than were looked at.
+        capped = run(f"SELECT count(*) FROM {ENTITY_IDS_FN}(:t, CAST(:ev AS text[]), :a, :b, :cap)").scalar_one() >= MAX_SCAN
+        truncated = truncated or capped
+    db.execute(text("RESET statement_timeout"))  # the hunt's budget must not shorten the rest of the request (loading the rows, recording the execution): back to the connection's default
     matched = _load_rows(db, tenant_id, matched_ids)
-    return {"rows": matched, "total": total, "truncated": total > len(matched) or scanned >= MAX_SCAN, "rows_scanned": scanned, "groups": groups}
+    return {"rows": matched, "total": total, "truncated": truncated or total > len(matched), "rows_scanned": scanned, "groups": groups}
 
 
 def record_execution(

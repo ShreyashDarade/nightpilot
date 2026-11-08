@@ -8,9 +8,11 @@ import { useSession } from '@/app/session';
 import { PageHeader, Panel } from '@/components/panel';
 import { EmptyState, ErrorState, LoadingRows, useToast } from '@/components/ui/feedback';
 import { useIntentKey } from '@/lib/domain/intent';
-import { buildHuntQuery, emptyForm, extractParams, formFromQuery, substituteParams, syncParams, toLocalInput, type FilterKey, type FormErrors, type HuntForm } from '@/lib/domain/hunt-query';
+import { WINDOW_PRESETS, buildHuntQuery, emptyForm, extractParams, formFromQuery, resolveWindow, substituteParams, syncParams, toLocalInput, type FilterKey, type FormErrors, type HuntForm } from '@/lib/domain/hunt-query';
+import { narrowerWindows } from '@/lib/domain/hunt-wait';
 import { denyReason } from '@/lib/auth/permissions';
 import { HuntResults } from './hunt-results';
+import { HuntRunStatus } from './hunt-run-status';
 import { ExecuteDialog, HistoryPanel, SaveHuntDialog, SavedHuntsPanel, SuggestionsPanel, paramErrorsOf, type SaveValues } from './hunt-panels';
 import { ApiError } from '@/api/client';
 import { QueryBuilder } from './query-builder';
@@ -93,8 +95,8 @@ export function HuntingPage() {
     if (Object.keys(errors).length) setErrors(buildHuntQuery(f).errors);
   }
 
-  async function run() {
-    const { query, errors: errs } = buildHuntQuery(form);
+  async function run(f: HuntForm = form) {
+    const { query, errors: errs } = buildHuntQuery(f);
     setErrors(errs);
     if (!query) return;
     try {
@@ -105,6 +107,18 @@ export function HuntingPage() {
       fromError(e, 'Hunt could not run');
     }
   }
+
+  /** length of the window the form would search now, for offering shorter ones after a failed run */
+  const windowSpanMs = (f: HuntForm): number | null => {
+    const w = resolveWindow(f);
+    return w ? w.to.getTime() - w.from.getTime() : null;
+  };
+  /** the same query over a shorter preset window: set it in the form (everything else is kept) and run it */
+  const narrowTo = (id: HuntForm['preset']) => {
+    const f = { ...form, preset: id };
+    updateForm(f);
+    void run(f);
+  };
 
   const loadQuery = (q: HuntQuery, rel?: string | null) => {
     setForm(formFromQuery(q, rel));
@@ -229,6 +243,7 @@ export function HuntingPage() {
             writeDenied={denyReason.writeHunt}
             loaded={loaded?.hunt ? { name: loaded.hunt.name, version: loaded.hunt.version } : loaded?.fromSuggestion ? { name: '', version: 0, fromSuggestion: true } : null}
           />
+          <HuntRunStatus running={m.run.isPending} error={m.run.isError ? m.run.error : null} onRetry={() => void run()} narrower={narrowerWindows(WINDOW_PRESETS, windowSpanMs(form))} onNarrow={narrowTo} />
           {!search.execution ? (
             <Panel title="Results" id="results">
               <EmptyState icon={Compass} title="Run a hunt to see events">Build a scope above, load a saved hunt, or start from an AI suggestion. Past runs are in Query history.</EmptyState>

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowUpRight, Ban, CheckCheck, CheckCircle2, Circle, FlaskConical, Hourglass, LockOpen, Play, ShieldCheck, Undo2, UserX, Workflow, XCircle } from 'lucide-react';
+import { Ban, CheckCheck, CheckCircle2, Circle, FlaskConical, Hourglass, LockOpen, Play, ShieldCheck, Undo2, UserX, Workflow, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { isReauthRequired } from '@/api/client';
 import { useActionRequests, useApiMutations } from '@/api/hooks/core';
@@ -272,16 +272,12 @@ export function AutomationPage() {
           <TabsList aria-label="Automation views">
             <TabsTrigger value="queue">Needs a decision ({pending.length + approved.length})</TabsTrigger>
             <TabsTrigger value="history">History ({history.length})</TabsTrigger>
-            <TabsTrigger value="playbooks">Playbooks <span className="rounded bg-fg/10 px-1.5 text-[10px] uppercase">Soon</span></TabsTrigger>
           </TabsList>
           <TabsContent value="queue" className="space-y-4 pt-5 outline-none">
             {[...pending, ...approved].length === 0 ? <div className="glass"><EmptyState icon={Workflow} title="Nothing waiting on you">When an analyst or the AI proposes a response action, it appears here for approval.</EmptyState></div> : [...pending, ...approved].map((a) => <ApprovalCard key={a.id} a={a} all={rows} />)}
           </TabsContent>
           <TabsContent value="history" className="space-y-4 pt-5 outline-none">
             {history.length === 0 ? <div className="glass"><EmptyState title="No history yet" /></div> : history.map((a) => <ApprovalCard key={a.id} a={a} all={rows} />)}
-          </TabsContent>
-          <TabsContent value="playbooks" className="pt-5 outline-none">
-            <div className="glass"><EmptyState icon={Workflow} title="Playbooks are coming soon" action={<Link to="/automation" className="inline-flex items-center gap-1 text-sm text-cyan-text"><ArrowUpRight className="h-3.5 w-3.5" aria-hidden />Approved action catalog is fixed in Phase 1</Link>}>Phase 1 supports isolate host, disable account, block IP, reset credentials and create ticket through a simulated connector.</EmptyState></div>
           </TabsContent>
         </Tabs>
       )}

@@ -205,7 +205,11 @@ def main() -> int:
         n_ingest = sum(1 for r in reqs if r[1] == "POST /ingest/events")
         if dropped.get("ingest", 0) > 0.01 * max(1, n_ingest):
             fails.append(f"ingest: {dropped['ingest']:.0f} dropped iterations (the generator could not keep the schedule)")
-        summary["steady_ingest_p95_ms"] = base
+        # `base` is the p95 of the series the recovery is measured on over the last 120 s before the burst: the END-TO-END lag (send -> alert visible) when lag-probe samples exist,
+        # else the ingest ack latency. The old key name said "ingest" and was read as the ack latency; it stays as an alias for one release.
+        summary["steady_e2e_lag_p95_ms_last120s" if lag else "steady_ingest_ack_p95_ms_last120s"] = base
+        summary["steady_series"] = label
+        summary["steady_ingest_p95_ms"] = base   # DEPRECATED alias of the key above (remove after the next release)
         for m, vals in trends.items():
             lines.append(f"- {m}: n={len(vals)} p50={pct(vals, .5):.0f} p95={pct(vals, .95):.0f} max={max(vals):.0f}")
             summary[m] = {"n": len(vals), "p50": pct(vals, .5), "p95": pct(vals, .95)}

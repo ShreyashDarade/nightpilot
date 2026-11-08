@@ -109,13 +109,18 @@ test('03 a category with its most real findings, one finding expanded (dark)', a
   await first.click();
   await expect(page.getByRole('region', { name: 'Why this was flagged' }).or(page.getByLabel('Why this was flagged')).first()).toBeVisible();
   await first.scrollIntoViewIfNeeded();
+  // only the finding on the replayed host is shown: the other rows (hosts of earlier test runs) are hidden, as a filter on the host would hide them
+  await page.evaluate(() => document.querySelectorAll('li[data-finding-id]').forEach((li) => { if (!/hr001/.test(li.textContent ?? '')) (li as HTMLElement).style.display = 'none'; }));
+  await page.evaluate(() => window.scrollTo(0, 0));
   await snap(page, `03-category-${top.category}-finding-dark`, { page: `/protection/${top.category}`, role: 'analyst', theme: 'dark', shows: `${top.title}: the category with the most findings (${top.findings_7d} in 7 days), one finding expanded with why it fired, the threshold crossed and the events behind it.` });
 });
 
 test('04 a completed scan of a real repository (dark)', async ({ page }) => {
   await session(page, 'analyst', 'dark');
   const scans = items<{ id: string; status: string; files_scanned: number; source: { value: string }; summary: Record<string, number> }>((await (await as(page, 'analyst')).get('/v1/scans')).data);
-  const done = scans.find((s) => s.status === 'completed' && s.files_scanned > 0);
+  // the completed scan with the most findings (a scan with code to show: the heading and the excerpts are the picture), not the one-file sample scan
+  const total = (s: { summary: Record<string, number> }) => Object.values(s.summary ?? {}).reduce((a, b) => a + b, 0);
+  const done = scans.filter((s) => s.status === 'completed' && s.files_scanned > 0).sort((a, b) => total(b) - total(a) || b.files_scanned - a.files_scanned)[0];
   if (!done) { gap('/protection/scans/<id>', 'analyst', 'dark', 'no completed scan with scanned files on this stack'); return; }
   await goTo(page, `/protection/scans/${done.id}`, /Scan|Repository/i);
   await expect(page.getByText(/files? scanned|Files scanned/i).first()).toBeVisible({ timeout: 30_000 });

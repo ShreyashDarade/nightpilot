@@ -119,40 +119,41 @@ correctness property that is checked by a tool in this repository.
 
 ## The console on real data
 
-These pictures are the running console on the lab stack (2026-11-08), showing real public attack recordings and a lab host
-replayed through the real intake, not customer traffic and not demo data. The red banner at the top is a real, open lab page.
+These pictures are the running console of this release on the lab stack (2026-11-08), showing real public attack recordings and a lab host
+replayed through the real intake, not customer traffic and not demo data. The red banner at the top is a real, open lab page. Where earlier
+automated test runs left records on the lab tenant, their names are blurred in the picture (real values are never altered).
 
 **Threat protection.** The four kinds of attack TriagePilot watches for, each with its detectors, findings in the last 24 hours
 and 7 days, and an honest proof state (proven on real data, or active but not yet proven).
 
 ![Threat protection hub with four categories and their proof state](assets/screenshots/console-02-protection-hub.png)
 
-**A finding explains itself.** The implant category with one finding opened: why it fired, the threshold crossed and the events behind it.
+**A finding explains itself.** The remote-access-trojan category with the beaconing finding on the replayed APT3 host hr001 opened: why it fired, the threshold crossed and the events behind it.
 
-![Implant category with an expanded finding](assets/screenshots/console-03-implant-finding.png)
+![Beaconing finding on host hr001, expanded](assets/screenshots/console-03-implant-finding.png)
 
 **Alerts raised by detectors** are marked with the detector that raised them, and the alert detail says which detector, why, and the risk score.
 
 ![Alert queue filtered to detector alerts](assets/screenshots/console-04-alerts-detector.png)
 ![Alert detail for a known command-and-control named pipe](assets/screenshots/console-05-alert-detail.png)
 
-**Repository scan.** A real public repository (evanw/esbuild): 348 files read, three findings grouped by file. The scanner never runs repository code.
+**Repository scan.** A real public repository (gitlab-org/gitlab-ui): 1,774 files read; it names a known-malicious npm package from the OpenSSF malicious-packages database (MAL-2025-257) and the scripts that run on install, grouped by file. The scanner never runs repository code.
 
-![Completed repository scan](assets/screenshots/console-06-repo-scan.png)
+![Completed scan of gitlab-org/gitlab-ui](assets/screenshots/console-06-repo-scan.png)
 
-**AI agent safety.** The platform's own guardrails with evidence, the agent-activity collector (connected) and the registered agents with their findings.
+**AI agent safety.** The platform's own guardrails, 7 of 7 enforced with their evidence (including the prompt-injection red team), and the agent-activity collector (connected). The table of registered agents and their findings is below the picture.
 
-![AI agent safety page](assets/screenshots/console-07-ai-agent-safety.png)
+![AI agent safety: guardrails and collector](assets/screenshots/console-07-ai-agent-safety.png)
 
-**Two-person response, with an undo.** The action trail of a host release on the lab agent: proposed, approved by a second person, sent, and confirmed by Wazuh.
+**Two-person response, with an undo.** The action trail of a host release on the lab agent: proposed, approved by a second person, sent, and confirmed by Wazuh. Test-run notes in the rationale are blurred.
 
 ![Action trail ending with Wazuh confirming the release](assets/screenshots/console-08-action-trail.png)
 
-**Detection rules running on live events.** A real promoted SigmaHQ rule running with its hit count; every rule carries its author and licence.
+**Detection rules running on live events.** Real promoted SigmaHQ rules running with their hit counts; every rule carries its author and licence. Only the running rules are shown, and test-run suffixes in their names are blurred.
 
 ![Detection rules with the runtime column](assets/screenshots/console-09-rules-runtime.png)
 
-**Notification rules.** Route findings by category and severity to a channel; every delivery is logged and webhooks are signed.
+**Notification rules.** Route findings by category and severity to a channel; every delivery is logged and webhooks are signed. The lab's proof rule and channel names are blurred.
 
 ![Notification rule with its delivery log](assets/screenshots/console-10-notification-rules.png)
 

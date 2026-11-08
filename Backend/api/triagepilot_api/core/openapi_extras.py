@@ -224,6 +224,45 @@ def declare_input_guard(schema: dict[str, Any]) -> None:
         components[SAFE_JSON] = _safe_json_schema()
 
 
+def declare_permissions(app: FastAPI, schema: dict[str, Any]) -> None:
+    """State, in every operation's description, the ONE permission its handler requires and which roles hold it. Both come from the code that enforces them: the permission is read from the
+    handler's ``ctx.require(Permission.X, ...)`` (the same reading that makes a forbidden caller get 403 before 422, ``route_permission``) and the roles from the RBAC table the runtime uses, so
+    the text cannot drift from behaviour. An operation that requires several permissions or decides conditionally keeps the description its author wrote."""
+    from tp_authz import PERMISSIONS_BY_ROLE
+
+    from triagepilot_api.auth.request_context import route_permission
+
+    for route, path in _api_routes(app):
+        if not route.include_in_schema:
+            continue
+        perm = route_permission(route)
+        if perm is None:
+            continue
+        roles = sorted(role for role, held in PERMISSIONS_BY_ROLE.items() if perm in held)
+        note = f"**Permission:** `{perm.value}`. Roles that hold it: {', '.join(roles)}."
+        for method in route.methods or ():
+            op = schema.get("paths", {}).get(path, {}).get(method.lower())
+            if op is not None and note not in (op.get("description") or ""):
+                op["description"] = ((op.get("description") or "").rstrip() + chr(10) * 2 + note).strip()
+
+
+def declare_response_examples(schema: dict[str, Any]) -> None:
+    """Add the response examples stored in ``openapi_response_examples.json``: real answers of this API on the demo tenant, captured and shortened by scripts/gen_openapi_examples.py (nothing is
+    written by hand). tests/contract/test_api_openapi_examples.py proves every one still validates against the response model of its route."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).with_name("openapi_response_examples.json")
+    if not path.is_file():
+        return
+    for key, item in json.loads(path.read_text(encoding="utf-8")).items():
+        method, template = key.split(" ", 1)
+        op = schema.get("paths", {}).get(template, {}).get(method.lower())
+        media = (op or {}).get("responses", {}).get(str(item["status"]), {}).get("content", {}).get("application/json")
+        if media is not None:
+            media.setdefault("example", item["example"])
+
+
 def install(app: FastAPI) -> None:
     """Wrap ``app.openapi`` so the document is built once, with the extras. Call after every router is included."""
     original = app.openapi
@@ -232,6 +271,8 @@ def install(app: FastAPI) -> None:
         if app.openapi_schema is None:
             schema = original()
             declare_idempotency_header(app, schema)
+            declare_permissions(app, schema)
+            declare_response_examples(schema)
             declare_scim_media_type(schema)
             declare_input_guard(schema)
             app.openapi_schema = schema

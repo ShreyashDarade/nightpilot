@@ -52,7 +52,7 @@ class DetectorList(BaseModel):
 
 
 class DetectorPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'enabled': True, 'config': {'min_distinct_commands': 6}, 'reason': 'lower the discovery-burst threshold for the jump hosts'}]})
     enabled: bool | None = None
     config: dict[str, Any] | None = None  # keys to change; a key set to null goes back to the detector's default
     reason: str = Field(min_length=10, max_length=500)
@@ -133,6 +133,7 @@ def _rows(ctx: RequestContext) -> dict[str, DetectorConfigRow]:
 
 @router.get("/detectors", response_model=Envelope[DetectorList])
 def list_detectors(ctx: RequestContext = Depends(current), category: Category | None = None):
+    """The catalogue of threat detectors with this tenant's settings: switched on or off, the effective thresholds and their JSON Schema, the telemetry each one needs, its ATT&CK techniques, whether it has been proven on real data (and a note on how), the findings of the last 7 days and the time of the last one. Filter by `category`."""
     ctx.require(Permission.PROTECTION_READ, "detectors")
     rows, stats, last = _rows(ctx), _stats(ctx, utcnow() - timedelta(days=7)), _last_any(ctx)
     return ok(ctx, DetectorList(items=[_out(ctx, d, rows.get(d.id), stats, last) for d in registry.all_detectors() if category is None or d.category == category]))
@@ -140,6 +141,7 @@ def list_detectors(ctx: RequestContext = Depends(current), category: Category | 
 
 @router.get("/detectors/{detector_id}", response_model=Envelope[DetectorOut])
 def get_detector(detector_id: str, ctx: RequestContext = Depends(current)):
+    """One detector with the tenant's settings, the JSON Schema of those settings, its ATT&CK techniques and its proof state."""
     ctx.require(Permission.PROTECTION_READ, f"detector:{detector_id}")
     det = _detector(ctx, detector_id)
     return ok(ctx, _out(ctx, det, _rows(ctx).get(det.id), _stats(ctx, utcnow() - timedelta(days=7)), _last_any(ctx)))
@@ -210,6 +212,7 @@ def _findings(ctx: RequestContext, cursor: str | None, limit: int, *, detector_i
 @router.get("/detectors/{detector_id}/findings", response_model=Envelope[FindingPage])
 def detector_findings(detector_id: str, ctx: RequestContext = Depends(current), severity: Severity | None = None, min_severity: Severity | None = None, since: QueryTime = None,
                       limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
+    """The findings of one detector for this tenant, newest first. Filter by exact `severity` or by `min_severity` (this severity or worse) and by `since` (an ISO-8601 date-time); page with `limit` and `cursor`."""
     ctx.require(Permission.PROTECTION_READ, f"detector:{detector_id}")
     det = _detector(ctx, detector_id)
     return ok(ctx, _findings(ctx, cursor, limit, detector_id=det.id, severity=severity, min_severity=min_severity, since=since))
@@ -218,6 +221,7 @@ def detector_findings(detector_id: str, ctx: RequestContext = Depends(current), 
 @router.get("/findings", response_model=Envelope[FindingPage])
 def list_findings(ctx: RequestContext = Depends(current), category: Category | None = None, severity: Severity | None = Query(None, description="Exactly this severity"),
                   min_severity: Severity | None = Query(None, description="This severity or worse"), since: QueryTime = None, limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
+    """The findings of every detector for this tenant, newest first. Filter by `category`, exact `severity`, `min_severity` (this severity or worse) and `since` (an ISO-8601 date-time); page with `limit` and `cursor`."""
     ctx.require(Permission.PROTECTION_READ, "findings")
     return ok(ctx, _findings(ctx, cursor, limit, category=category, severity=severity, min_severity=min_severity, since=since))
 

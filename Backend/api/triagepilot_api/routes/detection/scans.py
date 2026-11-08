@@ -181,6 +181,7 @@ def create_scan(request: Request, ctx: RequestContext = Depends(current), raw: b
 
 @router.get("/scans", response_model=Envelope[ScanPage])
 def list_scans(ctx: RequestContext = Depends(current), limit: int = Query(50, ge=1, le=200), cursor: Cursor = None):
+    """The tenant's repository scans, newest first, without their findings (open one scan for those). A scan that has been running past its limit is marked failed when listed."""
     ctx.require(Permission.PROTECTION_READ, "scans")
     runner.fail_stale(ctx.db, ctx.tenant_id, utcnow())
     off = decode_cursor(cursor)
@@ -190,6 +191,7 @@ def list_scans(ctx: RequestContext = Depends(current), limit: int = Query(50, ge
 
 @router.get("/scans/{scan_id}", response_model=Envelope[Scan])
 def get_scan(scan_id: str, ctx: RequestContext = Depends(current)):
+    """One repository scan with its findings (the stored findings are capped; when the cap was reached the scan says so with a final finding SC-REPO-100)."""
     ctx.require(Permission.PROTECTION_READ, f"scan:{scan_id}")
     row = ctx.db.execute(select(ScanRow).where(ScanRow.tenant_id == ctx.tenant_id, ScanRow.id == scan_id)).scalar_one_or_none()
     if row is None:

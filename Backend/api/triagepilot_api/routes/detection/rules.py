@@ -41,7 +41,7 @@ _FIXTURE_KEYS = {"name", "source", "expect", "event"}
 
 
 class RuleImport(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'yaml': "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  condition: selection\nlevel: low\ntags:\n  - attack.discovery\n  - attack.t1033\n"}]})
     yaml: str = Field(min_length=1, max_length=MAX_YAML_ADMIN, description=f"The Sigma rule as YAML text: up to {MAX_YAML} characters, or up to {MAX_YAML_ADMIN} for an administrator's import")
 
 
@@ -76,7 +76,7 @@ class RuleDisabled(BaseModel):
 
 
 class DisableBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'reason': 'noisy on the build servers, switched off until the filter is fixed'}]})
     reason: str = Field(min_length=10, max_length=500)
 
 
@@ -194,6 +194,7 @@ def run_fixtures(tenant_id: str, doc: dict[str, Any], fixtures: list[dict[str, A
 
 @router.get("/rules", response_model=Envelope[list[Rule]])
 def list_rules(ctx: RequestContext = Depends(current)):
+    """The tenant's detection rules, newest change first, without the YAML text: status (draft, production, disabled), version, last fixture test, any pending promotion and the rule runtime's counters."""
     ctx.require(Permission.RULES_READ, "rules")
     rows = ctx.db.execute(select(DetectionRuleRow).where(DetectionRuleRow.tenant_id == ctx.tenant_id).order_by(DetectionRuleRow.updated_at.desc())).scalars().all()
     runtime = _runtime_for(ctx, list(rows))
@@ -205,6 +206,7 @@ def list_rules(ctx: RequestContext = Depends(current)):
 
 @router.post("/rules", response_model=Envelope[Rule], status_code=201)
 def import_rule(body: RuleImport, request: Request, ctx: RequestContext = Depends(current)):
+    """Import a Sigma rule as YAML text (optionally with `fixtures`: events with the expected match / no_match). The rule is validated and compiled by the engine; a new Sigma id creates a draft, the same Sigma id again is a new version and goes back to draft (a production rule never changes silently). Rules over 128 KiB can be imported by an administrator only (the limit for an administrator is 512 KiB). Audited as `rule.import` or `rule.reimport`."""
     ctx.require(Permission.RULES_MANAGE, "rules")
     if len(body.yaml) > MAX_YAML and Permission.ADMIN_SETTINGS not in ctx.permissions:
         raise ApiError("PAYLOAD_TOO_LARGE", f"a rule over {MAX_YAML // 1024} KiB can be imported by an administrator only (the limit for an administrator is {MAX_YAML_ADMIN // 1024} KiB)")
@@ -255,12 +257,14 @@ def import_rule(body: RuleImport, request: Request, ctx: RequestContext = Depend
 
 @router.get("/rules/{rule_id}", response_model=Envelope[Rule])
 def get_rule(rule_id: str, ctx: RequestContext = Depends(current)):
+    """One rule with its YAML text, fixtures, last test result, pending promotion and runtime state."""
     ctx.require(Permission.RULES_READ, f"rule:{rule_id}")
     return ok(ctx, _with_runtime(ctx, _row(ctx, rule_id), with_yaml=True))
 
 
 @router.get("/rules/{rule_id}/export", response_class=Response, responses={200: {"description": "The rule as a Sigma YAML document", "content": {"application/x-yaml": {"schema": {"type": "object", "additionalProperties": True}}}}})
 def export_rule(rule_id: str, ctx: RequestContext = Depends(current)) -> Response:
+    """The rule's YAML exactly as it was imported (application/x-yaml, as an attachment). Audited as `rule.export`."""
     ctx.require(Permission.RULES_READ, f"rule:{rule_id}")
     r = _row(ctx, rule_id)
     ctx.audit("rule.export", f"rule:{r.id}", {"sigma_id": r.sigma_id, "version": r.version, "bytes": len(r.yaml)})
@@ -269,6 +273,7 @@ def export_rule(rule_id: str, ctx: RequestContext = Depends(current)) -> Respons
 
 @router.post("/rules/{rule_id}/test", response_model=Envelope[Rule])
 def test_rule(rule_id: str, ctx: RequestContext = Depends(current)):
+    """Run the rule's fixtures through the engine and record the result for this version. The test fails if a fixture does not behave as expected or if the rule has no fixture that must match and one that must not; a version needs a passing test before it can be promoted. Audited as `rule.test`."""
     ctx.require(Permission.RULES_MANAGE, f"rule:{rule_id}")
     r = _row(ctx, rule_id, for_update=True)
     doc = _load(r.yaml)
@@ -293,6 +298,7 @@ def test_rule(rule_id: str, ctx: RequestContext = Depends(current)):
 
 @router.post("/rules/{rule_id}/promote", response_model=Envelope[Rule])
 def promote_rule(rule_id: str, ctx: RequestContext = Depends(current)):
+    """Promote a tested draft to production. Two people are needed: a manager or administrator requests, a different manager or administrator approves (409 when the version is untested or not a draft; the same person cannot do both). Audited as `rule.promote.request` and `rule.promote`."""
     ctx.require(Permission.RULES_PROMOTE, f"rule:{rule_id}")  # soc_manager / admin only (a responder writes and tests rules; it never moves them to production)
     r = _row(ctx, rule_id, for_update=True)
     if r.created_by == ctx.user_id:

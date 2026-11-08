@@ -246,7 +246,7 @@ class DecoyOut(BaseModel):
 
 
 class DecoyCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'kind': 'api_key', 'name': 'billing service key', 'placement': "environment of the billing agent's container"}]})
     kind: Literal["credential", "api_key", "file", "answer_key"]
     name: str = Field(min_length=1, max_length=200)
     placement: str = Field(min_length=1, max_length=400)
@@ -259,6 +259,7 @@ def _decoy_out(d: DecoyRow, marker: bool = False) -> DecoyOut:
 
 @router.get("/decoys", response_model=Envelope[list[DecoyOut]])
 def list_decoys(ctx: RequestContext = Depends(current)):
+    """The tenant's decoys (planted credentials, files and tools that no legitimate process touches) with their state: armed, tripped or retired. The marker value is never listed; it is shown once, when the decoy is created."""
     ctx.require(Permission.ALERTS_READ, "decoys")  # staff only: the customer portal role reads incidents, not paging/decoy/identity internals
     rows = ctx.db.execute(select(DecoyRow).where(DecoyRow.tenant_id == ctx.tenant_id).order_by(DecoyRow.created_at.desc())).scalars().all()
     return ok(ctx, [_decoy_out(d) for d in rows])
@@ -266,6 +267,7 @@ def list_decoys(ctx: RequestContext = Depends(current)):
 
 @router.post("/decoys", response_model=Envelope[DecoyOut], status_code=201)
 def create_decoy(body: DecoyCreate, request: Request, ctx: RequestContext = Depends(current)):
+    """Arm a decoy. A unique marker is generated and returned ONCE in this answer (a replay of the same Idempotency-Key returns the decoy without it); anything that later presents the marker trips the decoy and raises an alert. Audited as `decoy.create`."""
     ctx.require(Permission.DECOYS_MANAGE, "decoys")
     key = idempotency_key(request)
     assert key is not None
@@ -285,6 +287,7 @@ def create_decoy(body: DecoyCreate, request: Request, ctx: RequestContext = Depe
 
 @router.post("/decoys/{decoy_id}/retire", response_model=Envelope[DecoyOut])
 def retire_decoy(decoy_id: str, request: Request, ctx: RequestContext = Depends(current)):
+    """Retire an armed decoy. A decoy that has already tripped is evidence and cannot be retired (409), and neither can one that is already retired. Audited as `decoy.retire`."""
     ctx.require(Permission.DECOYS_MANAGE, f"decoy:{decoy_id}")
     key = idempotency_key(request)
     assert key is not None

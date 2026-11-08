@@ -1,0 +1,876 @@
+{
+ "GET /v1/agents": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [
+     {
+      "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+      "name": "billing-assistant",
+      "kind": "external",
+      "allowed_actions": [
+       "read_alerts",
+       "open_case"
+      ],
+      "allowed_egress": [
+       "api.example.com",
+       "*.corp.example.com:8443"
+      ],
+      "decoy_count": 2,
+      "disabled": true,
+      "findings_7d": 0,
+      "last_seen_at": null,
+      "created_at": "2026-11-08T08:04:49.277184Z"
+     }
+    ]
+   },
+   "meta": {
+    "request_id": "req_01M6X30JJ6D8MHTTWGKQSCPZXF",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/decoys": {
+  "status": 200,
+  "example": {
+   "data": [
+    {
+     "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+     "kind": "api_key",
+     "name": "billing service key",
+     "placement": "environment of the billing agent's container",
+     "status": "armed",
+     "tripped_at": null,
+     "tripped_by": null,
+     "alert_id": null,
+     "marker": null
+    },
+    {
+     "id": "dcy_01M6X30JFZVXKTCWJ9GJX1A9PB",
+     "kind": "credential",
+     "name": "decoy-billing-assistant-credential",
+     "placement": "agent registry: billing-assistant",
+     "status": "armed",
+     "tripped_at": null,
+     "tripped_by": null,
+     "alert_id": null,
+     "marker": null
+    }
+   ],
+   "meta": {
+    "request_id": "req_01M6X30JP3N40AY1FXC42VNEMD",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/detectors": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [
+     {
+      "id": "ai_agent.decoy",
+      "category": "ai_agent",
+      "title": "Decoy touched",
+      "description": "A decoy credential, token or file name that nothing legitimate should ever use appeared in an event. Any touch is a finding.",
+      "version": "1.0.1",
+      "attack_ids": [
+       "T1552",
+       "T1078"
+      ],
+      "required_sources": [
+       "Actions reported by an AI agent or its platform: the agent identity, the action, the target"
+      ],
+      "enabled": true,
+      "config": {
+       "repeat_after_s": 86400,
+       "markers": [
+        "tp-decoy-"
+       ]
+      },
+      "config_schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repeat_after_s": {
+         "type": "integer",
+         "minimum": 60,
+         "maximum": 2592000,
+         "description": "After a finding, the same behaviour is reported again only once this many seconds of event time have passed (at most 30 days)"
+        },
+        "markers": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+         },
+         "maxItems": 50,
+         "description": "Text fragments that identify a decoy wherever they appear in an event"
+        }
+       }
+      },
+      "proof_state": "proven_real_data",
+      "proof_note": "Proven live on the real stack (tnt_scan_a, 2026-11-07): n=1 finding (critical), precision 1/1: fnd_01M6W4JFAZ3Z8TYPWFVH3HY861 for a planted decoy credential (value deliberately not recorded here). DISCLOSURE: the credential was presented in a real API request (answered 401), but the agent tool-ca...",
+      "findings_7d": 0,
+      "last_finding_at": null
+     },
+     {
+      "id": "ai_agent.egress",
+      "category": "ai_agent",
+      "title": "Agent called a non-allow-listed host",
+      "description": "A registered AI agent connected to a host that is not on its allow-list.",
+      "version": "1.0.1",
+      "attack_ids": [
+       "T1041",
+       "T1567"
+      ],
+      "required_sources": [
+       "Actions reported by an AI agent or its platform: the agent identity, the action, the target",
+       "Outbound network connections (Sysmon 3)"
+      ],
+      "enabled": true,
+      "config": {
+       "repeat_after_s": 3600,
+       "allowed_hosts": []
+      },
+      "config_schema": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repeat_after_s": {
+         "type": "integer",
+         "minimum": 60,
+         "maximum": 2592000,
+         "description": "After a finding, the same behaviour is reported again only once this many seconds of event time have passed (at most 30 days)"
+        },
+        "allowed_hosts": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "maxItems": 200,
+         "description": "Host names or *.suffix patterns every agent may reach"
+        }
+       }
+      },
+      "proof_state": "proven_real_data",
+      "proof_note": "Proven live on the real stack (tnt_scan_a, 2026-11-07): n=3 findings, precision 3/3, of which 2 came through the real gateway and collector and 1 from a record posted by a script. TWO via the real egress gateway and the real collector: a registered agent's TLS connection to a non-allow-listed hos...",
+      "findings_7d": 0,
+      "last_finding_at": null
+     }
+    ]
+   },
+   "meta": {
+    "request_id": "req_01M6X30H55CT08A1SPNERHQSHY",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/detectors/{detector_id}": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "ai_agent.decoy",
+    "category": "ai_agent",
+    "title": "Decoy touched",
+    "description": "A decoy credential, token or file name that nothing legitimate should ever use appeared in an event. Any touch is a finding.",
+    "version": "1.0.1",
+    "attack_ids": [
+     "T1552",
+     "T1078"
+    ],
+    "required_sources": [
+     "Actions reported by an AI agent or its platform: the agent identity, the action, the target"
+    ],
+    "enabled": true,
+    "config": {
+     "repeat_after_s": 86400,
+     "markers": [
+      "tp-decoy-"
+     ]
+    },
+    "config_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "repeat_after_s": {
+       "type": "integer",
+       "minimum": 60,
+       "maximum": 2592000,
+       "description": "After a finding, the same behaviour is reported again only once this many seconds of event time have passed (at most 30 days)"
+      },
+      "markers": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 200
+       },
+       "maxItems": 50,
+       "description": "Text fragments that identify a decoy wherever they appear in an event"
+      }
+     }
+    },
+    "proof_state": "proven_real_data",
+    "proof_note": "Proven live on the real stack (tnt_scan_a, 2026-11-07): n=1 finding (critical), precision 1/1: fnd_01M6W4JFAZ3Z8TYPWFVH3HY861 for a planted decoy credential (value deliberately not recorded here). DISCLOSURE: the credential was presented in a real API request (answered 401), but the agent tool-ca...",
+    "findings_7d": 0,
+    "last_finding_at": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30J9SJX1WP7N814WRVNPS",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/detectors/{detector_id}/findings": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [],
+    "next_cursor": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JAFYKD0EWT5Z1TQC0FK",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/findings": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [],
+    "next_cursor": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JB7V2570JCXZBW4S3V1",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/notification-rules": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [
+     {
+      "id": "nrl_01M6X30KMJYB241A4TVXP6QYZG",
+      "name": "High and critical findings to the SOC channel",
+      "match": {
+       "categories": [
+        "implant",
+        "ai_agent"
+       ],
+       "min_severity": "high",
+       "detector_ids": []
+      },
+      "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+      "channel_kind": "webhook",
+      "enabled": true,
+      "last_fired_at": null,
+      "created_at": "2026-11-08T08:04:50.450490Z"
+     }
+    ],
+    "next_cursor": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30KNB7JHJ7S1C27RXY151",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/notification-rules/{notification_rule_id}/deliveries": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [
+     {
+      "id": "ntf_01M6X30KPFYQ5B16Y3712VZYF0",
+      "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+      "kind": "webhook",
+      "event": "detection.finding",
+      "summary": "[TEST] Detection (high, implant): [TEST] notification rule 'High and critical findings to the SOC channel'",
+      "status": "delivered",
+      "attempts": 1,
+      "next_attempt_at": null,
+      "last_http_status": 200,
+      "last_error_category": null,
+      "created_at": "2026-11-08T08:04:50.511731Z",
+      "delivered_at": "2026-11-08T08:04:50.529481Z",
+      "test": true
+     }
+    ],
+    "next_cursor": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30M0G0GG2W08NVJWT4SR2",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/protection/ai-agent-safety": {
+  "status": 200,
+  "example": {
+   "data": {
+    "guardrails": [
+     {
+      "id": "approval_gate",
+      "title": "Response actions need a second person",
+      "status": "enforced",
+      "evidence": "every response action is created pending approval and re-verified from stored state before it executes (action-policy-1.0.0): 1 approval by a different admin/soc_manager, never the proposer; disruptive actions (block_ip, disable_account, disable_agent, isolate_host, reset_credentials) must cite e..."
+     },
+     {
+      "id": "contained_worker",
+      "title": "Investigations run in a contained worker",
+      "status": "off",
+      "evidence": "TP_WORKER_URL is not set: runs execute inside the API process"
+     }
+    ],
+    "agents": [
+     {
+      "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+      "name": "billing-assistant",
+      "kind": "external",
+      "allowed_actions": [
+       "read_alerts",
+       "open_case"
+      ],
+      "allowed_egress": [
+       "api.example.com",
+       "*.corp.example.com:8443"
+      ],
+      "decoy_count": 2,
+      "disabled": true,
+      "findings_7d": 0,
+      "last_seen_at": null,
+      "created_at": "2026-11-08T08:04:49.277184Z"
+     }
+    ],
+    "findings_7d": 0,
+    "collector": {
+     "status": "connected",
+     "connected": true,
+     "collector_id": "collector-01",
+     "version": "1.0.0",
+     "last_seen_at": "2026-11-08T08:04:49.381491Z",
+     "last_event_at": null,
+     "delivery": "ok",
+     "queue_depth": 0,
+     "sources": [
+      {
+       "name": "docker",
+       "state": "ok",
+       "last_event_at": null,
+       "events_total": 1100,
+       "errors_total": 0,
+       "last_error": null
+      }
+     ]
+    }
+   },
+   "meta": {
+    "request_id": "req_01M6X30JKY2V9RX14NSGTP8Q8K",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/protection/summary": {
+  "status": 200,
+  "example": {
+   "data": {
+    "categories": [
+     {
+      "category": "intrusion",
+      "title": "Attack in progress",
+      "detectors_total": 3,
+      "detectors_enabled": 3,
+      "findings_24h": 0,
+      "findings_7d": 0,
+      "last_finding_at": null,
+      "proof": {
+       "proven": 1,
+       "not_yet_proven": 2
+      }
+     },
+     {
+      "category": "implant",
+      "title": "Remote access trojan / implant",
+      "detectors_total": 4,
+      "detectors_enabled": 4,
+      "findings_24h": 0,
+      "findings_7d": 0,
+      "last_finding_at": null,
+      "proof": {
+       "proven": 4,
+       "not_yet_proven": 0
+      }
+     }
+    ],
+    "generated_at": "2026-11-08T08:04:49.195224Z"
+   },
+   "meta": {
+    "request_id": "req_01M6X30JD2PNS57TPFHT7F0X2R",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/rules": {
+  "status": 200,
+  "example": {
+   "data": [
+    {
+     "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+     "title": "Whoami execution",
+     "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
+     "status": "draft",
+     "version": 1,
+     "techniques": [
+      "T1033"
+     ],
+     "source": "SOC team",
+     "license": "DRL-1.1",
+     "fixtures": [],
+     "last_test": null,
+     "yaml": null,
+     "created_by": "usr_l2_acme",
+     "promotion": null,
+     "promoted_by": null,
+     "disabled": null,
+     "warnings": [],
+     "runtime": {
+      "status": "inactive",
+      "reason": null,
+      "hits_24h": 0,
+      "evaluated_24h": 0,
+      "hit_rate_24h": null,
+      "last_hit_at": null,
+      "noisy": false,
+      "noisy_threshold": 0.2
+     }
+    }
+   ],
+   "meta": {
+    "request_id": "req_01M6X30JSMT17S7PWTTFRSP6Y9",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/rules/{rule_id}": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "title": "Whoami execution",
+    "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
+    "status": "draft",
+    "version": 1,
+    "techniques": [
+     "T1033"
+    ],
+    "source": "SOC team",
+    "license": "DRL-1.1",
+    "fixtures": [],
+    "last_test": null,
+    "yaml": "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  conditi...",
+    "created_by": "usr_l2_acme",
+    "promotion": null,
+    "promoted_by": null,
+    "disabled": null,
+    "warnings": [],
+    "runtime": {
+     "status": "inactive",
+     "reason": null,
+     "hits_24h": 0,
+     "evaluated_24h": 0,
+     "hit_rate_24h": null,
+     "last_hit_at": null,
+     "noisy": false,
+     "noisy_threshold": 0.2
+    }
+   },
+   "meta": {
+    "request_id": "req_01M6X30JTGZMHQPTCPW59RA26T",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/scans": {
+  "status": 200,
+  "example": {
+   "data": {
+    "items": [
+     {
+      "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+      "source": {
+       "kind": "archive",
+       "value": "repo.zip",
+       "commit": null
+      },
+      "status": "scanning",
+      "error": null,
+      "files_scanned": 0,
+      "summary": {},
+      "malicious_packages_db_version": null,
+      "created_by": "usr_l1_acme",
+      "created_at": "2026-11-08T08:04:49.724312Z",
+      "completed_at": null,
+      "findings": null
+     }
+    ],
+    "next_cursor": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30K0HJ155H78TZX3CDHFW",
+    "next_cursor": null
+   }
+  }
+ },
+ "GET /v1/scans/{scan_id}": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+    "source": {
+     "kind": "archive",
+     "value": "repo.zip",
+     "commit": null
+    },
+    "status": "scanning",
+    "error": null,
+    "files_scanned": 0,
+    "summary": {},
+    "malicious_packages_db_version": null,
+    "created_by": "usr_l1_acme",
+    "created_at": "2026-11-08T08:04:49.724312Z",
+    "completed_at": null,
+    "findings": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JZXHB6WNSFD3Z15T3F4",
+    "next_cursor": null
+   }
+  }
+ },
+ "PATCH /v1/agents/{agent_id}": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+    "name": "billing-assistant",
+    "kind": "external",
+    "allowed_actions": [
+     "read_alerts",
+     "open_case"
+    ],
+    "allowed_egress": [
+     "api.example.com",
+     "*.corp.example.com:8443"
+    ],
+    "decoy_count": 2,
+    "disabled": true,
+    "findings_7d": 0,
+    "last_seen_at": null,
+    "created_at": "2026-11-08T08:04:49.277184Z"
+   },
+   "meta": {
+    "request_id": "req_01M6X30JH362691VF15QFQ85YF",
+    "next_cursor": null
+   }
+  }
+ },
+ "PATCH /v1/detectors/{detector_id}": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "intrusion.discovery_burst",
+    "category": "intrusion",
+    "title": "Discovery burst",
+    "description": "One host runs many different reconnaissance commands (whoami, net user, ipconfig, nltest, systeminfo, tasklist ...) in a few minutes: an operator learning the machine and the network after getting in.",
+    "version": "1.0.0",
+    "attack_ids": [
+     "T1033",
+     "T1082"
+    ],
+    "required_sources": [
+     "Process creation (Sysmon 1 or Windows Security 4688)"
+    ],
+    "enabled": true,
+    "config": {
+     "window_s": 300,
+     "min_distinct_commands": 6,
+     "high_distinct_commands": 10
+    },
+    "config_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "window_s": {
+       "type": "integer",
+       "minimum": 30,
+       "maximum": 3600,
+       "description": "Time window in seconds"
+      },
+      "min_distinct_commands": {
+       "type": "integer",
+       "minimum": 2,
+       "maximum": 50,
+       "description": "Different kinds of discovery command needed in the window to fire"
+      },
+      "high_distinct_commands": {
+       "type": "integer",
+       "minimum": 3,
+       "maximum": 100,
+       "description": "Different kinds that raise the severity to high"
+      }
+     }
+    },
+    "proof_state": "proven_real_data",
+    "proof_note": "n=2 captures: 3 findings, all 3 true (precision 3/3 on DEV): Empire post-exploitation on APT3 HR001 and an Empire stager run as SYSTEM (5, then 10 kinds). 0 false positives among 392 real DEV/non-TEST captures (924,451 events). Production false-positive rate not measured.",
+    "findings_7d": 0,
+    "last_finding_at": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JBWVEZ6W4PYBS8DF2X6",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/agents": {
+  "status": 201,
+  "example": {
+   "data": {
+    "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+    "name": "billing-assistant",
+    "kind": "external",
+    "allowed_actions": [
+     "read_alerts",
+     "open_case"
+    ],
+    "allowed_egress": [
+     "api.example.com",
+     "*.corp.example.com:8443"
+    ],
+    "decoy_count": 2,
+    "disabled": false,
+    "findings_7d": 0,
+    "last_seen_at": null,
+    "created_at": "2026-11-08T08:04:49.277184Z",
+    "decoy_markers": [
+     {
+      "id": "dcy_01M6X30JFZVXKTCWJ9GJX1A9PB",
+      "kind": "credential",
+      "marker": "tp-decoy-credential-b7efb1e57c75fd3d"
+     },
+     {
+      "id": "dcy_01M6X30JG1A2NHEPBFTSVNKZE8",
+      "kind": "api_key",
+      "marker": "tp-decoy-apikey-3c7b56f5aa33ffe8"
+     }
+    ]
+   },
+   "meta": {
+    "request_id": "req_01M6X30JDXHBB45EE0NZMXZ979",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/agents/collector/heartbeat": {
+  "status": 200,
+  "example": {
+   "data": {
+    "received_at": "2026-11-08T08:04:49.381491Z"
+   },
+   "meta": {
+    "request_id": "req_01M6X30JJVKNDN9RXJG75MSB7T",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/decoys": {
+  "status": 201,
+  "example": {
+   "data": {
+    "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+    "kind": "api_key",
+    "name": "billing service key",
+    "placement": "environment of the billing agent's container",
+    "status": "armed",
+    "tripped_at": null,
+    "tripped_by": null,
+    "alert_id": null,
+    "marker": "tp-decoy-apikey-139cc71e63d74991"
+   },
+   "meta": {
+    "request_id": "req_01M6X30JN3ZV32ARAD5SDZZ6G2",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/decoys/{decoy_id}/retire": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+    "kind": "api_key",
+    "name": "billing service key",
+    "placement": "environment of the billing agent's container",
+    "status": "retired",
+    "tripped_at": null,
+    "tripped_by": null,
+    "alert_id": null,
+    "marker": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JPSFW3CVMECGPX51AFB",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/notification-rules": {
+  "status": 201,
+  "example": {
+   "data": {
+    "id": "nrl_01M6X30KMJYB241A4TVXP6QYZG",
+    "name": "High and critical findings to the SOC channel",
+    "match": {
+     "categories": [
+      "implant",
+      "ai_agent"
+     ],
+     "min_severity": "high",
+     "detector_ids": []
+    },
+    "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+    "channel_kind": "webhook",
+    "enabled": true,
+    "last_fired_at": null,
+    "created_at": "2026-11-08T08:04:50.450490Z"
+   },
+   "meta": {
+    "request_id": "req_01M6X30KK0X8N2E5CGN73DB39P",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/notification-rules/{notification_rule_id}/test": {
+  "status": 202,
+  "example": {
+   "data": {
+    "delivery_id": "ntf_01M6X30KPFYQ5B16Y3712VZYF0"
+   },
+   "meta": {
+    "request_id": "req_01M6X30KP2SBJ5NSW160QMNZ78",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/rules": {
+  "status": 201,
+  "example": {
+   "data": {
+    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "title": "Whoami execution",
+    "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
+    "status": "draft",
+    "version": 1,
+    "techniques": [
+     "T1033"
+    ],
+    "source": "SOC team",
+    "license": "DRL-1.1",
+    "fixtures": [],
+    "last_test": null,
+    "yaml": "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  conditi...",
+    "created_by": "usr_l2_acme",
+    "promotion": null,
+    "promoted_by": null,
+    "disabled": null,
+    "warnings": [],
+    "runtime": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JQT5KGRCN1TQ51DVNVN",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/rules/{rule_id}/test": {
+  "status": 200,
+  "example": {
+   "data": {
+    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "title": "Whoami execution",
+    "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
+    "status": "testing",
+    "version": 1,
+    "techniques": [
+     "T1033"
+    ],
+    "source": "SOC team",
+    "license": "DRL-1.1",
+    "fixtures": [],
+    "last_test": {
+     "passed": false,
+     "at": "2026-11-08T08:04:49.677423Z",
+     "version": 1,
+     "results": [
+      {
+       "fixture": "(coverage)",
+       "passed": false,
+       "detail": "needs at least one `match` and one `no_match` fixture"
+      }
+     ]
+    },
+    "yaml": "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  conditi...",
+    "created_by": "usr_l2_acme",
+    "promotion": null,
+    "promoted_by": null,
+    "disabled": null,
+    "warnings": [],
+    "runtime": {
+     "status": "inactive",
+     "reason": null,
+     "hits_24h": 0,
+     "evaluated_24h": 0,
+     "hit_rate_24h": null,
+     "last_hit_at": null,
+     "noisy": false,
+     "noisy_threshold": 0.2
+    }
+   },
+   "meta": {
+    "request_id": "req_01M6X30JVZ1ECHXQP348R54179",
+    "next_cursor": null
+   }
+  }
+ },
+ "POST /v1/scans/repositories": {
+  "status": 202,
+  "example": {
+   "data": {
+    "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+    "source": {
+     "kind": "archive",
+     "value": "repo.zip",
+     "commit": null
+    },
+    "status": "queued",
+    "error": null,
+    "files_scanned": 0,
+    "summary": {},
+    "malicious_packages_db_version": null,
+    "created_by": "usr_l1_acme",
+    "created_at": "2026-11-08T08:04:49.724312Z",
+    "completed_at": null,
+    "findings": null
+   },
+   "meta": {
+    "request_id": "req_01M6X30JX6JAHSQKHA278FF1PZ",
+    "next_cursor": null
+   }
+  }
+ }
+}

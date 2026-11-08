@@ -52,7 +52,7 @@ class Match(BaseModel):
 
 
 class RuleCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'name': 'High and critical findings to the SOC channel', 'match': {'categories': ['implant', 'ai_agent'], 'min_severity': 'high', 'detector_ids': []}, 'channel_id': 'chn_01J8Y3KZ4N7Q2V9X5B6C0D1E2F', 'enabled': True}]})
     name: str = Field(min_length=1, max_length=200)
     match: Match = Field(default_factory=Match)
     channel_id: str = Field(min_length=1, max_length=64)
@@ -107,6 +107,7 @@ def _rule(ctx: RequestContext, notification_rule_id: str, *, for_update: bool = 
 
 @router.get("/notification-rules", response_model=Envelope[RuleList])
 def list_rules(ctx: RequestContext = Depends(current)):
+    """The tenant's notification rules (which findings are delivered to which channel), oldest first."""
     ctx.require(Permission.NOTIFICATIONS_MANAGE, "notification_rules")
     rows = ctx.db.execute(select(NotificationRuleRow).where(NotificationRuleRow.tenant_id == ctx.tenant_id).order_by(NotificationRuleRow.created_at, NotificationRuleRow.id)).scalars().all()
     kinds = _kinds(ctx)
@@ -115,6 +116,7 @@ def list_rules(ctx: RequestContext = Depends(current)):
 
 @router.post("/notification-rules", response_model=Envelope[NotificationRule], status_code=201)
 def create_rule(body: RuleCreate, request: Request, ctx: RequestContext = Depends(current)):
+    """Create a notification rule: a name, the match (detector, category, minimum severity) and the channel that receives the findings. Audited as `notification_rule.create`."""
     ctx.require(Permission.NOTIFICATIONS_MANAGE, "notification_rules")
     key = idempotency_key(request, required=False)  # the console sends one; a plain client may not (a repeated name is a 409 either way)
     h = request_hash(body.model_dump(mode="json"))
@@ -154,6 +156,7 @@ def create_rule(body: RuleCreate, request: Request, ctx: RequestContext = Depend
 
 @router.delete("/notification-rules/{notification_rule_id}", status_code=204)
 def delete_rule(notification_rule_id: str, ctx: RequestContext = Depends(current)):
+    """Delete a notification rule (204). Deliveries already made are not deleted. Audited as `notification_rule.delete`."""
     ctx.require(Permission.NOTIFICATIONS_MANAGE, f"notification_rule:{notification_rule_id}")
     row = _rule(ctx, notification_rule_id, for_update=True)
     ctx.audit("notification_rule.delete", f"notification_rule:{row.id}", {"name": row.name[:80], "channel_id": row.channel_id})
@@ -196,6 +199,7 @@ def test_rule(notification_rule_id: str, request: Request, background: Backgroun
 
 @router.get("/notification-rules/{notification_rule_id}/deliveries", response_model=Envelope[DeliveryList])
 def rule_deliveries(notification_rule_id: str, ctx: RequestContext = Depends(current), limit_: int = Query(50, ge=1, le=MAX_LIMIT, alias="limit"), cursor: Cursor = None):
+    """The delivery log of one notification rule, newest first: when each finding was sent to the channel and whether it was delivered."""
     ctx.require(Permission.NOTIFICATIONS_MANAGE, f"notification_rule:{notification_rule_id}")
     _rule(ctx, notification_rule_id)
     off = decode_cursor(cursor)

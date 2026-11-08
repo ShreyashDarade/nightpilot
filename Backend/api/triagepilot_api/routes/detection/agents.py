@@ -95,7 +95,7 @@ def _clean_actions(entries: list[str]) -> list[str]:
 
 
 class AgentCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'name': 'billing-assistant', 'kind': 'external', 'allowed_actions': ['read_alerts', 'open_case'], 'allowed_egress': ['api.example.com', '*.corp.example.com:8443'], 'decoys': True}]})
     name: str = Field(min_length=1, max_length=MAX_NAME)
     kind: Literal["triagepilot", "external"]
     allowed_actions: list[ActionEntry] = Field(default_factory=list, max_length=MAX_ACTIONS)
@@ -121,7 +121,7 @@ class AgentCreate(BaseModel):
 
 
 class AgentPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'disabled': True, 'reason': 'key rotated after the credential decoy tripped'}, {'allowed_egress': ['api.example.com'], 'reason': 'the assistant no longer needs the corporate wildcard'}]})
     disabled: bool | None = None
     allowed_actions: list[ActionEntry] | None = Field(default=None, max_length=MAX_ACTIONS)
     allowed_egress: list[EgressEntry] | None = Field(default=None, max_length=MAX_EGRESS)
@@ -198,7 +198,7 @@ class CollectorSourceIn(BaseModel):
 class CollectorHeartbeat(BaseModel):
     """What the agent-telemetry collector reports about itself every 30 s."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'collector_id': 'collector-01', 'version': '1.0.0', 'started_at': '2026-11-08T05:00:00Z', 'ship_state': 'ok', 'last_ship_at': '2026-11-08T05:29:41Z', 'queue_depth': 0, 'shipped_total': 1250, 'sources': [{'name': 'docker', 'state': 'ok', 'last_event_at': '2026-11-08T05:29:40Z', 'events_total': 1100, 'errors_total': 0}, {'name': 'egress', 'state': 'ok', 'last_event_at': '2026-11-08T05:29:12Z', 'events_total': 150, 'errors_total': 0}]}]})
     collector_id: str = Field(pattern=_COLLECTOR_ID)
     version: str = Field(min_length=1, max_length=64)
     started_at: str | None = Field(default=None, max_length=40)
@@ -277,12 +277,14 @@ def _list(ctx: RequestContext) -> list[AgentOut]:
 
 @router.get("/agents", response_model=Envelope[AgentList])
 def list_agents(ctx: RequestContext = Depends(current)):
+    """The AI agents registered for this tenant with their allowed actions and egress destinations, whether they are disabled, and how many decoys and findings each has."""
     ctx.require(Permission.PROTECTION_READ, "agents")
     return ok(ctx, AgentList(items=_list(ctx)))
 
 
 @router.post("/agents", response_model=Envelope[AgentCreated], status_code=201)
 def register_agent(body: AgentCreate, request: Request, ctx: RequestContext = Depends(current)):
+    """Register an AI agent: its name, kind, the actions it may take and the destinations it may reach. Optionally plants decoy markers for it (shown once in this answer). Audited as `agent.register` (and `decoy.create` for each marker)."""
     ctx.require(Permission.IDENTITIES_MANAGE, "agents")
     key = idempotency_key(request)
     assert key is not None
@@ -316,6 +318,7 @@ def register_agent(body: AgentCreate, request: Request, ctx: RequestContext = De
 
 @router.patch("/agents/{agent_id}", response_model=Envelope[AgentOut])
 def update_agent(agent_id: str, body: AgentPatch, ctx: RequestContext = Depends(current)):
+    """Disable or enable an agent (a `reason` is recorded) and/or change its allowed actions and egress destinations. Disabling takes effect at once. Audited as `agent.disable`, `agent.enable` or `agent.update` with the reason and what changed."""
     ctx.require(Permission.IDENTITIES_MANAGE, f"agent:{agent_id}")
     row = get_or_404(ctx.db, AgentRow, ctx, agent_id, "agent", for_update=True)  # first: another tenant's id is a 404 whatever the body says
     if body.disabled is None and body.allowed_actions is None and body.allowed_egress is None:
@@ -416,6 +419,7 @@ def _guardrails(ctx: RequestContext) -> list[Guardrail]:
 
 @router.get("/protection/ai-agent-safety", response_model=Envelope[AiAgentSafety])
 def ai_agent_safety(ctx: RequestContext = Depends(current)):
+    """The AI-agent-safety page in one call: the state of each guardrail, the registered agents, the number of agent findings in the last 7 days and the status of the agent-telemetry collector (never seen, connected or stale, with the last delivery and the queue depth)."""
     ctx.require(Permission.PROTECTION_READ, "ai_agent_safety")
     since = utcnow() - timedelta(days=7)
     findings = ctx.db.execute(select(func.count()).select_from(FindingRow).where(

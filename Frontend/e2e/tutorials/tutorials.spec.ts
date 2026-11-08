@@ -1,0 +1,272 @@
+import { expect, type Page } from '@playwright/test';
+import { api, as, requireLiveStack, type RoleKey } from '../support/live';
+import { tutorialTest, type Rec } from './support/recorder';
+
+/**
+ * The 16 recorded tutorials (one per feature of src/lib/domain/tutorials.ts), OPT IN with E2E_TUTORIALS=1 (see support/recorder.ts for what is recorded and what never is).
+ * Every flow works on the REAL data of the scan tenant. Nothing permanent is created except where the tutorial is about creating it and the flow removes it again (notification rule);
+ * a step that would create something permanent (a task, an agent, a connector, a user, a licence) is shown up to its Save button and cancelled, and the caption says so. A step that depends on
+ * what the stack holds (an alert with an investigation, a connector, a case) is done when the data is there and recorded as unverified when it is not: it is never faked.
+ */
+requireLiveStack();
+
+const go = async (page: Page, to: string) => {
+  await page.goto(to);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
+};
+const scrollTo = async (_page: Page, target: ReturnType<Page['locator']>) => { await target.first().scrollIntoViewIfNeeded(); };
+const api2 = async <T,>(page: Page, role: RoleKey, url: string): Promise<T | null> => (await (await as(page, role)).get<T>(url)).data;
+
+/** Cancel whatever dialog is open (the flow showed a form and does not save it). */
+const cancelDialog = async (page: Page) => {
+  const d = page.getByRole('dialog').last();
+  const cancel = d.getByRole('button', { name: 'Cancel' });
+  if (await cancel.count()) await cancel.click(); else await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+
+tutorialTest('triage-alert', 'analyst', async (t: Rec) => {
+  const { page } = t;
+  const alerts = (await api2<{ id: string; primary_entity?: { value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=30')) ?? [];
+  const host = alerts.find((a) => a.primary_entity?.value)?.primary_entity?.value ?? '';
+  await t.step(0, async () => {
+    await go(page, '/alerts');
+    if (host) await page.getByPlaceholder(/Search title, host/).fill(host);
+    await t.pause();
+  });
+  await t.step(1, async () => { await go(page, '/alerts?detection_source=triagepilot_detector'); await t.pause(2000); });
+  await t.step(2, async () => {
+    await go(page, '/alerts');
+    await page.locator('a[href^="/alerts/"]').first().click();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await t.pause();
+  });
+  await t.step(3, async () => {
+    await scrollTo(page, page.getByLabel('Score components'));
+    await t.pause(2000);
+    await scrollTo(page, page.getByLabel('Evidence views'));
+    await t.pause(2000);
+  });
+  await t.step(4, async () => { await scrollTo(page, page.getByLabel('Alert status')); await t.pause(2500); }, 'shown, not changed');
+});
+
+tutorialTest('ai-investigation', 'analyst', async (t) => {
+  const { page } = t;
+  const runs = (await api2<{ id: string; alert_id: string }[]>(page, 'analyst', '/v1/investigations?limit=20')) ?? [];
+  const run = runs[0];
+  if (!run) { await t.optional('no investigation run exists on this stack, so there was nothing to open', async () => { throw new Error('no run'); }); return; }
+  await t.step(0, async () => { await go(page, `/alerts/${run.alert_id}`); await scrollTo(page, page.getByText(/investigation/i)); await t.pause(2500); }, 'an existing run is opened: no new AI call is made');
+  await t.step(1, async () => { await go(page, `/investigations/${run.id}`); await t.pause(2500); });
+  await t.step(2, async () => {
+    await t.optional('citations', async () => { await page.getByRole('link', { name: /evidence|ev_|citation/i }).first().hover(); });
+    await page.mouse.wheel(0, 600);
+    await t.pause(2500);
+  });
+  await t.step(3, async () => { await t.optional('the verdict control', async () => { await scrollTo(page, page.getByLabel('Rating')); }); await t.pause(2000); }, 'shown, not saved');
+});
+
+tutorialTest('cases', 'manager', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/cases'); await t.pause(2500); });
+  await t.step(1, async () => {
+    const link = page.locator('a[href^="/cases/"]').first();
+    if (!(await link.count())) throw new Error('this stack has no case to open');
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await t.pause(2500);
+  });
+  await t.step(2, async () => {
+    await t.optional('the task dialog', async () => {
+      await page.getByRole('button', { name: /Task/ }).first().click();
+      await page.getByPlaceholder(/Collect EDR triage package/).fill('Collect the process list from the affected host');
+      await t.pause(2500);
+      await cancelDialog(page);
+    });
+  }, 'shown, not saved');
+  await t.step(3, async () => {
+    await t.optional('the status dialog', async () => {
+      await page.getByRole('button', { name: /status/i }).first().click();
+      await t.pause(2500);
+      await cancelDialog(page);
+    });
+  }, 'shown, not saved');
+});
+
+tutorialTest('incidents', 'analyst', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/incidents'); await t.pause(2500); });
+  await t.step(1, async () => {
+    const link = page.locator('a[href^="/incidents/"]').first();
+    if (!(await link.count())) throw new Error('this stack has no incident to open');
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await page.mouse.wheel(0, 500);
+    await t.pause(3000);
+  });
+  await t.step(2, async () => { await page.locator('a[href^="/alerts/"]').first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(2000); });
+  await t.step(3, async () => { await go(page, '/pages'); await t.pause(3000); });
+});
+
+tutorialTest('threat-protection', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/protection'); await t.pause(3000); });
+  await t.step(1, async () => { await page.getByTestId('how-detection-works').getByText('How detection works').click(); await t.pause(4000); });
+  await t.step(2, async () => {
+    await go(page, '/protection/implant');
+    await page.locator('li[data-finding-id] button[aria-expanded]').first().click();
+    await t.pause(3500);
+  });
+  await t.step(3, async () => {
+    await page.getByRole('tab', { name: /^Detectors/ }).click();
+    await page.getByRole('button', { name: 'Settings' }).first().click();
+    await t.pause(3500);
+    await cancelDialog(page);
+  }, 'shown, not changed');
+});
+
+tutorialTest('repository-scan', 'analyst', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => {
+    await go(page, '/protection/scans');
+    await page.getByPlaceholder(/github.com\/owner/).fill(process.env.E2E_SCAN_REPO ?? 'https://github.com/octocat/Hello-World.git');
+    await t.pause(1500);
+  });
+  await t.step(1, async () => { await page.getByRole('button', { name: 'Scan this address' }).click(); await expect(page.getByTestId('scan-status')).toBeVisible({ timeout: 60_000 }); await t.pause(1500); });
+  await t.step(2, async () => { await expect(page.getByTestId('scan-files-scanned')).toBeVisible({ timeout: 120_000 }); await page.mouse.wheel(0, 400); await t.pause(3500); });
+  await t.step(3, async () => { await t.optional('the clean-scan note', async () => { await scrollTo(page, page.locator('#scan-results')); }); await t.pause(2500); });
+});
+
+tutorialTest('ai-agent-safety', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/protection/agents'); await t.pause(3000); });
+  await t.step(1, async () => { await scrollTo(page, page.locator('#agent-collector')); await t.pause(3500); });
+  await t.step(2, async () => {
+    await page.getByRole('button', { name: 'Register agent' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('support-assistant');
+    await page.getByLabel('Allowed actions').fill('read_alerts, search_knowledge');
+    await t.pause(3500);
+    await cancelDialog(page); // never saved: a new agent would show its decoy credentials, which are never recorded
+  }, 'shown, not saved: decoy credentials are never recorded');
+  await t.step(3, async () => {
+    await t.optional('the disable dialog', async () => {
+      await page.getByRole('button', { name: /^Disable / }).first().click();
+      await page.getByLabel('Reason').fill('Shown in the tutorial: not saved');
+      await t.pause(2500);
+      await cancelDialog(page);
+    });
+  }, 'shown, not saved');
+});
+
+tutorialTest('notification-rules', 'admin', async (t) => {
+  const { page } = t;
+  const admin = await as(page, 'admin');
+  const channels = ((await admin.get<{ items?: { id: string; name: string; enabled: boolean }[] } | { id: string; name: string; enabled: boolean }[]>('/v1/notification-channels')).data) as unknown;
+  const list = (Array.isArray(channels) ? channels : (channels as { items?: { id: string; name: string; enabled: boolean }[] } | null)?.items ?? []) as { id: string; name: string; enabled: boolean }[];
+  const channel = list.find((c) => c.enabled);
+  if (!channel) { await t.optional('no enabled notification channel on this stack, so a rule could not be created', async () => { throw new Error('no channel'); }); return; }
+  const name = `Tutorial rule ${Date.now().toString(36)}`;
+  let ruleId: string | undefined;
+  try {
+    await t.step(0, async () => {
+      await go(page, '/admin/notification-rules');
+      await page.getByRole('button', { name: 'Create rule' }).first().click();
+      await page.getByLabel('Name', { exact: true }).fill(name);
+      await t.pause(2000);
+      await page.getByLabel('Send to channel').selectOption(channel.id);
+      await t.pause(1500);
+      await page.getByRole('dialog').getByRole('button', { name: 'Create rule' }).click();
+      await expect(page.getByText('Rule created')).toBeVisible({ timeout: 30_000 });
+    }, 'the rule is removed at the end');
+    await t.step(1, async () => { const row = page.locator('tbody', { hasText: name }); await row.getByRole('button', { name: `Send test for ${name}` }).click(); await t.pause(2500); });
+    await t.step(2, async () => { await expect(page.getByRole('table', { name: `Deliveries of ${name}` })).toBeVisible({ timeout: 45_000 }); await t.pause(3500); });
+    await t.step(3, async () => { await scrollTo(page, page.getByText('How the receiver verifies it')); await t.pause(4000); });
+  } finally {
+    const rules = (await admin.get<{ items?: { id: string; name: string }[] } | { id: string; name: string }[]>('/v1/notification-rules')).data as unknown;
+    const arr = (Array.isArray(rules) ? rules : (rules as { items?: { id: string; name: string }[] } | null)?.items ?? []) as { id: string; name: string }[];
+    ruleId = arr.find((r) => r.name === name)?.id;
+    if (ruleId) { const del = await api(page, 'DELETE', `/v1/notification-rules/${ruleId}`); expect(del.status, 'the tutorial rule is removed').toBeLessThan(300); }
+  }
+});
+
+tutorialTest('response-actions', 'manager', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/automation'); await t.pause(3500); });
+  await t.step(1, async () => { await t.optional('a pending action to approve', async () => { await scrollTo(page, page.getByRole('button', { name: /Hold to approve/ })); }); await t.pause(3000); }, 'shown, not approved');
+  await t.step(2, async () => { await t.optional('an approved action to execute', async () => { await scrollTo(page, page.getByRole('button', { name: /Hold to execute/ })); }); await t.pause(2500); }, 'shown, not executed');
+  await t.step(3, async () => {
+    await page.getByRole('tab', { name: /^History/ }).click();
+    await t.optional('a Release host button', async () => { await scrollTo(page, page.getByRole('button', { name: 'Release host' })); });
+    await t.pause(3500);
+  }, 'the isolate-and-release flow itself is proven in the release-host spec');
+});
+
+tutorialTest('detection-rules', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/rules'); await t.pause(3000); }, 'an existing rule is used: importing would add a permanent rule');
+  await t.step(1, async () => { await page.locator('table[aria-label="Detection rules"] tbody tr').first().getByRole('button').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await t.pause(3000); });
+  await t.step(2, async () => { await t.optional('the promotion controls', async () => { await scrollTo(page, page.getByRole('button', { name: /promotion|Disable rule/ })); }); await t.pause(3000); }, 'shown, not changed');
+  await t.step(3, async () => {
+    await t.optional('the licence line', async () => { await scrollTo(page, page.getByTestId('rule-licence')); });
+    await t.pause(3000);
+    await t.optional('the Set licence dialog (only on a rule with no licence)', async () => { await page.getByRole('button', { name: 'Set licence' }).click(); await t.pause(3000); await cancelDialog(page); });
+  }, 'shown, not saved: a licence cannot be changed afterwards');
+});
+
+tutorialTest('threat-hunting', 'analyst', async (t) => {
+  const { page } = t;
+  const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=30')) ?? [];
+  const host = alerts.find((a) => a.primary_entity?.kind === 'host')?.primary_entity?.value ?? '';
+  await t.step(0, async () => { await go(page, '/hunting'); await t.optional('the host field', async () => { if (host) await page.getByLabel('Host').first().fill(host); }); await t.pause(2500); });
+  await t.step(1, async () => { await page.getByRole('button', { name: /^Run/ }).first().click(); await t.pause(5000); });
+  await t.step(2, async () => { await t.optional('the Save hunt dialog', async () => { await page.getByRole('button', { name: /Save/ }).first().click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
+  await t.step(3, async () => { await t.optional('the history panel', async () => { await scrollTo(page, page.getByText('History').first()); }); await t.pause(3000); });
+});
+
+tutorialTest('intel-attack', 'analyst', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/intel'); await page.getByPlaceholder(/IP, domain, URL/).fill('203.0.113.7'); await t.pause(1500); await page.getByRole('button', { name: 'Look up' }).click(); await t.pause(3500); });
+  await t.step(1, async () => { await go(page, '/intel?tab=techniques'); await t.pause(3500); });
+  await t.step(2, async () => { await page.locator('[aria-label="ATT&CK matrix by tactic"] button').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await t.pause(3500); });
+});
+
+tutorialTest('reports', 'manager', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/reports'); await t.pause(3500); });
+  await t.step(1, async () => { await t.optional('the Generate report dialog', async () => { await page.getByRole('button', { name: 'Generate report' }).click(); await t.pause(3500); await cancelDialog(page); }); }, 'shown, not generated');
+  await t.step(2, async () => { await t.optional('a finished report', async () => { await page.getByRole('table', { name: 'Reports' }).getByRole('link').first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(3500); }); });
+  await t.step(3, async () => { await go(page, '/reports'); await t.optional('the New schedule dialog', async () => { await page.getByRole('button', { name: 'New schedule' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
+});
+
+tutorialTest('connectors', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/integrations'); await t.pause(3500); });
+  await t.step(1, async () => { await page.getByRole('button', { name: 'Add connector' }).click(); await t.pause(3000); await cancelDialog(page); }, 'shown, not saved');
+  await t.step(2, async () => {
+    await page.getByRole('button', { name: /^Details for/ }).first().click();
+    await t.optional('the Credentials and TLS tab', async () => { await page.getByRole('tab', { name: /Credentials and TLS/ }).click(); });
+    await t.pause(3500); // write-only: no credential value is ever on screen
+  });
+  await t.step(3, async () => { await t.optional('the job history', async () => { await page.getByRole('tab', { name: /Jobs|History/ }).first().click(); }); await t.pause(3000); });
+});
+
+tutorialTest('users-roles', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/admin/users'); await t.pause(3500); }, 'no personal e-mail is shown: the scan accounts only');
+  await t.step(1, async () => { await t.optional('the role control', async () => { await scrollTo(page, page.getByRole('table', { name: 'Users' })); }); await t.pause(3000); }, 'shown, not changed');
+  await t.step(2, async () => { await page.getByRole('button', { name: 'Invite user' }).click(); await t.pause(3500); await cancelDialog(page); }, 'shown, not saved');
+  await t.step(3, async () => { await t.optional('the SCIM section', async () => { await scrollTo(page, page.getByText(/SCIM/).first()); }); await t.pause(3000); }, 'a token is never created on camera');
+});
+
+tutorialTest('release-readiness', 'admin', async (t) => {
+  const { page } = t;
+  await t.step(0, async () => { await go(page, '/admin/release-readiness'); await t.pause(3500); });
+  await t.step(1, async () => { await page.mouse.wheel(0, 700); await t.pause(4000); });
+  await t.step(2, async () => {
+    await page.getByRole('button', { name: /^Account menu for/ }).click();
+    await page.getByRole('menuitem', { name: 'About and licences' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'About and licences' })).toBeVisible();
+    await t.pause(4000);
+  });
+});
+

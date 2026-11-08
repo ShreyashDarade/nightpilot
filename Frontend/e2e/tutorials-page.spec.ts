@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+import { goTo, requireLiveStack, signIn } from './support/live';
+
+/**
+ * The Tutorials section against the LIVE stack: reachable from the navigation and the account menu, one card per feature, a tutorial page with its steps, and an HONEST recording area: a real
+ * player when the recording file is served as a video, "not recorded yet" when it is not. Never a placeholder player. (Recording the videos is a separate opt-in, e2e/tutorials.)
+ */
+requireLiveStack();
+test.use({ trace: 'off' });
+
+const FEATURES = 16;
+
+test('tutorials: listed from the navigation and the account menu, each opens with its steps, and the recording is a real video or honestly absent', async ({ page }) => {
+  await signIn(page, 'analyst');
+
+  // the navigation has a Tutorials entry and the account menu offers it too
+  await page.getByRole('link', { name: 'Tutorials' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tutorials' })).toBeVisible();
+  const cards = page.locator('li[data-tutorial-id]');
+  await expect(cards).toHaveCount(FEATURES);
+  await page.getByRole('button', { name: /^Account menu for/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Tutorials' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // one tutorial page: the steps, and the recording area follows what the server really has
+  await cards.first().getByRole('link').first().click();
+  const steps = page.getByRole('list', { name: 'Tutorial steps' }).locator('li');
+  expect(await steps.count()).toBeGreaterThanOrEqual(3);
+  await expect(steps.first()).toContainText('You should see');
+  const id = new URL(page.url()).pathname.split('/').pop()!;
+  const head = await page.evaluate(async (i) => { const r = await fetch(`/tutorial-media/${i}.webm`, { method: 'HEAD', cache: 'no-cache' }); return { ok: r.ok, type: r.headers.get('content-type') ?? '' }; }, id);
+  if (/^video\//.test(head.type) && head.ok) {
+    await expect(page.getByTestId('tutorial-video')).toBeVisible();
+    await expect(page.getByTestId('tutorial-not-recorded')).toHaveCount(0);
+    const playable = await page.getByTestId('tutorial-video').evaluate((v: HTMLVideoElement) => new Promise<boolean>((resolve) => { if (v.readyState >= 1) resolve(true); v.addEventListener('loadedmetadata', () => resolve(true)); v.addEventListener('error', () => resolve(false)); setTimeout(() => resolve(false), 15_000); }));
+    expect(playable, 'the recording loads in the browser').toBe(true);
+  } else {
+    await expect(page.getByTestId('tutorial-not-recorded')).toBeVisible();
+    await expect(page.getByTestId('tutorial-video')).toHaveCount(0);
+    test.info().annotations.push({ type: 'unverified', description: `the recording of ${id} is not on this stack yet (the file answered ${head.type || 'nothing'}); the player was not exercised` });
+  }
+
+  // a tutorial that does not exist says so
+  await goTo(page, '/tutorials/no-such-tutorial', /Tutorials/);
+  await expect(page.getByText('No such tutorial')).toBeVisible();
+});

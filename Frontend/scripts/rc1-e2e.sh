@@ -6,6 +6,7 @@
 #   E2E_OUTAGE=1 bash scripts/rc1-e2e.sh E             # phase E: the MailHog outage (a BOOKED window with OPS only)
 #   E2E_RELEASE_HOST=<Wazuh agent name> bash scripts/rc1-e2e.sh F   # phase F: really isolates then releases that lab host
 #   E2E_SCREENSHOTS=1 bash scripts/rc1-e2e.sh G      # phase G: retake the README pictures on the release build
+#   E2E_TUTORIALS=1 bash scripts/rc1-e2e.sh H        # phase H: record the tutorial videos into public/tutorial-media/
 #
 # BEFORE you run it (the script checks the first two and refuses to go on without you saying so):
 #   1. docs/audit/BACKLOG.txt "LOCK:" line must say "free" or name WEB: the phone-width and full phases are CPU/IO heavy. Take the lock (replace the line), release it after.
@@ -48,7 +49,7 @@ has() { local p; for p in "${PHASES[@]}"; do [ "$p" = "$1" ] && return 0; done; 
 # A: the pages added this period and the access rules. Short (about 2 min), run first: a failure here is a release blocker.
 has A && run A "protection, scans, agent safety, notification rules, pages ack note, service account, account security, about and licences, role gating, auth" \
   e2e/auth.spec.ts e2e/role-gating.spec.ts e2e/protection.spec.ts e2e/scans.spec.ts e2e/agent-safety.spec.ts e2e/notification-rules.spec.ts \
-  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts e2e/release-readiness.spec.ts e2e/rule-license.spec.ts
+  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts e2e/release-readiness.spec.ts e2e/rule-license.spec.ts e2e/tutorials-page.spec.ts
 
 # B: the flows that create and remove things (each cleans up after itself and FAILS if its cleanup is refused). About 5 min.
 has B && run B "console flows, backend wiring, admin console and operations, hunting/intelligence/reports, AI run evidence, CSP" \
@@ -69,6 +70,10 @@ has F && { [ -n "${E2E_RELEASE_HOST:-}" ] && run F "isolate and release the name
 # G: OPT IN, the README pictures on the release build (replaces the demo-tenant pictures): real data of tnt_scan_a, dark theme (light for the overview and hub), phone widths, into docs/audit/scratch/f/shots/.
 # Picture 10 (a real promoted rule Running with hits) is taken by the rule-runtime spec, picture 11 (notification rules with plain names) by the screenshots spec; both delete what they create.
 has G && { [ "${E2E_SCREENSHOTS:-}" = "1" ] && run G "README pictures on the release build" e2e/screenshots.spec.ts e2e/rule-runtime.spec.ts || echo "== phase G skipped: set E2E_SCREENSHOTS=1 to retake the README pictures"; }
+
+# H: OPT IN, record the tutorial videos on the release build into public/tutorial-media/ (1280x720, one .webm + .json + .vtt per tutorial), then shrink any over 3 MB.
+# The sign-in is never recorded, no secret or decoy-marker dialog is ever on screen, and the flows use the scan accounts. Commit the files, rebuild the web image.
+has H && { [ "${E2E_TUTORIALS:-}" = "1" ] && { run H "tutorial videos" e2e/tutorials/tutorials.spec.ts; node scripts/compress-tutorials.mjs public/tutorial-media || echo "   some recordings are still over 3 MB: shorten their flows"; ls -la public/tutorial-media | sed 's/^/   /'; } || echo "== phase H skipped: set E2E_TUTORIALS=1 to record the tutorials"; }
 
 echo "== summary"
 python "$REPO/Frontend/scripts/rc1-summary.py" "$OUT" | tee "$OUT/rc1-summary.txt"

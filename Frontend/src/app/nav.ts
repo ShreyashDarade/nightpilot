@@ -14,6 +14,7 @@ import {
   Fingerprint,
   Gauge,
   GitBranch,
+  GraduationCap,
   Inbox,
   Library,
   Megaphone,
@@ -105,6 +106,12 @@ export const NAV: NavGroup[] = [
       { to: '/admin/knowledge', label: 'Administration · Knowledge documents', icon: BookOpenText, cap: 'manageKnowledge', keywords: 'knowledge documents runbook reference case note search_knowledge retrieval rag playbook text' },
       { to: '/account', label: 'Account · Your sessions', icon: MonitorSmartphone, keywords: 'account sessions devices sign out revoke security my sessions' },
       { to: '/admin/agent-safety', label: 'Agent safety', icon: ShieldCheck, adminOnly: true, keywords: 'kill switch circuit breaker platform' },
+    ],
+  },
+  {
+    label: 'Help',
+    items: [
+      { to: '/tutorials', label: 'Tutorials', icon: GraduationCap, keywords: 'tutorials videos how to guide learn training walkthrough recordings' },
     ],
   },
 ];

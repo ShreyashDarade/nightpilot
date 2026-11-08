@@ -138,6 +138,8 @@ const KnowledgePage = lazyRouteComponent(() => import('@/features/admin/knowledg
 // "Your sessions": every signed-in role, so the same page is reachable from the console and from the customer portal.
 const AccountSessionsPage = lazyRouteComponent(() => import('@/features/account/account-page'), 'AccountSessionsPage');
 const AboutPage = lazyRouteComponent(() => import('@/features/about/about-page'), 'AboutPage');
+const TutorialsPage = lazyRouteComponent(() => import('@/features/tutorials/tutorials-page'), 'TutorialsPage');
+const TutorialPage = lazyRouteComponent(() => import('@/features/tutorials/tutorials-page'), 'TutorialPage');
 const legacyIntelRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/intelligence',
@@ -188,6 +190,8 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/knowledge', component: KnowledgePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/account', component: AccountSessionsPage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/about', component: AboutPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/tutorials', component: TutorialsPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/tutorials/$tutorialId', component: TutorialPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,

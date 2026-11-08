@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from tp_correlation import Fingerprint
 from tp_detectors import ConfigError, Detector, Finding, registry
@@ -129,6 +130,9 @@ def evaluate(db: Session, tenant_id: str, ev: NormalizedEvent) -> list[Finding]:
             continue
         try:
             out.extend(det.evaluate(ev, bind(db, tenant_id, det.id, ev.event_time), cfg))
+        except SQLAlchemyError:
+            raise  # a database error is not a detector defect: swallowed, the transaction stays poisoned (PostgreSQL: every later statement fails with a different, misleading error) and the detector
+            # silently stops judging; surfaced, a lock or statement timeout becomes the 503 "busy" answer and the sender retries the (idempotent) batch
         except Exception:  # noqa: BLE001 - a defect in one detector must never stop ingest or the other detectors
             log.exception("detector %s raised on event %s", det.id, ev.id)
             db.info["tp_detector_errors"] = db.info.get("tp_detector_errors", 0) + 1
@@ -179,7 +183,8 @@ def due(db: Session, tenant_id: str, f: Finding, fp: Fingerprint) -> bool:
     last = state.get(key)
     if last is not None:
         try:
-            inside = f.last_seen - datetime.fromisoformat(last["at"]) < timedelta(seconds=COOLDOWN_S)
+            # ABSOLUTE difference: a late finding whose event time is EARLIER than the recorded one is "inside" only when it is within the window of it, not whenever it lies before it
+            inside = abs(f.last_seen - datetime.fromisoformat(last["at"])) < timedelta(seconds=COOLDOWN_S)
             recorded = SEVERITY_RANK.get(last.get("severity"), rank)  # a state row without a severity (written before this field existed) counts as equal: the old behaviour
             if inside and rank <= recorded:
                 return False

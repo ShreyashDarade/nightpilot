@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
 from tp_enrichment import DatasetUnavailable
@@ -522,6 +522,25 @@ def after_finding(db: Session, tenant_id: str, row: Any, now: datetime) -> None:
             log.exception("%s failed for finding %s", name, row.id)
 
 
+FINDING_TITLE_MAX = 400  # findings.title is VARCHAR(400)
+
+
+def _persist_finding(db: Session, ids: IdFactory, tenant_id: str, f: Any, fp: Any, alert_id: str | None, now: datetime) -> FindingRow | None:  # noqa: ANN401
+    """Store one finding. The text columns are clipped to their column width (a detector's title can carry event text: a pipe name, a path, a host name), and the write runs in a SAVEPOINT: a finding that
+    cannot be stored is logged and skipped, the batch it belongs to (and every other event of it) carries on."""
+    row = FindingRow(id=ids.new("fnd", tenant_id), tenant_id=tenant_id, detector_id=f.detector_id[:64], detector_version=f.detector_version[:32], category=f.category, severity=f.severity,
+                     title=f.title[:FINDING_TITLE_MAX], explanation=f.explanation, entity=f.entity.model_dump(), evidence_event_ids=list(f.evidence_event_ids),
+                     threshold=f.threshold.model_dump(mode="json"), attack_ids=list(f.attack_ids), fingerprint=fp.value, alert_id=alert_id, created_at=now)
+    try:
+        with db.begin_nested():
+            db.add(row)
+            db.flush()
+    except SQLAlchemyError:
+        log.exception("finding of %s could not be stored (skipped, the batch carries on)", f.detector_id)
+        return None
+    return row
+
+
 def _run_detectors(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: RawEventRow, ev: NormalizedEvent, now: datetime) -> list[tuple[AlertRow, bool, NormalizedEvent, dict[str, Any] | None]]:
     """The tenant's enabled threat detectors against this event (see ``detectors.runtime``): a finding raises (or updates) the alert of its fingerprint, with the detector id, version and
     explanation; a NEW finding (not a repeat inside the cooldown) is stored, audited, may get a proposed response, and goes to the notification rules."""
@@ -534,14 +553,11 @@ def _run_detectors(db: Session, batch: BatchCtx | None, ids: IdFactory, raw: Raw
         alert, created = _store_under_alert(db, batch, ids, raw, dev, fp, dedup, now, detection=detector_runtime.detection_meta(f))
         info: dict[str, Any] | None = {"fingerprint": fp.value, "source": ev.source, "detector_id": f.detector_id, "detector_version": f.detector_version} if created else None
         if detector_runtime.due(db, tenant_id, f, fp):
-            row = FindingRow(id=ids.new("fnd", tenant_id), tenant_id=tenant_id, detector_id=f.detector_id, detector_version=f.detector_version, category=f.category, severity=f.severity,
-                             title=f.title, explanation=f.explanation, entity=f.entity.model_dump(), evidence_event_ids=list(f.evidence_event_ids), threshold=f.threshold.model_dump(mode="json"),
-                             attack_ids=list(f.attack_ids), fingerprint=fp.value, alert_id=alert.id, created_at=now)
-            db.add(row)
-            db.flush()
-            audit.record(db, tenant_id=tenant_id, actor="system:detector", action="detector.finding", resource=f"finding:{row.id}", correlation_id="-",
-                         details={"detector_id": f.detector_id, "detector_version": f.detector_version, "severity": f.severity, "alert_id": alert.id, "entity": f.entity.model_dump()})
-            after_finding(db, tenant_id, row, now)
+            row = _persist_finding(db, ids, tenant_id, f, fp, alert.id, now)
+            if row is not None:
+                audit.record(db, tenant_id=tenant_id, actor="system:detector", action="detector.finding", resource=f"finding:{row.id}", correlation_id="-",
+                             details={"detector_id": f.detector_id, "detector_version": f.detector_version, "severity": f.severity, "alert_id": alert.id, "entity": f.entity.model_dump()})
+                after_finding(db, tenant_id, row, now)
         out.append((alert, created, dev, info))
     return out
 
@@ -560,11 +576,9 @@ def _decoy_tripped_findings(db: Session, ids: IdFactory, raw: RawEventRow, ev: N
         fp = detector_runtime.fingerprint(tenant_id, f)
         if not detector_runtime.due(db, tenant_id, f, fp):
             continue
-        row = FindingRow(id=ids.new("fnd", tenant_id), tenant_id=tenant_id, detector_id=f.detector_id, detector_version=f.detector_version, category=f.category, severity=f.severity,
-                         title=f.title, explanation=f.explanation, entity=f.entity.model_dump(), evidence_event_ids=list(f.evidence_event_ids), threshold=f.threshold.model_dump(mode="json"),
-                         attack_ids=list(f.attack_ids), fingerprint=fp.value, alert_id=alert_id, created_at=now)
-        db.add(row)
-        db.flush()
+        row = _persist_finding(db, ids, tenant_id, f, fp, alert_id, now)
+        if row is None:
+            continue
         audit.record(db, tenant_id=tenant_id, actor="system:detector", action="detector.finding", resource=f"finding:{row.id}", correlation_id="-",
                      details={"detector_id": f.detector_id, "detector_version": f.detector_version, "severity": f.severity, "alert_id": alert_id, "entity": f.entity.model_dump(), "via": "decoy_tripped"})
         after_finding(db, tenant_id, row, now)

@@ -16,13 +16,15 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from tp_detectors.base import expiry_at, freeze, thaw, trim_drop
+from tp_detectors.common import STATE_KEY_MAX, bounded_key
 
 from triagepilot_api.db.models import DetectorStateRow
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-SWEEP_AFTER = timedelta(days=14)  # a state row nobody has touched for this long (wall clock) is dead for live traffic and for any replay still in progress
+SWEEP_GRACE = timedelta(days=1)  # a row is swept only once its expiry (an EVENT-time instant) passed more than this long ago ...
+SWEEP_AFTER = timedelta(days=14)  # ... AND nobody has written it for this long (wall clock): a replay of an old capture has expiries in the past but keeps writing its rows, so it is never swept mid-run
 _OVERLAY = "tp_detector_state"
 _swept_at: dict[str, Any] = {}
 
@@ -43,7 +45,7 @@ class BoundState:
         self._cache: dict[tuple[str, str, str], _Entry] = db.info.setdefault(_OVERLAY, {})
 
     def _entry(self, key: str) -> _Entry:
-        key = key[:200]
+        key = bounded_key(key, STATE_KEY_MAX)  # a key longer than the column is shortened to its head plus a digest of the WHOLE key, never cut (two keys that differ only in their tail stay two keys)
         k = (self._tenant, self._detector, key)
         e = self._cache.get(k)
         if e is None:
@@ -132,10 +134,31 @@ def forget_tenant(db: Session, tenant_id: str) -> None:
 
 
 def sweep(db: Session, tenant_id: str, now: datetime) -> int:
-    """Delete this tenant's state rows nobody has touched for ``SWEEP_AFTER`` of wall-clock time; at most once an hour per tenant per process."""
+    """Delete this tenant's state rows that are expired (by ``SWEEP_GRACE``) AND untouched (for ``SWEEP_AFTER``); at most once an hour per tenant per process. A row with no expiry (a baseline such
+    as a tool definition the drift detector trusts) is never deleted here: it is how a detector remembers, and it does not grow with traffic. A row whose expiry lies in the future (a repeat window of
+    up to 30 days) is never deleted either, however long ago it was written. (Rows were once swept by how long ago they were last touched alone, which deleted such a baseline and let a poisoned
+    definition pass as the first one the detector sees.)"""
     last = _swept_at.get(tenant_id)
     if last is not None and now - last < timedelta(hours=1):
         return 0
     _swept_at[tenant_id] = now
-    res = db.execute(delete(DetectorStateRow).where(DetectorStateRow.tenant_id == tenant_id, DetectorStateRow.updated_at < now - SWEEP_AFTER))
+    res = db.execute(delete(DetectorStateRow).where(DetectorStateRow.tenant_id == tenant_id, DetectorStateRow.expires_at.is_not(None), DetectorStateRow.expires_at < now - SWEEP_GRACE,
+                                                                  DetectorStateRow.updated_at < now - SWEEP_AFTER))
     return int(res.rowcount or 0)
+
+
+def sweep_all(now: datetime | None = None) -> int:
+    """The periodic caller (the leader's connector tick): sweep every active tenant whose last sweep by this process is over an hour old. Returns the rows deleted."""
+    from tp_telemetry import utcnow
+
+    from triagepilot_api.db.base import system_session, tenant_session
+    from triagepilot_api.db.models import TenantRow
+
+    now = now or utcnow()
+    with system_session() as sdb:
+        tenants = [t for t in sdb.execute(select(TenantRow.id).where(TenantRow.status == "active")).scalars() if _swept_at.get(t) is None or now - _swept_at[t] >= timedelta(hours=1)]
+    deleted = 0
+    for tid in tenants:
+        with tenant_session(tid) as db:
+            deleted += sweep(db, tid, now)
+    return deleted

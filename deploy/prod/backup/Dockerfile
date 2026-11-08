@@ -1,5 +1,5 @@
 # Backup / restore tooling: pg_dump 16, age (encryption), MinIO client (S3), busybox httpd (metrics for Prometheus).
-ARG POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres:16.15-alpine3.24
+ARG POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
 FROM ${POSTGRES_IMAGE}
 RUN apk upgrade --no-cache && apk add --no-cache age minio-client busybox-extras ca-certificates \
  && ln -s /usr/bin/mcli /usr/local/bin/mc \

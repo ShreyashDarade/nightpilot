@@ -1,7 +1,7 @@
 # Postgres 16 + pgvector + WAL-G, built from the Docker official image (ECR Public mirror, no Docker Hub rate limit) and the
 # PGDG apt repository that image already trusts. Same major version and extensions as the dev image (pgvector/pgvector:pg16).
-ARG POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres:16.15-trixie
-ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-trixie
+ARG POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres:16.15-trixie@sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657
+ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-trixie@sha256:af1bfc2614ebb1dbd31af514b78740fd678850e76498762b425ecee4c5c6ea80
 
 # WAL-G (continuous WAL archiving + base backups to S3 -> point-in-time recovery), built from the pinned release tag with a
 # current Go toolchain and patched dependencies: the upstream release binary is built with Go 1.25 and older grpc / x/net /

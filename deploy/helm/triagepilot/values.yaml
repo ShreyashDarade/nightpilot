@@ -172,7 +172,7 @@ datasets:
     enabled: true
     only: [mitre-cti, sigma, cisa-kev, otrf-mordor, evtx-attack]   # abusech needs your own Auth-Key (a Secret named by authKeySecret), so it is not in the default set
     authKeySecret: ""            # optional Secret with key ABUSECH_AUTH_KEY; add `abusech` to `only` to use it
-    image: public.ecr.aws/docker/library/python:3.11.18-slim-trixie
+    image: public.ecr.aws/docker/library/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     backoffLimit: 2
 
 migrations:

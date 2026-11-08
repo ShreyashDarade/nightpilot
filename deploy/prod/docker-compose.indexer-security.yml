@@ -22,7 +22,7 @@ services:
   wazuh-pki:
     <<: *oneshot
     profiles: [siem, heavy]
-    image: wazuh/wazuh-manager:4.12.0
+    image: wazuh/wazuh-manager:4.12.0@sha256:dea2fa1e6d5062147b6a85b241f5f501c5f1ba4b817d12bda06f7870a89ad561
     pull_policy: never
     user: root
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
@@ -40,7 +40,7 @@ services:
   wazuh-indexer-init:
     <<: *oneshot
     profiles: [siem, heavy]
-    image: wazuh/wazuh-indexer:4.12.0
+    image: wazuh/wazuh-indexer:4.12.0@sha256:3691b3b27658695aad0c6879b412a001caf233ebbc1a5ba15647053aa03a2299
     pull_policy: never
     user: root
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
@@ -76,7 +76,7 @@ services:
   wazuh-indexer-secadmin:
     <<: *oneshot
     profiles: [siem, heavy]
-    image: wazuh/wazuh-indexer:4.12.0
+    image: wazuh/wazuh-indexer:4.12.0@sha256:3691b3b27658695aad0c6879b412a001caf233ebbc1a5ba15647053aa03a2299
     pull_policy: never
     user: root
     cap_add: [DAC_OVERRIDE]

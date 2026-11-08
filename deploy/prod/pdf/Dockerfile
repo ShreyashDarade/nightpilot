@@ -2,7 +2,7 @@
 # Python dependencies are installed from a hash-pinned requirements file (requirements.in -> requirements.txt via `uv pip compile --generate-hashes`);
 # system libraries are Pango (+ HarfBuzz subset, fontconfig) and two font families, all brought to the current Debian security updates at build time.
 # pip, setuptools and wheel are removed from the final image (nothing installs packages at run time; their vendored copies are a scanner finding).
-ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.11.18-slim-trixie
+ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
 
 FROM ${PYTHON_IMAGE} AS build
 COPY requirements.txt /tmp/requirements.txt

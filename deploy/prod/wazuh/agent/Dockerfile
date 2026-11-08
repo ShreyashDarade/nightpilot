@@ -1,7 +1,7 @@
 # A real Wazuh agent for the prod-shaped stack (lane T): Debian + the official wazuh-agent package (GPG-verified apt repository), enrolled to the stack's
 # wazuh-manager, with TriagePilot's active-response script installed where the manager's `isolate-host` command expects it.
 # Build context is deploy/prod/wazuh (so the script is taken from active-response/isolate-host.py, the single copy).
-ARG BASE_IMAGE=public.ecr.aws/docker/library/debian:trixie-slim
+ARG BASE_IMAGE=public.ecr.aws/docker/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
 FROM ${BASE_IMAGE}
 ARG WAZUH_VERSION=4.12.0-1
 # Wazuh's package-signing key, pinned: the build fails if the downloaded key is not this one

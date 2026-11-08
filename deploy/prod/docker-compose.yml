@@ -117,9 +117,9 @@ services:
       context: ../..
       dockerfile: deploy/prod/web/Dockerfile
       args:
-        NODE_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/node:22.17.0-alpine
-        CADDY_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/caddy:2.11.7-alpine
-        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-alpine
+        NODE_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/node:22.17.0-alpine@sha256:fc3e945f920b7e3000cd1af86c4ae406ec70c72f328b667baf0f3a8910d69eed
+        CADDY_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18
     environment:
       TP_DOMAIN: ${TP_DOMAIN:-triagepilot.localhost}
       TP_ACME_EMAIL: ${TP_ACME_EMAIL:-ops@triagepilot.localhost}
@@ -148,7 +148,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.api
       args:
-        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie
+        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
     command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
     environment:
@@ -323,7 +323,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.worker
       args:
-        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie
+        PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     environment:
       TRIAGEPILOT_MODEL_PROVIDER: deterministic
       TP_API_BASE: http://api:8000
@@ -349,7 +349,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.egress
       args:
-        NGINX_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/nginx:1.28.0-alpine
+        NGINX_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284
     environment:
       TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}
       TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}
@@ -469,8 +469,8 @@ services:
     build:
       context: ./postgres
       args:
-        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-trixie
-        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-trixie
+        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-trixie@sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657
+        GO_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/golang:1.27.3-trixie@sha256:af1bfc2614ebb1dbd31af514b78740fd678850e76498762b425ecee4c5c6ea80
     user: postgres
     command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB",
               "-c", "log_min_duration_statement=500", "-c", "password_encryption=scram-sha-256", "-c", "shared_preload_libraries=pg_stat_statements",
@@ -558,7 +558,7 @@ services:
 
   redis:
     <<: *hardening
-    image: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/redis:7.4.6-alpine
+    image: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/redis:7.4.6-alpine@sha256:3b73847e72874be07e6657b129a94761662b79bc0f679273757d4218573b2a98
     user: "999:1000"
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -578,7 +578,7 @@ services:
 
   minio:  # S3 stand-in: audit sink, exports, backups
     <<: *hardening
-    image: ${TP_MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
+    image: ${TP_MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372}
     command: ["server", "/data", "--console-address", ":9001"]
     user: "10005:10005"
     environment:
@@ -620,7 +620,7 @@ services:
       context: ../..
       dockerfile: deploy/prod/backup/Dockerfile
       args:
-        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-alpine3.24
+        POSTGRES_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/postgres:16.15-alpine3.24@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     command: ["/usr/local/bin/minio_setup.sh"]
     environment:
       MINIO_ROOT_USER: ${TP_MINIO_ROOT_USER:-tp-root}
@@ -665,7 +665,7 @@ services:
 
   mailhog:  # SMTP stand-in (alerts, notifications, IdP mail); UI on 127.0.0.1:${TP_MAILHOG_UI_PORT}
     <<: *hardening
-    image: mailhog/mailhog:v1.0.1
+    image: mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea
     read_only: true
     ports: ["127.0.0.1:${TP_MAILHOG_UI_PORT:-8026}:8025"]
     networks: [backend, ops]
@@ -676,7 +676,7 @@ services:
   # ------------------------------------------------------------------ observability
   otel-collector:
     <<: *hardening
-    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.128.0
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.128.0@sha256:1ab0baba0ee3695d823c46653d8a6e8894896e668ce8bd7ebe002e948d827bc7
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes: ["./observability/otel/collector.yaml:/etc/otelcol/config.yaml:ro"]
     read_only: true
@@ -687,7 +687,7 @@ services:
 
   prometheus:
     <<: *hardening
-    image: quay.io/prometheus/prometheus:v3.4.1
+    image: quay.io/prometheus/prometheus:v3.4.1@sha256:9abc6cf6aea7710d163dbb28d8eeb7dc5baef01e38fa4cd146a406dd9f07f70d
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -706,7 +706,7 @@ services:
 
   alertmanager:
     <<: *hardening
-    image: quay.io/prometheus/alertmanager:v0.28.1
+    image: quay.io/prometheus/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
     command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
     volumes:
       - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -720,7 +720,7 @@ services:
 
   grafana:
     <<: *hardening
-    image: grafana/grafana:12.0.2
+    image: grafana/grafana:12.0.2@sha256:b5b59bfc7561634c2d7b136c4543d702ebcc94a3da477f21ff26f89ffd4214fa
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
@@ -748,7 +748,7 @@ services:
 
   postgres-exporter:
     <<: *hardening
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1@sha256:38606faa38c54787525fb0ff2fd6b41b4cfb75d455c1df294927c5f611699b17
     environment:
       DATA_SOURCE_URI: postgres:5432/triagepilot?sslmode=disable
       DATA_SOURCE_USER: triagepilot_monitor
@@ -766,7 +766,7 @@ services:
   keycloak:  # OIDC stand-in, served at ${TP_PUBLIC_URL}/idp (same origin as the console)
     <<: *hardening
     profiles: [idp, heavy]
-    image: quay.io/keycloak/keycloak:26.3.3
+    image: quay.io/keycloak/keycloak:26.3.3@sha256:6a7217a100bd3e5de4063a27a538ef999a3c5a88c4b4ec0ffc0a642aee7b2597
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/opt/keycloak/bin/kc.sh"]
     command:
       - start
@@ -807,7 +807,7 @@ services:
   elasticsearch:  # connector target + optional search adapter backend; security on
     <<: *hardening
     profiles: [siem, heavy]
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3@sha256:bbac63ecd50e9263565fbb616172a5287d5f99e486d76453e81e32cafcba3838
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
     # ES insists on 0400/0600 for ELASTIC_PASSWORD_FILE, which Docker Desktop bind mounts can't provide: read it in the
     # wrapper instead (process environment only, never compose or `docker inspect`)
@@ -840,7 +840,7 @@ services:
 
   elastic-setup:
     profiles: [siem, heavy]
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3@sha256:bbac63ecd50e9263565fbb616172a5287d5f99e486d76453e81e32cafcba3838
     entrypoint: ["/bin/sh", "/opt/tp/setup.sh"]
     environment:
       ELASTIC_PASSWORD_FILE: /run/secrets/elastic_password
@@ -866,7 +866,7 @@ services:
   wazuh-indexer:  # Wazuh indexer (OpenSearch 2.x) holding wazuh-alerts-*, which the TriagePilot Wazuh connector reads
     <<: *hardening
     profiles: [siem, heavy]
-    image: wazuh/wazuh-indexer:4.12.0
+    image: wazuh/wazuh-indexer:4.12.0@sha256:3691b3b27658695aad0c6879b412a001caf233ebbc1a5ba15647053aa03a2299
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
     environment:
       OPENSEARCH_JAVA_OPTS: -Xms768m -Xmx768m
@@ -889,7 +889,7 @@ services:
   wazuh-manager:  # Wazuh server: analysisd raises alerts, its bundled Filebeat ships them to wazuh-indexer; API on :55000
     <<: *hardening
     profiles: [siem, heavy]
-    image: wazuh/wazuh-manager:4.12.0
+    image: wazuh/wazuh-manager:4.12.0@sha256:dea2fa1e6d5062147b6a85b241f5f501c5f1ba4b817d12bda06f7870a89ad561
     # the image's s6 init runs as root and manages its own users; capabilities it needs to start its daemons:
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SYS_CHROOT, AUDIT_WRITE]
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/init"]
@@ -925,7 +925,7 @@ services:
     <<: *hardening
     restart: "no"
     profiles: [siem, heavy]
-    image: wazuh/wazuh-manager:4.12.0
+    image: wazuh/wazuh-manager:4.12.0@sha256:dea2fa1e6d5062147b6a85b241f5f501c5f1ba4b817d12bda06f7870a89ad561
     pull_policy: never
     user: root
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID, SYS_CHROOT]   # SETUID/SETGID/SYS_CHROOT: the daemons' `-t` config test switches user and group like the manager does
@@ -980,7 +980,7 @@ services:
 
   redpanda:  # Kafka API: the durable intake queue (TP_QUEUE_BACKEND=kafka); core since async intake
     <<: *hardening
-    image: docker.redpanda.com/redpandadata/redpanda:v24.3.11
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.11@sha256:58c74e769945f17d175ffbfb8352e4ce606a4522d96af074844a0da66c349f32
     command:
       - redpanda
       - start

@@ -90,7 +90,7 @@ services:
 
   ollama:
     profiles: [llm]
-    image: ollama/ollama:${TP_OLLAMA_TAG:-0.12.6}
+    image: ollama/ollama:${TP_OLLAMA_TAG:-0.12.6@sha256:a61a8fd395dbb931cc8cb1b5da7a2510746575c87113fdc45b647ee59ef7f808}
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

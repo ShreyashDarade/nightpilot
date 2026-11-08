@@ -1,9 +1,9 @@
 # Prod edge image: the built React console (static) served by Caddy, which also terminates TLS and proxies /v1 to the API.
 # Build context = repo root:  docker build -f deploy/prod/web/Dockerfile .
 # Base images come from the ECR Public mirror of the Docker official images (pinned; no Docker Hub rate limit).
-ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22.17.0-alpine
-ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.11.7-alpine
-ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-alpine
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22.17.0-alpine@sha256:fc3e945f920b7e3000cd1af86c4ae406ec70c72f328b667baf0f3a8910d69eed
+ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src/Frontend

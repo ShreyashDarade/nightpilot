@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -76,7 +76,7 @@ test('rule runtime: a real promoted SigmaHQ rule fires on real DEV-capture event
   let title = '';
   const refused: string[] = [];
   for (const [i, c] of candidates.entries()) {
-    const name = `${c.title} [e2e rule-runtime ${stamp}${i === 0 ? '' : ` candidate ${i + 1}`}]`;
+    const name = `${c.title} [${process.env.E2E_SCREENSHOTS === '1' ? 'run' : 'e2e rule-runtime'} ${stamp}${i === 0 ? '' : ` candidate ${i + 1}`}]`;
     const yaml = c.rule_yaml.replace(/^id: .+$/m, `id: ${randomUUID()}`).replace(/^title: .+$/m, `title: ${name}`)
       + `
 fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'match', event: c.hits[0] }, { name: 'real-no-match', source: 'wazuh', expect: 'no_match', event: c.miss }])}
@@ -160,6 +160,16 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
   const rrow = page.getByRole('table', { name: 'Detection rules' }).getByRole('row').filter({ hasText: ruleTitle });
   await expect(rrow.getByText('Running')).toBeVisible();
   await expect(rrow.getByTestId('rule-hits')).toContainText(new RegExp(`${after.hits_24h.toLocaleString('en-US')} hits? in`));
+  if (process.env.E2E_SCREENSHOTS === '1') { // opt-in README picture: the rules page while the real rule is Running with its hits (the rule is switched off right after, below)
+    const shots = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/audit/scratch/f/shots');
+    mkdirSync(shots, { recursive: true });
+    await rrow.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, Math.max(0, (document.querySelector('table[aria-label="Detection rules"] tbody tr')?.getBoundingClientRect().top ?? 0) + window.scrollY - 200)));
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: path.join(shots, '10-rules-runtime-running-dark.png') });
+    writeFileSync(path.join(shots, '10-rules-runtime-running-dark.txt'), `Detection rules with the runtime column while a real promoted SigmaHQ rule is Running: ${after.hits_24h} hits in ${after.evaluated_24h} events evaluated (real DEV-capture events through the real ingest); the rule is switched off right after the picture.
+`);
+  }
 
   // 6. the SOC manager switches the rule off in the console: a reason is required, the status becomes Disabled, the runtime stops evaluating it, the stored alert keeps its rule reference
   await signOut(page);

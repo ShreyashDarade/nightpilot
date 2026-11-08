@@ -92,7 +92,8 @@ test('03 a category with its most real findings, one finding expanded (dark)', a
   const top = [...(sum?.categories ?? [])].sort((a, b) => b.findings_7d - a.findings_7d)[0];
   if (!top || top.findings_7d === 0) { gap('/protection/<category>', 'analyst', 'dark', 'no finding in any category'); return; }
   await goTo(page, `/protection/${top.category}`, new RegExp(top.title.split(' ')[0]!, 'i'));
-  const first = page.locator('li[data-finding-id] button[aria-expanded]').first();
+  // the first finding that is not on one of this suite's own throw-away hosts (e2e-...): the replayed real hosts read better and are what the stack really holds
+  const first = page.locator('li[data-finding-id]').filter({ hasNotText: /e2e-/ }).locator('button[aria-expanded]').first();
   await expect(first).toBeVisible({ timeout: 30_000 });
   await first.click();
   await expect(page.getByRole('region', { name: 'Why this was flagged' }).or(page.getByLabel('Why this was flagged')).first()).toBeVisible();
@@ -117,17 +118,26 @@ test('05 AI agent safety (dark)', async ({ page }) => {
   const agents = items<{ id: string }>((await (await as(page, 'admin')).get('/v1/agents')).data);
   await goTo(page, '/protection/agents', /AI agent safety/);
   if (!safety?.guardrails?.length || agents.length === 0) { gap('/protection/agents', 'admin', 'dark', `guardrails ${safety?.guardrails?.length ?? 0}, registered agents ${agents.length}: the page needs both to be worth a picture`); return; }
+  await page.setViewportSize({ width: 1440, height: 1700 }); // taller than the others so the collector and the agents show under the guardrails
   await snap(page, '05-ai-agent-safety-dark', { page: '/protection/agents', role: 'admin', theme: 'dark', shows: `AI agent safety: ${safety.guardrails.length} guardrails with the platform's own evidence, the agent-activity collector (${safety.collector?.status ?? 'not reported'}) and ${agents.length} registered agent(s) with their findings. No decoy marker is shown.` });
 });
 
 test('06 and 07 alerts raised by a detector (dark)', async ({ page }) => {
   await session(page, 'analyst', 'dark');
   const rows = items<{ id: string; title: string; detector?: { detector_id: string } | null }>((await (await as(page, 'analyst')).get('/v1/alerts?detection_source=triagepilot_detector&limit=50')).data);
-  const alert = rows.find((a) => a.detector);
+  // the real replayed host with the most detector alerts (not one of this suite's own e2e- hosts), so the searched queue shows several rows
+  const real = rows.filter((a) => a.detector && !/e2e-/i.test(a.title));
+  const hostOf = (t: string) => / on (\S+)$/.exec(t)?.[1];
+  const perHost = new Map<string, number>();
+  for (const a of real) { const h = hostOf(a.title); if (h) perHost.set(h, (perHost.get(h) ?? 0) + 1); }
+  const topHost = [...perHost.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const alert = real.find((a) => hostOf(a.title) === topHost) ?? real[0];
   if (!alert) { gap('/alerts?detection_source=triagepilot_detector', 'analyst', 'dark', 'no alert raised by a detector on this stack'); gap('/alerts/<detector alert>', 'analyst', 'dark', 'no alert raised by a detector on this stack'); return; }
   await goTo(page, '/alerts?detection_source=triagepilot_detector', /Alert/);
   await expect(page.getByText(alert.title).first()).toBeVisible({ timeout: 30_000 });
-  await snap(page, '06-alerts-detector-dark', { page: '/alerts?detection_source=triagepilot_detector', role: 'analyst', theme: 'dark', shows: `Alert queue filtered to alerts raised by TriagePilot's own detectors (${rows.length} here), each marked with the detector that raised it.` });
+  const host = / on (\S+)$/.exec(alert.title)?.[1];
+  if (host) { await page.getByPlaceholder(/Search title, host/).fill(host); await expect(page.getByText(alert.title).first()).toBeVisible({ timeout: 30_000 }); } // the search box, used the way an analyst would
+  await snap(page, '06-alerts-detector-dark', { page: '/alerts?detection_source=triagepilot_detector', role: 'analyst', theme: 'dark', shows: `Alert queue filtered to alerts raised by TriagePilot's own detectors${host ? `, searched for the host ${host}` : ''}, each marked with the detector that raised it.` });
   await goTo(page, `/alerts/${alert.id}`, /./);
   await expect(page.getByText(alert.title).first()).toBeVisible({ timeout: 30_000 });
   await snap(page, '07-alert-detail-detector-dark', { page: `/alerts/${alert.id}`, role: 'analyst', theme: 'dark', shows: `Alert detail for "${alert.title}": which detector raised it, why, and the risk score.` });
@@ -153,17 +163,7 @@ test('09 the action trail with a confirmed isolation and its release (dark)', as
   await snap(page, '09-action-trail-dark', { page: '/automation (History)', role: 'manager', theme: 'dark', shows: 'Action trail of a release: proposed, approved, command sent, "Wazuh confirmed the host is released", on the isolation it undoes (the lab host).' });
 });
 
-test('10 detection rules with the runtime column (dark)', async ({ page }) => {
-  await session(page, 'manager', 'dark');
-  await goTo(page, '/rules', /Detection rules/);
-  const table = page.getByRole('table', { name: 'Detection rules' });
-  await expect(table).toBeVisible({ timeout: 30_000 });
-  const text = await table.innerText();
-  const running = (text.match(/Running/g) ?? []).length;
-  const off = (text.match(/Switched off/g) ?? []).length;
-  if (running + off === 0) { gap('/rules', 'manager', 'dark', 'no rule with a runtime state (Running or Switched off) on this stack'); return; }
-  await snap(page, '10-rules-runtime-dark', { page: '/rules', role: 'manager', theme: 'dark', shows: `Detection rules with the runtime column: ${running} rule(s) shown Running with their hits, ${off} Switched off (with who and why).` });
-});
+// 10 (detection rules with the runtime column) is taken by e2e/rule-runtime.spec.ts with E2E_SCREENSHOTS=1, while its real promoted rule is Running with hits: a rules page full of switched-off fixtures is not a picture to publish.
 
 test('11 notification rules with a test delivery in the log (dark)', async ({ page }) => {
   await session(page, 'admin', 'dark');

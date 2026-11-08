@@ -161,8 +161,14 @@ def main(argv: list[str] | None = None) -> int:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--apply", action="store_true")
+    ap.add_argument("--only", action="append", default=[], metavar="SIGMA_ID", help="import only these rules of the frozen subset (repeatable), for example the rule the 128 KiB limit refused")
     a = ap.parse_args(argv)
     rep = json.loads(a.fixtures.read_text("utf-8"))
+    if a.only:
+        unknown = set(a.only) - {r["id"] for r in rep["rules"] if r["promotable"]}
+        if unknown:
+            raise SystemExit(f"not promotable rules of the frozen subset: {sorted(unknown)}")
+        rep["rules"] = [r for r in rep["rules"] if r["id"] in set(a.only)]
     out = dry_run(rep) if a.dry_run else apply(rep)
     a.out.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", "utf-8")
     key = "pass_the_products_own_fixture_check" if a.dry_run else "in_production"

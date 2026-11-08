@@ -38,7 +38,7 @@ say "== backups available"; docker exec tp-prod-walg-basebackup-1 /usr/local/bin
     echo "$(date -u +%H:%M:%SZ) watch: c_free_mb=$cf win_free_ram_kb=${rk:-?}" >> "$L"
     if [ -n "$why" ]; then
       echo "$(date -u +%H:%M:%SZ) STOP: $why -> removing drill containers, starting postgres, killing the drill" >> "$L"
-      pkill -f restore_pitr_drill.sh; docker ps -aq --filter label=tp.drill=1 | xargs -r docker rm -f >/dev/null 2>&1
+      pkill -f restore_pitr_drill.sh; docker ps -aq --filter label=tp.drill=1 | xargs -r docker rm -fv >/dev/null 2>&1
       docker start tp-prod-postgres-1 >/dev/null 2>&1; break
     fi
   done ) &

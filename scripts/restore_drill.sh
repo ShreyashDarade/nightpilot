@@ -29,7 +29,7 @@ NET="${P}_backend"
 DRILL_PG="tp-drill-pg-$$"
 TMP=$(mktemp -d)
 chmod 0755 "$TMP"   # mktemp makes it 0700: the Postgres container runs as the non-root user postgres and must be able to read the password files mounted from here
-cleanup() { [ $keep = 1 ] || $D rm -f "$DRILL_PG" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
+cleanup() { [ $keep = 1 ] || $D rm -fv "$DRILL_PG" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT INT TERM
 
 echo "== 1. backup the source (running $P stack)"

@@ -26,7 +26,7 @@ now() { "$PYB" -c 'import time; print(f"{time.time():.3f}")'; }
 src() { dc exec -T postgres psql -X -qAt -U triagepilot -d triagepilot "$@"; }
 id=$$
 cleanup() {
-  $D rm -f "tp-pitr-a-$id" "tp-pitr-b-$id" >/dev/null 2>&1 || true
+  $D rm -fv "tp-pitr-a-$id" "tp-pitr-b-$id" >/dev/null 2>&1 || true
   [ -n "${crashed:-}" ] && dc start postgres >/dev/null 2>&1 || true   # never leave the source down
 }
 trap cleanup EXIT INT TERM
@@ -90,7 +90,7 @@ rto_a=$("$PYB" -c "print(f'{$(now) - $t0:.1f}')")
 echo "   recovered heartbeat rows: $a_n (public tables: $a_tables), RTO_seconds=$rto_a"
 
 # restore A's numbers are read: its container (a full copy of the database) is removed now, so restore B does not need a second copy on disk
-$D rm -f "tp-pitr-a-$id" >/dev/null 2>&1 || true
+$D rm -fv "tp-pitr-a-$id" >/dev/null 2>&1 || true
 echo "== 5. restart the source; what had it committed before the crash?"
 dc start postgres >/dev/null 2>&1
 for _ in $(seq 1 120); do src -c "select 1" >/dev/null 2>&1 && break; "$PYB" -c "import time; time.sleep(1)"; done

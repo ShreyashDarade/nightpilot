@@ -63,7 +63,11 @@ restore() {  # restore NAME [recovery_target_time]
   name=$1; target=${2:-}
   extra=""
   [ -n "$target" ] && extra="echo \"recovery_target_time = '$target'\" >> \$PGDATA/postgresql.auto.conf; echo \"recovery_target_action = 'promote'\" >> \$PGDATA/postgresql.auto.conf;"
-  $D run -d --name "$name" --network "${P}_backend" --user postgres --label tp.drill=1 \
+  # the object store of the WAL archive: the same TP_WALG_S3_* settings as the stack (export the values of deploy/prod/.env first when they are not the lab defaults; unset = walg.sh's defaults)
+  WALG_ENV=""
+  for v in TP_WALG_S3_ENDPOINT TP_WALG_S3_PREFIX TP_WALG_S3_ACCESS_KEY TP_WALG_S3_REGION; do eval "val=\${$v:-}"; [ -n "$val" ] && WALG_ENV="$WALG_ENV -e $v=$val"; done
+  # shellcheck disable=SC2086
+  $D run -d --name "$name" --network "${P}_backend" --user postgres --label tp.drill=1 $WALG_ENV \
     -v "$SECRETS/minio_backup_secret_key:/run/secrets/minio_backup_secret_key:ro" -v "$SECRETS/walg_libsodium_key:/run/secrets/walg_libsodium_key:ro" \
     --entrypoint /bin/sh "tp-prod-postgres:${TP_IMAGE_TAG:-local}" -c "set -e; export PGDATA=/var/lib/postgresql/data;
       /usr/local/bin/walg.sh backup-fetch \$PGDATA LATEST;

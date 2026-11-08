@@ -467,7 +467,7 @@ flowchart LR
 Backend/          the API and the services behind it
   api/              FastAPI app, routes, worker entrypoint
   ingestion/ correlation/ cases/ actions/ reporting/ risk_engine/
-  schemas/          shared Pydantic contracts + fixtures
+  schemas/          shared Pydantic contracts
   telemetry/        ids, redaction, hash-chained audit
   authz/            tokens, run tokens, RBAC (imported by the API and the worker)
   migrations/       Alembic migrations (alembic.ini stays at the root)
@@ -788,7 +788,7 @@ client with redirect URI `<TP_PUBLIC_URL>/auth/callback`, a `groups` claim in th
 | Domain / TLS | `TP_DOMAIN`, `TP_PUBLIC_URL`, `TP_HTTPS_PORT=443`, `TP_HTTP_PORT=80`, `TP_BIND=0.0.0.0`, `TP_ACME_EMAIL`; or your certificate with `TP_CADDY_TLS="tls /certs/fullchain.pem /certs/privkey.pem"` |
 | IdP | `TP_OIDC_ISSUER`, `TP_OIDC_CLIENT_ID`, `TP_OIDC_ROLE_MAP`; client secret in `secrets/keycloak_api_client_secret`; keep `TP_LOCAL_LOGIN=0` |
 | SMTP | Not an environment setting: each tenant sets its mail server on its email notification channel in the console or API (host, port, from address, `tls`: `starttls` by default, `ssl` or `none`). Platform alert mail: `observability/alertmanager/alertmanager.yml` |
-| S3 | Backups: `TP_BACKUP_S3_ENDPOINT`, `TP_BACKUP_S3_ACCESS_KEY`, `secrets/minio_backup_secret_key`; the app's object-store secret is `secrets/minio_app_secret_key`. The WAL-G archive region is `us-east-1` (the script reads `TP_WALG_S3_REGION`, but the compose file does not pass it through yet, so set a region only by editing the compose file) |
+| S3 | Backups: `TP_BACKUP_S3_ENDPOINT`, `TP_BACKUP_S3_ACCESS_KEY`, `secrets/minio_backup_secret_key`; the app's object-store secret is `secrets/minio_app_secret_key`. WAL-G archiving: `TP_WALG_S3_ENDPOINT`, `TP_WALG_S3_PREFIX`, `TP_WALG_S3_ACCESS_KEY`, `TP_WALG_S3_REGION` (defaults: the bundled MinIO, `us-east-1`); its secret key stays the mounted file `secrets/minio_backup_secret_key`. A restore drill against another store needs the same four exported in the shell first |
 | Wazuh / Elastic / Kafka | Connectors are configured per tenant (`POST /v1/connectors`): Wazuh reads your **indexer** (`wazuh-alerts-*`, a read-only role), Elastic reads Kibana's detection API or `.alerts-security.alerts-*`; add their hosts to `TP_OUTBOUND_ALLOW` when they are private. The lab Wazuh indexer runs without its security plugin (`deploy/prod/wazuh/indexer.yml`), which production must not copy. `TP_KAFKA_BOOTSTRAP` is the async intake's queue |
 | Outbound allowlist | `TP_OUTBOUND_ALLOW`: private hosts the SSRF guard may reach (defaults to the local stand-ins) |
 
@@ -913,7 +913,7 @@ Deferred: billing, Kubernetes beyond the shipped Helm chart.
 ## Documentation
 
 - API: OpenAPI at `http://localhost:8000/docs` when the API is running
-- [Shared schemas](Backend/schemas/triagepilot_schemas/models.py) and [fixtures](Backend/schemas/fixtures)
+- [Shared schemas](Backend/schemas/triagepilot_schemas/models.py)
 - [Full product specification](TriagePilot_AI_Full_Project_Specification.docx)
 
 ## Security notes

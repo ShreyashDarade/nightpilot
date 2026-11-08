@@ -488,6 +488,13 @@ services:
       TP_APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
       TP_BACKUP_DB_PASSWORD_FILE: /run/secrets/backup_db_password
       TP_MONITOR_DB_PASSWORD_FILE: /run/secrets/monitor_db_password
+      # WAL-G object store (read by walg.sh; archive_command runs inside this container). The defaults are the lab's MinIO. The secret key is NEVER an environment value: it is the mounted secret file below
+      # (secrets/minio_backup_secret_key -> /run/secrets/minio_backup_secret_key); to use another store put ITS secret key into that file.
+      TP_WALG_S3_ENDPOINT: ${TP_WALG_S3_ENDPOINT:-http://minio:9000}
+      TP_WALG_S3_PREFIX: ${TP_WALG_S3_PREFIX:-s3://tp-backups/wal-g}
+      TP_WALG_S3_ACCESS_KEY: ${TP_WALG_S3_ACCESS_KEY:-tp-backup}
+      TP_WALG_S3_REGION: ${TP_WALG_S3_REGION:-us-east-1}   # MinIO ignores it, Amazon S3 needs the bucket's region
+      TP_WALG_S3_SECRET_FILE: ${TP_WALG_S3_SECRET_FILE:-/run/secrets/minio_backup_secret_key}
     secrets: [postgres_owner_password, app_db_password, backup_db_password, monitor_db_password, minio_backup_secret_key, walg_libsodium_key]
     depends_on:
       # first boot (fresh volume): the image's temporary initdb server inherits archive_mode=on from the command line above, so every WAL segment it
@@ -523,6 +530,11 @@ services:
       TP_WALG_FULL_INTERVAL_S: ${TP_WALG_FULL_INTERVAL_S:-86400}
       TP_WALG_RETAIN_FULL: ${TP_WALG_RETAIN_FULL:-7}
       TP_WALG_INITIAL_DELAY_S: ${TP_WALG_INITIAL_DELAY_S:-60}
+      TP_WALG_S3_ENDPOINT: ${TP_WALG_S3_ENDPOINT:-http://minio:9000}   # the same five settings as on the postgres service (walg.sh); the secret stays the mounted file
+      TP_WALG_S3_PREFIX: ${TP_WALG_S3_PREFIX:-s3://tp-backups/wal-g}
+      TP_WALG_S3_ACCESS_KEY: ${TP_WALG_S3_ACCESS_KEY:-tp-backup}
+      TP_WALG_S3_REGION: ${TP_WALG_S3_REGION:-us-east-1}
+      TP_WALG_S3_SECRET_FILE: ${TP_WALG_S3_SECRET_FILE:-/run/secrets/minio_backup_secret_key}
     secrets: [postgres_owner_password, minio_backup_secret_key, walg_libsodium_key]
     volumes: ["pgdata:/var/lib/postgresql/data:ro"]
     read_only: true

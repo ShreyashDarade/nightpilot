@@ -42,8 +42,12 @@ for i in $(seq 1 60); do docker exec tp-gate-pg psql -qAt -U triagepilot -d tria
 say "throwaway PostgreSQL ready: $(docker exec tp-gate-pg psql -qAt -U triagepilot -d triagepilot -c 'show server_version' 2>&1)"
 # 2. the gate, in one container: python 3.11 + uv + node (official tarball, checksum verified) ; the snapshot is writable (node_modules, the python environment), the real captures read-only
 ONLY=${GATE_ONLY:+--only $GATE_ONLY}
+# The OTRF atomic pool is read from a copy on the VM's own filesystem when there is one: Windows Defender deletes members of it on the Windows side (deploy/scan/vm_extract_atomic.py builds the copy,
+# idempotent, verified against MANIFEST.json); only that pool is overlaid, MANIFEST.json and every other pool still come from the Windows folder.
+POOL_MOUNT=""
+if [ -d /root/tp-gate-data/otrf-mordor-atomic ]; then POOL_MOUNT="-v /root/tp-gate-data/otrf-mordor-atomic:/work/data/datasets/otrf-mordor-atomic:ro"; say "atomic pool: the VM copy /root/tp-gate-data/otrf-mordor-atomic is mounted over the Windows one"; fi
 docker run --rm --name tp-gate-run --network tpgate-net --memory 4g --cpus 3 \
-  -v "$D:/work" -v "$R/data:/work/data:ro" \
+  -v "$D:/work" -v "$R/data:/work/data:ro" $POOL_MOUNT \
   -e UV_PROJECT_ENVIRONMENT=/work/.venv -e UV_CACHE_DIR=/work/.uvcache -e UV_LINK_MODE=copy -e PYTHONDONTWRITEBYTECODE=1 -e TP_BLOB_DIR=/tmp/blobs -e TMPDIR=/tmp -e CI=1 -e GATE_NODE_VERSION=$NODE_VERSION \
   --tmpfs /tmp:size=1g,exec "$PY" sh -c '
 set -u

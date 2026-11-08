@@ -9,6 +9,7 @@
     SC-HOOK-021  MSBuild inline task (`CodeTaskFactory` / `RoslynCodeTaskFactory`): C# source compiled and run during the build              build_hook
     SC-HOOK-022  MSBuild PreBuildEvent / PostBuildEvent                                                                                      build_hook
     SC-HOOK-030  Makefile recipe that downloads and executes (`curl ... | sh`, `wget -O- | bash`, download then `&& sh file`)                build_hook
+    SC-HOOK-032  Makefile recipe that downloads a file and marks it executable (`curl ... > f && chmod +x f`); nothing runs it in that line  build_hook
     SC-HOOK-031  a non-sample file in `.git/hooks/` (it exists in a repository only when someone put it there)                              build_hook
     SC-HOOK-040  `.vscode/tasks.json` task with `runOptions.runOn = folderOpen`                                                              auto_run_task
     SC-HOOK-041  `.vscode/settings.json` `task.allowAutomaticTasks`                                                                          auto_run_task
@@ -500,7 +501,9 @@ def _scan_msbuild(s: _Scan, f: RepoFile) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ (4) Makefile and .git/hooks
-_MAKE_FETCH_EXEC = re.compile(r"\b(?:curl|wget)\b[^\n]{0,300}?(?:&&|;)\s*(?:sudo\s+)?(?:(?:ba|z)?sh\s+\S|chmod\s+\+x|\./\S)", re.I)
+# a recipe that fetches AND runs: `curl ... && sh x`, `curl ... && ./x` (and, through _classify, `curl ... | sh`). `chmod +x` alone only prepares a file to be run: it is its own, lower finding.
+_MAKE_FETCH_EXEC = re.compile(r"\b(?:curl|wget)\b[^\n]{0,300}?(?:&&|;)\s*(?:sudo\s+)?(?:(?:ba|z)?sh\s+\S|\./\S)", re.I)
+_MAKE_FETCH_CHMOD = re.compile(r"\b(?:curl|wget)\b[^\n]{0,300}?(?:&&|;)\s*chmod\s+(?:\S+\s+)?\+x\b", re.I)
 _MAKE_MESSAGE = re.compile(r"^\s*(?:@?\s*(?:echo|printf)\b|\$\((?:warning|info|error)\b|#)", re.I)
 
 
@@ -520,6 +523,10 @@ def _scan_makefile(s: _Scan, f: RepoFile) -> None:
         sev, reasons = _classify(logical)
         executes = sev == "critical" or bool(_MAKE_FETCH_EXEC.search(logical))
         if not executes:
+            if _MAKE_FETCH_CHMOD.search(logical) and not _MAKE_MESSAGE.match(logical):
+                s.add("SC-HOOK-032", "medium", "build_hook", f.path, start, logical,
+                      f"A Makefile recipe downloads a file and marks it executable: `{clip(logical, 110)}`. Nothing here runs it, but the file comes from the network without a checksum in this line, and a later recipe or the developer will run it.",
+                      hook="make", command=logical.strip()[:500], message_only=False)
             continue
         message = bool(_MAKE_MESSAGE.match(logical))
         s.add("SC-HOOK-030", "info" if message else "high", "build_hook", f.path, start, logical,

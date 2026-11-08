@@ -1,0 +1,44 @@
+BANDIT B608 (string-built SQL), TWO SITES ADDED BY MIGRATION 0053: TRIAGED FALSE POSITIVE
+lane API, 2026-11-08 (triaged by reading the code and its tests; review by 2026-12-08)
+
+SCANNER OUTPUT: deploy/prod/out/security/bandit.json, generated 2026-11-08T19:19:10Z on the final build (r3-fd245f1): 27 MEDIUM of 119 findings; B608 accounts for 10 of the 27
+(Backend/api/triagepilot_api/detection/hunting.py lines 234, 242, 250, 278, 279, 290, 297; detection/intel.py lines 111, 275, 278). bandit gates on HIGH only (Security/scanners/write_posture.py,
+tool_bandit), so these are counted and reported, not failing.
+
+THE TWO SITES THAT ARE NEW SINCE THE EARLIER BUILD (F1, commit 32c3184; the F1 and rc1 bandit reports are not saved, so this is from comparing the sources of the two commits):
+  Backend/api/triagepilot_api/detection/hunting.py:234
+      where.append(f"id IN (SELECT id FROM {ENTITY_IDS_FN}(:t, CAST(:ev AS text[]), :a, :b, :cap))")
+  Backend/api/triagepilot_api/detection/hunting.py:297
+      capped = run(f"SELECT count(*) FROM {ENTITY_IDS_FN}(:t, CAST(:ev AS text[]), :a, :b, :cap)").scalar_one() >= MAX_SCAN
+Every other flagged line in hunting.py and intel.py (the candidate CTE, the EXISTS fragments, the count/ids/group statements, intel.py:111/275/278) was already in F1 and rests on the same reasoning
+below; they are listed here for completeness, not added by this change.
+
+WHY IT IS NOT AN INJECTION VECTOR:
+ 1. The only thing interpolated into either statement is ENTITY_IDS_FN, a module-level constant defined in the same file as the string literal "tp_event_ids"
+    (hunting.py: ENTITY_IDS_FN = "tp_event_ids"). It is never read from a request, a setting, a file or the database.
+ 2. Everything that varies is a bind parameter: the tenant (:t), the entity values (:ev, bound as a typed text[] array: bindparam(..., type_=ARRAY(Text)), never expanded into the text),
+    the window (:a, :b) and the cap (:cap). No value from the caller is ever concatenated into the SQL text.
+ 3. No request data reaches the SQL text anywhere in the function. The remaining fragments of the same statements are fixed literals chosen by the code, not by the caller:
+    the group-by branch picks `key` and `join` from a fixed set by the validated enum HuntQuery.group_by (Literal[...] in the schema: any other value is a 422 before the code runs), and the
+    per-filter fragments only add bind placeholders (:host_v, :user_v, :ip_v, :ent_v, :tech, :s0..). The hunt statements already issued by the code before this change have the same shape.
+ 4. The database side re-checks its arguments (migration 0053: tp_event_ids is SECURITY DEFINER with a pinned search_path, refuses an empty tenant, NULL or empty or more than 8 values, a window
+    over 31 days, and clamps the limit); that does not make the string construction safe or unsafe, but it bounds a mistake.
+
+THE EXISTING TESTS THAT PIN THE STATEMENT AND THE BINDING (tests/backend/detection/test_event_ids_function.py; tests/ is not published):
+  - test_an_entity_filter_selects_candidates_through_the_function_not_a_substring_scan: asserts the exact statement text
+        id IN (SELECT id FROM tp_event_ids(:t, CAST(:ev AS text[]), :a, :b, :cap))
+    and that the entity values are in the bind parameter `ev` (["Alice"]), not in the text.
+  - test_two_entity_filters_go_in_one_call_as_an_AND: four values in one `ev` bind, one function call.
+  - test_without_an_entity_filter_the_old_substring_path_stays_and_the_function_is_never_called.
+  - test_pg_* (26 PostgreSQL tests, run on a migrated PostgreSQL 16.15 by OPS: deploy/prod/out/live/hunt_0053_pytest.txt, 39 passed, 0 failed, 0 skipped), including three injection strings as array
+    elements ("x' OR '1'='1", "'); DROP TABLE normalized_events; --", "\\'; SELECT pg_sleep(5); --"): no rows, table intact.
+  - tests/backend/detection/test_hunting_time_guard.py::test_the_timeout_value_is_an_integer_we_computed_never_text_from_the_caller: a filter value containing "DROP TABLE" never appears in any
+    statement text.
+
+SCOPE OF THIS TRIAGE: the two sites above, in this file, while the interpolated name is the constant ENTITY_IDS_FN. If either statement ever interpolates anything else, this triage no longer holds.
+A rebuild-free alternative exists and is planned for the next release: write the function name as a plain string literal in those two statements, which removes the findings by construction
+(docs/audit/BACKLOG.txt, API item 15).
+
+NOT RECORDED IN Security/exceptions/triaged_false_positives.json: the posture writer (Security/scanners/write_posture.py, load_allowlist) accepts entries for the scanners zap and nuclei only
+and REFUSES any other scanner; bandit has no allow-list path and gates on HIGH only, so an entry would only produce a refusal line. The findings stay visible in the bandit counts, as the policy of
+that file requires. If OPS wants bandit entries supported, that is a change to the posture writer (OPS-owned).

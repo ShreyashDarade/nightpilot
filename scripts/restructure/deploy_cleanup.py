@@ -204,6 +204,7 @@ def build_plan(keep_post_migrate: bool, tier2: set[str]) -> Plan:
         Sub("-f deploy/docker/docker-compose.yml", "-f deploy/dev/docker-compose.yml", 2),
     ]))
     e(Edit("scripts/dev.py", [Sub('ROOT / "deploy" / "docker" / "docker-compose.yml"', 'ROOT / "deploy" / "dev" / "docker-compose.yml"')]))
+    e(Edit("Security/scanners/repo_egress_check.sh", [Sub('E="$ROOT/deploy/docker/egress"', 'E="$ROOT/deploy/prod/egress"')]))  # added after the plan was written: the egress template moves with its Dockerfile
     e(Edit("scripts/restore_drill.sh", [Sub('INITDB="$ROOT/deploy/docker/initdb/01-app-role.sh"', 'INITDB="$ROOT/deploy/prod/postgres/01-app-role.sh"')]))
     e(Edit("scripts/migrations_roundtrip.sh", [
         Sub("#   sh deploy/prod/bin/migrations_roundtrip.sh ", "#   sh scripts/migrations_roundtrip.sh "),

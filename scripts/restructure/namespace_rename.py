@@ -15,7 +15,7 @@ What it does, in order:
   4. adds ruff's known-first-party for the namespace and re-sorts imports (`ruff check --select I --fix`) when ruff is available.
 Only the 15 exact package names below are touched (word-boundary match), never other `tp_` names (metrics, headers, tokens).
 KEEP lists the few string literals that are stored/exposed VALUES, not import names: they stay as they are.
-Never rewritten: .git, .venv, node_modules, data/, uv.lock, caches, deploy/prod/out (generated scanner output), docs/audit/restructure.
+Never rewritten: .git, .venv, node_modules, data/, uv.lock, caches, deploy/prod/out (generated scanner output), docs/ (local history).
 """
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ DEPTH_FIXES: dict[str, tuple[str, str]] = {
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".txt", ".ts", ".tsx", ".json", ".sh", ".yml", ".yaml", ".cfg", ".ini", ".example", ".worker", ".js", ".mjs", ".rego", ".tpl", ".ps1"}
 TEXT_NAMES = {"Dockerfile", "Makefile"}
 SKIP_DIRS = {".git", ".venv", "node_modules", "data", "__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", "dist", "build", ".hypothesis", ".idea", ".vscode"}
-SKIP_PREFIXES = ("deploy/prod/out/", "docs/audit/restructure/")
+SKIP_PREFIXES = ("deploy/prod/out/", "docs/")  # docs/ is local history (audit notes, plans, move maps): never rewritten
 SKIP_FILES = {"uv.lock", "scripts/restructure/namespace_rename.py"}
 
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from email import policy
+from email.message import Message
 from email.parser import BytesParser
 from typing import Literal
 
@@ -104,8 +105,18 @@ async def _raw_body(request: Request) -> bytes:
     return await request.body()
 
 
+MAX_PARTS = 6  # the form has one field (`archive`); the stdlib parser costs about a millisecond and 40 times the body in memory PER PART, so the number of parts is bounded before it runs
+
+
 def _multipart_archive(content_type: str, body: bytes) -> tuple[str, bytes]:
     """The ``archive`` field of a multipart/form-data body (stdlib parser: no extra dependency). Returns (file name, bytes)."""
+    probe = Message()
+    probe["Content-Type"] = content_type
+    boundary = probe.get_boundary()
+    if not boundary or len(boundary) > 200:
+        raise ApiError("VALIDATION_ERROR", "the upload is not valid multipart/form-data")
+    if body.count(b"--" + boundary.encode("latin-1", "replace")) > MAX_PARTS + 1:  # the parts and the closing delimiter
+        raise ApiError("VALIDATION_ERROR", f"the upload has too many parts: send the archive as the one form field `archive` (at most {MAX_PARTS} parts are read)")
     msg = BytesParser(policy=policy.HTTP).parsebytes(b"Content-Type: " + content_type.encode("latin-1", "replace") + b"\r\nMIME-Version: 1.0\r\n\r\n" + body)
     if not msg.is_multipart():
         raise ApiError("VALIDATION_ERROR", "the upload is not valid multipart/form-data")

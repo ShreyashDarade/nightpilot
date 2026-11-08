@@ -188,6 +188,7 @@ class PageRecord(BaseModel):
     created_at: datetime
     acked_by: str | None = None
     acked_at: datetime | None = None
+    ack_note: str | None = Field(default=None, description="what the person who acknowledged the page wrote (at most 1000 characters); none when they wrote nothing or the page is not acknowledged")
     sla_due_at: datetime
 
 
@@ -198,7 +199,7 @@ class AckBody(BaseModel):
 
 def _page_out(p: PageRow) -> PageRecord:
     return PageRecord(id=p.id, incident_id=p.incident_id, priority=p.priority, reason=p.reason,  # type: ignore[arg-type]
-                      created_at=p.created_at, acked_by=p.acked_by, acked_at=p.acked_at, sla_due_at=p.sla_due_at)
+                      created_at=p.created_at, acked_by=p.acked_by, acked_at=p.acked_at, ack_note=p.ack_note, sla_due_at=p.sla_due_at)
 
 
 @router.get("/pages", response_model=Envelope[list[PageRecord]])

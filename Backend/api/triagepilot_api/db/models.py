@@ -332,6 +332,7 @@ class IdempotencyRow(Base):
 
 class RawEventRow(Base):
     __tablename__ = "raw_events"
+    __table_args__ = (Index("ix_raw_events_tenant_source_time", "tenant_id", "source", "received_at"),)  # the connector list's per-source count and newest time (migration 0048)
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = _tid()
     source: Mapped[str] = mapped_column(String(32))

@@ -599,6 +599,8 @@ export interface PageRecord {
   created_at: string;
   acked_by?: string | null;
   acked_at?: string | null;
+  /** what the person who acknowledged wrote (optional); the API returns it once it carries ack_note */
+  ack_note?: string | null;
   sla_due_at: string;
 }
 

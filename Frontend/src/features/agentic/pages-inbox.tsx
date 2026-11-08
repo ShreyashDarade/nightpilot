@@ -58,6 +58,7 @@ function PageRow({ p }: { p: PageRecord }) {
                 <Time iso={p.acked_at} /> · {ackSeconds != null && <>took {durationShort(ackSeconds)} · </>}
                 {slaMet ? 'within SLA' : 'SLA missed'}
               </p>
+              {p.ack_note && <p className="max-w-xs break-words text-xs text-muted [overflow-wrap:anywhere]" data-testid="ack-note">Note: {p.ack_note}</p>}
             </>
           ) : (
             <>

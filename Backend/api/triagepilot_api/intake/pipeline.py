@@ -588,7 +588,11 @@ def process_raw(
             return _fail(db, ids, raw, now, "BLOB_UNREADABLE", "stored payload could not be read or verified", [])
 
         event_id = ids.new("evt", tenant_id)
-        res = normalize(raw.source, payload, tenant_id=tenant_id, raw_event_id=raw.id, event_id=event_id)
+        try:
+            res = normalize(raw.source, payload, tenant_id=tenant_id, raw_event_id=raw.id, event_id=event_id)
+        except Exception as exc:  # noqa: BLE001 - a normalizer that raises must cost its own event only, never the batch (sync) or the queue (async): a failed row and a dead letter, like any refused event
+            log.warning("normalizer for source %s raised %s on raw event %s", raw.source, type(exc).__name__, raw.id)
+            return _fail(db, ids, raw, now, "NORMALIZER_ERROR", f"the {raw.source} normalizer raised {type(exc).__name__} on this event", [])
     raw.parser_version = (res.event.parser_version if res.event else raw.parser_version)
     raw.mapping_status = res.mapping_status
     raw.parse_issues = [i.as_dict() for i in res.issues]

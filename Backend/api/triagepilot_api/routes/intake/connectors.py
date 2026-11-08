@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
@@ -118,18 +120,38 @@ def _check_indexer_secret_type(ctype: str, indexer_secret: str | None) -> None:
         raise ApiError("VALIDATION_ERROR", f"'indexer_secret' applies to {', '.join(INDEXER_SECRET_TYPES)} connectors only")
 
 
-def _with_live_health(ctx: RequestContext, row: ConnectorRow, indexer_refs: set[str] | None = None) -> Connector:
+STATS_TTL_S = 15.0  # how old the per-source figures of the LIST may be (the detail view and every write answer are always live)
+_stats_cache: dict[tuple[str, str], tuple[float, int, datetime | None]] = {}
+_stats_lock = threading.Lock()
+
+
+def _source_stats(db: Any, tenant_id: str, types: set[str], *, cached: bool) -> dict[str, tuple[int, datetime | None]]:  # noqa: ANN401
+    """(events in the last 24 h, newest event time) of the tenant's raw events per source type: ONE pair of index lookups per distinct type, however many connectors share it.
+    With ``cached`` a figure younger than ``STATS_TTL_S`` is reused (the list is polled by the console); without it every figure is read now."""
+    out: dict[str, tuple[int, datetime | None]] = {}
+    now_m = time.monotonic()
+    missing: list[str] = []
+    for t in sorted(types):
+        with _stats_lock:
+            hit = _stats_cache.get((tenant_id, t))
+        if cached and hit is not None and hit[0] > now_m:
+            out[t] = (hit[1], hit[2])
+        else:
+            missing.append(t)
+    since = utcnow() - timedelta(hours=24)
+    for t in missing:
+        count = db.execute(select(func.count()).select_from(RawEventRow).where(RawEventRow.tenant_id == tenant_id, RawEventRow.source == t, RawEventRow.received_at >= since)).scalar_one()
+        last = db.execute(select(func.max(RawEventRow.received_at)).where(RawEventRow.tenant_id == tenant_id, RawEventRow.source == t)).scalar_one()
+        out[t] = (int(count), last)
+        with _stats_lock:
+            _stats_cache[(tenant_id, t)] = (now_m + STATS_TTL_S, int(count), last)
+    return out
+
+
+def _with_live_health(ctx: RequestContext, row: ConnectorRow, indexer_refs: set[str] | None = None, stats: dict[str, tuple[int, datetime | None]] | None = None) -> Connector:
     refs = indexer_refs if indexer_refs is not None else {r for r in secret_store.list_refs(ctx.db, ctx.tenant_id) if r.endswith(".indexer")}
     out = connector_out(row, has_indexer_secret=indexer_ref(ctx.tenant_id, row.id) in refs)
-    since = utcnow() - timedelta(hours=24)
-    count = ctx.db.execute(
-        select(func.count()).select_from(RawEventRow).where(
-            RawEventRow.tenant_id == ctx.tenant_id, RawEventRow.source == row.type, RawEventRow.received_at >= since
-        )
-    ).scalar_one()
-    last = ctx.db.execute(
-        select(func.max(RawEventRow.received_at)).where(RawEventRow.tenant_id == ctx.tenant_id, RawEventRow.source == row.type)
-    ).scalar_one()
+    count, last = (stats or _source_stats(ctx.db, ctx.tenant_id, {row.type}, cached=False))[row.type]
     h = out.health.model_copy(update={"events_24h": int(count), "last_success_at": last or out.health.last_success_at})
     return out.model_copy(update={"health": h})
 
@@ -231,7 +253,8 @@ def list_connectors(ctx: RequestContext = Depends(current)):
     ctx.require(Permission.CONNECTORS_READ, "connectors")
     rows = ctx.db.execute(select(ConnectorRow).where(ConnectorRow.tenant_id == ctx.tenant_id).order_by(ConnectorRow.created_at)).scalars().all()
     refs = {r for r in secret_store.list_refs(ctx.db, ctx.tenant_id) if r.endswith(".indexer")}  # one query, not one per connector
-    return ok(ctx, [_with_live_health(ctx, r, refs) for r in rows])
+    stats = _source_stats(ctx.db, ctx.tenant_id, {r.type for r in rows}, cached=True)  # the figures are per source type: one pair of lookups per type, not two per connector
+    return ok(ctx, [_with_live_health(ctx, r, refs, stats) for r in rows])
 
 
 @router.get("/connectors/{connector_id}", response_model=Envelope[Connector])

@@ -64,7 +64,12 @@ tutorialTest('triage-alert', 'analyst', async (t: Rec) => {
 tutorialTest('ai-investigation', 'analyst', async (t) => {
   const { page } = t;
   const runs = (await api2<{ id: string; alert_id: string }[]>(page, 'analyst', '/v1/investigations?limit=20')) ?? [];
-  const run = runs[0];
+  // the first run whose alert is a real one (not an alert of an earlier test run), else the first run
+  let run = runs[0];
+  for (const r of runs.slice(0, 15)) {
+    const al = await api2<{ title?: string; primary_entity?: { value?: string } | null }>(page, 'analyst', `/v1/alerts/${r.alert_id}`);
+    if (al && !testish(al.title) && !testish(al.primary_entity?.value)) { run = r; break; }
+  }
   if (!run) { await t.optional('no investigation run exists on this stack, so there was nothing to open', async () => { throw new Error('no run'); }); return; }
   await t.step(0, async () => { await go(page, `/alerts/${run.alert_id}`); await scrollTo(page, page.getByText(/investigation/i)); await t.pause(2500); }, 'an existing run is opened: no new AI call is made');
   await t.step(1, async () => { await go(page, `/investigations/${run.id}`); await t.pause(2500); });
@@ -169,7 +174,7 @@ tutorialTest('ai-agent-safety', 'admin', async (t) => {
       await cancelDialog(page);
     });
   }, 'shown, not saved');
-});
+}, { manifestNote: 'The agents table also lists 3 disabled e2e test agents and the lab\'s proof agents; the API has no agent delete.' });
 
 tutorialTest('notification-rules', 'admin', async (t) => {
   const { page } = t;

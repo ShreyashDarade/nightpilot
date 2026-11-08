@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TUTORIALS, buildVtt, type TutorialTimings } from '../../../src/lib/domain/tutorials';
 import { BASE_URL, as, signIn, type RoleKey } from '../../support/live';
-import { NEED } from '../needs';
+import { FORBIDDEN_SCREENS, NEED, TENANT_ID, tenantFor } from '../needs';
 
 /**
  * The tutorial recorder. OPT IN (E2E_TUTORIALS=1) because it records on a live stack. Each tutorial of src/lib/domain/tutorials.ts is performed on REAL data with the scan accounts, in a fresh
@@ -61,6 +61,8 @@ export interface TutorialOptions {
    * Default: the check for this id in e2e/tutorials/needs.ts.
    */
   needs?: (page: Page) => Promise<string | null>;
+  /** A sentence for the README manifest entry of this video (what the screen also shows that a viewer should know). */
+  manifestNote?: string;
 }
 
 /** Registers one recorded tutorial as a test. `role` is the scan-account role the flow signs in as. */
@@ -69,6 +71,8 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
   if (!tut) throw new Error(`no tutorial "${id}" in src/lib/domain/tutorials.ts`);
   test.describe(`tutorial ${id}`, () => {
     test.use({ launchOptions: { slowMo: SLOW_MO }, trace: 'off' });
+    const tenantBefore = process.env.E2E_TENANT;
+    test.afterEach(() => { if (tenantBefore === undefined) delete process.env.E2E_TENANT; else process.env.E2E_TENANT = tenantBefore; });
     test(`records: ${tut.title}`, async ({ browser }) => {
       test.skip(process.env.E2E_TUTORIALS !== '1', 'opt-in: set E2E_TUTORIALS=1 to record the tutorials on a live stack');
       test.skip(!BASE_URL, 'set E2E_BASE_URL to the live stack');
@@ -76,40 +80,66 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       mkdirSync(MEDIA_DIR, { recursive: true });
       const unverified = (description: string) => test.info().annotations.push({ type: 'unverified', description });
 
-      // 1) sign in in a context that is NOT recorded, keep only its session
-      const plain = await browser.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 720 } });
-      const login = await plain.newPage();
-      await signIn(login, role);
-      const state = await plain.storageState();
-      // the real data this tutorial shows must exist on the stack: otherwise record nothing and say why
+      // 1) sign in in a context that is NOT recorded, keep only its session. The tenant is chosen per tutorial (needs.ts TENANT); when the flow's own data check fails there, the fallback tenant is tried, and the
+      //    tenant the recording was made on goes into its manifest entry. E2E_TUTORIAL_TENANT=<key> forces one tenant for every tutorial (no fallback).
+      const plan = process.env.E2E_TUTORIAL_TENANT ? { tenant: process.env.E2E_TUTORIAL_TENANT, fallback: undefined } : tenantFor(id);
+      const candidates = [plan.tenant, ...(plan.fallback && plan.fallback !== plan.tenant ? [plan.fallback] : [])];
       const firstLine = (e: unknown) => (e instanceof Error ? e.message.split(String.fromCharCode(10))[0] : String(e));
+      let tenant = candidates[0];
+      let state: Awaited<ReturnType<BrowserContext['storageState']>> | undefined;
       let missing: string | null = null;
-      try { missing = (await (options.needs ?? NEED[id])?.(login)) ?? null; } catch (e) { missing = `the data check failed: ${firstLine(e)}`; }
-      // the build the recording was made on (read from the platform status, which only an administrator may read)
       let build: string | null = process.env.E2E_BUILD_TAG ?? null;
-      if (!build) {
-        try {
-          const st = await (await as(login, 'admin')).get<{ build?: { commit?: string | null } }>('/v1/admin/platform-status');
-          build = st.data?.build?.commit ? st.data.build.commit.slice(0, 12) : null;
-        } catch { build = null; }
+      const tried: string[] = [];
+      for (const [i, cand] of candidates.entries()) {
+        process.env.E2E_TENANT = cand;
+        tenant = cand;
+        const plain = await browser.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 720 } });
+        const login = await plain.newPage();
+        await signIn(login, role, cand);
+        state = await plain.storageState();
+        // the real data this tutorial shows must exist on the tenant: otherwise try the fallback, and at last record nothing and say why
+        missing = null;
+        try { missing = (await (options.needs ?? NEED[id])?.(login)) ?? null; } catch (e) { missing = `the data check failed: ${firstLine(e)}`; }
+        if (!missing && !build) {
+          // the build the recording was made on (read from the platform status, which only an administrator may read)
+          try {
+            const st = await (await as(login, 'admin')).get<{ build?: { commit?: string | null } }>('/v1/admin/platform-status');
+            build = st.data?.build?.commit ? st.data.build.commit.slice(0, 12) : null;
+          } catch { build = null; }
+        }
+        await plain.close();
+        if (!missing) break;
+        tried.push(`tenant ${TENANT_ID[cand] ?? cand}: ${missing}`);
+        if (i === candidates.length - 1) break;
       }
-      await plain.close();
+      const fellBack = tenant !== candidates[0] ? `the data check failed on ${TENANT_ID[candidates[0]] ?? candidates[0]}: ${tried[0]?.replace(/^tenant [^:]+: /, '')}` : null;
       if (missing) {
         mkdirSync(SKIP_DIR, { recursive: true });
-        writeFileSync(path.join(SKIP_DIR, `${id}.json`), JSON.stringify({ id, title: tut.title, reason: missing }, null, 2));
-        unverified(`not recorded: ${missing}`);
-        test.skip(true, `no real data for this tutorial: ${missing}`);
+        const reason = tried.join('; ');
+        writeFileSync(path.join(SKIP_DIR, `${id}.json`), JSON.stringify({ id, title: tut.title, reason }, null, 2));
+        unverified(`not recorded: ${reason}`);
+        test.skip(true, `no real data for this tutorial: ${reason}`);
       }
 
       // 2) record the flow in a fresh context with that session
       const ctx: BrowserContext = await browser.newContext({
-        baseURL: BASE_URL, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 720 }, storageState: state,
+        baseURL: BASE_URL, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 720 }, storageState: state!,
         recordVideo: { dir: path.join(MEDIA_DIR, '.tmp'), size: { width: 1280, height: 720 } },
       });
       await ctx.addInitScript(OVERLAY);
       const t0 = Date.now();
       const page = await ctx.newPage();
       const marks: { at_s: number; text: string }[] = [];
+      // a screen that must never be on a recording of this tenant (see FORBIDDEN_SCREENS): the tutorial fails and nothing is saved
+      let forbidden: string | null = null;
+      page.on('framenavigated', (f) => {
+        if (f !== page.mainFrame()) return;
+        try {
+          const p = new URL(f.url()).pathname;
+          if (FORBIDDEN_SCREENS[tenant]?.test(p)) forbidden = p;
+        } catch { /* about:blank */ }
+      });
+      const noForbidden = () => { if (forbidden) throw new Error(`the flow reached ${forbidden}, a screen that must not be recorded on tenant ${TENANT_ID[tenant] ?? tenant} (it shows records that are not real data): nothing was saved`); };
       const caption = (text: string) => page.evaluate((x) => (window as unknown as { __tpCaption?: (t: string) => void }).__tpCaption?.(x), text).catch(() => undefined);
       const rec: Rec = {
         page,
@@ -120,6 +150,7 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
           marks.push({ at_s: Number(((Date.now() - t0) / 1000).toFixed(2)), text: s.do + (note ? ` (${note})` : '') });
           await caption(`Step ${n + 1}. ${s.do}${note ? ` (${note})` : ''}`);
           await run();
+          noForbidden();
           await sleep(1200);
         },
         async optional(what, run) {
@@ -132,6 +163,7 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
         await sleep(800);
         await flow(rec);
+        noForbidden();
       } catch (e) {
         failure = e;
       }
@@ -149,7 +181,7 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       rmSync(path.join(SKIP_DIR, `${id}.json`), { force: true }); // recorded now: an older "not recorded" note is stale
       const timings: TutorialTimings = { id, duration_s, steps: marks };
       // the extra fields feed the README manifest (scripts/make-readme-videos.mjs); the console's reader ignores them
-      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify({ ...timings, title: tut.title, feature: tut.summary, route: tut.route, role, recorded_at: new Date().toISOString(), build }, null, 2));
+      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify({ ...timings, title: tut.title, feature: tut.summary, route: tut.route, role, tenant: TENANT_ID[tenant] ?? tenant, fell_back: fellBack, note: options.manifestNote ?? null, recorded_at: new Date().toISOString(), build }, null, 2));
       writeFileSync(path.join(MEDIA_DIR, `${id}.vtt`), buildVtt(timings));
       const bytes = statSync(webm).size;
       test.info().annotations.push({ type: 'recorded', description: `${id}: ${duration_s}s, ${(bytes / 1024 / 1024).toFixed(2)} MB` });

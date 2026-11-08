@@ -8,7 +8,7 @@
  *   E2E_PASSWORD           the password of the scan accounts; or
  *   E2E_PASSWORD_FILE      a file holding it (default: deploy/prod/out/security/.scan-password at the repository root).
  *                          The value is read into memory only: it is never printed, logged or put in a trace name.
- *   E2E_TENANT             a | b (default a): accounts are <role>@<tenant>.scan.example
+ *   E2E_TENANT             a | b | c (default a): accounts are <role>@<tenant>.scan.example (the tutorial recorder sets it per tutorial, see e2e/tutorials/needs.ts)
  *
  * Accounts (deploy/scan/scan_seed.py): viewer = customer_viewer, analyst = analyst_l1, responder = responder_l2,
  * manager = soc_manager, admin, auditor.
@@ -180,14 +180,15 @@ export async function apiRaw(page: Page, url: string, headers: Record<string, st
   );
 }
 
-const tokenCache = new Map<RoleKey, string>();
-/** API calls as `role` without touching the console's own session (the token is cached per worker, kept in memory only). */
+const tokenCache = new Map<string, string>();
+/** API calls as `role` without touching the console's own session (the token is cached per worker and per tenant, kept in memory only). */
 export async function as(page: Page, role: RoleKey) {
   if (page.url() === 'about:blank') await page.goto('/login');
-  let t = tokenCache.get(role);
+  const key = `${process.env.E2E_TENANT ?? 'a'}:${role}`;
+  let t = tokenCache.get(key);
   if (!t) {
     t = await apiLogin(page, role);
-    tokenCache.set(role, t);
+    tokenCache.set(key, t);
   }
   const h = { Authorization: bearer(t) };
   return {

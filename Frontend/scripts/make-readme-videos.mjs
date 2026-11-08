@@ -31,7 +31,7 @@ export function buildManifest({ videos, notRecorded, generatedAt }) {
   const builds = [...new Set(videos.map((v) => v.build).filter(Boolean))];
   return {
     generated_at: generatedAt,
-    note: 'Every video is a Playwright recording of the console on a real stack with the scan accounts, on the data of the lab scan tenant. The sign-in is never recorded; no secret or decoy marker is on screen. A tutorial with no real data on the stack is listed under not_recorded, never staged.',
+    note: 'Every video is a Playwright recording of the console on a real stack with the scan accounts, on the data of the lab scan tenants (each entry names its tenant). The sign-in is never recorded; no secret or decoy marker is on screen. A tutorial with no real data on the stack is listed under not_recorded, never staged.',
     build: builds.length === 1 ? builds[0] : null,
     videos: [...videos].sort((a, b) => a.id.localeCompare(b.id)),
     not_recorded: [...notRecorded].sort((a, b) => a.id.localeCompare(b.id)),
@@ -72,6 +72,7 @@ function main() {
     if (!existsSync(poster) || statSync(poster).size === 0) { notRecorded.push({ id: t.id, title: t.title ?? t.id, reason: 'no poster frame could be taken from the recording' }); rmSync(join(out, `${t.id}.webm`), { force: true }); continue; }
     videos.push({
       id: t.id, title: t.title ?? t.id, feature: t.feature ?? '', console_url: t.route ?? '', role: t.role ?? null,
+      tenant: t.tenant ?? null, ...(t.fell_back ? { fell_back: t.fell_back } : {}), ...(t.note ? { note: t.note } : {}),
       file: `assets/videos/${t.id}.webm`, poster: `assets/videos/${t.id}.png`, poster_at_s: Number(at.toFixed(2)),
       duration_s: t.duration_s, size_bytes: size, recorded_at: t.recorded_at ?? null, build: t.build ?? null,
     });

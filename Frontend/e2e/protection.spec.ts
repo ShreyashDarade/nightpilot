@@ -32,8 +32,12 @@ test('hub: the four cards show exactly what the API reports, with honest proof a
   for (const c of sum.data!.categories) {
     const card = page.locator(`article[data-category="${c.category}"]`);
     await expect(card.getByRole('heading', { name: TITLES[c.category] })).toBeVisible();
-    await expect(card.getByTestId(`f24-${c.category}`)).toHaveText(String(c.findings_24h));
-    await expect(card.getByTestId(`f7-${c.category}`)).toHaveText(String(c.findings_7d));
+    // the card polls every 30 s and the API's counts move when a detector raises a finding: compare with a fresh read each try instead of the first one
+    await expect(async () => {
+      const fresh = (await analyst.get<Summary>('/v1/protection/summary')).data!.categories.find((x) => x.category === c.category)!;
+      await expect(card.getByTestId(`f24-${c.category}`)).toHaveText(String(fresh.findings_24h), { timeout: 5_000 });
+      await expect(card.getByTestId(`f7-${c.category}`)).toHaveText(String(fresh.findings_7d), { timeout: 5_000 });
+    }).toPass({ timeout: 60_000, intervals: [2_000] });
     await expect(card.getByText(`${c.detectors_enabled} of ${c.detectors_total} detector`)).toBeVisible();
     const state = c.detectors_total === 0 ? 'No detectors' : c.detectors_enabled === 0 ? 'Off' : c.detectors_enabled < c.detectors_total ? 'Partly on' : 'On';
     await expect(card.getByText(state, { exact: true }).first()).toBeVisible();

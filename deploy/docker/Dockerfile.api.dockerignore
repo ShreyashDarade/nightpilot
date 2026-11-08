@@ -12,6 +12,8 @@
 !Backend/authz/**
 # uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
 !AI/evals/pyproject.toml
+# the licence collector and its verified supplements (build-time only, copied to /opt/licensetool, not into /app)
+!scripts/build/**
 **/__pycache__
 **/*.pyc
 **/.pytest_cache

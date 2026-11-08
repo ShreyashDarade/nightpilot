@@ -30,6 +30,10 @@ COPY Backend/detectors Backend/detectors
 # but the package itself is skipped by --no-install-package and none of its code enters the image
 COPY AI/evals/pyproject.toml AI/evals/pyproject.toml
 RUN uv sync --frozen --all-packages --no-dev --no-install-package triagepilot-evals
+# third-party licence texts of the production packages, reproduced in the image (/app/THIRD_PARTY_LICENSES_PY.txt); the build FAILS if a package has no licence text
+COPY scripts/build/collect_py_licenses.py /opt/licensetool/collect_py_licenses.py
+COPY scripts/build/licence_supplements /opt/licensetool/licence_supplements
+RUN /app/.venv/bin/python /opt/licensetool/collect_py_licenses.py --out /app/THIRD_PARTY_LICENSES_PY.txt --supplements /opt/licensetool/licence_supplements
 
 FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"

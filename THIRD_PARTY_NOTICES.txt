@@ -239,6 +239,9 @@ psycopg 3.3.6 and psycopg-binary 3.3.6: LGPL-3.0-only. Imported as an unmodified
   (pip/uv inside a rebuilt image), which is the usual way to satisfy the LGPL; the binary wheel also bundles libpq and OpenSSL
   (psycopg_binary.libs) under their own licences (PostgreSQL License, Apache-2.0) - VERIFY the LICENSE files shipped in the Linux wheel.
   Ship the LGPL text and a way to relink/replace (the images contain a normal virtualenv, which allows it).
+  rc1: psycopg and psycopg-binary are shipped UNMODIFIED, as separate, dynamically loaded packages (imported at run time, replaceable by installing another build of the same package into the
+  virtualenv). Their source code is available upstream at https://github.com/psycopg/psycopg (the exact versions are pinned in uv.lock). Their full LGPL-3.0 licence text, and the licence text
+  of every other production Python package, is reproduced inside the API and worker images in /app/THIRD_PARTY_LICENSES_PY.txt (see 2d); the JavaScript equivalent is THIRD_PARTY_LICENSES_JS.txt in the web image (section 3).
 certifi 2026.10.23: MPL-2.0 (the CA bundle; file-level copyleft, unmodified use).
 orjson 3.13.0: MPL-2.0 AND (Apache-2.0 OR MIT) (file-level copyleft, unmodified use).
 typing_extensions 4.16.0: PSF-2.0. cryptography 50.0.2: Apache-2.0 OR BSD-3-Clause (wheels bundle OpenSSL, Apache-2.0).
@@ -256,12 +259,23 @@ pytest                                    9.2.0      MIT
 ruff                                      0.17.3     MIT
 
 
+2d. Licence texts inside the images (rc1)
+-----------------------------------------
+After `uv sync`, the API and worker Dockerfiles run scripts/build/collect_py_licenses.py with the virtualenv's interpreter. It writes /app/THIRD_PARTY_LICENSES_PY.txt: for every installed third-party
+package (our own triagepilot-* packages are skipped) the licence files shipped in the package itself (LICENSE, COPYING, NOTICE, files under licenses/), a notice for the packages under copyleft
+licences with their upstream source location, and nothing else. The build FAILS, naming the packages, if a production package has no licence text. One package needs a supplement: the
+opentelemetry-util-http 0.66b1 wheel declares Apache-2.0 but contains no LICENSE file, so the upstream project's LICENSE at tag v0.66b1 (git blob 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64,
+checked by sha256 at build time) is used and labelled "SUPPLIED by TriagePilot" in the file (scripts/build/licence_supplements/). Tested on the workstation virtualenv (58 packages, 70 licence texts);
+the image step is proven by the rc1 image build.
+
 3. JAVASCRIPT DEPENDENCIES (Frontend production bundle)
 =====================================================
 Source: Frontend/package.json "dependencies" (21 direct) plus their transitive production packages from
 Frontend/package-lock.json (every lock entry not flagged "dev"); versions are the locked ones and the licence is the
 "license" field of the installed node_modules/<pkg>/package.json (all 95 read from installed metadata).
 Re-verified 2026-11-08 (lane WEB) against the current Frontend/package-lock.json: the 95 production packages and their licences are identical to the list below, and none is under a copyleft licence.
+The full licence texts of the 95 production packages are shipped in the web image as THIRD_PARTY_LICENSES_JS.txt, served by the console at /THIRD_PARTY_LICENSES_JS.txt (generated at build time by
+Frontend/scripts/collect-licences.mjs; the build stops if a package has no licence text). One documented exception: react-remove-scroll-bar 2.3.8 ships no licence file.
 Build tools (vite, tailwindcss, typescript, vitest, playwright, msw, postcss, ...) are devDependencies, run in the build stage
 and are not shipped. The bundle is minified into Frontend/dist and served by Caddy; MIT/ISC/BSD/Apache licences require the
 copyright and licence text to accompany redistribution, so keep the licence files (or generate them with a bundler plugin).

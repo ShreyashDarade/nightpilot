@@ -28,10 +28,11 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 
-/** Lets queries resolve: most screens poll, so 'networkidle' never fires. */
+/** Lets queries resolve: most screens poll, so 'networkidle' never fires. Waits until the page has no loading skeleton left (up to 30 s: a slow API is not a failure), then one short render. */
 const settle = async (page: Page) => {
   await page.locator('main').waitFor();
-  await page.waitForTimeout(1800);
+  await expect(page.locator('main .skeleton'), 'the page is still loading').toHaveCount(0, { timeout: 30_000 });
+  await page.waitForTimeout(300);
 };
 
 /** Keyboard hold (Space): immune to layout shifts from polling re-renders, which cancel a pointer hold. */
@@ -183,7 +184,7 @@ test('every screen renders against the real API with no console errors or error 
     await page.goto(list);
     await settle(page); // pages poll, so networkidle never settles
     const href = await page.locator('main a[href]').evaluateAll((as, src) => as.map((a) => a.getAttribute('href') ?? '').find((h) => new RegExp(src).test(h)), re.source);
-    if (!href) continue;
+    if (!href) { test.info().annotations.push({ type: 'unverified', description: `${list} offered no link to a detail page, so the detail page was not opened` }); continue; }
     await page.goto(href);
     await settle(page); // pages poll, so networkidle never settles
     await expect(page.locator('main [role="alert"]').filter({ hasText: /Something went wrong|Not found/ }), `error state on ${href}`).toHaveCount(0);

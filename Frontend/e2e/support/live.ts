@@ -124,6 +124,16 @@ export async function apiLogin(page: Page, role: RoleKey, tenant?: string): Prom
 }
 export const bearer = (token: string) => `Bearer ${token}`;
 
+/**
+ * DELETE a resource that policy protects with re-authentication (notification channels, ...): re-authenticates the signed-in user with the scan password, then deletes with the
+ * X-Reauth-Token. Returns the DELETE's result so a cleanup can say loudly when a fixture could not be removed (a silent 403 is how fixtures used to be left behind).
+ */
+export async function apiDeleteReauth(page: Page, url: string, headers: Record<string, string> = {}): Promise<ApiResult> {
+  const r = await api<{ reauth_token: string }>(page, 'POST', '/v1/auth/reauth', { password: password() }, headers);
+  if (r.status !== 200 || !r.data) return { status: r.status, data: null, error: r.error };
+  return api(page, 'DELETE', url, undefined, { ...headers, 'X-Reauth-Token': r.data.reauth_token });
+}
+
 /** The scan password, for re-authentication dialogs ("Confirm your password"). Never log it. */
 export const reauthPassword = password;
 

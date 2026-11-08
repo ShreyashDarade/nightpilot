@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { api, as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, type RoleKey } from './support/live';
+import { api, apiDeleteReauth, as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, type RoleKey } from './support/live';
 
 /**
  * README screenshots on the REAL data of the live stack. OPT IN (E2E_SCREENSHOTS=1): it takes pictures only, it changes nothing except one throw-away notification rule (created, sent a test, deleted) for the delivery-log picture.
@@ -203,7 +203,10 @@ test('11 notification rules with a test delivery in the log (dark)', async ({ pa
     await snap(page, '11-notification-rules-delivery-log-dark', { page: '/admin/notification-rules', role: 'admin', theme: 'dark', shows: `Notification rules: "${ruleName}" (every category, critical only, to the email channel "${channelName}") and its delivery log with a Test delivery marked "Test". The rule and the channel are deleted right after this picture.` });
   } finally {
     if (ruleId) await api(page, 'DELETE', `/v1/notification-rules/${ruleId}`);
-    if (channelId) await api(page, 'DELETE', `/v1/notification-channels/${channelId}`);
+    if (channelId) {
+      const del = await apiDeleteReauth(page, `/v1/notification-channels/${channelId}`);
+      expect(del.status, `deleting the picture's channel: ${JSON.stringify(del.error)}`).toBeLessThan(300);
+    }
   }
 });
 

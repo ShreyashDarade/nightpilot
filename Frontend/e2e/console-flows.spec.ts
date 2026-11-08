@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api, as, bearer, confirmReauthIfAsked, goTo, requireLiveStack, signIn } from './support/live';
+import { api, apiDeleteReauth, as, bearer, confirmReauthIfAsked, goTo, requireLiveStack, signIn } from './support/live';
 
 /**
  * The six console-only flows, driven through the real UI on the LIVE stack, each followed by a check of the API's own state.
@@ -145,7 +145,12 @@ test('notification channel: create an email channel in the UI, send a real test 
       else unverified(`the stack reports the delivery as ${delivery!.status}`);
     }
   } finally {
-    if (id) await api(page, 'DELETE', `/v1/notification-channels/${id}`, undefined, { Authorization: bearer(await tokenOf(page)) });
+    if (id) {
+      const del = await apiDeleteReauth(page, `/v1/notification-channels/${id}`, { Authorization: bearer(await tokenOf(page)) });
+      // a channel that cannot be removed must be seen, not silently left behind
+      if (del.status >= 300) test.info().annotations.push({ type: 'leftover', description: `the channel ${id} was NOT deleted: ${del.status} ${JSON.stringify(del.error)}` });
+      expect(del.status, `deleting the test channel: ${JSON.stringify(del.error)}`).toBeLessThan(300);
+    }
   }
 });
 

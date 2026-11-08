@@ -167,7 +167,7 @@ function SettingsDialog({ d, onClose }: { d: Detector; onClose: () => void }) {
       description="Lower thresholds find more but raise more false alarms; higher ones are quieter and can miss slow attacks."
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.patch.isPending} disabled={touched && Object.keys(patch).length === 0}>Save settings</Button></>}>
       <div className="space-y-3">
-        {fields.length === 0 && <p className="text-sm text-muted">This detector has no settings you can change.</p>}
+        {fields.length === 0 && <p className="text-sm text-muted">{unsupported.length ? 'The settings of this detector cannot be changed here.' : 'This detector has no settings you can change.'}</p>}
         {fields.map((f) => (
           <Field key={f.name} label={f.unit === 'seconds' ? `${f.label} (seconds)` : f.label} hint={[f.help, settingRangeText(f), settingValueText(f, values[f.name] ?? '')].filter(Boolean).join(' ') || undefined} error={issues[f.name] ?? null}>
             {(p) =>

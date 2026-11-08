@@ -46,6 +46,11 @@ pgsty/minio RELEASE.2026-08-04T00-00-00Z  (overridable via TP_MINIO_IMAGE)
     licence: [AGPL] AGPL-3.0 (MinIO lineage). This is a community fork (pgsty), not minio/minio - VERIFY the fork's own LICENSE
     and its provenance/maintenance status.
 
+pgsty/mc RELEASE.2026-10-26T00-00-00Z @sha256:ce62c9053c69...  (overridable via TP_MINIO_MC_IMAGE)
+    service: the MinIO setup one-shot of the compose stack (creates the buckets and users through the MinIO admin API) | CORE
+    licence: [AGPL] AGPL-3.0 (the MinIO client of the same community fork). A third-party image that the compose stack PULLS, like the pgsty/minio server above. It is NOT part of any image built
+    here, it is not in tp-prod-backup (since rc1) and the Helm chart does not use it (S3 is customer-provided on Kubernetes).
+
 mailhog/mailhog v1.0.1
     service: mailhog | CORE
     licence: MIT. Project is unmaintained (last release 2020); it is a test SMTP sink, not a production relay.
@@ -130,9 +135,12 @@ tp-prod-pdf  (deploy/prod/pdf/Dockerfile; replaces the Gotenberg/Chromium image:
     own code: deploy/prod/pdf/render_service.py, render_worker.py (Python standard library only, same licence as TriagePilot)
     nothing is fetched or linked at run time; checked 2026-11-07 against the installed package metadata and /usr/share/doc/*/copyright of the built image
 
-tp-prod-backup  (deploy/prod/backup/Dockerfile; runs volume-init, minio-setup and backup)
-    base: postgres:16.15-alpine3.24 + apk packages age, minio-client (mc), busybox-extras, ca-certificates (apk versions unpinned)
-    licences: age BSD-3-Clause; [AGPL] minio-client (mc) AGPL-3.0; busybox GPL-2.0; Postgres tools PostgreSQL License
+tp-prod-backup  (deploy/prod/backup/Dockerfile; runs volume-init and backup)
+    base: postgres:16.15-alpine3.24 + apk packages age, rclone=1.75.2-r0, busybox-extras, ca-certificates (rclone pinned; the others' apk versions unpinned)
+    licences: age BSD-3-Clause; rclone MIT (Alpine package); busybox GPL-2.0; Postgres tools PostgreSQL License
+    rc1 change: the AGPL-3.0 MinIO client (mc) is no longer in this image: rclone (MIT) replaced it. The licence scan before the change (deploy/prod/out/security/license-scan-r3-be271a3.txt)
+    listed minio-client as the only AGPL package of tp-prod-backup; the scan after it (license-scan-rclone1.txt, Trivy 0.64.1, package metadata only) shows 0 AGPL and 0 SSPL entries in that image.
+    The MinIO bucket and user setup now runs from the upstream pgsty/mc image listed in 1a.
 
 Our images are tagged tp-prod-*:${TP_IMAGE_TAG:-local}; the repository does not publish them to any registry.
 
@@ -142,7 +150,7 @@ Our images are tagged tp-prod-*:${TP_IMAGE_TAG:-local}; the repository does not 
 Only our four images are referenced (tp-prod-api, tp-prod-worker, tp-prod-web, tp-prod-egress, via image.* values).
 The chart bundles NO Postgres, Redis, Kafka, MinIO, Grafana or SIEM image: those are customer-provided (README: managed
 Postgres 16 with pgvector, Redis, Kafka, S3). On Kubernetes the third-party services of 1a therefore do not ship; only the
-content of our own images (1b) does. The minio-client in tp-prod-backup is not used by the chart.
+content of our own images (1b) does. The backup tooling in tp-prod-backup (pg_dump, age, rclone) is not used by the chart.
 
 
 1d. Dev and test only (not part of the shipped bundle)
@@ -437,7 +445,7 @@ S3 / MinIO               S3-compatible object store (SigV4 signing,         MinI
                                                                                                                  (x-amz-object-lock-*). AWS S3 is the default endpoint
                                                                                                                  (s3.<region>.amazonaws.com) but was not run live;
                                                                                                                  other S3 clones must support conditional writes and
-                                                                                                                 Object Lock (VERIFY). Backups: WAL-G v3.0.9 and mc.
+                                                                                                                 Object Lock (VERIFY). Backups: WAL-G v3.0.9 and rclone.
 SMTP                     Any SMTP server; plain, STARTTLS or implicit TLS   MailHog v1.0.1 (test sink only)      Python smtplib; destination goes through the SSRF
                                                                                                                  guard. A real relay is not covered by the evidence.
 Slack                    Slack-compatible incoming webhook (JSON body with  Unit tests (test_notifications.py)   POST to the webhook URL held as the secret.
@@ -550,7 +558,7 @@ DEFAULT-STACK IMAGE LICENCE TABLE (rc1, 2026-11-08)
   Component (pinned)                     Licence                                   Terms to note
   Redis 7.4.6                            RSALv2 OR SSPLv1 (source-available)      Not open source. The restrictions target offering Redis itself as a service. Alternatives: Valkey, or a customer-provided Redis.
   MinIO (pgsty fork RELEASE.2026-08-04)  AGPL-3.0                                  Source-offer and network-use duties apply if modified. A community fork, not MinIO Inc. Alternative: the customer's own S3.
-  minio-client (mc), in tp-prod-backup   AGPL-3.0 (VERIFY)                         Same; a separate process called from shell scripts.
+  pgsty/mc (MinIO setup one-shot)        AGPL-3.0                                  A third-party image the lab compose stack pulls, like the MinIO server; not part of any image built here, not used by the Helm chart. (The MinIO client is no longer in tp-prod-backup: rclone, MIT, replaced it.)
   Grafana 12.0.2                         AGPL-3.0                                  Unmodified OSS image as a separate container. Alternative: ship the dashboard JSON and let the customer bring Grafana.
   Redpanda v24.3.11                      Business Source License 1.1               Additional Use Grant: not for a "Streaming or Queueing Service" offered commercially (read the grant against how it is deployed). Alternatives: Apache Kafka, or the customer's broker.
   Elasticsearch 8.19.3 (optional)        Elastic License 2.0 (image label)         Cannot be offered as a managed service; no circumvention of licence-key features. The project also offers SSPL and AGPL options (VERIFY which applies).
@@ -564,7 +572,8 @@ CORE stack (ships with the default `docker compose up`)
   MinIO (pgsty fork)   AGPL-3.0. Distributing it and offering the stack commercially can trigger AGPL source-offer duties (and network-use
                        duties if you modify it). The fork is a third party, not MinIO Inc. Options: an external S3 (the code only needs
                        an S3 API with conditional PUT and Object Lock) or a commercial MinIO licence.
-  minio-client (mc)    AGPL-3.0, inside tp-prod-backup (also core). Same question; it is a separate process called from shell scripts.
+  minio-client (mc)    rc1: no longer shipped in any image we build (tp-prod-backup uses rclone, MIT). The compose stack's MinIO setup one-shot runs the upstream pgsty/mc image
+                       (AGPL-3.0, pinned by digest), pulled by the deployer like the MinIO server; the Helm chart does not use it.
   Grafana 12.0.2       AGPL-3.0 (unmodified OSS image used as a separate container). Options: Grafana Enterprise licence, or ship the
                        dashboard JSON and let the customer bring Grafana.
   Redpanda v24.3.11    BSL 1.1 (source-available; no competing-streaming-service use). Read the Additional Use Grant against how you ship
@@ -572,6 +581,9 @@ CORE stack (ships with the default `docker compose up`)
   Psycopg 3 (LGPL-3.0) Dynamic library use; keep it replaceable and ship the LGPL text.
   certifi, orjson      MPL-2.0 (file-level copyleft, unmodified): ship notices.
   Debian/Alpine packages GPL/LGPL inside every image: keep a source offer (written offer or pointers to the distro source).
+                       Licence scan of the built images (OPS, deploy/prod/out/security/license-scan-r3-be271a3.txt): no network copyleft (AGPL/SSPL) in an image we build once the MinIO client
+                       was replaced; pyphen (tp-prod-pdf) is tri-licensed GPL-2.0+ / LGPL-2.0+ / MPL-1.1 and is used under its MPL / LGPL option; liblzma5 and xz-utils show the licence
+                       "none" in the Debian package metadata, which is a gap in that metadata (the xz library is public domain / 0BSD), not a finding.
   Caddy, Go modules    Mostly Apache/MIT/BSD; run go-licenses to confirm there is no GPL/MPL surprise.
   Fonts                OFL-1.1: ship the licence text with the fonts.
   MailHog              MIT but unmaintained; a test sink, not a production relay.

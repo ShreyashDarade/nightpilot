@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { api, as, goTo, requireLiveStack, signIn, type RoleKey } from './support/live';
+import { api, as, confirmReauthIfAsked, goTo, requireLiveStack, signIn, type RoleKey } from './support/live';
 
 /**
  * README screenshots on the REAL data of the live stack. OPT IN (E2E_SCREENSHOTS=1): it takes pictures only, it changes nothing except one throw-away notification rule (created, sent a test, deleted) for the delivery-log picture.
@@ -168,22 +168,41 @@ test('09 the action trail with a confirmed isolation and its release (dark)', as
 test('11 notification rules with a test delivery in the log (dark)', async ({ page }) => {
   await session(page, 'admin', 'dark');
   const admin = await as(page, 'admin');
-  const channel = items<{ id: string; enabled: boolean }>((await admin.get('/v1/notification-channels')).data).find((c) => c.enabled);
-  if (!channel) { gap('/admin/notification-rules', 'admin', 'dark', 'no notification channel on this stack'); return; }
-  const name = `readme-demo-rule-${Date.now().toString(36)}`;
-  const made = await admin.post<{ id: string }>('/v1/notification-rules', { name, match: { categories: ['intrusion'], min_severity: 'high', detector_ids: [] }, channel_id: channel.id, enabled: true });
-  const id = made.data?.id;
-  if (!id) { gap('/admin/notification-rules', 'admin', 'dark', `could not create the throw-away rule: ${made.status}`); return; }
+  const channelName = 'SOC on-call mailbox';
+  const ruleName = 'Critical findings to SOC mailbox';
+  let channelId: string | undefined;
+  let ruleId: string | undefined;
   try {
+    // a real email channel on the stack's own SMTP stand-in, added through the console like an operator would (plain operational names; both are deleted again below)
+    await goTo(page, '/admin/notifications', /Notifications/);
+    await page.getByRole('button', { name: 'Add channel' }).click();
+    const d = page.getByRole('dialog', { name: 'Add a notification channel' });
+    await d.getByRole('radio', { name: /^Email/ }).click();
+    await d.getByLabel('Name', { exact: true }).fill(channelName);
+    await d.getByLabel('Recipients').fill('soc-oncall@a.scan.example');
+    await d.getByLabel('From address', { exact: true }).fill('triagepilot@a.scan.example');
+    await d.getByLabel('SMTP server', { exact: true }).fill(process.env.E2E_SMTP_HOST ?? 'mailhog');
+    await d.getByLabel('Port', { exact: true }).fill(process.env.E2E_SMTP_PORT ?? '1025');
+    await d.getByLabel('Encryption', { exact: true }).selectOption('none');
+    await d.getByRole('button', { name: 'Save channel' }).click();
+    await confirmReauthIfAsked(page);
+    await expect(page.getByText('Channel created')).toBeVisible({ timeout: 30_000 });
+    channelId = items<{ id: string; name: string }>((await admin.get('/v1/notification-channels')).data).find((c) => c.name === channelName)?.id;
+    if (!channelId) { gap('/admin/notification-rules', 'admin', 'dark', 'could not create the channel for the picture'); return; }
+    const made = await admin.post<{ id: string }>('/v1/notification-rules', { name: ruleName, match: { categories: [], min_severity: 'critical', detector_ids: [] }, channel_id: channelId, enabled: true });
+    ruleId = made.data?.id;
+    if (!ruleId) { gap('/admin/notification-rules', 'admin', 'dark', `could not create the rule for the picture: ${made.status}`); return; }
     await goTo(page, '/admin/notification-rules', /Notification rules/);
-    const row = page.getByRole('table', { name: 'Notification rules' }).locator('tbody', { hasText: name });
+    const row = page.getByRole('table', { name: 'Notification rules' }).locator('tbody', { hasText: ruleName });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByRole('button', { name: `Send test for ${name}` }).click();
-    await expect(page.getByRole('table', { name: `Deliveries of ${name}` })).toBeVisible({ timeout: 45_000 });
+    await row.getByRole('button', { name: `Send test for ${ruleName}` }).click();
+    await expect(page.getByRole('table', { name: `Deliveries of ${ruleName}` })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText('Test', { exact: true }).first()).toBeVisible();
-    await snap(page, '11-notification-rules-delivery-log-dark', { page: '/admin/notification-rules', role: 'admin', theme: 'dark', shows: 'Notification rules and one rule\'s delivery log with a Test delivery marked "Test" (the throw-away rule is deleted right after this picture).' });
+    await page.waitForTimeout(4000); // let the toast go
+    await snap(page, '11-notification-rules-delivery-log-dark', { page: '/admin/notification-rules', role: 'admin', theme: 'dark', shows: `Notification rules: "${ruleName}" (every category, critical only, to the email channel "${channelName}") and its delivery log with a Test delivery marked "Test". The rule and the channel are deleted right after this picture.` });
   } finally {
-    await api(page, 'DELETE', `/v1/notification-rules/${id}`); // the page is signed in as the admin
+    if (ruleId) await api(page, 'DELETE', `/v1/notification-rules/${ruleId}`);
+    if (channelId) await api(page, 'DELETE', `/v1/notification-channels/${channelId}`);
   }
 });
 

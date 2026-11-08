@@ -48,7 +48,7 @@ test('connector wizard: creates a webhook (push) connector from its manifest, te
     id = made!.id;
     expect(made!.type).toBe('webhook');
     await w.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(page.getByText(name).first()).toBeVisible();
+    await expect(page.getByText(name).first()).toBeVisible({ timeout: 60_000 }); // the list is slow when the tenant holds many connectors (about 0.3 s each)
   } finally {
     if (id) await api(page, 'DELETE', `/v1/connectors/${id}`, undefined, { Authorization: bearer(await tokenOf(page)) });
   }

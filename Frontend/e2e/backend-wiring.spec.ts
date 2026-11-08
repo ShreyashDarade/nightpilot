@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { as, confirmReauthIfAsked, goTo, requireLiveStack, signIn } from './support/live';
+import { api, apiLogin, as, bearer, confirmReauthIfAsked, goTo, requireLiveStack, signIn } from './support/live';
 import { ingestOwnAlert } from './support/ingest';
 
 /**
@@ -16,6 +16,18 @@ test.use({ trace: 'off' });
 const unverified = (why: string) => test.info().annotations.push({ type: 'unverified', description: why });
 
 test.describe('wired backend routes', () => {
+  // GET /v1/connectors takes about a third of a second per connector (it computes each one's health), so every connector a test leaves behind slows the Integrations page for everyone
+  // after it. The connector this spec creates is therefore deleted again, whatever the test did.
+  let createdConnectorId: string | undefined;
+  test.afterEach(async ({ page }) => {
+    const id = createdConnectorId;
+    createdConnectorId = undefined;
+    if (!id) return;
+    if (page.url() === 'about:blank') await page.goto('/login');
+    const token = await apiLogin(page, 'admin');
+    await api(page, 'DELETE', `/v1/connectors/${id}`, undefined, { Authorization: bearer(token) });
+  });
+
   test('connector details: poll now, job history, settings with poll interval, write-only credential rotation', async ({ page }) => {
     const NAME = `E2E connector ${Date.now()}`;
     const ROTATED = `rotated-credential-${randomUUID()}`;
@@ -38,8 +50,9 @@ test.describe('wired backend routes', () => {
     const admin = await as(page, 'admin');
     const conn = ((await admin.get<{ id: string; name: string }[]>('/v1/connectors')).data ?? []).find((c) => c.name === NAME);
     expect(conn, 'the connector was created through the UI').toBeTruthy();
+    createdConnectorId = conn!.id;
 
-    await page.getByRole('button', { name: `Details for ${NAME}` }).click();
+    await page.getByRole('button', { name: `Details for ${NAME}` }).click({ timeout: 60_000 }); // the list is slow when the tenant holds many connectors
     const d = page.getByRole('dialog', { name: NAME });
     await d.getByRole('button', { name: 'Poll now' }).click();
     await expect(page.getByText('Poll queued')).toBeVisible({ timeout: 30_000 });

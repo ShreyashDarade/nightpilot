@@ -51,7 +51,7 @@ class Limits:
 @dataclass(frozen=True)
 class Skipped:
     path: str
-    reason: str   # unsafe_path | link | special | too_many_files | total_size | ratio | not_read_budget | unreadable | excluded_dir
+    reason: str   # unsafe_path | link | link_inside | special | too_many_files | total_size | ratio | not_read_budget | unreadable | excluded_dir
 
 
 # reasons that mean part of the repository was NOT looked at for a reason that could hide something (an excluded vendored directory is a documented scope decision, not a gap)
@@ -135,6 +135,15 @@ def _is_vendored_manifest(rel: str) -> bool:
     return k == 3 and parts[-3].startswith("@")
 
 
+def _link_stays_inside(link_rel: str, target: str) -> bool:
+    """True when a link at `link_rel` (repository-relative, posix) points at a path that stays inside the repository: relative, no drive letter / NUL / backslash / `~`, and the normalised
+    result does not climb above the root. Nothing is followed: the link itself is never read as a file, and its target (if it is in the repository) is scanned as the file it is."""
+    if not target or len(target) > 1024 or "\x00" in target or "\\" in target or target.startswith(("/", "~")) or (len(target) >= 2 and target[1] == ":"):
+        return False
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(link_rel), target))
+    return resolved != ".." and not resolved.startswith(("../", "/"))
+
+
 def _excluded_prefix(rel: str) -> str | None:
     """The first excluded directory on the path of `rel` (as a path, e.g. `web/node_modules`), or None when the file is in scope. Hooks under `.git` and `node_modules/*/package.json` are kept."""
     if rel.startswith(_KEEP_UNDER_GIT) or _is_vendored_manifest(rel):
@@ -165,6 +174,13 @@ def _is_regular_zip_member(mode: int) -> tuple[bool, str | None]:
     return False, "link" if stat.S_ISLNK(mode) else "special"
 
 
+def _dir_link_reason(rel: str, full: str) -> str:
+    try:
+        return "link_inside" if _link_stays_inside(rel, os.readlink(full)) else "link"
+    except OSError:
+        return "link"
+
+
 def _open_directory(root: Path, limits: Limits) -> Repository:
     repo = Repository(source=str(root), kind="directory", limits=limits)
     real_root = os.path.realpath(root)
@@ -177,7 +193,7 @@ def _open_directory(root: Path, limits: Limits) -> Repository:
             repo.skip(rel, "unreadable")
             return False
         if stat.S_ISLNK(st.st_mode):
-            repo.skip(rel, "link")
+            repo.skip(rel, _dir_link_reason(rel, full))
             return False
         if not stat.S_ISREG(st.st_mode):
             repo.skip(rel, "special")
@@ -223,7 +239,7 @@ def _open_directory(root: Path, limits: Limits) -> Repository:
             rel = f"{rel_dir}/{d}".lstrip("/")
             full = os.path.join(dirpath, d)
             if os.path.islink(full):
-                repo.skip(rel, "link")
+                repo.skip(rel, _dir_link_reason(rel, full))
             elif d in _SKIP_DIRS and d != ".git":
                 repo.exclude(rel)
                 if d == "node_modules":
@@ -303,7 +319,15 @@ def _open_zip(src: Path | io.BytesIO, limits: Limits, name: str | None = None) -
         rel = rel[len(top):] if top and rel.startswith(top) else rel
         keep, why = _is_regular_zip_member((info.external_attr >> 16) & 0xFFFF)
         if not keep:
-            repo.skip(rel, why or "special")
+            if why == "link":
+                try:
+                    with zf.open(info) as fh:
+                        target = fh.read(1025).decode("utf-8", errors="replace")  # a zip symlink's content IS its target
+                except (OSError, RuntimeError, zipfile.BadZipFile):
+                    target = ""
+                repo.skip(rel, "link_inside" if _link_stays_inside(rel, target) else "link")
+            else:
+                repo.skip(rel, why or "special")
             continue
         excluded = _excluded_prefix(rel)
         if excluded is not None:
@@ -382,6 +406,7 @@ def _open_tar(path: Path, limits: Limits) -> Repository:
     repo = Repository(source=str(path), kind="tar", limits=limits)
     limit = limits.max_total_bytes + limits.max_total_bytes // 8 + 1024 * 1024  # member data plus 512-byte headers and padding
     collected: list[tuple[str, RepoFile]] = []
+    links: list[tuple[str, str, bool]] = []
     cut: str | None = None
     try:
         with path.open("rb") as raw:
@@ -405,7 +430,7 @@ def _open_tar(path: Path, limits: Limits) -> Repository:
                         if m.isdir() or rel == "":
                             continue
                         if m.issym() or m.islnk():
-                            repo.skip(rel, "link")
+                            links.append((rel, m.linkname, m.islnk()))  # classified once the top folder is known
                             continue
                         if not m.isreg():
                             repo.skip(rel, "special")
@@ -433,7 +458,14 @@ def _open_tar(path: Path, limits: Limits) -> Repository:
         raise RepositoryError(f"not a readable tar archive: {type(e).__name__}") from None
     if cut is not None:
         repo.skip(cut, "total_size")
-    top = _strip_top([rel for rel, _ in collected])
+    top = _strip_top([rel for rel, _ in collected] + [rel for rel, _, _ in links])
+    for rel, target, hard in links:
+        stripped = rel[len(top):] if top and rel.startswith(top) else rel
+        if hard:  # a hard link names another member by its archive path
+            target = target[len(top):] if top and target.startswith(top) else target
+            repo.skip(stripped, "link_inside" if _link_stays_inside("x", target) else "link")
+        else:
+            repo.skip(stripped, "link_inside" if _link_stays_inside(stripped, target) else "link")
     vendored = 0
     for rel, rf in collected:
         stripped = rel[len(top):] if top and rel.startswith(top) else rel

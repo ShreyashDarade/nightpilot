@@ -38,6 +38,7 @@ _SKIP_TEXT = {
     "total_size": "the archive's total size is over the limit: this file was not read",
     "ratio": "its compression ratio is far above normal (zip bomb guard): not read",
     "not_read_budget": "the in-memory read budget for archives was used up: not read",
+    "link_inside": "a symbolic or hard link whose target stays inside the repository: the link is not followed, its target is scanned as the file it is",
     "unreadable": "the file could not be read",
     "excluded_dir": "a vendored / build-output / VCS directory that is not scanned as a whole (only `.git/hooks`, `.git/config` and `node_modules/*/package.json` install scripts are read)",
 }

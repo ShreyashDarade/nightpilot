@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin, type UserConfig } from 'vite';
@@ -12,6 +13,18 @@ const thirdPartyNotices = (): Plugin => ({
       if (!existsSync(file)) { res.statusCode = 404; res.end('not found'); return; }
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.end(readFileSync(file));
+    });
+    // the licence texts of the console's production packages, generated from node_modules (the web image writes the same file at build time)
+    let licences: string | undefined;
+    server.middlewares.use('/THIRD_PARTY_LICENSES_JS.txt', (_req, res) => {
+      try {
+        licences ??= execFileSync(process.execPath, [path.resolve(__dirname, 'scripts/collect-licences.mjs'), '--stdout'], { cwd: __dirname, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.end(licences);
+      } catch {
+        res.statusCode = 500;
+        res.end('licence texts could not be collected');
+      }
     });
   },
 });

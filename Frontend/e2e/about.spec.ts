@@ -20,6 +20,15 @@ test('the notices file is served, the account menu opens it, MITRE\'s designatio
   expect(raw.type).toMatch(/text\/plain/);
   expect(raw.head).toContain('THIRD-PARTY NOTICES');
 
+  // the licence texts of the JavaScript packages are served as text and start with their title line
+  const lic = await page.evaluate(async () => {
+    const r = await fetch('/THIRD_PARTY_LICENSES_JS.txt', { cache: 'no-cache' });
+    return { status: r.status, type: r.headers.get('content-type') ?? '', head: (await r.text()).slice(0, 80) };
+  });
+  expect(lic.status).toBe(200);
+  expect(lic.type).toMatch(/text\/plain/);
+  expect(lic.head).toContain('LICENCE TEXTS');
+
   // from the account menu on a normal page
   await page.getByRole('button', { name: /^Account menu for/ }).click();
   await page.getByRole('menuitem', { name: 'About and licences' }).click();

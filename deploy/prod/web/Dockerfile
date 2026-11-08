@@ -14,6 +14,8 @@ COPY Frontend/ ./
 ENV VITE_API_URL= VITE_APP_ENV=prod
 # the build fails here if a mock or demo artefact (MSW worker, mock-idp chunk, demo logins) ever finds its way back into the bundle
 RUN rm -f .env .env.local .env.*.local && npm run build && node scripts/check-prod-bundle.mjs dist && find dist -name '*.map' -delete
+# the licence text of every production package, next to the console (the build stops if a package has none): served at /THIRD_PARTY_LICENSES_JS.txt
+RUN node scripts/collect-licences.mjs dist/THIRD_PARTY_LICENSES_JS.txt
 COPY deploy/prod/web/postbuild.mjs /tmp/postbuild.mjs
 RUN node /tmp/postbuild.mjs dist /tmp/csp.caddy
 

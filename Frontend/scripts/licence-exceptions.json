@@ -1,0 +1,4 @@
+{
+  "_about": "Production packages that ship NO licence file. Each entry is keyed by name@version, so a new version fails the build again until someone looks. The standard text of the declared licence is used with the copyright holder taken from the package's own package.json author; the package does not state a year, and none is invented. Only the MIT licence is supported here.",
+  "react-remove-scroll-bar@2.3.8": { "licence": "MIT", "reason": "the published package contains only README.md, constants/, dist/ and package.json; package.json declares \"license\": \"MIT\" and the README says \"MIT\"" }
+}

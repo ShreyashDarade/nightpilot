@@ -3,6 +3,8 @@
  * and refuses anything that is not that file. It never rewrites or summarises the text: a licence notice must be shown as written.
  */
 export const NOTICES_URL = '/THIRD_PARTY_NOTICES.txt';
+/** The licence text of every production JavaScript package, generated at web build time (Frontend/scripts/collect-licences.mjs). */
+export const LICENCE_TEXTS_URL = '/THIRD_PARTY_LICENSES_JS.txt';
 const FIRST_LINE = 'TRIAGEPILOT AI - THIRD-PARTY NOTICES';
 
 export interface NoticeSection {

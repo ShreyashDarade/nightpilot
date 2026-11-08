@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, ScrollText, TriangleAlert } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/panel';
 import { LoadingRows } from '@/components/ui/feedback';
-import { NOTICES_URL, isNoticesFile, looksTabular, mitreSection, splitNotices, type Notices } from '@/lib/domain/notices';
+import { LICENCE_TEXTS_URL, NOTICES_URL, isNoticesFile, looksTabular, mitreSection, splitNotices, type Notices } from '@/lib/domain/notices';
 
 /** Fetches the notices file the web image serves next to the console. Anything that is not that file (a missing file answered with index.html, an error page) is an error, never shown as if it were the notices. */
 async function loadNotices(): Promise<Notices> {
@@ -39,6 +39,7 @@ export function AboutPage() {
               </ol>
               {mitre && <p className="mt-3 text-xs text-muted" data-testid="mitre-pointer">MITRE ATT&amp;CK&reg; content: see <a href={`#${mitre.id}`} className="text-cyan-text underline">section {mitre.number}</a>, which reproduces MITRE&apos;s copyright designation and licence.</p>}
               <p className="mt-2 text-xs text-subtle">The plain-text file is also available at <a href={NOTICES_URL} className="font-mono text-cyan-text underline">{NOTICES_URL}</a>.</p>
+              <p className="mt-1 text-xs text-subtle" data-testid="licence-texts-link">The licence text and copyright notice of every JavaScript package in this console: <a href={LICENCE_TEXTS_URL} className="font-mono text-cyan-text underline">{LICENCE_TEXTS_URL}</a>.</p>
             </nav>
             {n.preface && (
               <Panel title="Notices" icon={ScrollText} id="notices-preface">

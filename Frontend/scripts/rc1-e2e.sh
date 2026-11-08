@@ -5,6 +5,7 @@
 #   bash scripts/rc1-e2e.sh A B                        # only some phases
 #   E2E_OUTAGE=1 bash scripts/rc1-e2e.sh E             # phase E: the MailHog outage (a BOOKED window with OPS only)
 #   E2E_RELEASE_HOST=<Wazuh agent name> bash scripts/rc1-e2e.sh F   # phase F: really isolates then releases that lab host
+#   E2E_SCREENSHOTS=1 bash scripts/rc1-e2e.sh G      # phase G: retake the README pictures on the release build
 #
 # BEFORE you run it (the script checks the first two and refuses to go on without you saying so):
 #   1. docs/audit/BACKLOG.txt "LOCK:" line must say "free" or name WEB: the phone-width and full phases are CPU/IO heavy. Take the lock (replace the line), release it after.
@@ -64,6 +65,10 @@ has E && { [ "${E2E_OUTAGE:-}" = "1" ] && run E "outage: MailHog stopped, the co
 
 # F: OPT IN: really isolates a lab host through the console and releases it again.
 has F && { [ -n "${E2E_RELEASE_HOST:-}" ] && run F "isolate and release the named lab host" e2e/release-host.spec.ts || echo "== phase F skipped: set E2E_RELEASE_HOST=<Wazuh agent name of the lab host>"; }
+
+# G: OPT IN, the README pictures on the release build (replaces the demo-tenant pictures): real data of tnt_scan_a, dark theme (light for the overview and hub), phone widths, into docs/audit/scratch/f/shots/.
+# Picture 10 (a real promoted rule Running with hits) is taken by the rule-runtime spec, picture 11 (notification rules with plain names) by the screenshots spec; both delete what they create.
+has G && { [ "${E2E_SCREENSHOTS:-}" = "1" ] && run G "README pictures on the release build" e2e/screenshots.spec.ts e2e/rule-runtime.spec.ts || echo "== phase G skipped: set E2E_SCREENSHOTS=1 to retake the README pictures"; }
 
 echo "== summary"
 python "$REPO/Frontend/scripts/rc1-summary.py" "$OUT" | tee "$OUT/rc1-summary.txt"

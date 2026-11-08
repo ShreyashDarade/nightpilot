@@ -536,9 +536,10 @@ class IntelLookup(Model):
     observations: list[IntelObservation]
     verdict: Literal["known_malicious", "suspicious", "no_intel", "allowlisted"]  # display aid, not proof
     sightings_alert_ids: list[str] = []
-    sightings_event_count: int = 0
-    first_sighted: datetime | None = None
+    sightings_event_count: int = 0  # events counted; at least this many when sightings_truncated
+    first_sighted: datetime | None = None  # the oldest counted sighting (of the most recent ones when truncated)
     last_sighted: datetime | None = None
+    sightings_truncated: bool = False  # more sightings exist than were counted: the count, the alert ids and first_sighted cover only the most recent ones (the bound is 5,000 events)
     sources_checked: list[str] = []
     cached: bool = False
 

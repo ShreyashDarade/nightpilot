@@ -12,7 +12,7 @@ import time
 from collections import defaultdict
 from collections.abc import Collection
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -75,22 +75,50 @@ def _pg(db: Session) -> bool:
     return db.get_bind().dialect.name == "postgresql"
 
 
-def sightings(db: Session, tenant_id: str, indicator: str) -> tuple[list[str], int, datetime | None, datetime | None]:
-    """Alerts, event count and first/last time this tenant saw the indicator as an ENTITY value. One aggregate query: the matching events (found through the search_text
-    index) are counted in the database, not pulled into Python and compared row by row."""
+SIGHTINGS_CAP = 5000
+"""The most sightings one lookup counts. A lookup reads at most this many of the tenant's most recent matching events (one more is read to learn whether there were more), so its cost is
+bounded by the cap, not by how many events the tenant holds or how common the indicator is. When more exist the answer says so (``sightings_truncated``)."""
+
+ENTITY_VALUES_INDEX = "ix_events_entity_values"
+ENTITY_VALUES_FN = "tp_entity_values"  # migration 0052: IMMUTABLE sql function, the lowercased entity values of a row; the GIN index above is built on it
+
+
+class Sightings(NamedTuple):
+    alert_ids: list[str]
+    event_count: int
+    first: datetime | None
+    last: datetime | None
+    truncated: bool  # more matching events exist than the ones counted (the counted ones are the most recent)
+
+
+def sightings_window(db: Session, tenant_id: str, indicator: str, cap: int = SIGHTINGS_CAP) -> Sightings:
+    """This tenant's sightings of the indicator as an ENTITY value (exact, case-insensitive match on an entity of an event): the alerts those events belong to, how many events, and when.
+
+    ONE bounded query: ``ORDER BY event_time DESC LIMIT cap+1``. On PostgreSQL the match is ``tp_entity_values(entities) @> ARRAY[value]``, served by the GIN index of migration 0052, so
+    it never scans the tenant's events (the old ``search_text LIKE '%value%'`` could not use the trigram index for short or punctuation-only values and read every event of the tenant).
+    When more than ``cap`` events match, the answer covers the ``cap`` most recent ones: ``event_count`` is then ``cap`` ("at least"), ``first`` is the oldest of those, ``last`` the newest, and
+    ``truncated`` is True."""
     v = indicator.strip().lower()
-    esc = v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    params = {"t": tenant_id, "pat": f"%{esc}%", "v": v}
+    params: dict[str, Any] = {"t": tenant_id, "v": v, "lim": cap + 1}
     if _pg(db):
-        exists = "EXISTS (SELECT 1 FROM jsonb_array_elements(n.entities) x WHERE lower(x->>'value') = :v)"
-    else:
-        exists = "EXISTS (SELECT 1 FROM json_each(n.entities) x WHERE lower(json_extract(x.value, '$.value')) = :v)"
-    where = f"n.tenant_id = :t AND n.search_text LIKE :pat ESCAPE '\\' AND {exists}"
-    n, first, last = db.execute(text(f"SELECT count(*), min(n.event_time), max(n.event_time) FROM normalized_events n WHERE {where}"), params).one()
-    if not n:
-        return [], 0, None, None
-    alerts = sorted(r[0] for r in db.execute(text(f"SELECT DISTINCT n.alert_id FROM normalized_events n WHERE {where} AND n.alert_id IS NOT NULL"), params))
-    return alerts, int(n), _dt(first), _dt(last)
+        match = f"{ENTITY_VALUES_FN}(n.entities) @> ARRAY[CAST(:v AS text)]"
+    else:  # SQLite (tests, local): the substring filter is a cheap prefilter for the exact entity check
+        esc = v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params["pat"] = f"%{esc}%"
+        match = ("n.search_text LIKE :pat ESCAPE '\\' AND EXISTS (SELECT 1 FROM json_each(n.entities) x WHERE lower(json_extract(x.value, '$.value')) = :v)")
+    rows = db.execute(text(f"SELECT n.event_time, n.alert_id FROM normalized_events n WHERE n.tenant_id = :t AND {match} ORDER BY n.event_time DESC LIMIT :lim"), params).all()
+    truncated = len(rows) > cap
+    rows = rows[:cap]
+    if not rows:
+        return Sightings([], 0, None, None, False)
+    times = [_dt(t) for t, _ in rows]  # newest first
+    return Sightings(sorted({a for _, a in rows if a is not None}), len(rows), times[-1], times[0], truncated)
+
+
+def sightings(db: Session, tenant_id: str, indicator: str) -> tuple[list[str], int, datetime | None, datetime | None]:
+    """``sightings_window`` without the truncation flag: (alerts, event count, first, last)."""
+    s = sightings_window(db, tenant_id, indicator)
+    return s.alert_ids, s.event_count, s.first, s.last
 
 
 def _dt(v: Any) -> datetime | None:  # noqa: ANN401
@@ -104,7 +132,7 @@ def _dt(v: Any) -> datetime | None:  # noqa: ANN401
 def build_lookup(db: Session, tenant_id: str, indicator: str) -> IntelLookup:
     kind = classify(indicator)
     obs, cached = provider_lookup(indicator)
-    alert_ids, n, first, last = sightings(db, tenant_id, indicator)
+    s = sightings_window(db, tenant_id, indicator, SIGHTINGS_CAP)
     top = max((o.confidence for o in obs), default=0.0)
     if _is_allowlisted(indicator.strip(), kind) and not obs:
         verdict = "allowlisted"
@@ -114,7 +142,7 @@ def build_lookup(db: Session, tenant_id: str, indicator: str) -> IntelLookup:
         verdict = "known_malicious" if top >= 0.8 else "suspicious"
     return IntelLookup(
         indicator=indicator.strip(), type=kind, observations=obs, verdict=verdict,  # type: ignore[arg-type]
-        sightings_alert_ids=alert_ids, sightings_event_count=n, first_sighted=first, last_sighted=last,
+        sightings_alert_ids=s.alert_ids, sightings_event_count=s.event_count, first_sighted=s.first, last_sighted=s.last, sightings_truncated=s.truncated,
         sources_checked=sorted({*SOURCES, *(o.source for o in obs)}), cached=cached,
     )
 

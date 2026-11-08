@@ -114,30 +114,53 @@ def get_scorer() -> tuple[Callable[[ScoreInputs, ScorePolicy], ScoreResult], Sco
 class _LazyOfflineIntel:
     """``triagepilot.enrichment.OfflineIntelProvider`` built on FIRST LOOKUP, not at start-up. The provider verifies its datasets when it is constructed, so building it eagerly would make a
     missing dataset fail every caller that merely holds an ``Enrichment`` (the ingest path) instead of only the lookups that need intel. A failed construction is not remembered: the
-    next lookup tries again, so restoring the dataset heals the process without a restart."""
+    next lookup tries again, so restoring the dataset heals the process without a restart.
+
+    ONE instance per process (``get_intel_provider``): constructing the provider re-reads and re-parses the whole KEV catalog (about 1,500 pydantic objects), which used to happen on every
+    lookup that missed the 15-minute observation cache, up to 400 times for one cold GET /v1/intel/iocs. The provider is rebuilt only when the dataset directory or its MANIFEST.json
+    changes (a fetch rewrites the manifest), so a refreshed dataset is still picked up without a restart."""
 
     def __init__(self) -> None:
         self._provider: Any = None
+        self._signature: tuple[str, int, int] | None = None
         self._lock = threading.Lock()
 
+    @staticmethod
+    def _current_signature() -> tuple[str, int, int] | None:
+        """(dataset directory, MANIFEST.json mtime, size): what a refresh changes. None when the directory cannot be found (the construction below then raises the real error)."""
+        try:
+            from triagepilot.enrichment.datasets import datasets_dir
+
+            d = datasets_dir()
+            st = (d / "MANIFEST.json").stat()
+            return str(d), st.st_mtime_ns, st.st_size
+        except Exception:  # noqa: BLE001 - DatasetUnavailable / OSError: not a signature, the constructor reports it
+            return None
+
     def _get(self) -> Any:  # noqa: ANN401
-        if self._provider is None:
+        sig = self._current_signature()
+        if self._provider is None or sig != self._signature:
             with self._lock:
-                if self._provider is None:
+                if self._provider is None or sig != self._signature:
                     from triagepilot.enrichment import OfflineIntelProvider
 
+                    self._provider = None  # a failed rebuild must not leave the old datasets answering
                     self._provider = OfflineIntelProvider()  # raises triagepilot.enrichment.DatasetUnavailable when a dataset is missing or fails its checksum
+                    self._signature = sig
         return self._provider
 
     def lookup(self, indicator: str) -> list[Any]:
         return self._get().lookup(indicator)
 
 
+_INTEL = _LazyOfflineIntel()
+
+
 def get_intel_provider() -> Any:
     """The offline intel provider over the fetched, checksummed datasets (CISA KEV, ATT&CK). There is no stub and no sample list behind it: when a dataset is missing or does not match
     its recorded checksum a lookup raises ``triagepilot.enrichment.DatasetUnavailable``, and the API answers 503 ``INTEL_UNAVAILABLE`` (see ``core.errors``) or, while scoring an alert,
-    records that the score was made without intel (``score_inputs.intel_status``)."""
-    return _LazyOfflineIntel()
+    records that the score was made without intel (``score_inputs.intel_status``). The same object every time (built once, see ``_LazyOfflineIntel``)."""
+    return _INTEL
 
 
 # ----------------------------------------------------------------------------- investigations

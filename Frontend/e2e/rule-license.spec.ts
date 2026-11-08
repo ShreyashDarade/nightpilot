@@ -40,10 +40,11 @@ test('rule licences: shown with their basis, "Set licence" only for an admin on 
   // an incomplete form sends nothing: no licence, a short basis, no confirmation
   await dlg.getByRole('button', { name: 'Set licence' }).click();
   await expect(dlg.getByText('Choose a licence.')).toBeVisible();
-  await dlg.getByLabel('Licence').selectOption('DRL 1.1');
+  await dlg.getByLabel('Licence', { exact: true }).selectOption('DRL 1.1');
   await dlg.getByLabel('Where this licence comes from').fill('short');
-  await dlg.getByRole('button', { name: 'Set licence' }).click();
+  // once the form was submitted incomplete, its errors show live and the button stays disabled until the form is valid: nothing can be sent
   await expect(dlg.getByText(/at least 10 characters/)).toBeVisible();
+  await expect(dlg.getByRole('button', { name: 'Set licence' })).toBeDisabled();
   await expect(dlg).toBeVisible(); // still open: nothing was sent
   await page.keyboard.press('Escape');
   const after = (await admin.get<Rule>(`/v1/rules/${unset.id}`)).data!;

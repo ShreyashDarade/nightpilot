@@ -1,21 +1,21 @@
 {
   "id": "threat-protection",
-  "duration_s": 25.25,
+  "duration_s": 24.14,
   "steps": [
     {
-      "at_s": 2.06,
+      "at_s": 1.85,
       "text": "Open Threat protection."
     },
     {
-      "at_s": 7.79,
+      "at_s": 6.95,
       "text": "Open \"How detection works\"."
     },
     {
-      "at_s": 13.39,
+      "at_s": 12.54,
       "text": "Open a category and expand a finding."
     },
     {
-      "at_s": 19.44,
+      "at_s": 18.41,
       "text": "As an administrator, open the Detectors tab and Settings on a detector. (shown, not changed)"
     }
   ],
@@ -27,6 +27,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:01:03.641Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:56:17.605Z",
+  "build": "32c31841f468"
 }

@@ -1,17 +1,17 @@
 WEBVTT
 
 1
-00:00:01.790 --> 00:00:09.070
+00:00:01.580 --> 00:00:08.760
 Open Detection rules and choose Import Sigma. (shown, not imported: an existing rule is used below)
 
 2
-00:00:09.070 --> 00:00:13.590
+00:00:08.760 --> 00:00:13.240
 Open the rule and choose Run tests.
 
 3
-00:00:13.590 --> 00:00:18.110
+00:00:13.240 --> 00:00:17.700
 Choose Request promotion; a different manager chooses Approve promotion. (shown, not changed)
 
 4
-00:00:18.110 --> 00:00:42.780
+00:00:17.700 --> 00:00:42.390
 Check the Licence line; an administrator can choose Set licence once, from recorded provenance. (shown, not saved: a licence cannot be changed afterwards)

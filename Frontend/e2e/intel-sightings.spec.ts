@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { as, requireLiveStack, signIn } from './support/live';
 
 /**
- * The sightings of an indicator when the API stopped at its window (sightings_truncated). Live: looks up INTEL_INDICATOR (default hr001, the replayed host with about 121k events on tnt_scan_a)
+ * The sightings of an indicator when the API stopped at its window (sightings_truncated). Live: looks up INTEL_INDICATOR (default workstation5, which has more than 5,000 sightings on tnt_scan_a, so the capped state is exercised; hr001 has 1,305)
  * through the console. When the API says the answer was cut off, the page must say "N+ events" and put the "Oldest of the most recent ..." note under First sighted; it must never show the window size as exact.
  * When the API does NOT say it was cut off, the spec does not look for another value: it records what the page showed as an unverified note (the truncated state was then not exercised live).
  * E2E_EXPECT_INTEL_WINDOW=1 makes a response WITHOUT the sightings_truncated field a failure; truncated=false is still not one (the count is recorded in the note).
@@ -10,7 +10,7 @@ import { as, requireLiveStack, signIn } from './support/live';
 requireLiveStack();
 test.use({ trace: 'off' });
 
-const INDICATOR = process.env.INTEL_INDICATOR ?? 'hr001';
+const INDICATOR = process.env.INTEL_INDICATOR ?? 'workstation5';
 
 test(`sightings of ${INDICATOR}: a cut-off answer reads "N+ events" with the window note`, async ({ page }) => {
   await signIn(page, 'analyst');

@@ -1,7 +1,8 @@
 {
-  "generated_at": "2026-11-08T14:27:23.219Z",
+  "generated_at": "2026-11-08T17:08:58.830Z",
   "note": "Every video is a Playwright recording of the console on a real stack with the scan accounts, on the data of the lab scan tenants (each entry names its tenant). The sign-in is never recorded; no secret or decoy marker is on screen. A tutorial with no real data on the stack is listed under not_recorded, never staged.",
-  "build": "7c8ba5b0ad41",
+  "build": "32c31841f468",
+  "release_note": "Recorded on build 32c31841f468; the release build differs from it only by these recordings (the code is identical).",
   "videos": [
     {
       "id": "ai-agent-safety",
@@ -13,11 +14,11 @@
       "note": "The agents table also lists 3 disabled e2e test agents and the lab's proof agents; the API has no agent delete.",
       "file": "assets/videos/ai-agent-safety.webm",
       "poster": "assets/videos/ai-agent-safety.png",
-      "poster_at_s": 15.4,
-      "duration_s": 22.95,
-      "size_bytes": 978633,
-      "recorded_at": "2026-11-08T14:02:00.452Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 14.83,
+      "duration_s": 22.32,
+      "size_bytes": 926370,
+      "recorded_at": "2026-11-08T16:57:07.154Z",
+      "build": "32c31841f468"
     },
     {
       "id": "ai-investigation",
@@ -31,11 +32,11 @@
       ],
       "file": "assets/videos/ai-investigation.webm",
       "poster": "assets/videos/ai-investigation.png",
-      "poster_at_s": 15.59,
-      "duration_s": 40.23,
-      "size_bytes": 1346898,
-      "recorded_at": "2026-11-08T13:59:42.889Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 14.37,
+      "duration_s": 38.96,
+      "size_bytes": 1235294,
+      "recorded_at": "2026-11-08T16:55:05.801Z",
+      "build": "32c31841f468"
     },
     {
       "id": "cases",
@@ -46,11 +47,11 @@
       "tenant": "tnt_scan_b",
       "file": "assets/videos/cases.webm",
       "poster": "assets/videos/cases.png",
-      "poster_at_s": 14.46,
-      "duration_s": 21.75,
-      "size_bytes": 728358,
-      "recorded_at": "2026-11-08T14:00:09.464Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 13.29,
+      "duration_s": 20.52,
+      "size_bytes": 748074,
+      "recorded_at": "2026-11-08T16:55:28.872Z",
+      "build": "32c31841f468"
     },
     {
       "id": "connectors",
@@ -61,11 +62,11 @@
       "tenant": "tnt_scan_b",
       "file": "assets/videos/connectors.webm",
       "poster": "assets/videos/connectors.png",
-      "poster_at_s": 14.71,
-      "duration_s": 21.8,
-      "size_bytes": 2933698,
-      "recorded_at": "2026-11-08T14:06:38.741Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 14.41,
+      "duration_s": 21.5,
+      "size_bytes": 2962866,
+      "recorded_at": "2026-11-08T17:00:38.235Z",
+      "build": "32c31841f468"
     },
     {
       "id": "detection-rules",
@@ -79,11 +80,11 @@
       ],
       "file": "assets/videos/detection-rules.webm",
       "poster": "assets/videos/detection-rules.png",
-      "poster_at_s": 15.85,
-      "duration_s": 42.78,
-      "size_bytes": 884800,
-      "recorded_at": "2026-11-08T14:04:17.990Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 15.47,
+      "duration_s": 42.39,
+      "size_bytes": 858876,
+      "recorded_at": "2026-11-08T16:59:04.190Z",
+      "build": "32c31841f468"
     },
     {
       "id": "incidents",
@@ -94,11 +95,11 @@
       "tenant": "tnt_scan_c",
       "file": "assets/videos/incidents.webm",
       "poster": "assets/videos/incidents.png",
-      "poster_at_s": 14.55,
-      "duration_s": 21.37,
-      "size_bytes": 703188,
-      "recorded_at": "2026-11-08T14:00:34.131Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 13.25,
+      "duration_s": 19.94,
+      "size_bytes": 3020465,
+      "recorded_at": "2026-11-08T16:55:51.116Z",
+      "build": "32c31841f468"
     },
     {
       "id": "intel-attack",
@@ -109,11 +110,11 @@
       "tenant": "tnt_scan_a",
       "file": "assets/videos/intel-attack.webm",
       "poster": "assets/videos/intel-attack.png",
-      "poster_at_s": 12.33,
-      "duration_s": 21.25,
-      "size_bytes": 625569,
-      "recorded_at": "2026-11-08T14:05:08.964Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 11.71,
+      "duration_s": 19.55,
+      "size_bytes": 589496,
+      "recorded_at": "2026-11-08T16:59:49.563Z",
+      "build": "32c31841f468"
     },
     {
       "id": "notification-rules",
@@ -124,11 +125,11 @@
       "tenant": "tnt_scan_a",
       "file": "assets/videos/notification-rules.webm",
       "poster": "assets/videos/notification-rules.png",
-      "poster_at_s": 21.57,
-      "duration_s": 31.27,
-      "size_bytes": 1023496,
-      "recorded_at": "2026-11-08T14:19:12.510Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 16.64,
+      "duration_s": 24.56,
+      "size_bytes": 705494,
+      "recorded_at": "2026-11-08T16:57:34.310Z",
+      "build": "32c31841f468"
     },
     {
       "id": "release-readiness",
@@ -139,11 +140,11 @@
       "tenant": "tnt_scan_a",
       "file": "assets/videos/release-readiness.webm",
       "poster": "assets/videos/release-readiness.png",
-      "poster_at_s": 22.31,
-      "duration_s": 31.02,
-      "size_bytes": 879022,
-      "recorded_at": "2026-11-08T14:07:37.741Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 12.1,
+      "duration_s": 20.8,
+      "size_bytes": 698927,
+      "recorded_at": "2026-11-08T17:01:24.384Z",
+      "build": "32c31841f468"
     },
     {
       "id": "reports",
@@ -154,11 +155,11 @@
       "tenant": "tnt_scan_b",
       "file": "assets/videos/reports.webm",
       "poster": "assets/videos/reports.png",
-      "poster_at_s": 15.58,
-      "duration_s": 23.75,
-      "size_bytes": 920149,
-      "recorded_at": "2026-11-08T14:26:52.222Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 15.06,
+      "duration_s": 23.22,
+      "size_bytes": 887931,
+      "recorded_at": "2026-11-08T17:00:14.914Z",
+      "build": "32c31841f468"
     },
     {
       "id": "repository-scan",
@@ -169,11 +170,11 @@
       "tenant": "tnt_scan_a",
       "file": "assets/videos/repository-scan.webm",
       "poster": "assets/videos/repository-scan.png",
-      "poster_at_s": 12.28,
-      "duration_s": 28.13,
-      "size_bytes": 863320,
-      "recorded_at": "2026-11-08T14:01:34.939Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 11.32,
+      "duration_s": 22.95,
+      "size_bytes": 755849,
+      "recorded_at": "2026-11-08T16:56:42.855Z",
+      "build": "32c31841f468"
     },
     {
       "id": "response-actions",
@@ -189,11 +190,11 @@
       ],
       "file": "assets/videos/response-actions.webm",
       "poster": "assets/videos/response-actions.png",
-      "poster_at_s": 14.23,
-      "duration_s": 41.18,
-      "size_bytes": 1030605,
-      "recorded_at": "2026-11-08T14:24:11.934Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 13.95,
+      "duration_s": 40.83,
+      "size_bytes": 1059115,
+      "recorded_at": "2026-11-08T16:58:17.640Z",
+      "build": "32c31841f468"
     },
     {
       "id": "threat-hunting",
@@ -204,11 +205,11 @@
       "tenant": "tnt_scan_c",
       "file": "assets/videos/threat-hunting.webm",
       "poster": "assets/videos/threat-hunting.png",
-      "poster_at_s": 16.52,
-      "duration_s": 23.48,
-      "size_bytes": 977978,
-      "recorded_at": "2026-11-08T14:04:44.695Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 15.36,
+      "duration_s": 22.23,
+      "size_bytes": 963492,
+      "recorded_at": "2026-11-08T16:59:28.161Z",
+      "build": "32c31841f468"
     },
     {
       "id": "threat-protection",
@@ -219,11 +220,11 @@
       "tenant": "tnt_scan_a",
       "file": "assets/videos/threat-protection.webm",
       "poster": "assets/videos/threat-protection.png",
-      "poster_at_s": 16.39,
-      "duration_s": 25.25,
-      "size_bytes": 1326648,
-      "recorded_at": "2026-11-08T14:01:03.641Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 15.47,
+      "duration_s": 24.14,
+      "size_bytes": 1033802,
+      "recorded_at": "2026-11-08T16:56:17.605Z",
+      "build": "32c31841f468"
     },
     {
       "id": "triage-alert",
@@ -234,11 +235,11 @@
       "tenant": "tnt_scan_c",
       "file": "assets/videos/triage-alert.webm",
       "poster": "assets/videos/triage-alert.png",
-      "poster_at_s": 15.83,
-      "duration_s": 47.51,
-      "size_bytes": 1441768,
-      "recorded_at": "2026-11-08T13:58:58.338Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 15.46,
+      "duration_s": 46.63,
+      "size_bytes": 1394331,
+      "recorded_at": "2026-11-08T16:54:24.088Z",
+      "build": "32c31841f468"
     },
     {
       "id": "users-roles",
@@ -249,11 +250,11 @@
       "tenant": "tnt_scan_b",
       "file": "assets/videos/users-roles.webm",
       "poster": "assets/videos/users-roles.png",
-      "poster_at_s": 14.92,
-      "duration_s": 22.6,
-      "size_bytes": 736981,
-      "recorded_at": "2026-11-08T14:07:03.653Z",
-      "build": "7c8ba5b0ad41"
+      "poster_at_s": 13.89,
+      "duration_s": 21.59,
+      "size_bytes": 646217,
+      "recorded_at": "2026-11-08T17:01:01.748Z",
+      "build": "32c31841f468"
     }
   ],
   "not_recorded": []

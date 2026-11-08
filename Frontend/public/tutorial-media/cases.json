@@ -1,21 +1,21 @@
 {
   "id": "cases",
-  "duration_s": 21.75,
+  "duration_s": 20.52,
   "steps": [
     {
-      "at_s": 1.75,
+      "at_s": 1.56,
       "text": "Open Cases."
     },
     {
-      "at_s": 6.57,
+      "at_s": 6.2,
       "text": "Open a case."
     },
     {
-      "at_s": 12.2,
+      "at_s": 11.04,
       "text": "Choose + Task, fill in the title and the assignee, and choose Create task. (shown, not saved)"
     },
     {
-      "at_s": 16.73,
+      "at_s": 15.55,
       "text": "Choose Update status, pick Closed and give the closure reason. (shown, not saved)"
     }
   ],
@@ -27,6 +27,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:00:09.464Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:55:28.872Z",
+  "build": "32c31841f468"
 }

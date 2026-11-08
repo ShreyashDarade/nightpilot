@@ -1,17 +1,17 @@
 WEBVTT
 
 1
-00:00:01.840 --> 00:00:07.490
+00:00:01.450 --> 00:00:06.920
 Open AI agent safety.
 
 2
-00:00:07.490 --> 00:00:12.500
+00:00:06.920 --> 00:00:11.920
 Check the collector.
 
 3
-00:00:12.500 --> 00:00:18.310
+00:00:11.920 --> 00:00:17.740
 Register an agent: name, what it may do, where it may connect, decoys on. (shown, not saved: decoy credentials are never recorded)
 
 4
-00:00:18.310 --> 00:00:22.950
+00:00:17.740 --> 00:00:22.320
 Disable the agent with a reason, then enable it again. (shown, not saved)

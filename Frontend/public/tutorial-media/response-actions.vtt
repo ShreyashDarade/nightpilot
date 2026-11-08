@@ -1,17 +1,17 @@
 WEBVTT
 
 1
-00:00:01.770 --> 00:00:07.830
+00:00:01.850 --> 00:00:07.570
 Open Automation · Approvals. (cards that name a planted decoy credential or an e2e test host are blurred)
 
 2
-00:00:07.830 --> 00:00:12.370
+00:00:07.570 --> 00:00:12.090
 As a manager, write a Decision rationale if you like, and hold "Hold to approve". (shown, not approved)
 
 3
-00:00:12.370 --> 00:00:16.100
+00:00:12.090 --> 00:00:15.800
 Hold to execute. (shown, not executed)
 
 4
-00:00:16.100 --> 00:00:41.180
+00:00:15.800 --> 00:00:40.830
 In History, choose Release host on a confirmed isolation. (the isolate-and-release flow itself is proven in the release-host spec)

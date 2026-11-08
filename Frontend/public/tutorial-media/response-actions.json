@@ -1,21 +1,21 @@
 {
   "id": "response-actions",
-  "duration_s": 41.18,
+  "duration_s": 40.83,
   "steps": [
     {
-      "at_s": 1.77,
+      "at_s": 1.85,
       "text": "Open Automation · Approvals. (cards that name a planted decoy credential or an e2e test host are blurred)"
     },
     {
-      "at_s": 7.83,
+      "at_s": 7.57,
       "text": "As a manager, write a Decision rationale if you like, and hold \"Hold to approve\". (shown, not approved)"
     },
     {
-      "at_s": 12.37,
+      "at_s": 12.09,
       "text": "Hold to execute. (shown, not executed)"
     },
     {
-      "at_s": 16.1,
+      "at_s": 15.8,
       "text": "In History, choose Release host on a confirmed isolation. (the isolate-and-release flow itself is proven in the release-host spec)"
     }
   ],
@@ -30,6 +30,6 @@
     "an approved action to execute (none on a real host on this tenant): none on a real host",
     "a Release host button: locator.scrollIntoViewIfNeeded: Timeout 20000ms exceeded."
   ],
-  "recorded_at": "2026-11-08T14:24:11.934Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:58:17.640Z",
+  "build": "32c31841f468"
 }

@@ -1,21 +1,21 @@
 {
   "id": "detection-rules",
-  "duration_s": 42.78,
+  "duration_s": 42.39,
   "steps": [
     {
-      "at_s": 1.79,
+      "at_s": 1.58,
       "text": "Open Detection rules and choose Import Sigma. (shown, not imported: an existing rule is used below)"
     },
     {
-      "at_s": 9.07,
+      "at_s": 8.76,
       "text": "Open the rule and choose Run tests."
     },
     {
-      "at_s": 13.59,
+      "at_s": 13.24,
       "text": "Choose Request promotion; a different manager chooses Approve promotion. (shown, not changed)"
     },
     {
-      "at_s": 18.11,
+      "at_s": 17.7,
       "text": "Check the Licence line; an administrator can choose Set licence once, from recorded provenance. (shown, not saved: a licence cannot be changed afterwards)"
     }
   ],
@@ -29,6 +29,6 @@
   "unverified": [
     "the Set licence dialog (only on a rule with no licence): locator.click: Timeout 20000ms exceeded."
   ],
-  "recorded_at": "2026-11-08T14:04:17.990Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:59:04.190Z",
+  "build": "32c31841f468"
 }

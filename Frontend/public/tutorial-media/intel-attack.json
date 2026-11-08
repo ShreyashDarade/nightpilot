@@ -1,17 +1,17 @@
 {
   "id": "intel-attack",
-  "duration_s": 21.25,
+  "duration_s": 19.55,
   "steps": [
     {
-      "at_s": 1.51,
+      "at_s": 1.42,
       "text": "Open Intelligence and look up an IP, domain, hash or CVE."
     },
     {
-      "at_s": 9.33,
+      "at_s": 8.94,
       "text": "Open the ATT&CK tab."
     },
     {
-      "at_s": 15.94,
+      "at_s": 14.49,
       "text": "Open a technique."
     }
   ],
@@ -23,6 +23,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:05:08.964Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:59:49.563Z",
+  "build": "32c31841f468"
 }

@@ -1,17 +1,17 @@
 {
   "id": "release-readiness",
-  "duration_s": 31.02,
+  "duration_s": 20.8,
   "steps": [
     {
-      "at_s": 1.79,
+      "at_s": 1.3,
       "text": "Open Release readiness."
     },
     {
-      "at_s": 19.58,
+      "at_s": 9.38,
       "text": "Read the Running build, Database migrations, Scheduled backup, WAL archiving, Base backup (WAL-G), TLS certificate and Data volume rows."
     },
     {
-      "at_s": 25.04,
+      "at_s": 14.82,
       "text": "Open About and licences from the account menu."
     }
   ],
@@ -23,6 +23,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:07:37.741Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T17:01:24.384Z",
+  "build": "32c31841f468"
 }

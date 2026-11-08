@@ -1,21 +1,21 @@
 {
   "id": "incidents",
-  "duration_s": 21.37,
+  "duration_s": 19.94,
   "steps": [
     {
-      "at_s": 1.88,
+      "at_s": 1.5,
       "text": "Open Incidents."
     },
     {
-      "at_s": 6.88,
+      "at_s": 6.15,
       "text": "Open an incident."
     },
     {
-      "at_s": 12.79,
+      "at_s": 11.49,
       "text": "Open one of its linked alerts."
     },
     {
-      "at_s": 16.32,
+      "at_s": 15.02,
       "text": "Open Pages from the navigation."
     }
   ],
@@ -27,6 +27,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:00:34.131Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:55:51.116Z",
+  "build": "32c31841f468"
 }

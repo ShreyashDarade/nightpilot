@@ -1,21 +1,21 @@
 {
   "id": "users-roles",
-  "duration_s": 22.6,
+  "duration_s": 21.59,
   "steps": [
     {
-      "at_s": 1.67,
+      "at_s": 1.24,
       "text": "Open Administration · Users. (no personal e-mail is shown: the scan accounts only)"
     },
     {
-      "at_s": 7.71,
+      "at_s": 6.68,
       "text": "Change a user's role, for example to or from Administrator. (shown, not changed)"
     },
     {
-      "at_s": 12.19,
+      "at_s": 11.17,
       "text": "Choose Invite user and set Role to \"Service account (sends data only)\". (shown, not saved)"
     },
     {
-      "at_s": 17.65,
+      "at_s": 16.62,
       "text": "Open the SCIM tokens tab. (a token is never created on camera)"
     }
   ],
@@ -27,6 +27,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:07:03.653Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T17:01:01.748Z",
+  "build": "32c31841f468"
 }

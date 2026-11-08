@@ -1,21 +1,21 @@
 {
   "id": "repository-scan",
-  "duration_s": 28.13,
+  "duration_s": 22.95,
   "steps": [
     {
-      "at_s": 1.87,
+      "at_s": 1.49,
       "text": "Open Repository scan and paste the https address of a public repository (Option 1)."
     },
     {
-      "at_s": 6.25,
+      "at_s": 5.32,
       "text": "Choose Scan this address."
     },
     {
-      "at_s": 9.28,
+      "at_s": 8.32,
       "text": "Read the result."
     },
     {
-      "at_s": 24.15,
+      "at_s": 18.96,
       "text": "Read what the page says about a result with no findings."
     }
   ],
@@ -27,6 +27,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T14:01:34.939Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:56:42.855Z",
+  "build": "32c31841f468"
 }

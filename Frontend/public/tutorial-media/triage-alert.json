@@ -1,25 +1,25 @@
 {
   "id": "triage-alert",
-  "duration_s": 47.51,
+  "duration_s": 46.63,
   "steps": [
     {
-      "at_s": 3.01,
+      "at_s": 3.52,
       "text": "Open Alerts and search for a host name or a technique."
     },
     {
-      "at_s": 7.35,
+      "at_s": 7.63,
       "text": "Use the Detection source dropdown and choose \"TriagePilot detector\"."
     },
     {
-      "at_s": 12.83,
+      "at_s": 12.46,
       "text": "Open an alert."
     },
     {
-      "at_s": 37.8,
+      "at_s": 36.92,
       "text": "Read the Risk score panel (its Score components), then the evidence."
     },
     {
-      "at_s": 43.55,
+      "at_s": 42.66,
       "text": "Decide: Escalate to case, Start AI investigation, or set the alert status to Closed. (shown, not changed)"
     }
   ],
@@ -31,6 +31,6 @@
   "fell_back": null,
   "note": null,
   "unverified": [],
-  "recorded_at": "2026-11-08T13:58:58.338Z",
-  "build": "7c8ba5b0ad41"
+  "recorded_at": "2026-11-08T16:54:24.088Z",
+  "build": "32c31841f468"
 }

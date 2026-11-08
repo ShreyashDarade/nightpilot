@@ -6,6 +6,7 @@ import { Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
 import { Button } from '@/components/ui/button';
 import { EmptyState, LoadingRows } from '@/components/ui/feedback';
+import { DEVELOPER_DOCS } from '@/lib/domain/markdown';
 import {
   TUTORIALS, isVideoResponse, parseTimings, stepAt, tutorialById, tutorialCaptionsUrl, tutorialGroups, tutorialTimingsUrl, tutorialVideoUrl, type Tutorial, type TutorialTimings,
 } from '@/lib/domain/tutorials';
@@ -43,6 +44,18 @@ export function TutorialsPage() {
             </ul>
           </section>
         ))}
+        <section aria-labelledby="tg-developers" data-testid="developer-tutorials">
+          <h2 id="tg-developers" className="label-caps mb-2">For developers (text and runnable examples, no video)</h2>
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {DEVELOPER_DOCS.map((d, n) => (
+              <li key={d.slug} className="glass flex flex-col p-4" data-developer-doc={d.slug}>
+                <h3 className="font-display text-base font-semibold"><Link to="/tutorials/docs/$docId" params={{ docId: d.slug }} className="hover:text-cyan-text hover:underline">{n + 1}. {d.title}</Link></h3>
+                <p className="mt-2 flex-1 text-sm text-muted">{d.summary}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-subtle"><Link to="/tutorials/docs" className="text-cyan-text underline">Overview and downloadable scripts</Link></p>
+        </section>
       </div>
     </>
   );

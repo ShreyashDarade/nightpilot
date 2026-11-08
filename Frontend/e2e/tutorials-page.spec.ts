@@ -40,6 +40,18 @@ test('tutorials: listed from the navigation and the account menu, each opens wit
     test.info().annotations.push({ type: 'unverified', description: `the recording of ${id} is not on this stack yet (the file answered ${head.type || 'nothing'}); the player was not exercised` });
   }
 
+  // the developer tutorials: five cards, each opens its text with runnable code blocks, and a missing file is an error, not an empty page
+  await goTo(page, '/tutorials', /Tutorials/);
+  await expect(page.locator('li[data-developer-doc]')).toHaveCount(5);
+  await page.locator('li[data-developer-doc]').first().getByRole('link').click();
+  await expect(page.getByRole('heading', { name: /Sign in and call the API/ }).first()).toBeVisible();
+  await expect(page.getByTestId('doc-unavailable')).toHaveCount(0);
+  expect(await page.getByTestId('doc-code').count(), 'the examples are shown as code blocks').toBeGreaterThan(3);
+  await expect(page.getByRole('link', { name: 'Send events, and sign them' })).toBeVisible(); // the "Next" link
+  const doc = await page.evaluate(async () => { const r = await fetch('/tutorial-docs/scripts/webhook_verifier.py', { cache: 'no-cache' }); return { status: r.status, type: r.headers.get('content-type') ?? '' }; });
+  expect(doc.status).toBe(200);
+  expect(doc.type).not.toMatch(/html/);
+
   // a tutorial that does not exist says so
   await goTo(page, '/tutorials/no-such-tutorial', /Tutorials/);
   await expect(page.getByText('No such tutorial')).toBeVisible();

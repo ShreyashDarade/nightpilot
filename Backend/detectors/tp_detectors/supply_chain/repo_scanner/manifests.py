@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import bisect
 import configparser
+import html
 import json
 import posixpath
 import re
@@ -57,6 +58,34 @@ _MSBUILD_PROPS = {"directory.packages.props", "directory.build.props", "director
 _REQ_FILE = re.compile(r"^(?:.+[-_.])?requirements(?:[-_.].+)?\.(?:txt|in)$", re.I)
 
 
+# a TOML / INI `key =` or `key:` line (quoted or bare); the key is everything before the first quote / blank / `=` / `:` that ends it, like the per-key pattern this replaces
+_KEY_LINE = re.compile(r"""^[ \t]*["']?([^\s"'=:]+(?:[ \t]+[^\s"'=:]+)*)["']?[ \t]*[=:]""", re.M)
+# an XML attribute that names a package (`Include`, `Update`, `id`), double- or single-quoted
+_PKG_ATTR = re.compile(r"""\b(Include|Update|id)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+
+
+def _attr_offsets(text: str, attrs: tuple[str, ...]) -> dict[str, list[int]]:
+    """Name -> the offsets of every `Include="name"` / `Update="name"` / `id="name"` in the text, built in ONE pass (a regex compiled and searched per element was 105 s for 589 KB)."""
+    want = {a.lower() for a in attrs}
+    out: dict[str, list[int]] = {}
+    for m in _PKG_ATTR.finditer(text):
+        if m.group(1).lower() in want:
+            val = m.group(2) if m.group(2) is not None else m.group(3)
+            out.setdefault(html.unescape(val) if "&" in val else val, []).append(m.start())
+    return out
+
+
+def _next_offset(offsets: dict[str, list[int]], cursor: dict[str, int], name: str) -> int:
+    """The next unused occurrence of `name` in document order (elements are visited in document order), else its first one, else -1."""
+    offs = offsets.get(name)
+    if not offs:
+        return -1
+    j = bisect.bisect_left(offs, cursor.get(name, 0))
+    p = offs[j] if j < len(offs) else offs[0]
+    cursor[name] = p + 1
+    return p
+
+
 class _Unparseable(Exception):
     """A manifest that is not valid for its format; the message says why and is safe to show."""
 
@@ -70,6 +99,8 @@ class _Ctx:
         self.deps: list[Dependency] = []
         self.findings: list[ScanFinding] = []
         self._nl: list[int] | None = None
+        self._keys: dict[str, list[int]] | None = None
+        self._lines: list[str] | None = None
         self._rule_counts: dict[str, int] = {}
 
     def line_at(self, offset: int) -> int:
@@ -88,13 +119,20 @@ class _Ctx:
 
     def key_line(self, key: str, after: int = 0) -> int:
         """Line of a TOML / INI style `key =` (quoted or bare) at or after `after`; falls back to the first occurrence of the text."""
-        rx = re.compile(r'^[ \t]*["\']?' + re.escape(key) + r'["\']?[ \t]*[=:]', re.M)
-        m = rx.search(self.text, after) or rx.search(self.text)
-        return self.line_at(m.start()) if m else self.line_of(key, after)
+        if self._keys is None:  # ONE pass over the text for every key: a pattern compiled and searched per key was 37 s for a 398 KB pyproject.toml
+            self._keys = {}
+            for m in _KEY_LINE.finditer(self.text):
+                self._keys.setdefault(m.group(1), []).append(m.start())
+        offs = self._keys.get(key)
+        if offs:
+            j = bisect.bisect_left(offs, after)
+            return self.line_at(offs[j] if j < len(offs) else offs[0])
+        return self.line_of(key, after)
 
     def line_text(self, line: int) -> str:
-        lines = self.text.splitlines()
-        return lines[line - 1] if 0 < line <= len(lines) else ""
+        if self._lines is None:  # split once: splitting per call was quadratic (8,000 git dependencies = 5 s)
+            self._lines = self.text.splitlines()
+        return self._lines[line - 1] if 0 < line <= len(self._lines) else ""
 
     def dep(self, ecosystem: str, name: str, version: str | None, spec: str, line: int, kind: str = "direct") -> None:
         self.deps.append(Dependency(ecosystem, name, version, spec, self.path, line, kind))
@@ -812,20 +850,20 @@ def _nuget_version(ctx: _Ctx, name: str, version: str, line: int, snippet: str) 
 
 def _parse_packages_config(ctx: _Ctx, f: RepoFile) -> None:
     root = _xml_root(f, ctx)
-    cursor = 0
+    offsets = _attr_offsets(ctx.text, ("id",))
+    cursor: dict[str, int] = {}
     for el in root.iter():
         if _local(el.tag) != "package" or "id" not in el.attrib:
             continue
         name, version = el.attrib["id"], el.attrib.get("version", "")
-        p = ctx.text.find(f'"{name}"', cursor)
-        if p >= 0:
-            cursor = p + 1
-        line = ctx.line_at(p) if p >= 0 else ctx.line_of(name)
+        p = _next_offset(offsets, cursor, name)
+        line = ctx.line_at(p) if p >= 0 else 0
         ctx.dep("NuGet", name, _nuget_version(ctx, name, version, line, f'<package id="{name}" version="{version}"/>'), version, line, "dev" if el.attrib.get("developmentDependency", "").lower() == "true" else "direct")
 
 
 def _parse_msbuild_project(ctx: _Ctx, f: RepoFile) -> None:
     root = _xml_root(f, ctx)
+    offsets = _attr_offsets(ctx.text, ("Include", "Update"))
     cursor: dict[str, int] = {}
     for el in root.iter():
         tag = _local(el.tag)
@@ -839,11 +877,8 @@ def _parse_msbuild_project(ctx: _Ctx, f: RepoFile) -> None:
             for child in el:
                 if _local(child.tag) == "Version" and child.text:
                     version = child.text
-        rx = re.compile(r'(?:Include|Update)\s*=\s*"' + re.escape(name) + '"')
-        m = rx.search(ctx.text, cursor.get(name, 0)) or rx.search(ctx.text)
-        if m:
-            cursor[name] = m.end()
-        line = ctx.line_at(m.start()) if m else 0
+        p = _next_offset(offsets, cursor, name)
+        line = ctx.line_at(p) if p >= 0 else 0
         priv = el.attrib.get("PrivateAssets", "").lower() == "all" or tag == "GlobalPackageReference"
         ver = _nuget_version(ctx, name, version, line, f'{tag} Include="{name}" Version="{version}"') if version else None
         ctx.dep("NuGet", name, ver, version or "", line, "dev" if priv and not version else "direct")
@@ -878,6 +913,8 @@ def parse_dependencies(repo: Repository) -> tuple[list[Dependency], list[ScanFin
     deps: list[Dependency] = []
     findings: list[ScanFinding] = []
     for f in repo.files:
+        if "node_modules" in f.path.split("/")[:-1]:
+            continue  # an installed package's own package.json is read for its install scripts only; its dependencies are not this repository's manifest
         parser = _parser_for(f.path)
         if parser is None:
             continue

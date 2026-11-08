@@ -93,7 +93,10 @@ def parse_timestamp(value: Any) -> datetime | None:
             dt = datetime.fromisoformat(text)
         except ValueError:
             return None
-        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+        try:
+            return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+        except (OverflowError, ValueError):  # "9999-12-31T23:59:59-23:59": the UTC conversion leaves the representable range
+            return None
     return None
 
 

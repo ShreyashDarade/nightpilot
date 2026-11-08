@@ -95,6 +95,7 @@ class _Lines:
     def __init__(self, text: str) -> None:
         self.text = text
         self._starts: list[int] | None = None
+        self._split: list[str] | None = None
 
     def line_at(self, offset: int) -> int:
         if self._starts is None:
@@ -108,22 +109,84 @@ class _Lines:
         return self.line_at(i) if i >= 0 else 1
 
     def text_of(self, line: int) -> str:
-        ls = self.text.splitlines()
-        return ls[line - 1] if 0 < line <= len(ls) else ""
+        if self._split is None:
+            self._split = self.text.splitlines()
+        return self._split[line - 1] if 0 < line <= len(self._split) else ""
 
 
-_JSONC_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', re.S)
-_JSONC_COMMA = re.compile(r'"(?:[^"\\\n]|\\.)*"|,(?=\s*[}\]])', re.S)
+_JSONC_TOKEN = re.compile(r'"|//|/\*')
+_JSON_STR_END = re.compile(r'["\\\n]')
+_JSONC_COMMA_TOKEN = re.compile(r'"|,')
+_WS = re.compile(r"\s*")
+
+
+def _string_end(s: str, start: int) -> int:
+    """Offset just after the JSON string whose opening quote is at `start`; ValueError when it never closes on its line (json.loads would refuse it as well). One pass, never backtracks."""
+    j = start + 1
+    while True:
+        m = _JSON_STR_END.search(s, j)
+        if m is None or m.group() == "\n":
+            raise ValueError("unterminated string")
+        if m.group() == "\\":
+            j = m.start() + 2
+            continue
+        return m.end()
+
+
+def _strip_comments(s: str) -> str:
+    out: list[str] = []
+    i = 0
+    while True:
+        m = _JSONC_TOKEN.search(s, i)
+        if m is None:
+            out.append(s[i:])
+            return "".join(out)
+        out.append(s[i:m.start()])
+        tok = m.group()
+        if tok == '"':
+            end = _string_end(s, m.start())
+            out.append(s[m.start():end])
+            i = end
+        elif tok == "//":
+            nl = s.find("\n", m.end())
+            i = len(s) if nl < 0 else nl  # the newline itself stays
+        else:
+            close = s.find("*/", m.end())
+            if close < 0:
+                raise ValueError("unterminated comment")
+            out.append("\n" * s.count("\n", m.start(), close))  # newlines kept so lines still map
+            i = close + 2
+
+
+def _strip_trailing_commas(s: str) -> str:
+    out: list[str] = []
+    i = 0
+    while True:
+        m = _JSONC_COMMA_TOKEN.search(s, i)
+        if m is None:
+            out.append(s[i:])
+            return "".join(out)
+        out.append(s[i:m.start()])
+        if m.group() == '"':
+            end = _string_end(s, m.start())
+            out.append(s[m.start():end])
+            i = end
+        else:
+            nxt = _WS.match(s, m.end()).end()
+            if nxt < len(s) and s[nxt] in "}]":
+                i = m.end()  # a trailing comma is dropped
+            else:
+                out.append(",")
+                i = m.end()
 
 
 def _jsonc(text: str) -> Any:
-    """Parse JSON with comments and trailing commas (tsconfig / VS Code style). Raises ValueError. Newlines inside comments are kept so offsets still map to lines (not needed for json.loads)."""
+    """Parse JSON with comments and trailing commas (tsconfig / VS Code style). Raises ValueError. Linear in the text length: both passes are single scans that never restart at an
+    earlier offset (a comment regex with a lazy body re-scans to the end of the file from every unterminated comment opener: 9 s for a 48 KB file). Newlines inside comments are kept."""
     if len(text) > _MAX_TEXT:
         raise ValueError("file too large for JSONC parsing")
     s = text.lstrip("﻿")
-    s = _JSONC_COMMENT.sub(lambda m: m.group(0) if m.group(0).startswith('"') else "\n" * m.group(0).count("\n"), s)
-    s = _JSONC_COMMA.sub(lambda m: m.group(0) if m.group(0).startswith('"') else "", s)
-    return json.loads(s)
+    return json.loads(_strip_trailing_commas(_strip_comments(s)))
 
 
 def _command_strings(value: Any) -> list[tuple[str | None, str]]:
@@ -369,12 +432,15 @@ def _scan_pyproject(s: _Scan, f: RepoFile) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ (3) MSBuild
-_MS_TARGET = re.compile(r"<Target\b([^>]{0,2000})>", re.I)
-_MS_EXEC = re.compile(r"<Exec\b([^>]{0,6000})>", re.I)
+# `<` cannot occur inside an XML tag, so every attempt below stops at the next tag: a run of unterminated tags costs one pass, not (tags x window).
+_MS_TARGET = re.compile(r"<Target\b([^<>]{0,2000})>", re.I)
+_MS_EXEC = re.compile(r"<Exec\b([^<>]{0,6000})>", re.I)
 _MS_COMMAND = re.compile(r"""\bCommand\s*=\s*(["'])(.{0,4000}?)\1""", re.S | re.I)
-_MS_EVENT = re.compile(r"<(PreBuildEvent|PostBuildEvent)>(.{0,6000}?)</\1>", re.S | re.I)
-_MS_INLINE = re.compile(r"<UsingTask\b[^>]{0,2000}TaskFactory\s*=\s*[\"'](?:Roslyn)?CodeTaskFactory[\"']", re.I | re.S)
-_MS_ATTR = re.compile(r"""\b(Name|BeforeTargets|AfterTargets|DependsOnTargets)\s*=\s*(["'])(.*?)\2""", re.S)
+_MS_EVENT_OPEN = re.compile(r"<(PreBuildEvent|PostBuildEvent)>", re.I)
+_MS_EVENT_CLOSE = re.compile(r"</(PreBuildEvent|PostBuildEvent)>", re.I)
+_MS_EVENT_MAX = 6000
+_MS_INLINE = re.compile(r"<UsingTask\b[^<>]{0,2000}TaskFactory\s*=\s*[\"'](?:Roslyn)?CodeTaskFactory[\"']", re.I | re.S)
+_MS_ATTR = re.compile(r"""\b(Name|BeforeTargets|AfterTargets|DependsOnTargets)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _MS_SUFFIXES = (".csproj", ".vbproj", ".fsproj", ".targets", ".props", ".vcxproj", ".proj")
 
 
@@ -401,20 +467,30 @@ def _scan_msbuild(s: _Scan, f: RepoFile) -> None:
         i = bisect.bisect_right([t[0] for t in targets], m.start()) - 1
         tgt: dict[str, str] = {}
         if i >= 0 and bisect.bisect_right(ends, targets[i][0]) == bisect.bisect_right(ends, m.start()):
-            tgt = {a.group(1): a.group(3) for a in _MS_ATTR.finditer(targets[i][1])}
+            tgt = {a.group(1): (a.group(2) if a.group(2) is not None else a.group(3)) for a in _MS_ATTR.finditer(targets[i][1])}
         when = (f" in target `{tgt.get('Name', '?')}`" + (f" (BeforeTargets={tgt['BeforeTargets']})" if "BeforeTargets" in tgt else "") + (f" (AfterTargets={tgt['AfterTargets']})" if "AfterTargets" in tgt else "")) if tgt else ""
         auto = bool(tgt) and ("BeforeTargets" in tgt or "AfterTargets" in tgt or tgt.get("Name", "") in ("BeforeBuild", "AfterBuild", "BeforeCompile", "AfterCompile", "BeforeResolveReferences"))
         n = lines.line_at(m.start())
         s.add("SC-HOOK-020", sev, "build_hook", f.path, n, "<Exec Command=\"" + cmd + "\" />",
               f"An MSBuild `Exec` task{when} runs `{clip(cmd, 100)}` during the build ({'hooked into the build automatically' if auto else 'when that target is run'}): it executes on the machine of anyone who builds this project. It " + "; ".join(reasons) + ".",
               hook="Exec", target=tgt.get("Name"), command=cmd[:500])
-    for m in _MS_EVENT.finditer(text):
-        cmd = m.group(2).strip()
+    closes: dict[str, list[tuple[int, int]]] = {"prebuildevent": [], "postbuildevent": []}  # every closing tag, found in ONE pass; each opening tag then bisects for its own
+    for c in _MS_EVENT_CLOSE.finditer(text):
+        closes[c.group(1).lower()].append((c.start(), c.end()))
+    starts = {k: [p for p, _ in v] for k, v in closes.items()}
+    for count, m in enumerate(_MS_EVENT_OPEN.finditer(text)):
+        if count >= 2000:
+            break
+        k = m.group(1).lower()
+        j = bisect.bisect_left(starts[k], m.end())
+        if j >= len(starts[k]) or starts[k][j] - m.end() > _MS_EVENT_MAX:
+            continue  # never closed within the window: not an event
+        cmd = text[m.end():starts[k][j]].strip()
         if not cmd:
             continue
         sev, reasons = _ms_severity(cmd)
         n = lines.line_at(m.start())
-        s.add("SC-HOOK-022", sev, "build_hook", f.path, n, m.group(0),
+        s.add("SC-HOOK-022", sev, "build_hook", f.path, n, text[m.start():closes[k][j][1]],
               f"The {m.group(1)} runs `{clip(cmd, 100)}` as part of every build of this project, on the builder's machine. It " + "; ".join(reasons) + ".", hook=m.group(1), command=cmd[:500])
     for m in _MS_INLINE.finditer(text):
         n = lines.line_at(m.start())

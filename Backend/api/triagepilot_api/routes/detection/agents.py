@@ -453,13 +453,17 @@ def _collector_status(ctx: RequestContext) -> CollectorStatus:
 
 @router.post("/agents/collector/heartbeat", response_model=Envelope[CollectorAck], dependencies=[Depends(limit("ingest"))])
 def collector_heartbeat(body: CollectorHeartbeat, ctx: RequestContext = Depends(current)):
-    """The collector's own report (every 30 s). It needs the same permission as the events it ships (``ingest:write``); the heartbeat itself is not audited (it would be one row every 30 s)."""
+    """The collector's own report (every 30 s). It needs the same permission as the events it ships (``ingest:write``). The heartbeat itself is not audited (it would be one row every 30 s), but
+    the two changes that matter are: a collector id seen for the first time (``agent_collector.register``) and a collector that reports a different version (``agent_collector.version_change``)."""
     ctx.require(Permission.INGEST_WRITE, "agent_collector")
     now = utcnow()
     row = ctx.db.get(AgentCollectorRow, (ctx.tenant_id, body.collector_id))
     if row is None:
         row = AgentCollectorRow(tenant_id=ctx.tenant_id, collector_id=body.collector_id)
         ctx.db.add(row)
+        ctx.audit("agent_collector.register", f"collector:{body.collector_id}", {"version": body.version, "sources": [s.name for s in body.sources][:20]})
+    elif row.version != body.version:
+        ctx.audit("agent_collector.version_change", f"collector:{body.collector_id}", {"from": row.version, "to": body.version})
     row.version, row.started_at, row.last_seen_at = body.version, _when(body.started_at), now
     row.ship_state, row.last_ship_at = body.ship_state, _when(body.last_ship_at)
     row.queue_depth, row.shipped_total = min(body.queue_depth, _INT_MAX), min(body.shipped_total, _INT_MAX)

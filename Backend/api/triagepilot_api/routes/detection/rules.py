@@ -286,7 +286,7 @@ def test_rule(rule_id: str, ctx: RequestContext = Depends(current)):
     if not passed:
         r.promotion = None  # a rule that no longer passes cannot be mid-promotion
     r.updated_at = utcnow()
-    ctx.audit("rule.test", f"rule:{r.id}", {"passed": passed, "version": r.version, "fixtures": len(fixtures)}, result="success" if passed else "failure")
+    ctx.audit("rule.test", f"rule:{r.id}", {"outcome": "passed" if passed else "failed", "version": r.version, "fixtures": len(fixtures)}, result="success" if passed else "failure")  # (the key is not called "passed": the audit redactor masks every key containing "pass")
     ctx.db.flush()
     return ok(ctx, _with_runtime(ctx, r, with_yaml=True))
 

@@ -285,7 +285,7 @@ def create_connector(body: ConnectorCreate, request: Request, ctx: RequestContex
     )
     ctx.db.add(row)
     ctx.db.flush()
-    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "has_secret": bool(ref), "has_indexer_auth": bool(body.indexer_secret), "config_keys": sorted(config)})
+    ctx.audit("connector.create", f"connector:{cid}", {"type": body.type, "auth_configured": bool(ref), "has_indexer_auth": bool(body.indexer_secret), "config_keys": sorted(config)})
     return ok(ctx, connector_out(row, has_indexer_secret=bool(body.indexer_secret)))
 
 

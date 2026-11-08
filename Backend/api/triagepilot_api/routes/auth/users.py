@@ -128,7 +128,7 @@ def create_user(body: CreateUser, request: Request, ctx: RequestContext = Depend
     if body.role == "admin":
         check_reauth(ctx, request, required=True, resource="users")
     user, m = ua.create(ctx.db, ctx.tenant_id, email=body.email, display_name=body.display_name, role=body.role, password=body.password)
-    ctx.audit("admin.user.create", f"user:{user.id}", {"email": user.email, "role": m.role, "local_password": body.password is not None})
+    ctx.audit("admin.user.create", f"user:{user.id}", {"email": user.email, "role": m.role, "local_login": body.password is not None})
     out = _out(user, m)
     idem_store(ctx, "user.create", key, h, 201, out.model_dump(mode="json"))
     return ok(ctx, out)

@@ -173,18 +173,20 @@ def stage_implant(args: argparse.Namespace) -> int:
     if not ca.is_file():
         raise NotReady("deploy/prod/certs/caddy-root.crt is missing (scripts/loadtest/run.sh exports it)")
     t0 = datetime.now(UTC)
-    cmd = [sys.executable, str(ROOT / "scripts/datasets/replay.py"), "--data", str(ROOT / "data/datasets"), "--to-ingest", BASE, "--atomic", "--evtx-all", "--compound", "--ingest-email", "manager@a.scan.example",
+    cmd = [sys.executable, str(ROOT / "scripts/datasets/replay.py"), "--data", str(ROOT / "data/datasets"), "--to-ingest", BASE, "--atomic", "--evtx-all", "--compound", "--ingest-email", f"manager@{args.tenant}.scan.example",
            "--ingest-password-file", str(PWFILE), "--ingest-ca-file", str(ca), "--ingest-resolve", "triagepilot.localhost=127.0.0.1", "--only", *args.only]
     r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     print(r.stdout[-1500:])
     if r.returncode != 0:
         print(r.stderr[-800:], file=sys.stderr)
         raise SystemExit("replay.py --to-ingest failed")
-    t = login()
+    t = login(args.tenant)
+    signed_in = time.time()
     expected = set(args.expect or [])
     deadline = time.time() + args.wait
     while True:   # the intake queue drains at about 240 events/s: poll until every expected detector has a finding, or the wait is over
-        t = login()
+        if time.time() - signed_in > 600:   # the token lives 15 minutes; signing in on every poll trips the login rate limit when another lane is signing in too
+            t, signed_in = login(args.tenant), time.time()
         st, d = call(BASE, "GET", "/v1/findings?limit=200", t)
         page = need(st, d, "GET /v1/findings")
         rows = [f for f in (page.get("items", []) if isinstance(page, dict) else page) if f.get("created_at", "") >= t0.isoformat()[:19]]
@@ -471,6 +473,7 @@ def main() -> int:
     ap.add_argument("--expect-file", help="repo-scan: a file in the repo that MUST be reported (check it in the repo yourself first)")
     ap.add_argument("--expect-text", help="repo-scan: text the finding must mention")
     ap.add_argument("--wait", type=int, default=120, help="seconds to wait for findings / the scan")
+    ap.add_argument("--tenant", default="a", help="implant: the scan tenant key whose manager and admin accounts are used (a = tnt_scan_a, c = tnt_scan_c, ...)")
     a = ap.parse_args()
     if a.stage == "webhook" and a.collect:
         return stage_webhook_collect(a)

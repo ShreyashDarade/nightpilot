@@ -7,6 +7,7 @@
 #
 # Nothing of the live stack is touched: its own containers, network and volumes are not used. It creates and removes: container tp-gate-pg, network tpgate-net, the snapshot directory /var/tmp/tp-gate-<commit>
 # (kept until the next run so the logs can be read; a few hundred MB with node_modules and the python environment; the next run replaces it). Output: <repo>/deploy/prod/out/gate/gate_<UTC>.json (+ per-step logs).
+# tests/ (git-ignored) and, if the commit lacks it, scripts/gate/run_gate.py are copied from the working tree into the snapshot: say so when you quote the verdict.
 # CPU/memory: 3 CPUs, 4 GB. Real capture blobs are read from <repo>/data (mounted read-only) because `git archive` does not carry them.
 set -u
 R=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,6 +22,10 @@ say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
 : > "$LOG"
 say "gate rehearsal on commit $COMMIT (repo $R); free space: $(df -h /var/lib/docker | tail -1 | awk '{print $4}') in the docker store"
 rm -rf "$D"; mkdir -p "$D"; (cd "$R" && git archive "$COMMIT") | tar -x -C "$D" || { say "git archive failed"; exit 2; }
+# tests/ is git-ignored (a decision of the project owner), so the archive has no test suites: they come from the WORKING TREE. The same goes for scripts/gate/run_gate.py if the commit does not have it yet.
+if [ ! -d "$D/tests" ]; then cp -r "$R/tests" "$D/tests" || { say "could not copy tests/ from the working tree"; exit 2; }; say "tests/ taken from the working tree (git-ignored): $(find "$D/tests" -type f -name '*.py' | wc -l) python files; the verdict covers THESE tests, not a committed copy"; fi
+if [ ! -f "$D/scripts/gate/run_gate.py" ]; then mkdir -p "$D/scripts/gate" && cp "$R/scripts/gate/run_gate.py" "$D/scripts/gate/run_gate.py" && say "scripts/gate/run_gate.py taken from the working tree (not in the commit)"; fi
+for d in backend ai contract pg_rls traceability; do [ -d "$D/tests/$d" ] || say "WARNING: tests/$d is missing: that step would run nothing"; done
 say "snapshot: $(find "$D" -type f | wc -l) files in $D"
 # 1. throwaway PostgreSQL (data on tmpfs: nothing reaches the disk), roles from the stack's own init script
 PWD_DIR="$D/.pg"; mkdir -p "$PWD_DIR"

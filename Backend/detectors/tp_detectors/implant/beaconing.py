@@ -32,7 +32,7 @@ from tp_detectors.base import (
     stamp,
     window,
 )
-from tp_detectors.common import host_key, is_private_ip, iso, user_name
+from tp_detectors.common import bounded_key, host_key, is_private_ip, iso, user_name
 
 INFRA_PROCESSES = ["system", "lsass.exe", "dns.exe", "services.exe", "wininit.exe", "dfsr.exe", "dfssvc.exe", "ismserv.exe", "microsoft.activedirectory.webservices.exe", "ntoskrnl.exe"]
 INFRA_PORTS = [53, 88, 123, 135, 137, 138, 139, 389, 445, 464, 636, 3268, 3269, 5355]
@@ -89,7 +89,7 @@ class Beaconing(Detector):
             return []
         w = int(config["window_s"])
         key = f"{host}|{proc}|{dest}|{port}"
-        calls = state.append(f"conn:{key}", stamp(event), max_len=400, ttl_s=w)
+        calls = state.append(bounded_key(f"conn:{key}"), stamp(event), max_len=400, ttl_s=w)
         hosts_seen = state.append(f"dest:{dest}", {"t": epoch(event), "h": host}, max_len=200, ttl_s=w)
         if len(calls) < int(config["min_connections"]):
             return []
@@ -118,10 +118,10 @@ class Beaconing(Detector):
         if callers > int(config["rare_max_hosts"]):
             return []
         level = "high" if n >= 20 and cv <= 0.10 else "medium"
-        reported = state.get(f"reported:{key}")
+        reported = state.get(bounded_key(f"reported:{key}"))
         if reported == "high" or reported == level:
             return []
-        state.set(f"reported:{key}", level, ttl_s=w)
+        state.set(bounded_key(f"reported:{key}"), level, ttl_s=w)
         pick = ids if len(ids) <= 20 else ids[:10] + ids[-10:]
         user = user_name(event)
         return [self.finding(

@@ -16,7 +16,7 @@ from triagepilot_schemas import NormalizedEvent
 
 from tp_detectors.ai_agent._agents import any_agent
 from tp_detectors.base import SRC_AGENT, Detector, EntityRef, Finding, StateStore, Threshold, field_of
-from tp_detectors.common import host_key
+from tp_detectors.common import bounded_key, host_key
 
 
 def definition_hash(event: NormalizedEvent) -> str | None:
@@ -57,7 +57,7 @@ class ToolDrift(Detector):
         if not tool or digest is None:
             return []
         server = str(field_of(event, "server") or "-")
-        key = f"tool:{server.lower()}:{str(tool).lower()}"
+        key = bounded_key(f"tool:{server.lower()}:{str(tool).lower()}")
         known = state.get(key)
         state.set(key, {"hash": digest, "first_t": (known or {}).get("first_t", event.event_time.timestamp()), "id": event.id if known is None else known["id"]})
         if known is None or known["hash"] == digest:

@@ -10,6 +10,7 @@ What the real normalized events look like (probed on OTRF Mordor / APT3 captures
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 from collections.abc import Iterable
 from datetime import datetime
@@ -20,7 +21,7 @@ from triagepilot_schemas import NormalizedEvent
 
 from tp_detectors.base import StateStore, basename, entity_values, field_of, user_of
 
-__all__ = ["cmd_line", "exe_name", "glob_any", "host_key", "hex_mask", "iso", "is_private_ip", "norm_cmd", "once", "split_cmd", "user_name"]
+__all__ = ["bounded_key", "cmd_line", "exe_name", "glob_any", "host_key", "hex_mask", "iso", "is_private_ip", "norm_cmd", "once", "split_cmd", "user_name"]
 
 
 def host_key(event: NormalizedEvent) -> str | None:
@@ -97,8 +98,19 @@ def glob_any(value: str, patterns: Iterable[str]) -> bool:
     return any(fnmatchcase(v, p.lower()) for p in patterns)
 
 
+STATE_KEY_MAX = 200  # the API's detector_state key column (VARCHAR(200)); a longer key is cut there, so two keys that differ only in their tail would be the SAME key
+
+
+def bounded_key(key: str, limit: int = STATE_KEY_MAX) -> str:
+    """The key itself when it fits; otherwise its head plus a digest of the whole key, so keys built from event text (a command line, a pipe name, a decoy token) never collide by truncation."""
+    if len(key) <= limit:
+        return key
+    return key[: limit - 25] + "~" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+
+
 def once(state: StateStore, key: str, ttl_s: int) -> bool:
     """True the first time ``key`` is seen within ``ttl_s`` of event time, False afterwards: one finding per behaviour per period instead of one per repeated event."""
+    key = bounded_key(key)
     if state.get(key) is not None:
         return False
     state.set(key, 1, ttl_s=ttl_s)

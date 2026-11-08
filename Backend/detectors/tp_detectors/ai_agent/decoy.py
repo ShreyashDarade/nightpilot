@@ -55,7 +55,7 @@ class Decoy(Detector):
                 i = low.find(m.lower())
                 if i >= 0:
                     token = re.match(r"[\w\-.]+", text[i:])
-                    hit = (where, token.group(0) if token else m)
+                    hit = (where, (token.group(0) if token else m)[:100])  # the run of word characters after a marker is the sender's to make long: the title, key and fingerprint keep 100
                     break
             if hit:
                 break

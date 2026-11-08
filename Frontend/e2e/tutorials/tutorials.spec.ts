@@ -86,7 +86,7 @@ tutorialTest('cases', 'manager', async (t) => {
   }, 'shown, not saved');
   await t.step(3, async () => {
     await t.optional('the status dialog', async () => {
-      await page.getByRole('button', { name: /status/i }).first().click();
+      await page.getByRole('button', { name: /Update status|Reopen/ }).first().click();
       await t.pause(2500);
       await cancelDialog(page);
     });
@@ -218,8 +218,8 @@ tutorialTest('threat-hunting', 'analyst', async (t) => {
   const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=30')) ?? [];
   const host = alerts.find((a) => a.primary_entity?.kind === 'host')?.primary_entity?.value ?? '';
   await t.step(0, async () => { await go(page, '/hunting'); await t.optional('the host field', async () => { if (host) await page.getByLabel('Host').first().fill(host); }); await t.pause(2500); });
-  await t.step(1, async () => { await page.getByRole('button', { name: /^Run/ }).first().click(); await t.pause(5000); });
-  await t.step(2, async () => { await t.optional('the Save hunt dialog', async () => { await page.getByRole('button', { name: /Save/ }).first().click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
+  await t.step(1, async () => { await page.getByRole('button', { name: 'Run hunt' }).click(); await t.pause(5000); });
+  await t.step(2, async () => { await t.optional('the Save hunt dialog', async () => { await page.getByRole('button', { name: 'Save hunt' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
   await t.step(3, async () => { await t.optional('the history panel', async () => { await scrollTo(page, page.getByText('History').first()); }); await t.pause(3000); });
 });
 
@@ -247,7 +247,7 @@ tutorialTest('connectors', 'admin', async (t) => {
     await t.optional('the Credentials and TLS tab', async () => { await page.getByRole('tab', { name: /Credentials and TLS/ }).click(); });
     await t.pause(3500); // write-only: no credential value is ever on screen
   });
-  await t.step(3, async () => { await t.optional('the job history', async () => { await page.getByRole('tab', { name: /Jobs|History/ }).first().click(); }); await t.pause(3000); });
+  await t.step(3, async () => { await t.optional('the job history', async () => { await page.getByRole('tab', { name: 'Job history' }).click(); }); await t.pause(3000); });
 });
 
 tutorialTest('users-roles', 'admin', async (t) => {

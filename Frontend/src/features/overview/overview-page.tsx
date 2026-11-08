@@ -6,7 +6,7 @@ import { isShed } from '@/api/shed';
 import type { AlertSummary, Priority } from '@/api/types';
 import { Pill, SeverityBadge } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
-import { BusyIndicator, ErrorState, Skeleton } from '@/components/ui/feedback';
+import { BusyIndicator, EmptyState, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { AnimatedNumber, Sparkline } from '@/components/viz';
 import { cn } from '@/lib/ui/cn';
 import { durationShort, usd } from '@/lib/ui/format';
@@ -133,7 +133,7 @@ export function OverviewPage() {
       <div className="mb-4"><ProtectionStrip /></div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)]">
         <Panel title="Threat radar" icon={ShieldAlert} delay={0.02} bodyClassName="p-3">
-          {alertsQ.isLoading ? <Skeleton className="mx-auto aspect-square w-full max-w-[460px] rounded-full" /> : <ThreatRadar alerts={open} />}
+          {alertsQ.isLoading ? <Skeleton className="mx-auto aspect-square w-full max-w-[460px] rounded-full" /> : alertsQ.isError && !alertsQ.data ? <ErrorState error={alertsQ.error} compact onRetry={() => void alertsQ.refetch()} /> : <ThreatRadar alerts={open} />}
           <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
             {PRIORITIES.slice(0, 4).map((p) => (
               <li key={p}>
@@ -170,15 +170,15 @@ export function OverviewPage() {
             <Panel title="Open by priority" icon={Hourglass} delay={0.1}>
               <ul className="space-y-2">
                 {PRIORITIES.map((p) => {
-                  const n = o?.open_alerts_by_priority[p] ?? 0;
+                  const n = o ? (o.open_alerts_by_priority[p] ?? 0) : null; // no answer yet is a dash, never 0
                   const m = priorityMeta[p];
                   return (
                     <li key={p} className="flex items-center gap-3">
                       <SeverityBadge priority={p} className="w-[5.5rem] justify-start" />
                       <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-fg/10">
-                        <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(n / maxBar) * 100}%`, background: m.fill }} />
+                        <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${((n ?? 0) / maxBar) * 100}%`, background: m.fill }} />
                       </span>
-                      <span className="num w-7 text-right text-sm font-semibold">{n}</span>
+                      <span className="num w-7 text-right text-sm font-semibold">{n ?? '—'}</span>
                     </li>
                   );
                 })}
@@ -192,6 +192,10 @@ export function OverviewPage() {
         <Panel title="Needs attention" delay={0.12} className="lg:col-span-2" bodyClassName="p-0">
           {alertsQ.isLoading ? (
             <div className="space-y-2 p-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : alertsQ.isError && !alertsQ.data ? (
+            <ErrorState error={alertsQ.error} onRetry={() => void alertsQ.refetch()} />
+          ) : top.length === 0 ? (
+            <EmptyState icon={ShieldAlert} title="No open alerts">Nothing is waiting for triage right now.</EmptyState>
           ) : (
             <ul className="divide-y divide-line/10">
               {top.map((a) => (

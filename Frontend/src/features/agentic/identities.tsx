@@ -49,7 +49,7 @@ function RegisterDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <Field label="Name">{(p) => <Input {...p} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="svc-report-bot" />}</Field>
           <Field label="Kind">{(p) => <Select {...p} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AgentIdentityKind })}>{(Object.keys(kindMeta) as AgentIdentityKind[]).map((k) => <option key={k} value={k}>{kindMeta[k].label}</option>)}</Select>}</Field>
         </div>
-        <Field label="Owner">{(p) => <Input {...p} value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} placeholder="team@company.test" />}</Field>
+        <Field label="Owner" hint="The person or team responsible for this identity.">{(p) => <Input {...p} value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} placeholder="team@company.test" />}</Field>
         <Field label="Declared purpose">{(p) => <Textarea {...p} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} placeholder="What is this identity for?" />}</Field>
         <Field label="Allowed scopes" hint="Comma or newline separated, e.g. repo:read, registry:push:web">{(p) => <Textarea {...p} value={f.scopes} onChange={(e) => setF({ ...f, scopes: e.target.value })} className="min-h-[64px] font-mono" />}</Field>
       </div>

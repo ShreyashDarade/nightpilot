@@ -245,7 +245,7 @@ export function RulesPage() {
   };
   return (
     <>
-      <PageHeader eyebrow="Detection content" title="Detection rules" subtitle="Sigma rules with test fixtures. Promotion to production needs passing tests and a second reviewer."
+      <PageHeader eyebrow="Detection content" title="Detection rules" subtitle="Sigma rules (a common, shareable format for detection rules) with their test cases. Promotion to production needs passing tests and a second reviewer."
         actions={<Tooltip content={s.can('manageRules') ? 'Import a Sigma YAML rule' : denyReason.manageRules}><span><Button variant="primary" onClick={() => setImp(true)} disabled={!s.can('manageRules')}><Upload className="h-4 w-4" aria-hidden /> Import Sigma</Button></span></Tooltip>} />
       {!s.can('manageRules') && <p role="note" className="glass mb-4 p-3 text-sm text-muted">Read-only for your role. {denyReason.manageRules}</p>}
       <Panel title="Rules" icon={ScrollText} bodyClassName="p-0">

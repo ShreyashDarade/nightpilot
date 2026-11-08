@@ -159,7 +159,7 @@ describe('notification rules and agents', () => {
     expect(collectorView(null).meta.tone).toBe('neutral');
     expect(collectorView(undefined).meta.label).toBe('Not reported');
     expect(collectorSourceLabel('docker')).toBe('Docker events');
-    expect(collectorSourceLabel('egress_gateway')).toBe('Egress gateway log');
+    expect(collectorSourceLabel('egress_gateway')).toBe('Outbound connections (egress gateway log)');
     expect(collectorSourceLabel('x')).toBe('x');
     expect(collectorSourceMeta('error').tone).toBe('warn');
     expect(collectorSourceMeta('weird').label).toBe('Unknown');

@@ -397,7 +397,7 @@ export const GUARDRAIL_STATUS: Record<string, Meta> = {
 };
 export const guardrailMeta = (status: string): Meta => GUARDRAIL_STATUS[status] ?? { label: 'Unknown', tone: 'neutral', icon: CircleHelp };
 
-const SOURCE_LABEL: Record<string, string> = { docker: 'Docker events', egress_gateway: 'Egress gateway log' };
+const SOURCE_LABEL: Record<string, string> = { docker: 'Docker events', egress_gateway: 'Outbound connections (egress gateway log)' };
 export const collectorSourceLabel = (name: string): string => SOURCE_LABEL[name] ?? name;
 const SOURCE_STATE: Record<string, Meta> = {
   ok: { label: 'Delivering', tone: 'ok', icon: CheckCircle2 },
@@ -438,7 +438,7 @@ export function collectorView(c: CollectorStatus | null | undefined): CollectorV
   }
   const sourceError = (c.sources ?? []).some((x) => x.state === 'error');
   if (c.status === 'stale' || !c.connected) {
-    return { meta: { label: 'Went quiet', tone: 'warn', icon: TriangleAlert }, headline: 'The collector reported before but has stopped sending heartbeats.', note: `${blind} While it is silent, agent actions are not seen.` };
+    return { meta: { label: 'Went quiet', tone: 'warn', icon: TriangleAlert }, headline: 'The collector reported before but has stopped checking in.', note: `${blind} While it is silent, agent actions are not seen.` };
   }
   if (delivery === 'retrying' || sourceError) {
     return { meta: { label: 'Connected, with problems', tone: 'warn', icon: TriangleAlert }, headline: delivery === 'retrying' ? DELIVERY_TEXT.retrying! : 'The collector is connected, but one of its sources is failing.', note: `${blind} Some may be missing.` };

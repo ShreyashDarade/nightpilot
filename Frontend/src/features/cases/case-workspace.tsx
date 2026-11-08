@@ -188,8 +188,8 @@ export function CaseWorkspacePage() {
               </ul>
             )}
           </Panel>
-          <Panel title={`Response actions (${myActions.length})`} icon={Workflow} id="actions" actions={<Link to="/automation" className="inline-flex items-center gap-1 text-xs font-medium text-cyan-text hover:underline">Approval queue <ArrowUpRight className="h-3 w-3" aria-hidden /></Link>}>
-            {myActions.length === 0 ? <p className="text-sm text-subtle">No actions requested. Open a linked alert to request one from an AI proposal. {s.can('proposeAction') ? '' : denyReason.proposeAction}</p> : (
+          <Panel title={`Response actions (${actions.isError && !actions.data ? '—' : myActions.length})`} icon={Workflow} id="actions" actions={<Link to="/automation" className="inline-flex items-center gap-1 text-xs font-medium text-cyan-text hover:underline">Approval queue <ArrowUpRight className="h-3 w-3" aria-hidden /></Link>}>
+            {actions.isError && !actions.data ? <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-sm" data-testid="actions-unreadable">The list of requested actions could not be read, so nothing is claimed about actions on this case. Reload to try again.</p> : myActions.length === 0 ? <p className="text-sm text-subtle">No actions requested. Open a linked alert to request one from an AI proposal. {s.can('proposeAction') ? '' : denyReason.proposeAction}</p> : (
               <ul className="space-y-2">
                 {myActions.map((a) => (
                   <li key={a.id} className="rounded-lg border border-line/20 bg-raised/40 p-2.5 text-sm">

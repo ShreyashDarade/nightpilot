@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_LIMIT, buildHuntQuery, emptyForm, extractParams, formFromQuery, substituteParams, syncParams, type HuntForm } from './hunt-query';
+import { MAX_LIMIT, MAX_WINDOW_DAYS, WINDOW_PRESETS, buildHuntQuery, describeQuery, emptyForm, extractParams, formFromQuery, resolveWindow, scopeCount, substituteParams, syncParams, type HuntForm } from './hunt-query';
 
 const NOW = Date.parse('2026-10-28T12:00:00Z');
 const DAY = 86_400_000;
@@ -80,5 +80,30 @@ describe('hunt query builder', () => {
       { name: 'user', description: 'Account', default: 'bob' },
       { name: 'host', description: '', default: null },
     ]);
+  });
+});
+
+describe('hunt window, scope and description (what the hunting page tells the user)', () => {
+  it('a preset window ends now and starts that long ago; no preset is longer than the 30 days the API allows', () => {
+    const w = resolveWindow({ preset: '24h', customFrom: '', customTo: '' }, NOW)!;
+    expect(+w.to).toBe(NOW);
+    expect(+w.to - +w.from).toBe(DAY);
+    for (const p of WINDOW_PRESETS) expect(p.ms).toBeLessThanOrEqual(MAX_WINDOW_DAYS * DAY);
+  });
+  it('a custom window uses the two inputs, and a missing or broken one gives no window instead of a guess', () => {
+    const w = resolveWindow({ preset: 'custom', customFrom: '2026-10-01T00:00:00Z', customTo: '2026-10-02T00:00:00Z' }, NOW)!;
+    expect(+w.to - +w.from).toBe(DAY);
+    expect(resolveWindow({ preset: 'custom', customFrom: '', customTo: '2026-10-02T00:00:00Z' }, NOW)).toBeNull();
+    expect(resolveWindow({ preset: 'custom', customFrom: 'yesterday', customTo: 'today' }, NOW)).toBeNull();
+  });
+  it('counts only filters that hold text, and describes a query in the words the user typed', () => {
+    const f = form();
+    expect(scopeCount(f)).toBe(0);
+    f.filters.host = ' acme-ws-014 ';
+    f.filters.user = '   ';
+    expect(scopeCount(f)).toBe(1);
+    const { query } = buildHuntQuery({ ...f, text: 'powershell', groupBy: 'host', preset: '7d' }, NOW);
+    expect(describeQuery(query!)).toBe('host=acme-ws-014 · text~"powershell" · by host');
+    expect(describeQuery(buildHuntQuery(form({ preset: '1h' }), NOW).query!)).toBe('all events');
   });
 });

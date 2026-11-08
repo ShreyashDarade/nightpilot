@@ -86,7 +86,7 @@ export function PagesInboxPage() {
   const done = (q.data ?? []).filter((p) => p.acked_by);
   return (
     <>
-      <PageHeader eyebrow="Escalation" title="Pages" subtitle="Critical incidents page a human. Each page has an acknowledgement SLA; whoever acknowledges it owns it, and it is recorded." />
+      <PageHeader eyebrow="Escalation" title="Pages" subtitle="Critical incidents page a human. Each page has a time limit to acknowledge it (its SLA); whoever acknowledges it owns it, and it is recorded." />
       {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
         <div className="space-y-6">
           <section aria-labelledby="open-h">

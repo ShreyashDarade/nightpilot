@@ -55,7 +55,7 @@ test('AI agent safety: an analyst sees every guardrail and every agent the API r
     if (collector.status !== 'never_seen') {
       await expect(page.getByTestId('collector-last-event')).toContainText(collector.last_event_at ? /\S/ : 'None yet');
       const sources = panel.getByRole('list', { name: 'Collector sources' });
-      for (const x of collector.sources) await expect(sources.locator(`li[data-source="${x.name}"]`)).toContainText(x.name === 'docker' ? 'Docker events' : x.name === 'egress_gateway' ? 'Egress gateway log' : x.name);
+      for (const x of collector.sources) await expect(sources.locator(`li[data-source="${x.name}"]`)).toContainText(x.name === 'docker' ? 'Docker events' : x.name === 'egress_gateway' ? 'Outbound connections (egress gateway log)' : x.name);
     }
   }
 
@@ -116,8 +116,9 @@ test('AI agent safety: an admin registers an agent, disables it with a reason, a
       await expect(fields).toHaveCount(apiMarkers.length);
       for (const [i, m] of apiMarkers.entries()) await expect(fields.nth(i)).toHaveValue(m.marker);
       await expect(markers.getByRole('button', { name: /^Copy / }).first()).toBeVisible();
-      await page.keyboard.press('Escape'); // it stays open until the user closes it: closing it by hand below
-      if (await markers.isVisible().catch(() => false)) await markers.getByRole('button', { name: 'I have stored them' }).click();
+      await page.keyboard.press('Escape'); // a one-time secret must not be lost by a stray Escape: the dialog stays open until its own button is used
+      await expect(markers).toBeVisible();
+      await markers.getByRole('button', { name: 'I have stored them' }).click();
       await expect(markers).toHaveCount(0);
       // after closing, no marker value is anywhere in the page
       const html = await page.content();

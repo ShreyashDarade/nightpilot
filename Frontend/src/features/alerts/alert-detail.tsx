@@ -124,7 +124,7 @@ function EvidencePanel({ alert }: { alert: AlertDetail }) {
         <TabsContent value="evidence" className="pt-4 outline-none">
           {alert.evidence.length === 0 ? (
             <EmptyState icon={FileSearch} title="No evidence attached">
-              No enrichment is available for this alert yet. Missing context lowers score completeness; it is never treated as safe.
+              No extra context (asset or threat-intelligence details) is available for this alert yet. Missing context lowers how complete the score is; it is never treated as safe.
             </EmptyState>
           ) : (
             <div className="space-y-5">
@@ -347,6 +347,7 @@ function ActionPanel({ alert, onEscalate }: { alert: AlertDetail; onEscalate: ()
   return (
     <Panel title="Response actions" icon={Crosshair} id="actions">
       <p className="mb-3 rounded-lg bg-fg/[0.05] p-2.5 text-xs text-muted">A recommendation is a proposal, not an action. Disruptive actions need a different human to approve.</p>
+      {actions.isError && !actions.data && <p role="status" className="mb-3 rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-sm" data-testid="actions-unreadable">The list of requested actions could not be read, so actions already requested for this case may be missing here. Reload to try again.</p>}
       {proposals.length > 0 && (
         <section aria-label="AI-proposed actions" className="mb-4 space-y-2.5">
           <h3 className="label-caps flex items-center gap-1.5 text-violet-text">AI proposals</h3>
@@ -396,7 +397,7 @@ function ActionPanel({ alert, onEscalate }: { alert: AlertDetail; onEscalate: ()
           </ul>
           <Link to="/automation" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-cyan-text hover:underline">Open approval queue <ArrowUpRight className="h-3 w-3" aria-hidden /></Link>
         </section>
-      ) : proposals.length === 0 ? (
+      ) : proposals.length === 0 && !(actions.isError && !actions.data) ? (
         <p className="text-sm text-muted">No actions proposed. {alert.case_id ? '' : 'Escalate to a case to request one manually.'}</p>
       ) : null}
     </Panel>
@@ -438,6 +439,7 @@ function TimelinePanel({ alert }: { alert: AlertDetail }) {
           </li>
         ))}
       </ol>
+      {canAudit && audit.isError && !audit.data && <p role="status" className="mt-3 rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-sm" data-testid="audit-unreadable">The audit entries for this alert could not be read, so only what the alert and its AI investigations record is listed. Reload to try again.</p>}
       {!canAudit && (
         <p className="mt-3 flex items-start gap-2 rounded-lg bg-fg/[0.05] p-2.5 text-xs text-muted">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> Analyst edits and approvals are recorded in the audit log, which is visible to managers, admins and auditors.
@@ -551,7 +553,7 @@ export function AlertDetailPage() {
             {a.attack_techniques.length ? alertTechniqueRefs(a).map((r) => <TechniqueChip key={r.requested_id} tech={r} full />) : '—'}
           </span>
         </Stat>
-        <Stat label="Fingerprint">
+        <Stat label="Fingerprint (groups repeats)">
           <span className="break-all font-mono text-xs text-subtle">{a.fingerprint}</span>
         </Stat>
       </dl>

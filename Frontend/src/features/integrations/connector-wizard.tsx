@@ -87,7 +87,7 @@ export function BackfillForm({ connectorId, onStarted }: { connectorId: string; 
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="From (UTC date)">{(p) => <Input {...p} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+        <Field label="From (UTC date)" hint="The first day to load. The whole range can be at most 30 days.">{(p) => <Input {...p} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
         <Field label="To (UTC date)" hint="At most 30 days per backfill.">{(p) => <Input {...p} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
       </div>
       {job ? <BackfillProgress jobId={job} /> : <Button variant="primary" onClick={() => void start()} loading={busy}>Start backfill</Button>}

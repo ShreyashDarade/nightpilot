@@ -51,7 +51,7 @@ function CreateDialog({ channels, onClose }: { channels: NotificationChannel[]; 
       description="Send a message to one of your notification channels when a threat detector raises a finding that matches."
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.create.isPending} disabled={!valid}>Create rule</Button></>}>
       <form className="space-y-4" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
-        <Field label="Name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Page the on-call about intrusions" />}</Field>
+        <Field label="Name" hint="Shown in the rule list and the delivery log. Each rule needs its own name.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Page the on-call about intrusions" />}</Field>
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-muted">Categories</legend>
           <div className="grid gap-1.5 sm:grid-cols-2">
@@ -67,7 +67,7 @@ function CreateDialog({ channels, onClose }: { channels: NotificationChannel[]; 
         <Field label="Minimum severity" hint="Findings at this severity or worse are sent.">
           {(p) => <Select {...p} value={minSeverity} onChange={(e) => setMinSeverity(e.target.value as Severity)}>{SEVERITY_ASCENDING.map((s) => <option key={s} value={s}>{severityLabel(s)}</option>)}</Select>}
         </Field>
-        <Field label="Only these detectors (optional)" hint="Comma-separated detector ids. Leave empty for all detectors in the chosen categories.">
+        <Field label="Only these detectors (optional)" hint="Comma-separated detector ids, for example implant.c2_pipe, ai_agent.egress (each detector's id is shown on its card, on the Detectors tab of its category). Leave empty for all detectors in the chosen categories.">
           {(p) => <Input {...p} value={detectors} onChange={(e) => setDetectors(e.target.value)} className="font-mono" spellCheck={false} />}
         </Field>
         {usable.length === 0 ? (
@@ -75,7 +75,7 @@ function CreateDialog({ channels, onClose }: { channels: NotificationChannel[]; 
             There is no enabled notification channel to send to. <Link to="/admin/notifications" className="font-medium underline">Create a channel first</Link>.
           </p>
         ) : (
-          <Field label="Send to channel">
+          <Field label="Send to channel" hint="Only enabled channels are listed. Channels are set up under Notifications.">
             {(p) => <Select {...p} value={channelId} onChange={(e) => setChannelId(e.target.value)}>{usable.map((c) => <option key={c.id} value={c.id}>{c.name} ({channelKindText(c.kind)})</option>)}</Select>}
           </Field>
         )}
@@ -208,6 +208,7 @@ function RulesView() {
       <div className="mt-4">
         <Panel title="How the receiver verifies it" icon={ShieldCheck}>
           <div className="space-y-2 text-sm text-muted">
+            <p>This part is for whoever builds the receiving end of a webhook; email and Slack channels need nothing here.</p>
             <p>The channels are webhook, Slack and email. A pager service is reached through its webhook: point a webhook channel at the pager&apos;s inbound URL.</p>
             <p>A webhook channel receives a JSON message of the form <code className="font-mono text-xs text-fg">{'{"type":"detection.finding","finding":{...},"tenant_id":"...","sent_at":"..."}'}</code>.</p>
             <p>Each request carries two headers: <code className="font-mono text-xs text-fg">X-TriagePilot-Timestamp</code> and <code className="font-mono text-xs text-fg">X-TriagePilot-Signature: sha256=&lt;hex&gt;</code>.</p>

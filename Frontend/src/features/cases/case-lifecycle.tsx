@@ -26,15 +26,17 @@ export function openTaskWarning(c: Case): string | null {
   return last?.body && /open task/i.test(last.body) ? last.body : null;
 }
 
-function useOpenTaskCount(caseId: string) {
+/** Open tasks of the case. `unreadable` is true when the account may read tasks but the read failed: the dialog then says so instead of implying there are none. */
+function useOpenTasks(caseId: string) {
   const s = useSession();
-  return (useCaseTasks(caseId, s.can('readTasks')).data ?? []).filter((t) => t.status === 'open').length;
+  const q = useCaseTasks(caseId, s.can('readTasks'));
+  return { count: (q.data ?? []).filter((t) => t.status === 'open').length, unreadable: q.isError && !q.data };
 }
 
 export function StatusDialog({ c, onClose }: { c: Case; onClose: () => void }) {
   const m = useApiMutations();
   const { toast, fromError } = useToast();
-  const openTasks = useOpenTaskCount(c.id);
+  const { count: openTasks, unreadable: tasksUnreadable } = useOpenTasks(c.id);
   const reopening = c.status === 'closed' || c.status === 'resolved';
   const options = (Object.keys(caseStatusLabel) as CaseStatus[]).filter((k) => k !== c.status && (!reopening || k === 'open' || k === 'in_progress' || k === 'closed'));
   const [status, setStatus] = useState<CaseStatus>(options[0]!);
@@ -59,6 +61,9 @@ export function StatusDialog({ c, onClose }: { c: Case; onClose: () => void }) {
         <Field label="Status">{(p) => <Select {...p} value={status} onChange={(e) => setStatus(e.target.value as CaseStatus)}>{options.map((k) => <option key={k} value={k}>{isReopen(c.status, k) ? `Reopen as ${caseStatusLabel[k].toLowerCase()}` : caseStatusLabel[k]}</option>)}</Select>}</Field>
         {status === 'closed' && openTasks > 0 && (
           <p role="alert" className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-sm"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden /> This case has {openTasks} open task{openTasks === 1 ? '' : 's'}. Closing records that on the timeline; the tasks stay open.</p>
+        )}
+        {status === 'closed' && tasksUnreadable && (
+          <p role="status" className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-sm" data-testid="tasks-unreadable"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden /> The open tasks of this case could not be read, so this dialog cannot say whether there are any. If there are, closing records that on the timeline and the tasks stay open.</p>
         )}
         {(required || !closing) && (
           <Field label={closing ? 'Closure reason' : isReopen(c.status, status) ? 'Why reopen?' : 'Reason (optional)'} hint={required ? 'Required. Recorded on the timeline.' : 'Recorded on the timeline.'}>

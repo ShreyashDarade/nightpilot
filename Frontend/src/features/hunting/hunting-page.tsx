@@ -197,7 +197,7 @@ export function HuntingPage() {
       <PageHeader
         eyebrow="Threat hunting"
         title="Hunt"
-        subtitle="Search normalized events across this tenant with structured scope, keep hunts versioned, and reopen any past run exactly as it was."
+        subtitle="Search the security events collected for this organisation (all held in one common format) with a structured scope. Hunts are versioned, and any past run can be reopened exactly as it was."
       />
       {!canRun && (
         <p role="note" className="glass mb-4 flex items-center gap-2 p-3 text-sm">

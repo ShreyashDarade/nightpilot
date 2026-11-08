@@ -1,6 +1,7 @@
 import { Activity, CircuitBoard, Cloud, Globe, OctagonX, ShieldCheck, ShieldX, Wallet, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { usePlatformAgents } from '@/api/hooks/agentic';
+import { useSystemHealth } from '@/api/hooks/core';
 import type { PlatformAgents } from '@/api/types';
 import { useSession } from '@/app/session';
 import { Pill, type Tone } from '@/components/badges';
@@ -12,6 +13,7 @@ import { Field, Select } from '@/components/ui/form';
 import { AnimatedNumber } from '@/components/viz';
 import { cn } from '@/lib/ui/cn';
 import { actorLabel } from '@/lib/domain/people';
+import { healthUnreadable } from '@/lib/domain/system-health';
 import { EngageDialog, ReleaseDialog, scopeText, useCanRelease, useKillSwitch } from './kill-switch';
 
 function Tile({ icon: Icon, label, value, tone, sub }: { icon: typeof Activity; label: string; value: number; tone?: 'warn' | 'danger'; sub: string }) {
@@ -29,6 +31,8 @@ const sinkTone: Record<PlatformAgents['external_sink']['status'], Tone> = { heal
 function KillSwitchPanel() {
   const s = useSession();
   const k = useKillSwitch();
+  const health = useSystemHealth();
+  const unknown = healthUnreadable({ isError: health.isError, hasData: !!health.data, error: health.error });
   const canRelease = useCanRelease(k);
   // Derived from the live session (not initial state) so the shown scope is always the scope sent.
   const [picked, setTarget] = useState<string | null>(null);
@@ -56,6 +60,7 @@ function KillSwitchPanel() {
         </div>
       ) : (
         <div>
+          {unknown && <p role="status" className="mb-3 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm" data-testid="killswitch-unknown">Whether the kill switch is engaged could not be read. {unknown}</p>}
           <p className="text-sm text-muted">Immediately cancels running AI investigations in scope and blocks new ones. Alerts, cases, approvals and search keep working. Needs a typed reason, your password, and a deliberate hold. Everything is audited.</p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <Field label="Scope" className="w-64">

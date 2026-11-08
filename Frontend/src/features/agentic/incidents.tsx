@@ -35,14 +35,14 @@ export function IncidentsPage() {
   const q = useIncidents();
   return (
     <>
-      <PageHeader eyebrow="Agentic threats" title="Incidents" subtitle="Alerts on one attack chain, scored together. Several low alerts that progress through kill-chain stages can add up to Critical." />
+      <PageHeader eyebrow="Agentic threats" title="Incidents" subtitle="Alerts on one attack chain, scored together. Several low alerts that progress through the stages of an attack can add up to Critical." />
       <div className="glass overflow-hidden">
         {q.isLoading ? (
           <LoadingRows className="p-4" rows={4} />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !q.data?.length ? (
-          <EmptyState icon={Siren} title="No correlated incidents">When linked alerts progress through kill-chain stages, they are grouped here and scored as one incident.</EmptyState>
+          <EmptyState icon={Siren} title="No correlated incidents">When linked alerts progress through the stages of an attack (the kill chain), they are grouped here and scored as one incident.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] text-sm" aria-label="Incidents">

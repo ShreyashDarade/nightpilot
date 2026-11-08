@@ -237,7 +237,7 @@ function UsersTab() {
 function NewTokenDialog({ token, onClose }: { token: ScimToken; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="SCIM token created" description="Copy it now: it is shown only once. Afterwards only its last 4 characters are visible."
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="SCIM token created" dismissible={false} description="Copy it now: it is shown only once. Afterwards only its last 4 characters are visible."
       footer={<Button variant="primary" onClick={onClose}>I’ve stored it</Button>}>
       <div className="flex items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3">
         <code className="min-w-0 flex-1 break-all font-mono text-xs" aria-label="New SCIM token">{token.token}</code>
@@ -272,7 +272,7 @@ function NewScimDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
     <Dialog open onOpenChange={(o) => !o && onClose()} title="New SCIM token" description="One token per identity provider. It is shown once after creation."
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void create()} loading={m.createScim.isPending}><KeyRound className="h-4 w-4" aria-hidden /> Create token</Button></>}>
       <div className="space-y-3">
-        <Field label="Name" hint="For example the IdP: Okta, Entra ID, Keycloak.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Okta" />}</Field>
+        <Field label="Name" hint="A name for the identity provider (IdP) this token belongs to, for example Okta, Entra ID or Keycloak.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Okta" />}</Field>
         <Field label="Default role" hint="For provisioned users that arrive without a mapped group.">{(p) => <Select {...p} value={defaultRole} onChange={(e) => setDefaultRole(e.target.value as Role)}>{ROLES.filter((r) => r !== 'admin' && r !== SERVICE_ROLE).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</Select>}</Field>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={allowAdmin} onChange={(e) => setAllowAdmin(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line/40 bg-void/40 text-cyan focus:ring-0 focus:ring-offset-0" />

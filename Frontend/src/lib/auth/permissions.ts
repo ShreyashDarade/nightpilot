@@ -50,7 +50,7 @@ export function principalKind(me: { user: { role: string; service_account?: bool
 }
 export const SERVICE_PAGE_TEXT = 'This is a service account. It can only send data to TriagePilot and cannot use the console.';
 export const NO_ACCESS_PAGE_TEXT = 'This account has no permission to use the console. Ask an administrator of your organisation to give it a role.';
-export const SERVICE_ACCOUNT_NOTE = 'Service accounts send data to TriagePilot (events and collector heartbeats) and nothing else: they cannot read anything and have no console. Do not give one to a person.';
+export const SERVICE_ACCOUNT_NOTE = 'Service accounts send data to TriagePilot (events and collector check-ins) and nothing else: they cannot read anything and have no console. Do not give one to a person.';
 export const NO_LOCAL_PASSWORD_REASON = 'Only a local account that has a password can become a service account. Create a new service account with a password instead.';
 
 export const denyReason: Record<Capability, string> = {

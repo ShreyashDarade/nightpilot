@@ -139,7 +139,7 @@ export function HuntResults({
           </span>
         </p>
         <p className="mt-1.5 text-xs text-subtle">
-          {stored ? 'Re-read from the recorded event ids, so it is exactly what was seen then. ' : ''}Reproduce with the fingerprint and window below.
+          {stored ? 'Re-read from the recorded event ids, so it is exactly what was seen then. ' : ''}Reproduce it with the query fingerprint (a short code that identifies this exact query) and the window below.
         </p>
         <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
           <div className="flex min-w-0 items-center gap-1.5"><dt className="flex shrink-0 items-center gap-1 text-subtle"><Fingerprint className="h-3.5 w-3.5" aria-hidden /> Fingerprint</dt><dd className="truncate font-mono text-fg" title={result.query_fingerprint}>{shortHash(result.query_fingerprint, 20)}</dd></div>

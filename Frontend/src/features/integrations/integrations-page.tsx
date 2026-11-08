@@ -145,7 +145,7 @@ function ConnectorCard({ c }: { c: Connector }) {
         )}
       </div>
       {detail && <ConnectorDetailDialog c={c} onClose={() => setDetail(false)} />}
-      {backfill && <Dialog open onOpenChange={(o) => !o && setBackfill(false)} title={`Backfill ${c.name}`} description="Historic events are deduplicated, so re-running a window is safe."><BackfillForm connectorId={c.id} /></Dialog>}
+      {backfill && <Dialog open onOpenChange={(o) => !o && setBackfill(false)} title={`Backfill ${c.name}`} description="Backfill loads past events from this source into TriagePilot. Events already loaded are recognised and skipped, so re-running a window is safe."><BackfillForm connectorId={c.id} /></Dialog>}
     </article>
   );
 }

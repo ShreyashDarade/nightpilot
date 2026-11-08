@@ -96,6 +96,48 @@ for (const theme of ['dark', 'light'] as const) {
     expect(found, found.join('\n')).toEqual([]);
   });
 
+  // the parts of the protection pages that are not in the page list above: the other categories, the Detectors tab, an open Settings dialog, an open Register-agent dialog and a finished scan
+  test(`protection pages: categories, detector settings dialog, register-agent dialog and scan detail have no serious/critical axe violations (${theme})`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto('/login');
+    await setTheme(page, theme);
+    await signIn(page, 'admin');
+    await setTheme(page, theme);
+    const found: string[] = [];
+    for (const [p, h] of [['/protection/implant', /Remote access trojan/], ['/protection/supply_chain', /Malicious code/], ['/protection/ai_agent', /AI agent/]] as [string, RegExp][]) {
+      await go(page, p, h);
+      found.push(...(await audit(page, `${theme} ${p}`)));
+    }
+    // the Detectors tab of a category and the Settings dialog of its first detector
+    await go(page, '/protection/implant', /Remote access trojan/);
+    await page.getByRole('tab', { name: /^Detectors/ }).click();
+    await page.waitForTimeout(700);
+    found.push(...(await audit(page, `${theme} /protection/implant detectors tab`)));
+    await page.getByRole('button', { name: 'Settings' }).first().click();
+    await expect(page.getByRole('dialog', { name: /^Settings:/ })).toBeVisible();
+    await page.waitForTimeout(500);
+    found.push(...(await audit(page, `${theme} detector settings dialog`)));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // the Register agent dialog (opened, audited, closed with Escape: nothing is saved)
+    await go(page, '/protection/agents', /AI agent safety/);
+    await page.getByRole('button', { name: 'Register agent' }).click();
+    await expect(page.getByRole('dialog', { name: 'Register an AI agent' })).toBeVisible();
+    await page.waitForTimeout(500);
+    found.push(...(await audit(page, `${theme} register agent dialog`)));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // a finished scan of this tenant, if there is one
+    const scan = ((await api<{ id: string; status: string }[]>(page, 'GET', '/v1/scans/repositories')).data ?? []).find((x) => x.status === 'completed');
+    if (scan) {
+      await go(page, `/protection/scans/${scan.id}`, /./);
+      found.push(...(await audit(page, `${theme} /protection/scans/<id>`)));
+    } else {
+      test.info().annotations.push({ type: 'unverified', description: 'no finished scan in this tenant: the scan detail page was not audited' });
+    }
+    expect(found, found.join(String.fromCharCode(10))).toEqual([]);
+  });
+
   test(`customer portal pages have no serious/critical axe violations (${theme})`, async ({ page }) => {
     await page.goto('/login');
     await setTheme(page, theme);

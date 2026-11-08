@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Bot, GitBranch, Radar, Siren, TriangleAlert } from 'lucide-react';
+import { Bot, GitBranch, HelpCircle, Radar, Siren, TriangleAlert } from 'lucide-react';
 import { useProtectionSummary } from '@/api/hooks/detectors';
 import { useSession } from '@/app/session';
 import { Pill } from '@/components/badges';
@@ -71,6 +71,35 @@ function CategoryCard({ c }: { c: CategorySummary }) {
   );
 }
 
+/** Plain-language help for the hub. The wording is taken from the README's "Threat detectors" and "What is proven, and how" sections: it adds no claim of its own. */
+function HowDetectionWorks() {
+  return (
+    <details className="glass mt-6 p-4" data-testid="how-detection-works">
+      <summary className="cursor-pointer font-display text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan">
+        <HelpCircle className="mr-2 inline h-4 w-4 text-cyan-text" aria-hidden /> How detection works
+      </summary>
+      <div className="mt-3 space-y-3 text-sm text-muted">
+        <section aria-label="What a detector is">
+          <h3 className="text-sm font-semibold text-fg">What a detector is</h3>
+          <p>A detector is a small, deterministic program, not an AI. It reads normalised events from your own logs, keeps a little state per host, and raises a <strong className="text-fg">finding</strong> together with the events that caused it. A finding becomes part of the same alerts, notifications and approvals as everything else.</p>
+        </section>
+        <section aria-label="What proven on real data means">
+          <h3 className="text-sm font-semibold text-fg">What &ldquo;proven on real data&rdquo; means</h3>
+          <p>The detector&apos;s finding was reproduced from real recorded events (public attack recordings and lab captures), not from generated ones. It does <strong className="text-fg">not</strong> mean a false-alarm rate has been measured in production: no detector has one. &ldquo;Active, not yet proven&rdquo; means the detector is running but has no real example yet, so a quiet week is not evidence that nothing happened.</p>
+        </section>
+        <section aria-label="How repeats are handled">
+          <h3 className="text-sm font-semibold text-fg">Why the same behaviour is not reported again and again</h3>
+          <p>There are two layers. The platform ignores a repeat of the same finding within 15 minutes, unless the repeat is more severe. On top of that, a detector that has a &ldquo;Repeat after&rdquo; setting reports the same behaviour only once per that period; the default is 1 hour or 24 hours depending on the detector, and an administrator can set anything from 1 minute to 30 days (Settings, on the Detectors tab of the category).</p>
+        </section>
+        <section aria-label="Where the evidence is">
+          <h3 className="text-sm font-semibold text-fg">Where to find the evidence</h3>
+          <p>Each detector card shows its proof note. Each finding lists the events behind it and links to its alert. The full table of what was tested, on how many real cases, is in the project README under &ldquo;What is proven, and how&rdquo;.</p>
+        </section>
+      </div>
+    </details>
+  );
+}
+
 export function ThreatProtectionPage() {
   const q = useProtectionSummary();
   const s = useSession();
@@ -105,6 +134,7 @@ export function ThreatProtectionPage() {
             <Link to="/protection/agents" className="inline-flex items-center gap-1.5 text-cyan-text hover:underline"><Bot className="h-4 w-4" aria-hidden /> AI agent safety</Link>
             {s.can('manageNotifications') && <Link to="/admin/notification-rules" className="inline-flex items-center gap-1.5 text-cyan-text hover:underline">Notification rules</Link>}
           </nav>
+          <HowDetectionWorks />
         </>
       )}
     </>

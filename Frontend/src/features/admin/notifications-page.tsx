@@ -109,18 +109,18 @@ function ChannelDialog({ channel, onClose }: { channel?: NotificationChannel; on
             </div>
           </fieldset>
         )}
-        <Field label="Name">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="On-call bridge" />}</Field>
+        <Field label="Name" hint="A label for people: shown in rule lists and delivery logs.">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="On-call bridge" />}</Field>
         {kind === 'webhook' && <Field label="Endpoint URL" hint="https only. Deliveries are retried with backoff.">{(p) => <Input {...p} type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono" placeholder="https://hooks.example.com/triagepilot" />}</Field>}
         {kind === 'email' && (
           <>
             <Field label="Recipients" hint="Comma-separated, up to 20 addresses.">{(p) => <Input {...p} value={to} onChange={(e) => setTo(e.target.value)} placeholder="soc-leads@acme.test" />}</Field>
-            <Field label="From address">{(p) => <Input {...p} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="triagepilot@acme.test" />}</Field>
+            <Field label="From address" hint="The sender address on each mail. Your mail server must accept it.">{(p) => <Input {...p} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="triagepilot@acme.test" />}</Field>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem]">
               <Field label="SMTP server" hint="A hostname the platform is allowed to reach.">{(p) => <Input {...p} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} className="font-mono" placeholder="smtp.acme.test" />}</Field>
-              <Field label="Port">{(p) => <Input {...p} inputMode="numeric" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="font-mono" />}</Field>
-              <Field label="Encryption">{(p) => <Select {...p} value={tls} onChange={(e) => setTls(e.target.value)}><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None (plain)</option></Select>}</Field>
+              <Field label="Port" hint="1 to 65535. Usually 587 for STARTTLS and 465 for SSL/TLS.">{(p) => <Input {...p} inputMode="numeric" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="font-mono" />}</Field>
+              <Field label="Encryption" hint="STARTTLS upgrades a normal connection to an encrypted one; SSL/TLS is encrypted from the start; None sends mail unencrypted.">{(p) => <Select {...p} value={tls} onChange={(e) => setTls(e.target.value)}><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None (plain)</option></Select>}</Field>
             </div>
-            <Field label="SMTP username (optional)">{(p) => <Input {...p} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" className="font-mono" />}</Field>
+            <Field label="SMTP username (optional)" hint="Only if your mail server asks for a login.">{(p) => <Input {...p} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" className="font-mono" />}</Field>
           </>
         )}
         <SecretField label={meta.secret.label} hint={meta.secret.hint} isSet={isSet} inputRef={secretRef} name={`tp-ch-${meta.secret.name}`} />

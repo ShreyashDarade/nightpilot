@@ -48,8 +48,8 @@ function RegisterDialog({ onClose, onCreated }: { onClose: () => void; onCreated
       description="Tell TriagePilot what this agent is allowed to do and where it may connect. Anything outside that is reported as a finding."
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => void save()} loading={m.create.isPending} disabled={touched && !!nameIssue}>Register agent</Button></>}>
       <form className="space-y-3" onSubmit={(e) => e.preventDefault()}>
-        <Field label="Name" error={touched ? nameIssue : null}>{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="support-assistant" autoComplete="off" />}</Field>
-        <Field label="Kind">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as AgentIdentity['kind'])}><option value="external">External agent</option><option value="triagepilot">TriagePilot's own</option></Select>}</Field>
+        <Field label="Name" hint="The name TriagePilot shows for this agent in lists and findings." error={touched ? nameIssue : null}>{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="support-assistant" autoComplete="off" />}</Field>
+        <Field label="Kind" hint="External agents are agents you run; TriagePilot&apos;s own are its built-in investigation agents.">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as AgentIdentity['kind'])}><option value="external">External agent</option><option value="triagepilot">TriagePilot's own</option></Select>}</Field>
         <Field label="Allowed actions" hint={AGENT_ACTIONS_HELP}>{(p) => <Input {...p} value={actions} onChange={(e) => setActions(e.target.value)} placeholder="read_alerts, search_knowledge" autoComplete="off" />}</Field>
         <Field label="Allowed network destinations" hint="Hosts the agent may contact. Anything else is reported.">{(p) => <Input {...p} value={egress} onChange={(e) => setEgress(e.target.value)} placeholder="api.example.org" autoComplete="off" />}</Field>
         <label className="flex items-start gap-2 text-sm">
@@ -75,7 +75,7 @@ function MarkersDialog({ name, markers, onClose }: { name: string; markers: Deco
     }
   }
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Decoy credentials planted" width="max-w-xl"
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Decoy credentials planted" width="max-w-xl" dismissible={false}
       description={`Place these where ${name} could find them. Any use of one is reported.`}
       footer={<Button variant="primary" onClick={onClose}>I have stored them</Button>}>
       <div role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm" data-testid="decoy-shown-once">
@@ -213,7 +213,7 @@ export function AgentSafetyPage() {
                 <p className="mt-2 text-sm text-muted">{v.note}</p>
                 {c && c.status !== 'never_seen' && (
                   <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
-                    <div><dt className="label-caps">Last heartbeat</dt><dd>{c.last_seen_at ? <Time iso={c.last_seen_at} /> : 'Never'}</dd></div>
+                    <div><dt className="label-caps">Last check-in</dt><dd>{c.last_seen_at ? <Time iso={c.last_seen_at} /> : 'Never'}</dd></div>
                     <div><dt className="label-caps">Last event delivered</dt><dd data-testid="collector-last-event">{c.last_event_at ? <Time iso={c.last_event_at} /> : 'None yet'}</dd></div>
                     <div><dt className="label-caps">Waiting to send</dt><dd>{c.queue_depth} event{c.queue_depth === 1 ? '' : 's'}</dd></div>
                     <div className="min-w-0"><dt className="label-caps">Collector</dt><dd className="break-words">{c.collector_id ?? 'Unnamed'}{c.version ? ` · version ${c.version}` : ''}</dd></div>

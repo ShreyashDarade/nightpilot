@@ -45,6 +45,11 @@ test('hub: the four cards show exactly what the API reports, with honest proof a
     else await expect(note).toHaveCount(0);
   }
   await expect(page.getByTestId('hub-total')).toContainText(`${sum.data!.categories.reduce((n, c) => n + c.detectors_enabled, 0)} of ${sum.data!.categories.reduce((n, c) => n + c.detectors_total, 0)} detectors on`);
+  // the help panel opens from the keyboard-reachable summary and says what "proven on real data" does and does not mean
+  const help = page.getByTestId('how-detection-works');
+  await help.getByText('How detection works').click();
+  await expect(help.getByText('does not mean a false-alarm rate has been measured in production', { exact: false })).toBeVisible();
+  await expect(help.getByText('15 minutes', { exact: false })).toBeVisible();
   // the card links to its page
   await page.locator('article[data-category="intrusion"]').getByRole('link', { name: 'See findings and settings' }).click();
   await expect(page).toHaveURL(/\/protection\/intrusion$/);

@@ -55,7 +55,7 @@ export function ProviderCard({ p, canTest, canEdit, me, region, onRegion, region
         </Tooltip>
       )}
       {p.id === 'moonshot' && onRegion && (
-        <Field label="Region" className="mt-3" hint="Selects the API host the gateway will contact.">
+        <Field label="Region" className="mt-3" hint="Which regional address of the provider TriagePilot will contact.">
           {(fp) => (
             <Select {...fp} value={region ?? 'global'} disabled={!canEdit || regionBusy} onChange={(e) => onRegion(e.target.value)} className="h-8 py-1 text-xs">
               {MOONSHOT_REGIONS.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.host}</option>)}

@@ -178,7 +178,7 @@ function MetricsDashboard() {
             ))}
           </div>
         </div>
-        <Field label="Timezone (day buckets)" className="w-56">{(p) => <Select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>{timezones().map((z) => <option key={z} value={z}>{z}</option>)}</Select>}</Field>
+        <Field label="Timezone (day buckets)" className="w-56" hint="Decides where one day ends in the charts and tables.">{(p) => <Select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>{timezones().map((z) => <option key={z} value={z}>{z}</option>)}</Select>}</Field>
         <p className="ml-auto text-xs text-subtle">Live figures, computed on request and not stored. {q.isFetching && <span className="text-cyan-text">Refreshing…</span>}</p>
       </div>
       <BusyIndicator queries={q} />

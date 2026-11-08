@@ -38,6 +38,7 @@ export function Dialog({
   children,
   footer,
   width = 'max-w-lg',
+  dismissible = true,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -46,6 +47,8 @@ export function Dialog({
   children?: ReactNode;
   footer?: ReactNode;
   width?: string;
+  /** false for a dialog that shows something only once (a new secret): Escape and a click outside do not close it, only its own button does, so it cannot be lost by accident. */
+  dismissible?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -56,6 +59,9 @@ export function Dialog({
             'glass-solid fixed left-1/2 top-1/2 z-[61] max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-6',
             width,
           )}
+          onEscapeKeyDown={dismissible ? undefined : (e) => e.preventDefault()}
+          onPointerDownOutside={dismissible ? undefined : (e) => e.preventDefault()}
+          onInteractOutside={dismissible ? undefined : (e) => e.preventDefault()}
         >
           <DialogPrimitive.Title className="font-display text-lg font-semibold">{title}</DialogPrimitive.Title>
           {description ? (
@@ -65,12 +71,14 @@ export function Dialog({
           )}
           <div className="mt-4">{children}</div>
           {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}
-          <DialogPrimitive.Close
-            aria-label="Close dialog"
-            className="absolute right-3 top-3 rounded-md p-1.5 text-muted hover:bg-fg/10 hover:text-fg"
-          >
-            <X className="h-4 w-4" />
-          </DialogPrimitive.Close>
+          {dismissible && (
+            <DialogPrimitive.Close
+              aria-label="Close dialog"
+              className="absolute right-3 top-3 rounded-md p-1.5 text-muted hover:bg-fg/10 hover:text-fg"
+            >
+              <X className="h-4 w-4" />
+            </DialogPrimitive.Close>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

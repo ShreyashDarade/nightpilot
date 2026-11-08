@@ -71,17 +71,17 @@ function AuditSinkTab({ readOnly }: { readOnly: boolean }) {
           <Field label="Destination">{(p) => <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as AuditSinkKind)}><option value="none">None (keep in-app only)</option><option value="syslog">Syslog (RFC 5424 over TLS)</option><option value="s3">S3-compatible bucket (object lock)</option></Select>}</Field>
           {kind === 'syslog' && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Host" className="sm:col-span-2">{(p) => <Input {...p} value={cfg.host ?? ''} onChange={set('host')} className="font-mono" placeholder="siem.acme.internal" />}</Field>
-              <Field label="Port">{(p) => <Input {...p} type="number" value={cfg.port ?? '6514'} onChange={set('port')} />}</Field>
-              <Field label="Protocol">{(p) => <Select {...p} value={cfg.protocol ?? 'tls'} onChange={set('protocol')}><option value="tls">TLS</option><option value="tcp">TCP</option><option value="udp">UDP</option></Select>}</Field>
+              <Field label="Host" className="sm:col-span-2" hint="Where your log collector (SIEM) listens: a host name or address.">{(p) => <Input {...p} value={cfg.host ?? ''} onChange={set('host')} className="font-mono" placeholder="siem.acme.internal" />}</Field>
+              <Field label="Port" hint="A port number. If left empty, 6514 is used for TLS and 514 for TCP or UDP.">{(p) => <Input {...p} type="number" value={cfg.port ?? '6514'} onChange={set('port')} />}</Field>
+              <Field label="Protocol" hint="TLS encrypts the log stream; TCP and UDP send it unencrypted.">{(p) => <Select {...p} value={cfg.protocol ?? 'tls'} onChange={set('protocol')}><option value="tls">TLS</option><option value="tcp">TCP</option><option value="udp">UDP</option></Select>}</Field>
             </div>
           )}
           {kind === 's3' && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Bucket">{(p) => <Input {...p} value={cfg.bucket ?? ''} onChange={set('bucket')} className="font-mono" />}</Field>
-              <Field label="Prefix">{(p) => <Input {...p} value={cfg.prefix ?? 'triagepilot/audit/'} onChange={set('prefix')} className="font-mono" />}</Field>
-              <Field label="Endpoint (S3-compatible)">{(p) => <Input {...p} value={cfg.endpoint ?? ''} onChange={set('endpoint')} className="font-mono" placeholder="https://s3.eu-west-1.amazonaws.com" />}</Field>
-              <Field label="Access key id">{(p) => <Input {...p} value={cfg.access_key_id ?? ''} onChange={set('access_key_id')} className="font-mono" />}</Field>
+              <Field label="Bucket" hint="Name of the storage bucket that receives the audit log files.">{(p) => <Input {...p} value={cfg.bucket ?? ''} onChange={set('bucket')} className="font-mono" />}</Field>
+              <Field label="Prefix" hint="Folder path inside the bucket where the audit files are written.">{(p) => <Input {...p} value={cfg.prefix ?? 'triagepilot/audit/'} onChange={set('prefix')} className="font-mono" />}</Field>
+              <Field label="Endpoint (S3-compatible)" hint="The address of the storage service&apos;s S3 API, from your provider.">{(p) => <Input {...p} value={cfg.endpoint ?? ''} onChange={set('endpoint')} className="font-mono" placeholder="https://s3.eu-west-1.amazonaws.com" />}</Field>
+              <Field label="Access key id" hint="The public half of the access key. The secret half is entered below and is write-only.">{(p) => <Input {...p} value={cfg.access_key_id ?? ''} onChange={set('access_key_id')} className="font-mono" />}</Field>
               <div className="sm:col-span-2"><SecretField label="Secret access key" hint="Write-only." isSet={!!sink?.config.secret_access_key_set} inputRef={secretRef} name="tp-sink-secret" /></div>
             </div>
           )}

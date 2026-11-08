@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import utcnow
@@ -28,7 +28,7 @@ class SinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["none", "syslog", "s3"]
     config: dict[str, Any] = {}
-    enabled: bool | None = None
+    enabled: StrictBool | None = None
 
     def __repr_args__(self):  # noqa: ANN204 - config can carry the secret access key
         return [("kind", self.kind), ("enabled", self.enabled)]

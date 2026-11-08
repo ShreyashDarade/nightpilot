@@ -13,7 +13,7 @@ sessions is ``GET /v1/admin/users/{user_id}/sessions`` (routes/auth/users.py).
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
 from triagepilot_schemas import SessionInfo
 
@@ -33,7 +33,7 @@ REASON_ALL = "user_revoked_all"
 
 class RevokeAllSessions(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    keep_current: bool = True
+    keep_current: StrictBool = True
 
 
 class SessionsRevoked(BaseModel):

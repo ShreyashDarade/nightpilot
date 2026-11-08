@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -245,7 +245,7 @@ def usage_metering(ctx: RequestContext = Depends(current), from_: QueryFrom = No
 
 class PortalIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    comments_enabled: bool
+    comments_enabled: StrictBool
 
 
 class PortalOut(BaseModel):

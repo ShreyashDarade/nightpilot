@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import utcnow
@@ -42,15 +42,15 @@ class SettingsBody(BaseModel):
     """AISettings without the server-owned fields."""
 
     model_config = ConfigDict(extra="forbid")
-    allow_hosted: bool = False
+    allow_hosted: StrictBool = False
     purposes: dict[str, Any]
-    fallback_to_deterministic: bool = True
+    fallback_to_deterministic: StrictBool = True
     max_cost_per_run_usd: float = Field(default=0.50, ge=0, le=20)
     monthly_budget_usd: float | None = Field(default=None, ge=0)
-    redact_before_hosted: bool = True
+    redact_before_hosted: StrictBool = True
     provider_regions: dict[str, str] = {}
-    pseudonymize_entities: bool = True
-    ai_verdicts_advisory: bool = True
+    pseudonymize_entities: StrictBool = True
+    ai_verdicts_advisory: StrictBool = True
 
 
 def _provider(ctx: RequestContext, provider: str) -> dict[str, Any]:

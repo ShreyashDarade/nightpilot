@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import or_, select
 from tp_authz import Permission
 from tp_telemetry import canonical_json, new_id, utcnow
@@ -44,7 +44,7 @@ class HuntCreate(BaseModel):
     window_relative: str | None = None
     params: list[HuntParam] = Field(default_factory=list, max_length=20)
     techniques: list[str] = Field(default_factory=list, max_length=30)
-    shared: bool = True
+    shared: StrictBool = True
 
 
 class ExecuteBody(BaseModel):

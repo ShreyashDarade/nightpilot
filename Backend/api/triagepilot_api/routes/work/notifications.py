@@ -10,7 +10,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -44,7 +44,7 @@ class ChannelCreate(BaseModel):
     config: dict[str, Any] = {}
     secret: str | None = Field(default=None, max_length=2048, json_schema_extra={"writeOnly": True}, repr=False)  # webhook: signing secret | slack: webhook URL | email: SMTP password
     events: list[str] = Field(default_factory=lambda: list(notifications.EVENTS))
-    enabled: bool = True
+    enabled: StrictBool = True
 
     def __repr_args__(self):  # noqa: ANN204
         return [("kind", self.kind), ("name", self.name)]
@@ -56,7 +56,7 @@ class ChannelPatch(BaseModel):
     config: dict[str, Any] | None = None
     secret: str | None = Field(default=None, max_length=2048, json_schema_extra={"writeOnly": True}, repr=False)
     events: list[str] | None = None
-    enabled: bool | None = None
+    enabled: StrictBool | None = None
 
     def __repr_args__(self):  # noqa: ANN204
         return []

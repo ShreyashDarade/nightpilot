@@ -10,7 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 SCHEMA_VERSION = "1.0.0"
 
@@ -591,7 +591,7 @@ class ReportParams(Model):
     window_to: datetime
     timezone: str = "UTC"  # IANA name; buckets and display only, storage stays UTC
     case_id: str | None = None  # required for "incident"
-    include_ai_summary: bool = True
+    include_ai_summary: StrictBool = True
 
 
 class MetricSeriesPoint(Model):

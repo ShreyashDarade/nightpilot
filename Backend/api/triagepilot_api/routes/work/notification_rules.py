@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -56,7 +56,7 @@ class RuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     match: Match = Field(default_factory=Match)
     channel_id: str = Field(min_length=1, max_length=64)
-    enabled: bool = True
+    enabled: StrictBool = True
 
 
 class NotificationRule(BaseModel):

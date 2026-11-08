@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 from tp_authz import Permission
 from tp_telemetry import new_id, utcnow
@@ -80,7 +80,7 @@ class CreateScimToken(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(default="", max_length=100)
     default_role: HumanRole = "analyst_l1"  # role of a SCIM-created user that arrives without a group or role
-    allow_admin: bool = False  # may this token put someone into the admin role? (off unless you opt in)
+    allow_admin: StrictBool = False  # may this token put someone into the admin role? (off unless you opt in)
 
 
 class ScimTokenInfo(BaseModel):

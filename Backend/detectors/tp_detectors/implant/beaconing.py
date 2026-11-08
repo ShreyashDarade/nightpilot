@@ -7,7 +7,7 @@ bursty, widely varying gaps; heavily shared services (a domain controller, a pro
 What is counted, precisely:
 * one network connection event (Sysmon 3, ``initiated`` not false) per (host, process, destination ip, port); connections closer together than ``min_interval_s`` are one check-in (retries, parallel sockets);
 * a destination is rare when no more than ``rare_max_hosts`` distinct hosts called it inside ``window_s`` (as seen by this tenant's telemetry);
-* private (RFC 1918) destinations are included (lab and pivot C2 are private), except domain/infrastructure chatter: the ``infrastructure_processes`` list, and ``infrastructure_ports`` for private targets.
+* private (RFC 1918) destinations are included (lab and pivot C2 are private), except domain/infrastructure chatter: the ``infrastructure_processes`` list (names, plus well-known telemetry and management agents by FULL IMAGE PATH: see ``AGENT_IMAGES``), and ``infrastructure_ports`` for private targets.
 Findings: medium; high when at least 20 connections with jitter at or under 0.10. One finding per key per window (re-emitted only if the severity rises).
 """
 
@@ -32,9 +32,27 @@ from tp_detectors.base import (
     stamp,
     window,
 )
-from tp_detectors.common import bounded_key, host_key, is_private_ip, iso, user_name
+from tp_detectors.common import bounded_key, glob_any, host_key, is_private_ip, iso, user_name
 
 INFRA_PROCESSES = ["system", "lsass.exe", "dns.exe", "services.exe", "wininit.exe", "dfsr.exe", "dfssvc.exe", "ismserv.exe", "microsoft.activedirectory.webservices.exe", "ntoskrnl.exe"]
+# Well-known telemetry and management agents beacon to their server by design, so out of the box every customer would be paged on them. They are matched by FULL IMAGE PATH (lower case; ``*`` only stands for a
+# version folder), never by name alone, so an implant that copies an agent's file name into a user-writable folder is still reported. Paths are the vendors' documented install locations (Splunk Universal Forwarder
+# and its Stream app, Wazuh agent, osquery, Elastic Agent / Endpoint / Winlogbeat, Microsoft Defender platform folder and Defender for Endpoint sensor, CrowdStrike Falcon, SentinelOne). A tenant can edit or clear the list.
+AGENT_IMAGES = [
+    r"c:\program files\splunkuniversalforwarder\bin\splunkd.exe",
+    r"c:\program files\splunkuniversalforwarder\etc\apps\splunk_ta_stream\windows_x86_64\bin\streamfwd.exe",
+    r"c:\program files (x86)\ossec-agent\wazuh-agent.exe",
+    r"c:\program files\osquery\osqueryd\osqueryd.exe",
+    r"c:\program files\elastic\agent\elastic-agent.exe",
+    r"c:\program files\elastic\agent\data\elastic-agent-*\components\*.exe",
+    r"c:\program files\elastic\endpoint\elastic-endpoint.exe",
+    r"c:\program files\winlogbeat\winlogbeat.exe",
+    r"c:\programdata\microsoft\windows defender\platform\*\msmpeng.exe",
+    r"c:\program files\windows defender\msmpeng.exe",
+    r"c:\program files\windows defender advanced threat protection\mssense.exe",
+    r"c:\program files\crowdstrike\csfalconservice.exe",
+    r"c:\program files\sentinelone\sentinel agent *\sentinelagent.exe",
+]
 INFRA_PORTS = [53, 88, 123, 135, 137, 138, 139, 389, 445, 464, 636, 3268, 3269, 5355]
 
 
@@ -43,18 +61,18 @@ class Beaconing(Detector):
     category = "implant"
     title = "Beaconing to a rare destination"
     description = ("One process on one host calls the same rare destination again and again at regular intervals with little jitter: the heartbeat of a command-and-control implant.")
-    version = "1.0.1"
+    version = "1.0.2"
     proof_state = "proven_real_data"
     proof_note = ('n=1 and borderline (Empire C2 in APT3: powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s), jitter 0.249 vs limit 0.25; threshold unchanged. '
                   'Before 1.0.1 the verdict depended on arrival order (a real in-process ingest fired, the live stack did not; shuffled batches 0 of 30 fired): fixed by ending the window at the newest connection and sorting by event time, and by making the state store trim by event time and never shorten a key\'s expiry for a late event. '
-                  'After the fix: 30 of 30 shuffled-batch runs fire (jitter 0.243-0.247), all 2,262 single-event deletions still fire, the real-ingest replay fires. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events), unchanged by the fix. A second source of real data (public Splunk attack_data Sysmon files, 20 files, never used to build it) gave 4 more findings, ALL false by role: streamfwd.exe (the Splunk Stream forwarder, a monitoring agent) calling the lab Splunk server 10.0.1.12:8000 every ~6-7 s from win-dc-128 and win-host-987 (jitter 0.2477 vs the 0.25 limit); the destination read as rare because each file holds only one or two hosts. Precision on all real data is therefore 1/5; monitoring-agent traffic to a management server is the known weak spot, and the infrastructure_processes setting is where a tenant lists its agents. Not tuned on these files.'
+                  'After the fix: 30 of 30 shuffled-batch runs fire (jitter 0.243-0.247), all 2,262 single-event deletions still fire, the real-ingest replay fires. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events), unchanged by the fix. A second source of real data (public Splunk attack_data Sysmon files, 20 files, never used to build it) gave 4 more findings, ALL false by role: streamfwd.exe (the Splunk Stream forwarder, a monitoring agent) calling the lab Splunk server 10.0.1.12:8000 every ~6-7 s from win-dc-128 and win-host-987 (jitter 0.2477 vs the 0.25 limit); the destination read as rare because each file holds only one or two hosts. Precision on all real data was therefore 1/5 before 1.0.2. 1.0.2 ships a small default list of well-known telemetry and management agents (Splunk forwarder and Stream, Wazuh, osquery, Elastic Agent and Endpoint, Winlogbeat, Defender, CrowdStrike, SentinelOne) in infrastructure_processes, matched by FULL IMAGE PATH from the vendors documented install locations (not taken from the captures; the Splunk path happens to match the files), so the four Splunk findings no longer fire while a copy of an agent file name in a user-writable folder still does; the tenant can edit or clear the list. Agents not on the list, or installed elsewhere, still read as beacons.'
                   'When it first fires depends on which connections have arrived (a late-delivered feed can fire earlier or later than time order); that is inherent, the verdict on the same set of connections is not. '
                   'Only one capture is long enough to hold the required check-ins. Production false-positive rate not measured.')
     attack_ids = ("T1071", "T1071.001", "T1573", "T1095", "T1571")
     required_sources = (SRC_NETWORK,)
     event_types = frozenset({"network_conn"})
     default_config: Mapping[str, Any] = {"enabled": True, "min_connections": 8, "min_span_s": 120, "max_cv": 0.25, "min_interval_s": 5, "max_interval_s": 7200, "rare_max_hosts": 2,
-                                         "window_s": 14400, "infrastructure_processes": INFRA_PROCESSES, "infrastructure_ports": INFRA_PORTS}
+                                         "window_s": 14400, "infrastructure_processes": INFRA_PROCESSES + AGENT_IMAGES, "infrastructure_ports": INFRA_PORTS}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
         "enabled": {"type": "boolean", "description": "Run this detector for the tenant"},
         "min_connections": {"type": "integer", "minimum": 5, "maximum": 200, "description": "Connections to one destination needed to judge regularity"},
@@ -64,7 +82,7 @@ class Beaconing(Detector):
         "max_interval_s": {"type": "integer", "minimum": 10, "maximum": 86400, "description": "Largest typical gap in seconds"},
         "rare_max_hosts": {"type": "integer", "minimum": 1, "maximum": 50, "description": "A destination is rare when no more hosts than this called it"},
         "window_s": {"type": "integer", "minimum": 300, "maximum": 172800, "description": "How far back connections are remembered, in seconds"},
-        "infrastructure_processes": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Lower-case process names whose traffic is infrastructure chatter"},
+        "infrastructure_processes": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Lower-case process names whose traffic is infrastructure chatter; an entry containing a backslash is a FULL image path (lower case, * allowed for a version folder) matched against the process image path, so a copy of the name elsewhere is not exempt"},
         "infrastructure_ports": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 65535}, "maxItems": 200, "description": "Destination ports of domain/infrastructure services (private destinations only)"}}}
 
     def check_config(self, merged: Mapping[str, Any]) -> None:
@@ -83,7 +101,9 @@ class Beaconing(Detector):
         dest, port = str(dest), field_of(event, "dest_port")
         proc = basename(field_of(event, "process_name")) or "unknown"
         private = is_private_ip(dest)
-        if proc in set(config["infrastructure_processes"]) or (private and port is not None and int(port) in set(config["infrastructure_ports"])):
+        image = str(field_of(event, "process_name") or "").lower().replace("/", "\\")
+        infra = config["infrastructure_processes"]
+        if proc in {x for x in infra if "\\" not in x} or (("\\" in image) and glob_any(image, [x for x in infra if "\\" in x])) or (private and port is not None and int(port) in set(config["infrastructure_ports"])):
             return []
         if dest in ("::1", "127.0.0.1") or dest.startswith(("fe80:", "ff0", "224.", "239.", "255.", "0.")):
             return []

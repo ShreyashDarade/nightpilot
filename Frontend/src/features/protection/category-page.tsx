@@ -12,7 +12,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Dialog, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
 import { denyReason } from '@/lib/auth/permissions';
 import {
-  SEVERITIES, categoryInfo, configPatch, parseCategory, parseSeverity, proofMeta, reasonIssue, settingFields, settingIssues, settingValues, severityLabel, thresholdLines,
+  SEVERITIES, categoryInfo, configPatch, parseCategory, parseSeverity, proofMeta, reasonIssue, settingFields, settingIssues, settingRangeText, settingValueText, settingValues, severityLabel, thresholdLines,
   type Category, type Detector, type Finding, type Severity,
 } from '@/lib/domain/detectors';
 import { cn } from '@/lib/ui/cn';
@@ -169,7 +169,7 @@ function SettingsDialog({ d, onClose }: { d: Detector; onClose: () => void }) {
       <div className="space-y-3">
         {fields.length === 0 && <p className="text-sm text-muted">This detector has no settings you can change.</p>}
         {fields.map((f) => (
-          <Field key={f.name} label={f.label} hint={f.help || undefined} error={issues[f.name] ?? null}>
+          <Field key={f.name} label={f.unit === 'seconds' ? `${f.label} (seconds)` : f.label} hint={[f.help, settingRangeText(f), settingValueText(f, values[f.name] ?? '')].filter(Boolean).join(' ') || undefined} error={issues[f.name] ?? null}>
             {(p) =>
               f.kind === 'boolean' ? (
                 <Select {...p} value={values[f.name] ?? ''} onChange={(e) => set(f.name, e.target.value)}><option value="true">On</option><option value="false">Off</option></Select>

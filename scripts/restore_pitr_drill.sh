@@ -31,8 +31,14 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# disk guard: a restore writes the whole database again (plus WAL) into a container: refuse to start without room for it above a floor (TP_PITR_MIN_FREE_GB, default 8, measured on the docker data root)
+FREE_GB=$($D run --rm -v /:/host:ro --entrypoint df "tp-prod-postgres:${TP_IMAGE_TAG:-local}" -BG /host/var/lib/docker 2>/dev/null | awk 'NR==2{gsub("G","",$4); print $4}' || true)
+DB_GB=$(src -c "select ceil(pg_database_size('triagepilot')/1024.0/1024/1024)" | tr -d '')
+echo "== 0. disk: ${FREE_GB:-unknown} GB free in the docker data root, database ${DB_GB} GB (one restore needs about that much plus WAL); floor ${TP_PITR_MIN_FREE_GB:-8} GB"
+if [ -n "${FREE_GB:-}" ] && [ "$FREE_GB" -lt $((DB_GB + ${TP_PITR_MIN_FREE_GB:-8})) ]; then echo "REFUSING: not enough room (need > database + floor). Free space or lower TP_PITR_MIN_FREE_GB knowingly." >&2; exit 3; fi
 echo "== 1. base backup + archiver"
-dc exec -T walg-basebackup /usr/local/bin/walg-basebackup.sh once 2>&1 | tail -1
+if [ "${TP_PITR_SKIP_FRESH_BACKUP:-0}" = 1 ]; then echo "   TP_PITR_SKIP_FRESH_BACKUP=1: using the latest existing base backup (RPO and RTO are measured the same way)"; else
+dc exec -T walg-basebackup /usr/local/bin/walg-basebackup.sh once 2>&1 | tail -1; fi
 dc exec -T walg-basebackup /usr/local/bin/walg.sh backup-list 2>/dev/null | tail -2
 src -c "select 'archiver: archived='||archived_count||' failed='||failed_count||' last='||coalesce(last_archived_wal,'-') from pg_stat_archiver"
 src -c "show archive_timeout" | sed 's/^/archive_timeout=/'
@@ -59,7 +65,7 @@ restore() {  # restore NAME [recovery_target_time]
   [ -n "$target" ] && extra="echo \"recovery_target_time = '$target'\" >> \$PGDATA/postgresql.auto.conf; echo \"recovery_target_action = 'promote'\" >> \$PGDATA/postgresql.auto.conf;"
   $D run -d --name "$name" --network "${P}_backend" --user postgres --label tp.drill=1 \
     -v "$SECRETS/minio_backup_secret_key:/run/secrets/minio_backup_secret_key:ro" -v "$SECRETS/walg_libsodium_key:/run/secrets/walg_libsodium_key:ro" \
-    --entrypoint /bin/sh tp-prod-postgres:local -c "set -e; export PGDATA=/var/lib/postgresql/data;
+    --entrypoint /bin/sh "tp-prod-postgres:${TP_IMAGE_TAG:-local}" -c "set -e; export PGDATA=/var/lib/postgresql/data;
       /usr/local/bin/walg.sh backup-fetch \$PGDATA LATEST;
       touch \$PGDATA/recovery.signal;
       echo \"restore_command = '/usr/local/bin/walg.sh wal-fetch %f %p'\" >> \$PGDATA/postgresql.auto.conf; $extra
@@ -83,6 +89,8 @@ a_tables=$(q "tp-pitr-a-$id" "select count(*) from pg_tables where schemaname='p
 rto_a=$("$PYB" -c "print(f'{$(now) - $t0:.1f}')")
 echo "   recovered heartbeat rows: $a_n (public tables: $a_tables), RTO_seconds=$rto_a"
 
+# restore A's numbers are read: its container (a full copy of the database) is removed now, so restore B does not need a second copy on disk
+$D rm -f "tp-pitr-a-$id" >/dev/null 2>&1 || true
 echo "== 5. restart the source; what had it committed before the crash?"
 dc start postgres >/dev/null 2>&1
 for _ in $(seq 1 120); do src -c "select 1" >/dev/null 2>&1 && break; "$PYB" -c "import time; time.sleep(1)"; done

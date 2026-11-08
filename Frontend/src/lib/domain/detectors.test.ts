@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   scanKindText, archiveIssue, categoryStatus, collectorSourceLabel, collectorSourceMeta, collectorView, configPatch, enabledText, groupBySeverity, groupScanFindings, guardrailMeta, isScanActive, matchText, parseCategory, proofMeta, proofText, reasonIssue, repoUrlIssue, scanStage,
-  scanSummaryLine, severityCounts, settingFields, settingIssues, settingValues, splitList, thresholdLines, type CollectorStatus, type ScanFinding,
+  scanSummaryLine, secondsText, settingRangeText, settingValueText, severityCounts, settingFields, settingIssues, settingValues, splitList, thresholdLines, type CollectorStatus, type SettingField, type ScanFinding,
 } from './detectors';
 
 const sf = (file: string, severity: ScanFinding['severity'], line: number | null = 1): ScanFinding => ({ rule_id: 'r', kind: 'install_hook', severity, file, line, snippet: 's', explanation: 'e', package: null });
@@ -89,6 +89,25 @@ describe('detector settings', () => {
     expect(fields[0]).toMatchObject({ label: 'Distinct commands', min: 3, max: 50, help: 'How many.' });
     expect(unsupported).toEqual(['tags']);
     expect(settingFields(null)).toEqual({ fields: [], unsupported: [] });
+  });
+  it('says "seconds" for a _s field, shows its range and the typed value as a time (repeat_after_s)', () => {
+    const repeat = { type: 'object', properties: { repeat_after_s: { type: 'integer', minimum: 60, maximum: 2592000, description: 'After a finding, the same behaviour is reported again only once this many seconds of event time have passed (at most 30 days)' }, threshold: { type: 'integer', minimum: 3, maximum: 50 } } };
+    const { fields } = settingFields(repeat);
+    const [rep, thr] = fields as [SettingField, SettingField];
+    expect(rep).toMatchObject({ name: 'repeat_after_s', kind: 'integer', unit: 'seconds', label: 'Repeat after', min: 60, max: 2592000 });
+    expect(thr.unit).toBeUndefined();
+    expect(settingRangeText(rep)).toBe('Allowed: 60 to 2,592,000 seconds (1 minute to 30 days).');
+    expect(settingRangeText(thr)).toBe('Allowed: 3 to 50.');
+    expect(settingValueText(rep, '86400')).toBe('= 1 day');
+    expect(settingValueText(rep, '3600')).toBe('= 1 hour');
+    expect(settingValueText(rep, '5400')).toBe('= 1 hour 30 minutes');
+    expect(settingValueText(rep, '')).toBe('');
+    expect(settingValueText(rep, 'abc')).toBe('');
+    expect(settingValueText(thr, '10')).toBe('');
+    expect(settingIssues(fields, { repeat_after_s: '59' })).toEqual({ repeat_after_s: 'At least 60.' });
+    expect(settingIssues(fields, { repeat_after_s: '2592001' })).toEqual({ repeat_after_s: 'At most 2592000.' });
+    expect(secondsText(90)).toBe('1 minute 30 seconds');
+    expect(secondsText(0)).toBe('0 seconds');
   });
   it('checks numbers against the schema limits before the request', () => {
     const { fields } = settingFields(schema);

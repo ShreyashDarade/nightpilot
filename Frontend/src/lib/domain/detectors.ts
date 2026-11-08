@@ -283,6 +283,43 @@ export interface SettingField {
   min?: number;
   max?: number;
   options?: string[];
+  /** 'seconds' when the property name ends in _s (the API's naming for a number of seconds): the form says so and shows the value as a readable time. */
+  unit?: 'seconds';
+}
+
+/** 86400 -> "1 day", 5400 -> "1 hour 30 minutes", 90 -> "1 minute 30 seconds". Whole units only, largest first, at most two parts. */
+export function secondsText(total: number): string {
+  const n = Math.round(total);
+  if (!Number.isFinite(n) || n < 0) return '';
+  const parts: string[] = [];
+  let rest = n;
+  for (const [size, name] of [[86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']] as const) {
+    const k = Math.floor(rest / size);
+    if (k > 0) { parts.push(`${k} ${name}${k === 1 ? '' : 's'}`); rest -= k * size; }
+    if (parts.length === 2) break;
+  }
+  return parts.length ? parts.join(' ') : '0 seconds';
+}
+
+/** The allowed range of a number field in words, from the schema's minimum and maximum ("Allowed: 60 to 2,592,000 seconds (1 minute to 30 days)."). Empty when the schema gives neither. */
+export function settingRangeText(f: Pick<SettingField, 'min' | 'max' | 'unit'>): string {
+  const fmt = (n: number) => n.toLocaleString('en-US');
+  const unit = f.unit === 'seconds' ? ' seconds' : '';
+  const human = (n: number) => (f.unit === 'seconds' ? secondsText(n) : '');
+  const both = f.min !== undefined && f.max !== undefined;
+  const bracket = f.unit === 'seconds' && (f.min !== undefined || f.max !== undefined) ? ` (${both ? `${human(f.min!)} to ${human(f.max!)}` : f.min !== undefined ? `at least ${human(f.min)}` : `at most ${human(f.max!)}`})` : '';
+  if (both) return `Allowed: ${fmt(f.min!)} to ${fmt(f.max!)}${unit}${bracket}.`;
+  if (f.min !== undefined) return `Allowed: at least ${fmt(f.min)}${unit}${bracket}.`;
+  if (f.max !== undefined) return `Allowed: at most ${fmt(f.max)}${unit}${bracket}.`;
+  return '';
+}
+
+/** For a seconds field with a valid whole number typed in: what that is as a time ("= 1 day"). Empty otherwise. */
+export function settingValueText(f: Pick<SettingField, 'unit' | 'kind'>, raw: string): string {
+  if (f.unit !== 'seconds') return '';
+  const v = raw.trim();
+  if (v === '' || !/^\d+(\.\d+)?$/.test(v)) return '';
+  return `= ${secondsText(Number(v))}`;
 }
 
 /** The settings form a detector's schema describes. Only the simple types the API's schemas use are drawn; a property of another type is listed as unsupported and left unchanged. */
@@ -290,8 +327,9 @@ export function settingFields(schema: JsonSchema | null | undefined): { fields: 
   const fields: SettingField[] = [];
   const unsupported: string[] = [];
   for (const [name, p] of Object.entries(schema?.properties ?? {})) {
-    const label = p.title ?? name.replace(/_/g, ' ');
-    const base = { name, label: label.charAt(0).toUpperCase() + label.slice(1), help: p.description ?? '' };
+    const label = p.title ?? name.replace(/_s$/, '').replace(/_/g, ' ');
+    const seconds = (p.type === 'integer' || p.type === 'number') && /_s$/.test(name);
+    const base = { name, label: label.charAt(0).toUpperCase() + label.slice(1), help: p.description ?? '', ...(seconds ? { unit: 'seconds' as const } : {}) };
     if (Array.isArray(p.enum) && p.enum.length) fields.push({ ...base, kind: 'select', options: p.enum.map(String) });
     else if (p.type === 'integer' || p.type === 'number') fields.push({ ...base, kind: p.type, min: p.minimum, max: p.maximum });
     else if (p.type === 'boolean') fields.push({ ...base, kind: 'boolean' });

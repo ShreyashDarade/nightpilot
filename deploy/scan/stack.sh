@@ -28,6 +28,8 @@ F="-f docker-compose.yml"
 [ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../scan/docker-compose.scan.yml"
 # TP_INDEXER_SECURITY=1: the Wazuh indexer with its security plugin (HTTPS, accounts, roles; deploy/prod/docker-compose.indexer-security.yml). Use it for EVERY stack.sh command of that stack (up, down, status).
 [ "${TP_INDEXER_SECURITY:-0}" = 1 ] && F="$F -f docker-compose.indexer-security.yml"
+# TP_EXTRA_COMPOSE=/absolute/path.yml (NO spaces in the path: F is a plain word list; copy the file to /var/tmp first): one more override file (for example deploy/scan/docker-compose.old-image.yml when the images are older than the compose file). Use the same value for every stack.sh command of that stack.
+[ -n "${TP_EXTRA_COMPOSE:-}" ] && F="$F -f $TP_EXTRA_COMPOSE"
 cmd=${1:-status}; [ $# -gt 0 ] && shift
 
 # one tiny generate after any Ollama start: the model load (about 76 s on CPU) happens here, not in the first real run; kept loaded for 30 min (OLLAMA_KEEP_ALIVE)
@@ -48,7 +50,8 @@ case "$cmd" in
     # llm profile (LAB ONLY): TP_SCAN_RUN_DEADLINE_S=900 gives a 3B model on CPU time for a planning plus a synthesis call; the shipped default stays 90 s
     for x in "$@"; do case "$x" in scan) export TP_SCAN_LOCAL_LOGIN=1 TP_SCAN_RATE_LIMITS=${TP_SCAN_RATE_LIMITS:-'{"auth":{"ip":[100000,60]},"search":{"ip":[1000000,60],"tenant":[1000000,60],"user":[1000000,60]},"ingest":{"ip":[1000000,60],"tenant":[1000000,60]},"export":{"ip":[100000,60],"tenant":[100000,60],"user":[100000,60]}}'} TP_SCAN_EXPOSE_OPENAPI=true ;; llm) export TP_MODEL_PROVIDER=ollama TP_OLLAMA_URL=http://ollama:11434 TP_SCAN_RUN_DEADLINE_S=${TP_SCAN_RUN_DEADLINE_S:-900} ;; esac; done
     # shellcheck disable=SC2046
-    docker compose $F $(profiles "$@") up -d --no-build
+    # TP_UP_ARGS: extra arguments for `up` (for example "--force-recreate api intake-worker"); the scan settings above are exported either way
+    docker compose $F $(profiles "$@") up -d --no-build ${TP_UP_ARGS:-}
     # wait until every long-running container with a healthcheck is healthy (one-shots such as migrate/scan-seed just have to exit 0)
     end=$(( $(date +%s) + ${WAIT:-900} ))
     while :; do

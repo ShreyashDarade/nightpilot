@@ -1,0 +1,9 @@
+# Lab only. Layer this on the stack when the running API/worker images are OLDER than the compose file (for example the stack is recovered on the previous image tag while the working tree
+# already has newer settings): it removes the settings that the older images do not know and that their production-config check (`config-check`) rejects as "unknown TP_* variable".
+# Use:  TP_EXTRA_COMPOSE=/abs/path/to/deploy/scan/docker-compose.old-image.yml sh deploy/scan/stack.sh up ...   (stack.sh adds it as one more -f file). Delete the line from this file when the images catch up;
+# NEVER use it for a release build: rc1 images know every setting.
+services:
+  config-check: {environment: {TP_BACKUP_STATUS_URL: !reset null}}   # added to the API in 2026-11-08 (platform-status); r3-be271a3 predates it
+  bootstrap: {environment: {TP_BACKUP_STATUS_URL: !reset null}}
+  api: {environment: {TP_BACKUP_STATUS_URL: !reset null}}
+  intake-worker: {environment: {TP_BACKUP_STATUS_URL: !reset null}}

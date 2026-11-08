@@ -9,13 +9,13 @@ each) when the batch ends. That is safe because the tenant's ingest turn is seri
 
 from __future__ import annotations
 
-import copy
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
-from tp_detectors.base import expiry_at, trim_oldest
+from tp_detectors.base import expiry_at, freeze, thaw, trim_drop
 
 from triagepilot_api.db.models import DetectorStateRow
 
@@ -28,10 +28,11 @@ _swept_at: dict[str, Any] = {}
 
 
 class _Entry:
-    __slots__ = ("dirty", "exists", "expires_at", "value")
+    __slots__ = ("dirty", "exists", "expires_at", "value", "view")
 
     def __init__(self, value: Any, expires_at: Any, exists: bool) -> None:  # noqa: ANN401
-        self.value, self.expires_at, self.exists, self.dirty = value, expires_at, exists, False
+        # ``value`` is the plain JSON ({"v": ...}) that is stored; ``view`` is its frozen, read-only counterpart handed to detectors (built on first read, then kept in step by append)
+        self.value, self.expires_at, self.exists, self.dirty, self.view = value, expires_at, exists, False, None
 
 
 class BoundState:
@@ -60,15 +61,21 @@ class BoundState:
 
     @staticmethod
     def _put(e: _Entry, value: Any, expires_at: Any) -> None:  # noqa: ANN401
-        e.value, e.expires_at, e.dirty = {"v": value}, expires_at, True
+        e.value, e.expires_at, e.dirty, e.view = {"v": value}, expires_at, True, None
+
+    @staticmethod
+    def _view(e: _Entry) -> Any:  # noqa: ANN401
+        if e.view is None:
+            e.view = freeze(e.value.get("v"))
+        return e.view
 
     def get(self, key: str) -> Any | None:  # noqa: ANN401
         e = self._entry(key)
-        return copy.deepcopy(e.value.get("v")) if self._live(e) else None
+        return self._view(e) if self._live(e) else None
 
     def set(self, key: str, value: Any, ttl_s: int | None = None) -> None:  # noqa: ANN401
         e = self._entry(key)
-        self._put(e, copy.deepcopy(value), self._expiry(ttl_s, e.expires_at if ttl_s is not None and self._live(e) else None))
+        self._put(e, thaw(value), self._expiry(ttl_s, e.expires_at if ttl_s is not None and self._live(e) else None))
 
     def incr(self, key: str, by: int = 1, ttl_s: int | None = None) -> int:
         e = self._entry(key)
@@ -78,14 +85,22 @@ class BoundState:
         self._put(e, n, self._expiry(ttl_s, e.expires_at if live else None))
         return n
 
-    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> list[Any]:  # noqa: ANN401
+    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> Sequence[Any]:  # noqa: ANN401
         e = self._entry(key)
         live = self._live(e)
         items = list(e.value.get("v") or []) if live else []
-        items.append(copy.deepcopy(item))
-        items = trim_oldest(items, max_len)
+        view = list(self._view(e) or ()) if live else []
+        plain = thaw(item)
+        items.append(plain)
+        view.append(freeze(plain))
+        drop = trim_drop(items, max_len)
+        if drop:
+            gone = set(drop)
+            items = [x for i, x in enumerate(items) if i not in gone]
+            view = [x for i, x in enumerate(view) if i not in gone]
         self._put(e, items, self._expiry(ttl_s, e.expires_at if live else None))
-        return copy.deepcopy(items)
+        e.view = out = tuple(view)
+        return out
 
 
 def bind(db: Session, tenant_id: str, detector_id: str, now: datetime) -> BoundState:

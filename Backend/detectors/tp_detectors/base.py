@@ -16,10 +16,10 @@ id so a repeat of the same behaviour updates the same alert instead of opening a
 
 STATE STORE (bound; the API implements it on the ``detector_state`` table, ``InMemoryStateBackend`` here has the same semantics):
 
-    get(key) -> Any | None                      a JSON value, or None if absent or expired
+    get(key) -> Any | None                      a read-only view of the JSON value (dicts are read-only mappings, lists are tuples), or None if absent or expired
     set(key, value, ttl_s=None)                 store a JSON value; ttl_s counts from ``now`` (the event time), and a key never expires earlier than a newer event already made it (a late event cannot shorten it)
     incr(key, by=1, ttl_s=None) -> int          add to a number (a missing or expired key starts at 0), return the new value
-    append(key, item, max_len, ttl_s=None) -> list   append a JSON item, keep only the newest ``max_len`` BY EVENT TIME (the oldest ``t`` is dropped, so a late event never evicts newer ones; state never grows without bound), return the resulting list in arrival order
+    append(key, item, max_len, ttl_s=None) -> list   append a JSON item, keep only the newest ``max_len`` BY EVENT TIME (the oldest ``t`` is dropped, so a late event never evicts newer ones; state never grows without bound), return the resulting items in arrival order as a READ-ONLY tuple of read-only mappings (state is handed out without copying; a detector that needs to change something builds its own copy)
 
 Every ``append``ed item should carry its own event time (the helper ``stamp`` does: ``{"t": epoch_seconds, "id": event_id, ...}``) so a detector can compute windows with ``window(items, now_ts, window_s)``.
 Events normally arrive in non-decreasing event time per key; a late event is appended in arrival order and windows are always anchored at the event being evaluated.
@@ -29,9 +29,10 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from types import MappingProxyType
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -131,14 +132,25 @@ class StateStore(Protocol):
 
     def incr(self, key: str, by: int = 1, ttl_s: int | None = None) -> int: ...
 
-    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> list[Any]: ...  # noqa: ANN401
+    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> Sequence[Any]: ...  # noqa: ANN401
 
 
-def _copy(v: Any) -> Any:  # noqa: ANN401
+def thaw(v: Any) -> Any:  # noqa: ANN401
+    """A plain, mutable copy (dict / list) of a JSON value or of a frozen view of one: what the database stores."""
     if isinstance(v, Mapping):
-        return {k: _copy(x) for k, x in v.items()}
+        return {k: thaw(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
-        return [_copy(x) for x in v]
+        return [thaw(x) for x in v]
+    return v
+
+
+def freeze(v: Any) -> Any:  # noqa: ANN401
+    """A read-only view of a JSON value: dicts become ``MappingProxyType`` over a private copy, lists become tuples, scalars are returned as they are. Built once when a value is written, so reading state
+    copies nothing and a detector cannot change what the store holds."""
+    if isinstance(v, Mapping):
+        return MappingProxyType({k: freeze(x) for k, x in v.items()})
+    if isinstance(v, (list, tuple)):
+        return tuple(freeze(x) for x in v)
     return v
 
 
@@ -150,25 +162,30 @@ def expiry_at(now: datetime, ttl_s: int | None, old: datetime | None = None) -> 
     return new if old is None or new >= old else old
 
 
-def trim_oldest(items: list[Any], max_len: int) -> list[Any]:
-    """Keep ``max_len`` items by dropping the OLDEST BY EVENT TIME (``item["t"]``; ties drop the earlier arrival), so a late, older event can never evict newer ones. Items without a numeric ``t`` fall back
-    to dropping the oldest arrivals. Surviving items keep their arrival order. In-order streams are unchanged (the oldest is the first)."""
+def trim_drop(items: Sequence[Any], max_len: int) -> list[int]:
+    """Indexes to drop so ``max_len`` items remain: the OLDEST BY EVENT TIME (``item["t"]``; ties drop the earlier arrival), so a late, older event can never evict newer ones. Items without a numeric ``t``
+    fall back to dropping the oldest arrivals. In-order streams drop the first item, exactly as a plain bound would."""
     extra = len(items) - max_len
     if extra <= 0:
-        return items
+        return []
     try:
+        ts = [i["t"] for i in items]
         if extra == 1:
-            del items[min(range(len(items)), key=lambda i: items[i]["t"])]
-            return items
-        drop = set(sorted(range(len(items)), key=lambda i: (items[i]["t"], i))[:extra])
+            return [ts.index(min(ts))]
+        return sorted(sorted(range(len(items)), key=lambda i: (ts[i], i))[:extra])
     except (TypeError, KeyError):
-        del items[:extra]
-        return items
-    return [x for i, x in enumerate(items) if i not in drop]
+        return list(range(extra))
+
+
+def trim_oldest(items: list[Any], max_len: int) -> list[Any]:
+    """``items`` without the indexes ``trim_drop`` names; surviving items keep their arrival order."""
+    drop = set(trim_drop(items, max_len))
+    return [x for i, x in enumerate(items) if i not in drop] if drop else items
 
 
 class InMemoryStateBackend:
-    """The reference implementation of the state semantics (the API backs the same interface with Postgres). Thread-safe, bounded (``append`` keeps max_len), deterministic (nothing reads a clock)."""
+    """The reference implementation of the state semantics (the API backs the same interface with Postgres). Thread-safe, bounded (``append`` keeps max_len), deterministic (nothing reads a clock). Values are
+    stored FROZEN (read-only views) so ``get`` and ``append`` hand them out without copying."""
 
     def __init__(self) -> None:
         self.lock = threading.RLock()
@@ -203,12 +220,12 @@ class _BoundState:
     def get(self, key: str) -> Any | None:  # noqa: ANN401
         with self._b.lock:
             hit = self._slot(key)
-            return _copy(hit[0]) if hit is not None else None
+            return hit[0] if hit is not None else None
 
     def set(self, key: str, value: Any, ttl_s: int | None = None) -> None:  # noqa: ANN401
         with self._b.lock:
             hit = self._slot(key)
-            self._b.data[(*self._scope, key)] = (_copy(value), self._expiry(ttl_s, hit[1] if hit is not None and ttl_s is not None else None))
+            self._b.data[(*self._scope, key)] = (freeze(value), self._expiry(ttl_s, hit[1] if hit is not None and ttl_s is not None else None))
 
     def incr(self, key: str, by: int = 1, ttl_s: int | None = None) -> int:
         with self._b.lock:
@@ -217,14 +234,17 @@ class _BoundState:
             self._b.data[(*self._scope, key)] = (n, self._expiry(ttl_s, hit[1] if hit is not None else None))
             return n
 
-    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> list[Any]:  # noqa: ANN401
+    def append(self, key: str, item: Any, max_len: int, ttl_s: int | None = None) -> Sequence[Any]:  # noqa: ANN401
         with self._b.lock:
             hit = self._slot(key)
-            items = list(hit[0]) if hit is not None else []
-            items.append(_copy(item))
-            items = trim_oldest(items, max_len)
-            self._b.data[(*self._scope, key)] = (items, self._expiry(ttl_s, hit[1] if hit is not None else None))
-            return _copy(items)
+            items = [*hit[0], freeze(item)] if hit is not None else [freeze(item)]
+            drop = trim_drop(items, max_len)
+            if drop:
+                gone = set(drop)
+                items = [x for i, x in enumerate(items) if i not in gone]
+            out = tuple(items)
+            self._b.data[(*self._scope, key)] = (out, self._expiry(ttl_s, hit[1] if hit is not None else None))
+            return out
 
 
 # ------------------------------------------------------------------------------------------------ helpers detectors share
@@ -237,10 +257,10 @@ def stamp(event: NormalizedEvent, **data: Any) -> dict[str, Any]:  # noqa: ANN40
     return {"t": epoch(event), "id": event.id, **data}
 
 
-def window(items: Iterable[Mapping[str, Any]], now_ts: float, window_s: float) -> list[dict[str, Any]]:
-    """The items whose ``t`` lies in (now - window_s, now], in stored order."""
+def window(items: Iterable[Mapping[str, Any]], now_ts: float, window_s: float) -> list[Mapping[str, Any]]:
+    """The items whose ``t`` lies in (now - window_s, now], in stored order. The items are returned as they are (state items are read-only views; nothing is copied)."""
     lo = now_ts - window_s
-    return [dict(i) for i in items if lo < i["t"] <= now_ts]
+    return [i for i in items if lo < i["t"] <= now_ts]
 
 
 def field_of(event: NormalizedEvent, *names: str) -> Any:  # noqa: ANN401

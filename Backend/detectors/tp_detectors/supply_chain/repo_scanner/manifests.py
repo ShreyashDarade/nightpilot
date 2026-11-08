@@ -223,6 +223,20 @@ def _npm_spec(ctx: _Ctx, name: str, spec: str, line: int) -> str | None:
     return m.group(1) if m and not kind else None
 
 
+def _npm_alias(spec: str) -> tuple[str, str] | None:
+    """`npm:eslint@^7.7.0` -> (`eslint`, `^7.7.0`); `npm:@scope/pkg@1.0.0` -> (`@scope/pkg`, `1.0.0`). The key of such a dependency is only a local alias: the package that is installed is the one after `npm:`."""
+    s = spec.strip()
+    if not s.lower().startswith("npm:"):
+        return None
+    name, rng = _split_name_version(s[4:])
+    return (name, rng) if name else None
+
+
+def _is_local_npm_spec(spec: str) -> bool:
+    """A dependency that is a directory or a workspace package (`link:`, `file:`, `portal:`, `workspace:`): its key is not a registry package name, so it must not be looked up as one."""
+    return bool(re.match(r"\s*(?:link|file|portal|workspace):", spec, re.I))
+
+
 def _parse_package_json(ctx: _Ctx) -> None:
     data = _load_json(ctx)
     if not isinstance(data, dict):
@@ -241,6 +255,13 @@ def _parse_package_json(ctx: _Ctx) -> None:
                 cursor = p + len(name) + 2
             line = ctx.line_at(p) if p >= 0 else ctx.line_of(f'"{name}"')
             version = _npm_spec(ctx, name, spec, line)
+            if _is_local_npm_spec(spec):
+                continue  # reported as a local source above; not a registry package
+            alias = _npm_alias(spec)
+            if alias:  # `"eslint-v7": "npm:eslint@^7.7.0"`: the dependency is `eslint`, the key is an alias
+                m = _NPM_EXACT.match(alias[1].strip())
+                ctx.dep("npm", alias[0], m.group(1) if m else None, spec, line, dkind)
+                continue
             ctx.dep("npm", name, version, spec, line, dkind)
 
 
@@ -259,6 +280,11 @@ def _parse_package_lock(ctx: _Ctx) -> None:
         version = entry.get("version")
         resolved = entry.get("resolved")
         if not isinstance(version, str):
+            return
+        alias = _npm_alias(version)
+        if alias:  # lockfile v1 writes an aliased package as `"version": "npm:real@1.2.3"`
+            name, version = alias
+        elif _is_local_npm_spec(version):
             return
         ctx.dep("npm", name, version if _NPM_EXACT.match(version) else None, version, line, "dev" if entry.get("dev") else "locked")
         if isinstance(resolved, str) and resolved and not resolved.startswith(_NPM_REGISTRY_PREFIXES) and not entry.get("link"):
@@ -313,6 +339,13 @@ def _parse_yarn_lock(ctx: _Ctx) -> None:
         nonlocal names, specs, version, resolved
         if names and version is not None:
             name = names[0]
+            rng = _split_name_version(specs[0])[1] if specs else ""
+            alias = _npm_alias(rng)
+            if alias:  # `"eslint-v7@npm:eslint@^7.7.0":` is a local alias of `eslint`
+                name = alias[0]
+            elif _is_local_npm_spec(rng):  # `"pkg@link:./scripts/x":` is a directory, not a registry package
+                names, specs, version, resolved = [], [], None, None
+                return
             ctx.dep("npm", name, version if _NPM_EXACT.match(version) else None, ", ".join(specs)[:300], header_line, "locked")
             if resolved and not resolved.startswith(_NPM_REGISTRY_PREFIXES):
                 _outside_registry(ctx, name, resolved, header_line, "registry.npmjs.org / registry.yarnpkg.com")
@@ -714,7 +747,7 @@ def _parse_go_mod(ctx: _Ctx) -> None:
                 local = target.startswith(("./", "../", "/")) or re.match(r"^[A-Za-z]:[\/]", target) is not None
                 if local:
                     inside = not target.startswith("/") and ctx.index.inside(ctx.dir, target)
-                    ctx.find(R_REPLACE, "medium", n, raw, f"`replace {old} => {target}` swaps the module `{old}` for a directory on disk: builds use whatever is in that path, not the module published under that name" + (" (the path is inside this repository)." if inside else "."), module=old, target=target, local_path=True)
+                    ctx.find(R_REPLACE, "low" if inside else "medium", n, raw, f"`replace {old} => {target}` swaps the module `{old}` for a directory on disk: builds use whatever is in that path, not the module published under that name" + (" (the path is inside this repository)." if inside else "."), module=old, target=target, local_path=True)
                 else:
                     ctx.find(R_REPLACE, "low", n, raw, f"`replace {old} => {' '.join(new)}` swaps the module `{old}` for `{target}`: builds use that module instead of the one named in `require`.", module=old, target=target, local_path=False)
 

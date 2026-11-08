@@ -771,6 +771,113 @@
           "upstream_path": "LICENSE"
         }
       ]
+    },
+    "supply-chain-bench-repos-2": {
+      "optional": true,
+      "version": "10 more public repositories at release-tag commits (2026-11-08)",
+      "note": "BENIGN popular projects (Python, JS/TS, Rust, Go, .NET, Java), a second set for the repository scanner's false-positive profile, used only as scanner INPUT; archives are read in memory, never executed. Not fetched by default (CI).",
+      "files": [
+        {
+          "file": "App-vNext__Polly__8.9.1.zip",
+          "url": "https://codeload.github.com/App-vNext/Polly/zip/8c62032728ca06347daea183d1b45792cbf47216",
+          "bytes": 4119699,
+          "sha256": "7f8cc9ad6051243183cdf7c3a684235425c576426f86d88e8e54ab21b6d7b26e",
+          "repo": "App-vNext/Polly",
+          "tag": "8.9.1",
+          "commit": "8c62032728ca06347daea183d1b45792cbf47216",
+          "license": "BSD-3-Clause"
+        },
+        {
+          "file": "apache__commons-lang__rel_commons-lang-3.21.0.zip",
+          "url": "https://codeload.github.com/apache/commons-lang/zip/155db038d73fe0ea49612d42ae70f6e48ee3ebb9",
+          "bytes": 2265570,
+          "sha256": "98d2fa40e15bbf74c6fdc31025e3757874890e3f5231e2ba1057856b36a9838b",
+          "repo": "apache/commons-lang",
+          "tag": "rel/commons-lang-3.21.0",
+          "commit": "155db038d73fe0ea49612d42ae70f6e48ee3ebb9",
+          "license": "Apache-2.0"
+        },
+        {
+          "file": "django__django__6.0.5.zip",
+          "url": "https://codeload.github.com/django/django/zip/8f8ad09659d728423a00e0a3b5f16da5c3a38e24",
+          "bytes": 16316470,
+          "sha256": "d82ed20bdf4a76c1a7f510b2599f9dccc5d1a6a8eee1cc06ad8fb078deeb0bda",
+          "repo": "django/django",
+          "tag": "6.0.5",
+          "commit": "8f8ad09659d728423a00e0a3b5f16da5c3a38e24",
+          "license": "BSD-3-Clause"
+        },
+        {
+          "file": "eslint__eslint__v10.14.0.zip",
+          "url": "https://codeload.github.com/eslint/eslint/zip/12cbff4125db3f6446f72fa0c48c46b92b120427",
+          "bytes": 7606002,
+          "sha256": "26ef8f68124cc67011fb3127ff9f18cdc5e46e870416a1ba79edcc38ca739bb5",
+          "repo": "eslint/eslint",
+          "tag": "v10.14.0",
+          "commit": "12cbff4125db3f6446f72fa0c48c46b92b120427",
+          "license": "MIT"
+        },
+        {
+          "file": "facebook__react__v19.3.1.zip",
+          "url": "https://codeload.github.com/facebook/react/zip/61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+          "bytes": 15016448,
+          "sha256": "5cc0f8d9f85325462b840f76eb79880d5ae421c0d850e817c79877f472512301",
+          "repo": "facebook/react",
+          "tag": "v19.3.1",
+          "commit": "61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+          "license": "MIT"
+        },
+        {
+          "file": "pytest-dev__pytest__9.2.0.zip",
+          "url": "https://codeload.github.com/pytest-dev/pytest/zip/ae1d0ff57b8bd4252da9ade7353523ac0ac73281",
+          "bytes": 2106723,
+          "sha256": "6e0d3605db144c4eca1b1a4af868696d45c18e93d1dcda07bddb3f3642188ffe",
+          "repo": "pytest-dev/pytest",
+          "tag": "9.2.0",
+          "commit": "ae1d0ff57b8bd4252da9ade7353523ac0ac73281",
+          "license": "MIT"
+        },
+        {
+          "file": "spf13__viper__v1.21.0.zip",
+          "url": "https://codeload.github.com/spf13/viper/zip/394040caccbdf5821fa6839386a35f0fb1b1ee9e",
+          "bytes": 144767,
+          "sha256": "2fff2f1753ff19c59e132005cc110a87e97b01b01dc1a44389b61084aac03176",
+          "repo": "spf13/viper",
+          "tag": "v1.21.0",
+          "commit": "394040caccbdf5821fa6839386a35f0fb1b1ee9e",
+          "license": "MIT"
+        },
+        {
+          "file": "tiangolo__fastapi__0.162.2.zip",
+          "url": "https://codeload.github.com/tiangolo/fastapi/zip/3adc94ef0fb4ffd77bace5467baeb758b43e3da5",
+          "bytes": 20369635,
+          "sha256": "a933ba3dc0fd6715fd2804a89652cc2a68870b403bb8b8dc6e10f4c23c67d1ec",
+          "repo": "tiangolo/fastapi",
+          "tag": "0.162.2",
+          "commit": "3adc94ef0fb4ffd77bace5467baeb758b43e3da5",
+          "license": "MIT"
+        },
+        {
+          "file": "tokio-rs__tokio__tokio-1.54.1.zip",
+          "url": "https://codeload.github.com/tokio-rs/tokio/zip/b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8",
+          "bytes": 1806349,
+          "sha256": "626f558199adda341db35a3b866017ae892e26142d615accda43c0b49c3684c8",
+          "repo": "tokio-rs/tokio",
+          "tag": "tokio-1.54.1",
+          "commit": "b53b2001ed2ccfd9b87e32a0c6da1a1eebdc80b8",
+          "license": "MIT"
+        },
+        {
+          "file": "vuejs__core__v3.5.45.zip",
+          "url": "https://codeload.github.com/vuejs/core/zip/8b479a89445868d474f17e2d837765e7c9ece5e4",
+          "bytes": 2021583,
+          "sha256": "e71cde0360c9cc3dca62735672ce7ef5e81a232b47670614946d24d47527b4c1",
+          "repo": "vuejs/core",
+          "tag": "v3.5.45",
+          "commit": "8b479a89445868d474f17e2d837765e7c9ece5e4",
+          "license": "MIT"
+        }
+      ]
     }
   }
 }

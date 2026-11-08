@@ -43,7 +43,8 @@ _SUBST_EXEC = re.compile(
     r"\b(?:ba|z|da)?sh\s+-c\s+[\"']?\$\(\s*(?:curl|wget)\b|\b(?:ba|z)?sh\s+<\(\s*(?:curl|wget)\b|\b(?:iex|Invoke-Expression)\b.{0,200}(?:DownloadString|Invoke-WebRequest|Invoke-RestMethod|\biwr\b|\birm\b)|"
     r"(?:DownloadString|Invoke-WebRequest|Invoke-RestMethod|\biwr\b|\birm\b).{0,200}\|\s*(?:iex|Invoke-Expression)\b", re.I | re.S)
 _B64_DECODE = re.compile(r"\bbase64\s+(?:-d|-D|--decode)\b|\batob\s*\(|Buffer\.from\([^)]{0,300}['\"]base64['\"]|FromBase64String|b64decode|\bxxd\s+-r", re.I)
-_ENC_FLAG = re.compile(r"(?:^|\s)-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc\w{0,10})\s+['\"]?[A-Za-z0-9+/=]{20,}", re.I)
+# PowerShell's -EncodedCommand (any unambiguous prefix, -e included). Only on a PowerShell command line: `perl -p -i -e '...'` and `ruby -e` also have a `-e` flag followed by a quoted string, and that is not an encoded command.
+_ENC_FLAG = re.compile(r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n|;&]{0,200}?(?:^|\s)-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc\w{0,10})\s+['\"]?[A-Za-z0-9+/=]{20,}", re.I)
 _EVAL_USE = re.compile(r"\b(?:eval|exec|iex|Invoke-Expression)\b", re.I)
 _INLINE_CODE = re.compile(r"\b(?:node|nodejs|python[0-9.]{0,5}|py|ruby|perl|php|deno|bun)\s+(?:-{1,2}[\w=.-]{1,30}\s+){0,2}(?:-e|-c|--eval|-p|--print)\b|\b(?:pwsh|powershell)(?:\.exe)?\s.{0,120}?-(?:c|command)\b", re.I)
 _RUN_INTERP = re.compile(r"(?:^|[\s;&|(])(?:node|nodejs|python[0-9.]{0,5}|py|bash|sh|zsh|pwsh|powershell(?:\.exe)?|ruby|perl|php|deno|bun|tsx|ts-node|cscript|wscript)\s+(?:-{1,2}[\w=.-]{1,30}\s+){0,3}(?!\$\()([^\s;&|<>\"'()-][^\s;&|<>\"']{0,200})", re.I)

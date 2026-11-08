@@ -27,12 +27,15 @@ export function posterTime(t) {
 }
 
 /** The manifest from the recordings that were copied and the tutorials that were not recorded. */
-export function buildManifest({ videos, notRecorded, generatedAt }) {
+export function buildManifest({ videos, notRecorded, generatedAt, releaseDiffersByRecordings = false }) {
   const builds = [...new Set(videos.map((v) => v.build).filter(Boolean))];
+  // --release-differs-by-recordings: the recordings were made on a build whose code is the release's; the release commit adds only these files (media-only commit), so its hash cannot be the recorded one
+  const recordedOn = builds.length === 1 ? builds[0] : null;
   return {
     generated_at: generatedAt,
     note: 'Every video is a Playwright recording of the console on a real stack with the scan accounts, on the data of the lab scan tenants (each entry names its tenant). The sign-in is never recorded; no secret or decoy marker is on screen. A tutorial with no real data on the stack is listed under not_recorded, never staged.',
-    build: builds.length === 1 ? builds[0] : null,
+    build: recordedOn,
+    ...(releaseDiffersByRecordings && recordedOn ? { release_note: `Recorded on build ${recordedOn}; the release build differs from it only by these recordings (the code is identical).` } : {}),
     videos: [...videos].sort((a, b) => a.id.localeCompare(b.id)),
     not_recorded: [...notRecorded].sort((a, b) => a.id.localeCompare(b.id)),
   };
@@ -90,7 +93,7 @@ function main() {
   for (const id of expectedIds()) {
     if (!videos.some((v) => v.id === id) && !notRecorded.some((n) => n.id === id)) notRecorded.push({ id, title: id, reason: 'not recorded in this run (no recording and no skip note)' });
   }
-  const manifest = buildManifest({ videos, notRecorded, generatedAt: new Date().toISOString() });
+  const manifest = buildManifest({ videos, notRecorded, generatedAt: new Date().toISOString(), releaseDiffersByRecordings: args.includes('--release-differs-by-recordings') });
   writeFileSync(join(out, 'videos.json'), JSON.stringify(manifest, null, 2) + String.fromCharCode(10));
   console.log(`README videos: ${videos.length} recorded, ${notRecorded.length} not recorded -> ${join(out, 'videos.json')}`);
   for (const n of notRecorded) console.log(`  not recorded: ${n.id}: ${n.reason}`);

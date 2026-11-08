@@ -74,7 +74,7 @@ has G && { [ "${E2E_SCREENSHOTS:-}" = "1" ] && run G "README pictures on the rel
 # H: OPT IN, record the tutorial videos on the release build into public/tutorial-media/ (1280x720, one .webm + .json + .vtt per tutorial), shrink any over 3 MB, then write the README copy
 # (assets/videos/<id>.webm + poster <id>.png + videos.json; a tutorial with no real data on the stack is recorded NOT and listed). REVIEW EVERY POSTER PNG FOR SECRETS before committing.
 # The sign-in is never recorded, no secret or decoy-marker dialog is ever on screen, and the flows use the scan accounts. Commit the files, rebuild the web image.
-has H && { [ "${E2E_TUTORIALS:-}" = "1" ] && { run H "tutorial videos" e2e/tutorials/tutorials.spec.ts; node scripts/compress-tutorials.mjs public/tutorial-media || echo "   some recordings are still over 3 MB: shorten their flows"; node scripts/make-readme-videos.mjs; ls -la public/tutorial-media ../assets/videos | sed 's/^/   /'; } || echo "== phase H skipped: set E2E_TUTORIALS=1 to record the tutorials"; }
+has H && { [ "${E2E_TUTORIALS:-}" = "1" ] && { run H "tutorial videos" e2e/tutorials/tutorials.spec.ts; node scripts/compress-tutorials.mjs public/tutorial-media || echo "   some recordings are still over 3 MB: shorten their flows"; node scripts/make-readme-videos.mjs ${README_RELEASE_DIFFERS_BY_RECORDINGS:+--release-differs-by-recordings}; ls -la public/tutorial-media ../assets/videos | sed 's/^/   /'; } || echo "== phase H skipped: set E2E_TUTORIALS=1 to record the tutorials"; }
 
 echo "== summary"
 # RC1_EXPECT_PRE_POSTGATE=1 (the rc1 run on the image BEFORE the post-gate commit): the report-header spec and the tutorials-page "recordings not on this image" notes are expected, not regressions (rc1-summary.py reads expected.txt)

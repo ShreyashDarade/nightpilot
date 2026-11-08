@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 type Timings = { duration_s: number; steps: { at_s: number }[] };
 type Mod = {
   posterTime: (t: Timings) => number;
-  buildManifest: (x: { videos: { id: string; build: string | null }[]; notRecorded: { id: string; title: string; reason: string }[]; generatedAt: string }) => { build: string | null; videos: { id: string }[]; not_recorded: { id: string }[]; note: string };
+  buildManifest: (x: { videos: { id: string; build: string | null }[]; notRecorded: { id: string; title: string; reason: string }[]; generatedAt: string; releaseDiffersByRecordings?: boolean }) => { build: string | null; videos: { id: string }[]; not_recorded: { id: string }[]; note: string; release_note?: string };
 };
 // @ts-ignore the script is plain JavaScript without a declaration file
 const load = (): Promise<Mod> => import('../../scripts/make-readme-videos.mjs') as Promise<Mod>;
@@ -39,5 +39,14 @@ describe('the manifest', () => {
     expect(m.build).toBe('abc123');
     expect(m.note).toMatch(/never staged/);
     expect(buildManifest({ videos: [{ id: 'a', build: 'x' }, { id: 'b', build: 'y' }], notRecorded: [], generatedAt: '' }).build).toBeNull();
+  });
+
+  it('adds the release note only when asked and only when every video shares one build', async () => {
+    const { buildManifest } = await load();
+    const one = [{ id: 'a', build: 'abc123' }, { id: 'b', build: 'abc123' }];
+    expect(buildManifest({ videos: one, notRecorded: [], generatedAt: '' }).release_note).toBeUndefined();
+    expect(buildManifest({ videos: one, notRecorded: [], generatedAt: '', releaseDiffersByRecordings: true }).release_note).toBe('Recorded on build abc123; the release build differs from it only by these recordings (the code is identical).');
+    // no single recorded build: no claim is made
+    expect(buildManifest({ videos: [{ id: 'a', build: 'x' }, { id: 'b', build: 'y' }], notRecorded: [], generatedAt: '', releaseDiffersByRecordings: true }).release_note).toBeUndefined();
   });
 });

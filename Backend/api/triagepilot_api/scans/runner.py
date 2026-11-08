@@ -2,6 +2,8 @@
 
 * The state machine is queued -> fetching -> scanning -> completed | failed, each step committed on its own so ``GET /v1/scans/{id}`` shows progress.
 * Hard caps: ``scan_max_mb`` for a download, ``scan_timeout_s`` for the whole job; the scanner enforces its own limits on files, ratio and size (it reads archives in memory, nothing is extracted).
+* The scanner runs in a CHILD PROCESS (``scans.isolated``) that is killed at the time limit and, on Linux, held to ``scan_memory_mb``: a hostile repository can make the scan fail, never freeze the API.
+  The stored report is capped (the most severe ``FINDINGS_CAP`` findings and an "N more" entry); its summary counts everything.
 * Nothing from the repository is executed. A scan that cannot finish is ``failed`` with a short, credential-free reason; it never stays in a running state forever (jobs that were running when the process
   stopped are failed at the next listing, see ``fail_stale``).
 * Medium-or-worse scan findings also become detector findings (category supply_chain, entity = the repository) so the notification rules and the hub see them.
@@ -27,6 +29,7 @@ from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import tenant_session
 from triagepilot_api.db.detector_models import FindingRow, ScanRow
 from triagepilot_api.scans import fetch
+from triagepilot_api.scans.isolated import ScanFailed, run_isolated
 from triagepilot_api.trust import audit
 
 log = logging.getLogger("triagepilot.scans")
@@ -81,6 +84,19 @@ def summarize(findings: list[dict[str, Any]]) -> dict[str, int]:
     return out
 
 
+def full_summary(doc: dict[str, Any], findings: list[dict[str, Any]]) -> dict[str, int]:
+    """Severity counts of the WHOLE report (the stored list is capped): the scanner's own summary when it sent one, else the counts of the stored findings."""
+    by = (doc.get("summary") or {}).get("by_severity")
+    if not isinstance(by, dict):
+        return summarize(findings)
+    out = dict.fromkeys(SEVERITIES, 0)
+    for k, v in by.items():
+        key = "informational" if k == "info" else str(k).lower()
+        if key in out and isinstance(v, int):
+            out[key] += v
+    return out
+
+
 def run(tenant_id: str, scan_id: str) -> None:
     """The whole job. Never raises: every failure ends in a ``failed`` scan."""
     s = get_settings()
@@ -91,11 +107,6 @@ def run(tenant_id: str, scan_id: str) -> None:
             if row is None:
                 return
             source = dict(row.source)
-        try:
-            from tp_detectors.supply_chain.repo_scanner import Limits, scan_archive
-        except ImportError:
-            _fail(tenant_id, scan_id, "the repository scanner is not installed in this deployment")
-            return
         with tempfile.TemporaryDirectory(prefix="tp-scan-") as tmp:
             path = Path(tmp) / "source.archive"
             commit = None
@@ -116,8 +127,11 @@ def run(tenant_id: str, scan_id: str) -> None:
             if time.monotonic() > deadline:
                 _fail(tenant_id, scan_id, "the scan ran out of time before scanning")
                 return
-            report = scan_archive(path, limits=Limits())
-        doc = report.as_dict()
+            try:
+                doc = run_isolated(path, timeout_s=deadline - time.monotonic(), memory_mb=s.scan_memory_mb)
+            except ScanFailed as exc:
+                _fail(tenant_id, scan_id, f"the scan hit the time limit ({s.scan_timeout_s} s) and was stopped" if exc.reason == "time_limit" else exc.message)
+                return
         findings = [contract_finding(f) for f in doc.get("findings", [])]
         done = utcnow()
         with tenant_session(tenant_id) as db:
@@ -126,7 +140,7 @@ def run(tenant_id: str, scan_id: str) -> None:
                 return
             row.files_scanned = int(doc.get("files_scanned", 0))
             row.malicious_packages_db_version = doc.get("malicious_packages_db_version")
-            row.findings, row.summary = findings, summarize(findings)
+            row.findings, row.summary = findings, full_summary(doc, findings)
             row.status, row.error, row.completed_at = "completed", None, done
             _record_findings(db, tenant_id, row, doc.get("scanner_version", "1"), findings, done)
             audit.record(db, tenant_id=tenant_id, actor="system:scan", action="scan.complete", resource=f"scan:{scan_id}", correlation_id="-",

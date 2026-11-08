@@ -65,6 +65,7 @@ DIRECT_ENV_VARS = frozenset({
     "TP_INTAKE_HEARTBEAT_FILE",  # intake_worker.py liveness file
     "TP_API_BASE",  # runs.py: where the containerised investigation worker calls back
     "TP_MIGRATION_DATABASE_URL",  # migrations/env.py: the owner role for alembic
+    "TP_DATASETS_DIR", "TP_OSSF_INDEX",  # read by the repository scanner (tp_detectors repo_scanner); scans/isolated.py passes them to the scan's child process
 })
 
 

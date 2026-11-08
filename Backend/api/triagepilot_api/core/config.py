@@ -124,6 +124,7 @@ class Settings(BaseSettings):
     scan_archive_max_mb: int = 32  # TP_SCAN_ARCHIVE_MAX_MB: the largest uploaded archive (the request is refused 413 beyond it)
     scan_timeout_s: int = 300  # TP_SCAN_TIMEOUT_S: wall-clock cap of one scan job, fetching included
     scan_workers: int = 2  # TP_SCAN_WORKERS: scan jobs that run at once in one API process
+    scan_memory_mb: int = 2048  # TP_SCAN_MEMORY_MB: address-space limit of the scan's child process (enforced on Linux, where the product runs; 0 = none)
     scan_repo_hosts: str = "github.com,gitlab.com"  # TP_SCAN_REPO_HOSTS: the repository hosts a scan may fetch from (the egress gateway holds the matching network allow-list)
     expose_openapi: bool | None = None  # default: on in dev/test, off in prod
     # ---- observability

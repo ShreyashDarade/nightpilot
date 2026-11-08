@@ -27,7 +27,17 @@ $ErrorActionPreference = "Stop"
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Out = Join-Path $Repo "deploy\prod\out\security\compact-wsl-vhdx.log"
 function Log([string]$m) { $l = "{0:HH:mm:ss} {1}" -f (Get-Date), $m; Write-Host $l; if (-not $Plan) { Add-Content -Path $Out -Value $l } }
-function Wsl([string]$cmd) { $r = & wsl.exe -d $Distro -- bash -c $cmd 2>&1 | ForEach-Object { ($_ -replace "`0", "") }; return ($r -join "`n") }
+# Windows PowerShell 5.1 mangles embedded quotes when it passes `bash -c <string>` to a native exe, so every command goes
+# through a temporary script file (LF endings) instead; stderr is folded into the output without terminating the script.
+function Wsl([string]$cmd) {
+    $f = Join-Path $env:TEMP ("tp-compact-" + [guid]::NewGuid().ToString("N") + ".sh")
+    [IO.File]::WriteAllText($f, ($cmd -replace "`r", "") + "`n", (New-Object Text.UTF8Encoding $false))
+    $wf = "/mnt/" + $f.Substring(0, 1).ToLower() + ($f.Substring(2) -replace "\\", "/")
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $r = & wsl.exe -d $Distro -- bash $wf 2>&1 | ForEach-Object { ("$_" -replace "`0", "") } }
+    finally { $ErrorActionPreference = $old; Remove-Item -Force $f -ErrorAction SilentlyContinue }
+    return ($r -join "`n")
+}
 function FreeGb { [math]::Round((Get-PSDrive C).Free / 1GB, 2) }
 function Vhdx { Get-ChildItem "$env:LOCALAPPDATA\wsl" -Recurse -Filter ext4.vhdx -ErrorAction SilentlyContinue | Select-Object -First 1 }
 $vhd = Vhdx
@@ -55,7 +65,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $Out) | Out-Null
 Log "== compact WSL vhdx, mode $Mode, distro $Distro, tags $ImageTag / $EgressTag"
 $beforeFree = FreeGb; $beforeSize = [math]::Round($vhd.Length / 1GB, 2)
 Log "before: C: free $beforeFree GB, vhdx $beforeSize GB"
-$tenantSql = "select tenant_id || '=' || count(*) from raw_events group by 1 order by 1"
+$tenantSql = "select tenant_id || '=' || count(*) from raw_events group by tenant_id order by 1"
 $psql = "docker exec -i tp-prod-postgres-1 sh -c 'PGPASSWORD=`$(cat /run/secrets/postgres_owner_password) psql -h 127.0.0.1 -U triagepilot -d triagepilot -tA'"
 $before = Wsl "echo `"$tenantSql`" | $psql"
 Log ("before raw_events: " + (($before -split "`n") -join " "))

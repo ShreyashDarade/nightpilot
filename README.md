@@ -162,12 +162,71 @@ The console works on a phone without sideways scrolling, in dark and light theme
 
 ## Tutorials
 
-The console has a **Tutorials** section (Help > Tutorials): one tutorial per feature, written as steps with what you should see,
-a link to open that page, and a recorded walkthrough where one has been recorded on real data. It covers alert triage, AI
-investigation, cases, incidents, threat protection, repository scans, AI agent safety, notification rules and webhook
-verification, response actions with two-person approval, detection rules, threat hunting, intelligence, reports, connectors,
-users and roles, and release readiness. Five developer tutorials show the API end to end (sign-in, signed ingest, verifying a
-webhook, setting up the agent collector, querying findings), with every example run once against a real API.
+The console has a **Tutorials** section (Help > Tutorials, also in the account menu): one tutorial per feature, written as steps with what you should see, a link to open that page, and a recorded walkthrough where one has been recorded on real data. Sixteen feature tutorials cover the console; five developer tutorials show the API end to end.
+
+### Feature tutorials (in the console)
+
+Each one is a page at `/tutorials/<id>`; the second column is the console page it walks through.
+
+The recordings were made with Playwright on the release stack, on real data on 2026-11-08, build `32c31841f468`. The sign-in is never recorded. The release build differs from that build only by these recordings (the code is identical).
+
+The recordings use more than one lab tenant, so the data differs from video to video; the video column names the tenant.
+
+**Everyday work**
+
+| Tutorial | Console page | Video |
+|---|---|---|
+| Triage an alert, end to end | `/alerts` | [![Triage an alert, end to end](assets/videos/triage-alert.png)](assets/videos/triage-alert.webm)<br>47 s · tenant c |
+| Investigate with AI, with evidence | `/investigations` | [![Investigate with AI, with evidence](assets/videos/ai-investigation.png)](assets/videos/ai-investigation.webm)<br>39 s · tenant c |
+| Case management | `/cases` | [![Case management](assets/videos/cases.png)](assets/videos/cases.webm)<br>21 s · tenant b |
+| Incidents and the attack chain | `/incidents` | [![Incidents and the attack chain](assets/videos/incidents.png)](assets/videos/incidents.webm)<br>20 s · tenant c |
+
+**Threat protection**
+
+| Tutorial | Console page | Video |
+|---|---|---|
+| Threat protection: categories, findings, settings | `/protection` | [![Threat protection: categories, findings, settings](assets/videos/threat-protection.png)](assets/videos/threat-protection.webm)<br>24 s · tenant a |
+| Scan a repository | `/protection/scans` | [![Scan a repository](assets/videos/repository-scan.png)](assets/videos/repository-scan.webm)<br>23 s · tenant a |
+| AI agent safety: agents, decoys, the collector | `/protection/agents` | [![AI agent safety: agents, decoys, the collector](assets/videos/ai-agent-safety.png)](assets/videos/ai-agent-safety.webm)<br>22 s · tenant a |
+
+**Response**
+
+| Tutorial | Console page | Video |
+|---|---|---|
+| Notification rules and webhook verification | `/admin/notification-rules` | [![Notification rules and webhook verification](assets/videos/notification-rules.png)](assets/videos/notification-rules.webm)<br>25 s · tenant a |
+| Response actions: two-person approval and releasing a host | `/automation` | [![Response actions: two-person approval and releasing a host](assets/videos/response-actions.png)](assets/videos/response-actions.webm)<br>41 s · tenant a |
+
+**Content and reports**
+
+| Tutorial | Console page | Video |
+|---|---|---|
+| Detection rules: import, test, promote, licence | `/rules` | [![Detection rules: import, test, promote, licence](assets/videos/detection-rules.png)](assets/videos/detection-rules.webm)<br>42 s · tenant b |
+| Threat hunting | `/hunting` | [![Threat hunting](assets/videos/threat-hunting.png)](assets/videos/threat-hunting.webm)<br>22 s · tenant c |
+| Intelligence and ATT&CK | `/intel` | [![Intelligence and ATT&CK](assets/videos/intel-attack.png)](assets/videos/intel-attack.webm)<br>20 s · tenant a |
+| Reports | `/reports` | [![Reports](assets/videos/reports.png)](assets/videos/reports.webm)<br>23 s · tenant b |
+
+**Administration**
+
+| Tutorial | Console page | Video |
+|---|---|---|
+| Connectors and integrations | `/integrations` | [![Connectors and integrations](assets/videos/connectors.png)](assets/videos/connectors.webm)<br>22 s · tenant b |
+| Users, roles and the service account | `/admin/users` | [![Users, roles and the service account](assets/videos/users-roles.png)](assets/videos/users-roles.webm)<br>22 s · tenant b |
+| Release readiness and About | `/admin/release-readiness` | [![Release readiness and About](assets/videos/release-readiness.png)](assets/videos/release-readiness.webm)<br>21 s · tenant a |
+
+**Notes on the recordings**
+
+- *AI agent safety: agents, decoys, the collector*: The agents table also lists 3 disabled e2e test agents and the lab's proof agents; the API has no agent delete.
+- *Response actions: two-person approval and releasing a host*: Cards that name a planted decoy credential, or an e2e test host left by an earlier test run (the API has no delete for actions), are blurred in this recording.
+
+### Developer tutorials (the API)
+
+Five hands-on tutorials, in the console at `/tutorials/docs` and as files in [`Frontend/public/tutorial-docs/`](Frontend/public/tutorial-docs/README.md). Every request example was run against a real TriagePilot API process over real HTTP, and the outputs shown are the real answers (tokens and secrets are placeholders such as `$TP_TOKEN`).
+
+1. [Sign in and call the API](Frontend/public/tutorial-docs/01-sign-in-and-call-the-api.md): tokens, the answer envelope, errors, paging, `Idempotency-Key`.
+2. [Send events (and sign them)](Frontend/public/tutorial-docs/02-send-events-and-signed-ingest.md): `POST /v1/ingest/events`, the response, signed ingest (HMAC recipe in shell and Python).
+3. [Receive and verify a webhook](Frontend/public/tutorial-docs/03-receive-and-verify-webhooks.md): signature, 300 s window, delivery-id idempotency, a verifier you can run.
+4. [Set up the agent-telemetry collector](Frontend/public/tutorial-docs/04-set-up-the-agent-collector.md): the `ingest_service` account, agent registration, configuration, health.
+5. [Query findings and detectors](Frontend/public/tutorial-docs/05-query-findings-and-detectors.md): filters (`since`, `min_severity`, `category`), paging, tuning a detector.
 
 ## Threat detectors
 

@@ -174,6 +174,7 @@ test('11 notification rules with a test delivery in the log (dark)', async ({ pa
   let ruleId: string | undefined;
   try {
     // a real email channel on the stack's own SMTP stand-in, added through the console like an operator would (plain operational names; both are deleted again below)
+    const before = new Set(items<{ id: string; name: string }>((await admin.get('/v1/notification-channels')).data).map((c) => c.id)); // so the cleanup below deletes only the channel THIS run creates, never an older one with the same name
     await goTo(page, '/admin/notifications', /Notifications/);
     await page.getByRole('button', { name: 'Add channel' }).click();
     const d = page.getByRole('dialog', { name: 'Add a notification channel' });
@@ -187,7 +188,7 @@ test('11 notification rules with a test delivery in the log (dark)', async ({ pa
     await d.getByRole('button', { name: 'Save channel' }).click();
     await confirmReauthIfAsked(page);
     await expect(page.getByText('Channel created')).toBeVisible({ timeout: 30_000 });
-    channelId = items<{ id: string; name: string }>((await admin.get('/v1/notification-channels')).data).find((c) => c.name === channelName)?.id;
+    channelId = items<{ id: string; name: string }>((await admin.get('/v1/notification-channels')).data).find((c) => c.name === channelName && !before.has(c.id))?.id;
     if (!channelId) { gap('/admin/notification-rules', 'admin', 'dark', 'could not create the channel for the picture'); return; }
     const made = await admin.post<{ id: string }>('/v1/notification-rules', { name: ruleName, match: { categories: [], min_severity: 'critical', detector_ids: [] }, channel_id: channelId, enabled: true });
     ruleId = made.data?.id;

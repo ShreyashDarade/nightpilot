@@ -72,6 +72,7 @@ export function PortalShell() {
               })}
             </nav>
             <span className="ml-auto text-xs text-subtle">{s.me?.user.display_name}</span>
+            <Link to="/about" className="text-xs text-subtle hover:text-fg hover:underline">About and licences</Link>
             <Button size="sm" variant="ghost" onClick={s.logout}><LogOut className="h-3.5 w-3.5" aria-hidden /> Sign out</Button>
           </div>
         </header>

@@ -38,6 +38,8 @@ COPY --from=caddybin /tmp/caddy /usr/bin/caddy
 RUN apk upgrade --no-cache && addgroup -S -g 10003 caddy && adduser -S -D -H -u 10003 -G caddy caddy \
  && mkdir -p /data /config /srv && chown -R caddy:caddy /data /config
 COPY --from=build /src/Frontend/dist /srv
+# the licence notices the console's About view shows (a static file: no API call); the build fails here if the file is missing
+COPY THIRD_PARTY_NOTICES.txt /srv/THIRD_PARTY_NOTICES.txt
 COPY --from=build /tmp/csp.caddy /etc/caddy/csp.caddy
 COPY deploy/prod/caddy/Caddyfile /etc/caddy/Caddyfile
 ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config

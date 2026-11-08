@@ -23,6 +23,15 @@ export function matrixColumns(list: TechniqueStat[]): { tactic: string; items: T
   return order.map((tactic) => ({ tactic, items: by.get(tactic)!.sort((a, b) => b.alert_count - a.alert_count || a.technique.localeCompare(b.technique)) }));
 }
 
+/** MITRE's terms require its copyright notice to accompany ATT&CK content: this line is on the ATT&CK tab and in the technique drawer, and points at the full notice. */
+export function AttackNotice({ className }: { className?: string }) {
+  return (
+    <p className={cn('text-xs text-subtle', className)} data-testid="attack-notice">
+      ATT&amp;CK&reg; content &copy; The MITRE Corporation, used under its terms (see <Link to="/about" className="text-cyan-text underline">About</Link>).
+    </p>
+  );
+}
+
 function TechniqueDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useTechnique(id);
   const t = q.data;
@@ -58,6 +67,7 @@ function TechniqueDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               </ul>
             )}
           </div>
+          <AttackNotice />
         </div>
       ) : null}
     </Dialog>
@@ -83,6 +93,7 @@ export function AttackTab({ selected, onSelect }: { selected?: string; onSelect:
           Fewer <span className="h-3 w-24 rounded bg-gradient-to-r from-cyan/5 to-cyan/60" /> more alerts
         </span>
       </div>
+      <AttackNotice className="mb-3" />
       {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : cols.length === 0 ? (
         <EmptyState icon={Grid3x3} title="No techniques match" />
       ) : (

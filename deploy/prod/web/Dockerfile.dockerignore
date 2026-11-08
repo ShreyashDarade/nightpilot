@@ -2,6 +2,7 @@
 **
 !Frontend/**
 !deploy/prod/web/postbuild.mjs
+!THIRD_PARTY_NOTICES.txt
 !deploy/prod/caddy/Caddyfile
 Frontend/node_modules
 Frontend/dist

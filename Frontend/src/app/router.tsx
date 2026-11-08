@@ -136,6 +136,7 @@ const SecurityPosturePage = lazyRouteComponent(() => import('@/features/admin/se
 const KnowledgePage = lazyRouteComponent(() => import('@/features/admin/knowledge-page'), 'KnowledgePage');
 // "Your sessions": every signed-in role, so the same page is reachable from the console and from the customer portal.
 const AccountSessionsPage = lazyRouteComponent(() => import('@/features/account/account-page'), 'AccountSessionsPage');
+const AboutPage = lazyRouteComponent(() => import('@/features/about/about-page'), 'AboutPage');
 const legacyIntelRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/intelligence',
@@ -155,6 +156,7 @@ const routeTree = rootRoute.addChildren([
     portalChild('/reports', 'PortalReports'),
     createRoute({ getParentRoute: () => portalRoute, path: '/reports/$reportId', component: ReportViewerPage }),
     createRoute({ getParentRoute: () => portalRoute, path: '/account', component: AccountSessionsPage }),
+    createRoute({ getParentRoute: () => portalRoute, path: '/about', component: AboutPage }),
   ]),
   authedRoute.addChildren([
     child('/', OverviewPage),
@@ -183,6 +185,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/security-posture', component: SecurityPosturePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/admin/knowledge', component: KnowledgePage }),
     createRoute({ getParentRoute: () => authedRoute, path: '/account', component: AccountSessionsPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: '/about', component: AboutPage }),
     huntingRoute,
     intelRoute,
     legacyIntelRoute,

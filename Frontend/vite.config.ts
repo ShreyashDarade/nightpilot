@@ -1,6 +1,20 @@
 import react from '@vitejs/plugin-react';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { defineConfig, type UserConfig } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
+
+// The prod web image copies the repository's THIRD_PARTY_NOTICES.txt next to the console (deploy/prod/web/Dockerfile). The dev server serves the same file so the About view works in development.
+const thirdPartyNotices = (): Plugin => ({
+  name: 'third-party-notices',
+  configureServer(server) {
+    server.middlewares.use('/THIRD_PARTY_NOTICES.txt', (_req, res) => {
+      const file = path.resolve(__dirname, '../THIRD_PARTY_NOTICES.txt');
+      if (!existsSync(file)) { res.statusCode = 404; res.end('not found'); return; }
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end(readFileSync(file));
+    });
+  },
+});
 
 // Vitest bundles its own Vite copy, so its `test` key is typed via a cast rather than `vitest/config`.
 const test = {
@@ -12,7 +26,7 @@ const test = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), thirdPartyNotices()],
   resolve: {
     alias: [
       { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },

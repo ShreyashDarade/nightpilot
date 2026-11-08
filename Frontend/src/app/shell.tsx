@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { prefetchNav } from './prefetch';
-import { Check, ChevronsUpDown, Keyboard, LogOut, Moon, MonitorSmartphone, Search, Sun } from 'lucide-react';
+import { Check, ChevronsUpDown, Info, Keyboard, LogOut, Moon, MonitorSmartphone, Search, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useActionRequests } from '@/api/hooks/core';
 import { Button } from '@/components/ui/button';
@@ -159,6 +159,9 @@ function UserMenu({ onShortcuts }: { onShortcuts: () => void }) {
         </DropdownItem>
         <DropdownItem onSelect={onShortcuts}>
           <Keyboard className="h-4 w-4" aria-hidden /> Keyboard shortcuts
+        </DropdownItem>
+        <DropdownItem onSelect={() => void navigate({ to: '/about' })}>
+          <Info className="h-4 w-4" aria-hidden /> About and licences
         </DropdownItem>
         <DropdownItem onSelect={s.logout}>
           <LogOut className="h-4 w-4" aria-hidden /> Sign out

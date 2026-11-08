@@ -5,7 +5,7 @@ gathers the evidence, and helps people respond, with a human approving every act
 deterministic, reproducible risk-and-correlation engine and an evidence-verified investigation engine; see
 [Engineering core](#engineering-core).
 
-![TriagePilot Command Deck: open alerts by priority, a critical page banner, SLA queue and system health](assets/screenshots/usecase-01-overview.png)
+![TriagePilot overview on real data: the four threat-protection categories with their detectors and findings, alert counts, threat radar](assets/screenshots/console-01-overview.png)
 
 ## In plain English
 
@@ -92,9 +92,9 @@ defences apply to every provider.
 
 > **Status:** All phases are built and verified end to end on the Docker production stack: single sign-on, the Wazuh
 > and Elastic connectors, AI investigations, two-person approvals, notifications, the tamper-evident audit log and a
-> backup-and-restore drill (see [Roadmap](#roadmap)). Load-tested rating: **35 events/s sustained with 70 events/s
-> bursts on a 6-core machine**, every response-time target met in repeated runs; [Sizing](#sizing) gives larger
-> deployments. Disclosed limits: risk-score recall on the evaluation set is below its target, so every AI and score
+> backup-and-restore drill (see [Roadmap](#roadmap)). Load: a gate run on 2026-11-01 (an earlier build) passed
+> at 35 events/s with 70 events/s bursts; runs on 2026-11-08 on one shared laptop held ingest at 50 events/s but failed
+> the read targets (see Known limits); sizing on server hardware has not been measured. Disclosed limits: risk-score recall on the evaluation set is below its target, so every AI and score
 > verdict is advisory and reviewed by a person; bundled third-party licences are listed in `THIRD_PARTY_NOTICES.txt`.
 > Working name, pending trademark clearance.
 
@@ -109,7 +109,7 @@ correctness property that is checked by a tool in this repository.
 | Incremental scoring (`tp_risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
 | Attack-chain scoring (`tp_risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
 | Correlation at volume (`Backend/api/triagepilot_api/detection/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`AI/evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
-| Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts on a 6-core node: batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
+| Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts in a 2026-11-01 gate run (earlier build): batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
 | Evidence-cited investigations (`AI/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`AI/evals/redteam`, 0 obeyed) |
 | Hybrid retrieval (`AI/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
 | Model gateway (`AI/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
@@ -117,67 +117,282 @@ correctness property that is checked by a tool in this repository.
 | Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`AI/evals/audit_chain_scenarios.py`) |
 | Leader election (`leases.py`) | Exactly one scheduler, chainer and sweeper across API replicas | Row leases with TTL renewal and race handling in Postgres |
 
-## A real example, step by step
+## The console on real data
 
-The screenshots below are the running console with its demo data (tenant "Acme Retail"). They follow one attack from
-the first alert to an approved response.
+These pictures are the running console on the lab stack (2026-11-08), showing real public attack recordings and a lab host
+replayed through the real intake, not customer traffic and not demo data. The red banner at the top is a real, open lab page.
 
-**The situation.** An employee, bob.smith, clicks a phishing link on his laptop `acme-ws-014`. Encoded PowerShell runs,
-his account logs in through the VPN, and the attacker then opens admin shares on other machines. Each security tool
-raises its own alert, and none of them looks alarming on its own.
+**Threat protection.** The four kinds of attack TriagePilot watches for, each with its detectors, findings in the last 24 hours
+and 7 days, and an honest proof state (proven on real data, or active but not yet proven).
 
-**1. The analyst starts the day on the Command Deck.** Open alerts by priority, the SLA queue, connector health and a
-red page banner for a critical incident are on one screen.
+![Threat protection hub with four categories and their proof state](assets/screenshots/console-02-protection-hub.png)
 
-**2. The alert queue is already sorted by danger.** 108 alerts, highest risk first, each with its priority, risk score,
-status, owner and ATT&CK technique tags, so the analyst works the top of the list instead of all of it.
+**A finding explains itself.** The implant category with one finding opened: why it fired, the threshold crossed and the events behind it.
 
-![Alert queue sorted by risk](assets/screenshots/usecase-02-alert-queue.png)
+![Implant category with an expanded finding](assets/screenshots/console-03-implant-finding.png)
 
-**3. Every score explains itself.** "Lateral Movement: Remote SMB Admin Share Access" on `acme-ws-014` scores 62 (High)
-under the versioned policy `risk-policy-1.4`. The reasons are listed: source severity, asset criticality, behavioural
-anomaly, exposure. Inputs the system does not have yet are shown as missing, never counted as zero.
+**Alerts raised by detectors** are marked with the detector that raised them, and the alert detail says which detector, why, and the risk score.
 
-![Alert detail with an explainable risk score](assets/screenshots/usecase-03-alert-detail-risk.png)
+![Alert queue filtered to detector alerts](assets/screenshots/console-04-alerts-detector.png)
+![Alert detail for a known command-and-control named pipe](assets/screenshots/console-05-alert-detail.png)
 
-**4. Four small alerts add up to one critical incident.** TriagePilot linked the phishing click (initial access), the
-encoded PowerShell (execution), the VPN login (credential access) and the admin-share access (lateral movement) into one
-incident. The first alert scored only 56; the chain together reached 92, became Critical and paged the on-call analyst.
+**Repository scan.** A real public repository (evanw/esbuild): 348 files read, three findings grouped by file. The scanner never runs repository code.
 
-![Attack-chain incident: four kill-chain stages](assets/screenshots/usecase-05-incident-chain.png)
+![Completed repository scan](assets/screenshots/console-06-repo-scan.png)
 
-**5. The AI investigation explains what happened, with evidence.** The investigation runs through route, triage, plan,
-tools, retrieval, synthesis and verification. Its verdict (true positive, 90% confidence) is advisory: the analyst must
-accept, amend or reject it. Every numbered finding cites the evidence it came from, and the verifier confirms 100% of
-the citations point at real evidence. This run used the built-in engine; a tenant can switch to Claude, OpenAI, Mistral
-or Moonshot with its own key.
+**AI agent safety.** The platform's own guardrails with evidence, the agent-activity collector (connected) and the registered agents with their findings.
 
-![AI investigation with cited findings and a verified result](assets/screenshots/usecase-04-investigation.png)
+![AI agent safety page](assets/screenshots/console-07-ai-agent-safety.png)
 
-**6. The analyst hunts for anything else on that laptop.** A threat hunt for host `acme-ws-014` over seven days returns
-seven matching events in 3 ms, including the phishing click and the PowerShell, and the related alerts.
+**Two-person response, with an undo.** The action trail of a host release on the lab agent: proposed, approved by a second person, sent, and confirmed by Wazuh.
 
-![Threat hunt for the affected host](assets/screenshots/usecase-09-hunting.png)
+![Action trail ending with Wazuh confirming the release](assets/screenshots/console-08-action-trail.png)
 
-**7. A response needs two people.** Responder Marcus Webb proposed "Isolate host acme-ws-014", with its expected
-effect, blast radius, rollback and the evidence behind it. It now waits in SOC manager Elena Duarte's approval queue:
-she records her reason and holds the button to approve. Nobody can approve their own request, and nothing runs before
-approval.
+**Detection rules running on live events.** A real promoted SigmaHQ rule running with its hit count; every rule carries its author and licence.
 
-![Approval of the isolate-host action by a second person](assets/screenshots/usecase-06-case-approval.png)
+![Detection rules with the runtime column](assets/screenshots/console-09-rules-runtime.png)
 
-**8. Managers see how the team is doing.** SOC metrics for the last seven days: alerts ingested, time to triage and to
-close, SLA breaches, pages, AI investigations and their citation validity, top ATT&CK techniques and response outcomes.
+**Notification rules.** Route findings by category and severity to a channel; every delivery is logged and webhooks are signed.
 
-![SOC metrics report](assets/screenshots/usecase-07-report.png)
+![Notification rule with its delivery log](assets/screenshots/console-10-notification-rules.png)
 
-**9. Each customer chooses its own AI, or none.** Administrators bring their own key for Claude, OpenAI, Mistral or
-Moonshot per purpose, or run on the built-in deterministic engine with no external AI at all.
+The console works on a phone without sideways scrolling, in dark and light themes.
 
-![AI model settings: bring your own key](assets/screenshots/usecase-08-ai-models.png)
+![Threat protection at phone width](assets/screenshots/console-11-phone.png)
 
-The console follows a dark "mission control" design with AI-generated content always marked apart from observed
-evidence, WCAG AA contrast, full keyboard navigation, and severity never shown by colour alone.
+## Tutorials
+
+The console has a **Tutorials** section (Help > Tutorials): one tutorial per feature, written as steps with what you should see,
+a link to open that page, and a recorded walkthrough where one has been recorded on real data. It covers alert triage, AI
+investigation, cases, incidents, threat protection, repository scans, AI agent safety, notification rules and webhook
+verification, response actions with two-person approval, detection rules, threat hunting, intelligence, reports, connectors,
+users and roles, and release readiness. Five developer tutorials show the API end to end (sign-in, signed ingest, verifying a
+webhook, setting up the agent collector, querying findings), with every example run once against a real API.
+
+## Threat detectors
+
+TriagePilot does not only sort alerts that other tools raise. It also watches the events themselves with **13 built-in threat detectors** in four categories, and turns what they find into
+the same alerts, notifications and approvals as everything else. A detector is a small, deterministic program: it reads normalised events (from Wazuh, Sysmon, Windows Security logs, the
+AI-agent collector), keeps a little state per host, and raises a **finding** with the events that caused it. There is no AI in the decision.
+
+| Category | Detector | What it catches, in plain words |
+|---|---|---|
+| **Implant** (malware that stays and phones home) | `implant.persistence` | A program arranging to start again after a reboot: startup folders, Run keys, scheduled tasks, services, WMI, BITS jobs, and the hijack points attackers prefer (IFEO debuggers, AppInit DLLs, Winlogon) |
+| | `implant.c2_pipe` | A named pipe whose name matches a known command-and-control framework (for example the Cobalt Strike defaults) |
+| | `implant.injection_chain` | One process planting code in another, followed by that process using the network |
+| | `implant.beaconing` | A program calling the same rare destination at near-regular intervals, like a check-in timer |
+| **Intrusion** (a person working inside the network) | `intrusion.discovery_burst` | Many different reconnaissance commands from one host in a short window (the finding says how many kinds) |
+| | `intrusion.credential_then_lateral` | Credential theft followed, on the same host, by remote execution |
+| | `intrusion.privilege_escalation_chain` | Two different privilege-escalation steps close together |
+| **Supply chain** (poisoned build and dev tools) | `supply_chain.process_lineage` | A developer tool (MSBuild, npm, pip and similar) starting something a build never needs, such as a shell or PowerShell, or making a call a build should not make |
+| **AI agent** (your own agents misbehaving) | `ai_agent.sandbox_spawn` | A registered agent creating a container, VM or shell |
+| | `ai_agent.egress` | A registered agent connecting to a host that is not on its allow-list |
+| | `ai_agent.identity_policy` | A registered agent doing something its declared policy does not allow |
+| | `ai_agent.decoy` | An agent touching a planted decoy credential (critical in the proof run) |
+| | `ai_agent.tool_drift` | An agent's tool definition changing |
+
+A repository scanner (below) covers the other half of supply-chain risk: code and dependencies *before* they reach a build machine.
+
+**From a finding to an alert, a notification and a proposed response**
+
+| Step | What happens |
+|---|---|
+| 1. Finding | Stored with its severity, an explanation and the exact events that triggered it. **Two layers keep repeats down.** `repeat_after_s` (60 s to 30 days) exists on seven detectors: 1 h by default on `sandbox_spawn`, `egress` and `identity_policy`; 24 h on `decoy`, `c2_pipe`, `injection_chain` and `persistence`. The other six (`beaconing`, `discovery_burst`, `credential_then_lateral`, `privilege_escalation_chain`, `process_lineage`, `tool_drift`) have no such setting. In addition, the API keeps one finding per fingerprint within 15 minutes of event time; a repeat at a higher severity is recorded as an escalation and notifies once |
+| 2. Alert | The finding joins the alert for that entity, and the alert follows the most severe finding it holds. From here the normal risk score, correlation into incidents and audit trail apply |
+| 3. Notification | An admin-defined notification rule routes findings by category, minimum severity or detector to an existing channel (webhook, Slack, email). Delivery is queued, retried (30 s, 2 min, 10 min, 30 min, 2 h) and logged. Webhooks are HMAC-SHA256 signed with a timestamp (a receiver rejects anything more than 300 s old) and carry ids, titles, severity and the explanation, never raw evidence or secrets |
+| 4. Proposed response | A **critical** finding can *propose* a response: an `implant` finding on a host proposes `isolate_host`; an `ai_agent` finding proposes `disable_agent` for that agent. The proposal is made by a system identity that holds no role, so it cannot approve or run anything: it needs **two different people** to approve, like any other risky action. Nothing is executed by a detector. Host isolation needs a response connector in the tenant; without one nothing is proposed and the reason is recorded |
+
+Every detector can be switched on or off and tuned per tenant (`PATCH /v1/detectors/{id}`, admin only, with a written reason that is audited). The cost of running all 13 is **+39 to +57 µs per event** (A/B on 2026-11-08, one laptop),
+about 0.25-0.37 of the rule engine's own cost per event.
+
+
+## What is proven, and how
+
+**Rules of the proof.** Every number below comes from *real* captured events (public attack recordings and lab captures) normalised by the product's own parsers. Nothing was generated, and no
+held-out test capture was used to build or tune a detector. **Offline** means the detector was run over stored captures; **live** means the same capture was replayed through the deployed
+stack's ingest and the finding was read back from the API. *Replayed capture events are real events but not organic traffic: a live match proves the deployed pipeline reaches the same
+finding as the offline run, not a false-positive rate.* **No detector has a production false-positive rate measured**; precision below is on development data, and several detectors were tuned
+on the same pool they are scored on.
+
+Pool: 392 real development captures, 924,451 events (supply-chain detector: 380 captures, 15,290 relevant events).
+
+| Detector | Real positives (n) | Precision on real data | Reproduced live? | Read this with it |
+|---|---|---|---|---|
+| `implant.persistence` | 35 findings, 21 captures | 35 / 35 | Yes: 15 of the 35 | Two design corrections were made after the first pass (a per-user app autostart, WMI cleanup commands), so "0 false positives" is **after tuning** on this pool. On a further set of 20 public Splunk logs it raised 14 findings, all Atomic Red Team or lateral-movement test commands (true by role) |
+| `implant.c2_pipe` | 4 findings, 2 captures | 4 / 4 | Yes: all 4 | Only two captures hold a true positive |
+| `intrusion.discovery_burst` | 5 findings, 3 captures | 5 / 5 (the last two judged true by role) | Yes (one capture, medium then high) | Three captures only. The newest two findings are a CALDERA adversary-emulation recording (5, then 10 different discovery commands in 5 minutes); they were not checked against that evaluation's own labels |
+| `implant.injection_chain` | 7 findings, 7 captures (plus 1 on the Splunk logs) | **4 / 7**, and **4 / 8** counting the Splunk logs (2 unconfirmed targets, 2 false) | Yes: the 2 true ones tried | Needs Sysmon process-creation events; the doubtful findings were not replayed. The Splunk finding was the Sysmon service's own handle to `rundll32`; it is fixed in version 1.0.2 |
+| `implant.beaconing` | **1** true (Empire C2 in APT3: 134 check-ins, jitter 0.249 vs limit 0.25) | **1 / 5** across all real data: the 4 others, on public Splunk logs, are `streamfwd.exe` (Splunk's own Stream forwarder) calling 10.0.1.12:8000 every 6-7 s, false by role (disclosed in the proof note) | Yes, after a fix (it missed on an earlier build) | n = 1 true case and borderline. The verdict no longer depends on event order (30 / 30 shuffled replays fire), but *when* it first fires does. Regular software that phones a fixed address, such as monitoring agents and forwarders, looks like a beacon |
+| `supply_chain.process_lineage` | 18 findings, 6 captures | 18 / 18; 0 false positives over 380 captures | Yes (MSBuild starting PowerShell, critical) | Python chains in the EVTX captures are the test authors' harness (real pattern, supply-chain framing not). No git / npm / pip activity in any capture, so those paths and its network rule are **not proven**. False-positive rate on legitimate builds **not measured** |
+| `ai_agent.sandbox_spawn` | 7 findings, 3 container runs | 7 / 7 | Live only | Real Docker events of a labelled test agent container, collected by the real collector; the test container was started by OPS's stage (no agent platform is integrated) |
+| `ai_agent.egress` | 3 findings: 2 from real refused connections through the gateway and collector (`proof-collector-agent` to `exfil.not-allowed.example`; the investigation worker to `exfil2.not-allowed.example`), 1 from a record the decoy script posted | 3 / 3 | Live only | The two connections were made by OPS's stage; the third finding rests on a script-posted record (disclosed) |
+| `ai_agent.identity_policy` | 12 findings | 12 / 12 | Live only | Policies were registered by the proof script with narrow allow-lists: this shows real actions being matched against a declared policy, **not** that real agents violate real policies |
+| `ai_agent.decoy` | 1 finding (critical) | 1 / 1 | Live only | The credential was presented in a real API request (answered 401); **only the tool-call record that carried it was posted by a script** |
+| `intrusion.credential_then_lateral` | **0** | not provable | No | Active, but no real chain exists in the pool (credential events in 34 captures, lateral commands in 10, never in order on one host within an hour). A further search of 54 public captures (8 OTRF recordings, 46 Splunk logs) found no chain either: credential-theft commands appear in 5 of them and lateral commands in 9, never on the same host. **One real false positive was found on public data** (an impacket dcomexec run in Splunk's attack_data) **and fixed in 1.0.1**; still n = 0. **Trust limit:** its list of allowed LSASS readers is by exact image path and exact access mask (`wmiprvse.exe` from `system32\wbem` at 0x1410), because attacker tools use the same masks (a scan of the 392 real captures found 62 Sysmon 10 reads of lsass.exe with a read bit; mimikatz, malseclogon and others use 0x1410 or 0x1010), so a mask alone cannot tell them apart. The real captures contain no benign, non-attack data, so "routine reader" is judged by role |
+| `intrusion.privilege_escalation_chain` | **0** | not provable | No | Single stages in 20 captures, never two different stages in the window. A further search of 54 public captures found 37 single-stage events on 10 hosts, every host with only one kind of stage |
+| `ai_agent.tool_drift` | **1** finding (`fnd_01M6X1Q6QJFCCXTH48N6S1Z4TF`, commit b560842) | 1 / 1 | Live only | The baseline is 12 real tool descriptions of the official MCP filesystem server; the changed `write_file` definition is a **staged poisoning**, and **all of its records were posted by a script** (no agent platform is integrated). n = 1. **Trust-on-first-use limit:** the first definition the detector sees is trusted, so a tool that is malicious from its first appearance is not drift |
+
+Also shown end to end: a real `empire_msbuild` capture produced a critical finding, an alert and a signed webhook that verified (5 of 5 deliveries), on Linux. Separately, the real SigmaHQ
+"Vulnerable Driver Load" rule (295 KB) was imported on the admin path, promoted through the two-person flow and raised a live alert on real Sysmon driver-load events.
+
+**How much of the real data the parsers understand.** Every real capture was also run through the product's own parsers and each event counted as mapped, partial or failed (a sample of at most 4,000 events per capture):
+
+| Source | Real events checked | Mapped | Partial | Failed | What explains the rest |
+|---|---|---|---|---|---|
+| Windows events (OTRF, EVTX-ATTACK-SAMPLES, CALDERA, APT3) | 346,850 | 100% | 0 | 0 | none |
+| Windows events (76 public Splunk logs) | 115,519 | 99.85% | 0 | 0.15% | events that span several lines in the source file were cut by the reader that checked them; the parser itself did not fail on a whole event |
+| AI-agent records (real Docker events and egress gateway lines) | 275 | 5.1% | 94.9% | 0 | the records name no registered agent, so the event stays unattributed (by design) |
+
+"Mapped" means the parser produced a typed event with its entities; it does not mean every field is used. About 25% of the real Windows events (87,849) fall into the parser's generic `alert` category because no specific category applies, and the raw fields the parser keeps but no typed field uses are mostly metadata (provider id, record number, thread and process ids, timestamps). Not measured, because there is no real data of that shape: Wazuh native alerts, Elastic, Kubernetes audit, proxy, Falco, CloudTrail, log-pipeline and decoy records.
+
+**Where it is not proven.** `sandbox_spawn`, `egress` and `identity_policy` were proven from real actions through the real collector (a labelled test container and refused outbound calls, the
+stage of 2026-11-07), except for one `egress` finding (the third, from the decoy script's posted record). Script-posted records are the decoy's tool-call record, that `egress` finding, and every record behind `tool_drift`. No agent platform is integrated, so no real agent has been observed. The live finding ids are kept with the project's audit evidence.
+
+
+## Detection quality (held-out measurement)
+
+Six public attack recordings that were **held back** from all tuning (an LSASS dump, a microphone capture, a remote thread via `wuauclt`, ProxyLogon, and APT29 days 1 and 2: 806,871 events)
+were replayed through the real stack and scored three ways: Wazuh alone, Wazuh plus the **218 promoted Sigma rules**, and under the default scoring policy (1.4) and a quieter one (1.6).
+
+| # | Result |
+|---|---|
+| 1 | **Default policy 1.4, Wazuh alone:** pages (reaches High or Critical priority) on 4 of 5 captures (95% CI 38-96%); 19 of 154 alerts flagged. Its microphone "High" is 704 of 705 documents of ordinary RuntimeBroker activity |
+| 2 | **1.4 plus the 218 rules:** pages on 5 of 5 captures (CI 57-100%); 41 of 181 alerts flagged |
+| 3 | **Quieter policy 1.6:** Wazuh alone, 1 flagged alert; with the rules, 3 of 5 captures (CI 23-88%), 8 of 181 flagged. It **misses the microphone and `wuauclt` captures**. 1.6 means far fewer pages and more misses |
+| 4 | **Labelled captures (attacker events marked):** none of Wazuh's 3 flagged alerts held an attacker event (alert-level precision); with the rules, 2 of 7 at 1.4 (CI 8-64%) and 2 of 2 at 1.6 |
+| 5 | **Too few positives to conclude** (2-3), and capture-level recall is weak on its own: paging everything scores 100% |
+| 6 | **Misses:** of 22 labelled attacker events, **with the 218 rules** 20 are in no alert, 1 in a Low alert and 1 in a flagged alert (Wazuh alone: 21 in no alert, 1 in an alert, 0 flagged). This is not a category gap: for `wuauclt`, no SigmaHQ rule matches the DLL load or the single remote thread, and the rule that matches the launch was not promoted, because the pre-registered promotion needed a real non-test positive. Security 4688 events carried only the command line in the parser used then; a later parser version (winlog-1.2.0) fixes that, after the measurement |
+| 7 | APT29 and ProxyLogon have no event labels; APT29 day 2 has no Wazuh-alone run |
+| 8 | **Production false-positive rates were not measured.** No asset inventory, threat intel or incident grouping was applied in this scoring |
+| 9 | Re-scoring reproduced all 40 stored scores. The first attempt failed (a database column too short for the parser's version stamp; raw events were stored, nothing was scored) and was redone from empty tenants; each arm was scored once |
+| 10 | 1.4 is the default; 1.6 means far fewer pages and more misses |
+
+The detectors in this release are not a substitute for that table: they were not part of the held-out scoring, which measured Wazuh with and without the Sigma rules. The detector's own evidence is in the section above.
+
+
+## Repository scanner
+
+Point it at a public repository URL (an archive of its latest commit) or upload an archive, and it reads the code **without executing, importing or extracting it**. Results are findings with the file,
+the line and a plain explanation; nothing is a verdict that a repository is malicious.
+
+| It looks for | Examples |
+|---|---|
+| **Known-malicious dependencies** | Every dependency checked against the OpenSSF malicious-packages database (240,008 advisories at the pinned snapshot), using exact versions, ranges and lock files |
+| **Code that runs at install time** | npm lifecycle scripts, `setup.py`, `setup.cfg`, `pyproject` build backends, `binding.gyp`, Go `replace`, git and URL dependencies, non-default package indexes |
+| **Code that runs at build or open time** | MSBuild `Exec`, Pre/Post-build events and inline tasks, Makefiles, git hooks, VS Code tasks set to run when a folder is opened, devcontainers |
+| **Installed packages' install scripts** | `node_modules/<pkg>/package.json` scripts are read (the rest of `node_modules` is not) |
+
+**How it is made safe to run on hostile input.** Links are never followed, member names that try to leave the repository are refused, archives are read in memory, and every size, count and time cost is
+capped (for example 50,000 files, a zip's entry count and directory size checked before it is opened, a tar stream cut off at a decompressed-size limit). Anything it could not read is reported:
+**a scan that skipped a link leaving the repository, an unreadable or oversized file, or read nothing at all is a medium "incomplete scan" finding, never a clean one.** A link that stays inside the
+repository is informational.
+
+**What was measured.** Twenty-two benign, popular real repositories at pinned release commits, in two sets (express, lodash, axios, requests, flask, pip, cobra, gin, ripgrep, serde, Newtonsoft.Json, vscode-python; then django, fastapi, pytest, react, vuejs/core, eslint, tokio, viper, Polly, commons-lang), all pinned and hashed in `scripts/datasets/sources.lock.json`. Every scan finished in under two seconds. **Critical findings:** lodash's `package-lock.json` line 2245 pins `fsevents` 1.2.2, and eleven `yarn.lock` files under react's `fixtures/` pin `fsevents` 1.0.17 to 1.1.3: all twelve are OpenSSF advisory MAL-2023-462, a genuine listing, found in lock files of test fixtures and old dependency trees, not evidence that these projects are malicious. **High findings:** two real download-and-run lines, `curl https://pyenv.run | bash` in the script vscode-python's dev container runs on creation, and `curl ... install.sh | bash` in viper's Makefile. They are accurate and are common practice, so read them as risk to review, not as an attack. Nothing else reaches high or critical.
+
+**What the false-positive review found.** The second set exposed three false findings, all fixed with tests built from the real lines: eleven false criticals on react (npm aliases such as `"eslint-v7": "npm:eslint@^7"` and `link:` dependencies, whose key happens to be a name squatted in the malicious-packages list, were looked up as registry packages); one false critical (a `perl -p -i -e` in-place edit reported as a base64 PowerShell command); and a Makefile line that downloads a file and marks it executable, reported as "downloads and executes" at high (it is now its own medium finding). A review of this kind is the only false-positive measurement made: **there is no labelled benign-and-malicious test set, so no false-positive rate is claimed.**
+
+**What it does not do (yet).**
+- **Recall on real malicious repositories has not been measured:** there is no labelled set of malicious repositories in the test data.
+- **The obfuscation rules (decoded-string execution, encoded blobs, curl-pipe-shell) are not shipped.** The module was repeatedly deleted on the build machine; every report says so (finding `SC-REPO-004`).
+- **These rules have no real positive and are unverified:** `setup.py` network or exec, git hooks, VS Code folder-open tasks, MSBuild inline and Pre/Post-build events, `binding.gyp`, `setup.cfg` cmdclass,
+  npm download-and-execute, pip `index-url`, Go `replace`, git and URL dependencies, and the yarn, pnpm, poetry, Pipfile and `packages.config` parsers.
+- Running a scan needs the `scans:run` permission (analysts, responders, managers, admins). Auditors can read results but not start a scan, because a scan fetches from the outside.
+
+
+## AI agent safety and the collector
+
+**What it is for.** Teams that run AI agents (tools that call APIs, start containers, open shells) need to know what the agents actually did. Register each agent (`POST /v1/agents`) with the actions it may take,
+the hosts it may reach and, optionally, **decoy credentials** that no legitimate task would use. The five `ai_agent` detectors then judge what the agents *really* did against that declaration, and
+`GET /v1/protection/ai-agent-safety` shows the guardrails, the registry, the last seven days of findings and the collector's health. Only a person with `agent_identities:manage` (admin) can register or change an agent.
+A critical agent finding proposes `disable_agent`, which a detector can never run on its own (two approvals, as above).
+
+**The collector** is a small separate service that ships the evidence the detectors need:
+
+| Source | What it sends | How it is limited |
+|---|---|---|
+| Docker events | Container create / start / exec events of agent containers | Reads only the event stream through a socket proxy with every other API section off; it never opens the Docker socket and refuses a `unix://` address. A fixed allow-list of attributes is forwarded, each value capped and redacted. **Exec commands are redacted as a whole, the executable included**: `KEY=value` assignments and environment names ending in `PWD`, `PASSWORD`, `PASS`, `SECRET`, `KEY` or `COOKIE`; `-u` / `--user user:pass`; `-a`; `-p<password>`; `sshpass -p`; `Authorization`, `X-Api-Key` and `Cookie` headers; `--password-stdin` pipes. This is pattern-based, so a secret in a shape not on that list can still pass; 37 hostile-input tests cover the listed shapes |
+| Egress gateway log | Which agent called which host (TLS server name) and whether it was allowed | A log file on a read-only volume; it can read nothing else of the gateway. The parser is anchored on the line's fixed tail, so a crafted server name cannot forge a status or host, and line lengths are bounded |
+| Identity | Signs in as a **service account** whose only permission is `ingest:write` | It cannot read alerts, findings, the console or any setting; the password comes from a file secret, never an environment value, and logs hold categories and counts only |
+| Runtime | Runs non-root, read-only filesystem, no Linux capabilities, `no-new-privileges` | Only its health port is open. A bounded queue, retries with backoff and cursors written only after the API accepted the events mean a restart neither loses nor repeats an event |
+
+Hardening from the internal security review (commit 463cc9b): bounded line buffers for both sources, cursors validated so a damaged state file can neither crash nor loop the collector, `https` required for the API URL, the health port on localhost, state files private (0600). Ingest can additionally require a signed request (timestamp plus HMAC, 300 s window) per source.
+
+**What is proven and what is not.** The path from the Docker daemon and the egress gateway through the collector and the API to the detectors **has run on the live stack** (OPS's agent stage, 2026-11-07):
+a labelled test agent container and refused outbound calls produced `sandbox_spawn`, `egress` and `identity_policy` findings (the ids are in the proof file), and the decoy was proven separately (only its tool-call record was posted by a script).
+`tool_drift` is proven live on one case (a poisoned MCP `write_file` tool; the staged record was posted by a script). The collector's back-pressure (503) and exactly-once behaviour are proven **in-process** with a real queue threshold; they were not stress-tested on the live stack. No agent platform is integrated, so no real agent has been observed.
+There is **no "privileged container" signal**: a Docker create event does not carry that attribute, so such a finding would need a source that inspects containers. Egress is attributed by **client address**:
+each agent needs a fixed address or subnet in the collector's client map, and unmapped addresses are stored as unattributed. The Docker socket proxy is the trust boundary of the Docker source (Compose and lab);
+Kubernetes uses the egress log only, since a cluster has no Docker socket.
+
+
+## Known limits
+
+Stated as limits, not as roadmap. Items marked **[confirm at release]** depend on the build that ships.
+
+**Detection and measurement**
+
+| Limit | Detail |
+|---|---|
+| Production false-positive rates | **Not measured** for any detector, the rule set or the scoring. Precision figures are on development data and, for several detectors, after tuning on that data |
+| Held-out measurement | Few positives (2-3 per question): wide confidence intervals; capture-level recall is weak alone. The default policy (1.4) finds more but pages more; 1.6 pages less and misses the microphone and `wuauclt` captures. A real 50-user password spray stays Informational under 1.4 and 1.5 (Low under 1.6; the spray pack gives one Medium) |
+| Unproven or thinly proven detectors | `intrusion.credential_then_lateral` and `intrusion.privilege_escalation_chain` are active but have no real positive yet (a search of public datasets is under way; it has so far found one real false positive for the first, which is being fixed); `ai_agent.tool_drift` rests on one live case with a script-staged record and trusts the first tool definition it sees; `implant.beaconing` rests on one borderline true case and raised four false findings on a monitoring forwarder (`streamfwd.exe`) in public Splunk logs, so it can flag regular, legitimate agents |
+| Repository scanner | Recall on real malicious repositories not measured; obfuscation rules not shipped; several rules unverified (list above) |
+| Parser coverage | Parsers were checked on real Windows events (100% mapped on the OTRF and EVTX captures, 99.85% on public Splunk logs) and on real agent records; the Wazuh-native, Elastic, Kubernetes, proxy, Falco, CloudTrail, log-pipeline and decoy parsers have no real-data coverage measurement. A quarter of real Windows events land in the generic `alert` category |
+| Multi-stage cloud chains | Kubernetes and CloudTrail multi-stage chains are **unverified**: there is no real multi-stage data |
+| AI red team on a real model | **[confirm at release]** Not run: the only model reachable on the test host is a local one that decodes at 0.3-1.3 tokens/s (a limit of that host, not of the product) and no hosted-model key was provided |
+| Intel and connectors | abuse.ch and IP/domain intelligence need a customer key; the CrowdStrike, SentinelOne, Defender, Okta and Entra connectors need customer accounts to verify |
+
+**Response and platform**
+
+| Limit | Detail |
+|---|---|
+| Undo | `block_ip` and `disable_account` have **no undo route on Wazuh 4.12** (a release is refused with a clear message); `isolate_host` has `release_host` |
+| Ingest throughput | The synchronous ingest path tops out at about 25 events/s per API worker per tenant. The asynchronous intake (`TP_INGEST_MODE=auto`: async with the shipped Kafka queue) is the way past it. **An earlier gate run (2026-11-01, an earlier build, the machine is not recorded in the result file) passed with a mixed load** (reads, investigation starts, hunts and reports together) **at 35 events/s steady and 70 events/s in the 2x burst**: end-to-end lag p95 1.2 s, no response-time target missed. The runs of 2026-11-08 on one shared laptop are in the Performance row below and did not repeat it. With the async intake, an alert can be linked but not yet in an incident for up to 8 s (`TP_INCIDENT_REFRESH=inline` restores same-turn incidents at a throughput cost). Routine alerts with no ATT&CK technique and priority at most medium are grouped into incidents of at most 50 alerts (`TP_CORRELATION_SIZE_CAP`); others up to 1000. The intake curve was measured only up to about 26,000 events per tenant |
+| Performance (one laptop) | Measured on one shared laptop (12 logical CPUs as reported in the VM) at **50 events/s steady ingest** (77 and 89 events/s in the two 2x bursts). **Run 1, one API process (`TP_API_WORKERS=1`):** reads were shed by the API's own admission control (HTTP 503) under about 40 reads/s plus ingest, and ingest held (request p95 2.2 s against a 10 s target). **Sizing run, three API processes** (load spread 41 / 39 / 20%): shedding fell from 69.4% to 48.8%, but read p95 rose from 1.4-1.7 s to 2.1-2.5 s, end-to-end ingest lag p95 at the steady rate from 17.2 s to 69.9 s, recovery from 30 s to 90 s, and the VM's load average from 5-7 to 19-24. Both runs failed their gate, and neither was a deliberate overload run. **On this one laptop the stack is CPU-bound: adding API processes reduced shedding but slowed everything. Sizing on server hardware has not been measured.** |
+| Authentication for integrations | **No API keys yet.** The collector and any integration sign in with a service-account password; its access token is renewed every 10 minutes after the previous session is logged out |
+| Token exchange | RFC 8693 token exchange is not built; attribution through run-token claims (user and agent on audit entries) is |
+| Network inside the private network | Kafka and Redis traffic is plaintext unless TLS is configured (`TP_ALLOW_PLAINTEXT_BACKENDS`) |
+| Windows hosts | Microsoft Defender real-time protection can refuse to read stored attack-event files (an exclusion for the blob directory is needed) and removed a scanner module during development. Tests that read real captures run in a Linux container on such hosts; Defender settings are never changed by the product or its tests |
+| Live tests | The opt-in live tests (Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) do not run in CI; Anthropic and Mistral are supported but not live-verified |
+| Deferred | Billing, and Kubernetes beyond the shipped Helm chart |
+
+**Security assurance**
+
+| Limit | Detail |
+|---|---|
+| No external penetration test yet | Internal testing only |
+| ZAP SQL-injection alerts | 53 of 56 instances were shown to be false positives by live differential replay. The other 3 were deliberately not replayed (destructive) and rest on code review only: `POST /v1/platform/kill-switch` fields `scope` and `tenant_id`, and `PUT /v1/admin/audit-sink` field `kind` |
+| Lab test fixtures | The lab Wazuh agent image (`tp-prod-wazuh-agent`) is a fixture for the host-isolation proof, not part of the product and not in the register gate; it had 20 open high or critical OS findings at scan time (2026-11-08). The indexer security overlay is **[confirm at release]**: it is applied on build r3-be271a3 (`indexer-security-be.log` and `siem-isolation-be.log`: 0 failed); `TP_RUN_DEADLINE_S` of 900 is lab-only (production 90 s) |
+| Demo data | **[confirm at release]** whether the demo seed is replaced or remains only in in-process tests |
+| Console steps not verified end to end | Seen working on the live stack in the final console pass: the protection hub, the four category pages, repository scans (a real public repository, and the read-only view for an auditor), AI agent safety including the collector panel, notification rules with a real test delivery, the service-account page, host isolation and release on the lab agent. **Not seen live:** (1) the optional note on acknowledging a page: no page was acknowledged on purpose (a page is a real on-call event), so the note display is covered by unit tests only; (2) the "seconds" settings field `repeat_after_s` in the detector settings form: it is covered by unit tests and exists in the code, but the live stack predates it **[confirm at release]**; (3) retrying a partially retained export, unless the storage check ran; (4) the security-posture review's "Not reported" items and the shared knowledge document, which have no real data on the stack; (5) host isolation inside the L2 end-to-end flow (the live isolation proof on the lab agent covers a real isolation); (6) a hosted AI provider in the console (none is configured); (7) what each page shows when the API is unreachable: the honest "could not be read" states (health banner, kill-switch panel, overview lists, alert actions, case actions, open tasks) are unit-tested and reviewed in code, because the live test suite does not break the stack on purpose **[confirm at release]**. |
+
+
+## Third-party components and data
+
+TriagePilot's own code is proprietary. It reads public threat data that is **fetched at deploy time and never baked into an image**, and every file is checked against a pinned sha256:
+
+| Data | Terms | Used for |
+|---|---|---|
+| MITRE ATT&CK (v20.1) | MITRE's royalty-free terms: MITRE's copyright designation and licence must accompany it (reproduced in `THIRD_PARTY_NOTICES.txt`) | technique names, tactics and summaries in alerts and the console |
+| CISA Known Exploited Vulnerabilities | CC0 1.0 | exploited-vulnerability enrichment |
+| SigmaHQ rules | Detection Rule License 1.1: rule authors must be retained | the rule library a customer imports from |
+| OpenSSF malicious-packages (index built from it) | Apache-2.0 | the repository scanner's malicious-package check only (optional) |
+
+Test and measurement data (OTRF Security-Datasets, MIT; Splunk attack_data, Apache-2.0; EVTX-ATTACK-SAMPLES, GPL-3.0) is not shipped and a customer deployment does not need it.
+
+**Third-party services.** The default stack starts these as separate, unmodified upstream images that the deployer's Docker or Kubernetes pulls from their registries, pinned by digest; we do not republish them. Several are under source-available or copyleft terms that a deployer must accept or replace:
+
+| Image | Terms |
+|---|---|
+| Redis 7.4 | RSALv2 or SSPLv1 (source-available) |
+| MinIO (community fork) and its setup client (`pgsty/mc`, pulled by the compose stack) | AGPL-3.0 |
+| Grafana | AGPL-3.0 |
+| Redpanda | Business Source License 1.1, with a use grant |
+| Elasticsearch (optional profile) | Elastic License 2.0 |
+| Wazuh manager (optional profile) | GPL-2.0 |
+| Ollama (optional local model runner) | MIT; **the models run in it carry their own licences** |
+
+The full notices, with licences and sources for each, are in `THIRD_PARTY_NOTICES.txt` (the Python and JavaScript package licences were re-checked on 2026-11-08: 59 Python and 95 JavaScript production packages; the only copyleft ones are the LGPL psycopg and the MPL certifi and orjson). A licence scan of the seven product images (Trivy, package metadata, 2026-11-08) found no network-copyleft package in any image we build, after the backup image's MinIO client (AGPL) was replaced by rclone (MIT); the remaining entries are the usual GPL/LGPL operating-system packages of the Debian and Alpine bases, shipped as separate programs. The full licence texts of every production Python and JavaScript package ship inside the images (`THIRD_PARTY_LICENSES_PY.txt`, `/THIRD_PARTY_LICENSES_JS.txt`) and are linked from the console's About page.
 
 ## What's in the console
 
@@ -671,7 +886,7 @@ to the API and the gateway, and the gateway only to public 443.
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |
 | 3 | Bring-your-own-key model selection (Claude, OpenAI, Mistral, Moonshot) per tenant; low-latency API | Done; live-verified through the full API on OpenAI and Moonshot (`scripts/live_api_check.py`) |
-| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Done (migrations 0014-0038): async intake with batched consumers, deferred incident refresh, deferred audit chain, overload admission control, first-run tenant bootstrap; load gate passed at 35 events/s with 70 events/s bursts on a 6-core reference machine (twice, then confirmed on the release code) |
+| 4 | Production readiness: OIDC/SCIM, prod profile and observability, live Wazuh/Elastic connectors, SOAR webhook actions, notifications, external audit sink, server-side PDF, Sigma rules, Elasticsearch search adapter, Kafka/Redpanda intake, retention/export/metering, customer portal | Done (migrations 0014-0038): async intake with batched consumers, deferred incident refresh, deferred audit chain, overload admission control, first-run tenant bootstrap; load gate passed at 35 events/s with 70 events/s bursts on 2026-11-01 (earlier build); the 2026-11-08 laptop runs failed the read targets (see Known limits) |
 | M4 | Release gates: tenant isolation, approval bypass, prompt injection, citation validity, load-tested SLOs | Done: isolation, RLS, approvals, secrets and injection suites 353 passed on Postgres; red team 0 obeyed; load gate passed (see Status); AI quality gate met through the advisory policy (score recall below target) |
 
 **Performance** (`scripts/bench.py`, seeded dev data, p95): every read endpoint 9–22 ms; investigation kickoff
@@ -681,8 +896,7 @@ that a background flusher keeps current (a write only appends a dirty-bucket mar
 results are identical (`scripts/rebuild_rollups.py --verify`). Only one API process runs the report scheduler at a
 time (a database lease).
 
-Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: the prod-stack load gate passes at 35 events/s with 70 events/s bursts on a 6-core machine, see Sizing for more; with the async intake incidents are recomputed off the ingest turn, so an alert can be linked but not yet in an incident for up to 8 s: `TP_INCIDENT_REFRESH=inline` restores same-turn incidents at the price of throughput; routine alerts with no ATT&CK technique and priority at most medium are grouped into incidents of at most 50 alerts (`TP_CORRELATION_SIZE_CAP`), alerts with a technique or at high priority or above up to 1000); production Sigma rules are validated, fixture-tested and promoted but do not yet run against live
-ingest; the opt-in live tests
+Known limits today: the synchronous ingest path tops out at about 25 events/s per API worker per tenant (the asynchronous intake, `TP_INGEST_MODE=async`, is the way past it: a 2026-11-01 gate run passed at 35 events/s with 70 events/s bursts, see Known limits for the 2026-11-08 runs; with the async intake incidents are recomputed off the ingest turn, so an alert can be linked but not yet in an incident for up to 8 s: `TP_INCIDENT_REFRESH=inline` restores same-turn incidents at the price of throughput; routine alerts with no ATT&CK technique and priority at most medium are grouped into incidents of at most 50 alerts (`TP_CORRELATION_SIZE_CAP`), alerts with a technique or at high priority or above up to 1000); the opt-in live tests
 (Elasticsearch/OpenSearch, Redpanda, MinIO, real Wazuh) don't run in CI; Anthropic and Mistral are supported but not live-verified (not required for this release).
 
 Optional backends (all off by default, the laptop runs without them): `TP_SEARCH_BACKEND=elasticsearch` mirrors alert and

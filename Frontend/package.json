@@ -33,7 +33,7 @@
     "d3-force": "^3.0.0",
     "framer-motion": "^11.11.0",
     "lucide-react": "^0.454.0",
-    "react": "^18.3.1",
+    "react": "^19.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.4"
   },
@@ -47,7 +47,7 @@
     "@testing-library/user-event": "^14.5.2",
     "@types/d3-force": "^3.0.10",
     "@types/node": "^22.8.0",
-    "@types/react": "^18.3.12",
+    "@types/react": "^19.3.0",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",

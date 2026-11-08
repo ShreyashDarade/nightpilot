@@ -4,6 +4,8 @@
 #
 #   bash deploy/scan/gate_rehearsal.sh [<commit>]            # default: HEAD of the working tree's repository (the committed content only; uncommitted files are NOT in the run)
 #   GATE_ONLY=lint,migrations bash deploy/scan/gate_rehearsal.sh   # a subset (the runner's --only)
+#   GATE_CMD='uv run --no-sync pytest -o addopts= -p no:cacheprovider tests/contract/test_x.py -v' bash deploy/scan/gate_rehearsal.sh <commit>   # run THIS shell command in the gate container (snapshot, python
+#      environment, migrated throwaway PostgreSQL; $AP / $OW = the app / owner role passwords, tp-gate-pg = the database host) instead of run_gate.py, for example a contract test on PostgreSQL
 #
 # Nothing of the live stack is touched: its own containers, network and volumes are not used. It creates and removes: container tp-gate-pg, network tpgate-net, the snapshot directory /var/tmp/tp-gate-<commit>
 # (kept until the next run so the logs can be read; a few hundred MB with node_modules and the python environment; the next run replaces it). Output: <repo>/deploy/prod/out/gate/gate_<UTC>.json (+ per-step logs).
@@ -15,7 +17,9 @@ COMMIT=${1:-$(git -C "$R" rev-parse --short HEAD)}
 D=/var/tmp/tp-gate-$COMMIT
 OUT="$R/deploy/prod/out/gate"; mkdir -p "$OUT"
 PY=public.ecr.aws/docker/library/python:3.11.18-slim-trixie
-PGIMG=${GATE_PG_IMAGE:-tp-prod-postgres:${TP_IMAGE_TAG:-r3-bd6d4e5}}
+# the throwaway database uses the image the stack's own postgres runs on (the tag of the running container), never a hard-coded old tag; override with GATE_PG_IMAGE or TP_IMAGE_TAG
+RUNNING_TAG=$(docker inspect tp-prod-postgres-1 --format '{{.Config.Image}}' 2>/dev/null | sed 's/.*://')
+PGIMG=${GATE_PG_IMAGE:-tp-prod-postgres:${TP_IMAGE_TAG:-${RUNNING_TAG:-local}}}
 NODE_VERSION=22.17.0
 LOG="$OUT/rehearsal_${COMMIT}.log"
 say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
@@ -48,7 +52,7 @@ POOL_MOUNT=""
 if [ -d /root/tp-gate-data/otrf-mordor-atomic ]; then POOL_MOUNT="-v /root/tp-gate-data/otrf-mordor-atomic:/work/data/datasets/otrf-mordor-atomic:ro"; say "atomic pool: the VM copy /root/tp-gate-data/otrf-mordor-atomic is mounted over the Windows one"; fi
 docker run --rm --name tp-gate-run --network tpgate-net --memory 4g --cpus 3 \
   -v "$D:/work" -v "$R/data:/work/data:ro" $POOL_MOUNT \
-  -e UV_PROJECT_ENVIRONMENT=/work/.venv -e UV_CACHE_DIR=/work/.uvcache -e UV_LINK_MODE=copy -e PYTHONDONTWRITEBYTECODE=1 -e TP_BLOB_DIR=/tmp/blobs -e TMPDIR=/tmp -e CI=1 -e GATE_NODE_VERSION=$NODE_VERSION \
+  -e UV_PROJECT_ENVIRONMENT=/work/.venv -e UV_CACHE_DIR=/work/.uvcache -e UV_LINK_MODE=copy -e PYTHONDONTWRITEBYTECODE=1 -e TP_BLOB_DIR=/tmp/blobs -e TMPDIR=/tmp -e CI=1 -e GATE_NODE_VERSION=$NODE_VERSION -e GATE_CMD \
   --tmpfs /tmp:size=1g,exec "$PY" sh -c '
 set -u
 pip install -q --no-cache-dir uv==0.13.6 2>&1 | tail -1
@@ -73,11 +77,18 @@ OW=$(cat /work/.pg/owner_password); AP=$(cat /work/.pg/app_password)
 echo "== alembic upgrade head on the throwaway PostgreSQL (owner role)"
 TP_ENV=test TP_MIGRATION_DATABASE_URL="postgresql+psycopg://triagepilot:$OW@tp-gate-pg:5432/triagepilot" uv run --no-sync alembic upgrade head 2>&1 | tail -2
 echo "alembic current: $(TP_ENV=test TP_MIGRATION_DATABASE_URL="postgresql+psycopg://triagepilot:$OW@tp-gate-pg:5432/triagepilot" uv run --no-sync alembic current 2>&1 | tail -1)"
-echo "== console dependencies (npm ci)"; (cd Frontend && npm ci --no-audit --no-fund 2>&1 | tail -2)
+[ -n "${GATE_CMD:-}" ] || { echo "== console dependencies (npm ci)"; (cd Frontend && npm ci --no-audit --no-fund 2>&1 | tail -2); }
 export TP_PG_RLS_URL="postgresql+psycopg://triagepilot_app:$AP@tp-gate-pg:5432/triagepilot"
+export OW AP
+if [ -n "${GATE_CMD:-}" ]; then
+echo "== GATE_CMD (instead of run_gate.py): $GATE_CMD"
+sh -c "$GATE_CMD" 2>&1 | tail -150
+echo "gate cmd done"
+else
 echo "== run_gate.py --host linux"
 uv run --no-sync python scripts/gate/run_gate.py --host linux --out /work/out '"$ONLY"' 2>&1 | tail -60
 echo "gate exit: $?"
+fi
 ' 2>&1 | tee -a "$LOG"
 say "container finished"
 # 3. the verdict and the logs out of the snapshot, into the repository's git-ignored out directory

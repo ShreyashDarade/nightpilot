@@ -95,21 +95,22 @@ class Persistence(Detector):
     title = "Persistence installed"
     description = ("A program sets itself up to survive a reboot in an unusual way: a Run key, startup-folder file, scheduled task, service, WMI subscription or BITS job that points at a "
                    "script interpreter, an encoded command, a download or a user-writable path.")
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
-    proof_note = ('n=21 captures: 35 findings, all 35 true (precision 35/35 on DEV): IFEO, AppInit_DLLs, Winlogon, Run keys, startup folder, scheduled tasks, services, WMI, BITS. 0 false positives among 392 real DEV/non-TEST captures (924,451 events) after two design corrections (a per-user app autostart; WMI cleanup commands). Production false-positive rate not measured.')
+    proof_note = ('n=21 captures: 35 findings, all 35 true (precision 35/35 on DEV): IFEO, AppInit_DLLs, Winlogon, Run keys, startup folder, scheduled tasks, services, WMI, BITS. 0 false positives among 392 real DEV/non-TEST captures (924,451 events) after two design corrections (a per-user app autostart; WMI cleanup commands). Repeat window (1.0.1): the same entry on the same host is reported once per repeat_after_s of event time (default 24 h, configurable 60 s to 30 days; was a fixed 24 h); the same real capture replayed again inside that window is silent by design. Production false-positive rate not measured.')
     attack_ids = ("T1547.001", "T1547.009", "T1053.005", "T1543.003", "T1546.003", "T1546.012", "T1546.015", "T1197")
     required_sources = (SRC_REGISTRY, SRC_FILES, SRC_PROCESS)
     event_types = frozenset({"registry_set", "file_create", "process_start"})
     default_config: Mapping[str, Any] = {"enabled": True, "writable_path_markers": WRITABLE, "install_path_markers": INSTALL_PATHS, "masquerade_names": MASQUERADE, "interpreters": INTERPRETERS,
-                                         "trusted_writers": TRUSTED_WRITERS}
+                                         "trusted_writers": TRUSTED_WRITERS, "repeat_after_s": 86400}
     config_schema: Mapping[str, Any] = {"type": "object", "additionalProperties": False, "properties": {
         "enabled": {"type": "boolean", "description": "Run this detector for the tenant"},
         "writable_path_markers": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Lower-case path fragments installers do not use: a persistence entry pointing here is suspicious by itself"},
         "install_path_markers": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Per-user installer folders: suspicious only for a program named like a Windows system binary"},
         "masquerade_names": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Windows system binary names that must not run from a per-user folder (lower-case)"},
         "interpreters": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Script interpreters / proxy binaries (lower-case file names)"},
-        "trusted_writers": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Processes whose startup-folder writes are not reported"}}}
+        "trusted_writers": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 200, "description": "Processes whose startup-folder writes are not reported"},
+        "repeat_after_s": {"type": "integer", "minimum": 60, "maximum": 2592000, "description": "After a finding, the same persistence entry on the same host is reported again only once this many seconds of event time have passed (default 24 h, at most 30 days)"}}}
 
     def _hit(self, event: NormalizedEvent, config: Mapping[str, Any]) -> tuple[str, str, str, bool, str] | None:
         """(mechanism, target, why, strong, value) or None."""
@@ -184,7 +185,8 @@ class Persistence(Detector):
             return []
         mech, target, why, strong, value = hit
         key = f"{mech}|{target.lower()[:200]}"
-        if not once(state, f"seen:{host}:{key}", 86400):
+        # one finding per host + persistence key per repeat_after_s of EVENT time; the "seen" key always carries this expiry (never open-ended), so a re-installed implant fires again afterwards
+        if not once(state, f"seen:{host}:{key}", int(config["repeat_after_s"])):
             return []
         high = strong or mech in ("IFEO debugger", "AppInit_DLLs", "Winlogon", "WMI subscription")
         proc = str(field_of(event, "process_name") or "")

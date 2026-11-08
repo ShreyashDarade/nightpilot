@@ -31,7 +31,10 @@ say "rc1 build: commit $SHORT ($(git -C "$R" log -1 --format=%s "$FULL" | cut -c
 [ "$(cfree_gb)" -ge "$MIN_FREE_GB" ] || { say "REFUSING: C: free below $MIN_FREE_GB GB"; exit 3; }
 rm -rf "$D"; mkdir -p "$D"; (cd "$R" && git archive "$FULL") | tar -x -C "$D" || { say "git archive failed"; exit 2; }
 say "snapshot: $(find "$D" -type f | wc -l) files in $D (the working tree's uncommitted files are NOT in it)"
+# the API image records what it was built from (GET /v1/admin/platform-status: "built_without_it" when these are empty): the full commit and the build time, ISO 8601 UTC
+export TP_BUILD_COMMIT=$FULL TP_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 export TP_IMAGE_TAG=$TAG TP_EGRESS_TAG=$TAG COMPOSE_PROJECT_NAME=tp-prod
+say "build arguments: TP_BUILD_COMMIT=$TP_BUILD_COMMIT TP_BUILD_TIME=$TP_BUILD_TIME"
 # service  image-name  gated(1/0)
 PLAN="api:tp-prod-api:1 investigation-worker:tp-prod-worker:1 caddy:tp-prod-web:1 egress-gateway:tp-prod-egress:1 postgres:tp-prod-postgres:1 backup:tp-prod-backup:1 pdf-renderer:tp-prod-pdf:1 wazuh-agent:tp-prod-wazuh-agent:0"
 rows=""; gate_fail=0; build_fail=0

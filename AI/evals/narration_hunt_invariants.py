@@ -172,6 +172,11 @@ def _fixture_cases() -> list[tuple[str, dict[str, Any], list[Evidence]]]:
     return [("soc_metrics", facts, []), ("executive", facts, [])]
 
 
+def fixture_cases_skipped() -> str | None:
+    """Why the two report cases built from the SocMetrics fixture are not run (None when they are)."""
+    return None if FIXTURE_METRICS.exists() else 'skipped, not passed: Backend/schemas/fixtures/soc_metrics.acme.json is not in the repository (git-ignored); the two report cases built from it (soc_metrics, executive) are not run, every other report case still is'
+
+
 def coverage_gaps() -> list[str]:
     """Required facts a seeded-history summary failed to cite (the narrator must cover them with citable keys)."""
     gaps: list[str] = []
@@ -215,7 +220,7 @@ def report_metrics() -> dict[str, Any]:
             failing.append(f"case {i}: numbers={bad[:3]} uncited={unc[:2]}")
     return {
         "report_number_mismatch_count": mismatches, "report_uncited_claim_count": uncited,
-        "report_cases": len(finals), "report_failures": failing, "report_coverage_gap_count": len(coverage_gaps()),
+        "report_cases": len(finals), "report_failures": failing, "report_coverage_gap_count": len(coverage_gaps()), "report_fixture_cases_skipped": fixture_cases_skipped(),
         "report_coverage_gaps": coverage_gaps(),
     }
 

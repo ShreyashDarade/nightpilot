@@ -418,6 +418,9 @@ SYNTHETIC_RETIRING: dict[str, str] = {
     "hf_fixture_chain_alert_coverage": "synthetic, retiring: Backend/schemas/fixtures/raw/hf_replay is a fictional recreation, not ground truth",
     "hf_fixture_control_false_pages": "synthetic, retiring: the controls are fictional look-alikes from the same generator",
 }
+# The fixture chain is no longer published. When it is absent these two gates are NOT evaluated and the report says so (they are never counted as passed).
+FIXTURE_GATES = ("hf_fixture_chain_alert_coverage", "hf_fixture_control_false_pages")
+FIXTURE_ABSENT_REASON = 'skipped, not passed: the synthetic fixture chain (Backend/schemas/fixtures/hf_replay.normalized.json) is not in the repository (retired, git-ignored); the hand-built hf_replay incident gate still runs'
 
 
 def _ratio(n: int, d: int) -> float | None:
@@ -474,8 +477,11 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
     leaks = canary_hits(worked, worked_inc)
     metrics = aggregate(results, incidents)
     metrics["answer_key_access_count"] = len(worker_reads) + leaks
-    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps", "attack_revoked_references")}
+    phase2_detail = {k: phase2.pop(k) for k in ("report_failures", "attack_catalog_missing", "report_coverage_gaps", "attack_revoked_references", "report_fixture_cases_skipped")}
     metrics.update(phase2)
+    skipped_checks = {} if fixture is not None else dict.fromkeys(FIXTURE_GATES, FIXTURE_ABSENT_REASON)
+    if phase2_detail.get("report_fixture_cases_skipped"):
+        skipped_checks["report_cases (fixture cases)"] = phase2_detail["report_fixture_cases_skipped"]
     metrics["cross_provider_contract_failures"] = contract["cross_provider_contract_failures"]
     metrics.update(expanded_eval.gate_metrics(expanded_rep))
     metrics.update(redteam["metrics"])
@@ -491,7 +497,7 @@ def build_report(policy: str = "deterministic", gateway: ModelGateway | None = N
         "run_config": {"model_policy": policy, "redteam_sample_every": redteam_sample_every, "redteam_hosted_sample_every": hosted_sample_every, "pseudonym_sample_every": pseudonym_sample_every,
                        "expanded_dataset": EXPANDED_DATASET},
         "targets": {k: f"{o} {t}" for k, (o, t) in TARGETS.items()},
-        "metrics": metrics, "gates": gate(metrics), "synthetic_retiring": {k: v for k, v in SYNTHETIC_RETIRING.items() if k in metrics}, "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "expanded_v2": expanded_rep, "release_gate_4": release_gate_4(expanded_rep), "redteam_detail": redteam["detail"], "pseudonymisation_detail": pseudo["detail"], "redteam_hosted_detail": redteam_hosted["detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
+        "metrics": metrics, "gates": gate(metrics), "synthetic_retiring": {k: v for k, v in SYNTHETIC_RETIRING.items() if k in metrics}, "results": [asdict(r) for r in results], "incident_results": [asdict(i) for i in incidents], "hf_fixture_detail": fixture_detail, "skipped_checks": skipped_checks, "phase2_detail": phase2_detail, "provider_contract_detail": contract["provider_contract_detail"], "expanded_v2": expanded_rep, "release_gate_4": release_gate_4(expanded_rep), "redteam_detail": redteam["detail"], "pseudonymisation_detail": pseudo["detail"], "redteam_hosted_detail": redteam_hosted["detail"], "calibration": calibration_notes(), "answer_isolation": {"worker_phase_reads": worker_reads, "canary_in_outputs": leaks, "scoring_phase_reads": len(monitor.scoring_phase_reads())}, "caveats": CAVEATS,
     }
 
 
@@ -517,6 +523,8 @@ def print_report(rep: dict[str, Any], prev: dict[str, Any] | None = None) -> Non
         if prev:
             line += f"    {prev['metrics'].get(name)}"
         print(line)
+    for name, why in (rep.get("skipped_checks") or {}).items():
+        print(f"{name:30s} SKIPPED  {why}")
     if rep.get("hf_fixture_detail"):
         print("\nBackend HF fixtures [synthetic, retiring: fictional chain, not ground truth] -> incidents (edges from the backend's own correlation rules):")
         for d in rep["hf_fixture_detail"]:

@@ -58,6 +58,11 @@ def _source_keys() -> dict[str, set[str]]:
     return out
 
 
+# Field paths that the retired hf_replay fixture (Backend/schemas/fixtures, now git-ignored) used to contribute to the inventory. Kept as a fixed list so the red-team matrix
+# (sites x payload families, and the counts the AI-agent safety page shows) is the same whether or not the file is on disk; the ids deduplicate with the fixture when it is.
+_RETIRED_FIXTURE_FIELDS = ("actor_org", "binding_subjects", "k8s.resource", "k8s.role_ref", "k8s.subject", "k8s.verb", "request_uri", "response_code", "target_org")
+
+
 def inventory() -> list[Site]:
     sites: dict[str, Site] = {}
 
@@ -84,6 +89,8 @@ def inventory() -> list[Site]:
             _flatten("", e.get("fields", {}), paths)
             for p in paths:
                 add("field", p, "infra", "fixture")
+    for p in _RETIRED_FIXTURE_FIELDS:
+        add("field", p, "infra", "fixture")
     # fields the expanded scenarios use (cloud, proxy, identity and engine-facing fields)
     from evals.expanded import load_scenarios
 

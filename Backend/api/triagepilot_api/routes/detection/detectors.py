@@ -52,7 +52,7 @@ class DetectorList(BaseModel):
 
 
 class DetectorPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'enabled': True, 'config': {'min_distinct_commands': 6}, 'reason': 'lower the discovery-burst threshold for the jump hosts'}]})
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{'enabled': True, 'reason': 'switch the detector on again after the maintenance window'}]})  # valid for EVERY detector: a tool that replays the examples picks the detector at random, and a setting exists on one detector only
     enabled: StrictBool | None = None  # a JSON boolean only: 'yes' / 1 are refused, the switch must not flip on a coerced value
     config: dict[str, Any] | None = None  # keys to change; a key set to null goes back to the detector's default
     reason: str = Field(min_length=10, max_length=500)
@@ -150,7 +150,8 @@ def get_detector(detector_id: str, ctx: RequestContext = Depends(current)):
 @router.patch("/detectors/{detector_id}", response_model=Envelope[DetectorOut])
 def patch_detector(detector_id: str, body: DetectorPatch, ctx: RequestContext = Depends(current)):
     """Switch a detector on or off and/or change its thresholds for this tenant (admin). The settings are validated against the detector's schema; the change is audited with its reason and takes
-    effect at the next ingest."""
+    effect at the next ingest. A setting belongs to one detector: for example `{"config": {"min_distinct_commands": 6}, "reason": "lower the threshold for the jump hosts"}` is for intrusion.discovery_burst
+    (each detector's `config_schema` lists its settings); another detector answers 422."""
     ctx.require(Permission.ADMIN_SETTINGS, f"detector:{detector_id}")
     det = _detector(ctx, detector_id)
     if body.enabled is None and body.config is None:

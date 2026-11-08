@@ -87,3 +87,6 @@ deploy/**/secrets/
 /AI/evals/reports/sigma_pack_fixtures.narrow_pools.json
 /AI/evals/reports/sigma_pack_fixtures.rehearsal_all_pools.json
 /AI/evals/reports/sigma_pack_promotion_meas_d.json
+
+# retired synthetic fixtures: kept on disk for the local tests, not published
+/Backend/schemas/fixtures/

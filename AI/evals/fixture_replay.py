@@ -1,4 +1,5 @@
 """SYNTHETIC, RETIRING. Replay of the backend's Hugging Face-style fixtures (Backend/schemas/fixtures/hf_replay.normalized.json).
+That file is git-ignored (not published): in a clean checkout it is absent and the two hf_fixture gates are reported as SKIPPED by evals.runner, never as passed.
 
 The fixtures are NOT real telemetry: their generator (Backend/api/.../seed/hf_replay.py) calls them a fictional "synthetic recreation", and they are to be retired together with it.
 What is real here is the code path: the events are the backend's NormalizedEvents as its k8s-audit / proxy / falco / cloudtrail / log-pipeline normalizers produce them from

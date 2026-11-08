@@ -60,7 +60,7 @@ case "$cmd" in
       sleep 5
     done
     echo "stack healthy"
-    for x in "$@"; do [ "$x" = llm ] && llm_warm; done ;;
+    for x in "$@"; do if [ "$x" = llm ]; then llm_warm; fi; done ;;   # an `&&` list returned 1 when `llm` was not the last profile (up heavy scan llm proof agent) although the stack was healthy
   llm-warm) llm_warm ;;
   llm-pull)
     # the only step that needs the internet: fetch the model into the named volume tp-prod_ollama_data (volume created by compose)

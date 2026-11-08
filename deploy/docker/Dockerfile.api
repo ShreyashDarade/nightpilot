@@ -1,7 +1,7 @@
 # API image (also used by the migrate / config-check jobs). Two stages: dependencies are resolved with uv in the build
 # stage; the runtime stage gets only the virtualenv and the Python workspace (no Frontend, no node_modules, no evals, no uv/pip).
 # PYTHON_IMAGE: the prod compose passes a pinned tag from the ECR Public mirror of the Docker official image (no Docker Hub rate limit)
-ARG PYTHON_IMAGE=python:3.11-slim
+ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
 FROM ${PYTHON_IMAGE} AS build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv==0.13.6

@@ -1,6 +1,6 @@
 # Investigation worker image. Built WITH network (build stage), run WITHOUT it (internal network only).
 # Runtime image has: no pip, no npm, no curl/wget, no shell tooling beyond busybox-less python, non-root, read-only rootfs.
-ARG PYTHON_IMAGE=python:3.11-slim
+ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
 FROM ${PYTHON_IMAGE} AS build
 ENV PYTHONDONTWRITEBYTECODE=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv==0.13.6

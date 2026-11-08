@@ -404,7 +404,14 @@ def main() -> int:
         time.sleep(5)
         token = wait_api()
     ensure_rbac(token)
-    return 0 if verify() else 1
+    # After a manager start the API signs the restricted users in (200) but answers 401 to their tokens for the first minute or two (seen: failures 23 s and 50 s after the start, success at 130 s),
+    # so a verify that FAILS is repeated until the API has settled: bounded polling (up to 30 x 10 s), never a fixed sleep, and a real failure still ends in exit 1 with the last result printed.
+    for attempt in range(1, 31):
+        if verify():
+            return 0
+        print(f"setup: verify attempt {attempt} failed; the manager API may still be settling after a start: trying again in 10 s")
+        time.sleep(10)
+    return 1
 
 
 if __name__ == "__main__":

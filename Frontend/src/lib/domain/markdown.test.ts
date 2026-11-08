@@ -1,4 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEVELOPER_DOCS, docUrl, inlineText, isMarkdownResponse, parseInline, parseMarkdown, resolveLink, slug, type Block } from './markdown';
@@ -103,5 +106,47 @@ describe.skipIf(files.length === 0)('the real developer tutorials (public/tutori
     const secretish = /eyJ[A-Za-z0-9_-]{10,}|tpscim\.|sk-[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{10,}|BEGIN (RSA|PRIVATE|OPENSSH)|AKIA[0-9A-Z]{12,}|xox[bp]-|[0-9a-f]{64}/;
     const scripts = existsSync(path.join(DIR, 'scripts')) ? readdirSync(path.join(DIR, 'scripts')).map((f) => `scripts/${f}`) : [];
     for (const f of [...files, ...scripts]) expect(secretish.test(readFileSync(path.join(DIR, f), 'utf8')), f).toBe(false);
+  });
+});
+
+describe.skipIf(files.length === 0)('shipping and correctness of the developer tutorials', () => {
+  it('git does not ignore any shipped tutorial file (the root .gitignore ignores *.md: an exception is needed, or a build from a commit would not contain them)', () => {
+    const probe = spawnSync('git', ['--version'], { encoding: 'utf8' });
+    if (probe.status !== 0) return; // no git on this machine: nothing to check here
+    const names = [...files.map((f) => `public/tutorial-docs/${f}`), ...readdirSync(path.join(DIR, 'scripts')).map((f) => `public/tutorial-docs/scripts/${f}`)];
+    for (const n of names) {
+      const r = spawnSync('git', ['check-ignore', '-q', n], { cwd: process.cwd(), encoding: 'utf8' });
+      expect(r.status, `${n} is ignored by git (exit ${r.status}; 1 means not ignored)`).toBe(1);
+    }
+  });
+
+  it('the signing recipe of tutorial 2 signs exactly the bytes curl sends, even when the file ends in a newline', () => {
+    const text = read('02-send-events-and-signed-ingest.md');
+    const block = parseMarkdown(text).find((b) => b.kind === 'code' && b.text.includes('openssl dgst')) as Extract<Block, { kind: 'code' }> | undefined;
+    expect(block, 'the recipe block').toBeTruthy();
+    const sigLine = block!.text.split(String.fromCharCode(10)).find((l) => l.startsWith('sig='));
+    expect(sigLine, 'the sig= line of the recipe').toBeTruthy();
+    const has = spawnSync('bash', ['-c', 'command -v openssl'], { encoding: 'utf8' });
+    if (has.status !== 0) return; // no bash or openssl here: the Linux CI runs it
+    const dir = mkdtempSync(path.join(tmpdir(), 'tp-sig-'));
+    try {
+      const nl = String.fromCharCode(10);
+      const body = `{"source":"agent","events":[{"id":"a"}]}${nl}`; // the file ends with a newline, as every editor saves it
+      writeFileSync(path.join(dir, 'ingest.json'), body);
+      const ts = '1700000000';
+      const secret = 'tutorial-test-secret';
+      const run = spawnSync('bash', ['-c', `ts=${ts}; TP_SIGNING_SECRET=${secret}; ${sigLine}; printf '%s' "$sig"`], { cwd: dir, encoding: 'utf8' });
+      expect(run.status, run.stderr).toBe(0);
+      const expected = createHmac('sha256', secret).update(Buffer.concat([Buffer.from(`${ts}.`), readFileSync(path.join(dir, 'ingest.json'))])).digest('hex');
+      expect(run.stdout.trim()).toBe(expected);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('tutorial 5 no longer shows a count the API does not return, and says the examples show the content of data', () => {
+    const t = read('05-query-findings-and-detectors.md');
+    expect(t).not.toContain('"count"');
+    expect(t).toContain('show the content of `data`');
   });
 });

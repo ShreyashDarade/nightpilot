@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, Clapperboard, ExternalLink, GraduationCap, PlayCircle, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clapperboard, ClipboardList, ExternalLink, GraduationCap, PlayCircle, Video, VideoOff } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Pill } from '@/components/badges';
 import { PageHeader, Panel } from '@/components/panel';
@@ -118,6 +118,11 @@ export function TutorialPage() {
             <p role="status" className="text-sm text-muted" data-testid="tutorial-not-recorded">The recording for this tutorial has not been made yet. The written steps below are complete and describe the same flow.</p>
           )}
         </Panel>
+        {t.before && t.before.length > 0 && (
+          <Panel title="Before you start" icon={ClipboardList} id="tutorial-before">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted" data-testid="tutorial-before">{t.before.map((b) => <li key={b}>{b}</li>)}</ul>
+          </Panel>
+        )}
         <Panel title="Steps" icon={GraduationCap} id="tutorial-steps">
           <ol className="space-y-3" aria-label="Tutorial steps">
             {t.steps.map((s, n) => {

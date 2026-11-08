@@ -57,6 +57,8 @@ desktop.ini
 /docs/
 *.md
 !/README.md
+# the developer tutorials the console shows (Frontend/public/tutorial-docs) are product content, not internal docs
+!/Frontend/public/tutorial-docs/*.md
 
 # --- Generated production secrets and local CA material (never committed) ---
 deploy/**/secrets/

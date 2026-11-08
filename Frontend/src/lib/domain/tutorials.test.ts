@@ -78,3 +78,30 @@ describe('step timings and captions written by the recorder', () => {
     expect(stepAt(timings, 100)).toBe(2);
   });
 });
+
+describe('preconditions the tutorials state (so the video and the text agree)', () => {
+  it('detection rules: fixtures, three accounts for promotion, and who may set a licence', () => {
+    const b = (tutorialById('detection-rules')!.before ?? []).join(' ');
+    expect(b).toMatch(/fixtures:/);
+    expect(b).toMatch(/three different accounts/);
+    expect(b).toMatch(/administrator/);
+  });
+  it('response actions: two accounts, the approve permission to execute, and Wazuh for confirmation and release', () => {
+    const b = (tutorialById('response-actions')!.before ?? []).join(' ');
+    expect(b).toMatch(/Two different accounts/);
+    expect(b).toMatch(/approve permission/);
+    expect(b).toMatch(/Wazuh response connector/);
+  });
+  it('notification rules need an enabled channel first, and incidents do not promise a link the alert page does not have', () => {
+    expect((tutorialById('notification-rules')!.before ?? []).join(' ')).toMatch(/enabled notification channel/);
+    expect(tutorialById('incidents')!.steps.map((s) => s.see).join(' ')).not.toMatch(/link back to the incident/);
+    expect(tutorialById('incidents')!.steps.map((s) => s.see).join(' ')).toMatch(/Back button/);
+  });
+  it('wording the audit corrected stays corrected: a Risk score panel, no closure reason on an alert, Create rule, the service account role name', () => {
+    const all = TUTORIALS.flatMap((t) => t.steps.map((s) => `${s.do} ${s.see}`)).join(' ');
+    expect(all).toMatch(/Risk score panel/);
+    expect(all).not.toMatch(/close it with a reason/);
+    expect(all).toMatch(/Service account \(sends data only\)/);
+    expect(all).not.toMatch(/Save the rule and press Send test/);
+  });
+});

@@ -35,7 +35,12 @@ tutorialTest('triage-alert', 'analyst', async (t: Rec) => {
     if (host) await page.getByPlaceholder(/Search title, host/).fill(host);
     await t.pause();
   });
-  await t.step(1, async () => { await go(page, '/alerts?detection_source=triagepilot_detector'); await t.pause(2000); });
+  await t.step(1, async () => {
+    await go(page, '/alerts');
+    const ok = await t.optional('the Detection source dropdown', async () => { await page.getByLabel('Detection source').selectOption({ label: 'TriagePilot detector' }); });
+    if (!ok) await go(page, '/alerts?detection_source=triagepilot_detector');
+    await t.pause(2500);
+  });
   await t.step(2, async () => {
     await go(page, '/alerts');
     await page.locator('a[href^="/alerts/"]').first().click();
@@ -87,7 +92,8 @@ tutorialTest('cases', 'manager', async (t) => {
   await t.step(3, async () => {
     await t.optional('the status dialog', async () => {
       await page.getByRole('button', { name: /Update status|Reopen/ }).first().click();
-      await t.pause(2500);
+      await t.optional('the Closed option', async () => { await page.getByRole('dialog').getByLabel('Status').selectOption({ label: 'Closed' }); });
+      await t.pause(3000);
       await cancelDialog(page);
     });
   }, 'shown, not saved');
@@ -174,11 +180,16 @@ tutorialTest('notification-rules', 'admin', async (t) => {
       await page.getByLabel('Name', { exact: true }).fill(name);
       await t.pause(2000);
       await page.getByLabel('Send to channel').selectOption(channel.id);
-      await t.pause(1500);
+      await t.pause(2000);
+    }, 'the rule is removed at the end');
+    await t.step(1, async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Create rule' }).click();
       await expect(page.getByText('Rule created')).toBeVisible({ timeout: 30_000 });
-    }, 'the rule is removed at the end');
-    await t.step(1, async () => { const row = page.locator('tbody', { hasText: name }); await row.getByRole('button', { name: `Send test for ${name}` }).click(); await t.pause(2500); });
+      await t.pause(1500);
+      const row = page.locator('tbody', { hasText: name });
+      await row.getByRole('button', { name: `Send test for ${name}` }).click();
+      await t.pause(2500);
+    });
     await t.step(2, async () => { await expect(page.getByRole('table', { name: `Deliveries of ${name}` })).toBeVisible({ timeout: 45_000 }); await t.pause(3500); });
     await t.step(3, async () => { await scrollTo(page, page.getByText('How the receiver verifies it')); await t.pause(4000); });
   } finally {
@@ -203,7 +214,11 @@ tutorialTest('response-actions', 'manager', async (t) => {
 
 tutorialTest('detection-rules', 'admin', async (t) => {
   const { page } = t;
-  await t.step(0, async () => { await go(page, '/rules'); await t.pause(3000); }, 'an existing rule is used: importing would add a permanent rule');
+  await t.step(0, async () => {
+    await go(page, '/rules');
+    await t.optional('the Import Sigma dialog', async () => { await page.getByRole('button', { name: 'Import Sigma' }).click(); await t.pause(3000); await cancelDialog(page); });
+    await t.pause(1500);
+  }, 'shown, not imported: an existing rule is used below');
   await t.step(1, async () => { await page.locator('table[aria-label="Detection rules"] tbody tr').first().getByRole('button').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await t.pause(3000); });
   await t.step(2, async () => { await t.optional('the promotion controls', async () => { await scrollTo(page, page.getByRole('button', { name: /promotion|Disable rule/ })); }); await t.pause(3000); }, 'shown, not changed');
   await t.step(3, async () => {
@@ -213,9 +228,9 @@ tutorialTest('detection-rules', 'admin', async (t) => {
   }, 'shown, not saved: a licence cannot be changed afterwards');
 });
 
-tutorialTest('threat-hunting', 'analyst', async (t) => {
+tutorialTest('threat-hunting', 'responder', async (t) => {
   const { page } = t;
-  const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=30')) ?? [];
+  const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'responder', '/v1/alerts?limit=30')) ?? [];
   const host = alerts.find((a) => a.primary_entity?.kind === 'host')?.primary_entity?.value ?? '';
   await t.step(0, async () => { await go(page, '/hunting'); await t.optional('the host field', async () => { if (host) await page.getByLabel('Host').first().fill(host); }); await t.pause(2500); });
   await t.step(1, async () => { await page.getByRole('button', { name: 'Run hunt' }).click(); await t.pause(5000); });
@@ -254,8 +269,13 @@ tutorialTest('users-roles', 'admin', async (t) => {
   const { page } = t;
   await t.step(0, async () => { await go(page, '/admin/users'); await t.pause(3500); }, 'no personal e-mail is shown: the scan accounts only');
   await t.step(1, async () => { await t.optional('the role control', async () => { await scrollTo(page, page.getByRole('table', { name: 'Users' })); }); await t.pause(3000); }, 'shown, not changed');
-  await t.step(2, async () => { await page.getByRole('button', { name: 'Invite user' }).click(); await t.pause(3500); await cancelDialog(page); }, 'shown, not saved');
-  await t.step(3, async () => { await t.optional('the SCIM section', async () => { await scrollTo(page, page.getByText(/SCIM/).first()); }); await t.pause(3000); }, 'a token is never created on camera');
+  await t.step(2, async () => {
+    await page.getByRole('button', { name: 'Invite user' }).click();
+    await t.optional('the service account role', async () => { await page.getByRole('dialog').getByLabel('Role').selectOption({ label: 'Service account (sends data only)' }); });
+    await t.pause(3500);
+    await cancelDialog(page);
+  }, 'shown, not saved');
+  await t.step(3, async () => { await t.optional('the SCIM tokens tab', async () => { await page.getByRole('tab', { name: /SCIM tokens/ }).click(); }); await t.pause(3500); }, 'a token is never created on camera');
 });
 
 tutorialTest('release-readiness', 'admin', async (t) => {

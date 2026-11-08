@@ -37,7 +37,12 @@ export const NEED: Record<string, Check> = {
     if (c.status !== 200) return `notification channels: the API answered ${c.status}`;
     return (c.rows as { enabled?: boolean }[]).some((x) => x.enabled) ? null : 'no enabled notification channel on this stack';
   },
-  'response-actions': needAny('/v1/action-requests?limit=20', 'response actions (the isolate and release trail of the lab host)'),
+  // the trail the tutorial shows: an action that Wazuh really confirmed (the isolate and release of the lab host)
+  'response-actions': async (page) => {
+    const c = await count(page, '/v1/action-requests?limit=200');
+    if (c.status !== 200) return `response actions: the API answered ${c.status}`;
+    return (c.rows as { result?: { confirmed?: boolean } | null }[]).some((a) => a.result?.confirmed === true) ? null : 'no response action confirmed by Wazuh on this stack (needs the Wazuh response connector and a confirmed isolation)';
+  },
   'detection-rules': needAny('/v1/rules', 'detection rules'),
   'threat-hunting': async (page) => {
     const c = await count(page, '/v1/alerts?limit=30');

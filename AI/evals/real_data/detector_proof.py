@@ -10,11 +10,16 @@ What the report contains, per capture: events read / normalized / by event type,
 first/last seen). Per detector: captures where it fired and finding counts. The report does NOT say which findings are true or false: that judgement is made by reading the evidence against the capture's
 own documentation (docs/audit/detectors_proof.txt records each judgement with its reasoning). There is no purely benign Windows telemetry on disk: the "noisy" evidence is the host background inside the
 attack captures, where every finding is adjudicated individually.
+
+Duplicates: some public sets publish the same recording twice (two OTRF folders, two EVTX file names). A capture whose files are byte-for-byte identical (SHA-256, in order) to one already
+run is NOT run again: it is skipped and recorded under ``distinct.duplicates_skipped`` (capture, pool, the capture it repeats, the digest, the bytes), so a duplicate can never count twice in n, in
+the event totals or in a detector's captures_fired. The first copy in pool order, then name order, is the one kept. ``--keep-duplicates`` restores the old behaviour (every file counted).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -43,6 +48,34 @@ def captures(pool: str) -> dict[str, list[Path]]:
     for name, path in files:
         out[name].append(path)
     return dict(out)
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for block in iter(lambda: fh.read(1 << 22), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def capture_digest(paths: list[Path]) -> str:
+    """One digest per capture: the SHA-256 of its files' SHA-256s in the capture's file order (a one-file capture still gets its own digest, so equal content means equal digest)."""
+    return hashlib.sha256("\n".join(file_sha256(p) for p in paths).encode()).hexdigest()
+
+
+def split_duplicates(ordered: list[tuple[str, str, list[Path]]]) -> tuple[list[tuple[str, str, list[Path]]], list[dict[str, Any]]]:
+    """(pool, capture, files) in run order -> (the captures to run, the duplicates skipped with what each repeats). Pure apart from reading the files."""
+    seen: dict[str, tuple[str, str]] = {}
+    kept, skipped = [], []
+    for pool, name, paths in ordered:
+        d = capture_digest(paths)
+        if d in seen:
+            first = seen[d]
+            skipped.append({"capture": name, "pool": pool, "repeats": {"capture": first[1], "pool": first[0]}, "sha256": d, "files": [p.name for p in paths], "bytes": sum(p.stat().st_size for p in paths)})
+            continue
+        seen[d] = (pool, name)
+        kept.append((pool, name, paths))
+    return kept, skipped
 
 
 def capture_events(name: str, paths: list[Path]) -> tuple[list[Any], Counter[str], int]:
@@ -76,14 +109,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pools", default=",".join(DEFAULT_POOLS))
     ap.add_argument("--only", default="", help="substring of the capture name")
     ap.add_argument("--out", type=Path, default=REPORT)
+    ap.add_argument("--keep-duplicates", action="store_true", help="count byte-identical captures again (the behaviour before the dedupe)")
     a = ap.parse_args(argv)
     detectors = [d for d in REGISTRY.values() if d.category in OWN_CATEGORIES]
     pools: dict[str, Any] = {}
     per_detector: dict[str, dict[str, Any]] = {d.id: {"captures_fired": [], "findings": 0, "by_severity": Counter()} for d in detectors}
+    plan: list[tuple[str, str, list[Path]]] = []
     for pool in a.pools.split(","):
-        caps = {n: p for n, p in captures(pool).items() if a.only in n}
+        plan += [(pool, n, p) for n, p in sorted(captures(pool).items()) if a.only in n]
+    skipped: list[dict[str, Any]] = []
+    if not a.keep_duplicates:
+        plan, skipped = split_duplicates(plan)
+        for s in skipped:
+            print(f"[skip duplicate] {s['pool']} {s['capture']} repeats {s['repeats']['pool']} {s['repeats']['capture']} (sha256 {s['sha256'][:12]}, {s['bytes']} bytes)", flush=True)
+    for pool in a.pools.split(","):
+        caps = [(n, p) for pl, n, p in plan if pl == pool]
         rows = []
-        for i, (name, paths) in enumerate(sorted(caps.items()), 1):
+        for i, (name, paths) in enumerate(caps, 1):
             row = run_capture(name, paths, detectors)
             rows.append(row)
             for f in row["findings"]:
@@ -93,11 +135,15 @@ def main(argv: list[str] | None = None) -> int:
                 if name not in s["captures_fired"]:
                     s["captures_fired"].append(name)
             print(f"[{pool} {i}/{len(caps)}] {name}: {row['events_normalized']}/{row['events_raw']} events, {len(row['findings'])} findings, {row['seconds']}s", flush=True)
-        pools[pool] = {"note": F.POOL_NOTES[pool], "captures": len(rows), "events_normalized": sum(r["events_normalized"] for r in rows), "events_raw": sum(r["events_raw"] for r in rows),
-                       "rows": rows}
+        pools[pool] = {"note": F.POOL_NOTES[pool], "captures": len(rows), "captures_skipped_duplicate": sum(1 for s in skipped if s["pool"] == pool),
+                       "events_normalized": sum(r["events_normalized"] for r in rows), "events_raw": sum(r["events_raw"] for r in rows), "rows": rows}
+    distinct = {"dedupe": "sha256 of the capture's files (in order); the first copy in pool and name order is kept" if not a.keep_duplicates else "off (--keep-duplicates)",
+                "captures": sum(p["captures"] for p in pools.values()), "events_raw": sum(p["events_raw"] for p in pools.values()),
+                "findings": sum(s["findings"] for s in per_detector.values()), "duplicates_skipped": skipped}
     out = {"schema": SCHEMA, "parser": "winlog", "detectors": {d.id: d.version for d in detectors},
-           "per_detector": {k: {**v, "by_severity": dict(v["by_severity"]), "captures_fired_n": len(v["captures_fired"])} for k, v in per_detector.items()}, "pools": pools}
+           "per_detector": {k: {**v, "by_severity": dict(v["by_severity"]), "captures_fired_n": len(v["captures_fired"])} for k, v in per_detector.items()}, "distinct": distinct, "pools": pools}
     a.out.write_text(json.dumps(out, indent=1, ensure_ascii=False, default=str) + "\n", "utf-8")
+    print(f"distinct: {distinct['captures']} captures, {distinct['events_raw']} events, {distinct['findings']} findings, {len(skipped)} duplicate(s) skipped")
     for did, s in out["per_detector"].items():
         print(f"{did:42s} findings {s['findings']:5d} on {s['captures_fired_n']:3d} captures {s['by_severity']}")
     return 0

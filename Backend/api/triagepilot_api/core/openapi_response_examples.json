@@ -5,7 +5,7 @@
    "data": {
     "items": [
      {
-      "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+      "id": "agn_01M6XWD4PQFW2HTHE8ZWAJPZ3X",
       "name": "billing-assistant",
       "kind": "external",
       "allowed_actions": [
@@ -20,12 +20,12 @@
       "disabled": true,
       "findings_7d": 0,
       "last_seen_at": null,
-      "created_at": "2026-11-08T08:04:49.277184Z"
+      "created_at": "2026-11-08T15:28:35.543944Z"
      }
     ]
    },
    "meta": {
-    "request_id": "req_01M6X30JJ6D8MHTTWGKQSCPZXF",
+    "request_id": "req_01M6XWD4W2PZTH1Z6G7F3Y21XX",
     "next_cursor": null
    }
   }
@@ -35,7 +35,7 @@
   "example": {
    "data": [
     {
-     "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+     "id": "dcy_01M6XWD561ZCS98NHB7H04X2S1",
      "kind": "api_key",
      "name": "billing service key",
      "placement": "environment of the billing agent's container",
@@ -46,7 +46,7 @@
      "marker": null
     },
     {
-     "id": "dcy_01M6X30JFZVXKTCWJ9GJX1A9PB",
+     "id": "dcy_01M6XWD4PSAAFADAFQFWZ5HV1A",
      "kind": "credential",
      "name": "decoy-billing-assistant-credential",
      "placement": "agent registry: billing-assistant",
@@ -58,7 +58,7 @@
     }
    ],
    "meta": {
-    "request_id": "req_01M6X30JP3N40AY1FXC42VNEMD",
+    "request_id": "req_01M6XWD56FM7KB1SZR7E8PCSEY",
     "next_cursor": null
    }
   }
@@ -164,7 +164,7 @@
     ]
    },
    "meta": {
-    "request_id": "req_01M6X30H55CT08A1SPNERHQSHY",
+    "request_id": "req_01M6XWD1E05N4790ZWX55D4N8M",
     "next_cursor": null
    }
   }
@@ -220,7 +220,7 @@
     "last_finding_at": null
    },
    "meta": {
-    "request_id": "req_01M6X30J9SJX1WP7N814WRVNPS",
+    "request_id": "req_01M6XWD2CARY1CV1G5YKH6HTD7",
     "next_cursor": null
    }
   }
@@ -233,7 +233,7 @@
     "next_cursor": null
    },
    "meta": {
-    "request_id": "req_01M6X30JAFYKD0EWT5Z1TQC0FK",
+    "request_id": "req_01M6XWD2CVCJ39VGNHDV3NVT94",
     "next_cursor": null
    }
   }
@@ -246,7 +246,7 @@
     "next_cursor": null
    },
    "meta": {
-    "request_id": "req_01M6X30JB7V2570JCXZBW4S3V1",
+    "request_id": "req_01M6XWD2DC3H256W0J9Q5WMXNQ",
     "next_cursor": null
    }
   }
@@ -257,7 +257,7 @@
    "data": {
     "items": [
      {
-      "id": "nrl_01M6X30KMJYB241A4TVXP6QYZG",
+      "id": "nrl_01M6XWD6X3YQ0NGP0D4FQJGR29",
       "name": "High and critical findings to the SOC channel",
       "match": {
        "categories": [
@@ -267,17 +267,17 @@
        "min_severity": "high",
        "detector_ids": []
       },
-      "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+      "channel_id": "chn_01M6XWD6PC8990RQZTZR51N6P0",
       "channel_kind": "webhook",
       "enabled": true,
       "last_fired_at": null,
-      "created_at": "2026-11-08T08:04:50.450490Z"
+      "created_at": "2026-11-08T15:28:37.795503Z"
      }
     ],
     "next_cursor": null
    },
    "meta": {
-    "request_id": "req_01M6X30KNB7JHJ7S1C27RXY151",
+    "request_id": "req_01M6XWD6Y0PG4CKR6A36J4KQEC",
     "next_cursor": null
    }
   }
@@ -288,8 +288,8 @@
    "data": {
     "items": [
      {
-      "id": "ntf_01M6X30KPFYQ5B16Y3712VZYF0",
-      "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+      "id": "ntf_01M6XWD6ZAY7A4QWZQQ0S4TQ80",
+      "channel_id": "chn_01M6XWD6PC8990RQZTZR51N6P0",
       "kind": "webhook",
       "event": "detection.finding",
       "summary": "[TEST] Detection (high, implant): [TEST] notification rule 'High and critical findings to the SOC channel'",
@@ -298,15 +298,15 @@
       "next_attempt_at": null,
       "last_http_status": 200,
       "last_error_category": null,
-      "created_at": "2026-11-08T08:04:50.511731Z",
-      "delivered_at": "2026-11-08T08:04:50.529481Z",
+      "created_at": "2026-11-08T15:28:37.866467Z",
+      "delivered_at": "2026-11-08T15:28:37.895600Z",
       "test": true
      }
     ],
     "next_cursor": null
    },
    "meta": {
-    "request_id": "req_01M6X30M0G0GG2W08NVJWT4SR2",
+    "request_id": "req_01M6XWD7XAWJMY0GQ4MVAHK9E1",
     "next_cursor": null
    }
   }
@@ -331,7 +331,7 @@
     ],
     "agents": [
      {
-      "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+      "id": "agn_01M6XWD4PQFW2HTHE8ZWAJPZ3X",
       "name": "billing-assistant",
       "kind": "external",
       "allowed_actions": [
@@ -346,7 +346,7 @@
       "disabled": true,
       "findings_7d": 0,
       "last_seen_at": null,
-      "created_at": "2026-11-08T08:04:49.277184Z"
+      "created_at": "2026-11-08T15:28:35.543944Z"
      }
     ],
     "findings_7d": 0,
@@ -355,7 +355,7 @@
      "connected": true,
      "collector_id": "collector-01",
      "version": "1.0.0",
-     "last_seen_at": "2026-11-08T08:04:49.381491Z",
+     "last_seen_at": "2026-11-08T15:28:35.775470Z",
      "last_event_at": null,
      "delivery": "ok",
      "queue_depth": 0,
@@ -372,7 +372,7 @@
     }
    },
    "meta": {
-    "request_id": "req_01M6X30JKY2V9RX14NSGTP8Q8K",
+    "request_id": "req_01M6XWD4Y7GP2S2C700748GH59",
     "next_cursor": null
    }
   }
@@ -409,10 +409,10 @@
       }
      }
     ],
-    "generated_at": "2026-11-08T08:04:49.195224Z"
+    "generated_at": "2026-11-08T15:28:33.302823Z"
    },
    "meta": {
-    "request_id": "req_01M6X30JD2PNS57TPFHT7F0X2R",
+    "request_id": "req_01M6XWD2GHD4VTBMK4Z443A99T",
     "next_cursor": null
    }
   }
@@ -422,7 +422,7 @@
   "example": {
    "data": [
     {
-     "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+     "id": "rule_01M6XWD5ACV9SAFNS9M2SPS10Z",
      "title": "Whoami execution",
      "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
      "status": "draft",
@@ -432,6 +432,7 @@
      ],
      "source": "SOC team",
      "license": "DRL-1.1",
+     "license_basis": "rule_text",
      "fixtures": [],
      "last_test": null,
      "yaml": null,
@@ -453,7 +454,7 @@
     }
    ],
    "meta": {
-    "request_id": "req_01M6X30JSMT17S7PWTTFRSP6Y9",
+    "request_id": "req_01M6XWD5AXJJJD20DMJPZE0B52",
     "next_cursor": null
    }
   }
@@ -462,7 +463,7 @@
   "status": 200,
   "example": {
    "data": {
-    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "id": "rule_01M6XWD5ACV9SAFNS9M2SPS10Z",
     "title": "Whoami execution",
     "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
     "status": "draft",
@@ -472,6 +473,7 @@
     ],
     "source": "SOC team",
     "license": "DRL-1.1",
+    "license_basis": "rule_text",
     "fixtures": [],
     "last_test": null,
     "yaml": "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  conditi...",
@@ -492,7 +494,7 @@
     }
    },
    "meta": {
-    "request_id": "req_01M6X30JTGZMHQPTCPW59RA26T",
+    "request_id": "req_01M6XWD5BDJKDKS4W871NSSNTM",
     "next_cursor": null
    }
   }
@@ -503,7 +505,7 @@
    "data": {
     "items": [
      {
-      "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+      "id": "scan_01M6XWD5JMC37C0NZRW7JCSJC6",
       "source": {
        "kind": "archive",
        "value": "repo.zip",
@@ -515,7 +517,7 @@
       "summary": {},
       "malicious_packages_db_version": null,
       "created_by": "usr_l1_acme",
-      "created_at": "2026-11-08T08:04:49.724312Z",
+      "created_at": "2026-11-08T15:28:36.436846Z",
       "completed_at": null,
       "findings": null
      }
@@ -523,7 +525,7 @@
     "next_cursor": null
    },
    "meta": {
-    "request_id": "req_01M6X30K0HJ155H78TZX3CDHFW",
+    "request_id": "req_01M6XWD658A9T4ES8N8FM0KBQH",
     "next_cursor": null
    }
   }
@@ -532,7 +534,7 @@
   "status": 200,
   "example": {
    "data": {
-    "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+    "id": "scan_01M6XWD5JMC37C0NZRW7JCSJC6",
     "source": {
      "kind": "archive",
      "value": "repo.zip",
@@ -544,12 +546,12 @@
     "summary": {},
     "malicious_packages_db_version": null,
     "created_by": "usr_l1_acme",
-    "created_at": "2026-11-08T08:04:49.724312Z",
+    "created_at": "2026-11-08T15:28:36.436846Z",
     "completed_at": null,
     "findings": null
    },
    "meta": {
-    "request_id": "req_01M6X30JZXHB6WNSFD3Z15T3F4",
+    "request_id": "req_01M6XWD64GMQ3MBNJAPH3PQ9E3",
     "next_cursor": null
    }
   }
@@ -558,7 +560,7 @@
   "status": 200,
   "example": {
    "data": {
-    "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+    "id": "agn_01M6XWD4PQFW2HTHE8ZWAJPZ3X",
     "name": "billing-assistant",
     "kind": "external",
     "allowed_actions": [
@@ -573,10 +575,10 @@
     "disabled": true,
     "findings_7d": 0,
     "last_seen_at": null,
-    "created_at": "2026-11-08T08:04:49.277184Z"
+    "created_at": "2026-11-08T15:28:35.543944Z"
    },
    "meta": {
-    "request_id": "req_01M6X30JH362691VF15QFQ85YF",
+    "request_id": "req_01M6XWD4T48EPM3RN0KWD7DWFC",
     "next_cursor": null
    }
   }
@@ -628,12 +630,12 @@
      }
     },
     "proof_state": "proven_real_data",
-    "proof_note": "n=2 captures: 3 findings, all 3 true (precision 3/3 on DEV): Empire post-exploitation on APT3 HR001 and an Empire stager run as SYSTEM (5, then 10 kinds). 0 false positives among 392 real DEV/non-TEST captures (924,451 events). Production false-positive rate not measured.",
+    "proof_note": "n=2 captures: 3 findings, all 3 true (precision 3/3 on DEV): Empire post-exploitation on APT3 HR001 and an Empire stager run as SYSTEM (5, then 10 kinds). 0 false positives among 390 distinct real DEV/non-TEST captures (912,166 events; two files the public sets publish twice, byte for byte, are c...",
     "findings_7d": 0,
     "last_finding_at": null
    },
    "meta": {
-    "request_id": "req_01M6X30JBWVEZ6W4PYBS8DF2X6",
+    "request_id": "req_01M6XWD2DVTF0EASD1FEERZQVK",
     "next_cursor": null
    }
   }
@@ -642,7 +644,7 @@
   "status": 201,
   "example": {
    "data": {
-    "id": "agn_01M6X30JFXPNTZ7SQY34P2K0MT",
+    "id": "agn_01M6XWD4PQFW2HTHE8ZWAJPZ3X",
     "name": "billing-assistant",
     "kind": "external",
     "allowed_actions": [
@@ -657,22 +659,22 @@
     "disabled": false,
     "findings_7d": 0,
     "last_seen_at": null,
-    "created_at": "2026-11-08T08:04:49.277184Z",
+    "created_at": "2026-11-08T15:28:35.543944Z",
     "decoy_markers": [
      {
-      "id": "dcy_01M6X30JFZVXKTCWJ9GJX1A9PB",
+      "id": "dcy_01M6XWD4PSAAFADAFQFWZ5HV1A",
       "kind": "credential",
       "marker": "tp-decoy-credential-0000000000000000"
      },
      {
-      "id": "dcy_01M6X30JG1A2NHEPBFTSVNKZE8",
+      "id": "dcy_01M6XWD4PTA2E1PCCXD0366GSF",
       "kind": "api_key",
-      "marker": "tp-decoy-apikey-3c7b56f5aa33ffe8"
+      "marker": "tp-decoy-apikey-0000000000000000"
      }
     ]
    },
    "meta": {
-    "request_id": "req_01M6X30JDXHBB45EE0NZMXZ979",
+    "request_id": "req_01M6XWD2H20EQ3MYZ0GKTH7Z5D",
     "next_cursor": null
    }
   }
@@ -681,10 +683,10 @@
   "status": 200,
   "example": {
    "data": {
-    "received_at": "2026-11-08T08:04:49.381491Z"
+    "received_at": "2026-11-08T15:28:35.775470Z"
    },
    "meta": {
-    "request_id": "req_01M6X30JJVKNDN9RXJG75MSB7T",
+    "request_id": "req_01M6XWD4WJWWX8QKJ18ZDJQSHC",
     "next_cursor": null
    }
   }
@@ -693,7 +695,7 @@
   "status": 201,
   "example": {
    "data": {
-    "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+    "id": "dcy_01M6XWD561ZCS98NHB7H04X2S1",
     "kind": "api_key",
     "name": "billing service key",
     "placement": "environment of the billing agent's container",
@@ -701,10 +703,10 @@
     "tripped_at": null,
     "tripped_by": null,
     "alert_id": null,
-    "marker": "tp-decoy-apikey-139cc71e63d74991"
+    "marker": "tp-decoy-apikey-0000000000000000"
    },
    "meta": {
-    "request_id": "req_01M6X30JN3ZV32ARAD5SDZZ6G2",
+    "request_id": "req_01M6XWD55P67264N6J0MDRCVY8",
     "next_cursor": null
    }
   }
@@ -713,7 +715,7 @@
   "status": 200,
   "example": {
    "data": {
-    "id": "dcy_01M6X30JNEV73SS9BSKH4FD67N",
+    "id": "dcy_01M6XWD561ZCS98NHB7H04X2S1",
     "kind": "api_key",
     "name": "billing service key",
     "placement": "environment of the billing agent's container",
@@ -724,7 +726,7 @@
     "marker": null
    },
    "meta": {
-    "request_id": "req_01M6X30JPSFW3CVMECGPX51AFB",
+    "request_id": "req_01M6XWD56TE6FD0ZKH8BE643W9",
     "next_cursor": null
    }
   }
@@ -733,7 +735,7 @@
   "status": 201,
   "example": {
    "data": {
-    "id": "nrl_01M6X30KMJYB241A4TVXP6QYZG",
+    "id": "nrl_01M6XWD6X3YQ0NGP0D4FQJGR29",
     "name": "High and critical findings to the SOC channel",
     "match": {
      "categories": [
@@ -743,14 +745,14 @@
      "min_severity": "high",
      "detector_ids": []
     },
-    "channel_id": "chn_01M6X30KH7RMX7YF5VZQPNCXZQ",
+    "channel_id": "chn_01M6XWD6PC8990RQZTZR51N6P0",
     "channel_kind": "webhook",
     "enabled": true,
     "last_fired_at": null,
-    "created_at": "2026-11-08T08:04:50.450490Z"
+    "created_at": "2026-11-08T15:28:37.795503Z"
    },
    "meta": {
-    "request_id": "req_01M6X30KK0X8N2E5CGN73DB39P",
+    "request_id": "req_01M6XWD6TQNWSNVCZQ3S8SAKSP",
     "next_cursor": null
    }
   }
@@ -759,10 +761,10 @@
   "status": 202,
   "example": {
    "data": {
-    "delivery_id": "ntf_01M6X30KPFYQ5B16Y3712VZYF0"
+    "delivery_id": "ntf_01M6XWD6ZAY7A4QWZQQ0S4TQ80"
    },
    "meta": {
-    "request_id": "req_01M6X30KP2SBJ5NSW160QMNZ78",
+    "request_id": "req_01M6XWD6YT3ZXZN8AZYC939AS4",
     "next_cursor": null
    }
   }
@@ -771,7 +773,7 @@
   "status": 201,
   "example": {
    "data": {
-    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "id": "rule_01M6XWD5ACV9SAFNS9M2SPS10Z",
     "title": "Whoami execution",
     "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
     "status": "draft",
@@ -781,6 +783,7 @@
     ],
     "source": "SOC team",
     "license": "DRL-1.1",
+    "license_basis": "rule_text",
     "fixtures": [],
     "last_test": null,
     "yaml": "title: Whoami execution\nid: 5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10\nstatus: experimental\ndescription: Detects the discovery command whoami.\nauthor: SOC team\nlicense: DRL-1.1\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection:\n    Image|endswith: '\\whoami.exe'\n  conditi...",
@@ -792,7 +795,7 @@
     "runtime": null
    },
    "meta": {
-    "request_id": "req_01M6X30JQT5KGRCN1TQ51DVNVN",
+    "request_id": "req_01M6XWD580RRW0BGN24W1N404E",
     "next_cursor": null
    }
   }
@@ -801,7 +804,7 @@
   "status": 200,
   "example": {
    "data": {
-    "id": "rule_01M6X30JRS4D1SAJJVDTXZ337T",
+    "id": "rule_01M6XWD5ACV9SAFNS9M2SPS10Z",
     "title": "Whoami execution",
     "sigma_id": "5b2a3c64-8f0e-4d71-9a52-0c1e7d4b9a10",
     "status": "testing",
@@ -811,10 +814,11 @@
     ],
     "source": "SOC team",
     "license": "DRL-1.1",
+    "license_basis": "rule_text",
     "fixtures": [],
     "last_test": {
      "passed": false,
-     "at": "2026-11-08T08:04:49.677423Z",
+     "at": "2026-11-08T15:28:36.244353Z",
      "version": 1,
      "results": [
       {
@@ -842,7 +846,7 @@
     }
    },
    "meta": {
-    "request_id": "req_01M6X30JVZ1ECHXQP348R54179",
+    "request_id": "req_01M6XWD5CCB71BJD05ZZ680EGT",
     "next_cursor": null
    }
   }
@@ -851,7 +855,7 @@
   "status": 202,
   "example": {
    "data": {
-    "id": "scan_01M6X30JXWMD4NWBGJFEK4B59N",
+    "id": "scan_01M6XWD5JMC37C0NZRW7JCSJC6",
     "source": {
      "kind": "archive",
      "value": "repo.zip",
@@ -863,12 +867,12 @@
     "summary": {},
     "malicious_packages_db_version": null,
     "created_by": "usr_l1_acme",
-    "created_at": "2026-11-08T08:04:49.724312Z",
+    "created_at": "2026-11-08T15:28:36.436846Z",
     "completed_at": null,
     "findings": null
    },
    "meta": {
-    "request_id": "req_01M6X30JX6JAHSQKHA278FF1PZ",
+    "request_id": "req_01M6XWD5FT9D2PV3F8A27HNPRD",
     "next_cursor": null
    }
   }

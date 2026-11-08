@@ -50,7 +50,7 @@ class C2Pipe(Detector):
                    "the channel used between injected payloads and implants.")
     version = "1.0.1"
     proof_state = "proven_real_data"
-    proof_note = ('n=2 captures: 4 findings, all 4 true (precision 4/4 on DEV): Cobalt Strike \\MSSE-1337-server, \\msagent_fedac123, \\postex_ssh_fedac123 and an EVTX remshell-over-named-pipe \\46a676ab... 0 other findings among 392 real DEV/non-TEST captures (924,451 events), where the benign pipes (srvsvc, wkssvc, lsass, MsFteWds, PSHost) do not match. Production false-positive rate not measured.')
+    proof_note = ('n=2 captures: 4 findings, all 4 true (precision 4/4 on DEV): Cobalt Strike \\MSSE-1337-server, \\msagent_fedac123, \\postex_ssh_fedac123 and an EVTX remshell-over-named-pipe \\46a676ab... 0 other findings among 390 distinct real DEV/non-TEST captures (912,166 events; two files the public sets publish twice, byte for byte, are counted once, and neither holds a finding), where the benign pipes (srvsvc, wkssvc, lsass, MsFteWds, PSHost) do not match. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1559", "T1570", "T1021.002")
     required_sources = (SRC_PIPES,)
     event_types = frozenset({"pipe_created"})

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -42,13 +43,18 @@ STACK_EVENTS = REPO / "data" / "replay" / "docker-events-stack.jsonl"
 captured: dict[str, dict] = {}
 
 
+_DECOY_MARKER = re.compile(r"(tp-decoy-[a-z]+-)[0-9a-f]{16}")
+
+
 def shorten(v, depth=0):
     if isinstance(v, list):
         return [shorten(x, depth + 1) for x in v[:2]]
     if isinstance(v, dict):
         return {k: shorten(x, depth + 1) for k, x in v.items()}
-    if isinstance(v, str) and len(v) > 300:
-        return v[:297] + "..."
+    if isinstance(v, str):
+        v = _DECOY_MARKER.sub(lambda m: m.group(1) + "0" * 16, v)  # a decoy marker of the throwaway demo tenant is shown as an obvious placeholder (commit 4cf6699), never as a random-looking token
+        if len(v) > 300:
+            return v[:297] + "..."
     return v
 
 

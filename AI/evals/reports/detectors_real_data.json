@@ -2,16 +2,16 @@
  "schema": "detectors-real-data-1",
  "parser": "winlog",
  "detectors": {
-  "ai_agent.decoy": "1.0.0",
-  "ai_agent.egress": "1.0.0",
-  "ai_agent.identity_policy": "1.0.0",
-  "ai_agent.sandbox_spawn": "1.0.0",
+  "ai_agent.decoy": "1.0.1",
+  "ai_agent.egress": "1.0.1",
+  "ai_agent.identity_policy": "1.0.2",
+  "ai_agent.sandbox_spawn": "1.0.1",
   "ai_agent.tool_drift": "1.0.0",
-  "implant.beaconing": "1.0.0",
-  "implant.c2_pipe": "1.0.0",
-  "implant.injection_chain": "1.0.0",
-  "implant.persistence": "1.0.0",
-  "intrusion.credential_then_lateral": "1.0.0",
+  "implant.beaconing": "1.0.2",
+  "implant.c2_pipe": "1.0.1",
+  "implant.injection_chain": "1.0.2",
+  "implant.persistence": "1.0.1",
+  "intrusion.credential_then_lateral": "1.0.1",
   "intrusion.discovery_burst": "1.0.0",
   "intrusion.privilege_escalation_chain": "1.0.0"
  },
@@ -139,10 +139,45 @@
    "captures_fired_n": 0
   }
  },
+ "distinct": {
+  "dedupe": "sha256 of the capture's files (in order); the first copy in pool and name order is kept",
+  "captures": 390,
+  "events_raw": 912166,
+  "findings": 50,
+  "duplicates_skipped": [
+   {
+    "capture": "empire_wmic_add_user_backdoor__lateral_movement_host",
+    "pool": "atomics_wider",
+    "repeats": {
+     "capture": "empire_wmic_add_user_backdoor__defense_evasion_host",
+     "pool": "atomics_wider"
+    },
+    "sha256": "40fe1aa9c9aa70fcd50dcf6a8a225aac570b88874a00da4cd6016e4af6486bce",
+    "files": [
+     "empire_wmic_add_user_backdoor_2020-09-14080546.json"
+    ],
+    "bytes": 27157614
+   },
+   {
+    "capture": "UACME_59_Sysmon",
+    "pool": "evtx_all",
+    "repeats": {
+     "capture": "Privilege_Escalation_UACME_59_Sysmon",
+     "pool": "evtx_all"
+    },
+    "sha256": "7b40f8d4d60760567b97b3f080e96f0679cf55b61e168dc2681edb66b493c8cf",
+    "files": [
+     "UACME_59_Sysmon.jsonl"
+    ],
+    "bytes": 9721
+   }
+  ]
+ },
  "pools": {
   "dev_atomics": {
    "note": "the three OTRF Mordor atomic captures assigned to the DEV split (discovery, psh_python_webserver, cmd_service_mod_fax)",
    "captures": 3,
+   "captures_skipped_duplicate": 0,
    "events_normalized": 3465,
    "events_raw": 3465,
    "rows": [
@@ -173,7 +208,7 @@
       "2020-09-21T23:36:10.307000+00:00"
      ],
      "findings": [],
-     "seconds": 0.03
+     "seconds": 0.01
     },
     {
      "capture": "execution_host_psh_python_webserver",
@@ -197,7 +232,7 @@
       "2020-10-29T12:16:27.433000+00:00"
      ],
      "findings": [],
-     "seconds": 0.06
+     "seconds": 0.05
     },
     {
      "capture": "privilege_escalation_host_cmd_service_mod_fax",
@@ -264,6 +299,7 @@
   "dev_apt3": {
    "note": "OTRF compound capture windows_apt3_empire_apt3 (DEV split)",
    "captures": 1,
+   "captures_skipped_duplicate": 0,
    "events_normalized": 121659,
    "events_raw": 121659,
    "rows": [
@@ -419,15 +455,16 @@
        }
       }
      ],
-     "seconds": 15.59
+     "seconds": 3.19
     }
    ]
   },
   "atomics_wider": {
    "note": "the 110 other OTRF Mordor Windows atomic sets that have telemetry (otrf-mordor-atomic @ Security-Datasets d9d40ef; 37 more sets are pcap-only and have no events); none of the six named TEST captures is in it",
-   "captures": 110,
-   "events_normalized": 761963,
-   "events_raw": 761963,
+   "captures": 109,
+   "captures_skipped_duplicate": 1,
+   "events_normalized": 749685,
+   "events_raw": 749685,
    "rows": [
     {
      "capture": "aadinternals_export_adfsdatabaseconfig_remotely__lateral_movement_host",
@@ -455,7 +492,7 @@
       "2021-04-27T04:08:31.552000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "aptsimulator_cobaltstrike",
@@ -612,7 +649,7 @@
        }
       }
      ],
-     "seconds": 0.26
+     "seconds": 0.05
     },
     {
      "capture": "auditpol_system_user_auditpolicy_modification",
@@ -645,7 +682,7 @@
       "2022-08-18T06:59:38.674000+00:00"
      ],
      "findings": [],
-     "seconds": 0.71
+     "seconds": 0.3
     },
     {
      "capture": "cmd_bitsadmin_download_psh_script",
@@ -673,7 +710,7 @@
       "2020-10-23T02:36:51.765000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.01
     },
     {
      "capture": "cmd_disable_eventlog_service_startuptype_modification_via_registry",
@@ -706,7 +743,7 @@
       "2022-08-04T08:22:03.211000+00:00"
      ],
      "findings": [],
-     "seconds": 0.51
+     "seconds": 0.19
     },
     {
      "capture": "cmd_discover_iexplorer_version_registry",
@@ -761,7 +798,7 @@
       "2023-07-19T09:06:48.961000+00:00"
      ],
      "findings": [],
-     "seconds": 0.44
+     "seconds": 0.21
     },
     {
      "capture": "cmd_dumping_ntds_dit_file_volume_shadow_copy",
@@ -793,7 +830,7 @@
       "2023-07-19T12:25:28.432000+00:00"
      ],
      "findings": [],
-     "seconds": 0.87
+     "seconds": 0.36
     },
     {
      "capture": "cmd_lsass_memory_dumpert_syscalls",
@@ -816,7 +853,7 @@
       "2020-10-18T10:56:18.955000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "cmd_mshta_javascript_getobject_sct",
@@ -844,7 +881,7 @@
       "2020-10-22T02:21:44.266000+00:00"
      ],
      "findings": [],
-     "seconds": 0.1
+     "seconds": 0.02
     },
     {
      "capture": "cmd_mshta_vbscript_execute_psh",
@@ -870,7 +907,7 @@
       "2020-10-22T02:58:08.695000+00:00"
      ],
      "findings": [],
-     "seconds": 0.07
+     "seconds": 0.01
     },
     {
      "capture": "cmd_netsh_fw_mod_open_ports",
@@ -894,7 +931,7 @@
       "2020-10-21T12:19:17.654000+00:00"
      ],
      "findings": [],
-     "seconds": 0.08
+     "seconds": 0.03
     },
     {
      "capture": "cmd_process_herpaderping_mimiexplorer",
@@ -917,7 +954,7 @@
       "2020-10-26T11:58:33.842000+00:00"
      ],
      "findings": [],
-     "seconds": 0.02
+     "seconds": 0.01
     },
     {
      "capture": "cmd_process_herpaderping_snippingtool",
@@ -966,7 +1003,7 @@
       "2020-10-19T03:30:53.402000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "cmd_psh_stop_netprofm_eventlog_after_reboot",
@@ -999,7 +1036,7 @@
       "2022-08-08T12:51:51.311000+00:00"
      ],
      "findings": [],
-     "seconds": 1.08
+     "seconds": 0.33
     },
     {
      "capture": "cmd_psh_stop_netprofm_eventlog_before_reboot",
@@ -1032,7 +1069,7 @@
       "2022-08-08T12:31:42.637000+00:00"
      ],
      "findings": [],
-     "seconds": 0.49
+     "seconds": 0.18
     },
     {
      "capture": "cmd_sam_copy_esentutl",
@@ -1080,7 +1117,7 @@
       "2020-11-02T04:39:17.960000+00:00"
      ],
      "findings": [],
-     "seconds": 0.02
+     "seconds": 0.01
     },
     {
      "capture": "cmd_sharpview_pcre_net",
@@ -1106,7 +1143,7 @@
       "2020-10-29T08:23:23.558000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "cmd_stop_event_logging_controlset001_minint_key",
@@ -1139,7 +1176,7 @@
       "2022-08-03T11:35:11.618000+00:00"
      ],
      "findings": [],
-     "seconds": 0.53
+     "seconds": 0.31
     },
     {
      "capture": "cmd_stop_event_logging_controlset_minint_key",
@@ -1172,7 +1209,7 @@
       "2022-08-03T07:23:23.988000+00:00"
      ],
      "findings": [],
-     "seconds": 0.31
+     "seconds": 0.12
     },
     {
      "capture": "cmd_userinitmprlogonscript_batch",
@@ -1232,7 +1269,7 @@
        }
       }
      ],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "cmd_wevtutil_modify_security_eventlog_path",
@@ -1260,7 +1297,7 @@
       "2022-07-05T02:02:39.738000+00:00"
      ],
      "findings": [],
-     "seconds": 2.39
+     "seconds": 0.74
     },
     {
      "capture": "covenant_com_wsman_automation",
@@ -1289,7 +1326,7 @@
       "2020-10-13T04:26:55.309000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.01
     },
     {
      "capture": "covenant_copy_smb_CreateRequest__lateral_movement_host",
@@ -1313,7 +1350,7 @@
       "2020-09-22T18:54:15.768000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.01
     },
     {
      "capture": "covenant_dcom_executeexcel4macro_allowed__lateral_movement_host",
@@ -1343,7 +1380,7 @@
       "2020-09-17T21:48:16.989000+00:00"
      ],
      "findings": [],
-     "seconds": 0.7
+     "seconds": 0.17
     },
     {
      "capture": "covenant_dcom_executeexcel4macro_blocked__lateral_movement_host",
@@ -1369,7 +1406,7 @@
       "2020-09-17T21:34:25.014000+00:00"
      ],
      "findings": [],
-     "seconds": 0.12
+     "seconds": 0.03
     },
     {
      "capture": "covenant_dcom_iertutil_dll_hijack__lateral_movement_host",
@@ -1402,7 +1439,7 @@
       "2020-10-09T22:32:56.490000+00:00"
      ],
      "findings": [],
-     "seconds": 3.89
+     "seconds": 0.69
     },
     {
      "capture": "covenant_dcom_registerxll__lateral_movement_host",
@@ -1433,7 +1470,7 @@
       "2020-09-18T19:01:23.119000+00:00"
      ],
      "findings": [],
-     "seconds": 0.26
+     "seconds": 0.07
     },
     {
      "capture": "covenant_dcsync_dcerpc_drsuapi_DsGetNCChanges__credential_access_host",
@@ -1459,7 +1496,7 @@
       "2020-08-05T06:10:41.077000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.01
     },
     {
      "capture": "covenant_getdomaingroup_ldap_searchrequest_domain_admins__discovery_host",
@@ -1485,7 +1522,7 @@
       "2020-09-22T18:11:17.499000+00:00"
      ],
      "findings": [],
-     "seconds": 0.02
+     "seconds": 0.01
     },
     {
      "capture": "covenant_installutil",
@@ -1512,7 +1549,7 @@
       "2020-09-20T01:20:00.742000+00:00"
      ],
      "findings": [],
-     "seconds": 0.13
+     "seconds": 0.03
     },
     {
      "capture": "covenant_psremoting_command__lateral_movement_host",
@@ -1577,7 +1614,7 @@
        }
       }
      ],
-     "seconds": 0.28
+     "seconds": 0.08
     },
     {
      "capture": "covenant_psremoting_grunt",
@@ -1607,7 +1644,7 @@
       "2019-12-05T01:55:13.735000+00:00"
      ],
      "findings": [],
-     "seconds": 0.13
+     "seconds": 0.07
     },
     {
      "capture": "covenant_sc_query_dcerpc_smb_svcctl__lateral_movement_host",
@@ -1634,7 +1671,7 @@
       "2020-08-05T07:49:23.994000+00:00"
      ],
      "findings": [],
-     "seconds": 0.03
+     "seconds": 0.01
     },
     {
      "capture": "covenant_sharpsc_create_dcerpc_smb_svcctl__lateral_movement_host",
@@ -1662,7 +1699,7 @@
       "2020-08-06T06:28:58.802000+00:00"
      ],
      "findings": [],
-     "seconds": 0.17
+     "seconds": 0.06
     },
     {
      "capture": "covenant_sharpsc_query_dcerpc_smb_svcctl__lateral_movement_host",
@@ -1688,7 +1725,7 @@
       "2020-08-06T05:21:20.988000+00:00"
      ],
      "findings": [],
-     "seconds": 0.02
+     "seconds": 0.01
     },
     {
      "capture": "covenant_sharpsc_start_dcerpc_smb_svcctl__lateral_movement_host",
@@ -1719,7 +1756,7 @@
       "2020-08-06T07:02:42.193000+00:00"
      ],
      "findings": [],
-     "seconds": 0.15
+     "seconds": 0.07
     },
     {
      "capture": "covenant_sharpsc_stop_dcerpc_smb_svcctl__lateral_movement_host",
@@ -1747,7 +1784,7 @@
       "2020-08-06T07:21:32.483000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.02
     },
     {
      "capture": "covenant_sharpwmi_create_dcerpc_wmi__lateral_movement_host",
@@ -1775,7 +1812,7 @@
       "2020-08-06T07:58:20.925000+00:00"
      ],
      "findings": [],
-     "seconds": 0.11
+     "seconds": 0.04
     },
     {
      "capture": "covenant_wmi_remote_event_subscription_ActiveScriptEventConsumers__lateral_movement_host",
@@ -1806,7 +1843,7 @@
       "2020-09-02T01:46:53.096000+00:00"
      ],
      "findings": [],
-     "seconds": 0.19
+     "seconds": 0.07
     },
     {
      "capture": "covenant_wmi_wbemcomn_dll_hijack__lateral_movement_host",
@@ -1838,7 +1875,7 @@
       "2020-10-09T21:36:51.617000+00:00"
      ],
      "findings": [],
-     "seconds": 0.23
+     "seconds": 0.13
     },
     {
      "capture": "empire_dcom_shellwindows_stager",
@@ -1872,7 +1909,7 @@
       "2020-09-18T17:09:45.304000+00:00"
      ],
      "findings": [],
-     "seconds": 1.12
+     "seconds": 0.48
     },
     {
      "capture": "empire_dcsync_dcerpc_drsuapi_DsGetNCChanges__credential_access_host",
@@ -1902,7 +1939,7 @@
       "2020-09-21T22:59:53.446000+00:00"
      ],
      "findings": [],
-     "seconds": 0.25
+     "seconds": 0.12
     },
     {
      "capture": "empire_dllinjection_LoadLibrary_CreateRemoteThread",
@@ -1969,7 +2006,7 @@
        }
       }
      ],
-     "seconds": 0.42
+     "seconds": 0.16
     },
     {
      "capture": "empire_find_localadmin_smb_svcctl_OpenSCManager__discovery_host",
@@ -2000,7 +2037,7 @@
       "2020-09-22T06:18:48.908000+00:00"
      ],
      "findings": [],
-     "seconds": 0.17
+     "seconds": 0.1
     },
     {
      "capture": "empire_getsession_dcerpc_smb_srvsvc_NetSessEnum__discovery_host",
@@ -2031,7 +2068,7 @@
       "2020-09-22T07:46:39.840000+00:00"
      ],
      "findings": [],
-     "seconds": 0.08
+     "seconds": 0.06
     },
     {
      "capture": "empire_launcher_sct_regsvr32",
@@ -2063,7 +2100,7 @@
       "2020-07-22T03:28:33.535000+00:00"
      ],
      "findings": [],
-     "seconds": 0.08
+     "seconds": 0.04
     },
     {
      "capture": "empire_launcher_vbs",
@@ -2094,7 +2131,7 @@
       "2020-09-04T20:10:49.124000+00:00"
      ],
      "findings": [],
-     "seconds": 0.07
+     "seconds": 0.03
     },
     {
      "capture": "empire_mimikatz_backupkeys_dcerpc_smb_lsarpc__credential_access_host",
@@ -2124,7 +2161,7 @@
       "2020-10-22T18:34:01.835000+00:00"
      ],
      "findings": [],
-     "seconds": 0.21
+     "seconds": 0.1
     },
     {
      "capture": "empire_mimikatz_extract_keys",
@@ -2153,7 +2190,7 @@
       "2020-09-22T07:37:52.080000+00:00"
      ],
      "findings": [],
-     "seconds": 0.39
+     "seconds": 0.28
     },
     {
      "capture": "empire_mimikatz_logonpasswords",
@@ -2182,7 +2219,7 @@
       "2020-08-07T14:35:26.113000+00:00"
      ],
      "findings": [],
-     "seconds": 0.21
+     "seconds": 0.18
     },
     {
      "capture": "empire_mimikatz_lsadump_inject_protected_mode",
@@ -2208,7 +2245,7 @@
       "2020-08-07T15:08:49.687000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.06
     },
     {
      "capture": "empire_mimikatz_lsadump_patch",
@@ -2238,7 +2275,7 @@
       "2020-08-07T14:42:12.208000+00:00"
      ],
      "findings": [],
-     "seconds": 0.27
+     "seconds": 0.14
     },
     {
      "capture": "empire_mimikatz_sam_access",
@@ -2265,7 +2302,7 @@
       "2020-09-22T08:12:47.322000+00:00"
      ],
      "findings": [],
-     "seconds": 0.8
+     "seconds": 0.21
     },
     {
      "capture": "empire_monologue_netntlm_downgrade",
@@ -2328,7 +2365,7 @@
        }
       }
      ],
-     "seconds": 0.2
+     "seconds": 0.03
     },
     {
      "capture": "empire_msbuild_dcerpc_wmi_smb__lateral_movement_host",
@@ -2359,7 +2396,7 @@
       "2020-09-20T21:40:56.125000+00:00"
      ],
      "findings": [],
-     "seconds": 0.2
+     "seconds": 0.09
     },
     {
      "capture": "empire_ninjacopy_dumping_ntds_dit_file",
@@ -2391,7 +2428,7 @@
       "2023-07-19T05:35:57.564000+00:00"
      ],
      "findings": [],
-     "seconds": 0.9
+     "seconds": 0.33
     },
     {
      "capture": "empire_over_pth_patch_lsass",
@@ -2421,7 +2458,7 @@
       "2020-09-22T02:15:19.728000+00:00"
      ],
      "findings": [],
-     "seconds": 0.44
+     "seconds": 0.18
     },
     {
      "capture": "empire_persistence_registry_modification_run_keys_elevated_user",
@@ -2485,7 +2522,7 @@
        }
       }
      ],
-     "seconds": 0.03
+     "seconds": 0.01
     },
     {
      "capture": "empire_persistence_registry_modification_run_keys_standard_user",
@@ -2592,7 +2629,9 @@
          "systeminfo",
          "tasklist"
         ],
-        "users": [],
+        "users": [
+         "THESHIRE\\WORKSTATION5$"
+        ],
         "window_s": 300
        }
       },
@@ -2645,13 +2684,15 @@
          "nbtstat"
         ],
         "users": [
-         "NT AUTHORITY\\SYSTEM"
+         "NT AUTHORITY\\SYSTEM",
+         "THESHIRE\\WORKSTATION5$",
+         "THESHIRE\\pgustavo"
         ],
         "window_s": 300
        }
       }
      ],
-     "seconds": 1.44
+     "seconds": 0.86
     },
     {
      "capture": "empire_powerdump_sam_access",
@@ -2679,7 +2720,7 @@
       "2020-09-22T08:23:28.856000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.02
     },
     {
      "capture": "empire_powerview_ldap_ntsecuritydescriptor__defense_evasion_host",
@@ -2709,7 +2750,7 @@
       "2020-09-21T17:13:25.117000+00:00"
      ],
      "findings": [],
-     "seconds": 0.3
+     "seconds": 0.19
     },
     {
      "capture": "empire_psexec_dcerpc_tcp_svcctl__lateral_movement_host",
@@ -2740,7 +2781,7 @@
       "2020-09-20T16:18:21.491000+00:00"
      ],
      "findings": [],
-     "seconds": 0.22
+     "seconds": 0.11
     },
     {
      "capture": "empire_psinject_PEinjection",
@@ -2807,7 +2848,7 @@
        }
       }
      ],
-     "seconds": 0.2
+     "seconds": 0.11
     },
     {
      "capture": "empire_psremoting_stager__lateral_movement_host",
@@ -2838,7 +2879,7 @@
       "2020-09-20T21:10:07.970000+00:00"
      ],
      "findings": [],
-     "seconds": 0.09
+     "seconds": 0.06
     },
     {
      "capture": "empire_schtasks_creation_execution_elevated_user",
@@ -2910,7 +2951,7 @@
        }
       }
      ],
-     "seconds": 2.51
+     "seconds": 1.1
     },
     {
      "capture": "empire_schtasks_creation_standard_user",
@@ -2974,7 +3015,7 @@
        }
       }
      ],
-     "seconds": 0.06
+     "seconds": 0.05
     },
     {
      "capture": "empire_shell_dcerpc_smb_service_dll_hijack__lateral_movement_host",
@@ -3005,7 +3046,7 @@
       "2020-09-22T03:33:18.157000+00:00"
      ],
      "findings": [],
-     "seconds": 0.14
+     "seconds": 0.18
     },
     {
      "capture": "empire_shell_net_local_users",
@@ -3034,7 +3075,7 @@
       "2020-09-21T23:27:19.485000+00:00"
      ],
      "findings": [],
-     "seconds": 0.06
+     "seconds": 0.04
     },
     {
      "capture": "empire_shell_net_localgroup_administrators",
@@ -3062,7 +3103,7 @@
       "2020-09-21T23:19:19.762000+00:00"
      ],
      "findings": [],
-     "seconds": 0.03
+     "seconds": 0.02
     },
     {
      "capture": "empire_shell_reg_dump_sam",
@@ -3117,7 +3158,7 @@
       "2020-09-21T08:10:21.737000+00:00"
      ],
      "findings": [],
-     "seconds": 0.07
+     "seconds": 0.06
     },
     {
      "capture": "empire_shell_rubeus_asktgt_createnetonly__credential_access_host",
@@ -3148,7 +3189,7 @@
       "2020-09-22T03:04:25.254000+00:00"
      ],
      "findings": [],
-     "seconds": 0.14
+     "seconds": 0.07
     },
     {
      "capture": "empire_shell_rubeus_asktgt_ptt__credential_access_host",
@@ -3178,7 +3219,7 @@
       "2020-09-22T02:40:36.387000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.02
     },
     {
      "capture": "empire_smbexec_dcerpc_smb_svcctl__lateral_movement_host",
@@ -3209,7 +3250,7 @@
       "2020-09-20T06:59:17.643000+00:00"
      ],
      "findings": [],
-     "seconds": 0.46
+     "seconds": 0.2
     },
     {
      "capture": "empire_uac_shellapi_fodhelper",
@@ -3241,7 +3282,7 @@
       "2020-09-04T07:31:13.948000+00:00"
      ],
      "findings": [],
-     "seconds": 0.14
+     "seconds": 0.07
     },
     {
      "capture": "empire_wmi_dcerpc_wmi_IWbemServices_ExecMethod__lateral_movement_host",
@@ -3272,7 +3313,7 @@
       "2020-09-21T04:16:01.818000+00:00"
      ],
      "findings": [],
-     "seconds": 0.17
+     "seconds": 0.08
     },
     {
      "capture": "empire_wmi_local_event_subscriptions_elevated_user",
@@ -3306,7 +3347,7 @@
       "2020-09-04T20:49:42.961000+00:00"
      ],
      "findings": [],
-     "seconds": 3.76
+     "seconds": 1.73
     },
     {
      "capture": "empire_wmic_add_user_backdoor__defense_evasion_host",
@@ -3337,38 +3378,7 @@
       "2020-09-14T12:06:49.809000+00:00"
      ],
      "findings": [],
-     "seconds": 0.4
-    },
-    {
-     "capture": "empire_wmic_add_user_backdoor__lateral_movement_host",
-     "files": [
-      "empire_wmic_add_user_backdoor_2020-09-14080546.json"
-     ],
-     "events_raw": 12278,
-     "events_normalized": 12278,
-     "by_event_type": {
-      "alert": 6214,
-      "process_access": 1655,
-      "registry_change": 1496,
-      "image_load": 1262,
-      "registry_set": 1143,
-      "powershell_classic": 108,
-      "file_create": 103,
-      "powershell_module": 90,
-      "network_conn": 86,
-      "process_start": 50,
-      "auth_success": 31,
-      "pipe_created": 17,
-      "dns_query": 11,
-      "file_delete": 8,
-      "file_time_changed": 4
-     },
-     "span": [
-      "2020-09-14T12:05:46.455000+00:00",
-      "2020-09-14T12:06:49.809000+00:00"
-     ],
-     "findings": [],
-     "seconds": 0.34
+     "seconds": 0.19
     },
     {
      "capture": "mimikatz_CVE-2020-1472_Unauthenticated_NetrServerAuthenticate2__lateral_movement_host",
@@ -3396,7 +3406,7 @@
       "2020-09-17T03:41:47.542000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.01
     },
     {
      "capture": "psh_cmstp_execution_bypassuac",
@@ -3421,7 +3431,7 @@
       "2020-10-22T01:54:34.403000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.03
     },
     {
      "capture": "psh_control_panel_execution",
@@ -3449,7 +3459,7 @@
       "2020-10-22T01:31:20.880000+00:00"
      ],
      "findings": [],
-     "seconds": 0.08
+     "seconds": 0.03
     },
     {
      "capture": "psh_disable_eventlog_service_startuptype_modification",
@@ -3481,7 +3491,7 @@
       "2022-08-04T08:37:47.745000+00:00"
      ],
      "findings": [],
-     "seconds": 0.33
+     "seconds": 0.16
     },
     {
      "capture": "psh_hh_local_html_payload",
@@ -3509,7 +3519,7 @@
       "2020-10-22T12:21:44.178000+00:00"
      ],
      "findings": [],
-     "seconds": 0.06
+     "seconds": 0.03
     },
     {
      "capture": "psh_input_capture_promptforcreds",
@@ -3532,7 +3542,7 @@
       "2020-10-20T01:32:07.332000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "psh_lsass_memory_dump_comsvcs",
@@ -3555,7 +3565,7 @@
       "2020-10-18T07:50:09.089000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "psh_mavinject_dll_notepad",
@@ -3616,7 +3626,7 @@
        }
       }
      ],
-     "seconds": 0.03
+     "seconds": 0.01
     },
     {
      "capture": "psh_metasploit_stop_netprofm_eventlog_after_reboot",
@@ -3649,7 +3659,7 @@
       "2022-08-08T01:58:12.987000+00:00"
      ],
      "findings": [],
-     "seconds": 0.67
+     "seconds": 0.35
     },
     {
      "capture": "psh_metasploit_stop_netprofm_eventlog_before_reboot",
@@ -3682,7 +3692,7 @@
       "2022-08-08T01:42:23.219000+00:00"
      ],
      "findings": [],
-     "seconds": 1.11
+     "seconds": 0.58
     },
     {
      "capture": "psh_mshta_html_application_execution",
@@ -3747,7 +3757,7 @@
        }
       }
      ],
-     "seconds": 0.06
+     "seconds": 0.04
     },
     {
      "capture": "psh_powershell_httplistener",
@@ -3797,7 +3807,7 @@
       "2020-10-23T02:05:14.587000+00:00"
      ],
      "findings": [],
-     "seconds": 0.1
+     "seconds": 0.06
     },
     {
      "capture": "psh_stop_event_logging_controlset001_minint_key",
@@ -3830,7 +3840,7 @@
       "2022-08-03T04:57:50.879000+00:00"
      ],
      "findings": [],
-     "seconds": 0.52
+     "seconds": 0.24
     },
     {
      "capture": "psh_stop_event_logging_controlset_minint_key",
@@ -3862,7 +3872,7 @@
       "2022-08-03T04:44:17.009000+00:00"
      ],
      "findings": [],
-     "seconds": 0.34
+     "seconds": 0.21
     },
     {
      "capture": "psh_windows_vault_web_credentials",
@@ -3885,7 +3895,7 @@
       "2020-10-28T07:19:13.975000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "purplesharp_ad_playbook_I__lateral_movement_host",
@@ -3917,7 +3927,7 @@
       "2020-10-22T08:30:42.832000+00:00"
      ],
      "findings": [],
-     "seconds": 0.53
+     "seconds": 0.37
     },
     {
      "capture": "purplesharp_pe_injection_createremotethread",
@@ -3941,7 +3951,7 @@
       "2020-10-23T03:12:11.017000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.02
     },
     {
      "capture": "raccine_samples",
@@ -4008,7 +4018,7 @@
       "2022-08-18T05:36:44.372000+00:00"
      ],
      "findings": [],
-     "seconds": 0.44
+     "seconds": 0.33
     },
     {
      "capture": "reg_disable_eventlog_service_startuptype_modification_via_registry",
@@ -4040,7 +4050,7 @@
       "2022-08-04T07:51:34.731000+00:00"
      ],
      "findings": [],
-     "seconds": 0.19
+     "seconds": 0.09
     },
     {
      "capture": "reg_meterpreter_process_commandline_logging_disabled",
@@ -4073,7 +4083,7 @@
       "2022-08-18T03:49:58.882000+00:00"
      ],
      "findings": [],
-     "seconds": 0.7
+     "seconds": 0.44
     },
     {
      "capture": "reg_stop_event_logging_controlset001_minint_key",
@@ -4105,7 +4115,7 @@
       "2022-08-03T04:19:31.699000+00:00"
      ],
      "findings": [],
-     "seconds": 0.22
+     "seconds": 0.17
     },
     {
      "capture": "reg_stop_event_logging_controlset_minint_key",
@@ -4138,7 +4148,7 @@
       "2022-08-03T04:03:06.138000+00:00"
      ],
      "findings": [],
-     "seconds": 0.32
+     "seconds": 0.22
     },
     {
      "capture": "schtask_create__lateral_movement_host",
@@ -4203,7 +4213,7 @@
        }
       }
      ],
-     "seconds": 0.05
+     "seconds": 0.04
     },
     {
      "capture": "schtask_modification__lateral_movement_host",
@@ -4233,7 +4243,7 @@
       "2020-12-19T07:51:00.141000+00:00"
      ],
      "findings": [],
-     "seconds": 0.13
+     "seconds": 0.09
     },
     {
      "capture": "wmic_remote_xsl_jscript",
@@ -4253,15 +4263,16 @@
       "2020-10-18T02:17:17.852000+00:00"
      ],
      "findings": [],
-     "seconds": 0.06
+     "seconds": 0.02
     }
    ]
   },
   "evtx_all": {
    "note": "all 278 EVTX-ATTACK-SAMPLES files (evtx-attack-all @ 4ceed2f, converted by scripts/datasets/evtx_to_json.py, python-evtx 0.8.1). CAVEATS: (1) events whose payload is UserData only (for example Security 1102, TerminalServices 1149) are converted BARE (the 6 head fields), because that is what the 8 reference conversions contain, so rules that need their payload cannot get a positive from them; (2) the two ETW traces (PetiPotam, zerologon) have no Channel: 29,524 events converted with Channel \"\" and some EventID 0, which the normalizer does not turn into events",
-   "captures": 278,
-   "events_normalized": 37364,
-   "events_raw": 37364,
+   "captures": 277,
+   "captures_skipped_duplicate": 1,
+   "events_normalized": 37357,
+   "events_raw": 37357,
    "rows": [
     {
      "capture": "AutomatedTestingTools_Malware_DE_timestomp_and_dll_sideloading_and_RunPersist",
@@ -4967,7 +4978,7 @@
        }
       }
      ],
-     "seconds": 0.11
+     "seconds": 0.09
     },
     {
      "capture": "AutomatedTestingTools_WinDefender_Events_1117_1116_AtomicRedTeam",
@@ -5025,7 +5036,7 @@
       "2019-02-13T18:05:24.611000+00:00"
      ],
      "findings": [],
-     "seconds": 0.0
+     "seconds": 0.01
     },
     {
      "capture": "Command_and_Control_DE_RDP_Tunneling_4624",
@@ -5079,7 +5090,7 @@
       "2019-02-16T10:06:38.843000+00:00"
      ],
      "findings": [],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "Command_and_Control_bits_openvpn",
@@ -5096,7 +5107,7 @@
       "2021-03-15T19:29:05.990000+00:00"
      ],
      "findings": [],
-     "seconds": 0.05
+     "seconds": 0.01
     },
     {
      "capture": "Command_and_Control_tunna_iis_rdp_smb_tunneling_sysmon_3",
@@ -5216,7 +5227,7 @@
       "2021-08-17T12:27:01.545000+00:00"
      ],
      "findings": [],
-     "seconds": 0.24
+     "seconds": 0.34
     },
     {
      "capture": "Credential_Access_CA_chrome_firefox_opera_4663",
@@ -5518,7 +5529,7 @@
       "2019-05-27T01:29:20.555000+00:00"
      ],
      "findings": [],
-     "seconds": 0.0
+     "seconds": 0.01
     },
     {
      "capture": "Credential_Access_etw_rpc_zerologon",
@@ -7478,7 +7489,7 @@
       "2019-03-18T14:24:10.063000+00:00"
      ],
      "findings": [],
-     "seconds": 0.02
+     "seconds": 0.01
     },
     {
      "capture": "Lateral_Movement_LM_DCOM_MSHTA_LethalHTA_Sysmon_3_1",
@@ -8851,7 +8862,7 @@
       "2019-03-19T23:24:08.294000+00:00"
      ],
      "findings": [],
-     "seconds": 0.04
+     "seconds": 0.02
     },
     {
      "capture": "Persistence_sysmon_13_1_persistence_via_winlogon_shell",
@@ -8909,7 +8920,7 @@
        }
       }
      ],
-     "seconds": 0.01
+     "seconds": 0.0
     },
     {
      "capture": "Persistence_sysmon_1_persist_bitsjob_SetNotifyCmdLine",
@@ -9679,7 +9690,7 @@
       "2020-10-20T11:51:19.470000+00:00"
      ],
      "findings": [],
-     "seconds": 0.03
+     "seconds": 0.01
     },
     {
      "capture": "Privilege_Escalation_Sysmon_uacme_58",
@@ -10317,24 +10328,6 @@
      "span": [
       "2019-08-14T12:48:15.921000+00:00",
       "2019-08-14T12:48:15.921000+00:00"
-     ],
-     "findings": [],
-     "seconds": 0.0
-    },
-    {
-     "capture": "UACME_59_Sysmon",
-     "files": [
-      "UACME_59_Sysmon.jsonl"
-     ],
-     "events_raw": 7,
-     "events_normalized": 7,
-     "by_event_type": {
-      "process_access": 5,
-      "process_start": 2
-     },
-     "span": [
-      "2020-10-05T20:43:58.351000+00:00",
-      "2020-10-05T20:43:58.451000+00:00"
      ],
      "findings": [],
      "seconds": 0.0

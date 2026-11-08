@@ -18,6 +18,9 @@ const go = async (page: Page, to: string) => {
 const scrollTo = async (_page: Page, target: ReturnType<Page['locator']>) => { await target.first().scrollIntoViewIfNeeded(); };
 const api2 = async <T,>(page: Page, role: RoleKey, url: string): Promise<T | null> => (await (await as(page, role)).get<T>(url)).data;
 
+/** Records made by earlier automated test runs on this tenant (names with e2e or "load test"): a recording picks a real record when one exists, never one of these. */
+const testish = (s: unknown) => /e2e|load test/i.test(String(s ?? ''));
+
 /** Cancel whatever dialog is open (the flow showed a form and does not save it). */
 const cancelDialog = async (page: Page) => {
   const d = page.getByRole('dialog').last();
@@ -28,8 +31,9 @@ const cancelDialog = async (page: Page) => {
 
 tutorialTest('triage-alert', 'analyst', async (t: Rec) => {
   const { page } = t;
-  const alerts = (await api2<{ id: string; primary_entity?: { value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=30')) ?? [];
-  const host = alerts.find((a) => a.primary_entity?.value)?.primary_entity?.value ?? '';
+  const alerts = (await api2<{ id: string; title: string; primary_entity?: { value: string } | null }[]>(page, 'analyst', '/v1/alerts?limit=100')) ?? [];
+  const real = alerts.find((a) => a.primary_entity?.value && !testish(a.primary_entity.value) && !testish(a.title));
+  const host = real?.primary_entity?.value ?? '';
   await t.step(0, async () => {
     await go(page, '/alerts');
     if (host) await page.getByPlaceholder(/Search title, host/).fill(host);
@@ -43,7 +47,8 @@ tutorialTest('triage-alert', 'analyst', async (t: Rec) => {
   });
   await t.step(2, async () => {
     await go(page, '/alerts');
-    await page.locator('a[href^="/alerts/"]').first().click();
+    if (real) await page.locator(`a[href="/alerts/${real.id}"]`).first().click().catch(() => go(page, `/alerts/${real.id}`));
+    else await page.locator('a[href^="/alerts/"]').first().click();
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await t.pause();
   });
@@ -75,9 +80,10 @@ tutorialTest('cases', 'manager', async (t) => {
   const { page } = t;
   await t.step(0, async () => { await go(page, '/cases'); await t.pause(2500); });
   await t.step(1, async () => {
-    const link = page.locator('a[href^="/cases/"]').first();
-    if (!(await link.count())) throw new Error('this stack has no case to open');
-    await link.click();
+    const cases = (await api2<{ id: string; title: string }[]>(page, 'manager', '/v1/cases?limit=100')) ?? [];
+    const pick = cases.find((c) => !testish(c.title)) ?? cases[0];
+    if (!pick) throw new Error('this stack has no case to open');
+    await go(page, `/cases/${pick.id}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await t.pause(2500);
   });
@@ -103,9 +109,10 @@ tutorialTest('incidents', 'analyst', async (t) => {
   const { page } = t;
   await t.step(0, async () => { await go(page, '/incidents'); await t.pause(2500); });
   await t.step(1, async () => {
-    const link = page.locator('a[href^="/incidents/"]').first();
-    if (!(await link.count())) throw new Error('this stack has no incident to open');
-    await link.click();
+    const incs = (await api2<{ id: string; title?: string }[]>(page, 'analyst', '/v1/incidents')) ?? [];
+    const pick = incs.find((i) => !testish(i.title)) ?? incs[0];
+    if (!pick) throw new Error('this stack has no incident to open');
+    await go(page, `/incidents/${pick.id}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await page.mouse.wheel(0, 500);
     await t.pause(3000);
@@ -169,7 +176,7 @@ tutorialTest('notification-rules', 'admin', async (t) => {
   const admin = await as(page, 'admin');
   const channels = ((await admin.get<{ items?: { id: string; name: string; enabled: boolean }[] } | { id: string; name: string; enabled: boolean }[]>('/v1/notification-channels')).data) as unknown;
   const list = (Array.isArray(channels) ? channels : (channels as { items?: { id: string; name: string; enabled: boolean }[] } | null)?.items ?? []) as { id: string; name: string; enabled: boolean }[];
-  const channel = list.find((c) => c.enabled);
+  const channel = list.find((c) => c.enabled && c.name === 'SOC on-call mailbox') ?? list.find((c) => c.enabled && !testish(c.name)) ?? list.find((c) => c.enabled);
   if (!channel) { await t.optional('no enabled notification channel on this stack, so a rule could not be created', async () => { throw new Error('no channel'); }); return; }
   const name = `Tutorial rule ${Date.now().toString(36)}`;
   let ruleId: string | undefined;
@@ -230,8 +237,8 @@ tutorialTest('detection-rules', 'admin', async (t) => {
 
 tutorialTest('threat-hunting', 'responder', async (t) => {
   const { page } = t;
-  const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'responder', '/v1/alerts?limit=30')) ?? [];
-  const host = alerts.find((a) => a.primary_entity?.kind === 'host')?.primary_entity?.value ?? '';
+  const alerts = (await api2<{ primary_entity?: { kind: string; value: string } | null }[]>(page, 'responder', '/v1/alerts?limit=100')) ?? [];
+  const host = alerts.find((a) => a.primary_entity?.kind === 'host' && !testish(a.primary_entity.value))?.primary_entity?.value ?? alerts.find((a) => a.primary_entity?.kind === 'host')?.primary_entity?.value ?? '';
   await t.step(0, async () => { await go(page, '/hunting'); await t.optional('the host field', async () => { if (host) await page.getByLabel('Host').first().fill(host); }); await t.pause(2500); });
   await t.step(1, async () => { await page.getByRole('button', { name: 'Run hunt' }).click(); await t.pause(5000); });
   await t.step(2, async () => { await t.optional('the Save hunt dialog', async () => { await page.getByRole('button', { name: 'Save hunt' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
@@ -249,7 +256,7 @@ tutorialTest('reports', 'manager', async (t) => {
   const { page } = t;
   await t.step(0, async () => { await go(page, '/reports'); await t.pause(3500); });
   await t.step(1, async () => { await t.optional('the Generate report dialog', async () => { await page.getByRole('button', { name: 'Generate report' }).click(); await t.pause(3500); await cancelDialog(page); }); }, 'shown, not generated');
-  await t.step(2, async () => { await t.optional('a finished report', async () => { await page.getByRole('table', { name: 'Reports' }).getByRole('link').first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(3500); }); });
+  await t.step(2, async () => { await t.optional('a finished report', async () => { await page.getByRole('table', { name: 'Reports' }).getByRole('link').filter({ hasNotText: /e2e|load test/i }).first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(3500); }); });
   await t.step(3, async () => { await go(page, '/reports'); await t.optional('the New schedule dialog', async () => { await page.getByRole('button', { name: 'New schedule' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
 });
 

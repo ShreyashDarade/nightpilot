@@ -3,7 +3,8 @@ import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TUTORIALS, buildVtt, type TutorialTimings } from '../../../src/lib/domain/tutorials';
-import { BASE_URL, signIn, type RoleKey } from '../../support/live';
+import { BASE_URL, as, signIn, type RoleKey } from '../../support/live';
+import { NEED } from '../needs';
 
 /**
  * The tutorial recorder. OPT IN (E2E_TUTORIALS=1) because it records on a live stack. Each tutorial of src/lib/domain/tutorials.ts is performed on REAL data with the scan accounts, in a fresh
@@ -13,6 +14,8 @@ import { BASE_URL, signIn, type RoleKey } from '../../support/live';
  * something permanent is shown up to its Save button and cancelled (said on screen); each recording should stay under 60 s and 3 MB (noted as an annotation when it does not).
  */
 export const MEDIA_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public/tutorial-media');
+/** Where "not recorded" notes go (assets/videos/.skipped at the repository root); scripts/make-readme-videos.mjs turns them into the manifest's not_recorded list. */
+export const SKIP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/videos/.skipped');
 export const MAX_SECONDS = 60;
 export const MAX_BYTES = 3 * 1024 * 1024;
 const SLOW_MO = 200;
@@ -51,8 +54,17 @@ const OVERLAY = `(() => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface TutorialOptions {
+  /**
+   * The REAL data this flow shows, checked before anything is recorded (as the signed-in role, in the context that is not recorded). Return null when the stack has it, or the reason when it
+   * does not: the tutorial is then NOT recorded and the reason is listed (assets/videos/.skipped, then videos.json "not_recorded"). A recording is never staged to make up for missing data.
+   * Default: the check for this id in e2e/tutorials/needs.ts.
+   */
+  needs?: (page: Page) => Promise<string | null>;
+}
+
 /** Registers one recorded tutorial as a test. `role` is the scan-account role the flow signs in as. */
-export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promise<void>): void {
+export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promise<void>, options: TutorialOptions = {}): void {
   const tut = TUTORIALS.find((x) => x.id === id);
   if (!tut) throw new Error(`no tutorial "${id}" in src/lib/domain/tutorials.ts`);
   test.describe(`tutorial ${id}`, () => {
@@ -69,7 +81,25 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       const login = await plain.newPage();
       await signIn(login, role);
       const state = await plain.storageState();
+      // the real data this tutorial shows must exist on the stack: otherwise record nothing and say why
+      const firstLine = (e: unknown) => (e instanceof Error ? e.message.split(String.fromCharCode(10))[0] : String(e));
+      let missing: string | null = null;
+      try { missing = (await (options.needs ?? NEED[id])?.(login)) ?? null; } catch (e) { missing = `the data check failed: ${firstLine(e)}`; }
+      // the build the recording was made on (read from the platform status, which only an administrator may read)
+      let build: string | null = process.env.E2E_BUILD_TAG ?? null;
+      if (!build) {
+        try {
+          const st = await (await as(login, 'admin')).get<{ build?: { commit?: string | null } }>('/v1/admin/platform-status');
+          build = st.data?.build?.commit ? st.data.build.commit.slice(0, 12) : null;
+        } catch { build = null; }
+      }
       await plain.close();
+      if (missing) {
+        mkdirSync(SKIP_DIR, { recursive: true });
+        writeFileSync(path.join(SKIP_DIR, `${id}.json`), JSON.stringify({ id, title: tut.title, reason: missing }, null, 2));
+        unverified(`not recorded: ${missing}`);
+        test.skip(true, `no real data for this tutorial: ${missing}`);
+      }
 
       // 2) record the flow in a fresh context with that session
       const ctx: BrowserContext = await browser.newContext({
@@ -116,8 +146,10 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       const webm = path.join(MEDIA_DIR, `${id}.webm`);
       await video.saveAs(webm);
       rmSync(path.join(MEDIA_DIR, '.tmp'), { recursive: true, force: true });
+      rmSync(path.join(SKIP_DIR, `${id}.json`), { force: true }); // recorded now: an older "not recorded" note is stale
       const timings: TutorialTimings = { id, duration_s, steps: marks };
-      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify(timings, null, 2));
+      // the extra fields feed the README manifest (scripts/make-readme-videos.mjs); the console's reader ignores them
+      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify({ ...timings, title: tut.title, feature: tut.summary, route: tut.route, role, recorded_at: new Date().toISOString(), build }, null, 2));
       writeFileSync(path.join(MEDIA_DIR, `${id}.vtt`), buildVtt(timings));
       const bytes = statSync(webm).size;
       test.info().annotations.push({ type: 'recorded', description: `${id}: ${duration_s}s, ${(bytes / 1024 / 1024).toFixed(2)} MB` });

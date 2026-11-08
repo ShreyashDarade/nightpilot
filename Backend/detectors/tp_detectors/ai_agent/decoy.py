@@ -37,7 +37,7 @@ class Decoy(Detector):
     description = "A decoy credential, token or file name that nothing legitimate should ever use appeared in an event. Any touch is a finding."
     version = "1.0.1"
     proof_state = "proven_real_data"
-    proof_note = ('Proven live on the real stack (tnt_scan_a, 2026-11-07): n=1 finding (critical), precision 1/1: fnd_01M6W4JFAZ3Z8TYPWFVH3HY861 for the planted credential tp-decoy-credential-647833b74535130c. DISCLOSURE: the credential was presented in a real API request (answered 401), but the agent tool-call record that carried it was posted by the proof script standing in for an agent platform (none is integrated, and the collector redacts credentials by design). Production false-positive rate not measured.')
+    proof_note = ('Proven live on the real stack (tnt_scan_a, 2026-11-07): n=1 finding (critical), precision 1/1: fnd_01M6W4JFAZ3Z8TYPWFVH3HY861 for a planted decoy credential (value deliberately not recorded here). DISCLOSURE: the credential was presented in a real API request (answered 401), but the agent tool-call record that carried it was posted by the proof script standing in for an agent platform (none is integrated, and the collector redacts credentials by design). Production false-positive rate not measured.')
     attack_ids = ("T1552", "T1078")
     required_sources = (SRC_AGENT,)
     event_types = None

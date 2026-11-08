@@ -1,0 +1,32 @@
+{
+  "id": "connectors",
+  "duration_s": 21.8,
+  "steps": [
+    {
+      "at_s": 1.62,
+      "text": "Open Integrations."
+    },
+    {
+      "at_s": 7.31,
+      "text": "Choose Add connector and follow the five steps: Type, Review (tick the confirmation), Configure, Test (Create and test), Backfill. (shown, not saved)"
+    },
+    {
+      "at_s": 12.07,
+      "text": "Open a connector's Details, then the Credentials and TLS tab."
+    },
+    {
+      "at_s": 17.35,
+      "text": "On the Job history tab read the jobs; on the card, run Backfill where offered."
+    }
+  ],
+  "title": "Connectors and integrations",
+  "feature": "Connect a source, keep its credentials write-only, test it, and read its health.",
+  "route": "/integrations",
+  "role": "admin",
+  "tenant": "tnt_scan_b",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:06:38.741Z",
+  "build": "7c8ba5b0ad41"
+}

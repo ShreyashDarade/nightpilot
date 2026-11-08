@@ -72,7 +72,7 @@ function main() {
     if (!existsSync(poster) || statSync(poster).size === 0) { notRecorded.push({ id: t.id, title: t.title ?? t.id, reason: 'no poster frame could be taken from the recording' }); rmSync(join(out, `${t.id}.webm`), { force: true }); continue; }
     videos.push({
       id: t.id, title: t.title ?? t.id, feature: t.feature ?? '', console_url: t.route ?? '', role: t.role ?? null,
-      tenant: t.tenant ?? null, ...(t.fell_back ? { fell_back: t.fell_back } : {}), ...(t.note ? { note: t.note } : {}),
+      tenant: t.tenant ?? null, ...(t.fell_back ? { fell_back: t.fell_back } : {}), ...(t.note ? { note: t.note } : {}), ...(Array.isArray(t.unverified) && t.unverified.length ? { unverified_steps: t.unverified } : {}),
       file: `assets/videos/${t.id}.webm`, poster: `assets/videos/${t.id}.png`, poster_at_s: Number(at.toFixed(2)),
       duration_s: t.duration_s, size_bytes: size, recorded_at: t.recorded_at ?? null, build: t.build ?? null,
     });

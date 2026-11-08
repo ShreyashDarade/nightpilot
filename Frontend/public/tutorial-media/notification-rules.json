@@ -1,0 +1,32 @@
+{
+  "id": "notification-rules",
+  "duration_s": 31.27,
+  "steps": [
+    {
+      "at_s": 3.42,
+      "text": "Open Notification rules and choose Create rule. (the rule is removed at the end)"
+    },
+    {
+      "at_s": 12.12,
+      "text": "Choose Create rule in the dialog, then Send test on the new row."
+    },
+    {
+      "at_s": 19.19,
+      "text": "Open the delivery log."
+    },
+    {
+      "at_s": 23.94,
+      "text": "Read \"How the receiver verifies it\"."
+    }
+  ],
+  "title": "Notification rules and webhook verification",
+  "feature": "Send the findings you care about to a channel, test it, and know how a receiver verifies the message.",
+  "route": "/admin/notification-rules",
+  "role": "admin",
+  "tenant": "tnt_scan_a",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:19:12.510Z",
+  "build": "7c8ba5b0ad41"
+}

@@ -1,4 +1,4 @@
-import { FileSearch, Hash, Link2 } from 'lucide-react';
+import { CalendarClock, FileSearch, Hash, Link2 } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useEvidence } from '@/api/hooks/core';
 import type { Report, ReportSection, ReportStatus, ReportType } from '@/api/types';
@@ -276,6 +276,16 @@ export function CitedValues({ report, texts }: { report: Report; texts: string[]
         })}
       </ul>
     </div>
+  );
+}
+
+/** Where a report came from. The schedule id is one long unbroken string: it must wrap inside its cell (it used to run over the next column of the header at 1280 px). */
+export function ReportSource({ scheduleId }: { scheduleId?: string | null }) {
+  if (!scheduleId) return <>On demand</>;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1">
+      <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Schedule <span data-testid="report-schedule-id" className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">{scheduleId}</span>
+    </span>
   );
 }
 

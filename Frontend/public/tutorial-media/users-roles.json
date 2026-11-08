@@ -1,0 +1,32 @@
+{
+  "id": "users-roles",
+  "duration_s": 22.6,
+  "steps": [
+    {
+      "at_s": 1.67,
+      "text": "Open Administration · Users. (no personal e-mail is shown: the scan accounts only)"
+    },
+    {
+      "at_s": 7.71,
+      "text": "Change a user's role, for example to or from Administrator. (shown, not changed)"
+    },
+    {
+      "at_s": 12.19,
+      "text": "Choose Invite user and set Role to \"Service account (sends data only)\". (shown, not saved)"
+    },
+    {
+      "at_s": 17.65,
+      "text": "Open the SCIM tokens tab. (a token is never created on camera)"
+    }
+  ],
+  "title": "Users, roles and the service account",
+  "feature": "Give people the right role, create a service account for an integration, and know what each can see.",
+  "route": "/admin/users",
+  "role": "admin",
+  "tenant": "tnt_scan_b",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:07:03.653Z",
+  "build": "7c8ba5b0ad41"
+}

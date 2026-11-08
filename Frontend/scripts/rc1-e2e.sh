@@ -49,7 +49,7 @@ has() { local p; for p in "${PHASES[@]}"; do [ "$p" = "$1" ] && return 0; done; 
 # A: the pages added this period and the access rules. Short (about 2 min), run first: a failure here is a release blocker.
 has A && run A "protection, scans, agent safety, notification rules, pages ack note, service account, account security, about and licences, role gating, auth" \
   e2e/auth.spec.ts e2e/role-gating.spec.ts e2e/protection.spec.ts e2e/scans.spec.ts e2e/agent-safety.spec.ts e2e/notification-rules.spec.ts \
-  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts e2e/release-readiness.spec.ts e2e/rule-license.spec.ts e2e/tutorials-page.spec.ts
+  e2e/pages-ack-note.spec.ts e2e/service-account.spec.ts e2e/account-security.spec.ts e2e/about.spec.ts e2e/release-readiness.spec.ts e2e/rule-license.spec.ts e2e/tutorials-page.spec.ts e2e/report-header.spec.ts e2e/intel-sightings.spec.ts
 
 # B: the flows that create and remove things (each cleans up after itself and FAILS if its cleanup is refused). About 5 min.
 has B && run B "console flows, backend wiring, admin console and operations, hunting/intelligence/reports, AI run evidence, CSP" \
@@ -77,4 +77,10 @@ has G && { [ "${E2E_SCREENSHOTS:-}" = "1" ] && run G "README pictures on the rel
 has H && { [ "${E2E_TUTORIALS:-}" = "1" ] && { run H "tutorial videos" e2e/tutorials/tutorials.spec.ts; node scripts/compress-tutorials.mjs public/tutorial-media || echo "   some recordings are still over 3 MB: shorten their flows"; node scripts/make-readme-videos.mjs; ls -la public/tutorial-media ../assets/videos | sed 's/^/   /'; } || echo "== phase H skipped: set E2E_TUTORIALS=1 to record the tutorials"; }
 
 echo "== summary"
-python "$REPO/Frontend/scripts/rc1-summary.py" "$OUT" | tee "$OUT/rc1-summary.txt"
+# RC1_EXPECT_PRE_POSTGATE=1 (the rc1 run on the image BEFORE the post-gate commit): the report-header spec and the tutorials-page "recordings not on this image" notes are expected, not regressions (rc1-summary.py reads expected.txt)
+if [ "${RC1_EXPECT_PRE_POSTGATE:-}" = "1" ]; then
+  printf '%s\n' 'report-header.spec.ts|expected on rc1: videos and header fix are post-gate' 'tutorials-page.spec.ts|expected on rc1: videos and header fix are post-gate' > "$OUT/expected.txt"
+else
+  rm -f "$OUT/expected.txt"
+fi
+python "$REPO/Frontend/scripts/rc1-summary.py" "$OUT" "${PHASES[@]}" | tee "$OUT/rc1-summary.txt"

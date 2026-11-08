@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:01.620 --> 00:00:07.310
+Open Integrations.
+
+2
+00:00:07.310 --> 00:00:12.070
+Choose Add connector and follow the five steps: Type, Review (tick the confirmation), Configure, Test (Create and test), Backfill. (shown, not saved)
+
+3
+00:00:12.070 --> 00:00:17.350
+Open a connector's Details, then the Credentials and TLS tab.
+
+4
+00:00:17.350 --> 00:00:21.800
+On the Job history tab read the jobs; on the card, run Backfill where offered.

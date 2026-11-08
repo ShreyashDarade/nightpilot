@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Braces, CalendarClock, FileBarChart, FileCode2, FileDown, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Braces, FileBarChart, FileCode2, FileDown, FileSpreadsheet, Loader2, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSystemHealth } from '@/api/hooks/core';
 import { exportReport, useReport, type ExportFormat } from '@/api/hooks/hunting-intel-reports';
@@ -17,7 +17,7 @@ import { pct, utc } from '@/lib/ui/format';
 import { actorLabel } from '@/lib/domain/people';
 import { denyReason } from '@/lib/auth/permissions';
 import { usePortalMode } from '@/lib/auth/portal-mode';
-import { CitedValues, Narrative, ReportStatusPill, SectionBody, reportTypeLabel } from './report-parts';
+import { CitedValues, Narrative, ReportSource, ReportStatusPill, SectionBody, reportTypeLabel } from './report-parts';
 
 function VerifierBadge({ v }: { v?: VerifierReport | null }) {
   if (!v) return <Pill tone="warn" icon={TriangleAlert}>Not verified</Pill>;
@@ -137,7 +137,7 @@ export function ReportViewerPage() {
       <div className="glass mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Status"><ReportStatusPill status={r.status} /></Stat>
         <Stat label="Created">{actorLabel(r.created_by, s.userId)} · <Time iso={r.created_at} /></Stat>
-        <Stat label="Source">{r.schedule_id ? <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden /> Schedule <span className="font-mono text-xs">{r.schedule_id}</span></span> : 'On demand'}</Stat>
+        <Stat label="Source"><ReportSource scheduleId={r.schedule_id} /></Stat>
         <Stat label="Narrated by"><NarrationChip r={r} /></Stat>
         <Stat label="Report id"><span className="font-mono text-xs">{r.id}</span></Stat>
         <Stat label="Content hash (sha256)">{r.content_hash ? <span className="block truncate font-mono text-xs" title={r.content_hash}>{r.content_hash}</span> : <span className="text-subtle">Set when ready</span>}</Stat>

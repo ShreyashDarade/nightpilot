@@ -2,6 +2,9 @@
 and every `unverified` annotation with its reason (a skipped or partly checked test is reported as unverified, never as passed).
 
     python scripts/rc1-summary.py docs/audit/scratch/f/rc1
+
+Expected results: a file `expected.txt` in the report folder lists, one per line, `text that appears in the test line | reason`. A failure or an unverified note that
+contains that text is still printed, tagged [EXPECTED: reason], listed under its own heading and NOT counted as a regression (the exit status ignores it). Every other failure is real.
 """
 import glob
 import json
@@ -9,8 +12,23 @@ import os
 import sys
 
 out = sys.argv[1] if len(sys.argv) > 1 else "."
+only = set(sys.argv[2:])  # phases of THIS run (older reports of other phases in the folder are left out)
 totals = {"passed": 0, "failed": 0, "skipped": 0, "flaky": 0}
 failures, unverified, leftovers = [], [], []
+expected_rules = []
+_exp = os.path.join(out, "expected.txt")
+if os.path.exists(_exp):
+    for _line in open(_exp, encoding="utf8"):
+        if "|" in _line and not _line.lstrip().startswith("#"):
+            _pat, _why = _line.split("|", 1)
+            expected_rules.append((_pat.strip(), _why.strip()))
+
+
+def expected_reason(line):
+    for pat, why in expected_rules:
+        if pat and pat in line:
+            return why
+    return None
 
 
 def walk(suite, phase, trail):
@@ -41,6 +59,8 @@ def walk(suite, phase, trail):
 
 for path in sorted(glob.glob(os.path.join(out, "*.json"))):
     phase = os.path.splitext(os.path.basename(path))[0]
+    if only and phase not in only:
+        continue
     try:
         report = json.load(open(path, encoding="utf8"))
     except (OSError, ValueError) as e:
@@ -49,11 +69,15 @@ for path in sorted(glob.glob(os.path.join(out, "*.json"))):
     for s in report.get("suites", []):
         walk(s, phase, [])
 
-print(f"passed {totals['passed']}  failed {totals['failed']}  flaky {totals['flaky']}  skipped {totals['skipped']}")
-print("\nFAILED / FLAKY (" + str(len(failures)) + ")")
-print("\n".join("  " + f for f in failures) or "  none")
+real_failures = [f for f in failures if expected_reason(f) is None]
+expected_failures = [f for f in failures if expected_reason(f) is not None]
+print(f"passed {totals['passed']}  failed {totals['failed']}  flaky {totals['flaky']}  skipped {totals['skipped']}  (expected failures: {len(expected_failures)}; regressions: {len(real_failures)})")
+print("\nFAILED / FLAKY (" + str(len(real_failures)) + "): regressions")
+print("\n".join("  " + f for f in real_failures) or "  none")
+print("\nEXPECTED FAILURES (" + str(len(expected_failures)) + "): not regressions")
+print("\n".join("  " + f + "  [EXPECTED: " + expected_reason(f) + "]" for f in expected_failures) or "  none")
 print("\nUNVERIFIED (" + str(len(unverified)) + "): not checked, with the reason")
-print("\n".join("  " + u for u in unverified) or "  none")
+print("\n".join("  " + u + (("  [EXPECTED: " + expected_reason(u) + "]") if expected_reason(u) else "") for u in unverified) or "  none")
 print("\nLEFTOVERS (" + str(len(leftovers)) + "): fixtures a test could not remove")
 print("\n".join("  " + x for x in leftovers) or "  none")
-sys.exit(1 if totals["failed"] or totals["flaky"] else 0)
+sys.exit(1 if real_failures else 0)

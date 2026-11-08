@@ -1,0 +1,32 @@
+{
+  "id": "threat-protection",
+  "duration_s": 25.25,
+  "steps": [
+    {
+      "at_s": 2.06,
+      "text": "Open Threat protection."
+    },
+    {
+      "at_s": 7.79,
+      "text": "Open \"How detection works\"."
+    },
+    {
+      "at_s": 13.39,
+      "text": "Open a category and expand a finding."
+    },
+    {
+      "at_s": 19.44,
+      "text": "As an administrator, open the Detectors tab and Settings on a detector. (shown, not changed)"
+    }
+  ],
+  "title": "Threat protection: categories, findings, settings",
+  "feature": "See the four kinds of attack TriagePilot watches for, read a finding, and adjust a detector.",
+  "route": "/protection",
+  "role": "admin",
+  "tenant": "tnt_scan_a",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:01:03.641Z",
+  "build": "7c8ba5b0ad41"
+}

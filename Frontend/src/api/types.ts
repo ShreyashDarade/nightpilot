@@ -808,6 +808,8 @@ export interface IntelLookup {
   verdict: IntelVerdict;
   sightings_alert_ids: string[];
   sightings_event_count: number;
+  /** true when the API stopped at its window (the most recent 5,000 events): the count is then "at least" and first_sighted is the oldest of that window */
+  sightings_truncated?: boolean;
   first_sighted?: string | null;
   last_sighted?: string | null;
   sources_checked: string[];

@@ -18,7 +18,7 @@ export const MEDIA_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export const SKIP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../assets/videos/.skipped');
 export const MAX_SECONDS = 60;
 export const MAX_BYTES = 3 * 1024 * 1024;
-const SLOW_MO = 200;
+export const SLOW_MO = 200;
 
 export interface Rec {
   page: Page;
@@ -70,7 +70,7 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
   const tut = TUTORIALS.find((x) => x.id === id);
   if (!tut) throw new Error(`no tutorial "${id}" in src/lib/domain/tutorials.ts`);
   test.describe(`tutorial ${id}`, () => {
-    test.use({ launchOptions: { slowMo: SLOW_MO }, trace: 'off' });
+    // the slow-motion launch option and trace: off are set once at the top of tutorials.spec.ts (test.use cannot be called inside a describe group)
     const tenantBefore = process.env.E2E_TENANT;
     test.afterEach(() => { if (tenantBefore === undefined) delete process.env.E2E_TENANT; else process.env.E2E_TENANT = tenantBefore; });
     test(`records: ${tut.title}`, async ({ browser }) => {
@@ -78,7 +78,8 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       test.skip(!BASE_URL, 'set E2E_BASE_URL to the live stack');
       test.setTimeout(240_000);
       mkdirSync(MEDIA_DIR, { recursive: true });
-      const unverified = (description: string) => test.info().annotations.push({ type: 'unverified', description });
+      const unverifiedNotes: string[] = [];
+      const unverified = (description: string) => { unverifiedNotes.push(description); test.info().annotations.push({ type: 'unverified', description }); };
 
       // 1) sign in in a context that is NOT recorded, keep only its session. The tenant is chosen per tutorial (needs.ts TENANT); when the flow's own data check fails there, the fallback tenant is tried, and the
       //    tenant the recording was made on goes into its manifest entry. E2E_TUTORIAL_TENANT=<key> forces one tenant for every tutorial (no fallback).
@@ -181,7 +182,7 @@ export function tutorialTest(id: string, role: RoleKey, flow: (t: Rec) => Promis
       rmSync(path.join(SKIP_DIR, `${id}.json`), { force: true }); // recorded now: an older "not recorded" note is stale
       const timings: TutorialTimings = { id, duration_s, steps: marks };
       // the extra fields feed the README manifest (scripts/make-readme-videos.mjs); the console's reader ignores them
-      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify({ ...timings, title: tut.title, feature: tut.summary, route: tut.route, role, tenant: TENANT_ID[tenant] ?? tenant, fell_back: fellBack, note: options.manifestNote ?? null, recorded_at: new Date().toISOString(), build }, null, 2));
+      writeFileSync(path.join(MEDIA_DIR, `${id}.json`), JSON.stringify({ ...timings, title: tut.title, feature: tut.summary, route: tut.route, role, tenant: TENANT_ID[tenant] ?? tenant, fell_back: fellBack, note: options.manifestNote ?? null, unverified: unverifiedNotes, recorded_at: new Date().toISOString(), build }, null, 2));
       writeFileSync(path.join(MEDIA_DIR, `${id}.vtt`), buildVtt(timings));
       const bytes = statSync(webm).size;
       test.info().annotations.push({ type: 'recorded', description: `${id}: ${duration_s}s, ${(bytes / 1024 / 1024).toFixed(2)} MB` });

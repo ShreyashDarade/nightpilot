@@ -1,0 +1,32 @@
+{
+  "id": "ai-agent-safety",
+  "duration_s": 22.95,
+  "steps": [
+    {
+      "at_s": 1.84,
+      "text": "Open AI agent safety."
+    },
+    {
+      "at_s": 7.49,
+      "text": "Check the collector."
+    },
+    {
+      "at_s": 12.5,
+      "text": "Register an agent: name, what it may do, where it may connect, decoys on. (shown, not saved: decoy credentials are never recorded)"
+    },
+    {
+      "at_s": 18.31,
+      "text": "Disable the agent with a reason, then enable it again. (shown, not saved)"
+    }
+  ],
+  "title": "AI agent safety: agents, decoys, the collector",
+  "feature": "Register an agent with what it may do, plant decoy credentials, and check the collector that reports what the agent really did.",
+  "route": "/protection/agents",
+  "role": "admin",
+  "tenant": "tnt_scan_a",
+  "fell_back": null,
+  "note": "The agents table also lists 3 disabled e2e test agents and the lab's proof agents; the API has no agent delete.",
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:02:00.452Z",
+  "build": "7c8ba5b0ad41"
+}

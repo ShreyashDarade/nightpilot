@@ -1,0 +1,28 @@
+{
+  "id": "release-readiness",
+  "duration_s": 31.02,
+  "steps": [
+    {
+      "at_s": 1.79,
+      "text": "Open Release readiness."
+    },
+    {
+      "at_s": 19.58,
+      "text": "Read the Running build, Database migrations, Scheduled backup, WAL archiving, Base backup (WAL-G), TLS certificate and Data volume rows."
+    },
+    {
+      "at_s": 25.04,
+      "text": "Open About and licences from the account menu."
+    }
+  ],
+  "title": "Release readiness and About",
+  "feature": "See in one list what the platform reports about itself, and where the licence notices are.",
+  "route": "/admin/release-readiness",
+  "role": "admin",
+  "tenant": "tnt_scan_a",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:07:37.741Z",
+  "build": "7c8ba5b0ad41"
+}

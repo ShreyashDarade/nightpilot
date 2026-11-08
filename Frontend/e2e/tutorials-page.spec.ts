@@ -29,6 +29,12 @@ test('tutorials: listed from the navigation and the account menu, each opens wit
   await expect(steps.first()).toContainText('You should see');
   const id = new URL(page.url()).pathname.split('/').pop()!;
   const head = await page.evaluate(async (i) => { const r = await fetch(`/tutorial-media/${i}.webm`, { method: 'HEAD', cache: 'no-cache' }); return { ok: r.ok, type: r.headers.get('content-type') ?? '' }; }, id);
+  // E2E_EXPECT_VIDEOS=1 (the smoke run on an image that ships the recordings): every one of the 16 recordings must be served as a video; an absent one is a failure, not an "unverified" note
+  if (process.env.E2E_EXPECT_VIDEOS === '1') {
+    const ids = await cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-tutorial-id') ?? ''));
+    const served = await page.evaluate(async (list) => Promise.all(list.map(async (i) => { const r = await fetch(`/tutorial-media/${i}.webm`, { method: 'HEAD', cache: 'no-cache' }); return { id: i, ok: r.ok, type: r.headers.get('content-type') ?? '' }; })), ids);
+    expect(served.filter((x) => !(x.ok && /^video\//.test(x.type))).map((x) => x.id), 'recordings not served as video').toEqual([]);
+  }
   if (/^video\//.test(head.type) && head.ok) {
     await expect(page.getByTestId('tutorial-video')).toBeVisible();
     await expect(page.getByTestId('tutorial-not-recorded')).toHaveCount(0);

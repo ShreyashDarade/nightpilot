@@ -1,6 +1,8 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { api, as, requireLiveStack, type RoleKey } from '../support/live';
-import { tutorialTest, type Rec } from './support/recorder';
+import { SLOW_MO, tutorialTest, type Rec } from './support/recorder';
+
+test.use({ launchOptions: { slowMo: SLOW_MO }, trace: 'off' });
 
 /**
  * The 16 recorded tutorials (one per feature of src/lib/domain/tutorials.ts), OPT IN with E2E_TUTORIALS=1 (see support/recorder.ts for what is recorded and what never is).
@@ -132,7 +134,8 @@ tutorialTest('threat-protection', 'admin', async (t) => {
   await t.step(1, async () => { await page.getByTestId('how-detection-works').getByText('How detection works').click(); await t.pause(4000); });
   await t.step(2, async () => {
     await go(page, '/protection/implant');
-    await page.locator('li[data-finding-id] button[aria-expanded]').first().click();
+    // a finding on a real host: the ones on e2e test hosts (made by earlier test runs) are passed over
+    await page.locator('li[data-finding-id]').filter({ hasNotText: /e2e/i }).locator('button[aria-expanded]').first().click();
     await t.pause(3500);
   });
   await t.step(3, async () => {
@@ -196,9 +199,10 @@ tutorialTest('notification-rules', 'admin', async (t) => {
     }, 'the rule is removed at the end');
     await t.step(1, async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Create rule' }).click();
-      await expect(page.getByText('Rule created')).toBeVisible({ timeout: 30_000 });
-      await t.pause(1500);
+      // the new row is the proof (the "Rule created" toast can be gone before it is looked for)
       const row = page.locator('tbody', { hasText: name });
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await t.pause(1500);
       await row.getByRole('button', { name: `Send test for ${name}` }).click();
       await t.pause(2500);
     });
@@ -214,15 +218,26 @@ tutorialTest('notification-rules', 'admin', async (t) => {
 
 tutorialTest('response-actions', 'manager', async (t) => {
   const { page } = t;
-  await t.step(0, async () => { await go(page, '/automation'); await t.pause(3500); });
-  await t.step(1, async () => { await t.optional('a pending action to approve', async () => { await scrollTo(page, page.getByRole('button', { name: /Hold to approve/ })); }); await t.pause(3000); }, 'shown, not approved');
-  await t.step(2, async () => { await t.optional('an approved action to execute', async () => { await scrollTo(page, page.getByRole('button', { name: /Hold to execute/ })); }); await t.pause(2500); }, 'shown, not executed');
+  await t.step(0, async () => {
+    await go(page, '/automation');
+    // a card whose text names a planted decoy credential, or a test host of an earlier e2e run (e2e-ws-...), is blurred on the recording (decoy markers are never on a recording); the caption says so
+    await page.evaluate(() => {
+      const hide = () => document.querySelectorAll('article').forEach((a) => { if (/decoy|e2e-ws-/i.test(a.textContent ?? '')) { (a as HTMLElement).style.filter = 'blur(14px)'; (a as HTMLElement).style.userSelect = 'none'; } });
+      hide();
+      new MutationObserver(hide).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await t.pause(3500);
+  }, 'cards that name a planted decoy credential or an e2e test host are blurred');
+  // only actions on real hosts are scrolled to: the approved actions on e2e test hosts (made by earlier test runs) are never shown on purpose
+  const real = page.locator('article').filter({ hasNotText: /e2e|decoy/i });
+  await t.step(1, async () => { await t.optional('a pending action to approve', async () => { const b = real.getByRole('button', { name: /Hold to approve/ }); if (!(await b.count())) throw new Error('none on a real host'); await scrollTo(page, b); }); await t.pause(3000); }, 'shown, not approved');
+  await t.step(2, async () => { await t.optional('an approved action to execute (none on a real host on this tenant)', async () => { const b = real.getByRole('button', { name: /Hold to execute/ }); if (!(await b.count())) throw new Error('none on a real host'); await scrollTo(page, b); }); await t.pause(2500); }, 'shown, not executed');
   await t.step(3, async () => {
     await page.getByRole('tab', { name: /^History/ }).click();
     await t.optional('a Release host button', async () => { await scrollTo(page, page.getByRole('button', { name: 'Release host' })); });
     await t.pause(3500);
   }, 'the isolate-and-release flow itself is proven in the release-host spec');
-});
+}, { manifestNote: 'Cards that name a planted decoy credential, or an e2e test host left by an earlier test run (the API has no delete for actions), are blurred in this recording.' });
 
 tutorialTest('detection-rules', 'admin', async (t) => {
   const { page } = t;
@@ -261,8 +276,8 @@ tutorialTest('reports', 'manager', async (t) => {
   const { page } = t;
   await t.step(0, async () => { await go(page, '/reports'); await t.pause(3500); });
   await t.step(1, async () => { await t.optional('the Generate report dialog', async () => { await page.getByRole('button', { name: 'Generate report' }).click(); await t.pause(3500); await cancelDialog(page); }); }, 'shown, not generated');
-  await t.step(2, async () => { await t.optional('a finished report', async () => { await page.getByRole('table', { name: 'Reports' }).getByRole('link').filter({ hasNotText: /e2e|load test/i }).first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(3500); }); });
-  await t.step(3, async () => { await go(page, '/reports'); await t.optional('the New schedule dialog', async () => { await page.getByRole('button', { name: 'New schedule' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
+  await t.step(2, async () => { await t.optional('a finished report', async () => { await page.getByRole('tab', { name: 'Reports', exact: true }).click(); await page.getByRole('table', { name: 'Reports' }).getByRole('link').filter({ hasNotText: /e2e|load test/i }).first().click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await t.pause(3500); }); });
+  await t.step(3, async () => { await go(page, '/reports?tab=schedules'); await t.optional('the New schedule dialog', async () => { await page.getByRole('button', { name: 'New schedule' }).click(); await t.pause(3000); await cancelDialog(page); }); }, 'shown, not saved');
 });
 
 tutorialTest('connectors', 'admin', async (t) => {

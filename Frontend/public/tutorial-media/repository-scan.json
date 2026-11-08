@@ -1,0 +1,32 @@
+{
+  "id": "repository-scan",
+  "duration_s": 28.13,
+  "steps": [
+    {
+      "at_s": 1.87,
+      "text": "Open Repository scan and paste the https address of a public repository (Option 1)."
+    },
+    {
+      "at_s": 6.25,
+      "text": "Choose Scan this address."
+    },
+    {
+      "at_s": 9.28,
+      "text": "Read the result."
+    },
+    {
+      "at_s": 24.15,
+      "text": "Read what the page says about a result with no findings."
+    }
+  ],
+  "title": "Scan a repository",
+  "feature": "Check code you are about to use before you run it.",
+  "route": "/protection/scans",
+  "role": "analyst",
+  "tenant": "tnt_scan_a",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:01:34.939Z",
+  "build": "7c8ba5b0ad41"
+}

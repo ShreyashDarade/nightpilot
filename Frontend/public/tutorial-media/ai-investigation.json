@@ -1,0 +1,34 @@
+{
+  "id": "ai-investigation",
+  "duration_s": 40.23,
+  "steps": [
+    {
+      "at_s": 2.11,
+      "text": "Open an alert and choose Start AI investigation. (an existing run is opened: no new AI call is made)"
+    },
+    {
+      "at_s": 7.36,
+      "text": "Look at the workbench."
+    },
+    {
+      "at_s": 12.59,
+      "text": "Read the findings and click a citation."
+    },
+    {
+      "at_s": 36.74,
+      "text": "Under Your disposition, choose Accept, Amend or Reject. (shown, not saved)"
+    }
+  ],
+  "title": "Investigate with AI, with evidence",
+  "feature": "Start an investigation, follow its steps and check every claim against the evidence it cites.",
+  "route": "/investigations",
+  "role": "analyst",
+  "tenant": "tnt_scan_c",
+  "fell_back": null,
+  "note": null,
+  "unverified": [
+    "citations: locator.hover: Timeout 20000ms exceeded."
+  ],
+  "recorded_at": "2026-11-08T13:59:42.889Z",
+  "build": "7c8ba5b0ad41"
+}

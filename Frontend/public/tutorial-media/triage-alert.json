@@ -1,0 +1,36 @@
+{
+  "id": "triage-alert",
+  "duration_s": 47.51,
+  "steps": [
+    {
+      "at_s": 3.01,
+      "text": "Open Alerts and search for a host name or a technique."
+    },
+    {
+      "at_s": 7.35,
+      "text": "Use the Detection source dropdown and choose \"TriagePilot detector\"."
+    },
+    {
+      "at_s": 12.83,
+      "text": "Open an alert."
+    },
+    {
+      "at_s": 37.8,
+      "text": "Read the Risk score panel (its Score components), then the evidence."
+    },
+    {
+      "at_s": 43.55,
+      "text": "Decide: Escalate to case, Start AI investigation, or set the alert status to Closed. (shown, not changed)"
+    }
+  ],
+  "title": "Triage an alert, end to end",
+  "feature": "Find the alert that matters, understand why it scored the way it did, and decide what to do with it.",
+  "route": "/alerts",
+  "role": "analyst",
+  "tenant": "tnt_scan_c",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T13:58:58.338Z",
+  "build": "7c8ba5b0ad41"
+}

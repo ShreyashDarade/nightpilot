@@ -153,7 +153,7 @@ fixtures: ${JSON.stringify([{ name: 'real-match', source: 'wazuh', expect: 'matc
   const dlg = page.getByRole('dialog', { name: ruleTitle });
   await expect(dlg).toBeVisible({ timeout: 30_000 });
   await expect(dlg.getByTestId('rule-runtime').getByText('Running')).toBeVisible();
-  await expect(dlg.getByTestId('rule-hits')).toContainText(/\d+ hits? in \d+ events?/);
+  await expect(dlg.getByTestId('rule-hits')).toContainText(/[\d,]+ hits? in [\d,]+ events?/);
   await page.keyboard.press('Escape');
 
   await goTo(page, '/rules', /Detection rules/);

@@ -1,0 +1,32 @@
+{
+  "id": "cases",
+  "duration_s": 21.75,
+  "steps": [
+    {
+      "at_s": 1.75,
+      "text": "Open Cases."
+    },
+    {
+      "at_s": 6.57,
+      "text": "Open a case."
+    },
+    {
+      "at_s": 12.2,
+      "text": "Choose + Task, fill in the title and the assignee, and choose Create task. (shown, not saved)"
+    },
+    {
+      "at_s": 16.73,
+      "text": "Choose Update status, pick Closed and give the closure reason. (shown, not saved)"
+    }
+  ],
+  "title": "Case management",
+  "feature": "Open a case from alerts, keep its tasks and timeline, and close it with a reason.",
+  "route": "/cases",
+  "role": "manager",
+  "tenant": "tnt_scan_b",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:00:09.464Z",
+  "build": "7c8ba5b0ad41"
+}

@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:03.010 --> 00:00:07.350
+Open Alerts and search for a host name or a technique.
+
+2
+00:00:07.350 --> 00:00:12.830
+Use the Detection source dropdown and choose "TriagePilot detector".
+
+3
+00:00:12.830 --> 00:00:37.800
+Open an alert.
+
+4
+00:00:37.800 --> 00:00:43.550
+Read the Risk score panel (its Score components), then the evidence.
+
+5
+00:00:43.550 --> 00:00:47.510
+Decide: Escalate to case, Start AI investigation, or set the alert status to Closed. (shown, not changed)

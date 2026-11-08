@@ -48,10 +48,16 @@ async function settle(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-async function snap(page: Page, name: string, e: Omit<Entry, 'file'>) {
+async function snap(page: Page, name: string, e: Omit<Entry, 'file'>, clipAboveHeading?: string) {
   mkdirSync(SHOTS, { recursive: true });
   await settle(page);
   const file = `${name}.png`;
+  if (clipAboveHeading) {
+    // the picture stops just above this heading (used where the list below it holds rows of earlier test runs that cannot be deleted)
+    const box = await page.getByText(clipAboveHeading, { exact: false }).first().boundingBox();
+    const vp = page.viewportSize() ?? { width: 1440, height: 900 };
+    if (box) { await page.screenshot({ path: path.join(SHOTS, file), clip: { x: 0, y: 0, width: vp.width, height: Math.max(200, Math.floor(box.y - 10)) } }); manifest.push({ file, ...e }); return; }
+  }
   await page.screenshot({ path: path.join(SHOTS, file) });
   manifest.push({ file, ...e });
 }
@@ -118,8 +124,9 @@ test('05 AI agent safety (dark)', async ({ page }) => {
   const agents = items<{ id: string }>((await (await as(page, 'admin')).get('/v1/agents')).data);
   await goTo(page, '/protection/agents', /AI agent safety/);
   if (!safety?.guardrails?.length || agents.length === 0) { gap('/protection/agents', 'admin', 'dark', `guardrails ${safety?.guardrails?.length ?? 0}, registered agents ${agents.length}: the page needs both to be worth a picture`); return; }
-  await page.setViewportSize({ width: 1440, height: 1700 }); // taller than the others so the collector and the agents show under the guardrails
-  await snap(page, '05-ai-agent-safety-dark', { page: '/protection/agents', role: 'admin', theme: 'dark', shows: `AI agent safety: ${safety.guardrails.length} guardrails with the platform's own evidence, the agent-activity collector (${safety.collector?.status ?? 'not reported'}) and ${agents.length} registered agent(s) with their findings. No decoy marker is shown.` });
+  await page.setViewportSize({ width: 1440, height: 1700 }); // taller than the others so the guardrails and the collector both show
+  // the picture stops above the agents table: the table lists disabled e2e agents of earlier test runs and lab proof agents, and the API has no agent delete
+  await snap(page, '05-ai-agent-safety-dark', { page: '/protection/agents', role: 'admin', theme: 'dark', shows: `AI agent safety: ${safety.guardrails.length} guardrails with the platform's own evidence and the agent-activity collector (${safety.collector?.status ?? 'not reported'}); the table of the ${agents.length} registered agents is below the picture. No decoy marker is shown.` }, 'AI agents in your estate');
 });
 
 test('06 and 07 alerts raised by a detector (dark)', async ({ page }) => {

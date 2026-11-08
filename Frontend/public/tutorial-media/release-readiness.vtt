@@ -1,0 +1,13 @@
+WEBVTT
+
+1
+00:00:01.790 --> 00:00:19.580
+Open Release readiness.
+
+2
+00:00:19.580 --> 00:00:25.040
+Read the Running build, Database migrations, Scheduled backup, WAL archiving, Base backup (WAL-G), TLS certificate and Data volume rows.
+
+3
+00:00:25.040 --> 00:00:31.020
+Open About and licences from the account menu.

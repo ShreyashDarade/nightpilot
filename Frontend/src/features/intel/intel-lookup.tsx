@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Compass, Database, Lock, Search, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useIntelLookup, useIocs } from '@/api/hooks/hunting-intel-reports';
-import type { IntelLookup, IntelType } from '@/api/types';
+import type { IntelLookup } from '@/api/types';
 import { Pill } from '@/components/badges';
 import { Panel, Stat } from '@/components/panel';
 import { Time } from '@/components/time';
@@ -11,12 +11,14 @@ import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/form';
 import { cn } from '@/lib/ui/cn';
 import { detectIocType, hashAlgo, iocTypeLabel, refang } from '@/lib/domain/ioc';
+import { IOC_LIST_TYPES, iocCountText, iocEmptyCopy } from '@/lib/domain/intel-iocs';
+import { linkedAlertsWindowNote, sightingCountText, sightingEventsText, sightingsWindowNote } from '@/lib/domain/intel-sightings';
 import { ConfidenceBar, FreshnessPill, TlpChip, VerdictChip, freshness } from './intel-shared';
 
 /** Hunting filter that matches an indicator type, for the "Hunt for it" pivot. */
 const huntFilter = (t: IntelLookup['type']): string | null => (t === 'ip' ? 'ip' : t === 'technique' ? 'technique' : t === 'unknown' || t === 'cve' ? null : 'entity');
 
-function LookupResult({ r }: { r: IntelLookup }) {
+export function LookupResult({ r }: { r: IntelLookup }) {
   const hf = huntFilter(r.type);
   return (
     <div className="space-y-4">
@@ -32,9 +34,9 @@ function LookupResult({ r }: { r: IntelLookup }) {
       </div>
 
       <dl className="grid grid-cols-2 gap-3 rounded-lg border border-line/20 bg-raised/30 p-3 sm:grid-cols-4">
-        <Stat label="Sightings in this tenant">{r.sightings_event_count.toLocaleString()} event{r.sightings_event_count === 1 ? '' : 's'}</Stat>
-        <Stat label="Linked alerts">{r.sightings_alert_ids.length}</Stat>
-        <Stat label="First sighted"><Time iso={r.first_sighted} /></Stat>
+        <Stat label="Sightings in this tenant">{sightingEventsText(r)}</Stat>
+        <Stat label="Linked alerts" hint={linkedAlertsWindowNote(r)}>{r.sightings_alert_ids.length}</Stat>
+        <Stat label="First sighted" hint={sightingsWindowNote(r)}><Time iso={r.first_sighted} /></Stat>
         <Stat label="Last sighted"><Time iso={r.last_sighted} /></Stat>
       </dl>
       {r.sightings_alert_ids.length > 0 && (
@@ -130,24 +132,22 @@ export function IocLookupTab({ initial, onSubmit }: { initial?: string; onSubmit
   );
 }
 
-const IOC_TYPES: IntelType[] = ['ip', 'domain', 'url', 'file_hash', 'cve', 'technique'];
-
 export function TenantIocsTab({ onOpen }: { onOpen: (ioc: string) => void }) {
   const [type, setType] = useState('');
   const [text, setText] = useState('');
   const q = useIocs({ type: type || undefined, q: text.trim() || undefined });
   const rows = q.data ?? [];
   return (
-    <Panel title="Indicators seen in this tenant" icon={ShieldAlert} bodyClassName="p-0" actions={<span className="text-xs text-subtle">{rows.length} with intel</span>}>
+    <Panel title="Indicators seen in this tenant" icon={ShieldAlert} bodyClassName="p-0" actions={<span className="text-xs text-subtle">{iocCountText(rows.length)}</span>}>
       <div className="flex flex-wrap gap-2 border-b border-line/15 p-3">
         <Select aria-label="Indicator type" value={type} onChange={(e) => setType(e.target.value)} className="w-40">
           <option value="">All types</option>
-          {IOC_TYPES.map((t) => <option key={t} value={t}>{iocTypeLabel[t]}</option>)}
+          {IOC_LIST_TYPES.map((t) => <option key={t} value={t}>{iocTypeLabel[t]}</option>)}
         </Select>
         <Input aria-label="Filter indicators" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by value or summary" className="w-64" />
       </div>
       {q.isLoading ? <LoadingRows className="p-4" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : rows.length === 0 ? (
-        <EmptyState icon={ShieldAlert} title="No matching indicators">Only indicators that appear in this tenant’s events and have intel are listed.</EmptyState>
+        <EmptyState icon={ShieldAlert} title={iocEmptyCopy(!!(type || text.trim())).title}>{iocEmptyCopy(!!(type || text.trim())).body}</EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm" aria-label="Tenant indicators">
@@ -166,7 +166,7 @@ export function TenantIocsTab({ onOpen }: { onOpen: (ioc: string) => void }) {
                   <td className="px-4 py-2"><VerdictChip verdict={r.verdict} caveat={false} /></td>
                   <td className="px-4 py-2">{r.observations.length ? <ConfidenceBar value={Math.max(...r.observations.map((o) => o.confidence))} /> : '—'}</td>
                   <td className="px-4 py-2 text-xs text-muted">{[...new Set(r.observations.map((o) => o.source))].join(', ') || '—'}</td>
-                  <td className="num px-4 py-2 text-sm">{r.sightings_event_count} <span className="text-xs text-subtle">ev · {r.sightings_alert_ids.length} alerts</span></td>
+                  <td className="num px-4 py-2 text-sm">{sightingCountText(r)} <span className="text-xs text-subtle">ev · {r.sightings_alert_ids.length} alerts</span></td>
                   <td className="whitespace-nowrap px-4 py-2 text-xs text-subtle"><Time iso={r.last_sighted} /></td>
                 </tr>
               ))}

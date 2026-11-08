@@ -1,0 +1,32 @@
+{
+  "id": "threat-hunting",
+  "duration_s": 23.48,
+  "steps": [
+    {
+      "at_s": 2.21,
+      "text": "Open Threat hunting and set a scope: a host, a technique or text, and a window."
+    },
+    {
+      "at_s": 7.45,
+      "text": "Choose Run hunt."
+    },
+    {
+      "at_s": 14.04,
+      "text": "Choose Save hunt (L2 responders and above). (shown, not saved)"
+    },
+    {
+      "at_s": 18.99,
+      "text": "Open a past run from the history."
+    }
+  ],
+  "title": "Threat hunting",
+  "feature": "Search normalised events with a structured scope, save the hunt, and reopen any past run exactly as it was.",
+  "route": "/hunting",
+  "role": "responder",
+  "tenant": "tnt_scan_c",
+  "fell_back": null,
+  "note": null,
+  "unverified": [],
+  "recorded_at": "2026-11-08T14:04:44.695Z",
+  "build": "7c8ba5b0ad41"
+}

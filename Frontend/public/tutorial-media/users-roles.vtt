@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:01.670 --> 00:00:07.710
+Open Administration · Users. (no personal e-mail is shown: the scan accounts only)
+
+2
+00:00:07.710 --> 00:00:12.190
+Change a user's role, for example to or from Administrator. (shown, not changed)
+
+3
+00:00:12.190 --> 00:00:17.650
+Choose Invite user and set Role to "Service account (sends data only)". (shown, not saved)
+
+4
+00:00:17.650 --> 00:00:22.600
+Open the SCIM tokens tab. (a token is never created on camera)

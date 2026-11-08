@@ -25,6 +25,7 @@ test('tutorials: listed from the navigation and the account menu, each opens wit
   // one tutorial page: the steps, and the recording area follows what the server really has
   await cards.first().getByRole('link').first().click();
   const steps = page.getByRole('list', { name: 'Tutorial steps' }).locator('li');
+  await expect(steps.first()).toBeVisible({ timeout: 30_000 }); // count() does not wait: the tutorial page must have rendered its steps first
   expect(await steps.count()).toBeGreaterThanOrEqual(3);
   await expect(steps.first()).toContainText('You should see');
   const id = new URL(page.url()).pathname.split('/').pop()!;
@@ -52,6 +53,7 @@ test('tutorials: listed from the navigation and the account menu, each opens wit
   await page.locator('li[data-developer-doc]').first().getByRole('link').click();
   await expect(page.getByRole('heading', { name: /Sign in and call the API/ }).first()).toBeVisible();
   await expect(page.getByTestId('doc-unavailable')).toHaveCount(0);
+  await expect(page.getByTestId('doc-code').first()).toBeVisible({ timeout: 30_000 }); // the text is fetched after the heading shows: wait for the first block before counting
   expect(await page.getByTestId('doc-code').count(), 'the examples are shown as code blocks').toBeGreaterThan(3);
   await expect(page.getByRole('link', { name: 'Send events, and sign them' })).toBeVisible(); // the "Next" link
   const doc = await page.evaluate(async () => { const r = await fetch('/tutorial-docs/scripts/webhook_verifier.py', { cache: 'no-cache' }); return { status: r.status, type: r.headers.get('content-type') ?? '' }; });

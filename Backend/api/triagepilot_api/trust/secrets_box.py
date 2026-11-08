@@ -114,8 +114,8 @@ class KmsKeyProvider:
 
     def current(self) -> tuple[str, bytes]:
         from sqlalchemy import select
-        from tp_telemetry import utcnow
 
+        from triagepilot.telemetry import utcnow
         from triagepilot_api.db.models import SecretKeyRow
 
         with self._db() as db:
@@ -161,8 +161,8 @@ class KmsKeyProvider:
     def rotate(self) -> str:
         """Create a new data key and make it current (the previous one stays for decryption until the data is re-encrypted)."""
         from sqlalchemy import select
-        from tp_telemetry import utcnow
 
+        from triagepilot.telemetry import utcnow
         from triagepilot_api.db.models import SecretKeyRow
 
         plain, wrapped = self.kms.generate_data_key()

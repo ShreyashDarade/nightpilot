@@ -10,7 +10,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import exc as sa_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from tp_enrichment import DatasetUnavailable
+
+from triagepilot.enrichment import DatasetUnavailable
 
 log = logging.getLogger("triagepilot.api")
 

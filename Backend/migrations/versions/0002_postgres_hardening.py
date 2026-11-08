@@ -30,7 +30,7 @@ def _is_pg() -> bool:
 def upgrade() -> None:
     if not _is_pg():
         return
-    # app role (created by deploy/docker/initdb; created here too if missing, without a password)
+    # app role (created by deploy/prod/postgres/01-app-role.sh; created here too if missing, without a password)
     op.execute("""
         DO $$ BEGIN
           IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'triagepilot_app') THEN

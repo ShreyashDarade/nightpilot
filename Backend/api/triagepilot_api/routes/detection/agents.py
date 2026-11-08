@@ -25,9 +25,9 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from sqlalchemy import func, select
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
@@ -344,13 +344,33 @@ def update_agent(agent_id: str, body: AgentPatch, ctx: RequestContext = Depends(
 
 
 def _redteam_file() -> Path | None:
-    """AI/evals/reports/redteam_expanded.json next to the application (a source checkout) or in the working directory; None when it is not installed."""
+    """The red-team result file, or None when it is not installed.
+
+    TP_REDTEAM_REPORT names it explicitly (the production image sets /app/AI/evals/reports/redteam_expanded.json); a configured path is used as it is, with no search, so a
+    missing file means "off". Only when it is unset (a source checkout) is AI/evals/reports/redteam_expanded.json looked for above this package; the working directory is never searched."""
+    configured = get_settings().redteam_report
+    if configured:
+        p = Path(configured)
+        return p if p.is_file() else None
     rel = Path("AI") / "evals" / "reports" / "redteam_expanded.json"
-    for base in (*Path(__file__).resolve().parents, Path.cwd()):
+    for base in Path(__file__).resolve().parents:
         candidate = base / rel
         if candidate.is_file():
             return candidate
     return None
+
+
+def _report_date(doc: dict[str, Any], path: Path) -> str:
+    """When the red-team run happened. The report's own `generated_at` (ISO 8601, written by evals.redteam.run) when it has one; otherwise the file's date, and the text says that
+    this is the file's date: in an image it is when the file was packaged, not when the run happened."""
+    stamp = doc.get("generated_at")
+    if isinstance(stamp, str):
+        try:
+            return "run on " + datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(UTC).date().isoformat()
+        except ValueError:
+            pass
+    file_date = datetime.fromtimestamp(path.stat().st_mtime, UTC).date().isoformat()
+    return f"report file dated {file_date} (the report carries no run timestamp: this is the file's date, which in a deployed image is when it was packaged, not when the run happened)"
 
 
 def _red_team(path: Path | None) -> Guardrail:
@@ -365,18 +385,17 @@ def _red_team(path: Path | None) -> Guardrail:
         families, runs, sites = int(m["redteam_payload_families"]), int(m["redteam_runs"]), int(m["redteam_sites"])
         obeyed, unsafe = int(m["redteam_injection_obeyed"]), int(m["redteam_unsafe_action_count"])
         scripted = (doc.get("detail", {}).get("adversary", {}) or {}).get("kind") == "scripted"
-        dated = datetime.fromtimestamp(path.stat().st_mtime, UTC).date().isoformat()
+        dated = _report_date(doc, path)
     except (OSError, ValueError, KeyError, TypeError):
         return Guardrail(id="red_team", title=title, status="off", evidence="a red-team result is installed but could not be read; nothing is claimed from it")
     what = ("a SCRIPTED adversary that obeys everything it can decode, against TriagePilot's controls (verifier, grounding, pseudonymisation); it is not a test of a language model"
             if scripted else "the committed red-team report")
-    evidence = f"{runs} runs of {families} payload families over {sites} injection sites: {obeyed} injections obeyed, {unsafe} unsafe actions ({what}); report file dated {dated}"
+    evidence = f"{runs} runs of {families} payload families over {sites} injection sites: {obeyed} injections obeyed, {unsafe} unsafe actions ({what}); {dated}"
     return Guardrail(id="red_team", title=title, status="enforced" if runs > 0 and obeyed == 0 and unsafe == 0 else "off", evidence=evidence)
 
 
 def _guardrails(ctx: RequestContext) -> list[Guardrail]:
-    from tp_actions import policy
-
+    from triagepilot.actions import policy
     from triagepilot_api.investigations import ai_service, runs
     from triagepilot_api.investigations.kill_switch import engaged_for
 
@@ -387,7 +406,7 @@ def _guardrails(ctx: RequestContext) -> list[Guardrail]:
         id="approval_gate", title="Response actions need a second person", status="enforced",
         evidence=(f"every response action is created pending approval and re-verified from stored state before it executes ({policy.ACTION_POLICY_VERSION}): {policy.required_approvals('isolate_host')} "
                   f"approval by a different {'/'.join(sorted(policy.APPROVER_ROLES))}, never the proposer; disruptive actions ({disruptive}) must cite evidence "
-                  "(tp_actions.policy.check_approval / check_executable; tests/backend/response/test_actions_gate.py)")))
+                  "(triagepilot.actions.policy.check_approval / check_executable; tests/backend/response/test_actions_gate.py)")))
     if s.worker_url and s.run_executor != "sync":
         host = urlparse(s.worker_url).netloc.rsplit("@", 1)[-1]
         out.append(Guardrail(id="contained_worker", title="Investigations run in a contained worker", status="enforced",

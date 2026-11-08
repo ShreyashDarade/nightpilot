@@ -8,7 +8,7 @@
 #
 # Order: api, investigation-worker, caddy (web), egress-gateway, postgres, backup, pdf-renderer, wazuh-agent.
 # Per image: `docker compose build <service>` from the snapshot (base images are the digest-pinned references in the compose files), Trivy HIGH/CRITICAL on the image, then
-# build_security_exceptions.py --verify for that image against Security/exceptions/register.json. The wazuh-agent image is the LAB test agent (not part of the product): it is scanned for the evidence
+# Security/exceptions/build_register.py --verify for that image against Security/exceptions/register.json. The wazuh-agent image is the LAB test agent (not part of the product): it is scanned for the evidence
 # folder and reported, but it is NOT gated (decision of 2026-11-08).
 # Stops at the first BUILD failure. A gate failure does not stop the run (every image is reported), but the final exit status is 1 if any gated image has open findings.
 # Guards: refuses to start with less than MIN_FREE_GB (default 12) free on C: (measured through /mnt/c), and checks again before every build. Nothing is pruned or removed except the snapshot directory
@@ -69,7 +69,7 @@ PYEOF
 )
   set -- $counts; rstate=$1; tot=$2; crit=$3; fix=$4
   if [ "$gated" = 1 ]; then
-    verdict=$(cd "$R" && python3 deploy/prod/bin/build_security_exceptions.py "$OUTD" --verify --expect "$img:$TAG" 2>&1); grc=$?
+    verdict=$(cd "$R" && python3 Security/exceptions/build_register.py "$OUTD" --verify --expect "$img:$TAG" 2>&1); grc=$?
     open=$(echo "$verdict" | grep -oE '^[0-9]+ open' | head -1 | awk '{print $1}'); open=${open:-?}
     if [ "$grc" -ne 0 ] || [ "$open" != 0 ]; then gate_fail=1; res="GATE FAIL ($open open)"; else res="pass (0 open)"; fi
     echo "$verdict" | head -6 >> "$LOG"

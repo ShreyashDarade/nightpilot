@@ -14,8 +14,8 @@ from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from tp_telemetry import utcnow
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.db.base import system_session
 from triagepilot_api.db.models import LeaseRow
 

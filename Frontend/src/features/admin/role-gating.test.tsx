@@ -6,7 +6,7 @@ import { permsFor } from '@/test/grants';
 
 /**
  * The capability matrix after the role-permission update, derived from the backend's own role table (src/test/role-permissions.json,
- * pinned to Backend/authz/tp_authz/rbac.py by tests/contract/test_ui_permissions.py). Pure: the live per-role UI checks are
+ * pinned to Backend/authz/triagepilot/authz/rbac.py by tests/contract/test_ui_permissions.py). Pure: the live per-role UI checks are
  * e2e/role-gating.spec.ts and e2e/admin-ops.spec.ts.
  */
 describe('capability matrix for the role-permission update', () => {

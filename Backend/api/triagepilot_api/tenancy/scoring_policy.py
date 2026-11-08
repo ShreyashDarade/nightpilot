@@ -1,6 +1,6 @@
 """Per-tenant scoring policy: the global default plus the opt-in rule packs the tenant's admin enabled (default none).
 
-A pack only ADDS forced-priority rules (``tp_risk_engine.with_rule_pack``) and is recorded in the score's ``policy_version``
+A pack only ADDS forced-priority rules (``triagepilot.risk_engine.with_rule_pack``) and is recorded in the score's ``policy_version``
 (``risk-policy-1.4+candidate-critical-rules-2026-10``), so every stored score says which rules produced it and is reproducible with
 ``get_policy(<that string>)``. A tenant that never opts in is scored with the unmodified default.
 """
@@ -16,11 +16,11 @@ from triagepilot_api.db.models import TenantPolicyRow
 
 def available_packs() -> dict[str, dict[str, Any]]:
     try:
-        import tp_risk_engine
+        import triagepilot.risk_engine
     except ImportError:
         return {}
     out: dict[str, dict[str, Any]] = {}
-    for pid, meta in getattr(tp_risk_engine, "RULE_PACKS", {}).items():
+    for pid, meta in getattr(triagepilot.risk_engine, "RULE_PACKS", {}).items():
         out[pid] = {"id": pid, "status": meta.get("status", ""), "why": meta.get("why", ""),
                     "rules": [str(r.get("id", r)) if isinstance(r, dict) else str(getattr(r, "id", r)) for r in meta.get("rules", [])]}
     return out
@@ -28,9 +28,9 @@ def available_packs() -> dict[str, dict[str, Any]]:
 
 def default_version() -> str | None:
     try:
-        import tp_risk_engine
+        import triagepilot.risk_engine
 
-        return str(tp_risk_engine.DEFAULT_POLICY.version)
+        return str(triagepilot.risk_engine.DEFAULT_POLICY.version)
     except (ImportError, AttributeError):
         return None
 
@@ -46,10 +46,10 @@ def resolve(db: Session, tenant_id: str, base_policy: Any) -> Any:  # noqa: ANN4
     if not packs:
         return base_policy
     try:
-        import tp_risk_engine
+        import triagepilot.risk_engine
     except ImportError:
         return base_policy
     policy = base_policy
     for pid in packs:
-        policy = tp_risk_engine.with_rule_pack(policy, pid)
+        policy = triagepilot.risk_engine.with_rule_pack(policy, pid)
     return policy

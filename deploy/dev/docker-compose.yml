@@ -1,0 +1,117 @@
+# TriagePilot dev stack. `make db-up` starts only postgres + redis; `--profile full` adds the API and the
+# contained investigation worker. Secrets come from ../../.env (git-ignored; see .env.example) - none live here.
+#
+# Network topology (AGENTIC_THREATS Phase 1 - infrastructure-enforced containment, not Python):
+#
+#   [ internet ]--(egress net)--[ egress-gateway ]--(workers_internal, internal:true)--[ investigation-worker ]
+#                                                                   \--[ api ]
+#   - workers_internal has NO route outside Docker. The worker is attached to it and nothing else.
+#   - The only container bridging out is egress-gateway, which forwards solely to the allowlisted provider host(s).
+#   - The worker has no DB/Redis credentials and no network path to postgres/redis (different networks).
+#   - Worker auth = a short-lived, tenant-bound, read-only per-run token passed in each job; it holds no standing secret.
+
+name: triagepilot
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: triagepilot
+      POSTGRES_DB: triagepilot
+      POSTGRES_PASSWORD: ${TP_DB_PASSWORD:?run scripts/dev.py once or set TP_DB_PASSWORD in .env}
+      TP_APP_DB_PASSWORD: ${TP_APP_DB_PASSWORD:?set TP_APP_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:${TP_PG_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../prod/postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triagepilot -d triagepilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:${TP_REDIS_PORT:-6379}:6379"]
+    networks: [backend]
+
+  migrate:  # one-shot: applies the schema as the OWNER role, then exits; the API starts only after it succeeded
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/prod/api/Dockerfile}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      TP_ENV: dev
+      TP_MIGRATION_DATABASE_URL: postgresql://triagepilot:${TP_DB_PASSWORD}@postgres:5432/triagepilot
+      TP_JWT_SECRET: ${TP_JWT_SECRET:?}
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [backend]
+    restart: "no"
+
+  api:
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/prod/api/Dockerfile}
+    environment:
+      TP_ENV: dev
+      TP_DATABASE_URL: postgresql://triagepilot_app:${TP_APP_DB_PASSWORD}@postgres:5432/triagepilot
+      TP_REDIS_URL: redis://redis:6379/0
+      TP_JWT_SECRET: ${TP_JWT_SECRET:?}
+      TP_RUN_TOKEN_SECRET: ${TP_RUN_TOKEN_SECRET:?}
+      TP_SECRETS_KEY: ${TP_SECRETS_KEY:?}   # master key for per-tenant provider-key encryption (BYOK)
+      TP_WORKER_URL: http://investigation-worker:9000
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:${TP_API_PORT:-8000}:8000"]
+    networks: [backend, workers_internal, default]
+    volumes:
+      - apidata:/app/data
+      - ../../data/datasets:/app/datasets:ro   # the real CISA KEV + MITRE ATT&CK files the intel provider reads (scripts/datasets/datasets.py fetch)
+
+  egress-gateway:
+    profiles: ["full"]
+    image: nginx:1.27-alpine
+    # nginx.conf is rendered from the AI plane's allowed host list; with none configured it denies everything.
+    environment:
+      TP_EGRESS_HOSTS: ${TP_EGRESS_HOSTS:-}              # extra upstreams only (e.g. ollama:11434); providers are built in
+      TP_EGRESS_RESOLVER: ${TP_EGRESS_RESOLVER:-1.1.1.1 8.8.8.8}  # public DNS: Docker DNS would resolve provider names to this container
+      TP_EGRESS_MOONSHOT_CN: ${TP_EGRESS_MOONSHOT_CN:-0}  # 1 only when a tenant selected Moonshot's cn region
+    volumes:
+      - ../prod/egress:/templates:ro
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache python3 >/dev/null && python3 /templates/render.py /templates/nginx.conf.template /etc/nginx/nginx.conf && exec nginx -g 'daemon off;'"]
+    networks:
+      workers_internal:
+        aliases: [api.anthropic.com, api.openai.com, api.mistral.ai, api.moonshot.ai, api.moonshot.cn]  # DNS only; nginx allowlists by SNI
+      egress: {}
+    read_only: false  # writes the rendered config; holds no secrets
+
+  investigation-worker:
+    profiles: ["full"]
+    build: {context: ../.., dockerfile: deploy/prod/worker/Dockerfile}
+    environment:
+      # Tenant settings and the decrypted key arrive per run from the API. Provider hostnames resolve to the egress
+      # gateway (network aliases), which forwards only allowlisted SNI names. No key or provider setting lives here.
+      TRIAGEPILOT_MODEL_PROVIDER: deterministic
+      TP_API_BASE: http://api:8000
+    networks: [workers_internal]   # internal-only: no internet, no postgres, no redis
+    volumes:
+      - ../../data/datasets:/app/datasets:ro   # ATT&CK catalog for hunt planning (read-only data, no secrets)
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 768m
+    depends_on: [api]
+
+networks:
+  backend: {}
+  workers_internal:
+    internal: true        # <- the enforcement: containers on this network have no route to the internet
+  egress: {}
+  default: {}
+
+volumes:
+  pgdata: {}
+  apidata: {}

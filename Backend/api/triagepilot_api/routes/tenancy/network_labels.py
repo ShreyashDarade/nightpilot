@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
-from tp_authz import Permission
-from tp_telemetry import utcnow
-from triagepilot_schemas import NetworkLabelEntry, NetworkLabels, NetworkLabelsUpdate
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.db.models import TenantPolicyRow
 from triagepilot_api.routes.helpers import ok
 from triagepilot_api.tenancy import network_labels as nl
 from triagepilot_api.tenancy import scoring_policy as tenant_policy
+from triagepilot_schemas import NetworkLabelEntry, NetworkLabels, NetworkLabelsUpdate
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["admin"])
 

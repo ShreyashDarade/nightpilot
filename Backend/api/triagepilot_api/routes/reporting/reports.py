@@ -10,10 +10,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import Report, ReportParams, ReportSchedule, ReportSummary, SocMetrics
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import latency as perf
 from triagepilot_api.core.envelope import Envelope
@@ -33,6 +32,7 @@ from triagepilot_api.routes.helpers import (
     ok,
     request_hash,
 )
+from triagepilot_schemas import Report, ReportParams, ReportSchedule, ReportSummary, SocMetrics
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["reports"])
 

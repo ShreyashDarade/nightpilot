@@ -13,8 +13,8 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import RunClaims, RunTokenError, decode_run_token
 
+from triagepilot.authz import RunClaims, RunTokenError, decode_run_token
 from triagepilot_api.core.config import run_token_secret
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.core.runtime_services import enrichment

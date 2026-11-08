@@ -26,8 +26,8 @@ from sqlalchemy import Select, delete, event, exists, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
-from tp_telemetry import GENESIS_HASH, compute_audit_hash, new_id, redact, utcnow
 
+from triagepilot.telemetry import GENESIS_HASH, compute_audit_hash, new_id, redact, utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import system_session, tenant_session
 from triagepilot_api.db.models import AuditChainRow, AuditEventRow, AuditHeadRow, AuditPendingRow, TenantRow

@@ -1,4 +1,4 @@
-"""The detectors' state store on the database: ``tp_detectors.StateStore`` semantics (get / set / incr / append with TTL), bound to one (tenant, detector) and to the event time, backed by ``detector_state``.
+"""The detectors' state store on the database: ``triagepilot.detectors.StateStore`` semantics (get / set / incr / append with TTL), bound to one (tenant, detector) and to the event time, backed by ``detector_state``.
 
 One row per (tenant, detector, key); the value is stored as ``{"v": <json>}`` with an optional expiry. TTLs count from the EVENT time the store is bound to, so replays of old captures behave exactly
 like live traffic and a key is gone when ``expires_at <= now``.
@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
-from tp_detectors.base import expiry_at, freeze, thaw, trim_drop
-from tp_detectors.common import STATE_KEY_MAX, bounded_key
 
+from triagepilot.detectors.base import expiry_at, freeze, thaw, trim_drop
+from triagepilot.detectors.common import STATE_KEY_MAX, bounded_key
 from triagepilot_api.db.models import DetectorStateRow
 
 if TYPE_CHECKING:
@@ -149,8 +149,7 @@ def sweep(db: Session, tenant_id: str, now: datetime) -> int:
 
 def sweep_all(now: datetime | None = None) -> int:
     """The periodic caller (the leader's connector tick): sweep every active tenant whose last sweep by this process is over an hour old. Returns the rows deleted."""
-    from tp_telemetry import utcnow
-
+    from triagepilot.telemetry import utcnow
     from triagepilot_api.db.base import system_session, tenant_session
     from triagepilot_api.db.models import TenantRow
 

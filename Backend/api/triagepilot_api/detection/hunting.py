@@ -17,7 +17,12 @@ from typing import Any
 
 from sqlalchemy import String, and_, bindparam, select, text
 from sqlalchemy.orm import Session
-from tp_telemetry import canonical_json, new_id, utcnow
+
+from triagepilot.telemetry import canonical_json, new_id, utcnow
+from triagepilot_api.core.errors import ApiError
+from triagepilot_api.core.serializers import event_out
+from triagepilot_api.db.models import EvidenceRow, HuntExecutionRow, NormalizedEventRow
+from triagepilot_api.detection.search_index import searcher
 from triagepilot_schemas import (
     HuntExecution,
     HuntFilters,
@@ -26,11 +31,6 @@ from triagepilot_schemas import (
     HuntResult,
     NormalizedEvent,
 )
-
-from triagepilot_api.core.errors import ApiError
-from triagepilot_api.core.serializers import event_out
-from triagepilot_api.db.models import EvidenceRow, HuntExecutionRow, NormalizedEventRow
-from triagepilot_api.detection.search_index import searcher
 
 MAX_WINDOW = timedelta(days=30)
 MAX_ROWS = 500

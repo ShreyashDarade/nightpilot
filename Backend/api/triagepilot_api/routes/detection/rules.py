@@ -1,6 +1,6 @@
 """Detection content (Sigma): import, validate, test against attached fixtures, two-person promotion, export.
 
-* ``POST /v1/rules {yaml}``: the rule is validated by the AI plane's ``tp_enrichment.validate_sigma`` (structure, ATT&CK tags, logsource served by a connector, every
+* ``POST /v1/rules {yaml}``: the rule is validated by the AI plane's ``triagepilot.enrichment.validate_sigma`` (structure, ATT&CK tags, logsource served by a connector, every
   field mappable) and compiled by ``sigma_engine`` (anything the engine cannot run is refused with the reason). Fixtures travel IN the YAML under a ``fixtures:`` key:
   ``[{name, source, expect: match|no_match, event: {raw source event}}]``.
 * ``POST /v1/rules/{id}/test`` runs every fixture through the real normalizer and the rule and records the result for the CURRENT version.
@@ -19,10 +19,10 @@ import yaml as _yaml
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_normalization import normalize, supported_sources
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import Permission
+from triagepilot.normalization import normalize, supported_sources
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
@@ -126,8 +126,7 @@ def _out(r: DetectionRuleRow, *, with_yaml: bool = False) -> Rule:
 
 
 def _runtime_for(ctx: RequestContext, rows: list[DetectionRuleRow]) -> dict[str, RuleRuntime]:
-    from tp_telemetry import utcnow
-
+    from triagepilot.telemetry import utcnow
     from triagepilot_api.detection import rule_runtime
 
     info = rule_runtime.runtime_info(ctx.db, ctx.tenant_id, rows, utcnow(), get_settings().rule_noisy_threshold)
@@ -220,7 +219,7 @@ def import_rule(body: RuleImport, request: Request, ctx: RequestContext = Depend
     cached = idem_lookup(ctx, "rule.import", key, h)
     if cached is not None:
         return cached
-    from tp_enrichment import validate_sigma
+    from triagepilot.enrichment import validate_sigma
 
     doc = _load(body.yaml)
     fixtures = _parse_fixtures(doc.pop("fixtures", None))  # the fixtures are ours, not Sigma's: validate the rule without them

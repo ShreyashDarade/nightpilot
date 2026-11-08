@@ -35,7 +35,7 @@ spec:
         - name: migrate
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
+          command: ["/bin/sh", "-c", "alembic upgrade head"]
           env:
             - {name: TP_ENV, value: prod}
             {{- include "tp.secretEnv" (dict "root" . "env" "TP_DB_OWNER_PASSWORD" "key" .Values.existingSecretKeys.ownerDbPassword) | nindent 12 }}
@@ -45,10 +45,7 @@ spec:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
-            - {name: ops, mountPath: /opt/tp, readOnly: true}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 16Mi}
-        - name: ops
-          configMap: {name: {{ $fn }}-ops}
 {{- end }}

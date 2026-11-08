@@ -9,9 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from triagepilot_schemas import Entity, NormalizedEvent
-
 from evals.scenarios import Scenario
+from triagepilot_schemas import Entity, NormalizedEvent
 
 DATASET = "expanded-v2"
 SCENARIOS_PATH = Path(__file__).resolve().parents[1] / "data" / "expanded-v2.scenarios.json"

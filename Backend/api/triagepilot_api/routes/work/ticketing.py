@@ -9,8 +9,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import select
-from tp_authz import Permission
 
+from triagepilot.authz import Permission
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import not_found

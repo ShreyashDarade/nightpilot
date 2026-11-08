@@ -6,10 +6,10 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_ingestion import EnvelopeError, Rejection, serialize_event, sha256_hex, validate_batch
-from tp_normalization import supported_sources
-from tp_telemetry import utcnow
 
+from triagepilot.ingestion import EnvelopeError, Rejection, serialize_event, sha256_hex, validate_batch
+from triagepilot.normalization import supported_sources
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.core.runtime_services import blobs, enrichment

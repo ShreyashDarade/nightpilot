@@ -4,7 +4,24 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_enrichment import DatasetUnavailable, resolve
+
+from triagepilot.enrichment import DatasetUnavailable, resolve
+from triagepilot_api.db.models import (
+    ActionRequestRow,
+    AlertRow,
+    AuditEventRow,
+    CaseAlertRow,
+    CaseEventRow,
+    CaseRow,
+    ConnectorRow,
+    EvidenceRow,
+    InvestigationRunRow,
+    MembershipRow,
+    NormalizedEventRow,
+    RunEvidenceRow,
+    TenantRow,
+    UserRow,
+)
 from triagepilot_schemas import (
     ActionRequest,
     AlertDetail,
@@ -29,23 +46,6 @@ from triagepilot_schemas import (
     TechniqueRef,
     Tenant,
     User,
-)
-
-from triagepilot_api.db.models import (
-    ActionRequestRow,
-    AlertRow,
-    AuditEventRow,
-    CaseAlertRow,
-    CaseEventRow,
-    CaseRow,
-    ConnectorRow,
-    EvidenceRow,
-    InvestigationRunRow,
-    MembershipRow,
-    NormalizedEventRow,
-    RunEvidenceRow,
-    TenantRow,
-    UserRow,
 )
 
 
@@ -246,7 +246,7 @@ def people_for(db: Session, tenant_id: str, ids: list[str]) -> dict[str, tuple[s
 
 
 def action_out(r: ActionRequestRow, db: Session | None = None, people: dict[str, tuple[str, str]] | None = None) -> ActionRequest:
-    from tp_telemetry import utcnow
+    from triagepilot.telemetry import utcnow
 
     if people is None and db is not None:
         people = people_for(db, r.tenant_id, [r.proposed_by])
@@ -295,8 +295,7 @@ def connector_out(r: ConnectorRow, has_indexer_secret: bool = False) -> Connecto
 
 
 def _safe_config(config: dict) -> dict:
-    from tp_telemetry import redact
-
+    from triagepilot.telemetry import redact
     from triagepilot_api.core import pem
 
     shown = redact({k: v for k, v in config.items() if k != "ca_pem"})

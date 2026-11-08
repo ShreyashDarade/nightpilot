@@ -9,10 +9,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import utcnow
-from triagepilot_schemas import InvestigationRun, InvestigationRunSummary
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import AcceptedJob, Envelope
 from triagepilot_api.core.errors import ApiError
@@ -27,6 +26,7 @@ from triagepilot_api.db.models import (
 )
 from triagepilot_api.investigations import runs
 from triagepilot_api.routes.helpers import MAX_LIMIT, Cursor, decode_cursor, get_or_404, ok, paginate
+from triagepilot_schemas import InvestigationRun, InvestigationRunSummary
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["investigations"])
 

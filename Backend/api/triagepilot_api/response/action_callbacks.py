@@ -11,8 +11,8 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.db.base import system_session, tenant_session
 from triagepilot_api.db.models import ActionRequestRow, CaseEventRow, ConnectorRow, TenantRow
 from triagepilot_api.response.action_bridge import expired, parse_token, token_matches, verify_signature

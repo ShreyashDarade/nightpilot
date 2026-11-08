@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.oidc import Access, OidcError
 from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.db.models import MembershipRow, TenantRow, UserRow

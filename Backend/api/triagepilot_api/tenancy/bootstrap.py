@@ -26,8 +26,8 @@ import sys
 from dataclasses import dataclass, field
 
 from sqlalchemy.exc import IntegrityError
-from tp_telemetry import new_id
 
+from triagepilot.telemetry import new_id
 from triagepilot_api.auth.oidc import OidcError, parse_role_map
 from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.db.base import system_session, tenant_session

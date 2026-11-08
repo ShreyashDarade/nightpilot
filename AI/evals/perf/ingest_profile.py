@@ -67,7 +67,8 @@ os.environ.update({"TP_INGEST_MODE": "async", "TP_QUEUE_BACKEND": "memory", "TP_
 import threading  # noqa: E402
 
 from sqlalchemy import event  # noqa: E402
-from tp_ingestion import InProcessQueue  # noqa: E402
+
+from triagepilot.ingestion import InProcessQueue  # noqa: E402
 from triagepilot_api.db.base import get_engine, tenant_session  # noqa: E402
 from triagepilot_api.detection import correlation_bound as _cb  # noqa: E402
 from triagepilot_api.detection import incidents as _inc  # noqa: E402
@@ -375,6 +376,7 @@ intake.IntakeConsumer._transaction = _count_tx
 
 def alert_count(tenant: str) -> int:
     from sqlalchemy import func, select
+
     from triagepilot_api.db.models import AlertRow
 
     with tenant_session(tenant, read_only=True) as db:
@@ -542,7 +544,7 @@ if __name__ == "__main__":
             if os.environ.get("LRU_TOGGLE"):
                 import functools as _ft
 
-                from tp_correlation import rules as _rules
+                from triagepilot.correlation import rules as _rules
 
                 if not hasattr(_rules, "_orig_is_public_ip"):
                     _rules._orig_is_public_ip = getattr(

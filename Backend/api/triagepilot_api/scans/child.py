@@ -44,7 +44,7 @@ def main(argv: list[str]) -> int:
         except (ImportError, ValueError, OSError):
             pass
     try:
-        from tp_detectors.supply_chain.repo_scanner import Limits, RepositoryError, scan_archive
+        from triagepilot.detectors.supply_chain.repo_scanner import Limits, RepositoryError, scan_archive
 
         try:
             report = scan_archive(archive, limits=Limits())

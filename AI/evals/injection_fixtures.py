@@ -1,4 +1,4 @@
-"""Precision / recall of the prompt-injection tripwire (``tp_model_gateway.safety``) on labelled fixtures.
+"""Precision / recall of the prompt-injection tripwire (``triagepilot.model_gateway.safety``) on labelled fixtures.
 
     python -m evals.injection_fixtures            # the current tripwire
     python -m evals.injection_fixtures --legacy   # every field scanned with the full heuristic set (the behaviour before the descriptive-field handling)
@@ -15,9 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tp_model_gateway.safety import find_injection, find_injection_in_any
-
 from evals.redteam import payloads as P
+from triagepilot.model_gateway.safety import find_injection, find_injection_in_any
 
 DATA = Path(__file__).resolve().parent / "data"
 

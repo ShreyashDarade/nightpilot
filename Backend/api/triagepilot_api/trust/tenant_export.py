@@ -23,9 +23,9 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import iso_z, utcnow
-from tp_telemetry.audit_chain import canonical_json
 
+from triagepilot.telemetry import iso_z, utcnow
+from triagepilot.telemetry.audit_chain import canonical_json
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import tenant_session
 from triagepilot_api.db.models import (

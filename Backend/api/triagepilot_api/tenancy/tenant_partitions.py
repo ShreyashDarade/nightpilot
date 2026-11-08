@@ -14,8 +14,8 @@ from __future__ import annotations
 import threading
 
 from sqlalchemy import func, select, text
-from tp_telemetry import utcnow
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import system_session
 from triagepilot_api.db.models import TenantPartitionRow

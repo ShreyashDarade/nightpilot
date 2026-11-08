@@ -606,7 +606,7 @@ def elastic_replay(a: argparse.Namespace) -> int:
 
 # ----------------------------------------------------------------------------------------------------------- --to-ingest
 # The raw captured events go to TriagePilot's own ingest (POST /v1/ingest/events, source winlog): the product's normalizer, rule runtime and risk engine decide.
-MAX_INGEST_EVENT_BYTES = 256 * 1024     # tp_ingestion.envelope.MAX_EVENT_BYTES: a larger event is refused by the API, so it is counted as oversize here, never cut
+MAX_INGEST_EVENT_BYTES = 256 * 1024     # triagepilot.ingestion.envelope.MAX_EVENT_BYTES: a larger event is refused by the API, so it is counted as oversize here, never cut
 MAX_INGEST_REQUEST_BYTES = 6 * 1024 * 1024   # under the API's 8 MiB request limit
 TOKEN_REFRESH_S = 600                    # access tokens live 15 minutes (TP_JWT_TTL_S=900)
 

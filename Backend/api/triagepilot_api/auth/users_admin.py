@@ -16,9 +16,9 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from tp_authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE, hash_password
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE, hash_password
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth import sessions
 from triagepilot_api.core.errors import ApiError, not_found
 from triagepilot_api.db.models import AuthSessionRow, MembershipRow, UserRow

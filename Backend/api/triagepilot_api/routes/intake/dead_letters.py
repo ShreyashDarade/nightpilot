@@ -12,10 +12,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_ingestion import BlobIntegrityError, IntakeMessage
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import Permission
+from triagepilot.ingestion import BlobIntegrityError, IntakeMessage
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found

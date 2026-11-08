@@ -1,4 +1,4 @@
-"""Live proof of ai_agent.tool_drift on tnt_scan_a: a REGISTERED agent identity reports tool-definition records through the real ingest (source `agent`, shape 1 of tp_normalization/agent.py).
+"""Live proof of ai_agent.tool_drift on tnt_scan_a: a REGISTERED agent identity reports tool-definition records through the real ingest (source `agent`, shape 1 of triagepilot/normalization/agent.py).
 
     python scripts/live_proofs/tool_drift_live.py --go [--wait 120]
 

@@ -15,9 +15,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope

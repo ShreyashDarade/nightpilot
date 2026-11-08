@@ -6,10 +6,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import utcnow
-from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, Evidence, NormalizedEvent, Priority
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
@@ -35,6 +34,7 @@ from triagepilot_api.routes.helpers import (
     paginate,
     require_member,
 )
+from triagepilot_schemas import AlertDetail, AlertStatus, AlertSummary, Evidence, NormalizedEvent, Priority
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["alerts"])
 
@@ -131,12 +131,11 @@ class ScoreReproduction(BaseModel):
 def reproduce_score(alert_id: str, ctx: RequestContext = Depends(current)):
     """FR-007: recompute the alert's score from its recorded inputs and the recorded policy version, and say whether it comes out the same. Nothing is changed."""
     ctx.require(Permission.ALERTS_READ, f"alert:{alert_id}")
-    from tp_risk_engine import get_policy
-    from tp_risk_engine import score as risk_score
-    from triagepilot_schemas import Entity, IntelObservation, ScoreInputs, ScoreResult
-
+    from triagepilot.risk_engine import get_policy
+    from triagepilot.risk_engine import score as risk_score
     from triagepilot_api.core.runtime_services import enrichment
     from triagepilot_api.intake.pipeline import MAX_REBUILD_EVENTS, score_context
+    from triagepilot_schemas import Entity, IntelObservation, ScoreInputs, ScoreResult
 
     alert = get_or_404(ctx.db, AlertRow, ctx, alert_id, "alert")
     if not alert.score:
@@ -266,8 +265,7 @@ class RawPayload(BaseModel):
 def get_evidence_raw(evidence_id: str, ctx: RequestContext = Depends(current)):
     import json
 
-    from tp_ingestion import BlobIntegrityError
-
+    from triagepilot.ingestion import BlobIntegrityError
     from triagepilot_api.core.runtime_services import blobs
 
     ctx.require(Permission.EVIDENCE_READ_RAW, f"evidence:{evidence_id}")

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from tp_ingestion import BlobStore, IntakeQueue, KafkaSettings, LocalBlobStore, make_queue
-
+from triagepilot.ingestion import BlobStore, IntakeQueue, KafkaSettings, LocalBlobStore, make_queue
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.intake.pipeline import Enrichment
 

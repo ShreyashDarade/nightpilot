@@ -8,10 +8,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
-from tp_authz import Permission
-from tp_telemetry import utcnow
-from triagepilot_schemas import AuditEvent, Overview, Priority, TrendPoint
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import latency as perf
 from triagepilot_api.core.envelope import Envelope
@@ -41,6 +40,7 @@ from triagepilot_api.routes.helpers import (
     paginate,
 )
 from triagepilot_api.trust.audit import with_chain
+from triagepilot_schemas import AuditEvent, Overview, Priority, TrendPoint
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["platform"])
 _OVERVIEW_DEPS = ("alerts", "investigation_runs", "action_requests", "cases", "connectors", "ai_settings", "ai_provider_keys", "kill_switches")
@@ -55,7 +55,7 @@ def tenant_model_gateway(db: Any, tenant_id: str) -> dict[str, Any]:
 def model_gateway_status() -> dict[str, Any]:
     """Process-level gateway state from the environment (dev fallback only). No key material is ever included."""
     try:
-        from tp_investigations import get_default_gateway  # type: ignore[import-not-found]
+        from triagepilot.investigations import get_default_gateway  # type: ignore[import-not-found]
 
         d = get_default_gateway().describe()
         # degraded: a hosted provider was requested (anthropic/auto) but the gateway resolved to deterministic (e.g. no key)

@@ -1,7 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $fn := include "tp.fullname" . -}}
 {{- $dnsNs := .Values.networkPolicy.dnsNamespace -}}
-# Equivalent of the compose isolation (deploy/docker + deploy/prod):
+# Equivalent of the compose isolation (deploy/dev + deploy/prod):
 #   worker   <- api only (9000);  worker -> api (8000) and egress gateway (443/8080) only. No DNS: provider names are
 #               hostAliases, and the API Service name needs DNS, so kube-dns is the one extra destination.
 #   gateway  <- worker only;      gateway -> public internet :443 (private ranges excluded) + its public DNS resolvers.

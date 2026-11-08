@@ -11,10 +11,16 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import REAUTH_TTL_S, TokenError, decode_token, issue_reauth_token, issue_token, verify_password
-from tp_telemetry import utcnow
-from triagepilot_schemas import Tenant, User
 
+from triagepilot.authz import (
+    REAUTH_TTL_S,
+    TokenError,
+    decode_token,
+    issue_reauth_token,
+    issue_token,
+    verify_password,
+)
+from triagepilot.telemetry import utcnow
 from triagepilot_api.auth import identity, oidc, sessions
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import metrics
@@ -27,6 +33,7 @@ from triagepilot_api.db.base import system_session
 from triagepilot_api.db.models import AuthSessionRow, MembershipRow, TenantRow, UserRow
 from triagepilot_api.routes.helpers import ok
 from triagepilot_api.trust import audit
+from triagepilot_schemas import Tenant, User
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["auth"])
 log = logging.getLogger("triagepilot.auth")

@@ -15,7 +15,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
-from triagepilot_schemas import SessionInfo
 
 from triagepilot_api.auth import sessions
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
@@ -24,6 +23,7 @@ from triagepilot_api.core.errors import not_found
 from triagepilot_api.db.models import AuthSessionRow
 from triagepilot_api.routes.auth.login import _clear_refresh_cookie
 from triagepilot_api.routes.helpers import ok
+from triagepilot_schemas import SessionInfo
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["auth"])
 

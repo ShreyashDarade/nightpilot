@@ -20,8 +20,8 @@ from typing import Any
 from sqlalchemy import Text, bindparam, func, select, true, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
-from tp_correlation import AlertFacts
 
+from triagepilot.correlation import AlertFacts
 from triagepilot_api.db.models import AlertEntityRow, AlertRow
 
 KIND = {"host": "h", "user": "u", "ip": "i", "domain": "d", "file_hash": "x"}

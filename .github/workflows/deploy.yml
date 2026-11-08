@@ -39,7 +39,7 @@ jobs:
       - name: trivy, every HIGH/CRITICAL (fails here, with trivy's own message, if any image could not be scanned)
         run: |
           rc=0
-          TRIVY_IMAGES="$(echo "$IMAGES" | tr ',' ' ')" SKIP="pip npm bandit gitleaks tls" sh Security/scanners/run_all.sh static || rc=$?
+          TRIVY_IMAGES="$(echo "$IMAGES" | tr ',' ' ')" SKIP="pip npm bandit gitleaks" sh Security/scanners/run_all.sh static || rc=$?
           # findings alone (exit 1) are judged by the next step; a failed scan is fatal here
           if [ -s deploy/prod/out/security/trivy-failures.txt ]; then
             echo "::error::trivy could not scan: $(tr '\n' ' ' < deploy/prod/out/security/trivy-failures.txt)"
@@ -48,7 +48,7 @@ jobs:
           fi
           echo "scan finished (exit $rc: 1 = findings present, judged by the gate)"
       - name: Gate 2 - every finding is fixed or has a documented acceptance (Security/exceptions/register.json)
-        run: python3 deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify --expect "$IMAGES"
+        run: python3 Security/exceptions/build_register.py deploy/prod/out/security --verify --expect "$IMAGES"
       - name: Summary
         if: always()
         run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY" || true
@@ -103,13 +103,13 @@ jobs:
           test "$($C -X POST -H 'content-type: application/json' -d '{"email":"a@b.c","password":"x"}' $B/v1/auth/login)" = 403   # LOCAL_LOGIN_DISABLED
           curl -sI --cacert deploy/prod/certs/caddy-root.crt --resolve triagepilot.localhost:8443:127.0.0.1 $B/ | grep -qi '^strict-transport-security: max-age=31536000'
       - name: Worker containment (13 checks)
-        run: TP_COMPOSE="$DC" sh deploy/docker/verify_worker_isolation.sh
+        run: TP_COMPOSE="$DC" sh Security/scanners/worker_isolation_check.sh
       - name: Backup + restore drill
         run: sh scripts/restore_drill.sh
       - name: Point-in-time recovery drill (WAL-G; RPO and RTO)
         run: sh scripts/restore_pitr_drill.sh
       - name: Migrations upgrade -> downgrade base -> upgrade
-        run: sh deploy/prod/bin/migrations_roundtrip.sh
+        run: sh scripts/migrations_roundtrip.sh
       - name: Alert rules (promtool unit tests)
         run: |
           docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \

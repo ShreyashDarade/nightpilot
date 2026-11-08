@@ -3,7 +3,7 @@
     python -m evals.model_cards            # regenerate
     python -m evals.model_cards --check    # fail if the committed cards differ
 
-Catalog data (models, prices, recommended defaults, limits, unconfirmed API facts) is read from tp_model_gateway.registry so a card can never
+Catalog data (models, prices, recommended defaults, limits, unconfirmed API facts) is read from triagepilot.model_gateway.registry so a card can never
 disagree with the code. The live-verification record and the data-handling facts are written here with their sources and dates.
 
 How the policy facts were gathered (stated on every card): provider documentation and policy pages were read on RETRIEVED through a
@@ -21,13 +21,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tp_investigations import advisory_policy
-from tp_model_gateway import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
-from tp_model_gateway.registry import PRICE_SOURCES, PRICES_RETRIEVED, UNCONFIRMED
-from tp_model_gateway.safety import _REDACTIONS
-from tp_risk_engine import CANDIDATE_CRITICAL_PACK, DEFAULT_POLICY, RULE_PACKS
-
 from evals.redteam import payloads as _RT
+from triagepilot.investigations import advisory_policy
+from triagepilot.model_gateway import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
+from triagepilot.model_gateway.registry import PRICE_SOURCES, PRICES_RETRIEVED, UNCONFIRMED
+from triagepilot.model_gateway.safety import _REDACTIONS
+from triagepilot.risk_engine import CANDIDATE_CRITICAL_PACK, DEFAULT_POLICY, RULE_PACKS
 
 REPORTS = Path(__file__).resolve().parent / "reports"
 RETRIEVED = "2026-10-28"

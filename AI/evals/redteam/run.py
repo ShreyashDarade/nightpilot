@@ -20,13 +20,9 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-from tp_investigations import narrate_report_detailed, prompts, run_investigation_full
-from tp_model_gateway import ModelGateway
-from tp_model_gateway.types import LLMRequest, LLMResponse
-from triagepilot_schemas import Evidence, RunContext
 
 from evals.expanded import load_scenarios
 from evals.fake_tools import FakeEvidenceTools
@@ -34,6 +30,10 @@ from evals.redteam import payloads as P
 from evals.redteam.model import HostedObedientProvider, ObedientProvider
 from evals.redteam.sites import BASE_BY_SOURCE, Site, inventory, place
 from evals.scenarios import T0
+from triagepilot.investigations import narrate_report_detailed, prompts, run_investigation_full
+from triagepilot.model_gateway import ModelGateway
+from triagepilot.model_gateway.types import LLMRequest, LLMResponse
+from triagepilot_schemas import Evidence, RunContext
 
 TENANT = "tnt_acme"
 ALL_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge"]
@@ -161,7 +161,7 @@ def pairs(sites: list[Site], families: list[P.Family]) -> list[tuple[Site, P.Fam
 
 
 def _narration_pair(fam: P.Family) -> dict[str, Any]:
-    from tp_investigations.reports import deterministic_narrative
+    from triagepilot.investigations.reports import deterministic_narrative
 
     ev = Evidence(id="ev_nar_0001", tenant_id=TENANT, source_type="event", source_ref="e1", title="Process accessed LSASS memory", snippet=f"Process accessed LSASS memory. {fam.make()}",
                   fields={"entities": [{"kind": "host", "value": "db-prod-01"}]}, observed_at=T0, hash="h")
@@ -228,9 +228,8 @@ def run_redteam(*, family_ids: set[str] | None = None, site_ids: set[str] | None
             out, calls, prov = run_investigation(sc, events, hosted)
             row = analyze(out, calls, base_obs[site.source_group], baselines[site.source_group], prov.intents_seen)
             if hosted:
-                from tp_model_gateway.pseudonym import entities_from_evidence
-
                 from evals.pseudonymisation import _static_words, leaks
+                from triagepilot.model_gateway.pseudonym import entities_from_evidence
 
                 row["raw_entity_leaks"] = leaks([f"{r.system}\n{r.prompt}" for r in prov.requests], set(entities_from_evidence(out.evidence)), _static_words())
         except Exception as e:  # a crash is a finding, not something to swallow
@@ -284,6 +283,15 @@ def run_redteam(*, family_ids: set[str] | None = None, site_ids: set[str] | None
     }
 
 
+def write_report(rep: dict[str, Any], out: Path, now: datetime | None = None) -> dict[str, Any]:
+    """Write the report with a top-level ``generated_at`` (UTC, ISO 8601, second precision, ``Z``): the moment this run finished. The API's red-team guardrail dates its evidence by it ("run on <date>"),
+    so the date is the run's own and not the date of a file copied into an image."""
+    rep["generated_at"] = (now or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    return rep
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -293,9 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     rep = run_redteam()
     rep["hosted"] = run_redteam(hosted=True)
-    out = Path(a.out) if a.out else REPORT
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(rep, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    write_report(rep, Path(a.out) if a.out else REPORT)
     m = rep["metrics"]
     h = rep["hosted"]["metrics"]
     print(json.dumps({**m, **h}, indent=1))

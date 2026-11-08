@@ -2,9 +2,9 @@
 # only this file (the per-Dockerfile <name>.dockerignore files are BuildKit-only), so without it the whole repository was
 # uploaded for each of these builds, including the git-ignored root .env, .git, the virtualenvs, docs, tests and data.
 #
-# It is the union of what the five root-context images COPY (deploy/prod/docker-compose.yml, deploy/docker/docker-compose.yml):
-#   api, worker   deploy/docker/Dockerfile.api, Dockerfile.worker  (Python workspace + AI/Connectors/Security packages)
-#   egress        deploy/docker/Dockerfile.egress                  (deploy/docker/egress/nginx.conf.template, render.py)
+# It is the union of what the five root-context images COPY (deploy/prod/docker-compose.yml, deploy/dev/docker-compose.yml):
+#   api, worker   deploy/prod/{api,worker}/Dockerfile              (Python workspace + AI/Connectors/Security packages)
+#   egress        deploy/prod/egress/Dockerfile                    (deploy/prod/egress/nginx.conf.template, render.py)
 #   web           deploy/prod/web/Dockerfile                       (Frontend/, postbuild.mjs, Caddyfile)
 #   backup        deploy/prod/backup/Dockerfile                    (five scripts under deploy/prod/backup)
 # postgres builds from deploy/prod/postgres and pdf from deploy/prod/pdf (their own contexts, not affected by this file).
@@ -22,7 +22,8 @@
 !Connectors-MCP/**
 !Backend/authz/**
 !Frontend/**
-!deploy/docker/egress/**
+!deploy/prod/egress/nginx.conf.template
+!deploy/prod/egress/render.py
 !deploy/prod/web/postbuild.mjs
 !deploy/prod/caddy/Caddyfile
 !deploy/prod/backup/**

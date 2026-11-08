@@ -3,7 +3,7 @@
     python -m evals.expanded.calibrate_policy_1_4            # writes evals/reports/calibration_policy-1.4.json
     python -m evals.expanded.calibrate_policy_1_4 --check    # fail if the committed report differs from a fresh run (it is deterministic)
 
-What 1.4 adds to 1.3 (all structured, none free text; see tp_risk_engine/policy.py for the definitions and the reasoning):
+What 1.4 adds to 1.3 (all structured, none free text; see triagepilot/risk_engine/policy.py for the definitions and the reasoning):
   * a completeness guard (ScorePolicy.high_requires_completeness)
   * two dampening rules (ScorePolicy.dampening_rules): an authorised change identified by a well-formed ticket id, and LSASS access by a signed process of an
     allow-listed security vendor. A cap at Medium with human review, never a suppression, never applied to Critical.
@@ -35,8 +35,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tp_enrichment import OfflineIntelProvider
-from tp_risk_engine import (
+from evals.answers import load_answers
+from evals.expanded import DATASET, load_scenarios
+from evals.expanded import evaluate as E
+from evals.expanded.calibrate import _f1, quick_rows, v1_regression
+from evals.scenarios import T0
+from triagepilot.enrichment import OfflineIntelProvider
+from triagepilot.risk_engine import (
     CANDIDATE_CRITICAL_PACK,
     POLICY_V1_3_VERSION,
     POLICY_V1_4_VERSION,
@@ -44,14 +49,8 @@ from tp_risk_engine import (
     policy_v1_4,
     score,
 )
-from tp_risk_engine import policy as P
+from triagepilot.risk_engine import policy as P
 from triagepilot_schemas import ScoreInputs
-
-from evals.answers import load_answers
-from evals.expanded import DATASET, load_scenarios
-from evals.expanded import evaluate as E
-from evals.expanded.calibrate import _f1, quick_rows, v1_regression
-from evals.scenarios import T0
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "calibration_policy-1.4.json"
 PROVENANCE = Path(__file__).with_name("calibration_1_4_provenance.json")  # why the figures moved on 2026-11-07 (old -> new); carried in the report

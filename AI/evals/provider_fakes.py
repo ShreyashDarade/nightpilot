@@ -1,7 +1,7 @@
 """Scripted fake provider servers for the contract tests and the cross-provider eval gate. No network, no keys.
 
 Response bodies follow each provider's DOCUMENTED shape (verified against the official docs on 2026-10-28; see
-tp_model_gateway.registry.UNCONFIRMED for what the docs did not pin down). They are not recordings of live traffic: a live
+triagepilot.model_gateway.registry.UNCONFIRMED for what the docs did not pin down). They are not recordings of live traffic: a live
 smoke test (tests/ai/model_gateway/test_live_anthropic.py, TRIAGEPILOT_LIVE_PROVIDER) is what checks the real services.
 
 Error bodies deliberately ECHO the API key where real providers have been seen to (OpenAI's 401 message quotes the key), so any
@@ -313,7 +313,7 @@ def make_harness(provider: str, *, answer: Answer = default_answer, script: list
         assert sdk is not None, "wrap in stub_anthropic_sdk()"
         fake = FakeAnthropic(sdk, answer=answer, script=script)
         return Harness(provider, fake, {"anthropic_client": fake})
-    from tp_model_gateway import HttpPool
+    from triagepilot.model_gateway import HttpPool
 
     fake = FakeProvider(provider, answer=answer, script=script)
     return Harness(provider, fake, {"pool": pool or HttpPool(transport=fake.transport)})

@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
-from triagepilot_schemas import AIModelInfo
 
 from triagepilot_api.core import net_guard
 from triagepilot_api.core.config import get_settings
+from triagepilot_schemas import AIModelInfo
 
 TIMEOUT_S = 5.0
 MAX_MODELS = 200

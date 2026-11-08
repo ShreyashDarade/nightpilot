@@ -10,10 +10,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import SessionInfo
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth import sessions
 from triagepilot_api.auth import users_admin as ua
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
@@ -30,6 +29,7 @@ from triagepilot_api.routes.helpers import (
     paginate,
     request_hash,
 )
+from triagepilot_schemas import SessionInfo
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["admin"])
 

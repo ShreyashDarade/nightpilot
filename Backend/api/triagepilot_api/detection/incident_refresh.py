@@ -30,8 +30,8 @@ from typing import Any
 
 from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import tenant_session
 from triagepilot_api.db.models import AlertRow, IncidentDirtyRow, IncidentRow
@@ -131,7 +131,7 @@ def _record_hits(db: Session, tenant_id: str, arrived: dict[str, list[Any]] | No
     s = get_settings()
     if not arrived or s.incident_hits_per_process <= 0 or s.incident_hits_per_tenant <= 0:
         return
-    from tp_risk_engine.chain import event_hit  # type: ignore[import-not-found]
+    from triagepilot.risk_engine.chain import event_hit  # type: ignore[import-not-found]
 
     db.info["tp_hits_pending"] = (tenant_id, {a: [event_hit(e) for e in evs] for a, evs in arrived.items() if evs})
 

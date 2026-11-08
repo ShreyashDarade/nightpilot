@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tp_normalization.core import assigned_field_names
+from triagepilot.normalization.core import assigned_field_names
 from triagepilot_schemas import Entity, NormalizedEvent
 
 ROOT = Path(__file__).resolve().parents[3]  # repository root (this file is AI/evals/redteam/sites.py)
-NORMALIZER_DIR = ROOT / "Connectors-MCP" / "normalization" / "tp_normalization"
+NORMALIZER_DIR = ROOT / "Connectors-MCP" / "normalization" / "triagepilot" / "normalization"
 ENTITY_KINDS = ("host", "user", "ip", "domain", "process", "file_hash", "url", "cloud_resource")
 
 # which scenario (a true positive with a stable verdict) hosts each site, by the source whose normalizer produces the field. proxy: a chain whose first

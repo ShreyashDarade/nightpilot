@@ -123,7 +123,7 @@ class AgentRow(Base):
 
 
 class AgentCollectorRow(Base):
-    """The last heartbeat of an agent-telemetry collector (``tp_connectors.agent_collector``): what it reads, how fresh each producer is and whether its deliveries succeed.
+    """The last heartbeat of an agent-telemetry collector (``triagepilot.connectors.agent_collector``): what it reads, how fresh each producer is and whether its deliveries succeed.
     One row per (tenant, collector); the AI agent safety page reads it. Written only by ``POST /v1/agents/collector/heartbeat``."""
 
     __tablename__ = "agent_collectors"

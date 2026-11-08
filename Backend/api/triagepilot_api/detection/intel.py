@@ -16,11 +16,11 @@ from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
-from tp_correlation import is_popular_domain, is_public_ip
-from triagepilot_schemas import AssetRecord, IntelLookup, IntelObservation, TechniqueStat, VulnerabilityRecord
 
+from triagepilot.correlation import is_popular_domain, is_public_ip
 from triagepilot_api.db.models import AlertRow, AssetRow, VulnerabilityRow
 from triagepilot_api.investigations import ai_plane
+from triagepilot_schemas import AssetRecord, IntelLookup, IntelObservation, TechniqueStat, VulnerabilityRecord
 
 _HASH = re.compile(r"^[a-fA-F0-9]{32}$|^[a-fA-F0-9]{40}$|^[a-fA-F0-9]{64}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.I)
@@ -142,7 +142,7 @@ def tenant_indicators(db: Session, tenant_id: str, limit: int = 400) -> list[str
 
 def attack_catalog() -> dict[str, dict[str, Any]]:
     try:
-        from tp_enrichment import TECHNIQUES
+        from triagepilot.enrichment import TECHNIQUES
 
         return {k: {"name": t.name, "tactic": t.tactic, "tactics": list(getattr(t, "tactics", ()) or (t.tactic,)), "summary": t.summary}
                 for k, t in TECHNIQUES.items()}
@@ -183,7 +183,7 @@ def _unlisted(tid: str) -> tuple[str, list[str], str, str, str | None, str]:
     """An id the catalog does not list, labelled by what the loaded ATT&CK release says about it: revoked ids name their replacement, deprecated ones say there is none, and only a
     genuinely unknown id is 'not in this ATT&CK release'. (name, tactics, description, status, current id, id for the link)"""
     try:
-        from tp_enrichment import attack_source, resolve
+        from triagepilot.enrichment import attack_source, resolve
 
         r = resolve(tid)
         m = re.search(r"(\d+(?:\.\d+)*)", str(attack_source().version))  # the manifest's own text is "ATT&CK-v20.1 (collection ...)": keep only the number

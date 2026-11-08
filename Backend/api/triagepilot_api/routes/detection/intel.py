@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
-from tp_authz import Permission
-from triagepilot_schemas import AlertSummary, AssetRecord, IntelLookup, TechniqueStat, VulnerabilityRecord
 
+from triagepilot.authz import Permission
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import latency as perf
 from triagepilot_api.core.envelope import Envelope
@@ -16,6 +15,7 @@ from triagepilot_api.core.serializers import alert_summary
 from triagepilot_api.db.models import LEAN_ALERT, AlertRow, AssetRow, VulnerabilityRow
 from triagepilot_api.detection import intel
 from triagepilot_api.routes.helpers import ok
+from triagepilot_schemas import AlertSummary, AssetRecord, IntelLookup, TechniqueStat, VulnerabilityRecord
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["intelligence"])
 

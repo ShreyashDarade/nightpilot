@@ -12,7 +12,16 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import canonical_json, new_id, utcnow
+
+from triagepilot.telemetry import canonical_json, new_id, utcnow
+from triagepilot_api.core import otel
+from triagepilot_api.core.serializers import evidence_out
+from triagepilot_api.db.base import system_session, tenant_session
+from triagepilot_api.db.models import ReportRow, ReportScheduleRow, TenantRow
+from triagepilot_api.investigations import ai_plane, ai_service
+from triagepilot_api.reporting import calculations as reporting_calc
+from triagepilot_api.trust import audit
+from triagepilot_api.work import notifications
 from triagepilot_schemas import (
     Evidence,
     Report,
@@ -23,15 +32,6 @@ from triagepilot_schemas import (
     SocMetrics,
     VerifierReport,
 )
-
-from triagepilot_api.core import otel
-from triagepilot_api.core.serializers import evidence_out
-from triagepilot_api.db.base import system_session, tenant_session
-from triagepilot_api.db.models import ReportRow, ReportScheduleRow, TenantRow
-from triagepilot_api.investigations import ai_plane, ai_service
-from triagepilot_api.reporting import calculations as reporting_calc
-from triagepilot_api.trust import audit
-from triagepilot_api.work import notifications
 
 log = logging.getLogger("triagepilot.reports")
 WINDOWS = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
@@ -112,7 +112,7 @@ def _narrate(tenant_id: str, rtype: str, facts: dict[str, Any], evidence: list[E
         gw = ai_service.gateway_for(tenant_id, "report_narration")
         sel = ai_service.selection_for_run(tenant_id, "report_narration", gw)
         if gw.run_policy != "deterministic":  # the tenant opted in: model-backed narration through its own gateway
-            from tp_investigations import narrate_report_detailed  # type: ignore[import-not-found]
+            from triagepilot.investigations import narrate_report_detailed  # type: ignore[import-not-found]
 
             r = narrate_report_detailed(rtype, dict(facts), list(evidence), gateway=gw, policy=gw.run_policy)
             if r.degraded or r.provider == "deterministic":  # record what ACTUALLY wrote the summary, not what was requested

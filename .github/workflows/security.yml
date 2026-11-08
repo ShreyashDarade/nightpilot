@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
         working-directory: Frontend
       - name: Dependency, code and secret scans (release gate 2)
-        run: SKIP="trivy tls" sh Security/scanners/run_all.sh static
+        run: SKIP="trivy" sh Security/scanners/run_all.sh static
       - name: Summary
         if: always()
         run: cat deploy/prod/out/security/summary.md >> "$GITHUB_STEP_SUMMARY"

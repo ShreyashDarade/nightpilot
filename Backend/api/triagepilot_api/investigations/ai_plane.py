@@ -1,7 +1,7 @@
 """Adapter to the AI plane (owned by proj-hit-b3) with guarded imports and local fallbacks.
 
-Real modules (when present): ``tp_risk_engine.score``, ``tp_investigations.run_investigation_full``,
-``tp_enrichment.OfflineIntelProvider``. Until they are installed the stubs below keep the API fully
+Real modules (when present): ``triagepilot.risk_engine.score``, ``triagepilot.investigations.run_investigation_full``,
+``triagepilot.enrichment.OfflineIntelProvider``. Until they are installed the stubs below keep the API fully
 functional: a valid ScoreResult and a deterministic investigation. Threat intel has no stub: it is the real offline datasets or an explicit 'unavailable'.
 """
 
@@ -98,11 +98,11 @@ def stub_score(inputs: ScoreInputs, policy: ScorePolicy | None = None) -> ScoreR
 def get_scorer() -> tuple[Callable[[ScoreInputs, ScorePolicy], ScoreResult], ScorePolicy, str]:
     """Returns (score_fn, policy, provider_name)."""
     try:
-        import tp_risk_engine  # type: ignore[import-not-found]
+        import triagepilot.risk_engine  # type: ignore[import-not-found]
 
-        policy = getattr(tp_risk_engine, "DEFAULT_POLICY", None)
+        policy = getattr(triagepilot.risk_engine, "DEFAULT_POLICY", None)
         if policy is not None:
-            return tp_risk_engine.score, policy, "tp_risk_engine"
+            return triagepilot.risk_engine.score, policy, "tp_risk_engine"
     except ImportError:
         pass
     return stub_score, STUB_POLICY, "stub"
@@ -112,7 +112,7 @@ def get_scorer() -> tuple[Callable[[ScoreInputs, ScorePolicy], ScoreResult], Sco
 
 
 class _LazyOfflineIntel:
-    """``tp_enrichment.OfflineIntelProvider`` built on FIRST LOOKUP, not at start-up. The provider verifies its datasets when it is constructed, so building it eagerly would make a
+    """``triagepilot.enrichment.OfflineIntelProvider`` built on FIRST LOOKUP, not at start-up. The provider verifies its datasets when it is constructed, so building it eagerly would make a
     missing dataset fail every caller that merely holds an ``Enrichment`` (the ingest path) instead of only the lookups that need intel. A failed construction is not remembered: the
     next lookup tries again, so restoring the dataset heals the process without a restart."""
 
@@ -124,9 +124,9 @@ class _LazyOfflineIntel:
         if self._provider is None:
             with self._lock:
                 if self._provider is None:
-                    from tp_enrichment import OfflineIntelProvider
+                    from triagepilot.enrichment import OfflineIntelProvider
 
-                    self._provider = OfflineIntelProvider()  # raises tp_enrichment.DatasetUnavailable when a dataset is missing or fails its checksum
+                    self._provider = OfflineIntelProvider()  # raises triagepilot.enrichment.DatasetUnavailable when a dataset is missing or fails its checksum
         return self._provider
 
     def lookup(self, indicator: str) -> list[Any]:
@@ -135,7 +135,7 @@ class _LazyOfflineIntel:
 
 def get_intel_provider() -> Any:
     """The offline intel provider over the fetched, checksummed datasets (CISA KEV, ATT&CK). There is no stub and no sample list behind it: when a dataset is missing or does not match
-    its recorded checksum a lookup raises ``tp_enrichment.DatasetUnavailable``, and the API answers 503 ``INTEL_UNAVAILABLE`` (see ``core.errors``) or, while scoring an alert,
+    its recorded checksum a lookup raises ``triagepilot.enrichment.DatasetUnavailable``, and the API answers 503 ``INTEL_UNAVAILABLE`` (see ``core.errors``) or, while scoring an alert,
     records that the score was made without intel (``score_inputs.intel_status``)."""
     return _LazyOfflineIntel()
 
@@ -214,7 +214,7 @@ def stub_investigation(
 
 def get_investigator() -> tuple[Investigator, str]:
     try:
-        from tp_investigations import run_investigation_full  # type: ignore[import-not-found]
+        from triagepilot.investigations import run_investigation_full  # type: ignore[import-not-found]
 
         def run(ctx: RunContext, tools: EvidenceTools, **kw: Any) -> Outcome:
             o = run_investigation_full(ctx, tools, **kw)
@@ -287,7 +287,7 @@ def fallback_narrate(report_type: str, facts: dict[str, Any], evidence: list[Evi
 
 def get_narrator() -> tuple[Callable[[str, dict[str, Any], list[Evidence]], tuple[str, VerifierReport]], str]:
     try:
-        from tp_investigations import narrate_report  # type: ignore[import-not-found]
+        from triagepilot.investigations import narrate_report  # type: ignore[import-not-found]
 
         return narrate_report, "tp_investigations"
     except ImportError:
@@ -312,7 +312,7 @@ def fallback_suggest(recent_techniques: list[str], recent_alerts: list[AlertSumm
 def get_hunt_suggester_detailed() -> Callable[..., tuple[list[HuntSuggestion], list[ModelUsage]]]:
     """(suggestions, usage): usage is empty when no model ranked, so hosted ranking can be metered like every other purpose."""
     try:
-        from tp_investigations import suggest_hunts_detailed  # type: ignore[import-not-found]
+        from triagepilot.investigations import suggest_hunts_detailed  # type: ignore[import-not-found]
 
         return suggest_hunts_detailed
     except ImportError:
@@ -322,7 +322,7 @@ def get_hunt_suggester_detailed() -> Callable[..., tuple[list[HuntSuggestion], l
 
 def get_hunt_suggester() -> Callable[..., list[HuntSuggestion]]:
     try:
-        from tp_investigations import suggest_hunts  # type: ignore[import-not-found]
+        from triagepilot.investigations import suggest_hunts  # type: ignore[import-not-found]
 
         return suggest_hunts
     except ImportError:

@@ -6,7 +6,7 @@ Labels: "analytic-defined: OTRF Threat Hunter Playbook <notebook> analytic <n> @
 cell, tied to the pinned notebook by the cell's sha256). An EVENT is an attacker event when at least one analytic of its notebook returns it. Nothing else labels an event: not the clock, not
 the event's content, not a Sigma match, not TriagePilot's own score.
 
-Scoring unit is the product's: the ALERT (events grouped by tp_correlation.fingerprint_for after replay.to_alert and the Wazuh normalizer; evals/real_data/capture_recall.py). An alert is
+Scoring unit is the product's: the ALERT (events grouped by triagepilot.correlation.fingerprint_for after replay.to_alert and the Wazuh normalizer; evals/real_data/capture_recall.py). An alert is
 POSITIVE if it holds at least one attacker event, otherwise BENIGN. "Flagged" = priority High or Critical under the policy.
   precision          flagged positive alerts / flagged alerts               (Wilson 95% interval)
   recall             flagged positive alerts / positive alerts              (Wilson 95% interval)

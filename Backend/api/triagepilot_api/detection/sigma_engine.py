@@ -1,4 +1,4 @@
-"""A small, strict Sigma evaluator over TriagePilot's NORMALIZED events (the validator in ``tp_enrichment.sigma`` decides whether a rule is importable; this decides
+"""A small, strict Sigma evaluator over TriagePilot's NORMALIZED events (the validator in ``triagepilot.enrichment.sigma`` decides whether a rule is importable; this decides
 whether it matches).
 
 Supported: selections as a mapping (fields AND-ed), a list of mappings (OR-ed) or a keyword list; modifiers ``contains startswith endswith all re cidr lt lte gt gte
@@ -6,7 +6,7 @@ exists`` (case-insensitive string comparison, ``*``/``?`` wildcards in plain val
 (``them`` or ``prefix*``). NOT supported, and refused at import with the reason (never silently ignored): aggregations (``| count() ...``), ``near``, ``timeframe``,
 correlation rules, field references and encoding modifiers (``base64``, ``wide``, ``windash``...). A rule that this engine cannot run must not look "tested".
 
-Fields are resolved through ``tp_enrichment.sigma.FIELD_MAP`` (sigma field -> ``fields.<path>`` | ``entity:<kind>`` | ``title``).
+Fields are resolved through ``triagepilot.enrichment.sigma.FIELD_MAP`` (sigma field -> ``fields.<path>`` | ``entity:<kind>`` | ``title``).
 Regular expressions run only with a length cap and a guard against nested quantifiers (a tenant-supplied pattern runs on the ingest path).
 
 Speed (the rule runtime tests every production rule that serves an event's logsource against that event):
@@ -29,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from tp_enrichment.sigma import FIELD_MAP
+from triagepilot.enrichment.sigma import FIELD_MAP
 
 MAX_REGEX = 300
 _NESTED_QUANT = re.compile(r"\([^)]*[+*][^)]*\)\s*[+*{]")

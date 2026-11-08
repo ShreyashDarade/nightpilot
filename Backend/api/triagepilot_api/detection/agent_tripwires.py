@@ -17,12 +17,12 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_ingestion import BlobStore
-from tp_telemetry import utcnow
-from triagepilot_schemas import Entity, NormalizedEvent
 
+from triagepilot.ingestion import BlobStore
+from triagepilot.telemetry import utcnow
 from triagepilot_api.db.models import AgentIdentityRow, AgentViolationRow, DecoyRow, RawEventRow
 from triagepilot_api.trust import audit
+from triagepilot_schemas import Entity, NormalizedEvent
 
 DECOY_PREFIX = "tp-decoy"
 

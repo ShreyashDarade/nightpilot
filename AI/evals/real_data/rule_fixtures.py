@@ -32,8 +32,9 @@ sys.path.insert(0, str(ROOT / "scripts" / "datasets"))  # real_inputs / replay l
 import real_inputs  # noqa: E402
 import replay  # noqa: E402
 import yaml  # noqa: E402
-from tp_enrichment import validate_sigma  # noqa: E402
-from tp_normalization import PARSER_VERSIONS, normalize  # noqa: E402
+
+from triagepilot.enrichment import validate_sigma  # noqa: E402
+from triagepilot.normalization import PARSER_VERSIONS, normalize  # noqa: E402
 from triagepilot_api.detection.sigma_engine import UnsupportedRule, compile_rule  # noqa: E402
 from triagepilot_schemas import NormalizedEvent  # noqa: E402
 

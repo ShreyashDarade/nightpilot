@@ -206,7 +206,7 @@ def stage_implant(args: argparse.Namespace) -> int:
 
 
 def stage_agent(args: argparse.Namespace) -> int:
-    """Real actions of a REGISTERED agent identity, shipped to the platform in the shapes the `agent` ingest source documents (tp_normalization/agent.py): Docker daemon events of a
+    """Real actions of a REGISTERED agent identity, shipped to the platform in the shapes the `agent` ingest source documents (triagepilot/normalization/agent.py): Docker daemon events of a
     container labelled with the agent, the egress gateway's own access lines for that container's connections, and the API's audit entry of the decoy use."""
     require_ready(args)
     t = login()
@@ -250,7 +250,7 @@ def stage_agent(args: argparse.Namespace) -> int:
     evidence("agent_actions", {**evid, "shipped_events": events})
     st, d = call(BASE, "POST", "/v1/ingest/events", t, {"source": "agent", "events": events})
     if st in (404, 422):
-        raise NotReady(f"the running image does not accept source `agent` yet (HTTP {st}): rebuild from a commit with tp_normalization/agent.py")
+        raise NotReady(f"the running image does not accept source `agent` yet (HTTP {st}): rebuild from a commit with triagepilot/normalization/agent.py")
     print("ingest:", json.dumps(need(st, d, "ship the agent events"))[:200])
     time.sleep(args.wait)
     st, d = call(BASE, "GET", "/v1/findings?limit=200", t)
@@ -411,7 +411,7 @@ except Exception as e: print('refused:',type(e).__name__)
 def stage_agent_decoy(args: argparse.Namespace) -> int:
     """A REAL decoy use. A decoy trips when its marker appears in an ingested payload (intake/pipeline.py); presenting it to the API proves nothing by itself. Here an agent identity with decoys is
     registered (the marker is shown once), a real container labelled tp.agent=<agent> USES the planted credential in a real HTTP request to the product's API (answered 401), and the agent's
-    tool-call record of that request is reported as the platform would (shape 1 of tp_normalization/agent.py, source `agent`), carrying the credential in the request header it made.
+    tool-call record of that request is reported as the platform would (shape 1 of triagepilot/normalization/agent.py, source `agent`), carrying the credential in the request header it made.
     The collector is NOT the carrier here and cannot be: it redacts credential-shaped strings from the commands it forwards (shown by the exec event of the same container, which reaches intake with
     `<redacted>` in place of the marker). The record is posted by this script on behalf of the agent platform, nothing else is invented."""
     require_ready(args)

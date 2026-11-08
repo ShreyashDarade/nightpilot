@@ -17,7 +17,8 @@ import time
 from datetime import timedelta
 
 from sqlalchemy import select
-from tp_telemetry import utcnow
+
+from triagepilot.telemetry import utcnow
 
 
 def main() -> int:

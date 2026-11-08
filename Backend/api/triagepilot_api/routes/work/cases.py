@@ -6,8 +6,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_cases import (
+
+from triagepilot.authz import Permission
+from triagepilot.cases import (
     ALLOWED_TRANSITIONS,
     InvalidTransition,
     check_transition,
@@ -17,10 +18,8 @@ from tp_cases import (
     needs_reason,
     sla_due,
 )
-from tp_reporting import build_export_bundle
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import Case, CaseCreate, CaseEvent, CaseStatus, CaseSummary, Priority
-
+from triagepilot.reporting import build_export_bundle
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
@@ -62,6 +61,7 @@ from triagepilot_api.routes.helpers import (
     require_member,
 )
 from triagepilot_api.work import ticketing as ticketing_runtime
+from triagepilot_schemas import Case, CaseCreate, CaseEvent, CaseStatus, CaseSummary, Priority
 
 _PORTAL_EVENTS = {"created", "status_changed", "severity_changed", "comment"}  # what a customer sees on the timeline
 

@@ -4,7 +4,7 @@
 
 Input: data/replay/<run>.alerts.jsonl + .alerts.manifest.json (lane DATA's `replay.py export`): the verbatim `_source` of every wazuh-alerts document tagged for the run (the manager's analysisd decoded
 the replayed events, Wazuh's ruleset raised the alerts, Filebeat shipped them). Each document goes through the SAME path the Wazuh connector uses: the Wazuh normalizer, the product's alert
-fingerprint, then tp_risk_engine.score. No scoring code is written here; no label comes from TriagePilot.
+fingerprint, then triagepilot.risk_engine.score. No scoring code is written here; no label comes from TriagePilot.
 
 Reported per capture, next to the direct-replay numbers (evals/reports/real_data_capture_recall.json, never replaced):
   * Wazuh's alert volume, rule and level histograms, and how many alerts carry ATT&CK ids (rule.mitre.id)

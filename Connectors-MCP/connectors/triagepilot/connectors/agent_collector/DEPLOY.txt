@@ -1,0 +1,70 @@
+AGENT-TELEMETRY COLLECTOR: DEPLOY NOTES (lane API, 2026-11-08)
+
+What it is
+  python -m triagepilot.connectors.agent_collector   (module in the connectors package; the API image already contains it)
+  One process, no listening port except the health port. It reads two real producers and posts them to POST /v1/ingest/events as source `agent`:
+    docker          Docker daemon events (container create / start / exec_create) from GET /events of a Docker SOCKET PROXY
+    egress_gateway  the egress gateway's `sni` access log (a file on a volume mounted READ-ONLY)
+  The product's own audit stream is not read: decoy trips already reach the detectors in-process; a second feed would count them twice.
+  It also sends a heartbeat (POST /v1/agents/collector/heartbeat, every 30 s) that the AI agent safety page shows (field `collector`).
+
+The service account (create it once per tenant, as an administrator: Users & access, or the API)
+  POST /v1/admin/users  {"email": "agent-collector@<tenant domain>", "display_name": "Agent collector", "role": "ingest_service", "password": "<at least 12 characters>"}
+  The password is required (a service account signs in with it; an identity provider cannot create or grant the role). Put the same password in the collector's password file / secret.
+  With that role GET /v1/me shows permissions ["ingest:write"]; every read and every other write answers 403. It sends events (POST /v1/ingest/events) and the status heartbeat only.
+
+Settings (environment; secrets only as FILES)
+  TP_COLLECTOR_API_URL            required   http(s)://api:8000
+  TP_COLLECTOR_EMAIL              required   the dedicated SERVICE ACCOUNT of the tenant: role `ingest_service` (holds ingest:write and nothing else: no reads, no console)
+  TP_COLLECTOR_PASSWORD_FILE      required   file holding that user's password (docker secret / Kubernetes Secret key `password`)
+  TP_COLLECTOR_CA_FILE            optional   CA bundle for an https API URL
+  TP_COLLECTOR_SIGNING_SECRET_FILE optional  the tenant's signed-ingest secret when a webhook connector turns signing on for source `agent`
+  TP_COLLECTOR_ID                 optional   name shown on the safety page (default: hostname)
+  TP_COLLECTOR_STATE_DIR          default /state   cursors.json lives here: a persistent volume (without it a restart re-reads from the start positions; ingest de-duplicates, nothing is lost)
+  TP_COLLECTOR_HEALTH_PORT        default 8099
+  TP_COLLECTOR_HEALTH_HOST        default 127.0.0.1 (inside the container only: a compose healthcheck runs there). A Kubernetes httpGet probe comes from outside the pod's loopback: use an exec probe, or set this to 0.0.0.0.
+  TP_COLLECTOR_ALLOW_HTTP         default off. TP_COLLECTOR_API_URL must be https (the service account's password is sent to it); 1 only for a development stack.
+  DOCKER_HOST                     tcp://docker-socket-proxy:2375   (unset = docker producer off). A unix:// value is refused: the collector never opens the daemon socket.
+  TP_COLLECTOR_DOCKER_SCOPE       labelled (default: only containers that carry an agent label) | all
+  TP_COLLECTOR_DOCKER_ACTIONS     default create,start,exec_create
+  TP_COLLECTOR_DOCKER_LOOKBACK_S  default 0   first start only: how far back to read
+  TP_COLLECTOR_EGRESS_LOG         path of the gateway's sni log, e.g. /var/log/egress/sni.log   (unset = egress producer off). Two line formats are read: JSON per line (preferred) and the original text line.
+                                  Gateway: log_format sni_json escape=json '{"client":"$remote_addr","sni":"$ssl_preread_server_name","status":$status,"bytes":$bytes_sent,"t":"$time_iso8601"}';
+                                  a server name is client-controlled, so the JSON form keeps it a value. A server name with spaces or characters outside letters, digits, dot, dash, underscore, colon is refused and counted.
+  TP_COLLECTOR_EGRESS_CLIENTS     '10.231.20.10=triagepilot-worker,10.231.21.0/24=other-agent'   client address or CIDR -> registered agent name
+  TP_COLLECTOR_EGRESS_START       end (default) | beginning   first start only
+  TP_COLLECTOR_BATCH_EVENTS 200, TP_COLLECTOR_BATCH_BYTES 524288, TP_COLLECTOR_FLUSH_S 2, TP_COLLECTOR_QUEUE_MAX 5000, TP_COLLECTOR_HEARTBEAT_S 30, TP_COLLECTOR_REQUEST_TIMEOUT_S 30
+
+Labels
+  A container is attributed to an agent by one of its labels: tp.agent, ai.agent, agent, agent.id, agent.name, com.triagepilot.agent. The value must be the name of an agent REGISTERED in the tenant
+  (POST /v1/agents): only registered agents are judged by the ai_agent detectors. The collector does not need to inspect containers: the daemon's events carry the container's labels.
+  Not available from events: the `privileged` flag of a container (it is not an attribute of a create event), so a privileged-container finding needs a source that inspects containers.
+
+Compose wiring (lane OPS applies; nothing here is applied by the API lane)
+  agent-collector   image = the API image, command `python -m triagepilot.connectors.agent_collector`; user non-root; read_only; cap_drop ALL; no-new-privileges; tmpfs /tmp; named volume agent_collector_state at /state;
+                    networks: backend (API) and socket_proxy ONLY; no real Docker socket; egress_logs volume mounted read-only at /var/log/egress.
+  docker-socket-proxy  tecnativa/docker-socket-proxy (pinned by tag and digest), the ONLY service that mounts /var/run/docker.sock:ro; EVENTS=1 and every other section 0 (CONTAINERS, EXEC, IMAGES, INFO, NETWORKS, POST=0 ...);
+                    on its own internal network `socket_proxy` shared with the collector only. The proxy is the trust boundary: lab/compose only.
+  egress-gateway    writes `access_log /var/log/egress/sni.log sni;` next to stdout, format ends in ` t=$time_iso8601`; rotation sni.log -> sni.log.1 above 10 MB is followed by inode.
+  worker network    fixed subnet and a fixed worker address so TP_COLLECTOR_EGRESS_CLIENTS can name the worker. Lines from any other address (the API's own repo-scan downloads) are sent WITHOUT an agent
+                    and are stored as unattributed telemetry; no finding comes from them.
+Kubernetes (Helm values agentCollector.*): only the egress log producer applies (no Docker socket in a cluster): a sidecar of the gateway pod reading a shared emptyDir read-only; dockerEvents.enabled=false.
+
+Behaviour guarantees (all proven in tests/contract/test_api_agent_collector.py on real Docker events and real gateway lines)
+  * only GET /events is requested from the Docker side; forwarded Docker records carry an allow-listed attribute set (no compose host paths, config hashes or other labels) and an exec command with secrets scrubbed
+    (the executable, the first token, is untouched);
+  * batching: 200 events / 512 KiB / 2 s; the queue is bounded (5000): when intake is slow the producers stop reading, nothing is dropped;
+  * 503 / 429 / 5xx / network errors: back off 1..60 s with jitter, honour Retry-After, resend the SAME batch (same Idempotency-Key); refused sign-in or missing permission: 30..300 s wait and reported;
+  * a batch the API refuses as content (400/413/422) is halved until the refused event is found; that single event is dropped and counted;
+  * cursors (cursors.json, atomic, fsync) move only after the API accepted the events they cover: a restart sends neither a lost nor a repeated event (ingest also de-duplicates the byte-identical payload);
+  * the gateway log is followed through growth, a half-written line, truncation and rotation (rename to .1 + a new file);
+  * logs hold categories and counts only: no URL, header, token, password or event content.
+
+Health
+  GET :8099/healthz (liveness), /readyz (no producer in error and deliveries succeeding; 503 otherwise), /status (JSON: producers, counters, queue depth, last error category).
+  The compose healthcheck: python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/readyz', timeout=3).status == 200 else 1)"
+
+Honest limits
+  * Egress attribution is by client address (the gateway sees nothing else): the deploy must give each agent a fixed address or a subnet. A container that shares an address with a non-agent is attributed to the mapped agent.
+  * The collector signs in with a password (access token renewed every 10 minutes after logging the old session out); there is no API key credential in the product yet.
+  * The collector reads what the daemon and the gateway report; an agent action that bypasses both (a process inside a container that never touches the gateway) is not seen.

@@ -7,7 +7,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from tp_actions import (
+
+from triagepilot.actions import (
     ACTION_POLICY_VERSION,
     ActionState,
     PolicyViolation,
@@ -17,11 +18,9 @@ from tp_actions import (
     expiry_for,
     required_approvals,
 )
-from tp_authz import Permission
-from tp_connectors import ResponseError, TargetError, validate_target
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus, ActionType
-
+from triagepilot.authz import Permission
+from triagepilot.connectors import ResponseError, TargetError, validate_target
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.envelope import Envelope
@@ -51,6 +50,7 @@ from triagepilot_api.routes.helpers import (
 from triagepilot_api.routes.work.cases import add_case_event
 from triagepilot_api.work import notifications
 from triagepilot_api.work import ticketing as ticketing_runtime
+from triagepilot_schemas import ActionRequest, ActionRequestCreate, ActionStatus, ActionType
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["actions"])
 

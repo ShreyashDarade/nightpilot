@@ -1,6 +1,6 @@
 """``wazuh_response``: run an APPROVED action as Wazuh active response, and report it executed only when the manager confirms the agent ran it.
 
-The executor (``tp_connectors.WazuhActiveResponse``) is the client; this module is the product's state machine around it:
+The executor (``triagepilot.connectors.WazuhActiveResponse``) is the client; this module is the product's state machine around it:
 
 * ``execute_action``   the action goes ``approved -> executing``. The intent is COMMITTED before the manager is called, so a crash between "the command was queued" and
                        "we noted it" can never lead to a second command: Wazuh does not de-duplicate, we do, and an action that has an intent on record is never sent again
@@ -24,9 +24,9 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_connectors import ResponseError, TargetError, WazuhActiveResponse, parse_host_agent_ids
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.connectors import ResponseError, TargetError, WazuhActiveResponse, parse_host_agent_ids
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core import net_guard
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.db.base import system_session, tenant_session

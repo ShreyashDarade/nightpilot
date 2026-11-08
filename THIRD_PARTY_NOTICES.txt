@@ -20,7 +20,7 @@ Copyleft / source-available flags:  [AGPL] [GPL] [LGPL] [MPL] [SSPL] [RSAL] [ELv
 
 1. BUNDLED CONTAINER IMAGES
 ===========================
-Source: deploy/prod/docker-compose.yml, deploy/prod/docker-compose.loadtest.yml, deploy/docker/Dockerfile.*,
+Source: deploy/prod/docker-compose.yml, deploy/prod/docker-compose.loadtest.yml,
 deploy/prod/*/Dockerfile, deploy/helm/triagepilot, scripts/loadtest/run.sh.
 
 Pinning (revised 2026-11-08): every third-party runtime and build base image is pinned by TAG AND sha256 DIGEST (tag@sha256:...) in the compose files, the Dockerfile
@@ -101,14 +101,14 @@ SMTP and S3 stand-ins that the compose nonetheless treats as core services (aler
 
 1b. Images we build (all CORE unless noted) and what they are built from
 ------------------------------------------------------------------------
-tp-prod-api  (deploy/docker/Dockerfile.api; also runs migrate, config-check and the intake/background services)
+tp-prod-api  (deploy/prod/api/Dockerfile; also runs migrate, config-check and the intake/background services)
     base: python:3.11-slim (floating minor tag, Debian 13 per trivy); uv 0.13.6 in the build stage only (BUILD-ONLY)
     third-party content: Python 3.11 (PSF-2.0), Debian packages (GPL/LGPL mix), Python deps from uv.lock --no-dev (section 2)
 
-tp-prod-worker  (deploy/docker/Dockerfile.worker)
+tp-prod-worker  (deploy/prod/worker/Dockerfile)
     base: python:3.11-slim | third-party content: as tp-prod-api
 
-tp-prod-egress  (deploy/docker/Dockerfile.egress)
+tp-prod-egress  (deploy/prod/egress/Dockerfile)
     base: nginx:1.28.0-alpine (Alpine 3.21.5 per trivy) + python3 from apk
     licences: nginx BSD-2-Clause; Python PSF-2.0; Alpine packages (mixed)
 
@@ -155,7 +155,7 @@ content of our own images (1b) does. The backup tooling in tp-prod-backup (pg_du
 
 1d. Dev and test only (not part of the shipped bundle)
 ------------------------------------------------------
-deploy/docker/docker-compose.yml : pgvector/pgvector:pg16 (PostgreSQL License), redis:7-alpine (floating tag; resolves to a
+deploy/dev/docker-compose.yml : pgvector/pgvector:pg16 (PostgreSQL License), redis:7-alpine (floating tag; resolves to a
     7.4.x or later release = RSALv2/SSPLv1 today), nginx:1.27-alpine (BSD-2-Clause); the "full" profile adds api, egress, worker.
 scripts/loadtest/run.sh : grafana/k6:1.1.0 -> [AGPL] AGPL-3.0, TEST-ONLY (run by the owner; do not ship it).
 deploy/prod/docker-compose.loadtest.yml : overlay using only our API image (loadtest-seed); no extra third-party image.
@@ -164,8 +164,8 @@ tests/backend/auth/test_oidc_keycloak.py (opt-in) : quay.io/keycloak/keycloak:26
 
 2. PYTHON DEPENDENCIES
 ======================
-Source (re-derived 2026-11-08): the production closure is what `uv sync --frozen --all-packages --no-dev --no-install-package triagepilot-evals` installs in Dockerfile.api and
-Dockerfile.worker, taken from uv.lock with `uv export --frozen --all-packages --no-dev --no-emit-workspace --no-emit-package triagepilot-evals`, with the environment markers evaluated for
+Source (re-derived 2026-11-08): the production closure is what `uv sync --frozen --all-packages --no-dev --no-install-package triagepilot-evals` installs in api/Dockerfile and
+worker/Dockerfile, taken from uv.lock with `uv export --frozen --all-packages --no-dev --no-emit-workspace --no-emit-package triagepilot-evals`, with the environment markers evaluated for
 the images (Linux, CPython 3.11): 59 third-party packages. The licence of each is read from importlib.metadata of the project virtualenv (`uv sync --all-packages --all-groups`; CPython 3.14.3
 on the workstation, whose installed version equals the locked version for every package that is installed there). Licence column: License-Expression (SPDX) when present, otherwise the License
 field, otherwise the trove classifiers. The metadata is self-declared by each package; no licence files were read.
@@ -404,8 +404,8 @@ No JS dependency has an unknown or missing licence.
 
 4. SUPPORTED CONNECTOR AND INTEGRATION VERSIONS
 ===============================================
-Sources: Connectors-MCP/connectors/tp_connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
-console show), Backend/api/triagepilot_api/work/notifications.py, Backend/api/triagepilot_api/auth/oidc.py, Backend/api/triagepilot_api/trust/audit_sink.py, Backend/api/triagepilot_api/detection/search_index.py, Backend/ingestion/tp_ingestion/kafka_queue.py,
+Sources: Connectors-MCP/connectors/triagepilot/connectors/{manifests,polling,ticketing}.py (the manifests are what GET /v1/connector-types and the
+console show), Backend/api/triagepilot_api/work/notifications.py, Backend/api/triagepilot_api/auth/oidc.py, Backend/api/triagepilot_api/trust/audit_sink.py, Backend/api/triagepilot_api/detection/search_index.py, Backend/ingestion/triagepilot/ingestion/kafka_queue.py,
 tests/backend/test_connectors_*.py, test_oidc_keycloak.py, deploy/prod/out/connector_e2e.txt, deploy/prod/docker-compose.yml pins,
 README.md ("Elasticsearch 7.9+/8", "Redpanda or Apache Kafka"), docs/supervisor/PHASE4_TRACKER.md (E2E heavy-profile walkthrough
 2026-11-01, 9/9 PASS against the compose pins below).
@@ -489,7 +489,7 @@ None of this data is baked into an image or committed to the repository. The dat
 scripts/datasets/sources.lock.json and data/datasets/MANIFEST.json. Full inventory with sources and flags: docs/audit/third-party-data.txt (local working file).
 
 MITRE ATT&CK(R) (Enterprise STIX bundle, ATT&CK v20.1, from mitre/cti; the lock pins commit e79c7c53d13c08cc21ba3ad77d4f8f49bf64ff07)
-  Connectors-MCP/enrichment/tp_enrichment/attack_data.py reads the real bundle: technique ids, names and tactics are the bundle's own and each summary is the first
+  Connectors-MCP/enrichment/triagepilot/enrichment/attack_data.py reads the real bundle: technique ids, names and tactics are the bundle's own and each summary is the first
   sentence(s) of the technique's own description. The product shows this content in alerts and in the console. It is used under MITRE's terms, which require
   that MITRE's copyright designation and the licence be reproduced in any copy. They are reproduced here verbatim, from LICENSE.txt of mitre/cti at the pinned commit
   (git blob ecac4fdc83b412256b233fc25d5f3502f2eaa07a; the ATT&CK section only: the CAPEC section of the same file covers content this product does not use):

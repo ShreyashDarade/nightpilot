@@ -38,17 +38,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import (
-    ActionStatus,
-    AlertStatus,
-    MetricSeriesPoint,
-    Priority,
-    RunStatus,
-    SocMetrics,
-    TechniqueStat,
-)
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.db.models import (
     ActionRequestRow,
     AlertRow,
@@ -60,6 +51,15 @@ from triagepilot_api.db.models import (
     RollupStateRow,
 )
 from triagepilot_api.detection import intel
+from triagepilot_schemas import (
+    ActionStatus,
+    AlertStatus,
+    MetricSeriesPoint,
+    Priority,
+    RunStatus,
+    SocMetrics,
+    TechniqueStat,
+)
 
 BUCKET_S = 900
 MAX_LIVE_DIRTY = 200  # more marked buckets than this inside a window: compute the whole window live instead of one bucket at a time

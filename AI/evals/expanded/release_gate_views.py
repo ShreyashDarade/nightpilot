@@ -18,11 +18,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tp_risk_engine import POLICY_V1_2_VERSION, POLICY_V1_3_VERSION, get_policy
-
 from evals.answers import load_answers
 from evals.expanded import DATASET
 from evals.expanded import evaluate as E
+from triagepilot.risk_engine import POLICY_V1_2_VERSION, POLICY_V1_3_VERSION, get_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / "evals" / "reports" / "gate4_views.json"

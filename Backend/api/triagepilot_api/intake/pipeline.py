@@ -17,13 +17,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
-from tp_correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
-from tp_enrichment import DatasetUnavailable
-from tp_ingestion import BlobIntegrityError, BlobStore
-from tp_normalization import normalize
-from tp_telemetry import canonical_json, new_id, utcnow
-from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
+from triagepilot.correlation import RULESET_VERSION, AlertFacts, correlate, event_dedup_key, fingerprint_for
+from triagepilot.enrichment import DatasetUnavailable
+from triagepilot.ingestion import BlobIntegrityError, BlobStore
+from triagepilot.normalization import normalize
+from triagepilot.telemetry import canonical_json, new_id, utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.serializers import event_out
 from triagepilot_api.db.detector_models import FindingRow
@@ -47,6 +46,7 @@ from triagepilot_api.investigations import ai_plane
 from triagepilot_api.tenancy import network_labels
 from triagepilot_api.tenancy import scoring_policy as tenant_policy
 from triagepilot_api.trust import audit
+from triagepilot_schemas import Entity, NormalizedEvent, Priority, ScoreInputs
 
 log = logging.getLogger("triagepilot.pipeline")
 
@@ -237,11 +237,11 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
     (O(1) each) and the asset/intel context is looked up; whatever the state cannot vouch for (no state yet, an old state version, the tenant's rules changed,
     ``new_events`` not known) is rebuilt once from the stored events. Results equal scoring all events from scratch."""
     policy = policy if policy is not None else tenant_policy.resolve(db, alert.tenant_id, enrich.policy)  # the default policy + this tenant's opted-in rule packs (none unless an admin enabled one)
-    incremental = getattr(enrich.scorer, "__module__", "").startswith("tp_risk_engine")
+    incremental = getattr(enrich.scorer, "__module__", "").startswith("triagepilot.risk_engine")
     state = None
     if incremental and alert.score_state and new_events is not None:
         try:
-            from tp_risk_engine import AlertScoreState, PolicyMismatch
+            from triagepilot.risk_engine import AlertScoreState, PolicyMismatch
 
             state = AlertScoreState.from_dict(alert.score_state)
             for e in new_events:
@@ -267,7 +267,7 @@ def score_alert(db: Session, enrich: Enrichment, alert: AlertRow, now: datetime,
     assets, intel = score_context(db, enrich, alert, assets_by, net_labels, intel_status)
     if incremental:
         if state is None:
-            from tp_risk_engine import AlertScoreState
+            from triagepilot.risk_engine import AlertScoreState
 
             state = AlertScoreState.from_events(events, policy)
         result = state.score(policy, asset_context=assets, intel_matches=intel, computed_at=now)

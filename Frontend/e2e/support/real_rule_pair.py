@@ -81,8 +81,9 @@ def main() -> int:
 
     import replay
     from real_inputs import sigma_rules
-    from tp_enrichment.sigma import validate_sigma
-    from tp_normalization import normalize
+
+    from triagepilot.enrichment.sigma import validate_sigma
+    from triagepilot.normalization import normalize
     from triagepilot_api.detection import rule_runtime, sigma_engine
 
     rules = []

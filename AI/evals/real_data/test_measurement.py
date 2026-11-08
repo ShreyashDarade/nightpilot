@@ -5,7 +5,7 @@
 Columns (registered): Wazuh-default x risk policy {1.4, 1.5, 1.6} x {no runtime, runtime + promoted pack}.
   * "no runtime"        = arm c (tnt_meas_c: the same raw winlog feed, no rules; the live tenant raised 0 alerts, so nothing is added to what Wazuh's own ruleset raised).
   * "runtime + pack"    = arm d (tnt_meas_d: 218 production Sigma rules promoted through the real API). Its rule alerts are the ones the PRODUCT stored; here they are rebuilt offline from lane DATA's export
-                          (rule alert -> capture file + 0-based physical line) with the product's own rule_runtime.detection_event / rule_fingerprint and scored by tp_risk_engine under each policy.
+                          (rule alert -> capture file + 0-based physical line) with the product's own rule_runtime.detection_event / rule_fingerprint and scored by triagepilot.risk_engine under each policy.
                           The offline rescoring is VALIDATED against the scores the live tenant stored at the 1.4 default (`validation`); only then are 1.5 / 1.6 figures read.
   * Wazuh-default       = the alerts Wazuh's own ruleset raised from the same events (lane DATA's through-Wazuh exports atomics-r1 and apt29d1-r2), through the Wazuh normalizer and the product's alert
                           fingerprint. NO Wazuh run exists for apt29_day2: that capture has no Wazuh-default column (stated, not filled in).
@@ -301,7 +301,7 @@ def run(out: Path) -> dict[str, Any]:
     summary = {"product_view": summarize(captures), "isolated_view": summarize(captures_isolated)}
     return {
         "schema": SCHEMA, "registered_in": "docs/audit/plan-AI.txt UPDATE 10, 13, 22-28", "columns": "Wazuh-default x {1.4, 1.5, 1.6} x {no runtime (arm c), runtime + promoted pack (arm d)}; runtime-only is supplementary",
-        "policies": list(POLICIES), "parser_versions": dict(C.PARSER_VERSIONS), "normalizer_module": str(Path(sys.modules["tp_normalization"].__file__).resolve()), "tenants": {"no_runtime": "tnt_meas_c", "runtime_pack": TENANT_D}, "exports": exports,
+        "policies": list(POLICIES), "parser_versions": dict(C.PARSER_VERSIONS), "normalizer_module": str(Path(sys.modules["triagepilot.normalization"].__file__).resolve()), "tenants": {"no_runtime": "tnt_meas_c", "runtime_pack": TENANT_D}, "exports": exports,
         "readback": {"file": READBACK.name, "sha256": hashlib.sha256(READBACK.read_bytes()).hexdigest(), "live_reads": "read-only GETs; no writes",
                      "tnt_meas_d": {"alerts": td["alerts_listed"], "rules": len(td["rules"])}, "tnt_meas_c": {"alerts": tc["alerts_listed"]}},
         "validation_offline_vs_stored_at_1_4": validation, "alerts_spanning_two_captures": shared, "captures": captures, "summary": summary, "captures_isolated": captures_isolated,

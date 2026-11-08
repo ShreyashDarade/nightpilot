@@ -12,8 +12,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse, Response
-from tp_telemetry import RedactingFilter, new_request_id
 
+from triagepilot.telemetry import RedactingFilter, new_request_id
 from triagepilot_api.core import latency as perf
 from triagepilot_api.core import metrics, openapi_extras, otel, prod_config, readiness
 from triagepilot_api.core.config import Settings, get_settings

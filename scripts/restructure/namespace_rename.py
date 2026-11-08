@@ -50,6 +50,8 @@ NAMES = "|".join(sorted((p[3:] for p in PACKAGES), key=len, reverse=True))
 RX = re.compile(rf"\btp_({NAMES})\b")
 # a path-shaped use: preceded by a slash/backslash, e.g. Backend/authz/tp_authz/rbac.py
 RX_PATH = re.compile(rf"(?<=[/\\])tp_({NAMES})\b")
+# a name followed by a slash is a path in prose (`tp_risk_engine/policy.py`): it becomes the slash form `triagepilot/risk_engine/policy.py`, not the dotted module name followed by a slash
+RX_SLASH = re.compile(rf"\btp_({NAMES})(?=/)")
 # pathlib: ROOT / "Connectors-MCP" / "normalization" / "tp_normalization"
 RX_PATHLIB = re.compile(rf"""(/\s*)(["'])tp_({NAMES})\2""")
 # __import__("tp_x") returns the TOP package for a dotted name, so the submodule needs a fromlist: __import__("triagepilot.x", fromlist=["_"])
@@ -69,9 +71,12 @@ DEPTH_FIXES: dict[str, tuple[str, str]] = {
 }
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".txt", ".ts", ".tsx", ".json", ".sh", ".yml", ".yaml", ".cfg", ".ini", ".example", ".worker", ".js", ".mjs", ".rego", ".tpl", ".ps1"}
 TEXT_NAMES = {"Dockerfile", "Makefile"}
-SKIP_DIRS = {".git", ".venv", "node_modules", "data", "__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", "dist", "build", ".hypothesis", ".idea", ".vscode"}
+SKIP_DIRS = {".git", ".venv", "node_modules", "data", "__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", "dist", "build", ".hypothesis", ".idea", ".vscode", ".claude"}
 SKIP_PREFIXES = ("deploy/prod/out/", "docs/")  # docs/ is local history (audit notes, plans, move maps): never rewritten
-SKIP_FILES = {"uv.lock", "scripts/restructure/namespace_rename.py"}
+# the untracked, git-ignored one-off scripts (dc89f9c): nothing tracked needs them, so the rename does not edit them
+SKIP_FILES = {"uv.lock", "scripts/restructure/namespace_rename.py", "scripts/bench_detector_overhead.py", "scripts/bench_rule_runtime.py", "scripts/detector_reference.py",
+              "scripts/datasets/usecase_evidence.py", "scripts/datasets/supply_chain_proof.py", "scripts/datasets/detector_captures.py", "scripts/datasets/intrusion_chain_search.py",
+              "scripts/datasets/normalizer_coverage.py", "scripts/live_proofs/intel_live.py", "scripts/live_proofs/rc1_checks.py"}
 
 
 def is_text(path: Path) -> bool:
@@ -106,11 +111,15 @@ def rewrite(text: str, rel: str) -> tuple[str, int]:
         n += c
     text, c = RX_DUNDER.subn(lambda m: f'__import__({m.group(1)}{NAMESPACE}.{m.group(2)}{m.group(1)}, fromlist=[{m.group(1)}_{m.group(1)}])', text)
     n += c
-    text, c = RX_HATCH.subn(lambda m: f'{m.group(1)}{m.group(2)}{NAMESPACE}/{m.group(3)}{m.group(2)}', text)
+    # the wheel / editable target is the NAMESPACE directory (PEP 420, no __init__.py): `packages = ["triagepilot/x"]` would make hatch treat `triagepilot/` as a source root and put
+    # `<project>/triagepilot` on sys.path, so `import triagepilot` fails after `uv sync` (found on the real freeze, 2026-11-08); `["triagepilot"]` puts the project root on the path
+    text, c = RX_HATCH.subn(lambda m: f'{m.group(1)}{m.group(2)}{NAMESPACE}{m.group(2)}', text)
     n += c
     text, c = RX_PATHLIB.subn(lambda m: f'{m.group(1)}{m.group(2)}{NAMESPACE}{m.group(2)} / {m.group(2)}{m.group(3)}{m.group(2)}', text)
     n += c
     text, c = RX_PATH.subn(lambda m: f"{NAMESPACE}/{m.group(1)}", text)
+    n += c
+    text, c = RX_SLASH.subn(lambda m: f"{NAMESPACE}/{m.group(1)}", text)
     n += c
     text, c = RX.subn(lambda m: f"{NAMESPACE}.{m.group(1)}", text)
     n += c

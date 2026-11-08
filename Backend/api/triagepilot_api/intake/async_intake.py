@@ -30,7 +30,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
-from tp_ingestion import (
+
+from triagepilot.ingestion import (
     EnvelopeError,
     IntakeMessage,
     QueueFull,
@@ -40,9 +41,8 @@ from tp_ingestion import (
     sha256_hex,
     validate_batch,
 )
-from tp_normalization import supported_sources
-from tp_telemetry import new_id, new_ids, utcnow
-
+from triagepilot.normalization import supported_sources
+from triagepilot.telemetry import new_id, new_ids, utcnow
 from triagepilot_api.core import latency as perf
 from triagepilot_api.core import metrics
 from triagepilot_api.core.config import Settings, get_settings

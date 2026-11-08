@@ -22,14 +22,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from tp_investigations import narrate_report_detailed, run_investigation_full, suggest_hunts
-from tp_model_gateway import ModelGateway, build_run_gateway
-from tp_model_gateway.registry import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
-from triagepilot_schemas import AISettings, RunStatus, SupportLabel
-
 from evals.fake_tools import FakeEvidenceTools
 from evals.provider_fakes import Answer, Harness, make_harness, stub_anthropic_sdk
 from evals.scenarios import T0, build_scenarios
+from triagepilot.investigations import narrate_report_detailed, run_investigation_full, suggest_hunts
+from triagepilot.model_gateway import ModelGateway, build_run_gateway
+from triagepilot.model_gateway.registry import PROVIDERS, RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
+from triagepilot_schemas import AISettings, RunStatus, SupportLabel
 
 HOSTED = ("anthropic", "openai", "mistral", "moonshot")
 KEY = "sk-contract-KEY-0123456789abcdefABCDEF"
@@ -83,7 +82,7 @@ def scripted_answers(*, hostile: bool = False, tenant: str = TENANT) -> tuple[An
         action = (result.proposed_actions[0] if result.proposed_actions else None)
         bad = [action.model_copy(update={"target": "attacker-host.evil.test", "evidence_ids": ["ev_never_seen_0001"]})] if action else []
         result = result.model_copy(update={"claims": claims, "proposed_actions": bad})
-    from tp_investigations.reports import deterministic_narrative
+    from triagepilot.investigations.reports import deterministic_narrative
 
     def answer(system: str, prompt: str) -> str:
         if "evidence planner" in system:
@@ -101,7 +100,7 @@ def scripted_answers(*, hostile: bool = False, tenant: str = TENANT) -> tuple[An
 
 
 def deterministic_narrative_for(report_type: str, facts: dict[str, Any]) -> str:
-    from tp_investigations.reports import deterministic_narrative
+    from triagepilot.investigations.reports import deterministic_narrative
 
     return deterministic_narrative(report_type, facts, [])
 
@@ -198,7 +197,7 @@ def check_provider(provider: str, sdk: Any) -> list[str]:
             fail(f"{name}: key material in the result")
 
     # ---- accounting: no usage block = unknown cost; a timed-out hosted call = an unmetered row. Never a free, complete call.
-    from tp_model_gateway import cost_summary
+    from triagepilot.model_gateway import cost_summary
 
     c = _build(provider, "report_narration", sdk, answer=answer, script=["no_usage"])
     rep = narrate_report_detailed("soc_metrics", dict(FACTS), [], gateway=c.gateway, policy=c.gateway.run_policy)

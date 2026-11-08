@@ -12,9 +12,9 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core import net_guard
 from triagepilot_api.core.envelope import Envelope

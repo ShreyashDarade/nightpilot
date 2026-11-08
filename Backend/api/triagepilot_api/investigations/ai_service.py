@@ -19,7 +19,13 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
+
+from triagepilot.telemetry import utcnow
+from triagepilot_api.core.config import get_settings
+from triagepilot_api.core.errors import ApiError
+from triagepilot_api.db.base import tenant_session
+from triagepilot_api.db.models import AIProviderKeyRow, AISettingsRow, AIUsageRow
+from triagepilot_api.trust import secrets_box
 from triagepilot_schemas import (
     AIModelInfo,
     AIProviderInfo,
@@ -28,12 +34,6 @@ from triagepilot_schemas import (
     ModelUsage,
 )
 
-from triagepilot_api.core.config import get_settings
-from triagepilot_api.core.errors import ApiError
-from triagepilot_api.db.base import tenant_session
-from triagepilot_api.db.models import AIProviderKeyRow, AISettingsRow, AIUsageRow
-from triagepilot_api.trust import secrets_box
-
 log = logging.getLogger("triagepilot.ai")
 
 PURPOSES = ("investigation", "report_narration", "hunt_ranking")
@@ -41,7 +41,7 @@ MODELS_TTL_S = 600
 
 
 def _gw():  # noqa: ANN202 - lazy: the AI plane is optional at import time
-    import tp_model_gateway as g
+    import triagepilot.model_gateway as g
 
     return g
 

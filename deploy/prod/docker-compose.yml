@@ -6,7 +6,7 @@
 #   ... --profile siem (Elasticsearch + Wazuh manager), --profile streaming (Redpanda), --profile heavy (all three)
 #
 # No secret lives in this file or in any image: every credential is a Docker secret file under ./secrets, read at start
-# (bin/with-secrets.sh, or the image's own *_FILE support). Knobs that are not secret come from ./.env (see .env.example).
+# (with-secrets.sh, or the image's own *_FILE support). Knobs that are not secret come from ./.env (see .env.example).
 #
 # Networks (all `internal: true` networks have no route to the internet):
 #   public           caddy (published 80/443 -> 8080/8443, ACME), api (outbound webhooks/SMTP/SIEM in production)
@@ -147,18 +147,18 @@ services:
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
     build: &api-build
       context: ../..
-      dockerfile: deploy/docker/Dockerfile.api
+      dockerfile: deploy/prod/api/Dockerfile
       args:
         TP_BUILD_COMMIT: ${TP_BUILD_COMMIT:-}   # the commit the build script exports (GET /v1/admin/platform-status)
         TP_BUILD_TIME: ${TP_BUILD_TIME:-}
         PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh"]
-    command: ["/bin/sh", "-c", "alembic upgrade head && python /opt/tp/post_migrate.py"]
+    command: ["/bin/sh", "-c", "alembic upgrade head"]
     environment:
       TP_ENV: prod
       TP_DB_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
     secrets: [postgres_owner_password]
-    volumes: ["./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro", "./bin/post_migrate.py:/opt/tp/post_migrate.py:ro"]
+    volumes: ["./with-secrets.sh:/opt/tp/with-secrets.sh:ro"]
     read_only: true
     tmpfs: ["/tmp:size=16m"]
     security_opt: ["no-new-privileges:true"]
@@ -203,7 +203,7 @@ services:
     environment: *api-env
     secrets: &api-secrets [app_db_password, redis_password, jwt_secret, run_token_secret, secrets_key, metrics_token, keycloak_api_client_secret, minio_app_secret_key, pdf_renderer_password]
     volumes:
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - ../../scripts/check_config.py:/opt/tp/check_config.py:ro
     read_only: true
     tmpfs: ["/tmp:size=16m"]
@@ -227,7 +227,7 @@ services:
       TP_BOOTSTRAP_ADMIN_GROUP: ${TP_BOOTSTRAP_ADMIN_GROUP:-}
     secrets: *api-secrets
     volumes:
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
     read_only: true
     tmpfs: ["/tmp:size=16m"]
     security_opt: ["no-new-privileges:true"]
@@ -258,7 +258,7 @@ services:
     secrets: *api-secrets
     volumes:
       - apidata:/app/data
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - ./out/security/posture:/security-report:ro   # a DIRECTORY mount: write_posture.py replaces the file by atomic rename
       - ../../data/datasets:/app/datasets:ro   # real threat-intel datasets (scripts/datasets/datasets.py fetch): CISA KEV, MITRE ATT&CK STIX, Sigma, ...
     read_only: true
@@ -297,7 +297,7 @@ services:
     secrets: *api-secrets
     volumes:
       - apidata:/app/data   # the raw payloads accepted by the API (hash-addressed blob store)
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - ../../data/datasets:/app/datasets:ro
     read_only: true
     tmpfs: ["/tmp:size=64m"]
@@ -324,7 +324,7 @@ services:
     image: tp-prod-worker:${TP_IMAGE_TAG:-local}
     build:
       context: ../..
-      dockerfile: deploy/docker/Dockerfile.worker
+      dockerfile: deploy/prod/worker/Dockerfile
       args:
         PYTHON_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/python:3.11.18-slim-trixie@sha256:65bd3d9f1d7fa268dd1909973ba7eb4bdf41f6dcf2cfbe76ba9528b170f3fd79
     environment:
@@ -350,7 +350,7 @@ services:
     image: tp-prod-egress:${TP_EGRESS_TAG:-${TP_IMAGE_TAG:-local}}   # TP_EGRESS_TAG: roll out only the gateway without touching the api/worker tag
     build:
       context: ../..
-      dockerfile: deploy/docker/Dockerfile.egress
+      dockerfile: deploy/prod/egress/Dockerfile
       args:
         NGINX_IMAGE: ${TP_BASE_REGISTRY:-public.ecr.aws/docker/library}/nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284
     environment:
@@ -422,12 +422,12 @@ services:
       resources:
         limits: {cpus: "0.25", memory: 64M, pids: 64}
 
-  agent-collector:   # the API image, command python -m tp_connectors.agent_collector (Connectors-MCP/connectors/tp_connectors/agent_collector/DEPLOY.txt)
+  agent-collector:   # the API image, command python -m triagepilot.connectors.agent_collector (Connectors-MCP/connectors/triagepilot/connectors/agent_collector/DEPLOY.txt)
     <<: *hardening
     image: tp-prod-api:${TP_IMAGE_TAG:-local}
     pull_policy: never   # built by the api service
     profiles: [agent]
-    command: ["python", "-m", "tp_connectors.agent_collector"]
+    command: ["python", "-m", "triagepilot.connectors.agent_collector"]
     environment:
       TP_COLLECTOR_API_URL: https://${TP_DOMAIN:-triagepilot.localhost}:8443   # the INTERNAL edge URL (Caddy's alias on the `edge` network): TLS with certificate verification, never plain http
       TP_COLLECTOR_CA_FILE: /etc/tp/ca/caddy-root.pem   # Caddy's local root CA (public certificate only, written by the ca-bundle one-shot); the collector trusts nothing else
@@ -496,7 +496,7 @@ services:
       minio-setup: {condition: service_completed_successfully}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ../docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
+      - ./postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
       - ./postgres/02-backup-role.sh:/docker-entrypoint-initdb.d/02-backup-role.sh:ro
     read_only: true
     tmpfs: ["/var/run/postgresql:size=1m,uid=999,gid=999", "/tmp:size=64m,uid=999,gid=999"]
@@ -797,7 +797,7 @@ services:
     secrets: [keycloak_admin_password, keycloak_api_client_secret, keycloak_test_user_password]
     volumes:
       - ./keycloak/realm-triagepilot.json:/opt/keycloak/data/import/realm-triagepilot.json:ro
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - keycloak_data:/opt/keycloak/data/h2
     networks: [edge]
     depends_on:
@@ -834,7 +834,7 @@ services:
     secrets: [elastic_password]
     volumes:
       - es_data:/usr/share/elasticsearch/data
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
     networks: [siem]   # SIEM network: only the API (connectors) and the other SIEM services; NOT the backend network
     healthcheck:
       test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9200/ | grep -q 401"]
@@ -912,7 +912,7 @@ services:
       wazuh-indexer: {condition: service_healthy}
     secrets: [wazuh_api_password]
     volumes:
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - wazuh_etc:/var/ossec/etc
       - wazuh_logs:/var/ossec/logs
       - wazuh_queue:/var/ossec/queue

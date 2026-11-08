@@ -24,8 +24,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from sqlalchemy import select
-from tp_authz import verify_password
 
+from triagepilot.authz import verify_password
 from triagepilot_api.core.config import Settings
 
 DEMO_PASSWORD = "demo1234"  # noqa: S105 - the documented dev seed password, checked FOR so it is never accepted in prod
@@ -65,11 +65,11 @@ DIRECT_ENV_VARS = frozenset({
     "TP_INTAKE_HEARTBEAT_FILE",  # intake_worker.py liveness file
     "TP_API_BASE",  # runs.py: where the containerised investigation worker calls back
     "TP_MIGRATION_DATABASE_URL",  # migrations/env.py: the owner role for alembic
-    "TP_DATASETS_DIR", "TP_OSSF_INDEX",  # read by the repository scanner (tp_detectors repo_scanner); scans/isolated.py passes them to the scan's child process
+    "TP_DATASETS_DIR", "TP_OSSF_INDEX",  # read by the repository scanner (triagepilot.detectors repo_scanner); scans/isolated.py passes them to the scan's child process
 })
 
 
-# Inputs of deploy/prod/bin/with-secrets.sh (the entrypoint wrapper): it builds TP_DATABASE_URL / TP_MIGRATION_DATABASE_URL / TP_REDIS_URL from them and leaves them in the
+# Inputs of deploy/prod/with-secrets.sh (the entrypoint wrapper): it builds TP_DATABASE_URL / TP_MIGRATION_DATABASE_URL / TP_REDIS_URL from them and leaves them in the
 # environment. They are not Settings fields but they are not dead either (checked against the script by tests/contract/test_api_config_vars.py).
 WRAPPER_ENV_VARS = frozenset({"TP_DB_HOST", "TP_DB_PORT", "TP_DB_NAME", "TP_APP_DB_USER", "TP_DB_OWNER_USER", "TP_REDIS_HOST"})
 

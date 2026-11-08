@@ -35,7 +35,7 @@ cleanup; trap cleanup EXIT
 docker network create tpgate-net >/dev/null || exit 2
 docker run -d --name tp-gate-pg --network tpgate-net --label tp.throwaway=1 \
   -e POSTGRES_USER=triagepilot -e POSTGRES_DB=triagepilot -e POSTGRES_PASSWORD_FILE=/run/pw/owner_password -e TP_APP_DB_PASSWORD_FILE=/run/pw/app_password -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
-  -v "$PWD_DIR:/run/pw:ro" -v "$D/deploy/docker/initdb/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro" \
+  -v "$PWD_DIR:/run/pw:ro" -v "$D/deploy/prod/postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro" \
   --tmpfs /var/lib/postgresql/data:uid=999,gid=999,size=1500m --shm-size 256m --memory 1536m --cpus 1 "$PGIMG" \
   postgres -c max_connections=100 -c password_encryption=scram-sha-256 >/dev/null || { say "could not start the throwaway PostgreSQL ($PGIMG)"; exit 2; }
 for i in $(seq 1 60); do docker exec tp-gate-pg psql -qAt -U triagepilot -d triagepilot -c "select 1 from pg_roles where rolname='triagepilot_app'" 2>/dev/null | grep -q 1 && break; sleep 1; done

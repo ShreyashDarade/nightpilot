@@ -27,9 +27,8 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
-from tp_authz import Permission
-from triagepilot_schemas import SecurityPosture
 
+from triagepilot.authz import Permission
 from triagepilot_api.auth import sessions
 from triagepilot_api.auth import users_admin as ua
 from triagepilot_api.auth.oidc import OidcError, parse_role_map
@@ -39,6 +38,7 @@ from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.db.models import AuditSinkRow, AuthSessionRow
 from triagepilot_api.routes.helpers import ok
+from triagepilot_schemas import SecurityPosture
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["admin"])
 log = logging.getLogger("triagepilot.security_posture")

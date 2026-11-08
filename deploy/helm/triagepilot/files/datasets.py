@@ -565,7 +565,7 @@ def fetch_locked(args: argparse.Namespace) -> int:
     version label and, per file, the immutable URL (a commit-pinned raw URL), the byte count and the sha256. A download whose size or sha256 differs from the lock is refused
     (nothing is written for that source, the run exits 1, the message names the expected and the actual hash). A file already on disk is reused only when its sha256 equals the
     lock's, so a cached directory (CI: actions/cache keyed on the lock's hash) can never stand in for different content. MANIFEST.json gets the same entry shape a normal fetch
-    writes (urls, version, files, status ok, fetched_at) plus `locked_by`, so tp_enrichment reads it unchanged. A source marked `"optional": true` in the lock is skipped unless named."""
+    writes (urls, version, files, status ok, fetched_at) plus `locked_by`, so triagepilot.enrichment reads it unchanged. A source marked `"optional": true` in the lock is skipped unless named."""
     lock_path = Path(args.lock)
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     sources = lock.get("sources") or {}

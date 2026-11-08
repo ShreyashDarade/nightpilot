@@ -14,8 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.db.base import system_session, tenant_session
 from triagepilot_api.db.models import AIProviderKeyRow, TenantRow, TenantSecretRow
 from triagepilot_api.trust import audit, secrets_box

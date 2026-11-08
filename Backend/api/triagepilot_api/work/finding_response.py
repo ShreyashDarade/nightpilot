@@ -6,7 +6,7 @@
 The proposal is an ordinary action request, created exactly as ``POST /v1/cases/{id}/action-requests`` creates one (case event, audit event, ``action.pending_approval`` notification), with
 status ``pending_approval``. The proposer is the system actor ``system:detector``, which can propose and nothing else: it holds no role, so it can neither approve nor execute. Because no human
 proposed it, it needs TWO distinct human approvals (``required_approvals = 2``), so a person-to-person check stays in place; approval, expiry, policy version and execution are the same
-gate (``tp_actions``) as for any action. An action request belongs to a case: the finding's alert's case when it has one, else a case opened for the finding.
+gate (``triagepilot.actions``) as for any action. An action request belongs to a case: the finding's alert's case when it has one, else a case opened for the finding.
 
 While a proposal for the same host/agent is open (pending approval, approved, executing) a repeated finding creates no second one: the open proposal's id is returned.
 """
@@ -19,17 +19,17 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_actions import (
+
+from triagepilot.actions import (
     ACTION_POLICY_VERSION,
     SYSTEM_PROPOSAL_APPROVALS,
     PolicyViolation,
     check_system_proposal,
     expiry_for,
 )
-from tp_cases import sla_due
-from tp_connectors import TargetError, validate_target
-from tp_telemetry import new_id, utcnow
-
+from triagepilot.cases import sla_due
+from triagepilot.connectors import TargetError, validate_target
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.db.detector_models import AgentRow, FindingRow
 from triagepilot_api.db.models import ActionRequestRow, AlertRow, CaseAlertRow, CaseEventRow, CaseRow

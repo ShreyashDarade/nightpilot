@@ -51,7 +51,7 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
     secrets: [app_db_password, jwt_secret, run_token_secret, secrets_key, scan_password]
     volumes:
-      - ./bin/with-secrets.sh:/opt/tp/with-secrets.sh:ro
+      - ./with-secrets.sh:/opt/tp/with-secrets.sh:ro
       - ${TP_SCAN_DIR:?run through deploy/scan/stack.sh}/scan_seed.py:/opt/tp/scan_seed.py:ro
     read_only: true
     tmpfs: ["/tmp:size=16m"]

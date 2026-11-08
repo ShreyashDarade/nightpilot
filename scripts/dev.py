@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = ROOT / ".env"
-COMPOSE = ROOT / "deploy" / "docker" / "docker-compose.yml"
+COMPOSE = ROOT / "deploy" / "dev" / "docker-compose.yml"
 
 
 def load_env() -> dict[str, str]:

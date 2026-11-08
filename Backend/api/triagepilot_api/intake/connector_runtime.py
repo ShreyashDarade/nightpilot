@@ -3,7 +3,7 @@
 Shape of one poll (never holds a database write lock while it waits for the network):
 
 1. short read: load the connector, its secret (read at EVERY poll, so a rotated or revoked credential takes effect on the next one) and cursor;
-2. network: :func:`tp_connectors.polling.poll` through the SSRF-guarded client;
+2. network: :func:`triagepilot.connectors.polling.poll` through the SSRF-guarded client;
 3. one write transaction: ingest what was fetched (the normal ``ingest_batch``: raw preservation, hash de-duplication, normalization, scoring),
    move the cursor to exactly what was handed over, update the health, audit state transitions.
 
@@ -21,10 +21,10 @@ from typing import Any
 
 import httpx
 from sqlalchemy import select
-from tp_connectors import polling
-from tp_connectors.polling import Cursor, PollOutcome, SourceError
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.connectors import polling
+from triagepilot.connectors.polling import Cursor, PollOutcome, SourceError
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core import net_guard
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import system_session, tenant_session
@@ -46,7 +46,7 @@ PULL_TYPES = tuple(polling.SOURCES)
 MIN_INTERVAL_S = 15
 BACKOFF_BASE_S = 30
 BACKOFF_MAX_S = 900
-BATCH = 500  # tp_ingestion.MAX_BATCH_EVENTS
+BATCH = 500  # triagepilot.ingestion.MAX_BATCH_EVENTS
 
 _client_factory: Callable[[dict[str, Any]], httpx.Client] | None = None
 

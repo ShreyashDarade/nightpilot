@@ -1,7 +1,7 @@
 /**
  * What each console capability needs from the API's effective permission list (GET /v1/me -> permissions).
  * The console never decides access from a role name: `can()` asks whether the API says the signed-in user holds these
- * permissions. Every entry names the permission the corresponding backend route requires (Backend/authz/tp_authz/rbac.py,
+ * permissions. Every entry names the permission the corresponding backend route requires (Backend/authz/triagepilot/authz/rbac.py,
  * ctx.require(...) in Backend/api/triagepilot_api/routes). tests/contract/test_ui_permissions.py checks, on every run, that
  * each capability is mapped, each permission string exists in the backend, and each one is enforced by at least one route.
  *

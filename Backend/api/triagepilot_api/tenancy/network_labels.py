@@ -3,7 +3,7 @@
 The risk engine matches the EXACT ip string of an event's source address against ``Entity(kind="ip", labels=[...])`` in the score context; it does no CIDR matching. So the
 tenant's entries (an address or a CIDR) are expanded here, at score time, into one labelled ip entity per alert ip entity that falls inside an entry. Stored events are never
 relabelled: a label applies to the next scoring of an alert, and removing one never re-fires an old alert. Entries are validated strictly (a typo in a label would silently
-disable an exemption): the labels come from ``tp_risk_engine.SOURCE_LABELS``, an address range may not be wider than /16 (IPv4) or /48 (IPv6), an entry may expire.
+disable an exemption): the labels come from ``triagepilot.risk_engine.SOURCE_LABELS``, an address range may not be wider than /16 (IPv4) or /48 (IPv6), an entry may expire.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.db.models import TenantPolicyRow
 
@@ -25,7 +25,7 @@ SPRAY_PACK = "spray-signal-1.5"
 
 def source_labels() -> tuple[str, ...]:
     try:
-        from tp_risk_engine import SOURCE_LABELS
+        from triagepilot.risk_engine import SOURCE_LABELS
 
         return tuple(SOURCE_LABELS)
     except ImportError:

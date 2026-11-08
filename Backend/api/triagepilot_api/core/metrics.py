@@ -138,8 +138,8 @@ def connector_snapshot() -> dict[str, list]:
     up: list[tuple[str, str, int]] = []
     try:
         from sqlalchemy import func, select
-        from tp_telemetry import utcnow
 
+        from triagepilot.telemetry import utcnow
         from triagepilot_api.db.base import system_session, tenant_session
         from triagepilot_api.db.models import ConnectorRow, RawEventRow, TenantRow
 

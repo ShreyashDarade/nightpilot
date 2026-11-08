@@ -29,9 +29,9 @@ from urllib.parse import parse_qsl, quote, urlparse
 import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from tp_telemetry import GENESIS_HASH, compute_audit_hash, new_id, utcnow
-from tp_telemetry.audit_chain import canonical_json
 
+from triagepilot.telemetry import GENESIS_HASH, compute_audit_hash, new_id, utcnow
+from triagepilot.telemetry.audit_chain import canonical_json
 from triagepilot_api.core import metrics, net_guard
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import system_session, tenant_session
@@ -72,7 +72,7 @@ class SinkError(Exception):
 def event_dict(r: AuditEventRow, pos: int, prev_hash: str, hash_: str) -> dict[str, Any]:
     """One chained event as shipped: its fields exactly as hashed, its place in the chain (``pos``) and the link (``prev_hash``/``hash``). ``seq`` is the event's identity;
     the chain order is ``pos`` (a late-committing transaction can hold a lower seq than an event chained before it)."""
-    from tp_telemetry import iso_z
+    from triagepilot.telemetry import iso_z
 
     return {"seq": r.seq, "pos": pos, "id": r.id, "tenant_id": r.tenant_id, "actor": r.actor, "action": r.action, "resource": r.resource, "result": r.result,
             "timestamp": iso_z(r.timestamp), "correlation_id": r.correlation_id, "source_ip": r.source_ip, "details": r.details, "prev_hash": prev_hash, "hash": hash_}

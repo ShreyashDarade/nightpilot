@@ -1,5 +1,5 @@
 {{- $fn := include "tp.fullname" . -}}
-# SNI allowlist gateway (image built from deploy/docker/Dockerfile.egress): TLS passthrough to the supported model
+# SNI allowlist gateway (image built from deploy/prod/egress/Dockerfile): TLS passthrough to the supported model
 # providers only; it never decrypts, and an unlisted SNI name gets no upstream.
 apiVersion: apps/v1
 kind: Deployment
@@ -63,7 +63,7 @@ spec:
         - name: agent-collector
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["python", "-m", "tp_connectors.agent_collector"]
+          command: ["python", "-m", "triagepilot.connectors.agent_collector"]
           env:
             - {name: TP_COLLECTOR_API_URL, value: {{ $collectorUrl | quote }}}
             {{- if .Values.agentCollector.allowInsecureHttp }}

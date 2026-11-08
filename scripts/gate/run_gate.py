@@ -41,7 +41,7 @@ PYTEST = ["uv", "run", "pytest", "-o", "addopts=", "-p", "no:cacheprovider"]
 # 2 hours with a CPU core at 100%). It is then aborted (SIGABRT first: the faulthandler writes the Python stack of every thread into the step log, then SIGKILL) and the step is FAILED with the
 # reason, so a hang can never hold the gate for hours. pytest prints a progress character per test, so a healthy suite is never quiet for 20 minutes; TP_GATE_STALL_S overrides (seconds, 0 = off).
 STALL_S = int(os.environ.get("TP_GATE_STALL_S", "1200"))
-OBFUSCATION_MODULE = ROOT / "Backend" / "detectors" / "tp_detectors" / "supply_chain" / "repo_scanner" / "obfuscation.py"
+OBFUSCATION_MODULE = ROOT / "Backend" / "detectors" / "triagepilot" / "detectors" / "supply_chain" / "repo_scanner" / "obfuscation.py"
 OBFUSCATION_TEST = "tests/backend/detectors/test_repo_scanner_obfuscation.py"
 
 # real-capture tests that Defender makes unreadable on a Windows dev host (the Linux container runs them)

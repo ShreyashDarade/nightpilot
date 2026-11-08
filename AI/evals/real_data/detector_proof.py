@@ -1,4 +1,4 @@
-"""Run the threat detectors (Backend/detectors, tp_detectors) over REAL captures and record every finding with its evidence.
+"""Run the threat detectors (Backend/detectors, triagepilot.detectors) over REAL captures and record every finding with its evidence.
 
     python -m evals.real_data.detector_proof [--pools dev_atomics,dev_apt3,atomics_wider,evtx_all] [--only <capture substring>] [--out AI/evals/reports/detectors_real_data.json]
 
@@ -25,10 +25,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "datasets"))
 
-from tp_detectors import REGISTRY, InMemoryStateBackend, run_detectors  # noqa: E402
-from tp_normalization import normalize  # noqa: E402
-
 from evals.real_data import rule_fixtures as F  # noqa: E402
+from triagepilot.detectors import REGISTRY, InMemoryStateBackend, run_detectors  # noqa: E402
+from triagepilot.normalization import normalize  # noqa: E402
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "detectors_real_data.json"
 SCHEMA = "detectors-real-data-1"

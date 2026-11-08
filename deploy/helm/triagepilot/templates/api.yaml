@@ -30,7 +30,7 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-        runAsUser: {{ .Values.runAsIds.app }}   # the image's USER is the NAME `app`: with runAsNonRoot the kubelet refuses a name it cannot resolve to a number, so the uid is stated (Dockerfile.api: useradd --uid 10001)
+        runAsUser: {{ .Values.runAsIds.app }}   # the image's USER is the NAME `app`: with runAsNonRoot the kubelet refuses a name it cannot resolve to a number, so the uid is stated (api/Dockerfile: useradd --uid 10001)
         runAsGroup: {{ .Values.runAsIds.app }}
         fsGroup: {{ .Values.runAsIds.app }}   # the shared blob volume must be writable by this uid
       {{- if .Values.egressGateway.repoHosts }}

@@ -166,6 +166,7 @@ class Settings(BaseSettings):
     public_url: str | None = None  # the externally visible https origin of the console/API
     build_commit: str | None = None  # TP_BUILD_COMMIT: the git commit the image was built from (a build argument baked into the image); shown by GET /v1/admin/platform-status
     build_time: str | None = None  # TP_BUILD_TIME: when it was built (ISO 8601), same source
+    redteam_report: str | None = None  # TP_REDTEAM_REPORT: the red-team result file the AI-agent-safety page reads. The prod image sets /app/AI/evals/reports/redteam_expanded.json (the one file it ships); a set path is used as it is (a missing file = "off"), unset = a source checkout's AI/evals/reports/ found by walking up from the package
     backup_status_url: str | None = None  # TP_BACKUP_STATUS_URL: the scheduled dump service's metrics endpoint (http://backup:9188/metrics in the prod compose); unset = not reported
     oidc_issuer: str | None = None  # OIDC provider issuer URL; unset = OIDC disabled
     oidc_client_id: str | None = None

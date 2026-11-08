@@ -13,7 +13,7 @@ down_revision = '0010'
 branch_labels = None
 depends_on = None
 
-RECOMMENDED = {"investigation": 75, "report_narration": 60, "hunt_ranking": 30}  # == tp_model_gateway.RECOMMENDED_TIMEOUT_S at this revision
+RECOMMENDED = {"investigation": 75, "report_narration": 60, "hunt_ranking": 30}  # == triagepilot.model_gateway.RECOMMENDED_TIMEOUT_S at this revision
 
 
 def upgrade() -> None:

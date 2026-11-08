@@ -64,7 +64,7 @@ class Investigator(Protocol):
 
 
 class ReportNarrator(Protocol):
-    """AI plane: write a cited executive summary for a report. Implemented by tp_investigations (or a sibling).
+    """AI plane: write a cited executive summary for a report. Implemented by triagepilot.investigations (or a sibling).
 
     ``facts`` are backend-computed metric keys -> values and evidence summaries; the narrator may only state
     what they support, and must cite metric keys (e.g. "metrics.sla_breaches") or evidence ids.

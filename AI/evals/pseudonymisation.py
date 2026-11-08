@@ -20,16 +20,15 @@ import json
 import re
 from typing import Any
 
-from tp_investigations import prompts, run_investigation_full
-from tp_model_gateway import HttpPool, build_run_gateway
-from tp_model_gateway.pseudonym import _TOKEN, MIN_LENGTH, entities_from_evidence
-from triagepilot_schemas import RunContext
-
 from evals.expanded import load_scenarios
 from evals.fake_tools import FakeEvidenceTools
 from evals.provider_contract import KEY, settings_for
 from evals.provider_fakes import FakeProvider
 from evals.scenarios import T0
+from triagepilot.investigations import prompts, run_investigation_full
+from triagepilot.model_gateway import HttpPool, build_run_gateway
+from triagepilot.model_gateway.pseudonym import _TOKEN, MIN_LENGTH, entities_from_evidence
+from triagepilot_schemas import RunContext
 
 TENANT = "tnt_pseudo"
 ALL_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge"]

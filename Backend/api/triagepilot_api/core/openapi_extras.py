@@ -228,8 +228,7 @@ def declare_permissions(app: FastAPI, schema: dict[str, Any]) -> None:
     """State, in every operation's description, the ONE permission its handler requires and which roles hold it. Both come from the code that enforces them: the permission is read from the
     handler's ``ctx.require(Permission.X, ...)`` (the same reading that makes a forbidden caller get 403 before 422, ``route_permission``) and the roles from the RBAC table the runtime uses, so
     the text cannot drift from behaviour. An operation that requires several permissions or decides conditionally keeps the description its author wrote."""
-    from tp_authz import PERMISSIONS_BY_ROLE
-
+    from triagepilot.authz import PERMISSIONS_BY_ROLE
     from triagepilot_api.auth.request_context import route_permission
 
     for route, path in _api_routes(app):

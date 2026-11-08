@@ -32,6 +32,7 @@ for k, v in {"TP_ENV": "test", "TP_DATABASE_URL": f"sqlite:///{(TMP / 'ex.db').a
 sys.path.insert(0, str(REPO / "tests" / "contract"))
 
 from fastapi.testclient import TestClient  # noqa: E402
+
 from triagepilot_api.main import app  # noqa: E402
 from triagepilot_api.seed import ROLE_ACCOUNTS, seed, seed_demo_case  # noqa: E402
 

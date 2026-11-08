@@ -394,7 +394,7 @@ class AlertRow(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # score carries route:human_review (the review queue is a SQL filter on this)
     detection: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # a rule alert: {kind, rule_id, sigma_id, rule_version, level, runtime_version}; NULL for alerts of a SIEM source
     score_inputs: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # asset context + intel matches the CURRENT score used (FR-007: reproduce it later)
-    score_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # tp_risk_engine.AlertScoreState: scoring a new occurrence is O(1), not O(events)
+    score_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)  # triagepilot.risk_engine.AlertScoreState: scoring a new occurrence is O(1), not O(events)
     priority_override: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     correlation_reasons: Mapped[list[str]] = mapped_column(JSONType, default=list)
     search_text: Mapped[str] = mapped_column(Text, default="")

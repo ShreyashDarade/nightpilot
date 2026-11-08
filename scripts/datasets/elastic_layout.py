@@ -4,7 +4,7 @@ TriagePilot's Elastic connector (type `elastic`, api `elasticsearch`) reads `.al
 (`@timestamp`, `kibana.alert.uuid`). The compose stack has no Elasticsearch/Kibana detection engine, so no document of that shape ever arrives by itself. This module
 turns the SAME real events and the SAME rule table as the Wazuh direct mode (scripts/datasets/replay.py + windows_event_rules.json: selection, rule name, level) into
 flat-dotted-key documents with the field names the engine writes (`kibana.alert.*`, ECS `host.*`, `user.*`, `process.*`, `source.*`, `event.*`, `winlog.*`), so the connector
-and Connectors-MCP/normalization/tp_normalization/elastic.py read them as they read a real deployment's alerts.
+and Connectors-MCP/normalization/triagepilot/normalization/elastic.py read them as they read a real deployment's alerts.
 
 What it is: a LOADER with an Elastic-shaped output. Mode label: "real events in the engine's layout (no Kibana in the stack)".
 What it is NOT:
@@ -37,7 +37,7 @@ import replay  # noqa: E402  - the shared selection and rule table; read-only us
 MODE_LABEL = "real events in the engine's layout (no Kibana in the stack)"
 
 # Elastic's severity enum is low / medium / high / critical (no "informational"). The label comes from the rule level with the SAME thresholds as the repo's own Wazuh
-# normalizer (tp_normalization.wazuh._LEVEL_LABEL: >=15 critical, >=12 high, >=7 medium, >=4 low, below that "informational"), so one rule level means the same severity
+# normalizer (triagepilot.normalization.wazuh._LEVEL_LABEL: >=15 critical, >=12 high, >=7 medium, >=4 low, below that "informational"), so one rule level means the same severity
 # whichever connector carried it; "informational" has no Elastic value and folds into low. Risk scores are Kibana's documented defaults per severity (21 / 47 / 73 / 99).
 _SEVERITY = ((15, "critical", 99), (12, "high", 73), (7, "medium", 47), (0, "low", 21))
 

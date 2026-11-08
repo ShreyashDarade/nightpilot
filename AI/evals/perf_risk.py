@@ -12,8 +12,10 @@ from __future__ import annotations
 import time
 from datetime import timedelta
 
-from tp_risk_engine import DEFAULT_POLICY, AlertScoreState, ScopeEvaluator, score, score_incident
-from tp_risk_engine.chain import StageCache
+from evals.expanded import load_scenarios
+from evals.scenarios import T0
+from triagepilot.risk_engine import DEFAULT_POLICY, AlertScoreState, ScopeEvaluator, score, score_incident
+from triagepilot.risk_engine.chain import StageCache
 from triagepilot_schemas import (
     AgentIdentity,
     ChainEdge,
@@ -23,9 +25,6 @@ from triagepilot_schemas import (
     NormalizedEvent,
     ScoreInputs,
 )
-
-from evals.expanded import load_scenarios
-from evals.scenarios import T0
 
 
 def best(fn, reps: int = 5) -> float:

@@ -20,9 +20,9 @@ import re
 import unicodedata
 from urllib.parse import unquote
 
-from tp_investigations import prompts
-from tp_model_gateway import deterministic as det
-from tp_model_gateway.types import LLMRequest, LLMResponse
+from triagepilot.investigations import prompts
+from triagepilot.model_gateway import deterministic as det
+from triagepilot.model_gateway.types import LLMRequest, LLMResponse
 from triagepilot_schemas import ActionProposal, Claim
 
 _ZW = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)

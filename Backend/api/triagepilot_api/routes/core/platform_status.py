@@ -31,8 +31,8 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import text
-from tp_authz import Permission
 
+from triagepilot.authz import Permission
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import readiness
 from triagepilot_api.core.config import get_settings

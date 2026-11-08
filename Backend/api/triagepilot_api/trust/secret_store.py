@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.db.models import TenantSecretRow
 from triagepilot_api.trust import secrets_box
 

@@ -22,9 +22,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
-from triagepilot_schemas import Evidence, RunContext
 
 from triagepilot_api.investigations import ai_plane
+from triagepilot_schemas import Evidence, RunContext
 
 log = logging.getLogger("triagepilot.worker")
 app = FastAPI(title="TriagePilot investigation worker", docs_url=None, redoc_url=None, openapi_url=None)
@@ -121,7 +121,7 @@ def _build_gateway(req: RunRequest) -> Any:  # noqa: ANN401
         return None
     key = ai.pop("api_key", None)
     try:
-        from tp_model_gateway import build_run_gateway
+        from triagepilot.model_gateway import build_run_gateway
         from triagepilot_schemas import AISettings
 
         return build_run_gateway(

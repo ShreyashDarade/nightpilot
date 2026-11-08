@@ -13,8 +13,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BeforeValidator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import canonical_json, utcnow
 
+from triagepilot.telemetry import canonical_json, utcnow
 from triagepilot_api.auth.request_context import RequestContext
 from triagepilot_api.core.envelope import wrap
 from triagepilot_api.core.errors import ApiError, not_found

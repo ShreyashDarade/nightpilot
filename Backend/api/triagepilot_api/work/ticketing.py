@@ -29,9 +29,9 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from tp_connectors import ticketing
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.connectors import ticketing
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core import net_guard
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.errors import ApiError

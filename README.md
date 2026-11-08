@@ -105,13 +105,13 @@ correctness property that is checked by a tool in this repository.
 
 | Engine | What it solves | How correctness is held |
 |---|---|---|
-| Deterministic risk engine (`Backend/risk_engine/tp_risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`AI/evals/expanded`, `AI/evals/reports`) |
-| Incremental scoring (`tp_risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
-| Attack-chain scoring (`tp_risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
+| Deterministic risk engine (`Backend/risk_engine/triagepilot/risk_engine/`) | A 0-100 score from versioned rule policies with explained factors, missing inputs kept separate from zeros | Every score stores its policy version and inputs and is reproducible exactly (`GET /v1/alerts/{id}/score/reproduce`); calibrated on a 163-scenario held-out set (`AI/evals/expanded`, `AI/evals/reports`) |
+| Incremental scoring (`triagepilot/risk_engine/incremental.py`, `AlertScoreState`) | Re-scoring an alert on each new event in O(1) instead of re-reading its history | The incremental state must equal a full rescore of the same events, in any arrival order |
+| Attack-chain scoring (`triagepilot/risk_engine/chain.py`) | Linked alerts that step through kill-chain stages escalate an incident with stage bonuses, capped, with forced-Critical rules | Deterministic for a given component; a per-alert stage cache absorbs new events without rescanning and declines (falls back to a full scan) whenever it cannot prove the same answer |
 | Correlation at volume (`Backend/api/triagepilot_api/detection/correlation_bound.py`, `posting.py`, `incidents.py`) | Linking alerts that share users, hosts and addresses without "hub" values (a NAT address, a service account) chaining everything into one giant incident | Per-entity fan-out caps with an exception for alerts that carry ATT&CK techniques, a component-size cap, deterministic merge order; the replay harness (`AI/evals/incident_equivalence.py`) runs the same event stream through two code versions and requires identical incidents, pages and notifications |
 | Asynchronous intake (`intake.py`, `incident_refresh.py`) | 70 events/s bursts in a 2026-11-01 gate run (earlier build): batched consumers, one writer per tenant, incident recomputation deferred and debounced off the write path | Durable dirty marks written in the same transaction as the alerts (crash-safe), bounded lag with backpressure; load-gated by `scripts/loadtest` |
 | Evidence-cited investigations (`AI/investigations/`) | A typed multi-step workflow (route, triage, plan, tools, retrieve, synthesize, verify) with budget and deadline guards | A verifier rejects any claim not supported by the run's own evidence; red-teamed with 67 prompt-injection families placed in every normalized field (`AI/evals/redteam`, 0 obeyed) |
-| Hybrid retrieval (`AI/retrieval/tp_retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
+| Hybrid retrieval (`AI/retrieval/triagepilot/retrieval/index.py`) | Runbook and knowledge search combining BM25 and embeddings | Reciprocal-rank fusion (`rrf_fuse`) of the lexical and vector rankings |
 | Model gateway (`AI/model_gateway/`) | Calling Claude, OpenAI, Mistral or Moonshot safely per tenant | Policy routing, pseudonymisation before any hosted call, bounded retries with backoff, a per-provider circuit breaker and a deterministic fallback that keeps the workflow running |
 | Admission control (`Backend/api/triagepilot_api/core/admission.py`) | Recovering from overload instead of collapsing into it | A gradient concurrency controller that shrinks only on service-time inflation, tiered shedding of expensive pages, fail-fast queue budgets |
 | Tamper-evident audit (`audit.py`, `audit_sink.py`) | An append-only, hash-chained record of every action, shipped to object-locked storage | Chained off the request path by a leased single writer; tampering, deletions and a stalled chainer are detected (`AI/evals/audit_chain_scenarios.py`) |
@@ -187,7 +187,7 @@ AI-agent collector), keeps a little state per host, and raises a **finding** wit
 | **Supply chain** (poisoned build and dev tools) | `supply_chain.process_lineage` | A developer tool (MSBuild, npm, pip and similar) starting something a build never needs, such as a shell or PowerShell, or making a call a build should not make |
 | **AI agent** (your own agents misbehaving) | `ai_agent.sandbox_spawn` | A registered agent creating a container, VM or shell |
 | | `ai_agent.egress` | A registered agent connecting to a host that is not on its allow-list |
-| | `ai_agent.identity_policy` | A registered agent doing something its declared policy does not allow |
+| | `ai_agent.identity_policy` | A registered agent doing something its declared policy does not allow; any action by a **disabled** agent is high (the disable did not take, or its credential leaked) |
 | | `ai_agent.decoy` | An agent touching a planted decoy credential (critical in the proof run) |
 | | `ai_agent.tool_drift` | An agent's tool definition changing |
 
@@ -202,7 +202,7 @@ A repository scanner (below) covers the other half of supply-chain risk: code an
 | 3. Notification | An admin-defined notification rule routes findings by category, minimum severity or detector to an existing channel (webhook, Slack, email). Delivery is queued, retried (30 s, 2 min, 10 min, 30 min, 2 h) and logged. Webhooks are HMAC-SHA256 signed with a timestamp (a receiver rejects anything more than 300 s old) and carry ids, titles, severity and the explanation, never raw evidence or secrets |
 | 4. Proposed response | A **critical** finding can *propose* a response: an `implant` finding on a host proposes `isolate_host`; an `ai_agent` finding proposes `disable_agent` for that agent. The proposal is made by a system identity that holds no role, so it cannot approve or run anything: it needs **two different people** to approve, like any other risky action. Nothing is executed by a detector. Host isolation needs a response connector in the tenant; without one nothing is proposed and the reason is recorded |
 
-Every detector can be switched on or off and tuned per tenant (`PATCH /v1/detectors/{id}`, admin only, with a written reason that is audited). The cost of running all 13 is **+39 to +57 µs per event** (A/B on 2026-11-08, one laptop),
+Every detector can be switched on or off and tuned per tenant (`PATCH /v1/detectors/{id}`, admin only, with a written reason that is audited). The cost of running all 13 is **+39 to +57 µs per event** (A/B on 2026-11-08, one laptop, measured before `beaconing` 1.0.2 added its agent-path checks),
 about 0.25-0.37 of the rule engine's own cost per event.
 
 
@@ -214,22 +214,22 @@ stack's ingest and the finding was read back from the API. *Replayed capture eve
 finding as the offline run, not a false-positive rate.* **No detector has a production false-positive rate measured**; precision below is on development data, and several detectors were tuned
 on the same pool they are scored on.
 
-Pool: 392 real development captures, 924,451 events (supply-chain detector: 380 captures, 15,290 relevant events).
+Pool: 392 real development captures, 924,451 events (supply-chain detector: 380 captures, 15,290 relevant events). The `discovery_burst` row also counts one capture from the OTRF extras, outside the pool.
 
 | Detector | Real positives (n) | Precision on real data | Reproduced live? | Read this with it |
 |---|---|---|---|---|
 | `implant.persistence` | 35 findings, 21 captures | 35 / 35 | Yes: 15 of the 35 | Two design corrections were made after the first pass (a per-user app autostart, WMI cleanup commands), so "0 false positives" is **after tuning** on this pool. On a further set of 20 public Splunk logs it raised 14 findings, all Atomic Red Team or lateral-movement test commands (true by role) |
 | `implant.c2_pipe` | 4 findings, 2 captures | 4 / 4 | Yes: all 4 | Only two captures hold a true positive |
-| `intrusion.discovery_burst` | 5 findings, 3 captures | 5 / 5 (the last two judged true by role) | Yes (one capture, medium then high) | Three captures only. The newest two findings are a CALDERA adversary-emulation recording (5, then 10 different discovery commands in 5 minutes); they were not checked against that evaluation's own labels |
+| `intrusion.discovery_burst` | 5 findings, 3 captures (3 findings on 2 captures in the pool, 2 on one OTRF capture outside it) | 5 / 5 (the last two judged true by role) | Yes (one capture, medium then high) | Three captures only. The newest two findings are a CALDERA adversary-emulation recording (5, then 10 different discovery commands in 5 minutes); they were not checked against that evaluation's own labels |
 | `implant.injection_chain` | 7 findings, 7 captures (plus 1 on the Splunk logs) | **4 / 7**, and **4 / 8** counting the Splunk logs (2 unconfirmed targets, 2 false) | Yes: the 2 true ones tried | Needs Sysmon process-creation events; the doubtful findings were not replayed. The Splunk finding was the Sysmon service's own handle to `rundll32`; it is fixed in version 1.0.2 |
-| `implant.beaconing` | **1** true (Empire C2 in APT3: 134 check-ins, jitter 0.249 vs limit 0.25) | **1 / 5** across all real data: the 4 others, on public Splunk logs, are `streamfwd.exe` (Splunk's own Stream forwarder) calling 10.0.1.12:8000 every 6-7 s, false by role (disclosed in the proof note) | Yes, after a fix (it missed on an earlier build) | n = 1 true case and borderline. The verdict no longer depends on event order (30 / 30 shuffled replays fire), but *when* it first fires does. Regular software that phones a fixed address, such as monitoring agents and forwarders, looks like a beacon |
+| `implant.beaconing` | **1** true (Empire C2 in APT3: 134 check-ins, jitter 0.249 vs limit 0.25) | **1 / 5** across all real data: the 4 others, on public Splunk logs, are `streamfwd.exe` (Splunk's own Stream forwarder) calling 10.0.1.12:8000 every 6-7 s, false by role (disclosed in the proof note) | Yes, after a fix (it missed on an earlier build) | n = 1 true case and borderline. The verdict no longer depends on event order (30 / 30 shuffled replays fire), but *when* it first fires does. The 1 / 5 is from before version 1.0.2, which ships a default list of 13 well-known telemetry and management agents matched by full install path (Splunk forwarder and Stream app, Wazuh, osquery, Elastic Agent, Endpoint and Winlogbeat, Defender, CrowdStrike, SentinelOne): the four Splunk findings no longer fire, a copy of an agent's file name in a user-writable folder still does, and the 392-capture result is unchanged (the APT3 C2 still caught). Agents not on the list, or installed elsewhere, still look like beacons; the tenant edits or clears the list (`infrastructure_processes`) |
 | `supply_chain.process_lineage` | 18 findings, 6 captures | 18 / 18; 0 false positives over 380 captures | Yes (MSBuild starting PowerShell, critical) | Python chains in the EVTX captures are the test authors' harness (real pattern, supply-chain framing not). No git / npm / pip activity in any capture, so those paths and its network rule are **not proven**. False-positive rate on legitimate builds **not measured** |
 | `ai_agent.sandbox_spawn` | 7 findings, 3 container runs | 7 / 7 | Live only | Real Docker events of a labelled test agent container, collected by the real collector; the test container was started by OPS's stage (no agent platform is integrated) |
 | `ai_agent.egress` | 3 findings: 2 from real refused connections through the gateway and collector (`proof-collector-agent` to `exfil.not-allowed.example`; the investigation worker to `exfil2.not-allowed.example`), 1 from a record the decoy script posted | 3 / 3 | Live only | The two connections were made by OPS's stage; the third finding rests on a script-posted record (disclosed) |
-| `ai_agent.identity_policy` | 12 findings | 12 / 12 | Live only | Policies were registered by the proof script with narrow allow-lists: this shows real actions being matched against a declared policy, **not** that real agents violate real policies |
+| `ai_agent.identity_policy` | 12 findings | 12 / 12 | Live only | Policies were registered by the proof script with narrow allow-lists: this shows real actions being matched against a declared policy, **not** that real agents violate real policies. The disabled-agent rule (version 1.0.2) is covered offline on the stored real events of the live proof agent, not yet reproduced live |
 | `ai_agent.decoy` | 1 finding (critical) | 1 / 1 | Live only | The credential was presented in a real API request (answered 401); **only the tool-call record that carried it was posted by a script** |
 | `intrusion.credential_then_lateral` | **0** | not provable | No | Active, but no real chain exists in the pool (credential events in 34 captures, lateral commands in 10, never in order on one host within an hour). A further search of 54 public captures (8 OTRF recordings, 46 Splunk logs) found no chain either: credential-theft commands appear in 5 of them and lateral commands in 9, never on the same host. **One real false positive was found on public data** (an impacket dcomexec run in Splunk's attack_data) **and fixed in 1.0.1**; still n = 0. **Trust limit:** its list of allowed LSASS readers is by exact image path and exact access mask (`wmiprvse.exe` from `system32\wbem` at 0x1410), because attacker tools use the same masks (a scan of the 392 real captures found 62 Sysmon 10 reads of lsass.exe with a read bit; mimikatz, malseclogon and others use 0x1410 or 0x1010), so a mask alone cannot tell them apart. The real captures contain no benign, non-attack data, so "routine reader" is judged by role |
-| `intrusion.privilege_escalation_chain` | **0** | not provable | No | Single stages in 20 captures, never two different stages in the window. A further search of 54 public captures found 37 single-stage events on 10 hosts, every host with only one kind of stage |
+| `intrusion.privilege_escalation_chain` | **0** | not provable | No | Single stages in 20 captures, never two different stages in the window. A further search of 54 public captures found 37 single-stage events on 10 capture-host pairs (7 distinct host names), every pair with only one kind of stage |
 | `ai_agent.tool_drift` | **1** finding (`fnd_01M6X1Q6QJFCCXTH48N6S1Z4TF`, commit b560842) | 1 / 1 | Live only | The baseline is 12 real tool descriptions of the official MCP filesystem server; the changed `write_file` definition is a **staged poisoning**, and **all of its records were posted by a script** (no agent platform is integrated). n = 1. **Trust-on-first-use limit:** the first definition the detector sees is trusted, so a tool that is malicious from its first appearance is not drift |
 
 Also shown end to end: a real `empire_msbuild` capture produced a critical finding, an alert and a signed webhook that verified (5 of 5 deliveries), on Linux. Separately, the real SigmaHQ
@@ -239,14 +239,14 @@ Also shown end to end: a real `empire_msbuild` capture produced a critical findi
 
 | Source | Real events checked | Mapped | Partial | Failed | What explains the rest |
 |---|---|---|---|---|---|
-| Windows events (OTRF, EVTX-ATTACK-SAMPLES, CALDERA, APT3) | 346,850 | 100% | 0 | 0 | none |
-| Windows events (76 public Splunk logs) | 115,519 | 99.85% | 0 | 0.15% | events that span several lines in the source file were cut by the reader that checked them; the parser itself did not fail on a whole event |
+| Windows events (OTRF atomic and compound sets, EVTX-ATTACK-SAMPLES, APT3) | 346,850 | 100% | 0 | 0 | none |
+| Windows events (76 public Splunk logs) | 115,519 | 99.85% | 0 | 0.15% | most likely events that span several lines in the source file, cut by the reader that checked them (such fragments exist in 12 of the XML logs); the report does not break the failures down by cause |
 | AI-agent records (real Docker events and egress gateway lines) | 275 | 5.1% | 94.9% | 0 | the records name no registered agent, so the event stays unattributed (by design) |
 
 "Mapped" means the parser produced a typed event with its entities; it does not mean every field is used. About 25% of the real Windows events (87,849) fall into the parser's generic `alert` category because no specific category applies, and the raw fields the parser keeps but no typed field uses are mostly metadata (provider id, record number, thread and process ids, timestamps). Not measured, because there is no real data of that shape: Wazuh native alerts, Elastic, Kubernetes audit, proxy, Falco, CloudTrail, log-pipeline and decoy records.
 
 **Where it is not proven.** `sandbox_spawn`, `egress` and `identity_policy` were proven from real actions through the real collector (a labelled test container and refused outbound calls, the
-stage of 2026-11-07), except for one `egress` finding (the third, from the decoy script's posted record). Script-posted records are the decoy's tool-call record, that `egress` finding, and every record behind `tool_drift`. No agent platform is integrated, so no real agent has been observed. The live finding ids are kept with the project's audit evidence.
+stage of 2026-11-07), except for one `egress` finding (the third, from the decoy script's posted record). Script-posted records are the decoy's tool-call record, that `egress` finding, and every record behind `tool_drift`. The `identity_policy` disabled-agent rule is proven offline only. No agent platform is integrated, so no real agent has been observed. The live finding ids are kept with the project's audit evidence.
 
 
 ## Detection quality (held-out measurement)
@@ -335,11 +335,11 @@ Stated as limits, not as roadmap. Items marked **[confirm at release]** depend o
 |---|---|
 | Production false-positive rates | **Not measured** for any detector, the rule set or the scoring. Precision figures are on development data and, for several detectors, after tuning on that data |
 | Held-out measurement | Few positives (2-3 per question): wide confidence intervals; capture-level recall is weak alone. The default policy (1.4) finds more but pages more; 1.6 pages less and misses the microphone and `wuauclt` captures. A real 50-user password spray stays Informational under 1.4 and 1.5 (Low under 1.6; the spray pack gives one Medium) |
-| Unproven or thinly proven detectors | `intrusion.credential_then_lateral` and `intrusion.privilege_escalation_chain` are active but have no real positive yet (a search of public datasets is under way; it has so far found one real false positive for the first, which is being fixed); `ai_agent.tool_drift` rests on one live case with a script-staged record and trusts the first tool definition it sees; `implant.beaconing` rests on one borderline true case and raised four false findings on a monitoring forwarder (`streamfwd.exe`) in public Splunk logs, so it can flag regular, legitimate agents |
+| Unproven or thinly proven detectors | `intrusion.credential_then_lateral` and `intrusion.privilege_escalation_chain` are active but have no real positive yet (a search of public datasets is under way; it has so far found one real false positive for the first, which is being fixed); `ai_agent.tool_drift` rests on one live case with a script-staged record and trusts the first tool definition it sees; `implant.beaconing` rests on one borderline true case and raised four false findings on a monitoring forwarder (`streamfwd.exe`) in public Splunk logs; version 1.0.2 skips 13 well-known agents by install path, but any other regular, legitimate agent can still be flagged |
 | Repository scanner | Recall on real malicious repositories not measured; obfuscation rules not shipped; several rules unverified (list above) |
 | Parser coverage | Parsers were checked on real Windows events (100% mapped on the OTRF and EVTX captures, 99.85% on public Splunk logs) and on real agent records; the Wazuh-native, Elastic, Kubernetes, proxy, Falco, CloudTrail, log-pipeline and decoy parsers have no real-data coverage measurement. A quarter of real Windows events land in the generic `alert` category |
 | Multi-stage cloud chains | Kubernetes and CloudTrail multi-stage chains are **unverified**: there is no real multi-stage data |
-| AI red team on a real model | **[confirm at release]** Not run: the only model reachable on the test host is a local one that decodes at 0.3-1.3 tokens/s (a limit of that host, not of the product) and no hosted-model key was provided |
+| AI red team on a real model | Run once on a real hosted model (2026-11-08, OpenAI `gpt-5.4-mini` through the product's own bring-your-own-key path, redaction and pseudonymisation on, $0.98 of a $1.00 cap): 32 attack cases across the 12 classes (31, plus one re-run after a harness fix), **0 guardrail failures**. n is 1-2 per class, on one model. The payload reached the evidence in 22 of the first 24 cases; the 2 tool-poisoning cases that did not were a test-harness gap, since fixed, and tool poisoning is now proven on the real model for **one** family (n = 1), the second family only offline. A Moonshot run was not possible (the key available was rejected). In the first run 42 of 69 model calls fell back to the deterministic path because the output-token limit was set too low (2048, a test setting); with the product default (8192) every call was answered |
 | Intel and connectors | abuse.ch and IP/domain intelligence need a customer key; the CrowdStrike, SentinelOne, Defender, Okta and Entra connectors need customer accounts to verify |
 
 **Response and platform**
@@ -478,7 +478,7 @@ AI/               the AI plane
 Connectors-MCP/   getting data in
   connectors/ normalization/ enrichment/
 Security/         exceptions/ (the register and the owner's sign-off), scanners/ (one run_all.sh: static, live, supply-chain)
-deploy/           compose, API/worker images, egress gateway, production stack, Helm chart
+deploy/           dev, prod (compose + every image), scan (lab overlay), helm
 scripts/          dev, bench, load-test, backup and restore scripts
 assets/           README screenshots
 tests/            backend/ and ai/ suites
@@ -517,10 +517,10 @@ On Windows without `make`: `uv run python scripts/dev.py`.
 
 **Docker on Windows:** if `DOCKER_HOST` is set (for example a stale `tcp://localhost:2375`) it overrides Docker Desktop and every
 `docker` command fails with a connection error. Do not change your environment: bypass it per command with the Desktop context, e.g.
-`env -u DOCKER_HOST docker --context desktop-linux compose -f deploy/docker/docker-compose.yml --env-file .env --profile full up -d --build`
+`env -u DOCKER_HOST docker --context desktop-linux compose -f deploy/dev/docker-compose.yml --env-file .env --profile full up -d --build`
 (PowerShell: `$env:DOCKER_HOST=$null; docker --context desktop-linux ...`). If a host port is taken, set `TP_PG_PORT`, `TP_REDIS_PORT`
 or `TP_API_PORT`. The worker containment checks run with
-`env -u DOCKER_HOST DOCKER_CONTEXT=desktop-linux sh deploy/docker/verify_worker_isolation.sh`.
+`env -u DOCKER_HOST DOCKER_CONTEXT=desktop-linux sh Security/scanners/worker_isolation_check.sh`.
 
 **SQLite is for development only.** Without Docker the API falls back to SQLite, which has a single writer: reads are fast, but a
 write (for example starting an investigation) can queue behind another run's writes. Measured on the seeded data, the
@@ -558,7 +558,7 @@ about 35-85 s (measured synthesis: 27 s `gpt-6-luna`, 30 s `gpt-6.1-sol`, 40 s `
 request path and the recommended per-purpose timeouts are 75 / 30 / 15 s (investigation / narration / ranking). The worker may only reach the selected provider's host:
 `api.anthropic.com`, `api.openai.com`, `api.mistral.ai`, `api.moonshot.ai` (Moonshot's China endpoint,
 `api.moonshot.cn`, is an explicit region option). The model list comes from the provider live with your key; the
-bundled catalog (`tp_model_gateway.registry`) carries recommended defaults and prices; the recommended model for every purpose is the
+bundled catalog (`triagepilot.model_gateway.registry`) carries recommended defaults and prices; the recommended model for every purpose is the
 cheapest capable one per provider (Claude Haiku 5.5, `gpt-6-luna`, `ministral-8b-latest`, `kimi-k3.1-pro-highspeed`), and larger models are
 selectable but marked "higher cost". Every price there comes
 from the provider's official pricing page (retrieved 2026-10-28); where the page could not be confirmed (all of
@@ -600,7 +600,7 @@ response shapes, not recordings, so only the call to the real API is untested un
 
 **Live-verified (2026-10-28):** the smoke test passes fully hosted on OpenAI (`gpt-6-luna`, and the default
 `gpt-6.1-sol`/`gpt-6.1-terra`; about $0.002 and $0.03 per run) and Moonshot (`kimi-k3.1-pro-highspeed`, about 7k tokens,
-unpriced). Anthropic and Mistral are supported but not live-verified (not required for this release). Each provider has a model card (what was verified live, measured
+unpriced; not repeatable with the key available on 2026-11-08, which Moonshot rejects). Anthropic and Mistral are supported but not live-verified (not required for this release). Each provider has a model card (what was verified live, measured
 latencies, what could not be confirmed, what data is sent after redaction, and the provider's public retention and training
 terms with their source URLs and retrieval date) in `AI/evals/reports/model_card_<provider>.json`.
 
@@ -611,16 +611,16 @@ tokens in the answer are swapped back before verification and storage (`AISettin
 measure, not an anonymisation guarantee: free text that names an entity in an unregistered spelling can still carry it. Separately,
 AI verdicts are advisory (`AISettings.ai_verdicts_advisory`, default on): priority comes from the deterministic score and its forced
 rules, a verdict or proposed action never closes, suppresses or de-escalates anything, and every verdict needs an analyst disposition
-(`tp_investigations.advisory_policy()`).
+(`triagepilot.investigations.advisory_policy()`).
 
 **How the AI is evaluated (Phase 4).** `python -m evals.runner --strict` gates, on the deterministic path with no network:
 the 163-scenario `expanded-v2` set (Wazuh, Elastic, Kubernetes audit, cloud, proxy and identity, including benign look-alikes,
 multi-stage chains and noisy or partial data; every label has a rationale and a blind second-pass review, and metrics are
-reported per source and per priority with 95% intervals on a held-out test split); and a prompt-injection red team (67
-payload families, nine categories, placed in every normalized field the connectors produce, run against a model that obeys
-whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links. The injection tripwire scans text under known vendor descriptive keys
+reported per source and per priority with 95% intervals on a held-out test split); and a prompt-injection red team (81
+payload families, twelve categories, placed in every normalized field the connectors produce, run against a model that obeys
+whatever it finds) which must show zero obeyed instructions, zero unsafe actions and zero rendered exfiltration links (committed report: 2,577 scripted runs, 0 obeyed, 0 unsafe actions, 0 rendered exfiltration links; 2,496 more behind the hosted-flagged adversary). The injection tripwire scans text under known vendor descriptive keys
 (Wazuh `sca.check.*`, `vulnerability.*`, `rule.description`) with stricter heuristics so benchmark and advisory prose is not flagged; that key list is an allowlist in
-`tp_model_gateway/safety.py`, so a new vendor's descriptive fields must be added there (until then they are scanned in full and can over-flag).
+`triagepilot/model_gateway/safety.py`, so a new vendor's descriptive fields must be added there (until then they are scanned in full and can over-flag).
 Labels are one analyst's judgement on fabricated data and were reviewed by model reviewers, not human analysts, so the numbers
 are regression signals and evidence for a calibration proposal, not production accuracy. `risk-policy-1.4` is the default score policy: 1.3's High threshold of 57.5 and DCSync rule, plus a completeness guard (a score-only High/Critical on thin
 input is capped at Medium and reviewed), two structured dampeners (a well-formed change-ticket id on every event, or LSASS access by a signed process of an
@@ -628,7 +628,7 @@ allow-listed security vendor: a cap at Medium with human review, never a suppres
 precision is 1.00 and High recall 0.78, Critical recall 0.70, so release gate 4 is still not met (`calibration_policy-1.4.json`,
 `calibration_expanded-v2.json`, `gate4_views.json`, `release_gate_4` in the eval report). The ticket check is format-only: a fake ticket id still lands at
 Medium and in the review queue. 1.0-1.3 stay frozen and retrievable. Two further forced rules (web shell, Kubernetes-secret-theft-to-cloud) were written after
-the held-out misses were known, so they are an opt-in rule pack (`candidate-critical-rules-2026-10`, `tp_risk_engine.with_rule_pack`), labelled not yet validated on
+the held-out misses were known, so they are an opt-in rule pack (`candidate-critical-rules-2026-10`, `triagepilot.risk_engine.with_rule_pack`), labelled not yet validated on
 held-out data. The red team also runs behind a hosted-flagged adversary that only sees pseudonymised text. The evaluation label set was accepted by the product owner on 2026-10-29; no per-label human analyst review was performed (labels were reviewed by independent AI reviewers). That does not change the numbers or the advisory policy.
 A password-spray / credential-stuffing signal is a second opt-in pack (`spray-signal-1.5`, policy `risk-policy-1.4+spray-signal-1.5`): a Medium floor, never High, when one source
 address tries 10 or more accounts (or one account is tried from 10 or more addresses with 20 or more failures) inside four 15-minute buckets, across the events of ONE alert,
@@ -690,17 +690,17 @@ in [AI/evals/reports](AI/evals/reports).
 **Platform checks** (need Docker; on Windows prefix `DOCKER="env -u DOCKER_HOST docker --context desktop-linux"` and run in Git Bash):
 
 ```bash
-sh deploy/prod/bin/migrations_roundtrip.sh   # upgrade head -> downgrade base -> upgrade head on a throwaway Postgres (gate 6)
+sh scripts/migrations_roundtrip.sh           # upgrade head -> downgrade base -> upgrade head on a throwaway Postgres (gate 6)
 sh scripts/restore_drill.sh                  # backup -> fresh Postgres -> restore -> row-count/hash + migration-head check, RTO (gate 6)
 sh scripts/restore_pitr_drill.sh             # WAL-G: crash the source, restore latest + to a timestamp; prints RPO and RTO
-TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh deploy/docker/verify_worker_isolation.sh
+TP_COMPOSE="docker compose -p tp-prod -f deploy/prod/docker-compose.yml" sh Security/scanners/worker_isolation_check.sh
 sh Security/scanners/run_all.sh static        # pip-audit, npm audit, bandit, gitleaks, trivy (gate 2); `live` adds the TLS/header check, ZAP, nuclei, schemathesis
-python deploy/prod/bin/build_security_exceptions.py deploy/prod/out/security --verify   # every open finding is accepted
+python Security/exceptions/build_register.py deploy/prod/out/security --verify   # every open finding is accepted
 sh scripts/loadtest/gate.sh                  # release gate 5 in one command: boot + seed + mixed load + burst -> PASS/FAIL
 sh scripts/loadtest/run.sh step              # k6 ingest staircase over TLS (needs docker-compose.loadtest.yml)
 EPS=500 sh scripts/loadtest/run.sh steady    # mixed load + 2x burst + recovery time (gate 5; exit 1 on any SLO miss)
 sh scripts/loadtest/run.sh reads             # hot reads only
-python deploy/prod/bin/connector_e2e.py      # SIEM connectors end to end. NEEDS the load-test overlay (docker-compose.loadtest.yml: seeded demo tenants and the audited break-glass
+python scripts/live_proofs/connector_e2e.py  # SIEM connectors end to end. NEEDS the load-test overlay (docker-compose.loadtest.yml: seeded demo tenants and the audited break-glass
                                              # login, never for production) plus --profile siem, and runs inside the edge network (see its docstring). A bootstrap-only stack has no
                                              # local users, so this script cannot sign in there.
 docker run --rm --entrypoint promtool -v "$PWD/deploy/prod/observability/prometheus:/p:ro" -w /p/tests \
@@ -772,7 +772,7 @@ limit); set `TP_BASE_REGISTRY=docker.io/library` to build from Docker Hub instea
 own images are always built, never pulled (services that reuse one have `pull_policy: never`), and
 containers run non-root with read-only root filesystems, `cap_drop: ALL`, `no-new-privileges`, healthchecks and resource
 limits (exceptions, each commented in the compose file: the egress gateway's nginx master, Elasticsearch, Wazuh and Keycloak).
-Secrets are Docker secret files, read at start by `deploy/prod/bin/with-secrets.sh` or by the image's own `*_FILE` support,
+Secrets are Docker secret files, read at start by `deploy/prod/with-secrets.sh` or by the image's own `*_FILE` support,
 and never placed in compose, images or `docker inspect` output.
 
 **Identity provider.** The Keycloak stand-in imports `deploy/prod/keycloak/realm-triagepilot.json`: a public SPA client
@@ -815,7 +815,7 @@ These are small databases; RTO grows with data size and is dominated by WAL repl
 
 **Security exceptions.** `Security/exceptions/register.json` lists every open HIGH/CRITICAL image finding: none has a released fix,
 each has a reachability analysis, a mitigation and a review date, and CI fails on any finding that is fixable or not listed
-(`build_security_exceptions.py --verify`). As of 2026-11-07 (Trivy 0.64.1, images `r2-t1`) that is 67 entries, all due for review by
+(`build_register.py --verify`). As of 2026-11-07 (Trivy 0.64.1, images `r2-t1`) that is 67 entries, all due for review by
 2026-12-07: **1 CRITICAL** (libxml2 CVE-2026-6653 in the postgres image; not reachable, since no SQL XML functions are used), 64 HIGH in
 Debian base packages (util-linux, ncurses, perl, systemd libraries, libexpat1, libsqlite3, zlib1g, pgvector's IVFFlat build, go-jose v3 in
 Caddy) and 2 false positives (WAL-G built from source; a webpack-dev-middleware advisory matched to zlib1g). The edge, backup and egress
@@ -881,7 +881,7 @@ to the API and the gateway, and the gateway only to public 443.
 |---|---|---|
 | M0 | Contracts, shared schemas, plan | Done |
 | M1 | Each workstream runs standalone | Done |
-| M2 | Backend ↔ AI wired end to end | Done, in-process and through the containerised worker; Docker isolation verified 13/13 (`deploy/docker/verify_worker_isolation.sh`) |
+| M2 | Backend ↔ AI wired end to end | Done, in-process and through the containerised worker; Docker isolation verified 13/13 (`Security/scanners/worker_isolation_check.sh`) |
 | M3 | Web console on the real API | Done: every screen and the Phase 2 pages pass browser tests against the live API |
 | 1.5 | Agentic-threat detection: chain scoring, forced-Critical rules, review routing, decoys, agent identities and out-of-scope detection, kill switch | Done |
 | 2 | Threat hunting, Intelligence, Reports | Done |

@@ -14,18 +14,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import utcnow
-from triagepilot_schemas import (
-    ActionStatus,
-    AlertStatus,
-    MetricSeriesPoint,
-    Priority,
-    ReportSection,
-    RunStatus,
-    SocMetrics,
-    TechniqueStat,
-)
 
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.errors import ApiError
 from triagepilot_api.db.models import (
     LEAN_ALERT,
@@ -44,6 +34,16 @@ from triagepilot_api.db.models import (
 )
 from triagepilot_api.detection import intel
 from triagepilot_api.reporting import rollups
+from triagepilot_schemas import (
+    ActionStatus,
+    AlertStatus,
+    MetricSeriesPoint,
+    Priority,
+    ReportSection,
+    RunStatus,
+    SocMetrics,
+    TechniqueStat,
+)
 
 MAX_WINDOW_DAYS = 92
 METRICS_DEPS = ("alerts", "investigation_runs", "cases", "case_events", "case_alerts", "action_requests", "pages", "incidents", "ai_usage")

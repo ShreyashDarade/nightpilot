@@ -1,6 +1,6 @@
 """The threat detectors at ingest: which detectors a tenant runs, evaluating one normalized event, and turning a finding into the alert's detection event.
 
-* ``detectors_for(db, tenant_id)``: the tenant's detector set. The detectors themselves are shared and stateless (``tp_detectors.registry``); what is per tenant is the enabled flag and the settings
+* ``detectors_for(db, tenant_id)``: the tenant's detector set. The detectors themselves are shared and stateless (``triagepilot.detectors.registry``); what is per tenant is the enabled flag and the settings
   (``detector_configs``: the detector's defaults overlaid with the tenant's overrides, validated against its schema; a bad stored setting leaves that detector off and is reported, never silently run
   with something else) and, for the ai_agent detectors, the tenant's registered agents (``config["agents"]``: name -> allowed_actions, allowed_egress, disabled). Built once per change and cached per
   tenant; a change by any process is seen at the next ingest transaction (the table signature is compared once per transaction).
@@ -23,13 +23,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from tp_correlation import Fingerprint
-from tp_detectors import ConfigError, Detector, Finding, registry
-from triagepilot_schemas import Entity, NormalizedEvent
 
+from triagepilot.correlation import Fingerprint
+from triagepilot.detectors import ConfigError, Detector, Finding, registry
 from triagepilot_api.db.models import AgentRow, DetectorConfigRow
 from triagepilot_api.detection.rule_runtime import DETECTION_EVENT_TYPE, DETECTION_OCSF_CLASS
 from triagepilot_api.detectors.state import bind
+from triagepilot_schemas import Entity, NormalizedEvent
 
 log = logging.getLogger("triagepilot.detectors")
 RUNTIME_VERSION = "detectors-runtime-1"

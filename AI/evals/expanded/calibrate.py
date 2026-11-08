@@ -21,14 +21,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tp_risk_engine import POLICY_V1_2_VERSION, POLICY_V1_3_VERSION, get_policy
-from triagepilot_schemas import Priority
-
 from evals.answers import load_answers
 from evals.expanded import DATASET, load_scenarios
 from evals.expanded import evaluate as E
 from evals.runner import aggregate, grade_scenario, work_scenario
 from evals.scenarios import build_scenarios
+from triagepilot.risk_engine import POLICY_V1_2_VERSION, POLICY_V1_3_VERSION, get_policy
+from triagepilot_schemas import Priority
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "calibration_expanded-v2.json"
 PROCEDURE = [
@@ -43,11 +42,10 @@ SWEEP = (70.0, 67.5, 65.0, 62.5, 60.0, 57.5, 55.0, 52.5, 50.0)
 
 def quick_rows(answers: dict[str, Any], policy: Any) -> list[dict[str, Any]]:
     """Score-only rows (no investigation): enough for priority metrics, fast enough for a sweep."""
-    from tp_enrichment import OfflineIntelProvider
-    from tp_risk_engine import score
-    from triagepilot_schemas import ScoreInputs
-
     from evals.scenarios import T0
+    from triagepilot.enrichment import OfflineIntelProvider
+    from triagepilot.risk_engine import score
+    from triagepilot_schemas import ScoreInputs
 
     intel = OfflineIntelProvider()
     rows = []

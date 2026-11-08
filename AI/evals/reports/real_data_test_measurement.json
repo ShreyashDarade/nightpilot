@@ -14,7 +14,7 @@
   "elastic": "elastic-1.1.0",
   "infra": "infra-1.0.0"
  },
- "normalizer_module": "C:\\Users\\shrey\\AppData\\Local\\Temp\\claude\\532c4c295d446dbd\\d30de41b-ca28-44b4-9a29-4a4402a92645\\scratchpad\\headnorm\\Connectors-MCP\\normalization\\tp_normalization\\__init__.py",
+ "normalizer_module": "C:\\Users\\shrey\\AppData\\Local\\Temp\\claude\\532c4c295d446dbd\\d30de41b-ca28-44b4-9a29-4a4402a92645\\scratchpad\\headnorm\\Connectors-MCP\\normalization\\triagepilot/normalization\\__init__.py",
  "tenants": {
   "no_runtime": "tnt_meas_c",
   "runtime_pack": "tnt_meas_d"

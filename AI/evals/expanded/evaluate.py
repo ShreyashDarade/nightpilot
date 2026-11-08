@@ -7,13 +7,12 @@ import math
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Any
 
-from tp_risk_engine import DEFAULT_POLICY, score, score_incident
-from triagepilot_schemas import IncidentAlertInput, IncidentInputs
-from triagepilot_schemas import ScoreInputs as _ScoreInputs
-
 from evals.expanded import DATASET, load_scenarios
 from evals.fixture_replay import build_edges, components
 from evals.scenarios import T0
+from triagepilot.risk_engine import DEFAULT_POLICY, score, score_incident
+from triagepilot_schemas import IncidentAlertInput, IncidentInputs
+from triagepilot_schemas import ScoreInputs as _ScoreInputs
 
 if TYPE_CHECKING:  # evals.runner imports this module, so the runtime import is local to the functions that need it
     from evals.runner import Worked

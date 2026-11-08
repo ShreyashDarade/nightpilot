@@ -18,8 +18,8 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.db.detector_models import FindingRow, NotificationRuleRow
 from triagepilot_api.db.models import NotificationChannelRow, NotificationDeliveryRow
 from triagepilot_api.work import notifications

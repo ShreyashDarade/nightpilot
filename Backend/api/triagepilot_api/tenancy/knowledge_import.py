@@ -24,8 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from sqlalchemy import select
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core.input_guard import _BAD_TEXT
 from triagepilot_api.db.base import tenant_session
 from triagepilot_api.db.models import KnowledgeDocRow

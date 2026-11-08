@@ -50,7 +50,7 @@
   "asset_criticality": "none supplied (no asset inventory): the asset_criticality component is a missing input",
   "threat_intel": "none: abuse.ch needs the user's key, so no IP/domain/hash feed exists; CISA KEV and ATT&CK carry no indicators for these events",
   "tenant_detection_rules": "none: no Sigma or custom rule is applied, so no alert carries an ATT&CK id (replay emits no rule.mitre)",
-  "alert_grouping": "tp_correlation.fingerprint_for, as the product groups events into alerts; incidents are NOT formed offline",
+  "alert_grouping": "triagepilot.correlation.fingerprint_for, as the product groups events into alerts; incidents are NOT formed offline",
   "replay_filter": "replay.to_alert raises an alert only for the (channel, event id) pairs in scripts/datasets/windows_event_rules.json; every other event is counted under not_an_alert_in_replay",
   "reading": "these captures were scored by the engine's own signals only; a miss here is a statement about THIS configuration, not about the product with detection rules and intel loaded"
  },

@@ -28,8 +28,8 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id, utcnow
 
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core import metrics, net_guard
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import system_session, tenant_session

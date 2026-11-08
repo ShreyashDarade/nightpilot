@@ -1,7 +1,7 @@
 """Incident grouping + chain scoring + paging (Phase 1.5).
 
 An incident is a connected component of alerts joined by *active* correlation links. The deterministic
-chain scorer (``tp_risk_engine.score_incident``, AI plane) turns the component into an IncidentScore which is
+chain scorer (``triagepilot.risk_engine.score_incident``, AI plane) turns the component into an IncidentScore which is
 stored in full so it can be reproduced later. Paging is an in-app page record here; ``paged`` is set only
 once a page row exists (page_required is only the decision).
 """
@@ -15,7 +15,13 @@ from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, defer
-from tp_telemetry import new_id, utcnow
+
+from triagepilot.telemetry import new_id, utcnow
+from triagepilot_api.core.config import get_settings
+from triagepilot_api.core.serializers import event_out
+from triagepilot_api.db.models import AlertLinkRow, AlertRow, IncidentRow, NormalizedEventRow, PageRow
+from triagepilot_api.trust import audit
+from triagepilot_api.work import notifications
 from triagepilot_schemas import (
     ChainEdge,
     IncidentAlertInput,
@@ -24,12 +30,6 @@ from triagepilot_schemas import (
     Priority,
     ScoreResult,
 )
-
-from triagepilot_api.core.config import get_settings
-from triagepilot_api.core.serializers import event_out
-from triagepilot_api.db.models import AlertLinkRow, AlertRow, IncidentRow, NormalizedEventRow, PageRow
-from triagepilot_api.trust import audit
-from triagepilot_api.work import notifications
 
 log = logging.getLogger("triagepilot.incidents")
 _RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -40,12 +40,12 @@ def min_priority_ok(priority: str, minimum: str | None) -> bool:
     return minimum is None or _RANK[priority] >= _RANK[minimum]
 
 
-_STAGES: Any = None  # tp_risk_engine.chain.StageCache: each member alert's stage candidates, so only a new/changed alert is matched against the stage rules (per worker)
+_STAGES: Any = None  # triagepilot.risk_engine.chain.StageCache: each member alert's stage candidates, so only a new/changed alert is matched against the stage rules (per worker)
 
 
 def _has_event_free_scoring() -> bool:
     try:
-        from tp_risk_engine.chain import StageCache
+        from triagepilot.risk_engine.chain import StageCache
 
         return hasattr(StageCache, "is_cached")
     except ImportError:
@@ -55,7 +55,7 @@ def _has_event_free_scoring() -> bool:
 def _stage_cache() -> Any:  # noqa: ANN401
     global _STAGES
     if _STAGES is None:
-        from tp_risk_engine.chain import StageCache  # type: ignore[import-not-found]
+        from triagepilot.risk_engine.chain import StageCache  # type: ignore[import-not-found]
 
         _STAGES = StageCache()
     return _STAGES
@@ -106,7 +106,7 @@ def _load_events(db: Session, tenant_id: str, alert_id: str) -> list[Any]:
 
 def _score_incident(inputs: IncidentInputs, event_ids: dict[str, list[str]] | None = None, load_events: Any = None) -> IncidentScore:  # noqa: ANN401
     try:
-        from tp_risk_engine import score_incident  # type: ignore[import-not-found]
+        from triagepilot.risk_engine import score_incident  # type: ignore[import-not-found]
 
         if event_ids is not None:
             return score_incident(inputs, cache=_stage_cache(), event_ids=event_ids, load_events=load_events)
@@ -209,7 +209,7 @@ def _chain_policy_version() -> str:
     global _policy_tag
     if _policy_tag is None:
         try:
-            from tp_risk_engine.chain_policy import DEFAULT_CHAIN_POLICY
+            from triagepilot.risk_engine.chain_policy import DEFAULT_CHAIN_POLICY
 
             _policy_tag = str(DEFAULT_CHAIN_POLICY.version)
         except Exception:  # noqa: BLE001

@@ -7,7 +7,7 @@ Inputs are the checksum-verified datasets in data/datasets, read through scripts
     the attack it contains ("documented technique"). That is the ONLY ground truth used here.
   * EVTX-ATTACK-SAMPLES (attack-only samples): recall only.
 The path an event takes is the product's own: dataset line -> scripts/datasets/replay.to_alert (the exact mapping the live stack ingests) -> the Wazuh normalizer -> alerts grouped by the
-product's fingerprint (tp_correlation.fingerprint_for) -> tp_risk_engine.score under each policy. No scoring code is written here.
+product's fingerprint (triagepilot.correlation.fingerprint_for) -> triagepilot.risk_engine.score under each policy. No scoring code is written here.
 
 What is measured, and under which names:
   capture_recall                 1 if at least one alert of the capture reaches High or Critical, else 0; over the captures that are measured. WEAK ON ITS OWN: an engine that paged everything would
@@ -42,9 +42,16 @@ sys.path.insert(0, str(ROOT / "scripts" / "datasets"))  # real_inputs / replay l
 
 import real_inputs  # noqa: E402
 import replay  # noqa: E402
-from tp_correlation import fingerprint_for  # noqa: E402
-from tp_normalization import PARSER_VERSIONS, normalize  # noqa: E402
-from tp_risk_engine import POLICY_V1_4_VERSION, POLICY_V1_5_VERSION, POLICY_V1_6_VERSION, get_policy, score  # noqa: E402
+
+from triagepilot.correlation import fingerprint_for  # noqa: E402
+from triagepilot.normalization import PARSER_VERSIONS, normalize  # noqa: E402
+from triagepilot.risk_engine import (  # noqa: E402
+    POLICY_V1_4_VERSION,
+    POLICY_V1_5_VERSION,
+    POLICY_V1_6_VERSION,
+    get_policy,
+    score,
+)
 from triagepilot_schemas import NormalizedEvent, ScoreInputs  # noqa: E402
 
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "real_data_capture_recall.json"
@@ -174,7 +181,7 @@ def run(metadata_dir: Path | None) -> dict[str, Any]:
             "asset_criticality": "none supplied (no asset inventory): the asset_criticality component is a missing input",
             "threat_intel": "none: abuse.ch needs the user's key, so no IP/domain/hash feed exists; CISA KEV and ATT&CK carry no indicators for these events",
             "tenant_detection_rules": "none: no Sigma or custom rule is applied, so no alert carries an ATT&CK id (replay emits no rule.mitre)",
-            "alert_grouping": "tp_correlation.fingerprint_for, as the product groups events into alerts; incidents are NOT formed offline",
+            "alert_grouping": "triagepilot.correlation.fingerprint_for, as the product groups events into alerts; incidents are NOT formed offline",
             "replay_filter": "replay.to_alert raises an alert only for the (channel, event id) pairs in scripts/datasets/windows_event_rules.json; every other event is counted under not_an_alert_in_replay",
             "reading": "these captures were scored by the engine's own signals only; a miss here is a statement about THIS configuration, not about the product with detection rules and intel loaded",
         },

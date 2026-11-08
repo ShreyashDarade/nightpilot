@@ -1,5 +1,5 @@
 # Dependabot version updates. Security updates are separate (repository settings) and need no file.
-# Every update arrives as a PR that CI (ci.yml, security.yml) must pass; Actions are pinned to commit SHAs, and
+# Every update arrives as a PR that CI (ci.yml, deploy.yml, security.yml) must pass; Actions are pinned to commit SHAs, and
 # Dependabot rewrites the SHA and the "# vX.Y.Z" comment together.
 version: 2
 
@@ -39,7 +39,17 @@ updates:
 
   # Container base images: one entry per directory that holds a Dockerfile
   - package-ecosystem: docker
-    directory: /deploy/docker
+    directory: /deploy/prod/api
+    schedule:
+      interval: weekly
+      day: tuesday
+  - package-ecosystem: docker
+    directory: /deploy/prod/worker
+    schedule:
+      interval: weekly
+      day: tuesday
+  - package-ecosystem: docker
+    directory: /deploy/prod/egress
     schedule:
       interval: weekly
       day: tuesday
@@ -63,15 +73,25 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+  - package-ecosystem: docker
+    directory: /deploy/prod/wazuh/agent
+    schedule:
+      interval: weekly
+      day: tuesday
 
   # Images named in the compose files (database, cache, proxy, observability, identity provider)
   - package-ecosystem: docker-compose
-    directory: /deploy/docker
+    directory: /deploy/dev
     schedule:
       interval: weekly
       day: tuesday
   - package-ecosystem: docker-compose
     directory: /deploy/prod
+    schedule:
+      interval: weekly
+      day: tuesday
+  - package-ecosystem: docker-compose
+    directory: /deploy/scan
     schedule:
       interval: weekly
       day: tuesday

@@ -3,7 +3,7 @@
 The fixtures are NOT real telemetry: their generator (Backend/api/.../seed/hf_replay.py) calls them a fictional "synthetic recreation", and they are to be retired together with it.
 What is real here is the code path: the events are the backend's NormalizedEvents as its k8s-audit / proxy / falco / cloudtrail / log-pipeline normalizers produce them from
 the fictional raw records (unlike evals/incident_scenarios.py, which hand-writes the events with its own field names). Each event is treated as its own alert (as the
-backend's pipeline does), edges come from the backend's own correlation rules (`tp_correlation.correlate`), and the
+backend's pipeline does), edges come from the backend's own correlation rules (`triagepilot.correlation.correlate`), and the
 connected components become incidents, so any correlation gap the backend has shows up here instead of being hidden.
 """
 
@@ -15,8 +15,8 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from tp_correlation.rules import AlertFacts, correlate
-from tp_risk_engine import DEFAULT_POLICY, score, score_incident
+from triagepilot.correlation.rules import AlertFacts, correlate
+from triagepilot.risk_engine import DEFAULT_POLICY, score, score_incident
 from triagepilot_schemas import (
     ChainEdge,
     IncidentAlertInput,

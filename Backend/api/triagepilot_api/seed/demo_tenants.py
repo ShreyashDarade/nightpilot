@@ -11,9 +11,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
-from tp_authz import hash_password
-from tp_telemetry import utcnow
 
+from triagepilot.authz import hash_password
+from triagepilot.telemetry import utcnow
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.base import Base, get_engine, system_session, tenant_session
 from triagepilot_api.db.models import (
@@ -78,8 +78,8 @@ ROLE_NAMES = {"viewer": "customer_viewer", "analyst": "analyst_l1", "responder":
 
 
 def _runbooks() -> list[dict]:
-    """The runbooks bundled with the product (tp_retrieval.bundled_runbooks). No fallback text: a missing package or a renamed function fails the seed loudly instead of loading different, invented runbooks."""
-    from tp_retrieval import bundled_runbooks
+    """The runbooks bundled with the product (triagepilot.retrieval.bundled_runbooks). No fallback text: a missing package or a renamed function fails the seed loudly instead of loading different, invented runbooks."""
+    from triagepilot.retrieval import bundled_runbooks
 
     return [{"id": d.id, "tenant_id": d.tenant_id, "title": d.title, "text": d.text, "kind": d.kind, "metadata": dict(d.metadata)} for d in bundled_runbooks()]
 

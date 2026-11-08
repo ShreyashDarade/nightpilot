@@ -7,8 +7,8 @@ import hashlib
 from datetime import UTC, datetime
 from typing import Any
 
-from tp_enrichment import OfflineIntelProvider, normalize_indicator
-from tp_retrieval import HybridRetriever, bundled_runbooks
+from triagepilot.enrichment import OfflineIntelProvider, normalize_indicator
+from triagepilot.retrieval import HybridRetriever, bundled_runbooks
 from triagepilot_schemas import Entity, Evidence, NormalizedEvent
 
 _EPOCH = datetime(2026, 10, 28, 9, 0, tzinfo=UTC)

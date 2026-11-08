@@ -6,7 +6,7 @@
 
 Nothing is created for the test except the investigation runs themselves: the alerts are the ones already in the tenant (real replayed attack telemetry), the highest-scored first.
 
-F2  For every name in tp_investigations.TEMPLATE_NAMES: POST /v1/alerts/{id}/investigations {"template": name} must answer 202, the run must reach a terminal state other than `failed`,
+F2  For every name in triagepilot.investigations.TEMPLATE_NAMES: POST /v1/alerts/{id}/investigations {"template": name} must answer 202, the run must reach a terminal state other than `failed`,
     and a name that is not a template must answer 422. A run whose provider is `deterministic` (or whose usage is all degraded) is reported as NOT a model run.
 C1  Start a run, cancel it while it is `running`, then watch for `--settle` seconds. Passes when the run ends `cancelled` and its model-usage list never grows after the cancel was acknowledged.
     The API gives no per-call timestamps, so the observable is the usage COUNT: it is read right after the cancel answered and again every few seconds until the settle time ends. A run that
@@ -26,9 +26,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from tp_investigations import TEMPLATE_NAMES
 
 from evals.redteam.live import TERMINAL, Client
+from triagepilot.investigations import TEMPLATE_NAMES
 
 
 def real_alert_ids(cl: Client, n: int) -> list[str]:

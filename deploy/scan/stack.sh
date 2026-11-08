@@ -25,11 +25,11 @@ if [ ! -s "$OUTDIR/.scan-password" ]; then
 fi
 cd "$ROOT/deploy/prod"
 F="-f docker-compose.yml"
+# TP_EXTRA_COMPOSE=/absolute/path.yml (NO spaces in the path: F is a plain word list; copy the file to /var/tmp first): one more override file (for example deploy/scan/docker-compose.old-image.yml when the images are older than the compose file). Use the same value for every stack.sh command of that stack. It is layered DIRECTLY after docker-compose.yml, BEFORE the scan overlay: placed last, the scan overlay re-adds what it should remove (checked with `compose config`).
+[ -n "${TP_EXTRA_COMPOSE:-}" ] && F="$F -f $TP_EXTRA_COMPOSE"
 [ "${TP_SCAN_OVERRIDE:-1}" = 1 ] && F="$F -f ../scan/docker-compose.scan.yml"
 # TP_INDEXER_SECURITY=1: the Wazuh indexer with its security plugin (HTTPS, accounts, roles; deploy/prod/docker-compose.indexer-security.yml). Use it for EVERY stack.sh command of that stack (up, down, status).
 [ "${TP_INDEXER_SECURITY:-0}" = 1 ] && F="$F -f docker-compose.indexer-security.yml"
-# TP_EXTRA_COMPOSE=/absolute/path.yml (NO spaces in the path: F is a plain word list; copy the file to /var/tmp first): one more override file (for example deploy/scan/docker-compose.old-image.yml when the images are older than the compose file). Use the same value for every stack.sh command of that stack.
-[ -n "${TP_EXTRA_COMPOSE:-}" ] && F="$F -f $TP_EXTRA_COMPOSE"
 cmd=${1:-status}; [ $# -gt 0 ] && shift
 
 # one tiny generate after any Ollama start: the model load (about 76 s on CPU) happens here, not in the first real run; kept loaded for 30 min (OLLAMA_KEEP_ALIVE)

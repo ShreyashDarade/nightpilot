@@ -14,13 +14,12 @@ import time
 from datetime import timedelta
 from typing import Any
 
-import tp_investigations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from tp_authz import issue_run_token
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import RunContext, RunStatus, RunStep
 
+import triagepilot.investigations
+from triagepilot.authz import issue_run_token
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.core import otel
 from triagepilot_api.core.config import get_settings, run_token_secret
 from triagepilot_api.core.errors import ApiError
@@ -32,12 +31,13 @@ from triagepilot_api.investigations.evidence_tools import EvidenceService, Scope
 from triagepilot_api.investigations.kill_switch import assert_runs_allowed, engaged_for
 from triagepilot_api.investigations.run_executor import RunExecutor
 from triagepilot_api.trust import audit
+from triagepilot_schemas import RunContext, RunStatus, RunStep
 
 log = logging.getLogger("triagepilot.runs")
 
 ALLOWED_TOOLS = ["get_alert_events", "search_events", "get_asset_context", "lookup_intel", "search_knowledge", "get_evidence"]
 TERMINAL = {"completed", "degraded", "needs_review", "failed", "cancelled", "timed_out"}
-TEMPLATES = set(tp_investigations.TEMPLATE_NAMES)
+TEMPLATES = set(triagepilot.investigations.TEMPLATE_NAMES)
 MAX_STEPS = 12
 
 
@@ -297,6 +297,7 @@ def _run_remote(worker_url: str, ctx: RunContext, token: str, tenant_id: str, ru
     import json
 
     import httpx
+
     from triagepilot_schemas import InvestigationResult, ModelUsage
 
     api_base = os.environ.get("TP_API_BASE", "http://api:8000")
@@ -400,7 +401,7 @@ def _finalize(tenant_id: str, run_id: str, outcome: ai_plane.Outcome | None, err
 
 
 def _safe_event(sec: dict[str, Any]) -> dict[str, Any]:
-    from tp_telemetry import redact
+    from triagepilot.telemetry import redact
 
     return redact({k: v for k, v in sec.items() if k != "raw_model_output"})
 

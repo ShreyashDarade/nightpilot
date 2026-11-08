@@ -38,7 +38,7 @@
   "review_policy": {
     "critical_days": 14,
     "high_days": 30,
-    "enforced_by": "deploy/prod/bin/build_security_exceptions.py --verify: the effective review date of an entry is the EARLIER of its own review_by and the sign-off's review_by; --verify exits 1 once any accepted entry is past its date",
+    "enforced_by": "Security/exceptions/build_register.py --verify: the effective review date of an entry is the EARLIER of its own review_by and the sign-off's review_by; --verify exits 1 once any accepted entry is past its date",
     "generated_review_by": {
       "CRITICAL": "2026-11-21",
       "HIGH": "2026-12-07"

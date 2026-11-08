@@ -17,8 +17,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tp_enrichment import TECHNIQUES, resolve
-from tp_investigations import narrate_report, suggest_hunts, verify_narrative
+from triagepilot.enrichment import TECHNIQUES, resolve
+from triagepilot.investigations import narrate_report, suggest_hunts, verify_narrative
 from triagepilot_schemas import AlertSummary, Entity, Evidence, HuntQuery, Priority, Provenance
 
 ROOT = Path(__file__).resolve().parents[2]  # repository root (this file is AI/evals/narration_hunt_invariants.py)
@@ -276,7 +276,7 @@ def catalog_metrics() -> dict[str, Any]:
                 continue  # the scan is a worker-phase component: it must not even open the answer key or the decoy
             found |= set(pat.findall(f.read_text("utf-8", errors="ignore")))
     parents_missing = {t.split(".")[0] for t in TECHNIQUES if "." in t} - set(TECHNIQUES)
-    # An id is MISSING only when the loaded ATT&CK release cannot place it at all (tp_enrichment.resolve() says "unknown", or the technique is deprecated with no replacement). An id the release REVOKED in favour of
+    # An id is MISSING only when the loaded ATT&CK release cannot place it at all (triagepilot.enrichment.resolve() says "unknown", or the technique is deprecated with no replacement). An id the release REVOKED in favour of
     # a current technique is a known reference to an old name: frozen policies and committed fixtures keep such ids on purpose (risk-policy-1.4 is frozen so every stored score reproduces; 1.5 and 1.6 add the
     # replacements), so it is reported separately with the current id, not as a gap in the catalog.
     absent = found - set(TECHNIQUES)

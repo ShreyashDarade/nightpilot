@@ -19,8 +19,9 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import select
-from tp_authz import PERMISSIONS_BY_ROLE, hash_password
-from tp_telemetry import utcnow
+
+from triagepilot.authz import PERMISSIONS_BY_ROLE, hash_password
+from triagepilot.telemetry import utcnow
 from triagepilot_api.db.base import system_session
 from triagepilot_api.db.models import MembershipRow, UserRow
 from triagepilot_api.tenancy.bootstrap import BootstrapError, bootstrap_tenant

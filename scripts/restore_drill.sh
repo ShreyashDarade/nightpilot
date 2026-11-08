@@ -16,7 +16,7 @@ D=${DOCKER:-docker}
 P=${TP_COMPOSE_PROJECT:-tp-prod}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SECRETS="$ROOT/deploy/prod/secrets"
-INITDB="$ROOT/deploy/docker/initdb/01-app-role.sh"
+INITDB="$ROOT/deploy/prod/postgres/01-app-role.sh"
 VERIFY="$ROOT/deploy/prod/backup/restore_verify.sh"
 if command -v cygpath >/dev/null 2>&1; then SECRETS=$(cygpath -m "$SECRETS"); INITDB=$(cygpath -m "$INITDB"); VERIFY=$(cygpath -m "$VERIFY"); fi
 export MSYS_NO_PATHCONV=1

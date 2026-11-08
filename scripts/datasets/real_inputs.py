@@ -28,7 +28,14 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from xml.etree import ElementTree as ET  # noqa: S405 - only used on the checksum-verified bruteforce-capture file
 
-from tp_enrichment.datasets import DatasetUnavailable, Source, datasets_dir, manifest, source, verified_file
+from triagepilot.enrichment.datasets import (
+    DatasetUnavailable,
+    Source,
+    datasets_dir,
+    manifest,
+    source,
+    verified_file,
+)
 
 __all__ = [
     "DatasetUnavailable", "Source", "atomic_events", "atomic_pcap_sets", "atomic_sets", "attack_objects", "attack_techniques", "bruteforce_events", "compound_events",

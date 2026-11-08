@@ -6,7 +6,7 @@ rule's own alert, so a hit goes through exactly the alert path everything else u
 
 * ``ruleset(db, tenant_id)`` compiles each production rule ONCE per rule version and caches it per tenant; the cache is checked against the rule table's signature (count, newest update,
   sum of versions) once per database session, so a promotion takes effect on the next batch of any process without a restart.
-* ``RuleSet.candidates(event_type)`` is the prefilter: rules are indexed by the normalized event types their logsource is served by (``tp_enrichment.sigma.SUPPORTED_LOGSOURCES``), so a
+* ``RuleSet.candidates(event_type)`` is the prefilter: rules are indexed by the normalized event types their logsource is served by (``triagepilot.enrichment.sigma.SUPPORTED_LOGSOURCES``), so a
   process-creation event is tested only against process-creation rules.
 * A rule that raises on an event is skipped for that event (logged once per rule and version), never an ingest failure.
 * ``detection_event`` builds the finding; ``rule_fingerprint`` makes repeats of one rule on one entity increment the same alert's occurrence count.
@@ -24,11 +24,11 @@ from typing import Any
 import yaml
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from tp_correlation import Fingerprint
-from triagepilot_schemas import Entity, NormalizedEvent
 
+from triagepilot.correlation import Fingerprint
 from triagepilot_api.db.models import DetectionRuleRow
 from triagepilot_api.detection import sigma_engine
+from triagepilot_schemas import Entity, NormalizedEvent
 
 _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 log = logging.getLogger("triagepilot.rules")
@@ -84,7 +84,7 @@ def _event_types(doc: dict[str, Any]) -> frozenset[str] | None:
     if not isinstance(ls_raw, dict):
         return None
     try:
-        from tp_enrichment.sigma import _lookup_logsource
+        from triagepilot.enrichment.sigma import _lookup_logsource
 
         support = _lookup_logsource({k: (str(ls_raw[k]).lower() if ls_raw.get(k) else None) for k in ("category", "product", "service")})
     except Exception:  # noqa: BLE001 - enrichment package unavailable: try the rule on every event rather than on none
@@ -96,7 +96,7 @@ def _current_techniques(ids: list[str]) -> tuple[str, ...]:
     out: list[str] = []
     for tid in ids:
         try:
-            from tp_enrichment import resolve
+            from triagepilot.enrichment import resolve
 
             r = resolve(tid)
             current = r.current_id if r.status in ("current", "revoked") and r.current_id else tid

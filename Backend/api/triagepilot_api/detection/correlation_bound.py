@@ -30,8 +30,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from tp_correlation import AlertFacts
-
+from triagepilot.correlation import AlertFacts
 from triagepilot_api.core.config import get_settings
 
 log = logging.getLogger("triagepilot.correlation")

@@ -14,7 +14,7 @@ Schema (version 1), exactly what the API accepts:
 
 A part with no data is OMITTED, never written as an empty list or as "pass": the API shows an omitted part as "not reported",
 which is different from "zero open exceptions" or "no findings". `security_exceptions` is written only when the exceptions gate
-(`build_security_exceptions.py --verify`) proves 0 open HIGH/CRITICAL findings for the given trivy reports; a tool is written only when
+(`build_register.py --verify`) proves 0 open HIGH/CRITICAL findings for the given trivy reports; a tool is written only when
 its output exists, is not older than --run-start and proves the tool ran. The API treats ONE malformed entry as making the whole
 part "not reported", so the finished object is validated with the API's rules and the old file is left untouched on any violation.
 The file is written atomically (temp file in the same directory, fsync, os.replace).
@@ -39,7 +39,7 @@ from typing import Any
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file() and (p / "uv.lock").is_file())
 SECURITY_DIR = ROOT / "deploy" / "prod" / "out" / "security"
 REGISTER = ROOT / "Security" / "exceptions" / "register.json"
-GENERATOR = ROOT / "deploy" / "prod" / "bin" / "build_security_exceptions.py"
+GENERATOR = ROOT / "Security" / "exceptions" / "build_register.py"
 RUN_ALL = ROOT / "Security" / "scanners" / "run_all.sh"
 PASSWORD_FILE = SECURITY_DIR / ".scan-password"
 DEFAULT_OUT = SECURITY_DIR / "posture" / "posture.json"
@@ -248,7 +248,7 @@ def build_exceptions(reports: Path, tag: str = "") -> tuple[dict[str, Any] | Non
 
 
 def _load_generator() -> Any:
-    spec = importlib.util.spec_from_file_location("build_security_exceptions", GENERATOR)
+    spec = importlib.util.spec_from_file_location("build_register", GENERATOR)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

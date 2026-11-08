@@ -17,8 +17,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_authz import Permission, ReauthError, TokenError, decode_reauth_token, decode_token, permissions_for
 
+from triagepilot.authz import (
+    Permission,
+    ReauthError,
+    TokenError,
+    decode_reauth_token,
+    decode_token,
+    permissions_for,
+)
 from triagepilot_api.auth import sessions
 from triagepilot_api.core import otel
 from triagepilot_api.core.config import get_settings, jwt_secret

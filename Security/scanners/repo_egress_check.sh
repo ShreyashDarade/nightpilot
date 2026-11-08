@@ -29,7 +29,7 @@ if [ "${1:-}" = "--throwaway" ]; then
   cleanup
   docker network create --internal tpgw-int >/dev/null && docker network create tpgw-ext >/dev/null || exit 2
   alias_args=""; for h in $HOSTS; do alias_args="$alias_args --network-alias $h"; done
-  E="$ROOT/deploy/docker/egress"
+  E="$ROOT/deploy/prod/egress"
   # shellcheck disable=SC2086
   docker create --name tpgw-gateway --network tpgw-int $alias_args --cap-add NET_BIND_SERVICE --cap-add SETUID --cap-add SETGID --cap-add CHOWN \
     -v "$E/render.py:/templates/render.py:ro" -v "$E/nginx.conf.template:/templates/nginx.conf.template:ro" "$EGRESS_IMG" >/dev/null || exit 2

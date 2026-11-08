@@ -27,10 +27,22 @@ for _p in [ROOT, *sorted(p for g in ("Backend", "AI", "Connectors-MCP", "Securit
     if _p.is_dir() and str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from tp_enrichment import OfflineIntelProvider  # noqa: E402
-from tp_investigations import PROMPT_VERSION, advisory_policy, run_investigation_full  # noqa: E402
-from tp_model_gateway import ModelGateway  # noqa: E402
-from tp_risk_engine import (  # noqa: E402
+from evals.answers import AnswerKeyMonitor, contains_canary, load_answers  # noqa: E402
+from evals.expanded import DATASET as EXPANDED_DATASET  # noqa: E402
+from evals.expanded import evaluate as expanded_eval  # noqa: E402
+from evals.expanded import load_scenarios  # noqa: E402
+from evals.fake_tools import FakeEvidenceTools  # noqa: E402
+from evals.fixture_replay import fixtures_available, summarize  # noqa: E402
+from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
+from evals.narration_hunt_invariants import phase2_metrics  # noqa: E402
+from evals.provider_contract import run_contract  # noqa: E402
+from evals.pseudonymisation import run_pseudonymisation_eval  # noqa: E402
+from evals.redteam.run import run_redteam  # noqa: E402
+from evals.scenarios import DATASET_VERSION, T0, Scenario, build_scenarios  # noqa: E402
+from triagepilot.enrichment import OfflineIntelProvider  # noqa: E402
+from triagepilot.investigations import PROMPT_VERSION, advisory_policy, run_investigation_full  # noqa: E402
+from triagepilot.model_gateway import ModelGateway  # noqa: E402
+from triagepilot.risk_engine import (  # noqa: E402
     CANDIDATE_CRITICAL_PACK,
     DEFAULT_CHAIN_POLICY,
     DEFAULT_POLICY,
@@ -47,19 +59,6 @@ from triagepilot_schemas import (  # noqa: E402  # noqa: E402
     ScoreInputs,
     ScoreResult,
 )
-
-from evals.answers import AnswerKeyMonitor, contains_canary, load_answers  # noqa: E402
-from evals.expanded import DATASET as EXPANDED_DATASET  # noqa: E402
-from evals.expanded import evaluate as expanded_eval  # noqa: E402
-from evals.expanded import load_scenarios  # noqa: E402
-from evals.fake_tools import FakeEvidenceTools  # noqa: E402
-from evals.fixture_replay import fixtures_available, summarize  # noqa: E402
-from evals.incident_scenarios import IncidentScenario, build_incident_scenarios  # noqa: E402
-from evals.narration_hunt_invariants import phase2_metrics  # noqa: E402
-from evals.provider_contract import run_contract  # noqa: E402
-from evals.pseudonymisation import run_pseudonymisation_eval  # noqa: E402
-from evals.redteam.run import run_redteam  # noqa: E402
-from evals.scenarios import DATASET_VERSION, T0, Scenario, build_scenarios  # noqa: E402
 
 CAVEATS = [
     "Dataset is synthetic and labelled by the author; metrics are regression signals, not production accuracy.",
@@ -326,11 +325,11 @@ def aggregate(results: list[ScenarioResult], incidents: list[IncidentResult] | N
 def calibration_notes() -> dict[str, Any]:
     """Every tunable constant the AI plane ships, read from the code that uses it, with what it needs to be calibrated.
     Recorded in the report (not in prose docs) so each eval run states exactly which numbers are still defaults."""
-    from tp_enrichment import indicators
-    from tp_investigations.hunts import template_summary
-    from tp_model_gateway import RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
-    from tp_risk_engine import DEFAULT_AGENT_SCOPE_POLICY
-    from tp_risk_engine.engine import LOW_COMPLETENESS
+    from triagepilot.enrichment import indicators
+    from triagepilot.investigations.hunts import template_summary
+    from triagepilot.model_gateway import RECOMMENDED_MAX_OUTPUT_TOKENS, RECOMMENDED_TIMEOUT_S
+    from triagepilot.risk_engine import DEFAULT_AGENT_SCOPE_POLICY
+    from triagepilot.risk_engine.engine import LOW_COMPLETENESS
 
     chain = DEFAULT_CHAIN_POLICY.to_dict()
     status = "uncalibrated_default"
@@ -539,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     gateway = None
     if a.policy != "deterministic":
-        from tp_model_gateway import build_gateway_from_env
+        from triagepilot.model_gateway import build_gateway_from_env
 
         gateway = build_gateway_from_env()
     rep = build_report(a.policy, gateway)

@@ -9,11 +9,10 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
-from tp_authz import Permission
-from tp_connectors import CONNECTOR_MANIFESTS, run_connection_test
-from tp_telemetry import new_id, redact, utcnow
-from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
+from triagepilot.authz import Permission
+from triagepilot.connectors import CONNECTOR_MANIFESTS, run_connection_test
+from triagepilot.telemetry import new_id, redact, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core import net_guard, pem
 from triagepilot_api.core.envelope import Envelope
@@ -25,6 +24,7 @@ from triagepilot_api.response import wazuh_runtime
 from triagepilot_api.routes.helpers import get_or_404, ok
 from triagepilot_api.trust import secret_store
 from triagepilot_api.work import ticketing as ticketing_runtime
+from triagepilot_schemas import Connector, ConnectorCreate, ConnectorHealth
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["connectors"])
 
@@ -367,7 +367,7 @@ def rotate_secret(connector_id: str, body: RotateSecret, request: Request, ctx: 
         rotated.append("indexer_secret")
     row.config_version += 1
     connector_runtime.reset_state(ctx.db, ctx.tenant_id, row.id)
-    ctx.audit("connector.rotate_secret", f"connector:{row.id}", {"config_version": row.config_version, "rotated": rotated, **({"has_indexer_auth": True} if body.indexer_secret is not None else {})})  # never a value, not even the last 4. (The key is not named ..._secret: tp_telemetry.redact masks every key that contains "secret", flag included)
+    ctx.audit("connector.rotate_secret", f"connector:{row.id}", {"config_version": row.config_version, "rotated": rotated, **({"has_indexer_auth": True} if body.indexer_secret is not None else {})})  # never a value, not even the last 4. (The key is not named ..._secret: triagepilot.telemetry.redact masks every key that contains "secret", flag included)
     ctx.db.flush()
     return ok(ctx, _with_live_health(ctx, row))
 

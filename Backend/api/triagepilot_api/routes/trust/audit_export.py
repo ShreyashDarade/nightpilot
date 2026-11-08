@@ -16,10 +16,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import select
-from tp_authz import Permission
-from tp_telemetry import iso_z, utcnow
-from tp_telemetry.audit_chain import GENESIS_HASH, canonical_json, compute_audit_hash, verify_chain
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import iso_z, utcnow
+from triagepilot.telemetry.audit_chain import GENESIS_HASH, canonical_json, compute_audit_hash, verify_chain
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.core.rate_limit import limit

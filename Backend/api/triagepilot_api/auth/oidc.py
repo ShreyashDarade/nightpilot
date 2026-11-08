@@ -24,8 +24,8 @@ from urllib.parse import urlparse
 
 import httpx
 import jwt
-from tp_authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE
 
+from triagepilot.authz import NON_HUMAN_ROLES, PERMISSIONS_BY_ROLE
 from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.core.errors import ApiError
 

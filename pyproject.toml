@@ -73,5 +73,8 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501", "B008"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["triagepilot", "triagepilot_api", "triagepilot_schemas", "evals"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E702", "E741", "E401", "B017", "B018", "F811"]

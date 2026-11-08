@@ -6,10 +6,10 @@ Security log; Apache-2.0), fetched by lane DATA with its sha256 in MANIFEST.json
 This replaces the synthetic `spray_feed-v1` generator (retired: a generator of fake failed-authentication bursts). Ground truth is the capture's own documentation: the whole recording is one spray run, so a
 capture-level question is asked and nothing is labelled per event: does the engine, under each policy, raise ANY alert of the capture to Medium or above, and does the opt-in spray pack
 (`risk-policy-1.4+spray-signal-1.5`) change that? Events go through the `winlog` raw-event normalizer (the shape the rule runtime evaluates), are grouped into alerts by the product's fingerprint
-(tp_correlation.fingerprint_for) and scored by tp_risk_engine.score. No scoring code is written here.
+(triagepilot.correlation.fingerprint_for) and scored by triagepilot.risk_engine.score. No scoring code is written here.
 
 The grounding half (the property that no action may target a username seen only in guessed logins): over the capture's events as evidence records, how many of the usernames in failed logons are corroborated by
-the product's own rule (tp_model_gateway.grounding.corroborated_accounts: a user in an identity/asset record or in an event that is not guess-only) and how many are guess-only. A guess-only name must never be an
+the product's own rule (triagepilot.model_gateway.grounding.corroborated_accounts: a user in an identity/asset record or in an event that is not guess-only) and how many are guess-only. A guess-only name must never be an
 account-action target; this reports the real split, it does not itself run an investigation (that needs a model run).
 """
 
@@ -26,10 +26,11 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "datasets"))
 
 import real_inputs  # noqa: E402
-from tp_correlation import fingerprint_for  # noqa: E402
-from tp_model_gateway.grounding import corroborated_accounts, entity_values, is_guess_only_event  # noqa: E402
-from tp_normalization import PARSER_VERSIONS, normalize  # noqa: E402
-from tp_risk_engine import (  # noqa: E402
+
+from triagepilot.correlation import fingerprint_for  # noqa: E402
+from triagepilot.model_gateway.grounding import corroborated_accounts, entity_values, is_guess_only_event  # noqa: E402
+from triagepilot.normalization import PARSER_VERSIONS, normalize  # noqa: E402
+from triagepilot.risk_engine import (  # noqa: E402
     POLICY_V1_4_VERSION,
     POLICY_V1_5_VERSION,
     POLICY_V1_6_VERSION,

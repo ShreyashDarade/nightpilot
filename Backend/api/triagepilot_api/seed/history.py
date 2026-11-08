@@ -16,8 +16,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi.testclient import TestClient
-from tp_telemetry import set_clock
 
+from triagepilot.telemetry import set_clock
 from triagepilot_api.seed.tenant_profiles import PROFILES, TenantProfile
 
 PASSWORD = "demo1234"

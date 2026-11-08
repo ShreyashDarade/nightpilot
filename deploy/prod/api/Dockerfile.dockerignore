@@ -1,0 +1,25 @@
+# BuildKit reads this (Dockerfile-specific ignore file) for deploy/prod/api/Dockerfile. Allow-list: only what the image
+# COPYs enters the build context, so Frontend (node_modules), .git, .venv*, tests, docs, data and AI/evals are never sent.
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!Backend/**
+!AI/model_gateway/**
+!AI/investigations/**
+!AI/retrieval/**
+!Connectors-MCP/**
+!Backend/authz/**
+# uv needs the evals workspace member's pyproject.toml to resolve the workspace; nothing else of AI/evals is sent
+!AI/evals/pyproject.toml
+# the one evals result the API reads (GET /v1/protection/ai-agent-safety, guardrail red_team); without it the page says the red team is off
+!AI/evals/reports/redteam_expanded.json
+# the licence collector and its verified supplements (build-time only, copied to /opt/licensetool, not into /app)
+!scripts/build/**
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.venv*
+**/node_modules
+**/tests

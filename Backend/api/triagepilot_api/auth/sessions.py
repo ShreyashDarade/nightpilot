@@ -17,11 +17,11 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_telemetry import new_id
-from triagepilot_schemas import SessionInfo
 
+from triagepilot.telemetry import new_id
 from triagepilot_api.core.config import Settings, get_settings
 from triagepilot_api.db.models import AuthSessionRow
+from triagepilot_schemas import SessionInfo
 
 
 def utcnow() -> datetime:

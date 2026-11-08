@@ -754,7 +754,7 @@ class AISettings(Model):
 
 
 class NetworkLabelEntry(Model):
-    """One labelled address range. ``label`` must be one of tp_risk_engine.SOURCE_LABELS (today ``shared_egress`` for
+    """One labelled address range. ``label`` must be one of triagepilot.risk_engine.SOURCE_LABELS (today ``shared_egress`` for
     NAT/VPN/SSO/proxy egress and ``authorized_scanner`` for sanctioned scanners); an unknown label is a 422, not a no-op.
     ``cidr`` is an address or CIDR no wider than /16 (IPv4) or /48 (IPv6); an expired entry is ignored."""
 

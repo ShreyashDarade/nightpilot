@@ -6,10 +6,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
-from tp_authz import Permission
-from tp_ingestion import MAX_REQUEST_BYTES
-from triagepilot_schemas import SCHEMA_VERSION
 
+from triagepilot.authz import Permission
+from triagepilot.ingestion import MAX_REQUEST_BYTES
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, current
 from triagepilot_api.core import metrics
 from triagepilot_api.core.envelope import Envelope
@@ -20,6 +19,7 @@ from triagepilot_api.intake import async_intake as intake
 from triagepilot_api.intake import ingest_signing
 from triagepilot_api.intake.ingest_service import ingest_batch
 from triagepilot_api.routes.helpers import idem_lookup, idem_store, idempotency_key, ok, request_hash
+from triagepilot_schemas import SCHEMA_VERSION
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["ingest"])
 

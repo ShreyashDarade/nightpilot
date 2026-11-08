@@ -37,12 +37,3 @@ data:
   {{- range $k, $v := .Values.config.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ include "tp.fullname" . }}-ops
-  labels: {{- include "tp.labels" . | nindent 4 }}
-data:
-  post_migrate.py: |
-{{ .Files.Get "files/post_migrate.py" | indent 4 }}

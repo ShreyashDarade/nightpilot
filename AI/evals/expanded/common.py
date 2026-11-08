@@ -20,9 +20,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from triagepilot_schemas import Entity
-
 from evals.scenarios import ev
+from triagepilot_schemas import Entity
 
 SOURCES = ("wazuh", "elastic", "k8s_audit", "cloud", "proxy", "identity")
 KINDS = ("malicious", "benign_lookalike", "chain", "noisy_partial", "routine")

@@ -9,10 +9,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import defer
-from tp_authz import Permission
-from tp_telemetry import new_id, utcnow
-from triagepilot_schemas import AlertSummary, Entity, IncidentScore, Priority
 
+from triagepilot.authz import Permission
+from triagepilot.telemetry import new_id, utcnow
 from triagepilot_api.auth.request_context import RequestContext, UnitOfWorkRoute, check_reauth, current
 from triagepilot_api.core.envelope import Envelope
 from triagepilot_api.core.errors import ApiError, not_found
@@ -48,6 +47,7 @@ from triagepilot_api.routes.helpers import (
     paginate,
     request_hash,
 )
+from triagepilot_schemas import AlertSummary, Entity, IncidentScore, Priority
 
 router = APIRouter(route_class=UnitOfWorkRoute, tags=["agentic"])
 _RANK = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}

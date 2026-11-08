@@ -20,8 +20,8 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_correlation import AlertFacts
 
+from triagepilot.correlation import AlertFacts
 from triagepilot_api.core.config import get_settings
 from triagepilot_api.db.models import AlertRow
 

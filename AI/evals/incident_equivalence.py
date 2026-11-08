@@ -115,7 +115,7 @@ def _deterministic_ids() -> None:
     """Counter ids per prefix (al_000..001) instead of random ULIDs. The pipeline walks a chunk's alerts in id order (`sorted(touched)`) and the size bound refuses links in that
     order, so with random ids two identical runs can build different incidents; with counters the order is the creation order, the same in every run. (`--random-ids` turns this
     off, to see the raw behaviour.)"""
-    import tp_telemetry  # noqa: PLC0415
+    import triagepilot.telemetry  # noqa: PLC0415
 
     counters: Counter[str] = Counter()
 
@@ -126,7 +126,7 @@ def _deterministic_ids() -> None:
     def new_ids(prefix: str, n: int) -> list[str]:
         return [new_id(prefix) for _ in range(n)]
 
-    originals = {tp_telemetry.new_id: new_id, tp_telemetry.new_ids: new_ids}
+    originals = {triagepilot.telemetry.new_id: new_id, triagepilot.telemetry.new_ids: new_ids}
     for mod in list(sys.modules.values()):
         if (getattr(mod, "__name__", "") or "").startswith(("triagepilot_api", "tp_")):
             for attr, fn in list(vars(mod).items()):
@@ -185,7 +185,7 @@ def record(args: argparse.Namespace) -> int:
             fn = getattr(mod, nme, None)
             if fn is not None:
                 setattr(mod, nme, timed(f"{mod.__name__.rsplit('.', 1)[-1]}.{nme}", fn))
-    from tp_ingestion import InProcessQueue  # noqa: PLC0415
+    from triagepilot.ingestion import InProcessQueue  # noqa: PLC0415
     from triagepilot_api.db import models as M  # noqa: PLC0415
     from triagepilot_api.db.base import get_engine, tenant_session  # noqa: PLC0415
     from triagepilot_api.intake import async_intake as intake  # noqa: PLC0415

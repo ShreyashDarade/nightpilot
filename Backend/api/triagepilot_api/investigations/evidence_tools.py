@@ -23,11 +23,10 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tp_authz import RunTokenError, decode_run_token
-from tp_retrieval import Document, KnowledgeSearch, OllamaEmbedder
-from tp_telemetry import canonical_json, utcnow
-from triagepilot_schemas import Evidence
 
+from triagepilot.authz import RunTokenError, decode_run_token
+from triagepilot.retrieval import Document, KnowledgeSearch, OllamaEmbedder
+from triagepilot.telemetry import canonical_json, utcnow
 from triagepilot_api.core.config import get_settings, run_token_secret
 from triagepilot_api.core.serializers import evidence_out
 from triagepilot_api.db.base import tenant_session
@@ -43,6 +42,7 @@ from triagepilot_api.db.models import (
 )
 from triagepilot_api.intake.pipeline import Enrichment, IdFactory
 from triagepilot_api.trust import audit
+from triagepilot_schemas import Evidence
 
 log = logging.getLogger("triagepilot.tools")
 MAX_RESULTS = 100

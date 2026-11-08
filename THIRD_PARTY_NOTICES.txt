@@ -94,6 +94,10 @@ wazuh/wazuh-manager 4.12.0
     service: wazuh-manager | PROFILE siem, heavy
     licence: [GPL] GPL-2.0 (Wazuh; the image also bundles many third-party libraries) - VERIFY
 
+tecnativa/docker-socket-proxy 0.3.0
+    service: docker-socket-proxy | PROFILE agent (the only service that mounts the Docker socket; it forwards GET /events and nothing else)
+    licence: Apache-2.0 (LICENSE.txt of the Tecnativa/docker-socket-proxy repository at tag v0.3.0, read 2026-11-08)
+
 Role of the profile images: Elasticsearch, Wazuh manager/indexer and Keycloak are lab stand-ins for the customer's own SIEM
 and IdP (README: "Heavy profiles are optional, because real Elastic/Wazuh live outside the stack"). MailHog and MinIO are
 SMTP and S3 stand-ins that the compose nonetheless treats as core services (alert mail, audit sink, exports, backups).
@@ -102,11 +106,11 @@ SMTP and S3 stand-ins that the compose nonetheless treats as core services (aler
 1b. Images we build (all CORE unless noted) and what they are built from
 ------------------------------------------------------------------------
 tp-prod-api  (deploy/prod/api/Dockerfile; also runs migrate, config-check and the intake/background services)
-    base: python:3.11-slim (floating minor tag, Debian 13 per trivy); uv 0.13.6 in the build stage only (BUILD-ONLY)
+    base: python:3.11.18-slim-trixie (digest-pinned, Debian 13); uv 0.13.6 in the build stage only (BUILD-ONLY)
     third-party content: Python 3.11 (PSF-2.0), Debian packages (GPL/LGPL mix), Python deps from uv.lock --no-dev (section 2)
 
 tp-prod-worker  (deploy/prod/worker/Dockerfile)
-    base: python:3.11-slim | third-party content: as tp-prod-api
+    base: python:3.11.18-slim-trixie (digest-pinned, Debian 13) | third-party content: as tp-prod-api
 
 tp-prod-egress  (deploy/prod/egress/Dockerfile)
     base: nginx:1.30.6-alpine (Alpine 3.24 per the upstream image Dockerfile) + python3 from apk
@@ -141,6 +145,11 @@ tp-prod-backup  (deploy/prod/backup/Dockerfile; runs volume-init and backup)
     rc1 change: the AGPL-3.0 MinIO client (mc) is no longer in this image: rclone (MIT) replaced it. The licence scan before the change (deploy/prod/out/security/license-scan-r3-be271a3.txt)
     listed minio-client as the only AGPL package of tp-prod-backup; the scan after it (license-scan-rclone1.txt, Trivy 0.64.1, package metadata only) shows 0 AGPL and 0 SSPL entries in that image.
     The MinIO bucket and user setup now runs from the upstream pgsty/mc image listed in 1a.
+
+tp-prod-wazuh-agent  (deploy/prod/wazuh/agent/Dockerfile; LAB IMAGE, PROFILE siem, heavy: a test Wazuh agent for the response proof, not a product service; not used by the Helm chart)
+    base: debian:trixie-slim (digest-pinned, BASE_IMAGE arg) + apt packages ca-certificates, python3, iptables, procps (curl and gnupg are installed and purged in the same step)
+    third-party content: the official wazuh-agent 4.12.0-1 from packages.wazuh.com (apt repository, GPG-verified against the key fingerprint in the Dockerfile; WAZUH_VERSION must follow the manager version)
+    licences: Wazuh agent GPL-2.0 (VERIFY, as for the manager); Debian packages (mixed)
 
 Our images are tagged tp-prod-*:${TP_IMAGE_TAG:-local}; the repository does not publish them to any registry.
 

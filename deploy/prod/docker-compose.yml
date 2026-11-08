@@ -815,7 +815,7 @@ services:
   elasticsearch:  # connector target + optional search adapter backend; security on
     <<: *hardening
     profiles: [siem, heavy]
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3@sha256:bbac63ecd50e9263565fbb616172a5287d5f99e486d76453e81e32cafcba3838
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6@sha256:79b4f1de4c15e6eca824723086a51e5934406d614d410cc11be77748cafac537
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
     # ES insists on 0400/0600 for ELASTIC_PASSWORD_FILE, which Docker Desktop bind mounts can't provide: read it in the
     # wrapper instead (process environment only, never compose or `docker inspect`)
@@ -848,7 +848,7 @@ services:
 
   elastic-setup:
     profiles: [siem, heavy]
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3@sha256:bbac63ecd50e9263565fbb616172a5287d5f99e486d76453e81e32cafcba3838
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6@sha256:79b4f1de4c15e6eca824723086a51e5934406d614d410cc11be77748cafac537
     entrypoint: ["/bin/sh", "/opt/tp/setup.sh"]
     environment:
       ELASTIC_PASSWORD_FILE: /run/secrets/elastic_password

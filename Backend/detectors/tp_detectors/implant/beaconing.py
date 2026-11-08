@@ -43,9 +43,12 @@ class Beaconing(Detector):
     category = "implant"
     title = "Beaconing to a rare destination"
     description = ("One process on one host calls the same rare destination again and again at regular intervals with little jitter: the heartbeat of a command-and-control implant.")
-    version = "1.0.0"
+    version = "1.0.1"
     proof_state = "proven_real_data"
-    proof_note = ('n=1 (Empire C2 in APT3: powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s), jitter 0.249 vs limit 0.25. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events). Only one capture is long enough to hold the required check-ins. Production false-positive rate not measured.')
+    proof_note = ('n=1 and borderline (Empire C2 in APT3: powershell.exe on HR001 to 10.0.10.106:443, 134 connections, mean gap 6.0 s), jitter 0.249 vs limit 0.25; threshold unchanged. '
+                  'Before 1.0.1 the verdict depended on arrival order (a real in-process ingest fired, the live stack did not; shuffled batches 0 of 30 fired): fixed by ending the window at the newest connection and sorting by event time. '
+                  'After the fix: 30 of 30 shuffled-batch runs fire (jitter ~0.233), all 2,262 single-event deletions still fire, the real-ingest replay fires. Precision 1/1 on DEV; 0 false positives among 392 real DEV/non-TEST captures (924,451 events), unchanged by the fix. '
+                  'Only one capture is long enough to hold the required check-ins. Production false-positive rate not measured.')
     attack_ids = ("T1071", "T1071.001", "T1573", "T1095", "T1571")
     required_sources = (SRC_NETWORK,)
     event_types = frozenset({"network_conn"})
@@ -90,10 +93,13 @@ class Beaconing(Detector):
         if len(calls) < int(config["min_connections"]):
             return []
         # check-ins: collapse connections closer together than min_interval_s
+        # ORDER-INDEPENDENT: real sources deliver events out of order (collectors, batching, Wazuh), so the window ends at the NEWEST connection seen for this key (not at the current event, which may be a
+        # late one) and the connections are sorted by event time before the gaps are taken; the verdict then depends on which connections are known, never on the order they arrived in
         mi = float(config["min_interval_s"])
         times: list[float] = []
         ids: list[str] = []
-        for it in window(calls, epoch(event), w):
+        newest = max(c["t"] for c in calls)
+        for it in sorted(window(calls, newest, w), key=lambda c: (c["t"], c["id"])):
             if not times or it["t"] - times[-1] >= mi:
                 times.append(it["t"])
                 ids.append(it["id"])
@@ -107,7 +113,7 @@ class Beaconing(Detector):
         cv = statistics.pstdev(gaps) / mean
         if cv > float(config["max_cv"]):
             return []
-        callers = len({h["h"] for h in window(hosts_seen, epoch(event), w)})
+        callers = len({h["h"] for h in window(hosts_seen, max(h["t"] for h in hosts_seen), w)})
         if callers > int(config["rare_max_hosts"]):
             return []
         level = "high" if n >= 20 and cv <= 0.10 else "medium"

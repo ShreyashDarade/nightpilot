@@ -1,7 +1,7 @@
 {{- if .Values.migrations.enabled }}
 {{- $fn := include "tp.fullname" . -}}
 # Schema migrations as the OWNER role, before every install/upgrade; the API pods roll only after it succeeded.
-# Then the API's production-profile validation (check_config) runs with the API's exact configuration.
+# NOTE: compose also runs `check_config` (the API's production-profile validation) and `bootstrap` (the first tenant) as one-shots before the API; this chart does not have those two Jobs yet (see the drift list).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -29,6 +29,8 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: {{ .Values.runAsIds.app }}   # the API image's USER is the name `app` (uid 10001); runAsNonRoot needs the number or the hook Job never starts
+        runAsGroup: {{ .Values.runAsIds.app }}
       containers:
         - name: migrate
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.api) }}

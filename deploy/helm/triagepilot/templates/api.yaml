@@ -30,6 +30,9 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: {{ .Values.runAsIds.app }}   # the image's USER is the NAME `app`: with runAsNonRoot the kubelet refuses a name it cannot resolve to a number, so the uid is stated (Dockerfile.api: useradd --uid 10001)
+        runAsGroup: {{ .Values.runAsIds.app }}
+        fsGroup: {{ .Values.runAsIds.app }}   # the shared blob volume must be writable by this uid
       {{- if .Values.egressGateway.repoHosts }}
       hostAliases:   # repository scans: the source hosts resolve to the egress gateway (SNI allowlist), exactly like the model providers for the worker
         - ip: {{ .Values.egressGateway.clusterIP | quote }}
@@ -59,6 +62,11 @@ spec:
             - configMapRef: {name: {{ $fn }}-config}
           env:
             {{- include "tp.apiEnv" . | nindent 12 }}
+            - {name: TP_OTEL_SERVICE_NAME, value: triagepilot-api}   # compose sets the same; the shared ConfigMap cannot, because the intake worker names itself differently
+            - {name: OTEL_RESOURCE_ATTRIBUTES, value: deployment.environment=prod}
+            {{- if .Values.securityReport.configMap }}
+            - {name: TP_SECURITY_REPORT_FILE, value: /security-report/posture.json}   # GET /v1/admin/security-posture re-reads it on every request
+            {{- end }}
             {{- if .Values.pdfRenderer.enabled }}
             {{- include "tp.secretEnv" (dict "root" . "env" "TP_PDF_RENDERER_PASSWORD" "key" .Values.existingSecretKeys.pdfRendererPassword) | nindent 12 }}
             {{- end }}
@@ -84,12 +92,19 @@ spec:
             - {name: tmp, mountPath: /tmp}
             - {name: data, mountPath: /app/data}
             - {name: secrets-key, mountPath: /run/secrets/tp, readOnly: true}
+{{- if .Values.securityReport.configMap }}
+            - {name: security-report, mountPath: /security-report, readOnly: true}   # a DIRECTORY mount: the writer replaces the file and the kubelet swaps it atomically
+{{- end }}
 {{- if .Values.datasets.enabled }}
             - {name: datasets, mountPath: /app/datasets, readOnly: true}
 {{- end }}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 64Mi}
+{{- if .Values.securityReport.configMap }}
+        - name: security-report
+          configMap: {name: {{ .Values.securityReport.configMap | quote }}}
+{{- end }}
 {{- if .Values.datasets.enabled }}
         - name: datasets   # real threat-intel datasets, read-only: see `datasets` in values.yaml
           persistentVolumeClaim:

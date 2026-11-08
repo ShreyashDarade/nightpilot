@@ -29,6 +29,9 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: {{ .Values.runAsIds.app }}   # same image as the API: its USER is the name `app` (uid 10001); runAsNonRoot needs the number
+        runAsGroup: {{ .Values.runAsIds.app }}
+        fsGroup: {{ .Values.runAsIds.app }}
       terminationGracePeriodSeconds: 45   # the batch in hand finishes before exit
       containers:
         - name: intake-worker

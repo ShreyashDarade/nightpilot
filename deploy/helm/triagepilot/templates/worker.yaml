@@ -26,6 +26,8 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: {{ .Values.runAsIds.worker }}   # the image's USER is the name `worker` (Dockerfile.worker: useradd --uid 10002); runAsNonRoot needs the number
+        runAsGroup: {{ .Values.runAsIds.worker }}
       hostAliases:
         - ip: {{ .Values.egressGateway.clusterIP | quote }}
           hostnames:

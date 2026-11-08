@@ -27,6 +27,8 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: {{ .Values.runAsIds.web }}   # the image's USER is the name `caddy` (uid 10003, deploy/prod/web/Dockerfile); runAsNonRoot needs the number
+        runAsGroup: {{ .Values.runAsIds.web }}
       containers:
         - name: web
           image: {{ include "tp.image" (dict "root" . "name" .Values.image.web) }}

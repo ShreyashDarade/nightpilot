@@ -14,7 +14,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- define "tp.image" -}}
 {{- $reg := .root.Values.global.imageRegistry -}}
-{{- if $reg }}{{ printf "%s/%s:%s" $reg .name .root.Values.image.tag }}{{ else }}{{ printf "%s:%s" .name .root.Values.image.tag }}{{ end -}}
+{{- /* image.digest.<image name> = sha256:... pins the reference as name:tag@sha256:<digest> (compose pins its third-party images the same way) */ -}}
+{{- $dig := index (.root.Values.image.digest | default dict) .name | default "" -}}
+{{- $ref := ternary (printf "%s/%s:%s" $reg .name .root.Values.image.tag) (printf "%s:%s" .name .root.Values.image.tag) (ne $reg "") -}}
+{{- if $dig }}{{ printf "%s@%s" $ref $dig }}{{ else }}{{ $ref }}{{ end -}}
 {{- end -}}
 {{- define "tp.secretEnv" -}}
 - name: {{ .env }}

@@ -12,6 +12,9 @@ image:
   web: tp-prod-web
   egress: tp-prod-egress
   pdf: tp-prod-pdf             # WeasyPrint render service (deploy/prod/pdf), no browser engine
+  # Pin an image by digest, keyed by the image name above: digest: {tp-prod-api: "sha256:..."} renders name:tag@sha256:... (compose pins every third-party image this way; the digests of a build
+  # are in deploy/prod/out/security/rc1-build-<commit>.* and `docker image inspect`).
+  digest: {}
 
 existingSecret: triagepilot-secrets
 existingSecretKeys:
@@ -45,7 +48,7 @@ redis:
 oidc:
   issuer: https://idp.example.com/realms/triagepilot
   clientId: triagepilot-spa
-  scopes: openid profile email groups
+  scopes: openid profile email   # the compose stack (proven against Keycloak) uses exactly this: its groups claim is a client mapper, not a scope. Add `groups` only if your IdP needs that scope to release the claim
   # group -> {role, tenant}; the API refuses to boot on an unknown role
   roleMap: '{"soc-analysts":{"role":"analyst_l1","tenant":"tnt_example"}}'
 localLogin: false            # true = audited break-glass password login
@@ -191,6 +194,14 @@ networkPolicy:
   # pods (by namespace label) allowed to reach the web Service, normally your ingress controller
   ingressControllerNamespace: ingress-nginx
   dnsNamespace: kube-system
+
+# Numeric uids of the images' non-root users (the Dockerfiles name them: useradd --uid 10001 app, 10002 worker, caddy 10003). runAsNonRoot needs a NUMBER: the kubelet refuses a pod whose image
+# user is a name it cannot resolve. Change them only together with the Dockerfiles.
+runAsIds: {app: 10001, worker: 10002, web: 10003}
+
+# GET /v1/admin/security-posture reads a JSON file (Security/scanners/write_posture.py writes it). Name a ConfigMap holding `posture.json` to mount it read-only at /security-report; unset = the page shows "not reported".
+securityReport:
+  configMap: ""
 
 podSecurityContext:
   runAsNonRoot: true

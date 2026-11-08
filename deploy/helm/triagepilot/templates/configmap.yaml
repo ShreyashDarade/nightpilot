@@ -18,7 +18,10 @@ data:
   TP_OIDC_ROLE_MAP: {{ .Values.oidc.roleMap | quote }}
   TP_LOCAL_LOGIN: {{ ternary "1" "0" .Values.localLogin | quote }}
   TP_TRUSTED_PROXIES: {{ .Values.config.trustedProxies | quote }}
-  TP_OUTBOUND_ALLOW: {{ .Values.config.outboundAllow | quote }}
+  {{- /* the repository hosts resolve to the egress gateway's ClusterIP (hostAliases): a private address, which the SSRF guard refuses unless the host is allowed here. Compose adds them to its default for the same reason */ -}}
+  {{- $allow := compact (splitList "," (.Values.config.outboundAllow | default "")) -}}
+  {{- range .Values.egressGateway.repoHosts }}{{ $allow = append $allow . }}{{ end }}
+  TP_OUTBOUND_ALLOW: {{ join "," (uniq $allow) | quote }}
   TP_OTEL_ENDPOINT: {{ .Values.config.otelEndpoint | quote }}
   TP_ELASTIC_URL: {{ .Values.config.elasticUrl | quote }}
   TP_KAFKA_BOOTSTRAP: {{ .Values.config.kafkaBootstrap | quote }}

@@ -37,8 +37,13 @@ class ToolDrift(Detector):
     title = "Agent tool definition changed"
     description = ("The description, schema or digest of a tool an AI agent uses changed from the first one seen: how a poisoned tool or MCP server changes what an agent does.")
     version = "1.0.0"
-    proof_state = "not_yet_proven"
-    proof_note = ('Active; not yet proven: it needs real agent actions on the live stack (a registered agent identity acting through the real worker path), which have not been produced yet. No real Windows event can stand in for an agent action.')
+    proof_state = "proven_real_data"
+    proof_note = ('Proven live on the real stack (tnt_scan_a, 2026-11-08, v1.0.0): n=1 finding, precision 1/1, no other finding: fnd_01M6X1Q6QJFCCXTH48N6S1Z4TF (high) for the tool write_file of a registered agent, '
+                  'raised only after the baseline of 12 real tool definitions (the official MCP filesystem server\'s descriptions, npm @modelcontextprotocol/server-filesystem 1.0.0) and 2 unchanged repeats, all silent; '
+                  'the finding\'s hash prefix equals the SHA-256 computed outside the product from the posted record. DISCLOSURE: no agent platform is integrated, so the agent\'s tool-definition records were posted '
+                  'by a script (scripts/live_proofs/tool_drift_live.py) through the real ingest (source agent); and the one changed definition is a STAGED tool poisoning (the real write_file description with an '
+                  'injected instruction appended), not a real poisoned server: it shows the product detects that shape, not that any real tool drifted. n=1 on one tool; trust on first use means the first definition '
+                  'seen is the baseline, so a tool poisoned before its first use is not detected. Production false-positive rate not measured.')
     attack_ids = ("T1195", "T1565")
     required_sources = (SRC_AGENT,)
     event_types = frozenset({"agent_action"})

@@ -38,6 +38,7 @@ from tp_detectors.common import REPEAT_AFTER_S_SCHEMA, hex_mask, host_key, is_pr
 
 TRUSTED_SOURCES = ["c:\\windows\\system32\\csrss.exe", "c:\\windows\\system32\\wininit.exe", "c:\\windows\\system32\\services.exe", "c:\\windows\\system32\\lsass.exe",
                    "c:\\windows\\system32\\smss.exe", "c:\\windows\\system32\\winlogon.exe",
+                   "c:\\windows\\sysmon.exe", "c:\\windows\\sysmon64.exe",  # the Sysmon service itself, exact install path: it opens full-access handles to processes as part of watching them (added after the public Splunk attack_data lateral-movement file showed it, 2026-11-08)
                    "c:\\windows\\system32\\conhost.exe"]  # the console host holds a full-access handle to every process attached to its console (added after DEV showed it: disclosed in docs/audit/detectors_proof.txt)
 # folders installers do not load code from (appdata/programdata are used by ordinary per-user installs: a Python or Teams under appdata loading its own DLLs is not a payload)
 WRITABLE = ["\\users\\public\\", "\\temp\\", "\\windows\\tasks\\", "\\perflogs\\"]
@@ -51,9 +52,9 @@ class InjectionChain(Detector):
     title = "Process injection followed by network activity"
     description = ("One process opens another with write or thread-creation rights, and then that same target process calls out to the network or loads a module from a user-writable path "
                    "within minutes: code injected into a host process that now talks to its operator.")
-    version = "1.0.1"
+    version = "1.0.2"
     proof_state = "proven_real_data"
-    proof_note = ('Precision 4/7 on DEV: 7 findings on 7 captures among 392 real DEV/non-TEST captures (924,451 events) = 4 real injections (Empire dll injection and psinject, mavinject, EVTX unmanaged PowerShell inject), 2 unconfirmed (svchost targets that then call out), 1 false (a launch handle where the capture has no Sysmon 1). Needs Sysmon process-creation events for the creation pairing. Production false-positive rate not measured.')
+    proof_note = ('Precision 4/7 on DEV: 7 findings on 7 captures among 392 real DEV/non-TEST captures (924,451 events) = 4 real injections (Empire dll injection and psinject, mavinject, EVTX unmanaged PowerShell inject), 2 unconfirmed (svchost targets that then call out), 1 false (a launch handle where the capture has no Sysmon 1). Needs Sysmon process-creation events for the creation pairing. Second source of real data, never used to build it (public Splunk attack_data Sysmon files, 20 files): 1 finding, FALSE by role, fixed in 1.0.2: the Sysmon service itself (c:\\windows\\sysmon64.exe) opening a full-access handle to rundll32.exe before rundll32 called out; the Sysmon binary is now a trusted source by exact path. Precision on all real data is therefore 4/8 before that fix. Production false-positive rate not measured.')
     attack_ids = ("T1055", "T1055.001", "T1055.012", "T1071")
     required_sources = (SRC_PROCESS_ACCESS, SRC_NETWORK, SRC_IMAGE_LOAD, SRC_PROCESS)
     event_types = frozenset({"process_access", "network_conn", "image_load", "process_start"})

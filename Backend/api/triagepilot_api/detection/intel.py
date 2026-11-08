@@ -6,6 +6,7 @@ Only offline/cached intel sources are consulted: customer telemetry is never sen
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 import threading
 import time
@@ -15,13 +16,16 @@ from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from triagepilot.correlation import is_popular_domain, is_public_ip
+from triagepilot_api.core.errors import ApiError
 from triagepilot_api.db.models import AlertRow, AssetRow, VulnerabilityRow
 from triagepilot_api.investigations import ai_plane
 from triagepilot_schemas import AssetRecord, IntelLookup, IntelObservation, TechniqueStat, VulnerabilityRecord
 
+log = logging.getLogger("triagepilot.intel")
 _HASH = re.compile(r"^[a-fA-F0-9]{32}$|^[a-fA-F0-9]{40}$|^[a-fA-F0-9]{64}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.I)
 _TECH = re.compile(r"^T\d{4}(\.\d{3})?$", re.I)
@@ -81,6 +85,7 @@ bounded by the cap, not by how many events the tenant holds or how common the in
 
 ENTITY_VALUES_INDEX = "ix_events_entity_values"
 ENTITY_VALUES_FN = "tp_entity_values"  # migration 0052: IMMUTABLE sql function, the lowercased entity values of a row; the GIN index above is built on it
+SIGHTINGS_FN = "tp_event_sightings"  # migration 0052: SECURITY DEFINER function (tenant, value, limit) -> (event_time, alert_id), newest first; it re-checks the tenant itself
 
 
 class Sightings(NamedTuple):
@@ -94,19 +99,28 @@ class Sightings(NamedTuple):
 def sightings_window(db: Session, tenant_id: str, indicator: str, cap: int = SIGHTINGS_CAP) -> Sightings:
     """This tenant's sightings of the indicator as an ENTITY value (exact, case-insensitive match on an entity of an event): the alerts those events belong to, how many events, and when.
 
-    ONE bounded query: ``ORDER BY event_time DESC LIMIT cap+1``. On PostgreSQL the match is ``tp_entity_values(entities) @> ARRAY[value]``, served by the GIN index of migration 0052, so
-    it never scans the tenant's events (the old ``search_text LIKE '%value%'`` could not use the trigram index for short or punctuation-only values and read every event of the tenant).
-    When more than ``cap`` events match, the answer covers the ``cap`` most recent ones: ``event_count`` is then ``cap`` ("at least"), ``first`` is the oldest of those, ``last`` the newest, and
+    ONE bounded query: ``ORDER BY event_time DESC LIMIT cap+1``. On PostgreSQL it is a call of ``tp_event_sightings(tenant, value, limit)`` (migration 0052), a SECURITY DEFINER function that
+    matches ``tp_entity_values(entities) @> ARRAY[value]`` through the GIN index and re-checks the tenant itself. It has to be a function: the API role runs under row level security, and
+    PostgreSQL does not use an index for a non-leakproof operator (LIKE, array ``@>``) in a plain query there, so the old ``search_text LIKE '%value%'`` (and the bare ``@>``) scanned the
+    tenant's events for the API role (measured on a restored copy of tnt_scan_a, 559k events: 0.9-1.4 s old, 2.2-2.3 s bare ``@>``, 0.06-0.13 s through the function; warm cache, idle host).
+    The function also clamps the limit (at most 10,001 rows). When more than ``cap`` events match, the answer covers the ``cap`` most recent ones: ``event_count`` is then ``cap`` ("at least"), ``first`` is the oldest of those, ``last`` the newest, and
     ``truncated`` is True."""
     v = indicator.strip().lower()
     params: dict[str, Any] = {"t": tenant_id, "v": v, "lim": cap + 1}
-    if _pg(db):
-        match = f"{ENTITY_VALUES_FN}(n.entities) @> ARRAY[CAST(:v AS text)]"
+    if _pg(db):  # through the SECURITY DEFINER function of migration 0052 (see there: the API role's row level security keeps a bare query from using the index)
+        sql = f"SELECT s.event_time, s.alert_id FROM {SIGHTINGS_FN}(:t, :v, :lim) s ORDER BY s.event_time DESC"
     else:  # SQLite (tests, local): the substring filter is a cheap prefilter for the exact entity check
         esc = v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         params["pat"] = f"%{esc}%"
-        match = ("n.search_text LIKE :pat ESCAPE '\\' AND EXISTS (SELECT 1 FROM json_each(n.entities) x WHERE lower(json_extract(x.value, '$.value')) = :v)")
-    rows = db.execute(text(f"SELECT n.event_time, n.alert_id FROM normalized_events n WHERE n.tenant_id = :t AND {match} ORDER BY n.event_time DESC LIMIT :lim"), params).all()
+        sql = ("SELECT n.event_time, n.alert_id FROM normalized_events n WHERE n.tenant_id = :t AND n.search_text LIKE :pat ESCAPE '\\' "
+               "AND EXISTS (SELECT 1 FROM json_each(n.entities) x WHERE lower(json_extract(x.value, '$.value')) = :v) ORDER BY n.event_time DESC LIMIT :lim")
+    try:
+        rows = db.execute(text(sql), params).all()
+    except DBAPIError as exc:
+        if _pg(db) and getattr(exc.orig, "sqlstate", getattr(exc.orig, "pgcode", None)) == "42501":  # insufficient_privilege: EXECUTE on the function was not granted to the application role
+            log.error("indicator lookup: the application database role may not execute %s (migration 0052 grants it to triagepilot_app; was that role missing when it ran?): %s", SIGHTINGS_FN, exc.orig)
+            raise ApiError("INTERNAL_ERROR", "Indicator lookup is not set up on this database: ask an administrator to run the application-role setup (migration 0052 grant)", status=500) from exc
+        raise
     truncated = len(rows) > cap
     rows = rows[:cap]
     if not rows:

@@ -2,6 +2,9 @@ TRIAGEPILOT AI - THIRD-PARTY NOTICES, CONNECTOR VERSIONS AND LICENSING
 ======================================================================
 Release gate 7 ("connector versions and licensing documented"). Generated 2026-11-01 from the repository
 (branch phase-1), installed package metadata and the files under deploy/. No network access and no image pulls were used.
+REVISED 2026-11-08 for rc1: section 1 (images are pinned by digest), section 5 (rewritten: the real MITRE ATT&CK bundle, MITRE's required copyright designation and
+licence reproduced verbatim, CISA KEV, Sigma, OpenSSF, test data), and a licence table for the default-stack images at the start of section 7. Sections 2 and 3
+(Python and JavaScript packages) were NOT re-run and still describe the 2026-11-01 state.
 
 THIS DOCUMENT IS NOT LEGAL ADVICE. Licence identifiers below come from package metadata (sections 2 and 3) or from the
 author's general knowledge of the upstream projects (section 1). Anything marked VERIFY could not be confirmed from files in
@@ -20,10 +23,11 @@ Copyleft / source-available flags:  [AGPL] [GPL] [LGPL] [MPL] [SSPL] [RSAL] [ELv
 Source: deploy/prod/docker-compose.yml, deploy/prod/docker-compose.loadtest.yml, deploy/docker/Dockerfile.*,
 deploy/prod/*/Dockerfile, deploy/helm/triagepilot, scripts/loadtest/run.sh.
 
-Pinning: every third-party image is pinned by TAG, not by digest. No upstream image digests are recorded in the repository
-(the RepoDigests in deploy/prod/out/security/trivy-*.json are local build ids of our own images). The Docker daemon was not
-reachable when this file was written, so no local image manifests or OCI licence labels could be read. Tags are mutable: for a
-commercial release, record and pin digests (or re-publish the images from your own registry).
+Pinning (revised 2026-11-08): every third-party runtime and build base image is pinned by TAG AND sha256 DIGEST (tag@sha256:...) in the compose files, the Dockerfile
+ARG defaults, the indexer overlay, the scan stack and the Helm chart (commits dbde6dd and 9cd213b), so the exact bytes are fixed. A digest pins content; it does not
+change an image's licence. When this file was first written (2026-11-01) the images were pinned by tag only and no OCI labels could be read. On 2026-11-08 the licence
+labels of the images present in the lab Docker were read (Caddy, Elasticsearch, Keycloak, the OpenTelemetry collector, helm, the Docker socket proxy carry one) and the
+upstream LICENSE files were read through the GitHub API; entries below that still say VERIFY were not machine-confirmed.
 
 Base-OS packages inside images carry their own licences (Debian: mixed GPL/LGPL/BSD/MIT; Alpine: mixed MIT/GPL-2.0/BSD).
 Distributing images that contain GPL/LGPL packages requires a source offer (Debian and Alpine publish the sources).
@@ -453,13 +457,60 @@ Connector licensing notes (from the manifests; none of the third-party code is r
 Some of these statements are written in the product; they are not legal conclusions (see the risk summary delivered with this file).
 
 
-5. BUNDLED DATA CONTENT
-=======================
-MITRE ATT&CK Enterprise subset (Connectors-MCP/enrichment/tp_enrichment/attack_data.py, "bundled-subset-3"): names and IDs follow ATT&CK under
-MITRE's terms of use (the code states CC BY 4.0); the summaries are our own paraphrases. Attribution to MITRE must accompany the product - VERIFY the exact notice text.
-Sample IOCs (sample_iocs.py): synthetic, RFC 5737 documentation addresses and made-up hashes; no third-party feed is redistributed.
-Detection rules (Sigma): rules carry source/licence metadata per the spec; no third-party rule pack was found bundled in the repo.
-No threat-intelligence feed is bundled.
+5. THIRD-PARTY DATA (revised 2026-11-08)
+=======================================
+None of this data is baked into an image or committed to the repository. The data directory is fetched at deploy time (the compose files mount data/datasets read-only at
+/app/datasets; the Helm chart fetches it with a hook Job or the customer imports it offline) and every file is checked against the sha256 recorded in
+scripts/datasets/sources.lock.json and data/datasets/MANIFEST.json. Full inventory with sources and flags: docs/audit/third-party-data.txt (local working file).
+
+MITRE ATT&CK(R) (Enterprise STIX bundle, ATT&CK v20.1, from mitre/cti; the lock pins commit e79c7c53d13c08cc21ba3ad77d4f8f49bf64ff07)
+  Connectors-MCP/enrichment/tp_enrichment/attack_data.py reads the real bundle: technique ids, names and tactics are the bundle's own and each summary is the first
+  sentence(s) of the technique's own description. The product shows this content in alerts and in the console. It is used under MITRE's terms, which require
+  that MITRE's copyright designation and the licence be reproduced in any copy. They are reproduced here verbatim, from LICENSE.txt of mitre/cti at the pinned commit
+  (git blob ecac4fdc83b412256b233fc25d5f3502f2eaa07a; the ATT&CK section only: the CAPEC section of the same file covers content this product does not use):
+
+    ATT&CK®
+    ===========================
+    License
+    -------
+    The MITRE Corporation (MITRE) hereby grants you a non-exclusive, royalty-free license to use ATT&CK® for research,
+    development, and commercial purposes. Any copy you make for such purposes is authorized provided that you reproduce
+    MITRE's copyright designation and this license in any such copy.
+
+    "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
+
+    Disclaimers
+    -----------
+    MITRE does not claim ATT&CK enumerates all possibilities for the types of actions and behaviors documented as part
+    of its adversary model and framework of techniques. Using the information contained within ATT&CK to address or
+    cover full categories of techniques will not guarantee full defensive coverage as there may be undisclosed techniques
+    or variations on existing techniques not documented by ATT&CK.
+
+    ALL DOCUMENTS AND THE INFORMATION CONTAINED THEREIN ARE PROVIDED ON AN "AS IS" BASIS AND THE CONTRIBUTOR, THE
+    ORGANIZATION HE/SHE REPRESENTS OR IS SPONSORED BY (IF ANY), THE MITRE CORPORATION, ITS BOARD OF TRUSTEES, OFFICERS,
+    AGENTS, AND EMPLOYEES, DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE
+    USE OF THE INFORMATION THEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS
+    FOR A PARTICULAR PURPOSE.
+
+  (The earlier text of this section said the ATT&CK content was a bundled subset that "the code states CC BY 4.0". That was wrong: the content is not bundled and MITRE's
+  terms above, not CC BY 4.0, apply.)
+
+CISA Known Exploited Vulnerabilities catalog (cisagov/kev-data, pinned commit 7411529f9cf070b9c13a965fc6f3314a6b630c14)
+  Creative Commons CC0 1.0 Universal (the repository's LICENSE: "You may use this data in any legal manner"); information at third-party links CISA points to may carry other terms.
+  No attribution is required.
+
+Sigma rules (SigmaHQ, release r2026-07-01; the specification and logo are public domain)
+  The rules are under the Detection Rule License (DRL) 1.1 (https://github.com/SigmaHQ/Detection-Rule-License): use, copying, modification and sale are allowed; if you share
+  the rules keep the rule's author, a link to the rule set and a statement that they are under the DRL with its text or link; messages based on matches with the rules must
+  retain the author. Imported rules keep their author (in the rule's `source`) and licence fields.
+
+OpenSSF malicious-packages (ossf/malicious-packages, commit e3cb1fb7f7c3ea7aac52daa1e388c7ac2249f67e; Apache-2.0)
+  Used only by the repository scanner's malicious-package check, through an index built from the reports (240,008 advisories). Optional: without it every scan says the check
+  was not done. Keep the Apache-2.0 notice if the index or the reports are ever redistributed.
+
+Not shipped and not needed by a customer deployment (test and measurement data): OTRF Security-Datasets and ThreatHunter-Playbook (MIT), Splunk attack_data (Apache-2.0),
+EVTX-ATTACK-SAMPLES (GPL-3.0 recordings: do not redistribute them), and the benchmark repositories used as scanner input (permissive licences, each kept with its archive).
+Sample IOCs (sample_iocs.py) are synthetic: RFC 5737 documentation addresses and made-up hashes. No threat-intelligence feed is bundled. abuse.ch needs the customer's own key.
 
 
 6. HOW TO REFRESH THIS FILE
@@ -473,6 +524,21 @@ go-licenses (Caddy, WAL-G, OTel collector) and an image SBOM scan (e.g. syft/tri
 7. LICENCE-RISK SUMMARY FOR SELLING A SELF-HOSTED BUNDLE (NOT LEGAL ADVICE)
 ===========================================================================
 Have a lawyer review every item below before the first sale. Items in the default (CORE) stack matter most.
+
+DEFAULT-STACK IMAGE LICENCE TABLE (rc1, 2026-11-08)
+  These services run as separate, UNMODIFIED upstream images that the customer's Docker or Kubernetes pulls from the upstream registries (pinned by digest). TriagePilot does not
+  redistribute them (our own tp-prod-* images are built locally and not published). A deployer who mirrors them or ships them in an offline bundle becomes a redistributor
+  and must take the licence below into account. A lawyer must review this table.
+
+  Component (pinned)                     Licence                                   Terms to note
+  Redis 7.4.6                            RSALv2 OR SSPLv1 (source-available)      Not open source. The restrictions target offering Redis itself as a service. Alternatives: Valkey, or a customer-provided Redis.
+  MinIO (pgsty fork RELEASE.2026-08-04)  AGPL-3.0                                  Source-offer and network-use duties apply if modified. A community fork, not MinIO Inc. Alternative: the customer's own S3.
+  minio-client (mc), in tp-prod-backup   AGPL-3.0 (VERIFY)                         Same; a separate process called from shell scripts.
+  Grafana 12.0.2                         AGPL-3.0                                  Unmodified OSS image as a separate container. Alternative: ship the dashboard JSON and let the customer bring Grafana.
+  Redpanda v24.3.11                      Business Source License 1.1               Additional Use Grant: not for a "Streaming or Queueing Service" offered commercially (read the grant against how it is deployed). Alternatives: Apache Kafka, or the customer's broker.
+  Elasticsearch 8.19.3 (optional)        Elastic License 2.0 (image label)         Cannot be offered as a managed service; no circumvention of licence-key features. The project also offers SSPL and AGPL options (VERIFY which applies).
+  Wazuh manager 4.12.0 (optional)        GPL-2.0 plus additional terms (VERIFY)    Shipping the image makes the shipper a GPL distributor: source offer and licence text.
+  ollama 0.12.6 (optional local LLM)     MIT                                       The image carries no model licence: every model run in it has its own terms. None is bundled by TriagePilot.
 
 CORE stack (ships with the default `docker compose up`)
   Redis 7.4.6          RSALv2 OR SSPLv1 (source-available, not open source). Bundling for the customer's own use is the common case; the

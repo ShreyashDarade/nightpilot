@@ -381,7 +381,7 @@ services:
   #   POST /v1/admin/users {"email": "agent-collector@<tenant domain>", "display_name": "Agent collector", "role": "ingest_service", "password": "<contents of secrets/agent_collector_password>"}
   # and set TP_COLLECTOR_EMAIL in .env. Start it with:  docker compose -p tp-prod -f deploy/prod/docker-compose.yml --profile agent up -d docker-socket-proxy agent-collector
   docker-socket-proxy:   # the ONLY service that mounts the Docker socket; the proxy is the trust boundary and answers 403 to everything but GET /events (proven: Security/scanners/socket_proxy_check.sh)
-    image: ${TP_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2}
+    image: ${TP_SOCKET_PROXY_IMAGE:-tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459}
     profiles: [agent]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

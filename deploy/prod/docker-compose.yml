@@ -786,7 +786,7 @@ services:
   keycloak:  # OIDC stand-in, served at ${TP_PUBLIC_URL}/idp (same origin as the console)
     <<: *hardening
     profiles: [idp, heavy]
-    image: quay.io/keycloak/keycloak:26.3.3@sha256:6a7217a100bd3e5de4063a27a538ef999a3c5a88c4b4ec0ffc0a642aee7b2597
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b
     entrypoint: ["/bin/sh", "/opt/tp/with-secrets.sh", "/opt/keycloak/bin/kc.sh"]
     command:
       - start
